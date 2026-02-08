@@ -6,6 +6,8 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+/// ERF/MOD/SAV archive support.
+pub mod erf;
 /// GFF binary container support.
 pub mod gff;
 /// Talk table (TLK) binary support.
@@ -13,6 +15,24 @@ pub mod tlk;
 /// 2DA binary table support.
 pub mod twoda;
 
+/// Reads ERF/MOD/SAV binary data from a seekable reader.
+pub use erf::read_erf;
+/// Reads ERF/MOD/SAV binary data directly from bytes.
+pub use erf::read_erf_from_bytes;
+/// Writes ERF/MOD/SAV binary data to an output writer.
+pub use erf::write_erf;
+/// Serializes ERF/MOD/SAV binary data into a byte vector.
+pub use erf::write_erf_to_vec;
+/// In-memory ERF/MOD/SAV archive type.
+pub use erf::Erf;
+/// ERF/MOD/SAV parsing/serialization error type.
+pub use erf::ErfBinaryError;
+/// Supported ERF/MOD/SAV file signatures.
+pub use erf::ErfFileType;
+/// In-memory ERF localized string entry type.
+pub use erf::ErfLocalizedString;
+/// In-memory ERF resource entry type.
+pub use erf::ErfResource;
 /// Reads GFF binary data from a seekable reader.
 pub use gff::read_gff;
 /// Reads GFF binary data directly from bytes.

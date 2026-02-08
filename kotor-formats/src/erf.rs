@@ -1,0 +1,683 @@
+use std::fmt::{Display, Formatter};
+use std::io::{Cursor, Read, Seek, SeekFrom, Write};
+
+use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
+
+/// ERF/MOD/SAV binary header size.
+const FILE_HEADER_SIZE: usize = 160;
+/// Key table element size.
+const KEY_ENTRY_SIZE: usize = 24;
+/// Resource table element size.
+const RESOURCE_ENTRY_SIZE: usize = 8;
+/// ERF container version used by KotOR.
+const ERF_VERSION_V10: [u8; 4] = *b"V1.0";
+/// ERF localized-string and resref text encoding.
+const ERF_TEXT_ENCODING: TextEncoding = TextEncoding::Windows1252;
+
+/// Supported ERF-family container signatures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ErfFileType {
+    /// Generic ERF archive (`ERF `).
+    Erf,
+    /// Module archive (`MOD `).
+    Mod,
+    /// Save archive (`SAV `).
+    Sav,
+}
+
+impl ErfFileType {
+    fn from_fourcc(fourcc: [u8; 4]) -> Option<Self> {
+        match &fourcc {
+            b"ERF " => Some(Self::Erf),
+            b"MOD " => Some(Self::Mod),
+            b"SAV " => Some(Self::Sav),
+            _ => None,
+        }
+    }
+
+    fn fourcc(self) -> [u8; 4] {
+        match self {
+            Self::Erf => *b"ERF ",
+            Self::Mod => *b"MOD ",
+            Self::Sav => *b"SAV ",
+        }
+    }
+}
+
+/// One localized ERF description entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ErfLocalizedString {
+    /// Language ID.
+    pub language_id: u32,
+    /// Localized text.
+    pub text: String,
+}
+
+/// One resource entry stored in an ERF/MOD/SAV archive.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ErfResource {
+    /// Resource name (up to 16 bytes on disk).
+    pub resref: String,
+    /// Raw resource type ID from the key table.
+    pub resource_type_id: u16,
+    /// Resource payload bytes.
+    pub data: Vec<u8>,
+}
+
+/// In-memory ERF/MOD/SAV container.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Erf {
+    /// Container signature.
+    pub file_type: ErfFileType,
+    /// Build year (`years since 1900`).
+    pub build_year: u32,
+    /// Build day of year (`1..=366`).
+    pub build_day: u32,
+    /// Description TLK string reference (`-1` when absent).
+    pub description_strref: i32,
+    /// Localized description entries.
+    pub localized_strings: Vec<ErfLocalizedString>,
+    /// Ordered archive resources.
+    pub resources: Vec<ErfResource>,
+}
+
+impl Erf {
+    /// Creates an empty archive for `file_type`.
+    pub fn new(file_type: ErfFileType) -> Self {
+        Self {
+            file_type,
+            build_year: 0,
+            build_day: 0,
+            description_strref: -1,
+            localized_strings: Vec::new(),
+            resources: Vec::new(),
+        }
+    }
+
+    /// Appends one resource entry.
+    pub fn push_resource(
+        &mut self,
+        resref: impl Into<String>,
+        resource_type_id: u16,
+        data: Vec<u8>,
+    ) {
+        self.resources.push(ErfResource {
+            resref: resref.into(),
+            resource_type_id,
+            data,
+        });
+    }
+
+    /// Returns the first matching resource payload.
+    pub fn resource(&self, resref: &str, resource_type_id: u16) -> Option<&[u8]> {
+        self.resources
+            .iter()
+            .find(|resource| {
+                resource.resource_type_id == resource_type_id
+                    && resource.resref.eq_ignore_ascii_case(resref)
+            })
+            .map(|resource| resource.data.as_slice())
+    }
+}
+
+/// Errors produced while parsing or serializing ERF binary data.
+#[derive(Debug)]
+pub enum ErfBinaryError {
+    /// I/O read/write failure.
+    Io(std::io::Error),
+    /// Header signature is not a supported ERF family type.
+    InvalidMagic([u8; 4]),
+    /// Header version is unsupported.
+    InvalidVersion([u8; 4]),
+    /// Header/body layout is invalid or truncated.
+    InvalidHeader(String),
+    /// Archive content is structurally invalid.
+    InvalidData(String),
+    /// Value cannot fit on-disk integer width.
+    ValueOverflow(&'static str),
+    /// Resource name cannot fit in 16-byte ERF key field.
+    ResRefTooLong {
+        /// Resource name.
+        resref: String,
+        /// Encoded byte length.
+        len: usize,
+        /// Maximum allowed length.
+        max: usize,
+    },
+    /// Resource name contains an embedded NUL byte.
+    ResRefContainsNul {
+        /// Resource name.
+        resref: String,
+    },
+    /// Text cannot be represented as ERF encoding.
+    TextEncoding {
+        /// Value context.
+        context: String,
+        /// Encoding error details.
+        source: EncodeTextError,
+    },
+    /// Text bytes cannot be decoded as ERF encoding.
+    TextDecoding {
+        /// Value context.
+        context: String,
+        /// Decoding error details.
+        source: DecodeTextError,
+    },
+}
+
+impl Display for ErfBinaryError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Io(err) => write!(f, "{err}"),
+            Self::InvalidMagic(magic) => write!(f, "invalid ERF magic: {magic:?}"),
+            Self::InvalidVersion(version) => write!(f, "invalid ERF version: {version:?}"),
+            Self::InvalidHeader(msg) => write!(f, "invalid ERF header: {msg}"),
+            Self::InvalidData(msg) => write!(f, "invalid ERF data: {msg}"),
+            Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
+            Self::ResRefTooLong { resref, len, max } => {
+                write!(f, "resref `{resref}` has encoded length {len} (max {max})")
+            }
+            Self::ResRefContainsNul { resref } => {
+                write!(f, "resref `{resref}` contains NUL byte")
+            }
+            Self::TextEncoding { context, source } => {
+                write!(f, "ERF text encoding failed for {context}: {source}")
+            }
+            Self::TextDecoding { context, source } => {
+                write!(f, "ERF text decoding failed for {context}: {source}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ErfBinaryError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(err) => Some(err),
+            Self::TextEncoding { source, .. } => Some(source),
+            Self::TextDecoding { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for ErfBinaryError {
+    fn from(value: std::io::Error) -> Self {
+        Self::Io(value)
+    }
+}
+
+/// Reads an ERF/MOD/SAV archive from a seekable reader.
+pub fn read_erf<R: Read + Seek>(reader: &mut R) -> Result<Erf, ErfBinaryError> {
+    reader.seek(SeekFrom::Start(0))?;
+    let mut bytes = Vec::new();
+    reader.read_to_end(&mut bytes)?;
+    read_erf_from_bytes(&bytes)
+}
+
+/// Reads an ERF/MOD/SAV archive from bytes.
+pub fn read_erf_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError> {
+    if bytes.len() < FILE_HEADER_SIZE {
+        return Err(ErfBinaryError::InvalidHeader(
+            "file smaller than ERF header".into(),
+        ));
+    }
+
+    let magic = read_fourcc(bytes, 0)?;
+    let file_type = ErfFileType::from_fourcc(magic).ok_or(ErfBinaryError::InvalidMagic(magic))?;
+    let version = read_fourcc(bytes, 4)?;
+    if version != ERF_VERSION_V10 {
+        return Err(ErfBinaryError::InvalidVersion(version));
+    }
+
+    let language_count = to_usize(read_u32(bytes, 8)?, "language_count")?;
+    let localized_string_size = to_usize(read_u32(bytes, 12)?, "localized_string_size")?;
+    let entry_count = to_usize(read_u32(bytes, 16)?, "entry_count")?;
+    let localized_strings_offset = to_usize(read_u32(bytes, 20)?, "localized_strings_offset")?;
+    let mut keys_offset = to_usize(read_u32(bytes, 24)?, "keys_offset")?;
+    let mut resources_offset = to_usize(read_u32(bytes, 28)?, "resources_offset")?;
+    let build_year = read_u32(bytes, 32)?;
+    let build_day = read_u32(bytes, 36)?;
+    let description_strref = i32::from_le_bytes(read_u32(bytes, 40)?.to_le_bytes());
+
+    // Some files use implicit offsets when these values are zero.
+    if keys_offset == 0 {
+        keys_offset = FILE_HEADER_SIZE;
+    }
+    if resources_offset == 0 {
+        resources_offset = keys_offset
+            .checked_add(entry_count.checked_mul(KEY_ENTRY_SIZE).ok_or(
+                ErfBinaryError::InvalidHeader("keys table size overflow".into()),
+            )?)
+            .ok_or(ErfBinaryError::InvalidHeader(
+                "resources offset overflow".into(),
+            ))?;
+    }
+
+    let mut localized_strings = Vec::new();
+    if language_count > 0 {
+        if localized_string_size < 8 {
+            return Err(ErfBinaryError::InvalidHeader(
+                "localized string block too small".into(),
+            ));
+        }
+        check_slice_in_bounds(
+            bytes,
+            localized_strings_offset,
+            localized_string_size,
+            "localized string block",
+        )?;
+        let block_end = localized_strings_offset + localized_string_size;
+        let mut cursor = localized_strings_offset;
+        for index in 0..language_count {
+            if cursor.checked_add(8).is_none_or(|end| end > block_end) {
+                return Err(ErfBinaryError::InvalidData(format!(
+                    "localized string entry {index} header out of bounds"
+                )));
+            }
+            let language_id = read_u32(bytes, cursor)?;
+            let text_len = to_usize(read_u32(bytes, cursor + 4)?, "localized_string_len")?;
+            cursor += 8;
+            if cursor
+                .checked_add(text_len)
+                .is_none_or(|end| end > block_end)
+            {
+                return Err(ErfBinaryError::InvalidData(format!(
+                    "localized string entry {index} text out of bounds"
+                )));
+            }
+            let text_bytes = bytes.get(cursor..cursor + text_len).ok_or_else(|| {
+                ErfBinaryError::InvalidData(format!(
+                    "localized string entry {index} bytes are missing"
+                ))
+            })?;
+            let text = decode_text_strict(text_bytes, ERF_TEXT_ENCODING).map_err(|source| {
+                ErfBinaryError::TextDecoding {
+                    context: format!("localized_strings[{index}]"),
+                    source,
+                }
+            })?;
+            localized_strings.push(ErfLocalizedString { language_id, text });
+            cursor += text_len;
+        }
+    }
+
+    let keys_table_size =
+        entry_count
+            .checked_mul(KEY_ENTRY_SIZE)
+            .ok_or(ErfBinaryError::InvalidHeader(
+                "keys table size overflow".into(),
+            ))?;
+    let resources_table_size =
+        entry_count
+            .checked_mul(RESOURCE_ENTRY_SIZE)
+            .ok_or(ErfBinaryError::InvalidHeader(
+                "resources table size overflow".into(),
+            ))?;
+    check_slice_in_bounds(bytes, keys_offset, keys_table_size, "keys table")?;
+    check_slice_in_bounds(
+        bytes,
+        resources_offset,
+        resources_table_size,
+        "resources table",
+    )?;
+
+    let mut keys = Vec::with_capacity(entry_count);
+    for key_index in 0..entry_count {
+        let base = keys_offset + key_index * KEY_ENTRY_SIZE;
+        let raw_resref = bytes
+            .get(base..base + 16)
+            .ok_or_else(|| ErfBinaryError::InvalidData("resref key bytes missing".into()))?;
+        let end = raw_resref.iter().position(|byte| *byte == 0).unwrap_or(16);
+        let resref =
+            decode_text_strict(&raw_resref[..end], ERF_TEXT_ENCODING).map_err(|source| {
+                ErfBinaryError::TextDecoding {
+                    context: format!("keys[{key_index}].resref"),
+                    source,
+                }
+            })?;
+        let resource_id = to_usize(read_u32(bytes, base + 16)?, "resource_id")?;
+        let resource_type_id = read_u16(bytes, base + 20)?;
+        keys.push((resref, resource_id, resource_type_id));
+    }
+
+    let mut resources_meta = Vec::with_capacity(entry_count);
+    for resource_index in 0..entry_count {
+        let base = resources_offset + resource_index * RESOURCE_ENTRY_SIZE;
+        let data_offset = to_usize(read_u32(bytes, base)?, "resource_data_offset")?;
+        let data_size = to_usize(read_u32(bytes, base + 4)?, "resource_data_size")?;
+        check_slice_in_bounds(
+            bytes,
+            data_offset,
+            data_size,
+            &format!("resource data[{resource_index}]"),
+        )?;
+        resources_meta.push((data_offset, data_size));
+    }
+
+    let mut resources = Vec::with_capacity(entry_count);
+    for (key_index, (resref, resource_id, resource_type_id)) in keys.into_iter().enumerate() {
+        let (data_offset, data_size) = resources_meta.get(resource_id).ok_or_else(|| {
+            ErfBinaryError::InvalidData(format!(
+                "keys[{key_index}] references missing resource id {resource_id}"
+            ))
+        })?;
+        let data = bytes
+            .get(*data_offset..(*data_offset + *data_size))
+            .ok_or_else(|| {
+                ErfBinaryError::InvalidData(format!(
+                    "resource data slice missing for keys[{key_index}]"
+                ))
+            })?
+            .to_vec();
+        resources.push(ErfResource {
+            resref,
+            resource_type_id,
+            data,
+        });
+    }
+
+    Ok(Erf {
+        file_type,
+        build_year,
+        build_day,
+        description_strref,
+        localized_strings,
+        resources,
+    })
+}
+
+/// Writes an ERF/MOD/SAV archive to a writer.
+pub fn write_erf<W: Write>(writer: &mut W, erf: &Erf) -> Result<(), ErfBinaryError> {
+    let entry_count = u32::try_from(erf.resources.len())
+        .map_err(|_| ErfBinaryError::ValueOverflow("entry_count"))?;
+
+    let mut localized_bytes = Vec::new();
+    for (index, entry) in erf.localized_strings.iter().enumerate() {
+        push_u32(&mut localized_bytes, entry.language_id);
+        let encoded = encode_text(&entry.text, ERF_TEXT_ENCODING).map_err(|source| {
+            ErfBinaryError::TextEncoding {
+                context: format!("localized_strings[{index}]"),
+                source,
+            }
+        })?;
+        let encoded_len = u32::try_from(encoded.len())
+            .map_err(|_| ErfBinaryError::ValueOverflow("localized_string_len"))?;
+        push_u32(&mut localized_bytes, encoded_len);
+        localized_bytes.extend_from_slice(&encoded);
+    }
+    let language_count = u32::try_from(erf.localized_strings.len())
+        .map_err(|_| ErfBinaryError::ValueOverflow("language_count"))?;
+    let localized_size = u32::try_from(localized_bytes.len())
+        .map_err(|_| ErfBinaryError::ValueOverflow("localized_string_size"))?;
+
+    let localized_offset = u32::try_from(FILE_HEADER_SIZE)
+        .map_err(|_| ErfBinaryError::ValueOverflow("localized_offset"))?;
+    let keys_offset = localized_offset
+        .checked_add(localized_size)
+        .ok_or(ErfBinaryError::ValueOverflow("keys_offset"))?;
+    let resources_offset = keys_offset
+        .checked_add(
+            entry_count
+                .checked_mul(KEY_ENTRY_SIZE as u32)
+                .ok_or(ErfBinaryError::ValueOverflow("resources_offset"))?,
+        )
+        .ok_or(ErfBinaryError::ValueOverflow("resources_offset"))?;
+
+    writer.write_all(&erf.file_type.fourcc())?;
+    writer.write_all(&ERF_VERSION_V10)?;
+    write_u32(writer, language_count)?;
+    write_u32(writer, localized_size)?;
+    write_u32(writer, entry_count)?;
+    write_u32(writer, localized_offset)?;
+    write_u32(writer, keys_offset)?;
+    write_u32(writer, resources_offset)?;
+    write_u32(writer, erf.build_year)?;
+    write_u32(writer, erf.build_day)?;
+    write_u32(
+        writer,
+        u32::from_le_bytes(erf.description_strref.to_le_bytes()),
+    )?;
+    writer.write_all(&[0_u8; 116])?;
+
+    writer.write_all(&localized_bytes)?;
+
+    for (index, resource) in erf.resources.iter().enumerate() {
+        let encoded_resref =
+            encode_text(&resource.resref, ERF_TEXT_ENCODING).map_err(|source| {
+                ErfBinaryError::TextEncoding {
+                    context: format!("resources[{index}].resref"),
+                    source,
+                }
+            })?;
+        if resource.resref.contains('\0') {
+            return Err(ErfBinaryError::ResRefContainsNul {
+                resref: resource.resref.clone(),
+            });
+        }
+        if encoded_resref.len() > 16 {
+            return Err(ErfBinaryError::ResRefTooLong {
+                resref: resource.resref.clone(),
+                len: encoded_resref.len(),
+                max: 16,
+            });
+        }
+        let mut key_resref = [0_u8; 16];
+        key_resref[..encoded_resref.len()].copy_from_slice(&encoded_resref);
+        writer.write_all(&key_resref)?;
+        write_u32(
+            writer,
+            u32::try_from(index).map_err(|_| ErfBinaryError::ValueOverflow("resource_id"))?,
+        )?;
+        write_u16(writer, resource.resource_type_id)?;
+        write_u16(writer, 0)?;
+    }
+
+    let mut next_data_offset = resources_offset
+        .checked_add(
+            entry_count
+                .checked_mul(RESOURCE_ENTRY_SIZE as u32)
+                .ok_or(ErfBinaryError::ValueOverflow("data_offset"))?,
+        )
+        .ok_or(ErfBinaryError::ValueOverflow("data_offset"))?;
+    for resource in &erf.resources {
+        write_u32(writer, next_data_offset)?;
+        let data_len = u32::try_from(resource.data.len())
+            .map_err(|_| ErfBinaryError::ValueOverflow("resource_size"))?;
+        write_u32(writer, data_len)?;
+        next_data_offset = next_data_offset
+            .checked_add(data_len)
+            .ok_or(ErfBinaryError::ValueOverflow("data_offset"))?;
+    }
+
+    for resource in &erf.resources {
+        writer.write_all(&resource.data)?;
+    }
+    Ok(())
+}
+
+/// Serializes an ERF/MOD/SAV archive to bytes.
+pub fn write_erf_to_vec(erf: &Erf) -> Result<Vec<u8>, ErfBinaryError> {
+    let mut cursor = Cursor::new(Vec::new());
+    write_erf(&mut cursor, erf)?;
+    Ok(cursor.into_inner())
+}
+
+fn check_slice_in_bounds(
+    bytes: &[u8],
+    offset: usize,
+    size: usize,
+    label: &str,
+) -> Result<(), ErfBinaryError> {
+    if offset.checked_add(size).is_none_or(|end| end > bytes.len()) {
+        return Err(ErfBinaryError::InvalidHeader(format!(
+            "{label} exceeds file bounds"
+        )));
+    }
+    Ok(())
+}
+
+fn to_usize(value: u32, field: &'static str) -> Result<usize, ErfBinaryError> {
+    usize::try_from(value).map_err(|_| {
+        ErfBinaryError::InvalidHeader(format!("{field} does not fit target platform usize"))
+    })
+}
+
+fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], ErfBinaryError> {
+    let end = offset
+        .checked_add(4)
+        .ok_or_else(|| ErfBinaryError::InvalidHeader("fourcc read overflow".into()))?;
+    let raw = bytes.get(offset..end).ok_or_else(|| {
+        ErfBinaryError::InvalidHeader("unexpected EOF while reading fourcc".into())
+    })?;
+    let mut out = [0_u8; 4];
+    out.copy_from_slice(raw);
+    Ok(out)
+}
+
+fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, ErfBinaryError> {
+    let end = offset
+        .checked_add(4)
+        .ok_or_else(|| ErfBinaryError::InvalidHeader("u32 read overflow".into()))?;
+    let raw = bytes
+        .get(offset..end)
+        .ok_or_else(|| ErfBinaryError::InvalidHeader("unexpected EOF while reading u32".into()))?;
+    let mut out = [0_u8; 4];
+    out.copy_from_slice(raw);
+    Ok(u32::from_le_bytes(out))
+}
+
+fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, ErfBinaryError> {
+    let end = offset
+        .checked_add(2)
+        .ok_or_else(|| ErfBinaryError::InvalidHeader("u16 read overflow".into()))?;
+    let raw = bytes
+        .get(offset..end)
+        .ok_or_else(|| ErfBinaryError::InvalidHeader("unexpected EOF while reading u16".into()))?;
+    let mut out = [0_u8; 2];
+    out.copy_from_slice(raw);
+    Ok(u16::from_le_bytes(out))
+}
+
+fn write_u32<W: Write>(writer: &mut W, value: u32) -> Result<(), ErfBinaryError> {
+    writer.write_all(&value.to_le_bytes())?;
+    Ok(())
+}
+
+fn write_u16<W: Write>(writer: &mut W, value: u16) -> Result<(), ErfBinaryError> {
+    writer.write_all(&value.to_le_bytes())?;
+    Ok(())
+}
+
+fn push_u32(bytes: &mut Vec<u8>, value: u32) {
+    bytes.extend_from_slice(&value.to_le_bytes());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PYKOTOR_TEST_ERF: &[u8] =
+        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.erf");
+    const PYKOTOR_CAPSULE_MOD: &[u8] =
+        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/capsule.mod");
+
+    #[test]
+    fn parses_pykotor_erf_fixture() {
+        let erf = read_erf_from_bytes(PYKOTOR_TEST_ERF).expect("fixture should parse");
+        assert_eq!(erf.file_type, ErfFileType::Erf);
+        assert_eq!(erf.resources.len(), 3);
+        assert_eq!(erf.resource("1", 10), Some(b"abc".as_slice()));
+        assert_eq!(erf.resource("2", 10), Some(b"def".as_slice()));
+        assert_eq!(erf.resource("3", 10), Some(b"ghi".as_slice()));
+    }
+
+    #[test]
+    fn parses_real_mod_fixture() {
+        let erf = read_erf_from_bytes(PYKOTOR_CAPSULE_MOD).expect("fixture should parse");
+        assert_eq!(erf.file_type, ErfFileType::Mod);
+        assert_eq!(erf.resources.len(), 3);
+        assert_eq!(erf.resources[0].resref, "001ebo");
+        assert!(!erf.resources[0].data.is_empty());
+    }
+
+    #[test]
+    fn roundtrip_synthetic_erf_with_localized_strings() {
+        let mut erf = Erf::new(ErfFileType::Erf);
+        erf.build_year = 123;
+        erf.build_day = 42;
+        erf.description_strref = -1;
+        erf.localized_strings.push(ErfLocalizedString {
+            language_id: 0,
+            text: "Test Module".into(),
+        });
+        erf.localized_strings.push(ErfLocalizedString {
+            language_id: 3,
+            text: "Modulo".into(),
+        });
+        erf.push_resource("alpha", 2017, b"abc".to_vec());
+        erf.push_resource("beta", 2018, b"defghi".to_vec());
+
+        let bytes = write_erf_to_vec(&erf).expect("write should succeed");
+        let parsed = read_erf_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed, erf);
+    }
+
+    #[test]
+    fn read_write_roundtrip_preserves_fixture_semantics() {
+        let parsed = read_erf_from_bytes(PYKOTOR_TEST_ERF).expect("fixture should parse");
+        let bytes = write_erf_to_vec(&parsed).expect("write should succeed");
+        let reparsed = read_erf_from_bytes(&bytes).expect("re-read should succeed");
+        assert_eq!(reparsed, parsed);
+    }
+
+    #[test]
+    fn rejects_invalid_version() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(b"ERF ");
+        bytes[4..8].copy_from_slice(b"V9.9");
+        let err = read_erf_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, ErfBinaryError::InvalidVersion(_)));
+    }
+
+    #[test]
+    fn rejects_out_of_range_resource_id() {
+        let mut bytes = PYKOTOR_TEST_ERF.to_vec();
+        let key_offset = u32::from_le_bytes(bytes[24..28].try_into().expect("key offset")) as usize;
+        bytes[key_offset + 16..key_offset + 20].copy_from_slice(&9_u32.to_le_bytes());
+
+        let err = read_erf_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, ErfBinaryError::InvalidData(_)));
+    }
+
+    #[test]
+    fn fallback_offsets_handle_zero_header_offsets() {
+        let mut bytes = PYKOTOR_TEST_ERF.to_vec();
+        bytes[24..28].copy_from_slice(&0_u32.to_le_bytes());
+        bytes[28..32].copy_from_slice(&0_u32.to_le_bytes());
+
+        let erf = read_erf_from_bytes(&bytes).expect("should parse with fallback offsets");
+        assert_eq!(erf.resources.len(), 3);
+        assert_eq!(erf.resource("1", 10), Some(b"abc".as_slice()));
+    }
+
+    #[test]
+    fn writer_rejects_long_resref() {
+        let mut erf = Erf::new(ErfFileType::Erf);
+        erf.push_resource("this_name_is_too_long", 2017, b"abc".to_vec());
+        let err = write_erf_to_vec(&erf).expect_err("must fail");
+        assert!(matches!(err, ErfBinaryError::ResRefTooLong { .. }));
+    }
+
+    #[test]
+    fn writer_supports_sav_signature() {
+        let mut erf = Erf::new(ErfFileType::Sav);
+        erf.description_strref = 0;
+        erf.push_resource("save001", 2017, vec![1, 2, 3, 4]);
+
+        let bytes = write_erf_to_vec(&erf).expect("write should succeed");
+        assert_eq!(&bytes[0..4], b"SAV ");
+        let parsed = read_erf_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed.file_type, ErfFileType::Sav);
+    }
+}

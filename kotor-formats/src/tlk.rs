@@ -1,7 +1,7 @@
 use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Seek, SeekFrom, Write};
 
-use kotor_core::ResRef;
+use kotor_core::{decode_text, encode_text, EncodeTextError, ResRef, TextEncoding};
 
 /// TLK file type marker.
 const TLK_MAGIC: &[u8; 4] = b"TLK ";
@@ -11,7 +11,6 @@ const TLK_VERSION_V3: &[u8; 4] = b"V3.0";
 const FILE_HEADER_SIZE: usize = 20;
 /// Per-entry header size in bytes.
 const ENTRY_SIZE: usize = 40;
-
 /// In-memory representation of a TLK talk table.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tlk {
@@ -61,6 +60,21 @@ impl TlkEntry {
             voiceover,
         }
     }
+
+    /// Returns a canonicalized entry that enforces internally consistent flags.
+    pub fn normalized(&self) -> Self {
+        let mut normalized = self.clone();
+        normalized.text_present = !normalized.text.is_empty();
+        normalized.sound_present = !normalized.voiceover.is_blank();
+        if !normalized.sound_present {
+            normalized.sound_length_present = false;
+            normalized.sound_length = 0.0;
+        } else {
+            normalized.sound_length_present =
+                normalized.sound_length_present || normalized.sound_length != 0.0;
+        }
+        normalized
+    }
 }
 
 /// Errors produced while parsing or serializing TLK binary data.
@@ -76,6 +90,13 @@ pub enum TlkBinaryError {
     InvalidHeader(String),
     /// Value cannot be represented in binary field width.
     ValueOverflow(&'static str),
+    /// Entry text contains characters that cannot be represented in Windows-1252.
+    TextEncoding {
+        /// Index of the entry that failed to encode.
+        entry_index: usize,
+        /// Source encoding error with exact character location.
+        source: EncodeTextError,
+    },
 }
 
 impl Display for TlkBinaryError {
@@ -86,11 +107,25 @@ impl Display for TlkBinaryError {
             Self::InvalidVersion(version) => write!(f, "invalid TLK version: {version:?}"),
             Self::InvalidHeader(msg) => write!(f, "invalid TLK header: {msg}"),
             Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
+            Self::TextEncoding {
+                entry_index,
+                source,
+            } => {
+                write!(f, "entry {entry_index} text encoding failed: {source}")
+            }
         }
     }
 }
 
-impl std::error::Error for TlkBinaryError {}
+impl std::error::Error for TlkBinaryError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(err) => Some(err),
+            Self::TextEncoding { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
 
 impl From<std::io::Error> for TlkBinaryError {
     fn from(value: std::io::Error) -> Self {
@@ -114,12 +149,12 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
         ));
     }
 
-    let magic = <[u8; 4]>::try_from(&bytes[0..4]).expect("slice length is fixed");
+    let magic = read_fourcc(bytes, 0)?;
     if &magic != TLK_MAGIC {
         return Err(TlkBinaryError::InvalidMagic(magic));
     }
 
-    let version = <[u8; 4]>::try_from(&bytes[4..8]).expect("slice length is fixed");
+    let version = read_fourcc(bytes, 4)?;
     if &version != TLK_VERSION_V3 {
         return Err(TlkBinaryError::InvalidVersion(version));
     }
@@ -184,7 +219,7 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
             )));
         }
 
-        let text = decode_windows_1252(&bytes[text_start..text_end]);
+        let text = decode_text(&bytes[text_start..text_end], TextEncoding::Windows1252);
         tlk.entries.push(TlkEntry {
             text,
             voiceover,
@@ -221,31 +256,38 @@ pub fn write_tlk<W: Write>(writer: &mut W, tlk: &Tlk) -> Result<(), TlkBinaryErr
     writer.write_all(&entries_offset.to_le_bytes())?;
 
     let mut text_blob = Vec::new();
-    for entry in &tlk.entries {
-        let text_bytes = encode_windows_1252(&entry.text);
+    for (entry_index, entry) in tlk.entries.iter().enumerate() {
+        let normalized = entry.normalized();
+        let text_bytes =
+            encode_text(&normalized.text, TextEncoding::Windows1252).map_err(|source| {
+                TlkBinaryError::TextEncoding {
+                    entry_index,
+                    source,
+                }
+            })?;
         let text_offset = u32::try_from(text_blob.len())
             .map_err(|_| TlkBinaryError::ValueOverflow("text_offset"))?;
         let text_length = u32::try_from(text_bytes.len())
             .map_err(|_| TlkBinaryError::ValueOverflow("text_length"))?;
 
         let mut flags = 0_u32;
-        if entry.text_present {
+        if normalized.text_present {
             flags |= 0x0001;
         }
-        if entry.sound_present {
+        if normalized.sound_present {
             flags |= 0x0002;
         }
-        if entry.sound_length_present {
+        if normalized.sound_length_present {
             flags |= 0x0004;
         }
 
         writer.write_all(&flags.to_le_bytes())?;
-        write_resref_field(writer, &entry.voiceover)?;
+        write_resref_field(writer, &normalized.voiceover)?;
         writer.write_all(&0_u32.to_le_bytes())?;
         writer.write_all(&0_u32.to_le_bytes())?;
         writer.write_all(&text_offset.to_le_bytes())?;
         writer.write_all(&text_length.to_le_bytes())?;
-        writer.write_all(&entry.sound_length.to_le_bytes())?;
+        writer.write_all(&normalized.sound_length.to_le_bytes())?;
 
         text_blob.extend_from_slice(&text_bytes);
     }
@@ -273,6 +315,19 @@ fn write_resref_field<W: Write>(writer: &mut W, resref: &ResRef) -> Result<(), T
     Ok(())
 }
 
+/// Reads a four-byte tag from a byte slice.
+fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], TlkBinaryError> {
+    let end = offset
+        .checked_add(4)
+        .ok_or_else(|| TlkBinaryError::InvalidHeader("fourcc read overflow".into()))?;
+    let raw = bytes.get(offset..end).ok_or_else(|| {
+        TlkBinaryError::InvalidHeader("unexpected EOF while reading fourcc".into())
+    })?;
+    let mut out = [0_u8; 4];
+    out.copy_from_slice(raw);
+    Ok(out)
+}
+
 /// Reads little-endian `u32` from a byte slice.
 fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, TlkBinaryError> {
     let end = offset
@@ -281,8 +336,9 @@ fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, TlkBinaryError> {
     let raw = bytes
         .get(offset..end)
         .ok_or_else(|| TlkBinaryError::InvalidHeader("unexpected EOF while reading u32".into()))?;
-    let arr = <[u8; 4]>::try_from(raw).expect("slice length is fixed");
-    Ok(u32::from_le_bytes(arr))
+    let mut out = [0_u8; 4];
+    out.copy_from_slice(raw);
+    Ok(u32::from_le_bytes(out))
 }
 
 /// Reads little-endian `f32` from a byte slice.
@@ -293,88 +349,9 @@ fn read_f32(bytes: &[u8], offset: usize) -> Result<f32, TlkBinaryError> {
     let raw = bytes
         .get(offset..end)
         .ok_or_else(|| TlkBinaryError::InvalidHeader("unexpected EOF while reading f32".into()))?;
-    let arr = <[u8; 4]>::try_from(raw).expect("slice length is fixed");
-    Ok(f32::from_le_bytes(arr))
-}
-
-/// Decodes bytes using Windows-1252 fallback mapping.
-fn decode_windows_1252(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| decode_byte_1252(*byte)).collect()
-}
-
-/// Decodes one Windows-1252 byte into Unicode.
-fn decode_byte_1252(byte: u8) -> char {
-    match byte {
-        0x80 => '\u{20AC}',
-        0x82 => '\u{201A}',
-        0x83 => '\u{0192}',
-        0x84 => '\u{201E}',
-        0x85 => '\u{2026}',
-        0x86 => '\u{2020}',
-        0x87 => '\u{2021}',
-        0x88 => '\u{02C6}',
-        0x89 => '\u{2030}',
-        0x8A => '\u{0160}',
-        0x8B => '\u{2039}',
-        0x8C => '\u{0152}',
-        0x8E => '\u{017D}',
-        0x91 => '\u{2018}',
-        0x92 => '\u{2019}',
-        0x93 => '\u{201C}',
-        0x94 => '\u{201D}',
-        0x95 => '\u{2022}',
-        0x96 => '\u{2013}',
-        0x97 => '\u{2014}',
-        0x98 => '\u{02DC}',
-        0x99 => '\u{2122}',
-        0x9A => '\u{0161}',
-        0x9B => '\u{203A}',
-        0x9C => '\u{0153}',
-        0x9E => '\u{017E}',
-        0x9F => '\u{0178}',
-        _ => char::from(byte),
-    }
-}
-
-/// Encodes text as Windows-1252 bytes.
-fn encode_windows_1252(input: &str) -> Vec<u8> {
-    input.chars().map(encode_char_1252).collect()
-}
-
-/// Encodes one Unicode scalar to Windows-1252, replacing unsupported chars.
-fn encode_char_1252(ch: char) -> u8 {
-    match ch {
-        '\u{20AC}' => 0x80,
-        '\u{201A}' => 0x82,
-        '\u{0192}' => 0x83,
-        '\u{201E}' => 0x84,
-        '\u{2026}' => 0x85,
-        '\u{2020}' => 0x86,
-        '\u{2021}' => 0x87,
-        '\u{02C6}' => 0x88,
-        '\u{2030}' => 0x89,
-        '\u{0160}' => 0x8A,
-        '\u{2039}' => 0x8B,
-        '\u{0152}' => 0x8C,
-        '\u{017D}' => 0x8E,
-        '\u{2018}' => 0x91,
-        '\u{2019}' => 0x92,
-        '\u{201C}' => 0x93,
-        '\u{201D}' => 0x94,
-        '\u{2022}' => 0x95,
-        '\u{2013}' => 0x96,
-        '\u{2014}' => 0x97,
-        '\u{02DC}' => 0x98,
-        '\u{2122}' => 0x99,
-        '\u{0161}' => 0x9A,
-        '\u{203A}' => 0x9B,
-        '\u{0153}' => 0x9C,
-        '\u{017E}' => 0x9E,
-        '\u{0178}' => 0x9F,
-        _ if ch.is_ascii() => ch as u8,
-        _ if (ch as u32) >= 0x00A0 && (ch as u32) <= 0x00FF => ch as u8,
-        _ => b'?',
-    }
+    let mut out = [0_u8; 4];
+    out.copy_from_slice(raw);
+    Ok(f32::from_le_bytes(out))
 }
 
 #[cfg(test)]
@@ -411,8 +388,40 @@ mod tests {
     }
 
     #[test]
-    fn cp1252_decodes_smart_quotes() {
-        let text = decode_windows_1252(&[0x93, b'H', b'i', 0x94]);
-        assert_eq!(text, "“Hi”");
+    fn writer_normalizes_inconsistent_entry_flags() {
+        let mut tlk = Tlk::new(0);
+        let mut inconsistent = TlkEntry::new("Line", ResRef::blank());
+        inconsistent.text_present = false;
+        inconsistent.sound_present = true;
+        inconsistent.sound_length_present = true;
+        inconsistent.sound_length = 2.0;
+        tlk.entries.push(inconsistent);
+
+        let bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
+        let parsed = read_tlk_from_bytes(&bytes).expect("read should succeed");
+        let entry = &parsed.entries[0];
+        assert!(entry.text_present);
+        assert!(!entry.sound_present);
+        assert!(!entry.sound_length_present);
+        assert_eq!(entry.sound_length, 0.0);
+    }
+
+    #[test]
+    fn writer_rejects_unencodable_text() {
+        let mut tlk = Tlk::new(0);
+        tlk.entries
+            .push(TlkEntry::new("Unsupported 😀", ResRef::blank()));
+
+        let err = write_tlk_to_vec(&tlk).expect_err("write must fail");
+        match err {
+            TlkBinaryError::TextEncoding {
+                entry_index,
+                source,
+            } => {
+                assert_eq!(entry_index, 0);
+                assert_eq!(source.character, '😀');
+            }
+            other => panic!("unexpected error variant: {other}"),
+        }
     }
 }

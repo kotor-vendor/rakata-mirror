@@ -1,48 +1,90 @@
+/// Known KotOR resource types used for extension mapping and dispatch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ResourceType {
+    /// Unknown or unsupported type.
     Invalid,
+    /// Generic GFF container.
     Gff,
+    /// Area (`.are`) GFF generic.
     Are,
+    /// Dialogue (`.dlg`) GFF generic.
     Dlg,
+    /// Module instance (`.git`) GFF generic.
     Git,
+    /// Module info (`.ifo`) GFF generic.
     Ifo,
+    /// Journal (`.jrl`) GFF generic.
     Jrl,
+    /// Pathing (`.pth`) GFF generic.
     Pth,
+    /// Creature (`.utc`) GFF generic.
     Utc,
+    /// Door (`.utd`) GFF generic.
     Utd,
+    /// Encounter (`.ute`) GFF generic.
     Ute,
+    /// Item (`.uti`) GFF generic.
     Uti,
+    /// Merchant (`.utm`) GFF generic.
     Utm,
+    /// Placeable (`.utp`) GFF generic.
     Utp,
+    /// Sound (`.uts`) GFF generic.
     Uts,
+    /// Trigger (`.utt`) GFF generic.
     Utt,
+    /// Waypoint (`.utw`) GFF generic.
     Utw,
+    /// 2DA table.
     TwoDa,
+    /// TLK talk table.
     Tlk,
+    /// ERF archive.
     Erf,
+    /// MOD archive.
     Mod,
+    /// SAV archive.
     Sav,
+    /// RIM archive.
     Rim,
+    /// BIF archive.
     Bif,
+    /// BZF archive variant.
     Bzf,
+    /// KEY index.
     Key,
+    /// LIP file.
     Lip,
+    /// SSF file.
     Ssf,
+    /// LYT file.
     Lyt,
+    /// VIS file.
     Vis,
+    /// LTR file.
     Ltr,
+    /// TXI sidecar text.
     Txi,
+    /// TPC texture.
     Tpc,
+    /// TGA texture.
     Tga,
+    /// DDS texture.
     Dds,
+    /// WAV (including KotOR-obfuscated variants).
     Wav,
+    /// BWM walkmesh.
     Bwm,
+    /// WOK walkmesh extension.
     Wok,
+    /// MDL model.
     Mdl,
+    /// NCS compiled script.
     Ncs,
 }
 
 impl ResourceType {
+    /// Returns the canonical lowercase extension (without dot).
     pub fn extension(self) -> &'static str {
         match self {
             Self::Invalid => "",
@@ -88,6 +130,10 @@ impl ResourceType {
         }
     }
 
+    /// Maps a file extension to [`ResourceType`].
+    ///
+    /// The input can include or omit the leading dot and is matched
+    /// case-insensitively.
     pub fn from_extension(ext: &str) -> Self {
         let normalized = ext.trim().trim_start_matches('.').to_ascii_lowercase();
         match normalized.as_str() {

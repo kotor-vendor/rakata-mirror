@@ -1,7 +1,15 @@
 use crate::ResourceType;
 
+/// KotOR SFX-obfuscated WAV magic marker.
 const SFX_WAV_MAGIC: [u8; 4] = [0xFF, 0xF3, 0x60, 0xC4];
 
+/// Detects a resource type from binary signature and optional extension hint.
+///
+/// Detection priority:
+/// 1. Strong 8-byte signatures (`LTR V1.0`, `BWM V1.0`)
+/// 2. KotOR WAV obfuscation marker
+/// 3. 4-byte magic values
+/// 4. Extension hint fallback
 pub fn detect_resource_type(bytes: &[u8], extension_hint: Option<&str>) -> ResourceType {
     if bytes.len() >= 8 {
         if &bytes[..8] == b"LTR V1.0" {
@@ -28,6 +36,7 @@ pub fn detect_resource_type(bytes: &[u8], extension_hint: Option<&str>) -> Resou
         .unwrap_or(ResourceType::Invalid)
 }
 
+/// Maps a four-byte magic header to a known resource type.
 fn detect_by_first4(first4: [u8; 4]) -> Option<ResourceType> {
     let detected = match &first4 {
         b"2DA " => ResourceType::TwoDa,

@@ -1,10 +1,22 @@
+//! Resource typing, identification, and lightweight format detection.
+//!
+//! This crate provides the shared metadata layer used by format readers/writers
+//! and higher-level extract logic.
+
 #![forbid(unsafe_code)]
 #![allow(clippy::module_name_repetitions)]
+#![deny(missing_docs)]
 
+/// Binary signature and extension-based resource type detection.
 pub mod detect;
+/// Case-insensitive `(resname, restype)` identifier abstraction.
 pub mod resource_identifier;
+/// Canonical resource type definitions and extension mapping.
 pub mod resource_type;
 
+/// Detects the most likely resource type for byte data.
 pub use detect::detect_resource_type;
+/// Canonical resource identifier type.
 pub use resource_identifier::ResourceIdentifier;
+/// Resource type enum.
 pub use resource_type::ResourceType;

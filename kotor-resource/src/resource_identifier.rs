@@ -6,13 +6,20 @@ use kotor_core::ResRef;
 
 use crate::resource_type::ResourceType;
 
+/// Case-insensitive `(resname, restype)` identifier.
+///
+/// Equality and hashing are normalized to lowercase filename form so that
+/// identifiers compare the way KotOR resource lookups typically behave.
 #[derive(Debug, Clone)]
 pub struct ResourceIdentifier {
+    /// Resource name without extension.
     pub resname: String,
+    /// Resource type derived from extension or explicitly provided.
     pub restype: ResourceType,
 }
 
 impl ResourceIdentifier {
+    /// Creates a new identifier from parts.
     pub fn new(resname: impl Into<String>, restype: ResourceType) -> Self {
         Self {
             resname: resname.into(),
@@ -20,6 +27,10 @@ impl ResourceIdentifier {
         }
     }
 
+    /// Parses an identifier from a path-like input.
+    ///
+    /// Parsing uses the final path component and maps its extension to
+    /// [`ResourceType`]. Unknown extensions map to [`ResourceType::Invalid`].
     pub fn from_path(path: impl AsRef<Path>) -> Self {
         let filename = path
             .as_ref()
@@ -46,14 +57,17 @@ impl ResourceIdentifier {
         Self::new(filename, ResourceType::Invalid)
     }
 
+    /// Returns `(resname, restype)` as borrowed values.
     pub fn unpack(&self) -> (&str, ResourceType) {
         (&self.resname, self.restype)
     }
 
+    /// Converts the resource name into a validated [`ResRef`].
     pub fn resref(&self) -> Result<ResRef, kotor_core::ResRefError> {
         ResRef::new(&self.resname)
     }
 
+    /// Returns canonical lowercase identifier text used for equality/hashing.
     fn canonical_lower(&self) -> String {
         if self.restype == ResourceType::Invalid {
             self.resname.to_ascii_lowercase()

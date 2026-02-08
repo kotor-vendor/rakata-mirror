@@ -1,11 +1,23 @@
 use std::fmt::{Display, Formatter};
 
+/// Maximum number of ASCII characters for a KotOR resource reference.
 const MAX_RESREF_LEN: usize = 16;
 
+/// Error returned when constructing a [`ResRef`] fails validation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResRefError {
-    TooLong { len: usize, max: usize },
-    InvalidChar { ch: char },
+    /// Input exceeded the maximum allowed resref length.
+    TooLong {
+        /// Actual input length.
+        len: usize,
+        /// Maximum allowed length.
+        max: usize,
+    },
+    /// Input contained a character outside `[A-Za-z0-9_]`.
+    InvalidChar {
+        /// The invalid character that caused validation failure.
+        ch: char,
+    },
 }
 
 impl Display for ResRefError {
@@ -19,10 +31,17 @@ impl Display for ResRefError {
 
 impl std::error::Error for ResRefError {}
 
+/// Canonicalized resource reference.
+///
+/// KotOR resource references are case-insensitive identifiers with a maximum
+/// length of 16 characters. This type stores the lowercase canonical form.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ResRef(String);
 
 impl ResRef {
+    /// Creates and validates a new resource reference.
+    ///
+    /// Accepted characters are ASCII alphanumerics and underscore.
     pub fn new(value: impl AsRef<str>) -> Result<Self, ResRefError> {
         let raw = value.as_ref();
         if raw.len() > MAX_RESREF_LEN {
@@ -39,14 +58,17 @@ impl ResRef {
         Ok(Self(raw.to_ascii_lowercase()))
     }
 
+    /// Returns an empty resource reference.
     pub fn blank() -> Self {
         Self(String::new())
     }
 
+    /// Returns the canonical lowercase string representation.
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
+    /// Returns `true` when the resource reference is empty.
     pub fn is_blank(&self) -> bool {
         self.0.is_empty()
     }

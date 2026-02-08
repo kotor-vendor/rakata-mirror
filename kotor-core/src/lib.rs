@@ -8,6 +8,16 @@
 
 /// Resource reference (`ResRef`) value type and validation errors.
 pub mod resref;
+/// Shared text encoding helpers for binary format parsers/writers.
+pub mod text;
 
 /// Fixed-length resource reference type used in KotOR binary formats.
 pub use resref::{ResRef, ResRefError};
+/// Decodes bytes using a supported KotOR text encoding.
+pub use text::decode_text;
+/// Encodes text using a supported KotOR text encoding with strict lossless checks.
+pub use text::encode_text;
+/// Error returned when strict encoding cannot represent input text.
+pub use text::EncodeTextError;
+/// Supported text encodings used by KotOR formats.
+pub use text::TextEncoding;

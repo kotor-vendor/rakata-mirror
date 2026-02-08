@@ -8,6 +8,8 @@
 
 /// Talk table (TLK) binary support.
 pub mod tlk;
+/// 2DA binary table support.
+pub mod twoda;
 
 /// Reads TLK binary data from a seekable reader.
 pub use tlk::read_tlk;
@@ -23,3 +25,27 @@ pub use tlk::Tlk;
 pub use tlk::TlkBinaryError;
 /// In-memory TLK entry type.
 pub use tlk::TlkEntry;
+/// Reads binary 2DA data from a seekable reader.
+pub use twoda::read_twoda;
+/// Reads binary 2DA data directly from bytes.
+pub use twoda::read_twoda_from_bytes;
+/// Reads binary 2DA data directly from bytes with explicit text options.
+pub use twoda::read_twoda_from_bytes_with_options;
+/// Reads binary 2DA data from a seekable reader with explicit text options.
+pub use twoda::read_twoda_with_options;
+/// Writes binary 2DA data to an output writer.
+pub use twoda::write_twoda;
+/// Serializes binary 2DA data into a byte vector.
+pub use twoda::write_twoda_to_vec;
+/// Serializes binary 2DA data into a byte vector with explicit text options.
+pub use twoda::write_twoda_to_vec_with_options;
+/// Writes binary 2DA data to an output writer with explicit text options.
+pub use twoda::write_twoda_with_options;
+/// In-memory 2DA table type.
+pub use twoda::TwoDa;
+/// 2DA binary parsing/serialization error type.
+pub use twoda::TwoDaBinaryError;
+/// Binary 2DA reader/writer text options.
+pub use twoda::TwoDaBinaryOptions;
+/// In-memory 2DA row type.
+pub use twoda::TwoDaRow;

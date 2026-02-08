@@ -2,7 +2,8 @@ use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Seek, SeekFrom, Write};
 
 use kotor_core::{
-    decode_text_strict, encode_text, DecodeTextError, EncodeTextError, ResRef, TextEncoding,
+    decode_text_strict, encode_text, text_encoding_for_language, DecodeTextError, EncodeTextError,
+    ResRef,
 };
 
 /// TLK file type marker.
@@ -184,7 +185,8 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
     }
 
     let language_id = read_u32(bytes, 8)?;
-    let text_encoding = text_encoding_for_language(language_id)?;
+    let text_encoding = text_encoding_for_language(language_id)
+        .map_err(|err| TlkBinaryError::UnsupportedLanguageEncoding(err.language_id))?;
     let entry_count = usize::try_from(read_u32(bytes, 12)?)
         .map_err(|_| TlkBinaryError::InvalidHeader("entry count does not fit usize".into()))?;
     let entries_offset = usize::try_from(read_u32(bytes, 16)?)
@@ -266,7 +268,8 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
 
 /// Writes a TLK to a writer in KotOR TLK V3.0 binary format.
 pub fn write_tlk<W: Write>(writer: &mut W, tlk: &Tlk) -> Result<(), TlkBinaryError> {
-    let text_encoding = text_encoding_for_language(tlk.language_id)?;
+    let text_encoding = text_encoding_for_language(tlk.language_id)
+        .map_err(|err| TlkBinaryError::UnsupportedLanguageEncoding(err.language_id))?;
     let entry_count = u32::try_from(tlk.entries.len())
         .map_err(|_| TlkBinaryError::ValueOverflow("entry_count"))?;
     let entries_offset = u32::try_from(
@@ -383,48 +386,6 @@ fn read_f32(bytes: &[u8], offset: usize) -> Result<f32, TlkBinaryError> {
     let mut out = [0_u8; 4];
     out.copy_from_slice(raw);
     Ok(f32::from_le_bytes(out))
-}
-
-/// Selects text encoding based on TLK language identifier.
-///
-/// This follows PyKotor's language->codepage mapping for common encodings and
-/// official releases. A small number of niche legacy codepages are not yet
-/// supported by `encoding_rs` wrappers in this workspace.
-fn text_encoding_for_language(language_id: u32) -> Result<TextEncoding, TlkBinaryError> {
-    let encoding = match language_id {
-        // Official KotOR releases.
-        0..=4 => TextEncoding::Windows1252,
-        5 => TextEncoding::Windows1250,
-        // Central/Eastern European.
-        32..=40 | 104 => TextEncoding::Windows1250,
-        // Cyrillic.
-        41..=46 => TextEncoding::Windows1251,
-        // Greek.
-        47 => TextEncoding::Windows1253,
-        // Turkish-family.
-        48..=50 => TextEncoding::Windows1254,
-        // Hebrew.
-        51 => TextEncoding::Windows1255,
-        // Arabic-family.
-        52..=54 => TextEncoding::Windows1256,
-        // Baltic.
-        55..=57 | 105 => TextEncoding::Windows1257,
-        // Vietnamese.
-        58 => TextEncoding::Windows1258,
-        // East Asian language families.
-        128 => TextEncoding::EucKr,
-        129 => TextEncoding::Big5,
-        130 => TextEncoding::Gbk,
-        131 => TextEncoding::ShiftJis,
-        // TODO(kotor-formats/tlk): Add support for language IDs 70..=72
-        // (Armenian/Georgian/Tamil legacy codepages) when fixture coverage
-        // and a stable encoding strategy are in place.
-        // Legacy single-byte codepages that are not currently mapped.
-        70..=72 => return Err(TlkBinaryError::UnsupportedLanguageEncoding(language_id)),
-        // Defaults to Western European behavior used by most custom language IDs.
-        _ => TextEncoding::Windows1252,
-    };
-    Ok(encoding)
 }
 
 #[cfg(test)]

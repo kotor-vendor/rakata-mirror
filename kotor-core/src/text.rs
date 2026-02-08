@@ -3,7 +3,7 @@ use std::fmt::{Display, Formatter};
 use encoding_rs::{
     DecoderResult, Encoding, BIG5, EUC_KR, GBK, SHIFT_JIS, WINDOWS_1250, WINDOWS_1251,
     WINDOWS_1252, WINDOWS_1253, WINDOWS_1254, WINDOWS_1255, WINDOWS_1256, WINDOWS_1257,
-    WINDOWS_1258,
+    WINDOWS_1258, WINDOWS_874,
 };
 
 /// Text encodings currently used by supported KotOR formats.
@@ -27,6 +27,8 @@ pub enum TextEncoding {
     Windows1257,
     /// Windows-1258 (Vietnamese).
     Windows1258,
+    /// Windows-874 (Thai).
+    Windows874,
     /// Shift-JIS (Japanese, cp932-compatible family).
     ShiftJis,
     /// GBK (Simplified Chinese, cp936-compatible family).
@@ -81,6 +83,25 @@ impl Display for DecodeTextError {
 
 impl std::error::Error for DecodeTextError {}
 
+/// Error returned when a language ID does not map to a supported text encoding.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LanguageEncodingError {
+    /// Unsupported language ID.
+    pub language_id: u32,
+}
+
+impl Display for LanguageEncodingError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "unsupported language id {} for text encoding",
+            self.language_id
+        )
+    }
+}
+
+impl std::error::Error for LanguageEncodingError {}
+
 /// Decodes bytes into Unicode text.
 ///
 /// For single-byte encodings such as Windows-1252, decoding is lossless across
@@ -125,6 +146,50 @@ pub fn encode_text(input: &str, encoding: TextEncoding) -> Result<Vec<u8>, Encod
     })
 }
 
+/// Resolves the text encoding for a KotOR language ID.
+///
+/// This mapping is shared by TLK and GFF localized-string paths so behavior
+/// stays centralized and avoids cross-crate drift.
+pub fn text_encoding_for_language(language_id: u32) -> Result<TextEncoding, LanguageEncodingError> {
+    let encoding = match language_id {
+        // Official KotOR releases.
+        0..=4 => TextEncoding::Windows1252,
+        5 => TextEncoding::Windows1250,
+        // Central/Eastern European.
+        32..=40 | 104 => TextEncoding::Windows1250,
+        // Cyrillic.
+        41..=46 => TextEncoding::Windows1251,
+        // Greek.
+        47 => TextEncoding::Windows1253,
+        // Turkish-family.
+        48..=50 => TextEncoding::Windows1254,
+        // Hebrew.
+        51 => TextEncoding::Windows1255,
+        // Arabic-family.
+        52..=54 => TextEncoding::Windows1256,
+        // Baltic.
+        55..=57 | 105 => TextEncoding::Windows1257,
+        // Vietnamese.
+        58 => TextEncoding::Windows1258,
+        // Thai.
+        59 => TextEncoding::Windows874,
+        // East Asian language families.
+        128 => TextEncoding::EucKr,
+        129 => TextEncoding::Big5,
+        130 => TextEncoding::Gbk,
+        131 => TextEncoding::ShiftJis,
+        // TODO(kotor-core/text): Add support for language IDs 70..=72
+        // (Armenian/Georgian/Tamil legacy codepages) when fixtures and a
+        // stable encoding backend are available.
+        70..=72 => {
+            return Err(LanguageEncodingError { language_id });
+        }
+        // Defaults to Western European behavior used by most custom IDs.
+        _ => TextEncoding::Windows1252,
+    };
+    Ok(encoding)
+}
+
 fn encoding_rs_codec(encoding: TextEncoding) -> &'static Encoding {
     match encoding {
         TextEncoding::Windows1250 => WINDOWS_1250,
@@ -136,6 +201,7 @@ fn encoding_rs_codec(encoding: TextEncoding) -> &'static Encoding {
         TextEncoding::Windows1256 => WINDOWS_1256,
         TextEncoding::Windows1257 => WINDOWS_1257,
         TextEncoding::Windows1258 => WINDOWS_1258,
+        TextEncoding::Windows874 => WINDOWS_874,
         TextEncoding::ShiftJis => SHIFT_JIS,
         TextEncoding::Gbk => GBK,
         TextEncoding::Big5 => BIG5,
@@ -215,5 +281,31 @@ mod tests {
         let encoded = encode_text("テスト", TextEncoding::ShiftJis).expect("must encode");
         let decoded = decode_text_strict(&encoded, TextEncoding::ShiftJis).expect("must decode");
         assert_eq!(decoded, "テスト");
+    }
+
+    #[test]
+    fn language_id_mapping_returns_expected_encodings() {
+        assert_eq!(
+            text_encoding_for_language(0).expect("english"),
+            TextEncoding::Windows1252
+        );
+        assert_eq!(
+            text_encoding_for_language(5).expect("polish"),
+            TextEncoding::Windows1250
+        );
+        assert_eq!(
+            text_encoding_for_language(59).expect("thai"),
+            TextEncoding::Windows874
+        );
+        assert_eq!(
+            text_encoding_for_language(131).expect("japanese"),
+            TextEncoding::ShiftJis
+        );
+    }
+
+    #[test]
+    fn language_id_mapping_rejects_unsupported_legacy_codepages() {
+        let err = text_encoding_for_language(70).expect_err("must fail");
+        assert_eq!(err.language_id, 70);
     }
 }

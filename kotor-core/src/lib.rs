@@ -15,8 +15,12 @@ pub mod text;
 pub use resref::{ResRef, ResRefError};
 /// Decodes bytes using a supported KotOR text encoding.
 pub use text::decode_text;
+/// Decodes bytes using strict lossless behavior for supported encodings.
+pub use text::decode_text_strict;
 /// Encodes text using a supported KotOR text encoding with strict lossless checks.
 pub use text::encode_text;
+/// Error returned when strict decoding encounters malformed input bytes.
+pub use text::DecodeTextError;
 /// Error returned when strict encoding cannot represent input text.
 pub use text::EncodeTextError;
 /// Supported text encodings used by KotOR formats.

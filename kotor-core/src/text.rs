@@ -1,8 +1,9 @@
 use std::fmt::{Display, Formatter};
 
 use encoding_rs::{
-    Encoding, BIG5, EUC_KR, GBK, SHIFT_JIS, WINDOWS_1250, WINDOWS_1251, WINDOWS_1252, WINDOWS_1253,
-    WINDOWS_1254, WINDOWS_1255, WINDOWS_1256, WINDOWS_1257, WINDOWS_1258,
+    DecoderResult, Encoding, BIG5, EUC_KR, GBK, SHIFT_JIS, WINDOWS_1250, WINDOWS_1251,
+    WINDOWS_1252, WINDOWS_1253, WINDOWS_1254, WINDOWS_1255, WINDOWS_1256, WINDOWS_1257,
+    WINDOWS_1258,
 };
 
 /// Text encodings currently used by supported KotOR formats.
@@ -59,6 +60,27 @@ impl Display for EncodeTextError {
 
 impl std::error::Error for EncodeTextError {}
 
+/// Error returned when strict byte decoding encounters malformed input.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecodeTextError {
+    /// Byte offset where decoding first failed.
+    pub byte_index: usize,
+    /// Source encoding that rejected the byte sequence.
+    pub encoding: TextEncoding,
+}
+
+impl Display for DecodeTextError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "malformed byte sequence at byte index {} while decoding {:?}",
+            self.byte_index, self.encoding
+        )
+    }
+}
+
+impl std::error::Error for DecodeTextError {}
+
 /// Decodes bytes into Unicode text.
 ///
 /// For single-byte encodings such as Windows-1252, decoding is lossless across
@@ -66,6 +88,22 @@ impl std::error::Error for EncodeTextError {}
 pub fn decode_text(bytes: &[u8], encoding: TextEncoding) -> String {
     let (decoded, _actual, _had_errors) = encoding_rs_codec(encoding).decode(bytes);
     decoded.into_owned()
+}
+
+/// Decodes bytes into Unicode text using strict lossless behavior.
+///
+/// If the input contains malformed byte sequences for the target encoding,
+/// this function returns [`DecodeTextError`] instead of inserting replacements.
+pub fn decode_text_strict(bytes: &[u8], encoding: TextEncoding) -> Result<String, DecodeTextError> {
+    let codec = encoding_rs_codec(encoding);
+    let Some(decoded) = codec.decode_without_bom_handling_and_without_replacement(bytes) else {
+        let byte_index = first_malformed_byte_index(bytes, codec);
+        return Err(DecodeTextError {
+            byte_index,
+            encoding,
+        });
+    };
+    Ok(decoded.into_owned())
 }
 
 /// Encodes Unicode text into bytes using strict lossless behavior.
@@ -116,6 +154,30 @@ fn first_unencodable(input: &str, codec: &'static Encoding) -> (usize, char) {
     (0, '\u{FFFD}')
 }
 
+fn first_malformed_byte_index(bytes: &[u8], codec: &'static Encoding) -> usize {
+    let mut decoder = codec.new_decoder_without_bom_handling();
+    let mut output = String::new();
+    let mut input = bytes;
+    let mut consumed_total = 0usize;
+
+    loop {
+        let reserve = decoder
+            .max_utf8_buffer_length_without_replacement(input.len())
+            .unwrap_or(input.len().saturating_mul(4).saturating_add(16));
+        output.reserve(reserve.max(8));
+
+        let (result, read) = decoder.decode_to_string_without_replacement(input, &mut output, true);
+        consumed_total = consumed_total.saturating_add(read);
+        input = &input[read..];
+
+        match result {
+            DecoderResult::InputEmpty => return bytes.len(),
+            DecoderResult::OutputFull => continue,
+            DecoderResult::Malformed(_, _) => return consumed_total,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,5 +202,18 @@ mod tests {
         let encoded = encode_text(original, TextEncoding::Windows1250).expect("must encode");
         let decoded = decode_text(&encoded, TextEncoding::Windows1250);
         assert_eq!(decoded, original);
+    }
+
+    #[test]
+    fn strict_decoder_rejects_malformed_multibyte_sequences() {
+        let err = decode_text_strict(&[0x81], TextEncoding::ShiftJis).expect_err("must fail");
+        assert_eq!(err.encoding, TextEncoding::ShiftJis);
+    }
+
+    #[test]
+    fn strict_decoder_roundtrips_valid_multibyte_sequences() {
+        let encoded = encode_text("テスト", TextEncoding::ShiftJis).expect("must encode");
+        let decoded = decode_text_strict(&encoded, TextEncoding::ShiftJis).expect("must decode");
+        assert_eq!(decoded, "テスト");
     }
 }

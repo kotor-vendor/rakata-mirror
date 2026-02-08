@@ -4,7 +4,6 @@
 //! types that are required by multiple higher-level crates.
 
 #![forbid(unsafe_code)]
-#![allow(clippy::module_name_repetitions)]
 #![deny(missing_docs)]
 
 /// Resource reference (`ResRef`) value type and validation errors.

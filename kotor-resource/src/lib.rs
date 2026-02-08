@@ -4,7 +4,6 @@
 //! and higher-level extract logic.
 
 #![forbid(unsafe_code)]
-#![allow(clippy::module_name_repetitions)]
 #![deny(missing_docs)]
 
 /// Binary signature and extension-based resource type detection.

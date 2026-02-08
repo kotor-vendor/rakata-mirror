@@ -1,0 +1,11 @@
+[package]
+name = "kotor-generics"
+version = "0.0.1"
+edition = "2021"
+license = "LGPL-3.0-or-later"
+publish = false
+
+[dependencies]
+kotor-core = { path = "../kotor-core" }
+kotor-resource = { path = "../kotor-resource" }
+kotor-formats = { path = "../kotor-formats" }

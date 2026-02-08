@@ -1,0 +1,16 @@
+[workspace]
+members = [
+    "kotor-core",
+    "kotor-resource",
+    "kotor-formats",
+    "kotor-generics",
+    "kotor-extract",
+    "kotor",
+]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+license = "LGPL-3.0-or-later"
+publish = false
+

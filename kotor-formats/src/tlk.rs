@@ -1,7 +1,9 @@
 use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Seek, SeekFrom, Write};
 
-use kotor_core::{decode_text, encode_text, EncodeTextError, ResRef, TextEncoding};
+use kotor_core::{
+    decode_text_strict, encode_text, DecodeTextError, EncodeTextError, ResRef, TextEncoding,
+};
 
 /// TLK file type marker.
 const TLK_MAGIC: &[u8; 4] = b"TLK ";
@@ -99,6 +101,13 @@ pub enum TlkBinaryError {
         /// Source encoding error with exact character location.
         source: EncodeTextError,
     },
+    /// Entry text bytes could not be decoded without data loss.
+    TextDecoding {
+        /// Index of the entry that failed to decode.
+        entry_index: usize,
+        /// Source decoding error with byte position details.
+        source: DecodeTextError,
+    },
 }
 
 impl Display for TlkBinaryError {
@@ -121,6 +130,12 @@ impl Display for TlkBinaryError {
             } => {
                 write!(f, "entry {entry_index} text encoding failed: {source}")
             }
+            Self::TextDecoding {
+                entry_index,
+                source,
+            } => {
+                write!(f, "entry {entry_index} text decoding failed: {source}")
+            }
         }
     }
 }
@@ -130,6 +145,7 @@ impl std::error::Error for TlkBinaryError {
         match self {
             Self::Io(err) => Some(err),
             Self::TextEncoding { source, .. } => Some(source),
+            Self::TextDecoding { source, .. } => Some(source),
             _ => None,
         }
     }
@@ -228,7 +244,13 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
             )));
         }
 
-        let text = decode_text(&bytes[text_start..text_end], text_encoding);
+        let text =
+            decode_text_strict(&bytes[text_start..text_end], text_encoding).map_err(|source| {
+                TlkBinaryError::TextDecoding {
+                    entry_index: index,
+                    source,
+                }
+            })?;
         tlk.entries.push(TlkEntry {
             text,
             voiceover,
@@ -536,5 +558,26 @@ mod tests {
             err,
             TlkBinaryError::UnsupportedLanguageEncoding(70)
         ));
+    }
+
+    #[test]
+    fn reader_rejects_malformed_multibyte_text() {
+        let mut tlk = Tlk::new(131);
+        tlk.entries.push(TlkEntry::new("ok", ResRef::blank()));
+
+        let mut bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
+        let entry_base = FILE_HEADER_SIZE;
+        let text_offset = usize::try_from(u32::from_le_bytes(
+            bytes[entry_base + 28..entry_base + 32]
+                .try_into()
+                .expect("offset bytes"),
+        ))
+        .expect("offset fits");
+        let blob_start = FILE_HEADER_SIZE + ENTRY_SIZE;
+        bytes[blob_start + text_offset] = 0x81;
+        bytes[entry_base + 32..entry_base + 36].copy_from_slice(&1_u32.to_le_bytes());
+
+        let err = read_tlk_from_bytes(&bytes).expect_err("read must fail");
+        assert!(matches!(err, TlkBinaryError::TextDecoding { .. }));
     }
 }

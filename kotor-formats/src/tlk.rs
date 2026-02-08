@@ -90,7 +90,9 @@ pub enum TlkBinaryError {
     InvalidHeader(String),
     /// Value cannot be represented in binary field width.
     ValueOverflow(&'static str),
-    /// Entry text contains characters that cannot be represented in Windows-1252.
+    /// Language ID maps to a text encoding that is not currently supported.
+    UnsupportedLanguageEncoding(u32),
+    /// Entry text contains characters that cannot be represented in the selected encoding.
     TextEncoding {
         /// Index of the entry that failed to encode.
         entry_index: usize,
@@ -107,6 +109,12 @@ impl Display for TlkBinaryError {
             Self::InvalidVersion(version) => write!(f, "invalid TLK version: {version:?}"),
             Self::InvalidHeader(msg) => write!(f, "invalid TLK header: {msg}"),
             Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
+            Self::UnsupportedLanguageEncoding(language_id) => {
+                write!(
+                    f,
+                    "unsupported TLK language id {language_id} for text encoding"
+                )
+            }
             Self::TextEncoding {
                 entry_index,
                 source,
@@ -160,6 +168,7 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
     }
 
     let language_id = read_u32(bytes, 8)?;
+    let text_encoding = text_encoding_for_language(language_id)?;
     let entry_count = usize::try_from(read_u32(bytes, 12)?)
         .map_err(|_| TlkBinaryError::InvalidHeader("entry count does not fit usize".into()))?;
     let entries_offset = usize::try_from(read_u32(bytes, 16)?)
@@ -219,7 +228,7 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
             )));
         }
 
-        let text = decode_text(&bytes[text_start..text_end], TextEncoding::Windows1252);
+        let text = decode_text(&bytes[text_start..text_end], text_encoding);
         tlk.entries.push(TlkEntry {
             text,
             voiceover,
@@ -235,6 +244,7 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
 
 /// Writes a TLK to a writer in KotOR TLK V3.0 binary format.
 pub fn write_tlk<W: Write>(writer: &mut W, tlk: &Tlk) -> Result<(), TlkBinaryError> {
+    let text_encoding = text_encoding_for_language(tlk.language_id)?;
     let entry_count = u32::try_from(tlk.entries.len())
         .map_err(|_| TlkBinaryError::ValueOverflow("entry_count"))?;
     let entries_offset = u32::try_from(
@@ -258,13 +268,12 @@ pub fn write_tlk<W: Write>(writer: &mut W, tlk: &Tlk) -> Result<(), TlkBinaryErr
     let mut text_blob = Vec::new();
     for (entry_index, entry) in tlk.entries.iter().enumerate() {
         let normalized = entry.normalized();
-        let text_bytes =
-            encode_text(&normalized.text, TextEncoding::Windows1252).map_err(|source| {
-                TlkBinaryError::TextEncoding {
-                    entry_index,
-                    source,
-                }
-            })?;
+        let text_bytes = encode_text(&normalized.text, text_encoding).map_err(|source| {
+            TlkBinaryError::TextEncoding {
+                entry_index,
+                source,
+            }
+        })?;
         let text_offset = u32::try_from(text_blob.len())
             .map_err(|_| TlkBinaryError::ValueOverflow("text_offset"))?;
         let text_length = u32::try_from(text_bytes.len())
@@ -354,6 +363,48 @@ fn read_f32(bytes: &[u8], offset: usize) -> Result<f32, TlkBinaryError> {
     Ok(f32::from_le_bytes(out))
 }
 
+/// Selects text encoding based on TLK language identifier.
+///
+/// This follows PyKotor's language->codepage mapping for common encodings and
+/// official releases. A small number of niche legacy codepages are not yet
+/// supported by `encoding_rs` wrappers in this workspace.
+fn text_encoding_for_language(language_id: u32) -> Result<TextEncoding, TlkBinaryError> {
+    let encoding = match language_id {
+        // Official KotOR releases.
+        0..=4 => TextEncoding::Windows1252,
+        5 => TextEncoding::Windows1250,
+        // Central/Eastern European.
+        32..=40 | 104 => TextEncoding::Windows1250,
+        // Cyrillic.
+        41..=46 => TextEncoding::Windows1251,
+        // Greek.
+        47 => TextEncoding::Windows1253,
+        // Turkish-family.
+        48..=50 => TextEncoding::Windows1254,
+        // Hebrew.
+        51 => TextEncoding::Windows1255,
+        // Arabic-family.
+        52..=54 => TextEncoding::Windows1256,
+        // Baltic.
+        55..=57 | 105 => TextEncoding::Windows1257,
+        // Vietnamese.
+        58 => TextEncoding::Windows1258,
+        // East Asian language families.
+        128 => TextEncoding::EucKr,
+        129 => TextEncoding::Big5,
+        130 => TextEncoding::Gbk,
+        131 => TextEncoding::ShiftJis,
+        // TODO(kotor-formats/tlk): Add support for language IDs 70..=72
+        // (Armenian/Georgian/Tamil legacy codepages) when fixture coverage
+        // and a stable encoding strategy are in place.
+        // Legacy single-byte codepages that are not currently mapped.
+        70..=72 => return Err(TlkBinaryError::UnsupportedLanguageEncoding(language_id)),
+        // Defaults to Western European behavior used by most custom language IDs.
+        _ => TextEncoding::Windows1252,
+    };
+    Ok(encoding)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -423,5 +474,67 @@ mod tests {
             }
             other => panic!("unexpected error variant: {other}"),
         }
+    }
+
+    #[test]
+    fn roundtrip_tlk_binary_polish_cp1250() {
+        let mut tlk = Tlk::new(5);
+        tlk.entries
+            .push(TlkEntry::new("Zażółć gęślą jaźń", ResRef::blank()));
+
+        let bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
+        let parsed = read_tlk_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed.language_id, 5);
+        assert_eq!(parsed.entries[0].text, "Zażółć gęślą jaźń");
+    }
+
+    #[test]
+    fn writer_rejects_unsupported_language_encoding() {
+        let mut tlk = Tlk::new(70);
+        tlk.entries.push(TlkEntry::new("abc", ResRef::blank()));
+
+        let err = write_tlk_to_vec(&tlk).expect_err("write must fail");
+        assert!(matches!(
+            err,
+            TlkBinaryError::UnsupportedLanguageEncoding(70)
+        ));
+    }
+
+    #[test]
+    fn roundtrip_tlk_binary_russian_cp1251() {
+        let mut tlk = Tlk::new(41);
+        tlk.entries.push(TlkEntry::new("Привет", ResRef::blank()));
+
+        let bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
+        let parsed = read_tlk_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed.language_id, 41);
+        assert_eq!(parsed.entries[0].text, "Привет");
+    }
+
+    #[test]
+    fn roundtrip_tlk_binary_japanese_shift_jis() {
+        let mut tlk = Tlk::new(131);
+        tlk.entries.push(TlkEntry::new("テスト", ResRef::blank()));
+
+        let bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
+        let parsed = read_tlk_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed.language_id, 131);
+        assert_eq!(parsed.entries[0].text, "テスト");
+    }
+
+    #[test]
+    fn reader_rejects_unsupported_language_encoding() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(TLK_MAGIC);
+        bytes[4..8].copy_from_slice(TLK_VERSION_V3);
+        bytes[8..12].copy_from_slice(&70_u32.to_le_bytes());
+        bytes[12..16].copy_from_slice(&0_u32.to_le_bytes());
+        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+
+        let err = read_tlk_from_bytes(&bytes).expect_err("read must fail");
+        assert!(matches!(
+            err,
+            TlkBinaryError::UnsupportedLanguageEncoding(70)
+        ));
     }
 }

@@ -6,11 +6,35 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+/// GFF binary container support.
+pub mod gff;
 /// Talk table (TLK) binary support.
 pub mod tlk;
 /// 2DA binary table support.
 pub mod twoda;
 
+/// Reads GFF binary data from a seekable reader.
+pub use gff::read_gff;
+/// Reads GFF binary data directly from bytes.
+pub use gff::read_gff_from_bytes;
+/// Writes GFF binary data to an output writer.
+pub use gff::write_gff;
+/// Serializes GFF binary data into a byte vector.
+pub use gff::write_gff_to_vec;
+/// In-memory GFF container type.
+pub use gff::Gff;
+/// GFF binary parsing/serialization error type.
+pub use gff::GffBinaryError;
+/// In-memory GFF field type.
+pub use gff::GffField;
+/// In-memory localized-string payload type.
+pub use gff::GffLocalizedString;
+/// In-memory localized-string substring entry type.
+pub use gff::GffLocalizedSubstring;
+/// In-memory GFF struct type.
+pub use gff::GffStruct;
+/// In-memory GFF value type.
+pub use gff::GffValue;
 /// Reads TLK binary data from a seekable reader.
 pub use tlk::read_tlk;
 /// Reads TLK binary data directly from bytes.

@@ -9,6 +9,9 @@ const FILE_HEADER_SIZE: usize = 160;
 const KEY_ENTRY_SIZE: usize = 24;
 /// Resource table element size.
 const RESOURCE_ENTRY_SIZE: usize = 8;
+/// Legacy MOD archives reserve an additional blank block between key and
+/// resource tables.
+const MOD_BLANK_BLOCK_ENTRY_SIZE: usize = 8;
 /// ERF container version used by KotOR.
 const ERF_VERSION_V10: [u8; 4] = *b"V1.0";
 /// ERF localized-string and resref text encoding.
@@ -42,6 +45,24 @@ impl ErfFileType {
             Self::Sav => *b"SAV ",
         }
     }
+}
+
+/// Layout mode for MOD key/resource table spacing during writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ModLayout {
+    /// Write tightly packed MOD archives (keys immediately followed by resource table).
+    #[default]
+    Tight,
+    /// Write legacy MOD archives with an 8-byte-per-entry zero block between
+    /// key and resource tables.
+    WithBlankBlock,
+}
+
+/// Writer options for ERF/MOD/SAV serialization.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct ErfWriteOptions {
+    /// Layout policy used when writing `MOD ` archives.
+    pub mod_layout: ModLayout,
 }
 
 /// One localized ERF description entry.
@@ -389,6 +410,15 @@ pub fn read_erf_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError> {
 
 /// Writes an ERF/MOD/SAV archive to a writer.
 pub fn write_erf<W: Write>(writer: &mut W, erf: &Erf) -> Result<(), ErfBinaryError> {
+    write_erf_with_options(writer, erf, ErfWriteOptions::default())
+}
+
+/// Writes an ERF/MOD/SAV archive to a writer with explicit layout options.
+pub fn write_erf_with_options<W: Write>(
+    writer: &mut W,
+    erf: &Erf,
+    options: ErfWriteOptions,
+) -> Result<(), ErfBinaryError> {
     let entry_count = u32::try_from(erf.resources.len())
         .map_err(|_| ErfBinaryError::ValueOverflow("entry_count"))?;
 
@@ -416,12 +446,21 @@ pub fn write_erf<W: Write>(writer: &mut W, erf: &Erf) -> Result<(), ErfBinaryErr
     let keys_offset = localized_offset
         .checked_add(localized_size)
         .ok_or(ErfBinaryError::ValueOverflow("keys_offset"))?;
+    let mod_blank_block_size =
+        if erf.file_type == ErfFileType::Mod && options.mod_layout == ModLayout::WithBlankBlock {
+            entry_count
+                .checked_mul(MOD_BLANK_BLOCK_ENTRY_SIZE as u32)
+                .ok_or(ErfBinaryError::ValueOverflow("mod_blank_block_size"))?
+        } else {
+            0
+        };
     let resources_offset = keys_offset
         .checked_add(
             entry_count
                 .checked_mul(KEY_ENTRY_SIZE as u32)
                 .ok_or(ErfBinaryError::ValueOverflow("resources_offset"))?,
         )
+        .and_then(|offset| offset.checked_add(mod_blank_block_size))
         .ok_or(ErfBinaryError::ValueOverflow("resources_offset"))?;
 
     writer.write_all(&erf.file_type.fourcc())?;
@@ -473,6 +512,15 @@ pub fn write_erf<W: Write>(writer: &mut W, erf: &Erf) -> Result<(), ErfBinaryErr
         write_u16(writer, 0)?;
     }
 
+    if mod_blank_block_size > 0 {
+        writer.write_all(&vec![
+            0_u8;
+            usize::try_from(mod_blank_block_size).map_err(
+                |_| { ErfBinaryError::ValueOverflow("mod_blank_block_size") }
+            )?
+        ])?;
+    }
+
     let mut next_data_offset = resources_offset
         .checked_add(
             entry_count
@@ -498,8 +546,16 @@ pub fn write_erf<W: Write>(writer: &mut W, erf: &Erf) -> Result<(), ErfBinaryErr
 
 /// Serializes an ERF/MOD/SAV archive to bytes.
 pub fn write_erf_to_vec(erf: &Erf) -> Result<Vec<u8>, ErfBinaryError> {
+    write_erf_to_vec_with_options(erf, ErfWriteOptions::default())
+}
+
+/// Serializes an ERF/MOD/SAV archive to bytes with explicit layout options.
+pub fn write_erf_to_vec_with_options(
+    erf: &Erf,
+    options: ErfWriteOptions,
+) -> Result<Vec<u8>, ErfBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
-    write_erf(&mut cursor, erf)?;
+    write_erf_with_options(&mut cursor, erf, options)?;
     Ok(cursor.into_inner())
 }
 
@@ -679,5 +735,69 @@ mod tests {
         assert_eq!(&bytes[0..4], b"SAV ");
         let parsed = read_erf_from_bytes(&bytes).expect("read should succeed");
         assert_eq!(parsed.file_type, ErfFileType::Sav);
+    }
+
+    #[test]
+    fn writer_defaults_to_tight_mod_layout() {
+        let mut mod_erf = Erf::new(ErfFileType::Mod);
+        mod_erf.push_resource("a", 10, b"abc".to_vec());
+        mod_erf.push_resource("b", 10, b"def".to_vec());
+        mod_erf.push_resource("c", 10, b"ghi".to_vec());
+
+        let bytes = write_erf_to_vec(&mod_erf).expect("write should succeed");
+        let entry_count = 3usize;
+        let keys_offset =
+            u32::from_le_bytes(bytes[24..28].try_into().expect("keys offset")) as usize;
+        let resources_offset =
+            u32::from_le_bytes(bytes[28..32].try_into().expect("resources offset")) as usize;
+
+        let expected_delta = KEY_ENTRY_SIZE * entry_count;
+        assert_eq!(resources_offset - keys_offset, expected_delta);
+    }
+
+    #[test]
+    fn writer_can_include_mod_blank_block_between_keys_and_resource_table() {
+        let mut mod_erf = Erf::new(ErfFileType::Mod);
+        mod_erf.push_resource("a", 10, b"abc".to_vec());
+        mod_erf.push_resource("b", 10, b"def".to_vec());
+        mod_erf.push_resource("c", 10, b"ghi".to_vec());
+
+        let bytes = write_erf_to_vec_with_options(
+            &mod_erf,
+            ErfWriteOptions {
+                mod_layout: ModLayout::WithBlankBlock,
+            },
+        )
+        .expect("write should succeed");
+        let entry_count = 3usize;
+        let keys_offset =
+            u32::from_le_bytes(bytes[24..28].try_into().expect("keys offset")) as usize;
+        let resources_offset =
+            u32::from_le_bytes(bytes[28..32].try_into().expect("resources offset")) as usize;
+
+        let expected_delta =
+            (KEY_ENTRY_SIZE * entry_count) + (MOD_BLANK_BLOCK_ENTRY_SIZE * entry_count);
+        assert_eq!(resources_offset - keys_offset, expected_delta);
+
+        let blank_start = keys_offset + (KEY_ENTRY_SIZE * entry_count);
+        let blank_end = resources_offset;
+        assert!(bytes[blank_start..blank_end].iter().all(|byte| *byte == 0));
+    }
+
+    #[test]
+    fn writer_does_not_insert_blank_block_for_generic_erf() {
+        let mut erf = Erf::new(ErfFileType::Erf);
+        erf.push_resource("a", 10, b"abc".to_vec());
+        erf.push_resource("b", 10, b"def".to_vec());
+
+        let bytes = write_erf_to_vec(&erf).expect("write should succeed");
+        let entry_count = 2usize;
+        let keys_offset =
+            u32::from_le_bytes(bytes[24..28].try_into().expect("keys offset")) as usize;
+        let resources_offset =
+            u32::from_le_bytes(bytes[28..32].try_into().expect("resources offset")) as usize;
+
+        let expected_delta = KEY_ENTRY_SIZE * entry_count;
+        assert_eq!(resources_offset - keys_offset, expected_delta);
     }
 }

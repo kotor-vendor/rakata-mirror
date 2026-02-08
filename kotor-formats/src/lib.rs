@@ -23,6 +23,10 @@ pub use erf::read_erf_from_bytes;
 pub use erf::write_erf;
 /// Serializes ERF/MOD/SAV binary data into a byte vector.
 pub use erf::write_erf_to_vec;
+/// Serializes ERF/MOD/SAV binary data into a byte vector with explicit options.
+pub use erf::write_erf_to_vec_with_options;
+/// Writes ERF/MOD/SAV binary data to an output writer with explicit options.
+pub use erf::write_erf_with_options;
 /// In-memory ERF/MOD/SAV archive type.
 pub use erf::Erf;
 /// ERF/MOD/SAV parsing/serialization error type.
@@ -33,6 +37,10 @@ pub use erf::ErfFileType;
 pub use erf::ErfLocalizedString;
 /// In-memory ERF resource entry type.
 pub use erf::ErfResource;
+/// ERF writer option set.
+pub use erf::ErfWriteOptions;
+/// MOD write layout policy.
+pub use erf::ModLayout;
 /// Reads GFF binary data from a seekable reader.
 pub use gff::read_gff;
 /// Reads GFF binary data directly from bytes.

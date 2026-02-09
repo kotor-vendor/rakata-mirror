@@ -13,5 +13,5 @@ bzf = ["dep:lzma-rust2"]
 ddsfile = "0.5"
 kotor-core = { path = "../kotor-core" }
 kotor-resource = { path = "../kotor-resource" }
-lzma-rust2 = { version = "0.13", optional = true }
+lzma-rust2 = { version = "0.13", default-features = false, features = ["std", "encoder"], optional = true }
 tinytga = "0.5"

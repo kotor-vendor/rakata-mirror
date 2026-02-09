@@ -41,12 +41,15 @@
 //! - Vanilla KotOR BIFs typically use only variable-resource entries
 //!   (`fixed_count == 0`), but this module also supports fixed-table entries for
 //!   compatibility with broader Aurora-family content.
-//! - BZF (`BZF `) compressed variant is intentionally deferred in this module.
+//! - BZF (`BZF `) compressed variant support is optional and gated behind the
+//!   crate feature `bzf`.
 
 use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
 
 use kotor_resource::{ResourceId, ResourceTypeCode};
+#[cfg(feature = "bzf")]
+use lzma_rust2::{LzmaOptions, LzmaReader, LzmaWriter};
 
 use crate::binary::{self, write_u32, DecodeBinary, EncodeBinary};
 
@@ -64,6 +67,16 @@ const BZF_MAGIC: [u8; 4] = *b"BZF ";
 const BIF_VERSION_V10: [u8; 4] = *b"V1  ";
 /// Alternate BIF version accepted by some tooling.
 const BIF_VERSION_V11: [u8; 4] = *b"V1.1";
+
+/// BIF container kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum BifContainer {
+    /// Uncompressed `BIFF` container.
+    #[default]
+    Biff,
+    /// Compressed `BZF ` container (LZMA payloads).
+    Bzf,
+}
 
 /// One resource entry stored in a BIF archive.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,6 +108,8 @@ pub enum BifResourceStorage {
 /// In-memory BIF archive.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Bif {
+    /// On-disk container kind.
+    pub container: BifContainer,
     /// Ordered resource entries.
     pub resources: Vec<BifResource>,
 }
@@ -203,8 +218,8 @@ pub enum BifBinaryError {
     InvalidMagic([u8; 4]),
     /// Header version is unsupported.
     InvalidVersion([u8; 4]),
-    /// BZF compressed variant is not implemented in this module.
-    UnsupportedCompressedVariant,
+    /// BZF support is unavailable because the `bzf` crate feature is disabled.
+    BzfFeatureDisabled,
     /// Header/body layout is invalid or truncated.
     InvalidHeader(String),
     /// Archive content is structurally invalid.
@@ -219,9 +234,10 @@ impl Display for BifBinaryError {
             Self::Io(err) => write!(f, "{err}"),
             Self::InvalidMagic(magic) => write!(f, "invalid BIF magic: {magic:?}"),
             Self::InvalidVersion(version) => write!(f, "invalid BIF version: {version:?}"),
-            Self::UnsupportedCompressedVariant => {
-                write!(f, "BZF compressed BIF variant is not yet implemented")
-            }
+            Self::BzfFeatureDisabled => write!(
+                f,
+                "BZF support requires enabling the `bzf` feature on `kotor-formats`"
+            ),
             Self::InvalidHeader(msg) => write!(f, "invalid BIF header: {msg}"),
             Self::InvalidData(msg) => write!(f, "invalid BIF data: {msg}"),
             Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
@@ -262,12 +278,19 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
     }
 
     let magic = read_fourcc(bytes, 0)?;
-    if magic == BZF_MAGIC {
-        // TODO(kotor-formats/bif): Implement BZF decode parity (LZMA payload handling)
-        // and add fixture-driven read/write differential coverage.
-        return Err(BifBinaryError::UnsupportedCompressedVariant);
-    }
-    binary::expect_fourcc(magic, BIF_MAGIC).map_err(BifBinaryError::InvalidMagic)?;
+    let container = if magic == BZF_MAGIC {
+        #[cfg(not(feature = "bzf"))]
+        {
+            return Err(BifBinaryError::BzfFeatureDisabled);
+        }
+        #[cfg(feature = "bzf")]
+        {
+            BifContainer::Bzf
+        }
+    } else {
+        binary::expect_fourcc(magic, BIF_MAGIC).map_err(BifBinaryError::InvalidMagic)?;
+        BifContainer::Biff
+    };
 
     let version = read_fourcc(bytes, 4)?;
     binary::expect_any_fourcc(version, &[BIF_VERSION_V10, BIF_VERSION_V11])
@@ -348,25 +371,56 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
         ));
     }
 
+    let packed_sizes = if container == BifContainer::Bzf {
+        Some(compute_bzf_packed_sizes(&resource_entries, bytes.len())?)
+    } else {
+        None
+    };
+
     let mut resources = Vec::with_capacity(resource_entries.len());
     for (resource_index, (resource_id, resource_type, data_offset, data_size, storage)) in
         resource_entries.into_iter().enumerate()
     {
-        check_data_slice_in_bounds(
-            bytes,
-            data_offset,
-            data_size,
-            &format!("resource data[{resource_index}]"),
-        )?;
-
-        let data = bytes
-            .get(data_offset..data_offset + data_size)
-            .ok_or_else(|| {
-                BifBinaryError::InvalidData(format!(
-                    "resource data slice missing for index {resource_index}"
-                ))
-            })?
-            .to_vec();
+        let data = if let Some(packed_sizes) = &packed_sizes {
+            let packed_size = packed_sizes[resource_index];
+            check_data_slice_in_bounds(
+                bytes,
+                data_offset,
+                packed_size,
+                &format!("resource packed data[{resource_index}]"),
+            )?;
+            let packed_data = bytes
+                .get(data_offset..data_offset + packed_size)
+                .ok_or_else(|| {
+                    BifBinaryError::InvalidData(format!(
+                        "resource packed data slice missing for index {resource_index}"
+                    ))
+                })?;
+            #[cfg(feature = "bzf")]
+            {
+                decode_bzf_payload(packed_data, data_size)?
+            }
+            #[cfg(not(feature = "bzf"))]
+            {
+                let _ = packed_data;
+                return Err(BifBinaryError::BzfFeatureDisabled);
+            }
+        } else {
+            check_data_slice_in_bounds(
+                bytes,
+                data_offset,
+                data_size,
+                &format!("resource data[{resource_index}]"),
+            )?;
+            bytes
+                .get(data_offset..data_offset + data_size)
+                .ok_or_else(|| {
+                    BifBinaryError::InvalidData(format!(
+                        "resource data slice missing for index {resource_index}"
+                    ))
+                })?
+                .to_vec()
+        };
 
         resources.push(BifResource {
             resource_id: ResourceId::from_raw(resource_id),
@@ -376,11 +430,30 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
         });
     }
 
-    Ok(Bif { resources })
+    Ok(Bif {
+        container,
+        resources,
+    })
 }
 
 /// Writes a BIF archive to a writer.
 pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryError> {
+    match bif.container {
+        BifContainer::Biff => write_bif_impl(writer, bif, false),
+        BifContainer::Bzf => {
+            #[cfg(not(feature = "bzf"))]
+            {
+                return Err(BifBinaryError::BzfFeatureDisabled);
+            }
+            #[cfg(feature = "bzf")]
+            {
+                write_bif_impl(writer, bif, true)
+            }
+        }
+    }
+}
+
+fn write_bif_impl<W: Write>(writer: &mut W, bif: &Bif, as_bzf: bool) -> Result<(), BifBinaryError> {
     let variable_resources: Vec<&BifResource> = bif
         .resources
         .iter()
@@ -408,6 +481,25 @@ pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryErr
         .checked_mul(FIXED_ENTRY_SIZE)
         .ok_or(BifBinaryError::ValueOverflow("fixed_table_size"))?;
 
+    #[cfg(feature = "bzf")]
+    let variable_payloads = if as_bzf {
+        variable_resources
+            .iter()
+            .map(|resource| encode_bzf_payload(&resource.data))
+            .collect::<Result<Vec<_>, _>>()?
+    } else {
+        Vec::new()
+    };
+    #[cfg(feature = "bzf")]
+    let fixed_payloads = if as_bzf {
+        fixed_resources
+            .iter()
+            .map(|resource| encode_bzf_payload(&resource.data))
+            .collect::<Result<Vec<_>, _>>()?
+    } else {
+        Vec::new()
+    };
+
     let mut variable_offsets = Vec::with_capacity(variable_resources.len());
     let mut fixed_offsets = Vec::with_capacity(fixed_resources.len());
     let mut next_data_offset = FILE_HEADER_SIZE
@@ -415,6 +507,21 @@ pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryErr
         .and_then(|offset| offset.checked_add(fixed_table_size))
         .ok_or(BifBinaryError::ValueOverflow("data_offset"))?;
 
+    #[cfg(feature = "bzf")]
+    for (index, resource) in variable_resources.iter().enumerate() {
+        next_data_offset = align_to_four(next_data_offset)
+            .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?;
+        variable_offsets.push(next_data_offset);
+        let payload_len = if as_bzf {
+            variable_payloads[index].len()
+        } else {
+            resource.data.len()
+        };
+        next_data_offset = next_data_offset
+            .checked_add(payload_len)
+            .ok_or(BifBinaryError::ValueOverflow("data_offset"))?;
+    }
+    #[cfg(not(feature = "bzf"))]
     for resource in &variable_resources {
         next_data_offset = align_to_four(next_data_offset)
             .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?;
@@ -423,6 +530,22 @@ pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryErr
             .checked_add(resource.data.len())
             .ok_or(BifBinaryError::ValueOverflow("data_offset"))?;
     }
+
+    #[cfg(feature = "bzf")]
+    for (index, resource) in fixed_resources.iter().enumerate() {
+        next_data_offset = align_to_four(next_data_offset)
+            .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?;
+        fixed_offsets.push(next_data_offset);
+        let payload_len = if as_bzf {
+            fixed_payloads[index].len()
+        } else {
+            resource.data.len()
+        };
+        next_data_offset = next_data_offset
+            .checked_add(payload_len)
+            .ok_or(BifBinaryError::ValueOverflow("data_offset"))?;
+    }
+    #[cfg(not(feature = "bzf"))]
     for resource in &fixed_resources {
         next_data_offset = align_to_four(next_data_offset)
             .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?;
@@ -432,7 +555,11 @@ pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryErr
             .ok_or(BifBinaryError::ValueOverflow("data_offset"))?;
     }
 
-    writer.write_all(&BIF_MAGIC)?;
+    if as_bzf {
+        writer.write_all(&BZF_MAGIC)?;
+    } else {
+        writer.write_all(&BIF_MAGIC)?;
+    }
     writer.write_all(&BIF_VERSION_V10)?;
     write_u32(writer, variable_count)?;
     write_u32(writer, fixed_count)?;
@@ -479,6 +606,32 @@ pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryErr
         .checked_add(variable_table_size)
         .and_then(|offset| offset.checked_add(fixed_table_size))
         .ok_or(BifBinaryError::ValueOverflow("written_offset"))?;
+    #[cfg(feature = "bzf")]
+    for (index, (resource, target_offset)) in variable_resources
+        .iter()
+        .zip(variable_offsets.iter())
+        .enumerate()
+    {
+        if written_offset < *target_offset {
+            let pad_len = target_offset
+                .checked_sub(written_offset)
+                .ok_or(BifBinaryError::ValueOverflow("padding"))?;
+            writer.write_all(&vec![0_u8; pad_len])?;
+            written_offset = *target_offset;
+        }
+
+        let payload = if as_bzf {
+            variable_payloads[index].as_slice()
+        } else {
+            resource.data.as_slice()
+        };
+
+        writer.write_all(payload)?;
+        written_offset = written_offset
+            .checked_add(payload.len())
+            .ok_or(BifBinaryError::ValueOverflow("written_offset"))?;
+    }
+    #[cfg(not(feature = "bzf"))]
     for (resource, target_offset) in variable_resources.iter().zip(variable_offsets.iter()) {
         if written_offset < *target_offset {
             let pad_len = target_offset
@@ -488,11 +641,38 @@ pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryErr
             written_offset = *target_offset;
         }
 
-        writer.write_all(&resource.data)?;
+        let payload = resource.data.as_slice();
+
+        writer.write_all(payload)?;
         written_offset = written_offset
-            .checked_add(resource.data.len())
+            .checked_add(payload.len())
             .ok_or(BifBinaryError::ValueOverflow("written_offset"))?;
     }
+
+    #[cfg(feature = "bzf")]
+    for (index, (resource, target_offset)) in
+        fixed_resources.iter().zip(fixed_offsets.iter()).enumerate()
+    {
+        if written_offset < *target_offset {
+            let pad_len = target_offset
+                .checked_sub(written_offset)
+                .ok_or(BifBinaryError::ValueOverflow("padding"))?;
+            writer.write_all(&vec![0_u8; pad_len])?;
+            written_offset = *target_offset;
+        }
+
+        let payload = if as_bzf {
+            fixed_payloads[index].as_slice()
+        } else {
+            resource.data.as_slice()
+        };
+
+        writer.write_all(payload)?;
+        written_offset = written_offset
+            .checked_add(payload.len())
+            .ok_or(BifBinaryError::ValueOverflow("written_offset"))?;
+    }
+    #[cfg(not(feature = "bzf"))]
     for (resource, target_offset) in fixed_resources.iter().zip(fixed_offsets.iter()) {
         if written_offset < *target_offset {
             let pad_len = target_offset
@@ -502,9 +682,11 @@ pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryErr
             written_offset = *target_offset;
         }
 
-        writer.write_all(&resource.data)?;
+        let payload = resource.data.as_slice();
+
+        writer.write_all(payload)?;
         written_offset = written_offset
-            .checked_add(resource.data.len())
+            .checked_add(payload.len())
             .ok_or(BifBinaryError::ValueOverflow("written_offset"))?;
     }
 
@@ -556,6 +738,104 @@ fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, BifBinaryError> {
 
 fn layout_to_header_error(error: binary::BinaryLayoutError) -> BifBinaryError {
     BifBinaryError::InvalidHeader(error.to_string())
+}
+
+fn compute_bzf_packed_sizes(
+    entries: &[(u32, ResourceTypeCode, usize, usize, BifResourceStorage)],
+    file_len: usize,
+) -> Result<Vec<usize>, BifBinaryError> {
+    let mut by_offset: Vec<(usize, usize)> = entries
+        .iter()
+        .enumerate()
+        .map(|(index, (_, _, offset, _, _))| (index, *offset))
+        .collect();
+    by_offset.sort_by_key(|(_, offset)| *offset);
+
+    let mut packed_sizes = vec![0_usize; entries.len()];
+    for (entry_position, (entry_index, offset)) in by_offset.iter().enumerate() {
+        let end = if let Some((_, next_offset)) = by_offset.get(entry_position + 1) {
+            *next_offset
+        } else {
+            file_len
+        };
+        let packed_size = end.checked_sub(*offset).ok_or_else(|| {
+            BifBinaryError::InvalidData(format!(
+                "resource packed offset ordering invalid at entry index {entry_index}"
+            ))
+        })?;
+        packed_sizes[*entry_index] = packed_size;
+    }
+
+    Ok(packed_sizes)
+}
+
+#[cfg(feature = "bzf")]
+fn decode_bzf_payload(payload: &[u8], expected_size: usize) -> Result<Vec<u8>, BifBinaryError> {
+    if expected_size == 0 {
+        return Ok(Vec::new());
+    }
+
+    let mut attempt_len = payload.len();
+    loop {
+        let attempt = &payload[..attempt_len];
+        let decoded = decode_bzf_payload_raw(attempt, expected_size);
+        if let Ok(value) = decoded {
+            return Ok(value);
+        }
+
+        let trimmed_len = attempt
+            .iter()
+            .rposition(|byte| *byte != 0)
+            .map_or(0, |index| index + 1);
+        if trimmed_len == attempt_len {
+            return decoded;
+        }
+        attempt_len = trimmed_len;
+    }
+}
+
+#[cfg(feature = "bzf")]
+fn decode_bzf_payload_raw(payload: &[u8], expected_size: usize) -> Result<Vec<u8>, BifBinaryError> {
+    let mut reader = LzmaReader::new(
+        Cursor::new(payload),
+        expected_size as u64,
+        LzmaOptions::LC_DEFAULT,
+        LzmaOptions::LP_DEFAULT,
+        LzmaOptions::PB_DEFAULT,
+        LzmaOptions::DICT_SIZE_DEFAULT,
+        None,
+    )
+    .map_err(|error| {
+        BifBinaryError::InvalidData(format!("failed to initialize BZF decoder: {error}"))
+    })?;
+
+    let mut out = Vec::new();
+    reader.read_to_end(&mut out).map_err(|error| {
+        BifBinaryError::InvalidData(format!("failed to decode BZF payload: {error}"))
+    })?;
+    if out.len() != expected_size {
+        return Err(BifBinaryError::InvalidData(format!(
+            "decoded BZF payload length mismatch (expected {expected_size}, got {})",
+            out.len()
+        )));
+    }
+    Ok(out)
+}
+
+#[cfg(feature = "bzf")]
+fn encode_bzf_payload(payload: &[u8]) -> Result<Vec<u8>, BifBinaryError> {
+    let options = LzmaOptions::with_preset(6);
+    let mut writer =
+        LzmaWriter::new_no_header(Cursor::new(Vec::new()), &options, false).map_err(|error| {
+            BifBinaryError::InvalidData(format!("failed to initialize BZF encoder: {error}"))
+        })?;
+    writer.write_all(payload).map_err(|error| {
+        BifBinaryError::InvalidData(format!("failed to encode BZF payload: {error}"))
+    })?;
+    let cursor = writer.finish().map_err(|error| {
+        BifBinaryError::InvalidData(format!("failed to finalize BZF payload: {error}"))
+    })?;
+    Ok(cursor.into_inner())
 }
 
 #[cfg(test)]
@@ -693,14 +973,43 @@ mod tests {
         assert!(matches!(err, BifBinaryError::InvalidVersion(_)));
     }
 
+    #[cfg(not(feature = "bzf"))]
     #[test]
-    fn rejects_bzf_variant_for_now() {
+    fn bzf_requires_feature_when_disabled() {
         let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
         bytes[0..4].copy_from_slice(&BZF_MAGIC);
         bytes[4..8].copy_from_slice(&BIF_VERSION_V10);
 
         let err = read_bif_from_bytes(&bytes).expect_err("must fail");
-        assert!(matches!(err, BifBinaryError::UnsupportedCompressedVariant));
+        assert!(matches!(err, BifBinaryError::BzfFeatureDisabled));
+    }
+
+    #[cfg(feature = "bzf")]
+    #[test]
+    fn roundtrip_synthetic_bzf() {
+        let mut bif = Bif::new();
+        bif.container = BifContainer::Bzf;
+        bif.push_resource(0x0010_0000, 2017, b"Hello World 1".to_vec());
+        bif.push_resource(0x0010_0001, 2017, b"Hello World 2".to_vec());
+        bif.push_fixed_resource(0x0010_4000, 2017, 2, b"Hello Fixed".to_vec());
+
+        let bytes = write_bif_to_vec(&bif).expect("write should succeed");
+        assert_eq!(&bytes[0..4], b"BZF ");
+        let parsed = read_bif_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed, bif);
+    }
+
+    #[cfg(feature = "bzf")]
+    #[test]
+    fn bzf_reader_tolerates_trailing_zero_padding() {
+        let mut bif = Bif::new();
+        bif.container = BifContainer::Bzf;
+        bif.push_resource(0x0010_0000, 2017, b"Hello World".to_vec());
+
+        let mut bytes = write_bif_to_vec(&bif).expect("write should succeed");
+        bytes.extend_from_slice(&[0, 0, 0, 0]);
+        let parsed = read_bif_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed, bif);
     }
 
     #[test]

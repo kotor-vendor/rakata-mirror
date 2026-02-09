@@ -57,6 +57,8 @@ pub use bif::write_bif_to_vec;
 pub use bif::Bif;
 /// BIF binary parsing/serialization error type.
 pub use bif::BifBinaryError;
+/// BIF on-disk container kind.
+pub use bif::BifContainer;
 /// In-memory BIF resource entry type.
 pub use bif::BifResource;
 /// BIF resource storage-table descriptor.

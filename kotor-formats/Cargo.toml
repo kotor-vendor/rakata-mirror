@@ -6,6 +6,7 @@ license = "LGPL-3.0-or-later"
 publish = false
 
 [dependencies]
+ddsfile = "0.5"
 kotor-core = { path = "../kotor-core" }
 kotor-resource = { path = "../kotor-resource" }
 tinytga = "0.5"

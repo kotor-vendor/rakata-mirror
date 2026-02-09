@@ -32,7 +32,7 @@
 use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
 
-use kotor_resource::ResourceTypeCode;
+use kotor_resource::{ResourceId, ResourceTypeCode};
 
 use crate::binary::{self, write_u32, DecodeBinary, EncodeBinary};
 
@@ -53,7 +53,7 @@ const BIF_VERSION_V11: [u8; 4] = *b"V1.1";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BifResource {
     /// Resource ID used by KEY table lookup.
-    pub resource_id: u32,
+    pub resource_id: ResourceId,
     /// Resource type code from the variable table.
     ///
     /// Unknown IDs are preserved losslessly.
@@ -92,7 +92,7 @@ impl Bif {
         data: Vec<u8>,
     ) {
         self.resources.push(BifResource {
-            resource_id,
+            resource_id: ResourceId::from_raw(resource_id),
             resource_type,
             data,
         });
@@ -102,7 +102,7 @@ impl Bif {
     pub fn resource_by_id(&self, resource_id: u32) -> Option<&[u8]> {
         self.resources
             .iter()
-            .find(|resource| resource.resource_id == resource_id)
+            .find(|resource| resource.resource_id.raw() == resource_id)
             .map(|resource| resource.data.as_slice())
     }
 }
@@ -271,7 +271,7 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
             .to_vec();
 
         resources.push(BifResource {
-            resource_id,
+            resource_id: ResourceId::from_raw(resource_id),
             resource_type,
             data,
         });
@@ -314,7 +314,7 @@ pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryErr
     write_u32(writer, variable_table_offset)?;
 
     for (resource, data_offset) in bif.resources.iter().zip(resource_offsets.iter()) {
-        write_u32(writer, resource.resource_id)?;
+        write_u32(writer, resource.resource_id.raw())?;
         write_u32(
             writer,
             u32::try_from(*data_offset)
@@ -409,12 +409,12 @@ mod tests {
         assert_eq!(bif.resources.len(), 126);
 
         let first = &bif.resources[0];
-        assert_eq!(first.resource_id, 20_971_520);
+        assert_eq!(first.resource_id, ResourceId::from_raw(20_971_520));
         assert_eq!(first.resource_type.raw_id(), 2002);
         assert_eq!(first.data.len(), 182_290);
 
         let second = &bif.resources[1];
-        assert_eq!(second.resource_id, 20_971_521);
+        assert_eq!(second.resource_id, ResourceId::from_raw(20_971_521));
         assert_eq!(second.resource_type.raw_id(), 3008);
         assert_eq!(second.data.len(), 144_384);
     }

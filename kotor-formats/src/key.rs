@@ -44,7 +44,7 @@ use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
 
 use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
-use kotor_resource::ResourceTypeCode;
+use kotor_resource::{ResourceId, ResourceIdError, ResourceTypeCode};
 
 use crate::binary::{self, write_u16, write_u32, DecodeBinary, EncodeBinary};
 
@@ -62,10 +62,6 @@ const KEY_VERSION_V10: [u8; 4] = *b"V1  ";
 const KEY_VERSION_V11: [u8; 4] = *b"V1.1";
 /// KEY filename/resref text encoding.
 const KEY_TEXT_ENCODING: TextEncoding = TextEncoding::Windows1252;
-/// Mask used to extract resource index from packed `resource_id`.
-const RESOURCE_INDEX_MASK: u32 = 0x000F_FFFF;
-/// Maximum BIF index representable in packed `resource_id`.
-const MAX_BIF_INDEX: u32 = 0x0000_0FFF;
 
 /// One BIF file-table entry in a KEY index.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,18 +86,18 @@ pub struct KeyResourceEntry {
     /// Packed resource identifier.
     ///
     /// High 12 bits encode BIF index and low 20 bits encode resource index.
-    pub resource_id: u32,
+    pub resource_id: ResourceId,
 }
 
 impl KeyResourceEntry {
     /// Returns BIF index encoded in [`Self::resource_id`].
     pub const fn bif_index(&self) -> u32 {
-        self.resource_id >> 20
+        self.resource_id.bif_index()
     }
 
     /// Returns resource index encoded in [`Self::resource_id`].
     pub const fn resource_index(&self) -> u32 {
-        self.resource_id & RESOURCE_INDEX_MASK
+        self.resource_id.resource_index()
     }
 
     /// Constructs an entry from explicit BIF/resource indexes.
@@ -111,7 +107,15 @@ impl KeyResourceEntry {
         bif_index: u32,
         resource_index: u32,
     ) -> Result<Self, KeyBinaryError> {
-        let resource_id = pack_resource_id(bif_index, resource_index)?;
+        let resource_id = ResourceId::from_parts(bif_index, resource_index).map_err(
+            |ResourceIdError::InvalidParts {
+                 bif_index,
+                 resource_index,
+             }| KeyBinaryError::InvalidResourceIdParts {
+                bif_index,
+                resource_index,
+            },
+        )?;
         Ok(Self {
             resref: resref.into(),
             resource_type,
@@ -172,7 +176,7 @@ impl Key {
         self.resources.push(KeyResourceEntry {
             resref: resref.into(),
             resource_type,
-            resource_id,
+            resource_id: ResourceId::from_raw(resource_id),
         });
     }
 
@@ -337,13 +341,17 @@ impl From<std::io::Error> for KeyBinaryError {
 
 /// Packs `(bif_index, resource_index)` into KEY `resource_id` format.
 pub fn pack_resource_id(bif_index: u32, resource_index: u32) -> Result<u32, KeyBinaryError> {
-    if bif_index > MAX_BIF_INDEX || resource_index > RESOURCE_INDEX_MASK {
-        return Err(KeyBinaryError::InvalidResourceIdParts {
-            bif_index,
-            resource_index,
-        });
-    }
-    Ok((bif_index << 20) | resource_index)
+    ResourceId::from_parts(bif_index, resource_index)
+        .map(|resource_id| resource_id.raw())
+        .map_err(
+            |ResourceIdError::InvalidParts {
+                 bif_index,
+                 resource_index,
+             }| KeyBinaryError::InvalidResourceIdParts {
+                bif_index,
+                resource_index,
+            },
+        )
 }
 
 /// Reads a KEY index from a reader.
@@ -444,7 +452,7 @@ pub fn read_key_from_bytes(bytes: &[u8]) -> Result<Key, KeyBinaryError> {
                 }
             })?;
         let resource_type = ResourceTypeCode::from_raw_id(read_u16(bytes, base + 16)?);
-        let resource_id = read_u32(bytes, base + 18)?;
+        let resource_id = ResourceId::from_raw(read_u32(bytes, base + 18)?);
 
         resources.push(KeyResourceEntry {
             resref,
@@ -585,7 +593,7 @@ pub fn write_key<W: Write>(writer: &mut W, key: &Key) -> Result<(), KeyBinaryErr
         key_resref[..encoded_resref.len()].copy_from_slice(&encoded_resref);
         writer.write_all(&key_resref)?;
         write_u16(writer, resource.resource_type.raw_id())?;
-        write_u32(writer, resource.resource_id)?;
+        write_u32(writer, resource.resource_id.raw())?;
     }
 
     Ok(())

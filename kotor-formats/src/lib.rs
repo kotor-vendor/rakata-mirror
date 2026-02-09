@@ -20,6 +20,8 @@ pub mod key;
 pub mod lip;
 /// RIM archive support.
 pub mod rim;
+/// SSF binary sound-set support.
+pub mod ssf;
 /// Talk table (TLK) binary support.
 pub mod tlk;
 /// 2DA binary table support.
@@ -141,6 +143,20 @@ pub use rim::Rim;
 pub use rim::RimBinaryError;
 /// In-memory RIM resource entry type.
 pub use rim::RimResource;
+/// Reads SSF binary data from a reader at the current stream position.
+pub use ssf::read_ssf;
+/// Reads SSF binary data directly from bytes.
+pub use ssf::read_ssf_from_bytes;
+/// Writes SSF binary data to an output writer.
+pub use ssf::write_ssf;
+/// Serializes SSF binary data into a byte vector.
+pub use ssf::write_ssf_to_vec;
+/// In-memory SSF container type.
+pub use ssf::Ssf;
+/// SSF binary parsing/serialization error type.
+pub use ssf::SsfBinaryError;
+/// SSF sound-slot identifiers.
+pub use ssf::SsfSoundSlot;
 /// Reads TLK binary data from a reader at the current stream position.
 pub use tlk::read_tlk;
 /// Reads TLK binary data directly from bytes.

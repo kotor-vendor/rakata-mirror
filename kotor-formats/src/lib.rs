@@ -26,6 +26,8 @@ pub mod lyt;
 pub mod rim;
 /// SSF binary sound-set support.
 pub mod ssf;
+/// TGA texture-image support.
+pub mod tga;
 /// Talk table (TLK) binary support.
 pub mod tlk;
 /// TPC binary texture-container support.
@@ -207,6 +209,36 @@ pub use ssf::Ssf;
 pub use ssf::SsfBinaryError;
 /// SSF sound-slot identifiers.
 pub use ssf::SsfSoundSlot;
+/// Reads TGA data from a reader at the current stream position.
+pub use tga::read_tga;
+/// Reads TGA data directly from bytes.
+pub use tga::read_tga_from_bytes;
+/// Writes TGA data to an output writer.
+pub use tga::write_tga;
+/// Serializes TGA data into a byte vector.
+pub use tga::write_tga_to_vec;
+/// Serializes TGA data into a byte vector with explicit options.
+pub use tga::write_tga_to_vec_with_options;
+/// Writes TGA data to an output writer with explicit options.
+pub use tga::write_tga_with_options;
+/// In-memory TGA image type.
+pub use tga::Tga;
+/// TGA parsing/serialization error type.
+pub use tga::TgaBinaryError;
+/// Source TGA bit depth metadata.
+pub use tga::TgaBitsPerPixel;
+/// Source TGA compression metadata.
+pub use tga::TgaCompression;
+/// Source TGA data-type metadata.
+pub use tga::TgaDataType;
+/// Source TGA header metadata.
+pub use tga::TgaHeader;
+/// Source TGA origin metadata.
+pub use tga::TgaOrigin;
+/// TGA writer output policy.
+pub use tga::TgaWriteMode;
+/// TGA writer option set.
+pub use tga::TgaWriteOptions;
 /// Reads TLK binary data from a reader at the current stream position.
 pub use tlk::read_tlk;
 /// Reads TLK binary data directly from bytes.

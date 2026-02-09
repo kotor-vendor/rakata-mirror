@@ -42,3 +42,7 @@ pub use resolver::ResolverSourceFamily;
 pub use resolver::ResolverSourceRef;
 /// Texture resource plus optional TXI sidecar resolution view.
 pub use resolver::TextureWithTxiResult;
+/// TPC handoff helper error type.
+pub use resolver::TpcHandoffError;
+/// Parsed TPC handoff view plus optional external TXI sidecar.
+pub use resolver::TpcWithTxiHandoffResult;

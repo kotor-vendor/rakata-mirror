@@ -6,7 +6,7 @@ use kotor_extract::{
     CompositeModule, CompositeModuleSource, KeyBifSource, OverrideSource, ResolutionProvenance,
     Resolver, ResolverSourceRef,
 };
-use kotor_formats::{Bif, Erf, ErfFileType, Key, Rim};
+use kotor_formats::{write_tpc_to_vec, Bif, Erf, ErfFileType, Key, Rim, Tpc, TpcHeader};
 use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
 
 #[derive(Debug, Clone, Copy)]
@@ -210,6 +210,62 @@ fn resolver_texture_txi_sidecar_parity_for_ordered_sources() -> Result<(), Box<d
         ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
     );
     assert_eq!(txi.data, b"dialog-txi");
+
+    Ok(())
+}
+
+fn sample_tpc_bytes(payload: &[u8], txi_footer: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+    let header = TpcHeader {
+        data_size: 0,
+        alpha_test: 0.5,
+        width: 2,
+        height: 2,
+        pixel_type: 4,
+        mipmap_count: 1,
+        reserved: [0_u8; 114],
+    };
+    let tpc = Tpc::new(header, payload.to_vec(), txi_footer.to_vec());
+    Ok(write_tpc_to_vec(&tpc)?)
+}
+
+#[test]
+fn resolver_tpc_handoff_parity_for_ordered_sources() -> Result<(), Box<dyn Error>> {
+    let tpc_type = ResourceTypeCode::from(ResourceType::Tpc);
+    let txi_type = ResourceTypeCode::from(ResourceType::Txi);
+    let embedded_payload = vec![0xAB; 16];
+    let embedded_txi = b"embedded 1".to_vec();
+    let tpc_bytes = sample_tpc_bytes(&embedded_payload, &embedded_txi)?;
+
+    let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+        resref: "module".to_string(),
+        resource_type: tpc_type,
+        data: tpc_bytes.clone(),
+        source_label: "override/module.tpc".to_string(),
+    }])?;
+
+    let mut dialog_erf = Erf::new(ErfFileType::Erf);
+    dialog_erf.push_resource_with_type("module", txi_type, b"dialog-txi".to_vec());
+    let composite = CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf))?;
+
+    let resolver = Resolver::new()
+        .with_source(ResolverSourceRef::Override(&override_source))
+        .with_source(ResolverSourceRef::CompositeModule(&composite));
+
+    let query = ResRef::new("MoDuLe")?;
+    let handoff = resolver
+        .resolve_tpc_with_txi_handoff(&query)?
+        .expect("tpc handoff should resolve");
+    assert_eq!(
+        handoff.resolved.texture.provenance,
+        ResolutionProvenance::Override
+    );
+    assert_eq!(handoff.resolved.texture.data, tpc_bytes);
+    assert_eq!(handoff.tpc.payload, embedded_payload);
+    assert_eq!(handoff.tpc.txi_footer, embedded_txi);
+    assert_eq!(
+        handoff.resolved.txi.expect("txi should resolve").provenance,
+        ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
+    );
 
     Ok(())
 }

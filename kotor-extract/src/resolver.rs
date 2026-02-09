@@ -24,7 +24,7 @@ use std::collections::HashMap;
 use std::fmt::{Display, Formatter};
 
 use kotor_core::{ResRef, ResRefError};
-use kotor_formats::{Bif, Key};
+use kotor_formats::{read_tpc_from_bytes, Bif, Key, Tpc, TpcBinaryError};
 use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
 
 use crate::composite_module::{CompositeModule, CompositeModuleSource};
@@ -87,6 +87,16 @@ pub struct TextureWithTxiResult<'a> {
     pub texture: ResolverResult<'a>,
     /// Optional resolved TXI sidecar for the same `resref`.
     pub txi: Option<ResolverResult<'a>>,
+}
+
+/// Resolver output for a TPC resource, parsed container payload, and optional
+/// external TXI sidecar.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TpcWithTxiHandoffResult<'a> {
+    /// Resolved TPC resource plus optional external TXI sidecar.
+    pub resolved: TextureWithTxiResult<'a>,
+    /// Parsed TPC container with separated header/payload/footer.
+    pub tpc: Tpc,
 }
 
 /// One override entry.
@@ -427,6 +437,39 @@ impl<'a> Resolver<'a> {
         })?;
         Ok(self.resolve_texture_with_txi(&resref, ResourceTypeCode::from_raw_id(texture_type_id)))
     }
+
+    /// Resolves one `TPC` resource, parses it, and returns handoff-ready
+    /// container parts plus an optional external `TXI` sidecar.
+    pub fn resolve_tpc_with_txi_handoff(
+        &self,
+        resref: &ResRef,
+    ) -> Result<Option<TpcWithTxiHandoffResult<'_>>, TpcHandoffError> {
+        // TODO(tpc-handoff): Once fixture/disassembly evidence is available,
+        // add explicit payload decode hints (for example DDS/TGA wrapper
+        // expectations) instead of exposing only raw payload bytes.
+        let resolved = match self
+            .resolve_texture_with_txi(resref, ResourceTypeCode::from(ResourceType::Tpc))
+        {
+            Some(resolved) => resolved,
+            None => return Ok(None),
+        };
+        let tpc = read_tpc_from_bytes(resolved.texture.data)
+            .map_err(|source| TpcHandoffError::ParseTpc { source })?;
+        Ok(Some(TpcWithTxiHandoffResult { resolved, tpc }))
+    }
+
+    /// Resolves one `TPC` resource and optional `TXI` sidecar from a raw query
+    /// `resref`, returning parsed handoff-ready container parts.
+    pub fn resolve_tpc_with_txi_handoff_raw(
+        &self,
+        resref: &str,
+    ) -> Result<Option<TpcWithTxiHandoffResult<'_>>, TpcHandoffError> {
+        let resref = ResRef::new(resref).map_err(|source| TpcHandoffError::InvalidResRef {
+            value: resref.to_string(),
+            source,
+        })?;
+        self.resolve_tpc_with_txi_handoff(&resref)
+    }
 }
 
 /// Errors produced by resolver setup/query operations.
@@ -438,6 +481,23 @@ pub enum ResolverError {
         value: String,
         /// Validation details.
         source: ResRefError,
+    },
+}
+
+/// Errors produced by TPC handoff helper operations.
+#[derive(Debug)]
+pub enum TpcHandoffError {
+    /// Query `resref` failed validation.
+    InvalidResRef {
+        /// Original invalid value.
+        value: String,
+        /// Validation details.
+        source: ResRefError,
+    },
+    /// TPC container parsing failed after resource resolution.
+    ParseTpc {
+        /// Underlying TPC parse/validation error.
+        source: TpcBinaryError,
     },
 }
 
@@ -459,6 +519,26 @@ impl std::error::Error for ResolverError {
     }
 }
 
+impl Display for TpcHandoffError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidResRef { value, source } => {
+                write!(f, "invalid resref `{value}`: {source}")
+            }
+            Self::ParseTpc { source } => write!(f, "failed to parse resolved TPC: {source}"),
+        }
+    }
+}
+
+impl std::error::Error for TpcHandoffError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidResRef { source, .. } => Some(source),
+            Self::ParseTpc { source } => Some(source),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use kotor_core::ResRef;
@@ -469,7 +549,7 @@ mod tests {
 
     use super::{
         KeyBifSource, OverrideInput, OverrideSource, ResolutionProvenance, Resolver, ResolverError,
-        ResolverSourceRef,
+        ResolverSourceRef, TpcHandoffError,
     };
 
     fn sample_composite(payload: &[u8]) -> CompositeModule {
@@ -500,6 +580,20 @@ mod tests {
         );
 
         (key, bif)
+    }
+
+    fn sample_tpc_bytes(payload: &[u8], txi_footer: &[u8]) -> Vec<u8> {
+        let header = kotor_formats::TpcHeader {
+            data_size: 0,
+            alpha_test: 0.5,
+            width: 2,
+            height: 2,
+            pixel_type: 4,
+            mipmap_count: 1,
+            reserved: [0_u8; 114],
+        };
+        let tpc = kotor_formats::Tpc::new(header, payload.to_vec(), txi_footer.to_vec());
+        kotor_formats::write_tpc_to_vec(&tpc).expect("tpc bytes")
     }
 
     #[test]
@@ -841,5 +935,66 @@ mod tests {
             .expect("dds");
         assert_eq!(resolved_dds.texture.data, b"dds");
         assert_eq!(resolved_dds.txi.expect("txi").data, b"mipmap 0");
+    }
+
+    #[test]
+    fn tpc_handoff_parses_container_and_preserves_boundaries() {
+        let payload = vec![0xAA; 16];
+        let embedded_txi = b"cube 1\n".to_vec();
+        let tpc_bytes = sample_tpc_bytes(&payload, &embedded_txi);
+
+        let override_source = OverrideSource::from_inputs(vec![
+            OverrideInput {
+                resref: "module".to_string(),
+                resource_type: ResourceTypeCode::from(ResourceType::Tpc),
+                data: tpc_bytes.clone(),
+                source_label: "override/module.tpc".to_string(),
+            },
+            OverrideInput {
+                resref: "module".to_string(),
+                resource_type: ResourceTypeCode::from(ResourceType::Txi),
+                data: b"external 1".to_vec(),
+                source_label: "override/module.txi".to_string(),
+            },
+        ])
+        .expect("override source");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+
+        let resref = ResRef::new("module").expect("resref");
+        let handoff = resolver
+            .resolve_tpc_with_txi_handoff(&resref)
+            .expect("handoff parse")
+            .expect("resolved");
+        assert_eq!(handoff.resolved.texture.data, tpc_bytes);
+        assert_eq!(handoff.tpc.payload, payload);
+        assert_eq!(handoff.tpc.txi_footer, embedded_txi);
+        assert_eq!(handoff.resolved.txi.expect("txi").data, b"external 1");
+    }
+
+    #[test]
+    fn tpc_handoff_reports_parse_errors_for_invalid_tpc_data() {
+        let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+            resref: "module".to_string(),
+            resource_type: ResourceTypeCode::from(ResourceType::Tpc),
+            data: b"bad".to_vec(),
+            source_label: "override/module.tpc".to_string(),
+        }])
+        .expect("override source");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+        let resref = ResRef::new("module").expect("resref");
+
+        let err = resolver
+            .resolve_tpc_with_txi_handoff(&resref)
+            .expect_err("invalid tpc should fail");
+        assert!(matches!(err, TpcHandoffError::ParseTpc { .. }));
+    }
+
+    #[test]
+    fn tpc_handoff_raw_query_validates_resref() {
+        let resolver = Resolver::new();
+        let err = resolver
+            .resolve_tpc_with_txi_handoff_raw("bad-name")
+            .expect_err("invalid resref should fail");
+        assert!(matches!(err, TpcHandoffError::InvalidResRef { .. }));
     }
 }

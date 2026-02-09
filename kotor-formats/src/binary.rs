@@ -92,6 +92,29 @@ pub fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], BinaryLayoutE
     read_array::<4>(bytes, offset, "fourcc")
 }
 
+/// Validates that a parsed fourcc exactly matches `expected`.
+///
+/// Returns `Err(actual)` so callers can map mismatches into format-specific
+/// error variants without re-reading the source bytes.
+pub fn expect_fourcc(actual: [u8; 4], expected: [u8; 4]) -> Result<(), [u8; 4]> {
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(actual)
+    }
+}
+
+/// Validates that a parsed fourcc matches one of `expected`.
+///
+/// Returns `Err(actual)` when no candidate matches.
+pub fn expect_any_fourcc(actual: [u8; 4], expected: &[[u8; 4]]) -> Result<(), [u8; 4]> {
+    if expected.contains(&actual) {
+        Ok(())
+    } else {
+        Err(actual)
+    }
+}
+
 /// Reads little-endian `u16` at `offset`.
 pub fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, BinaryLayoutError> {
     Ok(u16::from_le_bytes(read_array::<2>(bytes, offset, "u16")?))
@@ -157,6 +180,18 @@ mod tests {
         assert_eq!(read_u32(&bytes, 6).expect("u32"), 0x1234_5678);
         assert_eq!(read_u64(&bytes, 10).expect("u64"), 0x0102_0304_0506_0708);
         assert_eq!(read_f32(&bytes, 18).expect("f32"), 1.0);
+    }
+
+    #[test]
+    fn validates_single_or_multiple_fourcc_values() {
+        assert_eq!(expect_fourcc(*b"RIM ", *b"RIM "), Ok(()));
+        assert_eq!(expect_fourcc(*b"RIM ", *b"GFF "), Err(*b"RIM "));
+
+        assert_eq!(expect_any_fourcc(*b"V1.1", &[*b"V1  ", *b"V1.1"]), Ok(()));
+        assert_eq!(
+            expect_any_fourcc(*b"V9.9", &[*b"V1  ", *b"V1.1"]),
+            Err(*b"V9.9")
+        );
     }
 
     #[test]

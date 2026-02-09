@@ -303,6 +303,7 @@ fn write_block<W: Write>(
 mod tests {
     use super::*;
 
+    // TODO(ltr-fixture-parity): Add fixture-driven LTR parity tests
     fn sample_ltr() -> Ltr {
         let mut ltr = Ltr::new();
         ltr.singles.start[0] = 0.95;

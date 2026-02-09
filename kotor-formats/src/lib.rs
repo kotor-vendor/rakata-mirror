@@ -18,6 +18,8 @@ pub mod gff;
 pub mod key;
 /// LIP binary lip-sync support.
 pub mod lip;
+/// LTR binary letter-table support.
+pub mod ltr;
 /// LYT ASCII layout support.
 pub mod lyt;
 /// RIM archive support.
@@ -133,6 +135,22 @@ pub use lip::LipKeyframe;
 pub use lip::LipShape;
 /// Lossless LIP shape code wrapper.
 pub use lip::LipShapeCode;
+/// Reads LTR binary data from a reader at the current stream position.
+pub use ltr::read_ltr;
+/// Reads LTR binary data directly from bytes.
+pub use ltr::read_ltr_from_bytes;
+/// Writes LTR binary data to an output writer.
+pub use ltr::write_ltr;
+/// Serializes LTR binary data into a byte vector.
+pub use ltr::write_ltr_to_vec;
+/// In-memory LTR container type.
+pub use ltr::Ltr;
+/// LTR binary parsing/serialization error type.
+pub use ltr::LtrBinaryError;
+/// In-memory LTR probability block type.
+pub use ltr::LtrProbabilityBlock;
+/// LTR canonical character-count constant.
+pub use ltr::LTR_CHARACTER_COUNT;
 /// Reads LYT ASCII data from a reader at the current stream position.
 pub use lyt::read_lyt;
 /// Reads LYT ASCII data directly from bytes.

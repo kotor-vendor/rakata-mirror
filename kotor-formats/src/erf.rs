@@ -43,7 +43,9 @@
 use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
 
-use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
+use kotor_core::{
+    decode_text_strict, encode_text, DecodeTextError, EncodeTextError, StrRef, TextEncoding,
+};
 use kotor_resource::ResourceTypeCode;
 
 use crate::binary::{self, write_u16, write_u32, DecodeBinary, EncodeBinary};
@@ -141,8 +143,8 @@ pub struct Erf {
     pub build_year: u32,
     /// Build day of year (`1..=366`).
     pub build_day: u32,
-    /// Description TLK string reference (`-1` when absent).
-    pub description_strref: i32,
+    /// Description TLK string reference (`StrRef::invalid()` when absent).
+    pub description_strref: StrRef,
     /// Localized description entries.
     pub localized_strings: Vec<ErfLocalizedString>,
     /// Ordered archive resources.
@@ -156,7 +158,7 @@ impl Erf {
             file_type,
             build_year: 0,
             build_day: 0,
-            description_strref: -1,
+            description_strref: StrRef::invalid(),
             localized_strings: Vec::new(),
             resources: Vec::new(),
         }
@@ -346,7 +348,8 @@ pub fn read_erf_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError> {
     let mut resources_offset = to_usize(read_u32(bytes, 28)?, "resources_offset")?;
     let build_year = read_u32(bytes, 32)?;
     let build_day = read_u32(bytes, 36)?;
-    let description_strref = i32::from_le_bytes(read_u32(bytes, 40)?.to_le_bytes());
+    let description_strref =
+        StrRef::from_raw(i32::from_le_bytes(read_u32(bytes, 40)?.to_le_bytes()));
 
     // Some files use implicit offsets when these values are zero.
     if keys_offset == 0 {
@@ -562,7 +565,7 @@ pub fn write_erf_with_options<W: Write>(
     write_u32(writer, erf.build_day)?;
     write_u32(
         writer,
-        u32::from_le_bytes(erf.description_strref.to_le_bytes()),
+        u32::from_le_bytes(erf.description_strref.raw().to_le_bytes()),
     )?;
     writer.write_all(&[0_u8; 116])?;
 
@@ -712,7 +715,7 @@ mod tests {
         let mut erf = Erf::new(ErfFileType::Erf);
         erf.build_year = 123;
         erf.build_day = 42;
-        erf.description_strref = -1;
+        erf.description_strref = StrRef::invalid();
         erf.localized_strings.push(ErfLocalizedString {
             language_id: 0,
             text: "Test Module".into(),
@@ -794,7 +797,7 @@ mod tests {
     #[test]
     fn writer_supports_sav_signature() {
         let mut erf = Erf::new(ErfFileType::Sav);
-        erf.description_strref = 0;
+        erf.description_strref = StrRef::from_raw(0);
         erf.push_resource("save001", 2017, vec![1, 2, 3, 4]);
 
         let bytes = write_erf_to_vec(&erf).expect("write should succeed");

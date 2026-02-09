@@ -830,9 +830,12 @@ impl GffWriterState {
                 for (substring_index, substring) in v.substrings.iter().enumerate() {
                     push_u32(&mut payload, substring.string_id);
                     let language_id = substring.string_id / 2;
-                    let encoding = text_encoding_for_language(language_id).map_err(|err| {
-                        GffBinaryError::UnsupportedLanguageEncoding(err.language_id)
-                    })?;
+                    let encoding = text_encoding_for_language(language_id)
+                        // TODO(kotor-formats/gff): Remove this error path once
+                        // language IDs 70..=72 are implemented in `kotor-core::text`.
+                        .map_err(|err| {
+                            GffBinaryError::UnsupportedLanguageEncoding(err.language_id)
+                        })?;
                     let encoded = encode_with_context(
                         &substring.text,
                         format!("locstring[{substring_index}] text"),
@@ -1279,6 +1282,8 @@ fn read_localized_string(
         })?;
         let language_id = string_id / 2;
         let encoding = text_encoding_for_language(language_id)
+            // TODO(kotor-formats/gff): Remove this error path once language
+            // IDs 70..=72 are implemented in `kotor-core::text`.
             .map_err(|err| GffBinaryError::UnsupportedLanguageEncoding(err.language_id))?;
         let text =
             decode_text_strict(bytes, encoding).map_err(|source| GffBinaryError::TextDecoding {

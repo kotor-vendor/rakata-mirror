@@ -10,6 +10,8 @@
 pub mod bif;
 /// Shared binary utilities and lightweight format codec traits.
 pub mod binary;
+/// DDS texture-container support.
+pub mod dds;
 /// ERF/MOD/SAV archive support.
 pub mod erf;
 /// GFF binary container support.
@@ -57,6 +59,24 @@ pub use bif::BifResource;
 pub use binary::DecodeBinary;
 /// Trait for encoding format values into byte vectors.
 pub use binary::EncodeBinary;
+/// Reads DDS data from a reader at the current stream position.
+pub use dds::read_dds;
+/// Reads DDS data directly from bytes.
+pub use dds::read_dds_from_bytes;
+/// Writes DDS data to an output writer.
+pub use dds::write_dds;
+/// Serializes DDS data into a byte vector.
+pub use dds::write_dds_to_vec;
+/// In-memory DDS container type.
+pub use dds::Dds;
+/// DDS binary parsing/serialization error type.
+pub use dds::DdsBinaryError;
+/// DDS caps2 bitflag re-export.
+pub use dds::DdsCaps2;
+/// DDS D3D-format enum re-export.
+pub use dds::DdsD3dFormat;
+/// Constructor parameter set for D3D DDS creation.
+pub use dds::DdsNewD3dParams;
 /// Reads ERF/MOD/SAV binary data from a reader at the current stream position.
 pub use erf::read_erf;
 /// Reads ERF/MOD/SAV binary data directly from bytes.

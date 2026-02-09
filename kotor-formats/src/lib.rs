@@ -6,12 +6,16 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+/// BIF archive support.
+pub mod bif;
 /// Shared binary utilities and lightweight format codec traits.
 pub mod binary;
 /// ERF/MOD/SAV archive support.
 pub mod erf;
 /// GFF binary container support.
 pub mod gff;
+/// KEY index support.
+pub mod key;
 /// RIM archive support.
 pub mod rim;
 /// Talk table (TLK) binary support.
@@ -19,6 +23,20 @@ pub mod tlk;
 /// 2DA binary table support.
 pub mod twoda;
 
+/// Reads BIF binary data from a reader at the current stream position.
+pub use bif::read_bif;
+/// Reads BIF binary data directly from bytes.
+pub use bif::read_bif_from_bytes;
+/// Writes BIF binary data to an output writer.
+pub use bif::write_bif;
+/// Serializes BIF binary data into a byte vector.
+pub use bif::write_bif_to_vec;
+/// In-memory BIF archive type.
+pub use bif::Bif;
+/// BIF binary parsing/serialization error type.
+pub use bif::BifBinaryError;
+/// In-memory BIF resource entry type.
+pub use bif::BifResource;
 /// Trait for decoding format values from byte slices.
 pub use binary::DecodeBinary;
 /// Trait for encoding format values into byte vectors.
@@ -71,6 +89,24 @@ pub use gff::GffLocalizedSubstring;
 pub use gff::GffStruct;
 /// In-memory GFF value type.
 pub use gff::GffValue;
+/// Packs KEY `(bif_index, resource_index)` parts into `resource_id`.
+pub use key::pack_resource_id;
+/// Reads KEY binary data from a reader at the current stream position.
+pub use key::read_key;
+/// Reads KEY binary data directly from bytes.
+pub use key::read_key_from_bytes;
+/// Writes KEY binary data to an output writer.
+pub use key::write_key;
+/// Serializes KEY binary data into a byte vector.
+pub use key::write_key_to_vec;
+/// In-memory KEY container type.
+pub use key::Key;
+/// In-memory KEY file-table entry type.
+pub use key::KeyBifEntry;
+/// KEY binary parsing/serialization error type.
+pub use key::KeyBinaryError;
+/// In-memory KEY resource entry type.
+pub use key::KeyResourceEntry;
 /// Reads RIM binary data from a reader at the current stream position.
 pub use rim::read_rim;
 /// Reads RIM binary data directly from bytes.

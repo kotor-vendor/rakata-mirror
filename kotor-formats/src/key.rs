@@ -1,0 +1,750 @@
+//! KEY binary reader and writer.
+//!
+//! KEY files are global resource indexes that map `(resref, type)` pairs to a
+//! packed `resource_id` that identifies both:
+//! - which BIF file contains the resource, and
+//! - which entry inside that BIF file to load.
+//!
+//! ## Format Layout
+//! ```text
+//! +------------------------------+ 0x0000
+//! | Header (64 bytes)            |
+//! +------------------------------+ file_table_offset
+//! | BIF file table               |
+//! | 12 bytes * bif_count         |
+//! +------------------------------+ filename table (from file entries)
+//! | BIF filenames                |
+//! | variable-size strings        |
+//! +------------------------------+ key_table_offset
+//! | Resource key table           |
+//! | 22 bytes * key_count         |
+//! +------------------------------+
+//! ```
+//!
+//! ## BIF File Entry (12 bytes)
+//! ```text
+//! 0x00..0x04  file_size       (u32)
+//! 0x04..0x08  filename_offset (u32)
+//! 0x08..0x0A  filename_size   (u16)
+//! 0x0A..0x0C  drives          (u16)
+//! ```
+//!
+//! ## Key Entry (22 bytes)
+//! ```text
+//! 0x00..0x10  resref[16]      (null padded)
+//! 0x10..0x12  type_id         (u16)
+//! 0x12..0x16  resource_id     (u32)
+//! ```
+//!
+//! `resource_id` bit layout:
+//! - bits 31..20: BIF index
+//! - bits 19..0: resource index within that BIF
+
+use std::fmt::{Display, Formatter};
+use std::io::{Cursor, Read, Write};
+
+use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
+use kotor_resource::ResourceTypeCode;
+
+use crate::binary::{self, write_u16, write_u32, DecodeBinary, EncodeBinary};
+
+/// KEY header size in bytes.
+const FILE_HEADER_SIZE: usize = 64;
+/// BIF file-table entry size.
+const FILE_ENTRY_SIZE: usize = 12;
+/// Resource key-table entry size.
+const KEY_ENTRY_SIZE: usize = 22;
+/// KEY file signature.
+const KEY_MAGIC: [u8; 4] = *b"KEY ";
+/// KotOR KEY version.
+const KEY_VERSION_V10: [u8; 4] = *b"V1  ";
+/// Alternate KEY version accepted by some tooling.
+const KEY_VERSION_V11: [u8; 4] = *b"V1.1";
+/// KEY filename/resref text encoding.
+const KEY_TEXT_ENCODING: TextEncoding = TextEncoding::Windows1252;
+/// Mask used to extract resource index from packed `resource_id`.
+const RESOURCE_INDEX_MASK: u32 = 0x000F_FFFF;
+/// Maximum BIF index representable in packed `resource_id`.
+const MAX_BIF_INDEX: u32 = 0x0000_0FFF;
+
+/// One BIF file-table entry in a KEY index.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyBifEntry {
+    /// Relative path to the BIF file.
+    pub filename: String,
+    /// BIF file size in bytes.
+    pub file_size: u32,
+    /// Legacy drive-location bit flags.
+    pub drives: u16,
+}
+
+/// One resource entry in the KEY key table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyResourceEntry {
+    /// Resource name (up to 16 bytes on disk).
+    pub resref: String,
+    /// Resource type code used by archive tables.
+    ///
+    /// Unknown IDs are preserved losslessly.
+    pub resource_type: ResourceTypeCode,
+    /// Packed resource identifier.
+    ///
+    /// High 12 bits encode BIF index and low 20 bits encode resource index.
+    pub resource_id: u32,
+}
+
+impl KeyResourceEntry {
+    /// Returns BIF index encoded in [`Self::resource_id`].
+    pub const fn bif_index(&self) -> u32 {
+        self.resource_id >> 20
+    }
+
+    /// Returns resource index encoded in [`Self::resource_id`].
+    pub const fn resource_index(&self) -> u32 {
+        self.resource_id & RESOURCE_INDEX_MASK
+    }
+
+    /// Constructs an entry from explicit BIF/resource indexes.
+    pub fn from_indices(
+        resref: impl Into<String>,
+        resource_type: ResourceTypeCode,
+        bif_index: u32,
+        resource_index: u32,
+    ) -> Result<Self, KeyBinaryError> {
+        let resource_id = pack_resource_id(bif_index, resource_index)?;
+        Ok(Self {
+            resref: resref.into(),
+            resource_type,
+            resource_id,
+        })
+    }
+}
+
+/// In-memory KEY container.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Key {
+    /// Build year (`years since 1900`).
+    pub build_year: u32,
+    /// Build day of year (`1..=366`).
+    pub build_day: u32,
+    /// Ordered BIF file entries.
+    pub bif_entries: Vec<KeyBifEntry>,
+    /// Ordered resource key entries.
+    pub resources: Vec<KeyResourceEntry>,
+}
+
+impl Key {
+    /// Creates an empty KEY index.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Appends one BIF file-table entry.
+    pub fn push_bif_entry(&mut self, filename: impl Into<String>, file_size: u32, drives: u16) {
+        self.bif_entries.push(KeyBifEntry {
+            filename: filename.into(),
+            file_size,
+            drives,
+        });
+    }
+
+    /// Appends one resource entry with pre-packed `resource_id`.
+    pub fn push_resource(
+        &mut self,
+        resref: impl Into<String>,
+        resource_type_id: u16,
+        resource_id: u32,
+    ) {
+        self.push_resource_with_type(
+            resref,
+            ResourceTypeCode::from_raw_id(resource_type_id),
+            resource_id,
+        );
+    }
+
+    /// Appends one resource entry with explicit type wrapper.
+    pub fn push_resource_with_type(
+        &mut self,
+        resref: impl Into<String>,
+        resource_type: ResourceTypeCode,
+        resource_id: u32,
+    ) {
+        self.resources.push(KeyResourceEntry {
+            resref: resref.into(),
+            resource_type,
+            resource_id,
+        });
+    }
+
+    /// Returns the first matching resource entry.
+    pub fn resource(&self, resref: &str, resource_type_id: u16) -> Option<&KeyResourceEntry> {
+        self.resource_with_type(resref, ResourceTypeCode::from_raw_id(resource_type_id))
+    }
+
+    /// Returns the first matching resource entry for explicit type wrapper.
+    pub fn resource_with_type(
+        &self,
+        resref: &str,
+        resource_type: ResourceTypeCode,
+    ) -> Option<&KeyResourceEntry> {
+        self.resources.iter().find(|entry| {
+            entry.resource_type == resource_type && entry.resref.eq_ignore_ascii_case(resref)
+        })
+    }
+}
+
+impl DecodeBinary for Key {
+    type Error = KeyBinaryError;
+
+    fn decode_binary(bytes: &[u8]) -> Result<Self, Self::Error> {
+        read_key_from_bytes(bytes)
+    }
+}
+
+impl EncodeBinary for Key {
+    type Error = KeyBinaryError;
+
+    fn encode_binary(&self) -> Result<Vec<u8>, Self::Error> {
+        write_key_to_vec(self)
+    }
+}
+
+/// Errors produced while parsing or serializing KEY binary data.
+#[derive(Debug)]
+pub enum KeyBinaryError {
+    /// I/O read/write failure.
+    Io(std::io::Error),
+    /// Header signature is not `KEY `.
+    InvalidMagic([u8; 4]),
+    /// Header version is unsupported.
+    InvalidVersion([u8; 4]),
+    /// Header/body layout is invalid or truncated.
+    InvalidHeader(String),
+    /// KEY content is structurally invalid.
+    InvalidData(String),
+    /// Value cannot fit on-disk integer width.
+    ValueOverflow(&'static str),
+    /// Resource name cannot fit in 16-byte key-table field.
+    ResRefTooLong {
+        /// Resource name.
+        resref: String,
+        /// Encoded byte length.
+        len: usize,
+        /// Maximum allowed length.
+        max: usize,
+    },
+    /// Resource name contains an embedded NUL byte.
+    ResRefContainsNul {
+        /// Resource name.
+        resref: String,
+    },
+    /// BIF filename cannot fit in 16-bit length field.
+    FilenameTooLong {
+        /// BIF filename.
+        filename: String,
+        /// Encoded byte length including trailing NUL.
+        len: usize,
+        /// Maximum allowed length.
+        max: usize,
+    },
+    /// BIF filename contains an embedded NUL byte.
+    FilenameContainsNul {
+        /// BIF filename.
+        filename: String,
+    },
+    /// BIF/resource indexes do not fit packed `resource_id` layout.
+    InvalidResourceIdParts {
+        /// BIF index (must be `<= 0xFFF`).
+        bif_index: u32,
+        /// Resource index (must be `<= 0xFFFFF`).
+        resource_index: u32,
+    },
+    /// Text cannot be represented as KEY encoding.
+    TextEncoding {
+        /// Value context.
+        context: String,
+        /// Encoding error details.
+        source: EncodeTextError,
+    },
+    /// Text bytes cannot be decoded as KEY encoding.
+    TextDecoding {
+        /// Value context.
+        context: String,
+        /// Decoding error details.
+        source: DecodeTextError,
+    },
+}
+
+impl Display for KeyBinaryError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Io(err) => write!(f, "{err}"),
+            Self::InvalidMagic(magic) => write!(f, "invalid KEY magic: {magic:?}"),
+            Self::InvalidVersion(version) => write!(f, "invalid KEY version: {version:?}"),
+            Self::InvalidHeader(msg) => write!(f, "invalid KEY header: {msg}"),
+            Self::InvalidData(msg) => write!(f, "invalid KEY data: {msg}"),
+            Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
+            Self::ResRefTooLong { resref, len, max } => {
+                write!(f, "resref `{resref}` has encoded length {len} (max {max})")
+            }
+            Self::ResRefContainsNul { resref } => {
+                write!(f, "resref `{resref}` contains NUL byte")
+            }
+            Self::FilenameTooLong { filename, len, max } => {
+                write!(
+                    f,
+                    "filename `{filename}` has encoded length {len} (max {max})"
+                )
+            }
+            Self::FilenameContainsNul { filename } => {
+                write!(f, "filename `{filename}` contains NUL byte")
+            }
+            Self::InvalidResourceIdParts {
+                bif_index,
+                resource_index,
+            } => {
+                write!(
+                    f,
+                    "resource id parts out of range (bif_index={bif_index}, resource_index={resource_index})"
+                )
+            }
+            Self::TextEncoding { context, source } => {
+                write!(f, "KEY text encoding failed for {context}: {source}")
+            }
+            Self::TextDecoding { context, source } => {
+                write!(f, "KEY text decoding failed for {context}: {source}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for KeyBinaryError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(err) => Some(err),
+            Self::TextEncoding { source, .. } => Some(source),
+            Self::TextDecoding { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for KeyBinaryError {
+    fn from(value: std::io::Error) -> Self {
+        Self::Io(value)
+    }
+}
+
+/// Packs `(bif_index, resource_index)` into KEY `resource_id` format.
+pub fn pack_resource_id(bif_index: u32, resource_index: u32) -> Result<u32, KeyBinaryError> {
+    if bif_index > MAX_BIF_INDEX || resource_index > RESOURCE_INDEX_MASK {
+        return Err(KeyBinaryError::InvalidResourceIdParts {
+            bif_index,
+            resource_index,
+        });
+    }
+    Ok((bif_index << 20) | resource_index)
+}
+
+/// Reads a KEY index from a reader.
+///
+/// The stream is consumed from its current position.
+pub fn read_key<R: Read>(reader: &mut R) -> Result<Key, KeyBinaryError> {
+    let mut bytes = Vec::new();
+    reader.read_to_end(&mut bytes)?;
+    read_key_from_bytes(&bytes)
+}
+
+/// Reads a KEY index from bytes.
+pub fn read_key_from_bytes(bytes: &[u8]) -> Result<Key, KeyBinaryError> {
+    if bytes.len() < FILE_HEADER_SIZE {
+        return Err(KeyBinaryError::InvalidHeader(
+            "file smaller than KEY header".into(),
+        ));
+    }
+
+    let magic = read_fourcc(bytes, 0)?;
+    if magic != KEY_MAGIC {
+        return Err(KeyBinaryError::InvalidMagic(magic));
+    }
+
+    let version = read_fourcc(bytes, 4)?;
+    if version != KEY_VERSION_V10 && version != KEY_VERSION_V11 {
+        return Err(KeyBinaryError::InvalidVersion(version));
+    }
+
+    let bif_count = to_usize(read_u32(bytes, 8)?, "bif_count")?;
+    let key_count = to_usize(read_u32(bytes, 12)?, "key_count")?;
+    let file_table_offset = to_usize(read_u32(bytes, 16)?, "file_table_offset")?;
+    let key_table_offset = to_usize(read_u32(bytes, 20)?, "key_table_offset")?;
+    let build_year = read_u32(bytes, 24)?;
+    let build_day = read_u32(bytes, 28)?;
+
+    let file_table_size = bif_count
+        .checked_mul(FILE_ENTRY_SIZE)
+        .ok_or_else(|| KeyBinaryError::InvalidHeader("file table size overflow".into()))?;
+    check_header_slice_in_bounds(bytes, file_table_offset, file_table_size, "file table")?;
+
+    let mut bif_entries = Vec::with_capacity(bif_count);
+    for bif_index in 0..bif_count {
+        let base = file_table_offset + bif_index * FILE_ENTRY_SIZE;
+        let file_size = read_u32(bytes, base)?;
+        let filename_offset = to_usize(read_u32(bytes, base + 4)?, "filename_offset")?;
+        let filename_size = usize::from(read_u16(bytes, base + 8)?);
+        let drives = read_u16(bytes, base + 10)?;
+
+        check_header_slice_in_bounds(
+            bytes,
+            filename_offset,
+            filename_size,
+            &format!("filename[{bif_index}]"),
+        )?;
+
+        let raw_filename = bytes
+            .get(filename_offset..filename_offset + filename_size)
+            .ok_or_else(|| {
+                KeyBinaryError::InvalidHeader(format!(
+                    "filename bytes missing for entry {bif_index}"
+                ))
+            })?;
+        let filename_end = raw_filename
+            .iter()
+            .rposition(|byte| *byte != 0)
+            .map_or(0, |pos| pos + 1);
+        let filename = decode_text_strict(&raw_filename[..filename_end], KEY_TEXT_ENCODING)
+            .map_err(|source| KeyBinaryError::TextDecoding {
+                context: format!("bif_entries[{bif_index}].filename"),
+                source,
+            })?;
+
+        bif_entries.push(KeyBifEntry {
+            filename,
+            file_size,
+            drives,
+        });
+    }
+
+    let key_table_size = key_count
+        .checked_mul(KEY_ENTRY_SIZE)
+        .ok_or_else(|| KeyBinaryError::InvalidHeader("key table size overflow".into()))?;
+    check_header_slice_in_bounds(bytes, key_table_offset, key_table_size, "key table")?;
+
+    let mut resources = Vec::with_capacity(key_count);
+    for key_index in 0..key_count {
+        let base = key_table_offset + key_index * KEY_ENTRY_SIZE;
+        let raw_resref = bytes
+            .get(base..base + 16)
+            .ok_or_else(|| KeyBinaryError::InvalidData("resref bytes missing".into()))?;
+        let resref_end = raw_resref.iter().position(|byte| *byte == 0).unwrap_or(16);
+        let resref =
+            decode_text_strict(&raw_resref[..resref_end], KEY_TEXT_ENCODING).map_err(|source| {
+                KeyBinaryError::TextDecoding {
+                    context: format!("resources[{key_index}].resref"),
+                    source,
+                }
+            })?;
+        let resource_type = ResourceTypeCode::from_raw_id(read_u16(bytes, base + 16)?);
+        let resource_id = read_u32(bytes, base + 18)?;
+
+        resources.push(KeyResourceEntry {
+            resref,
+            resource_type,
+            resource_id,
+        });
+    }
+
+    Ok(Key {
+        build_year,
+        build_day,
+        bif_entries,
+        resources,
+    })
+}
+
+/// Writes a KEY index to a writer.
+pub fn write_key<W: Write>(writer: &mut W, key: &Key) -> Result<(), KeyBinaryError> {
+    let bif_count = u32::try_from(key.bif_entries.len())
+        .map_err(|_| KeyBinaryError::ValueOverflow("bif_count"))?;
+    let key_count = u32::try_from(key.resources.len())
+        .map_err(|_| KeyBinaryError::ValueOverflow("key_count"))?;
+
+    let file_table_offset = u32::try_from(FILE_HEADER_SIZE)
+        .map_err(|_| KeyBinaryError::ValueOverflow("file_table_offset"))?;
+    let file_table_size = key
+        .bif_entries
+        .len()
+        .checked_mul(FILE_ENTRY_SIZE)
+        .ok_or(KeyBinaryError::ValueOverflow("file_table_size"))?;
+
+    let mut encoded_filenames = Vec::with_capacity(key.bif_entries.len());
+    let mut filenames_table_size = 0usize;
+    for (index, bif_entry) in key.bif_entries.iter().enumerate() {
+        if bif_entry.filename.contains('\0') {
+            return Err(KeyBinaryError::FilenameContainsNul {
+                filename: bif_entry.filename.clone(),
+            });
+        }
+        let encoded = encode_text(&bif_entry.filename, KEY_TEXT_ENCODING).map_err(|source| {
+            KeyBinaryError::TextEncoding {
+                context: format!("bif_entries[{index}].filename"),
+                source,
+            }
+        })?;
+
+        let disk_len = encoded
+            .len()
+            .checked_add(1)
+            .ok_or(KeyBinaryError::ValueOverflow("filename_size"))?;
+        if disk_len > usize::from(u16::MAX) {
+            return Err(KeyBinaryError::FilenameTooLong {
+                filename: bif_entry.filename.clone(),
+                len: disk_len,
+                max: usize::from(u16::MAX),
+            });
+        }
+
+        filenames_table_size = filenames_table_size
+            .checked_add(disk_len)
+            .ok_or(KeyBinaryError::ValueOverflow("filenames_table_size"))?;
+        encoded_filenames.push(encoded);
+    }
+
+    let key_table_offset_usize = FILE_HEADER_SIZE
+        .checked_add(file_table_size)
+        .and_then(|offset| offset.checked_add(filenames_table_size))
+        .ok_or(KeyBinaryError::ValueOverflow("key_table_offset"))?;
+    let key_table_offset = u32::try_from(key_table_offset_usize)
+        .map_err(|_| KeyBinaryError::ValueOverflow("key_table_offset"))?;
+
+    writer.write_all(&KEY_MAGIC)?;
+    writer.write_all(&KEY_VERSION_V10)?;
+    write_u32(writer, bif_count)?;
+    write_u32(writer, key_count)?;
+    write_u32(writer, file_table_offset)?;
+    write_u32(writer, key_table_offset)?;
+    write_u32(writer, key.build_year)?;
+    write_u32(writer, key.build_day)?;
+    writer.write_all(&[0_u8; 32])?;
+
+    let mut next_filename_offset = file_table_offset
+        .checked_add(
+            u32::try_from(file_table_size)
+                .map_err(|_| KeyBinaryError::ValueOverflow("file_table_size"))?,
+        )
+        .ok_or(KeyBinaryError::ValueOverflow("filename_offset"))?;
+
+    for (bif_entry, encoded_filename) in key.bif_entries.iter().zip(encoded_filenames.iter()) {
+        let disk_len = encoded_filename
+            .len()
+            .checked_add(1)
+            .ok_or(KeyBinaryError::ValueOverflow("filename_size"))?;
+        write_u32(writer, bif_entry.file_size)?;
+        write_u32(writer, next_filename_offset)?;
+        write_u16(
+            writer,
+            u16::try_from(disk_len).map_err(|_| KeyBinaryError::ValueOverflow("filename_size"))?,
+        )?;
+        write_u16(writer, bif_entry.drives)?;
+
+        next_filename_offset = next_filename_offset
+            .checked_add(
+                u32::try_from(disk_len)
+                    .map_err(|_| KeyBinaryError::ValueOverflow("filename_size"))?,
+            )
+            .ok_or(KeyBinaryError::ValueOverflow("filename_offset"))?;
+    }
+
+    for encoded_filename in &encoded_filenames {
+        writer.write_all(encoded_filename)?;
+        writer.write_all(&[0_u8])?;
+    }
+
+    for (index, resource) in key.resources.iter().enumerate() {
+        if resource.resref.contains('\0') {
+            return Err(KeyBinaryError::ResRefContainsNul {
+                resref: resource.resref.clone(),
+            });
+        }
+
+        let encoded_resref =
+            encode_text(&resource.resref, KEY_TEXT_ENCODING).map_err(|source| {
+                KeyBinaryError::TextEncoding {
+                    context: format!("resources[{index}].resref"),
+                    source,
+                }
+            })?;
+        if encoded_resref.len() > 16 {
+            return Err(KeyBinaryError::ResRefTooLong {
+                resref: resource.resref.clone(),
+                len: encoded_resref.len(),
+                max: 16,
+            });
+        }
+
+        let mut key_resref = [0_u8; 16];
+        key_resref[..encoded_resref.len()].copy_from_slice(&encoded_resref);
+        writer.write_all(&key_resref)?;
+        write_u16(writer, resource.resource_type.raw_id())?;
+        write_u32(writer, resource.resource_id)?;
+    }
+
+    Ok(())
+}
+
+/// Serializes a KEY index to bytes.
+pub fn write_key_to_vec(key: &Key) -> Result<Vec<u8>, KeyBinaryError> {
+    let mut cursor = Cursor::new(Vec::new());
+    write_key(&mut cursor, key)?;
+    Ok(cursor.into_inner())
+}
+
+fn check_header_slice_in_bounds(
+    bytes: &[u8],
+    offset: usize,
+    size: usize,
+    label: &str,
+) -> Result<(), KeyBinaryError> {
+    binary::check_slice_in_bounds(bytes, offset, size, label).map_err(layout_to_header_error)
+}
+
+fn to_usize(value: u32, field: &'static str) -> Result<usize, KeyBinaryError> {
+    binary::checked_to_usize(value, field).map_err(layout_to_header_error)
+}
+
+fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], KeyBinaryError> {
+    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
+}
+
+fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, KeyBinaryError> {
+    binary::read_u16(bytes, offset).map_err(layout_to_header_error)
+}
+
+fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, KeyBinaryError> {
+    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
+}
+
+fn layout_to_header_error(error: binary::BinaryLayoutError) -> KeyBinaryError {
+    KeyBinaryError::InvalidHeader(error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_synthetic_key() {
+        let mut key = Key::new();
+        key.build_year = 123;
+        key.build_day = 45;
+        key.push_bif_entry("data/models.bif", 111_222, 1);
+        key.push_bif_entry("data/textures.bif", 333_444, 1);
+        key.push_resource("m13aa", 2014, pack_resource_id(0, 1).expect("pack id"));
+        key.push_resource("m13ab", 2016, pack_resource_id(0, 2).expect("pack id"));
+        key.push_resource("lbl_map", 2017, pack_resource_id(1, 7).expect("pack id"));
+
+        let bytes = write_key_to_vec(&key).expect("write should succeed");
+        let parsed = read_key_from_bytes(&bytes).expect("read should succeed");
+
+        assert_eq!(parsed, key);
+    }
+
+    #[test]
+    fn roundtrip_preserves_unknown_resource_type_ids() {
+        let mut key = Key::new();
+        key.push_bif_entry("data/custom.bif", 42, 0);
+        key.push_resource_with_type(
+            "mystery",
+            ResourceTypeCode::from_raw_id(42424),
+            pack_resource_id(0, 5).expect("pack id"),
+        );
+
+        let bytes = write_key_to_vec(&key).expect("write should succeed");
+        let parsed = read_key_from_bytes(&bytes).expect("read should succeed");
+
+        assert_eq!(parsed.resources.len(), 1);
+        assert_eq!(parsed.resources[0].resource_type.raw_id(), 42424);
+        assert_eq!(parsed.resources[0].resource_type.known_type(), None);
+    }
+
+    #[test]
+    fn resource_id_helpers_work() {
+        let entry = KeyResourceEntry::from_indices(
+            "alpha",
+            ResourceTypeCode::from_raw_id(2017),
+            0xabc,
+            0x54321,
+        )
+        .expect("indices should fit");
+
+        assert_eq!(entry.bif_index(), 0xabc);
+        assert_eq!(entry.resource_index(), 0x54321);
+    }
+
+    #[test]
+    fn rejects_invalid_resource_id_parts() {
+        let err = pack_resource_id(0x1000, 0).expect_err("must fail");
+        assert!(matches!(err, KeyBinaryError::InvalidResourceIdParts { .. }));
+
+        let err = pack_resource_id(0, 0x10_0000).expect_err("must fail");
+        assert!(matches!(err, KeyBinaryError::InvalidResourceIdParts { .. }));
+    }
+
+    #[test]
+    fn accepts_v11_key_version() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(&KEY_MAGIC);
+        bytes[4..8].copy_from_slice(&KEY_VERSION_V11);
+        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+        bytes[20..24].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+
+        let key = read_key_from_bytes(&bytes).expect("v1.1 should parse");
+        assert_eq!(key.bif_entries.len(), 0);
+        assert_eq!(key.resources.len(), 0);
+    }
+
+    #[test]
+    fn rejects_invalid_magic() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(b"NOPE");
+        bytes[4..8].copy_from_slice(&KEY_VERSION_V10);
+        let err = read_key_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, KeyBinaryError::InvalidMagic(_)));
+    }
+
+    #[test]
+    fn rejects_invalid_version() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(&KEY_MAGIC);
+        bytes[4..8].copy_from_slice(b"V9.9");
+        let err = read_key_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, KeyBinaryError::InvalidVersion(_)));
+    }
+
+    #[test]
+    fn rejects_out_of_bounds_filename_offset() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE + FILE_ENTRY_SIZE];
+        bytes[0..4].copy_from_slice(&KEY_MAGIC);
+        bytes[4..8].copy_from_slice(&KEY_VERSION_V10);
+        bytes[8..12].copy_from_slice(&1_u32.to_le_bytes());
+        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+        bytes[20..24].copy_from_slice(&((FILE_HEADER_SIZE + FILE_ENTRY_SIZE) as u32).to_le_bytes());
+
+        // File entry 0.
+        let base = FILE_HEADER_SIZE;
+        bytes[base + 4..base + 8].copy_from_slice(&999_u32.to_le_bytes());
+        bytes[base + 8..base + 10].copy_from_slice(&10_u16.to_le_bytes());
+
+        let err = read_key_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, KeyBinaryError::InvalidHeader(_)));
+    }
+
+    #[test]
+    fn writer_rejects_long_resref() {
+        let mut key = Key::new();
+        key.push_bif_entry("data/test.bif", 10, 0);
+        key.push_resource("resref_is_way_too_long", 2017, 0);
+
+        let err = write_key_to_vec(&key).expect_err("must fail");
+        assert!(matches!(err, KeyBinaryError::ResRefTooLong { .. }));
+    }
+}

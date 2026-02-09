@@ -6,6 +6,7 @@
 //! ## Initial Source Families
 //! - Override (in-memory source model)
 //! - Composite module (`.rim`, `_s.rim`, `_dlg.erf`)
+//! - KEY/BIF archive pair
 //!
 //! ## Case Sensitivity Policy
 //! - Queries are case-insensitive via canonical `ResRef` normalization.
@@ -18,7 +19,8 @@ use std::collections::HashMap;
 use std::fmt::{Display, Formatter};
 
 use kotor_core::{ResRef, ResRefError};
-use kotor_resource::ResourceTypeCode;
+use kotor_formats::{Bif, Key};
+use kotor_resource::{ResourceId, ResourceTypeCode};
 
 use crate::composite_module::{CompositeModule, CompositeModuleSource};
 
@@ -29,6 +31,8 @@ pub enum ResolverSourceFamily {
     Override,
     /// Composite module source family.
     CompositeModule,
+    /// KEY/BIF source family.
+    KeyBif,
 }
 
 /// Concrete provenance for a resolved resource.
@@ -38,6 +42,13 @@ pub enum ResolutionProvenance {
     Override,
     /// Resource came from one composite module part.
     Composite(CompositeModuleSource),
+    /// Resource came from KEY/BIF lookup.
+    KeyBif {
+        /// BIF index selected from KEY packed resource ID.
+        bif_index: u32,
+        /// Packed resource ID selected from KEY table.
+        resource_id: ResourceId,
+    },
 }
 
 impl ResolutionProvenance {
@@ -46,6 +57,7 @@ impl ResolutionProvenance {
         match self {
             Self::Override => ResolverSourceFamily::Override,
             Self::Composite(_) => ResolverSourceFamily::CompositeModule,
+            Self::KeyBif { .. } => ResolverSourceFamily::KeyBif,
         }
     }
 }
@@ -193,6 +205,80 @@ impl OverrideSource {
     }
 }
 
+/// One BIF binding used by [`KeyBifSource`].
+#[derive(Debug, Clone, Copy)]
+pub struct KeyBifBinding<'a> {
+    /// BIF index from KEY `resource_id`.
+    pub bif_index: u32,
+    /// BIF archive value for that index.
+    pub bif: &'a Bif,
+}
+
+/// KEY/BIF resolver source family.
+///
+/// This adapter resolves `(resref, type)` by:
+/// 1. looking up the entry in KEY (case-insensitive on resref),
+/// 2. extracting `(bif_index, resource_id)` from that key entry,
+/// 3. reading payload bytes from the matching BIF.
+#[derive(Debug, Clone)]
+pub struct KeyBifSource<'a> {
+    key: &'a Key,
+    bifs: Vec<KeyBifBinding<'a>>,
+}
+
+impl<'a> KeyBifSource<'a> {
+    /// Creates a KEY/BIF source bound to one KEY index.
+    pub fn new(key: &'a Key) -> Self {
+        Self {
+            key,
+            bifs: Vec::new(),
+        }
+    }
+
+    /// Returns the KEY index bound to this source.
+    pub fn key(&self) -> &'a Key {
+        self.key
+    }
+
+    /// Returns all registered BIF bindings.
+    pub fn bifs(&self) -> &[KeyBifBinding<'a>] {
+        &self.bifs
+    }
+
+    /// Appends one BIF binding.
+    pub fn push_bif(&mut self, bif_index: u32, bif: &'a Bif) {
+        self.bifs.push(KeyBifBinding { bif_index, bif });
+    }
+
+    /// Appends one BIF binding and returns `self`.
+    pub fn with_bif(mut self, bif_index: u32, bif: &'a Bif) -> Self {
+        self.push_bif(bif_index, bif);
+        self
+    }
+
+    fn bif_for_index(&self, bif_index: u32) -> Option<&'a Bif> {
+        self.bifs
+            .iter()
+            .find(|binding| binding.bif_index == bif_index)
+            .map(|binding| binding.bif)
+    }
+
+    /// Resolves one resource using KEY/BIF metadata.
+    pub fn resolve(
+        &self,
+        resref: &ResRef,
+        resource_type: ResourceTypeCode,
+    ) -> Option<(u32, ResourceId, &'a [u8])> {
+        let key_entry = self
+            .key
+            .resource_with_type(resref.as_str(), resource_type)?;
+        let bif_index = key_entry.bif_index();
+        let bif = self.bif_for_index(bif_index)?;
+        let data = bif.resource_by_id(key_entry.resource_id)?;
+        Some((bif_index, key_entry.resource_id, data))
+    }
+}
+
 /// Borrowed resolver source reference.
 #[derive(Debug, Clone, Copy)]
 pub enum ResolverSourceRef<'a> {
@@ -200,6 +286,8 @@ pub enum ResolverSourceRef<'a> {
     Override(&'a OverrideSource),
     /// Composite module source reference.
     CompositeModule(&'a CompositeModule),
+    /// KEY/BIF source reference.
+    KeyBif(&'a KeyBifSource<'a>),
 }
 
 /// Shared ordered resolver.
@@ -260,6 +348,21 @@ impl<'a> Resolver<'a> {
                         });
                     }
                 }
+                ResolverSourceRef::KeyBif(key_bif) => {
+                    if let Some((bif_index, resource_id, data)) =
+                        key_bif.resolve(resref, resource_type)
+                    {
+                        return Some(ResolverResult {
+                            provenance: ResolutionProvenance::KeyBif {
+                                bif_index,
+                                resource_id,
+                            },
+                            resref: resref.clone(),
+                            resource_type,
+                            data,
+                        });
+                    }
+                }
             }
         }
         None
@@ -313,12 +416,12 @@ impl std::error::Error for ResolverError {
 mod tests {
     use kotor_core::ResRef;
     use kotor_formats::ErfFileType;
-    use kotor_resource::{ResourceType, ResourceTypeCode};
+    use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
 
     use crate::composite_module::{CompositeModule, CompositeModuleSource};
 
     use super::{
-        OverrideInput, OverrideSource, ResolutionProvenance, Resolver, ResolverError,
+        KeyBifSource, OverrideInput, OverrideSource, ResolutionProvenance, Resolver, ResolverError,
         ResolverSourceRef,
     };
 
@@ -330,6 +433,26 @@ mod tests {
             payload.to_vec(),
         );
         CompositeModule::from_archives("m01aa", None, None, Some(erf)).expect("composite")
+    }
+
+    fn sample_key_bif(payload: &[u8]) -> (kotor_formats::Key, kotor_formats::Bif) {
+        let mut key = kotor_formats::Key::new();
+        key.push_bif_entry("chitin\\test.bif", 0, 0);
+        let resource_id = ResourceId::from_parts(0, 1).expect("resource id");
+        key.push_resource_with_type(
+            "MoDuLe",
+            ResourceTypeCode::from(ResourceType::Dlg),
+            resource_id,
+        );
+
+        let mut bif = kotor_formats::Bif::new();
+        bif.push_resource_with_type(
+            resource_id,
+            ResourceTypeCode::from(ResourceType::Dlg),
+            payload.to_vec(),
+        );
+
+        (key, bif)
     }
 
     #[test]
@@ -356,6 +479,50 @@ mod tests {
     }
 
     #[test]
+    fn resolver_falls_back_to_key_bif_when_higher_sources_miss() {
+        let composite = sample_composite(b"composite");
+        let override_source = OverrideSource::new();
+        let mut key = kotor_formats::Key::new();
+        key.push_bif_entry("chitin\\test.bif", 0, 0);
+        let resource_id = ResourceId::from_parts(0, 2).expect("resource id");
+        key.push_resource_with_type(
+            "keyonly",
+            ResourceTypeCode::from(ResourceType::Dlg),
+            resource_id,
+        );
+        let mut bif = kotor_formats::Bif::new();
+        bif.push_resource_with_type(
+            resource_id,
+            ResourceTypeCode::from(ResourceType::Dlg),
+            b"keybif".to_vec(),
+        );
+        let key_bif = KeyBifSource::new(&key).with_bif(0, &bif);
+
+        let resolver = Resolver::new()
+            .with_source(ResolverSourceRef::Override(&override_source))
+            .with_source(ResolverSourceRef::CompositeModule(&composite))
+            .with_source(ResolverSourceRef::KeyBif(&key_bif));
+
+        let resref = ResRef::new("keyonly").expect("resref");
+        let resolved = resolver
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("must resolve");
+        assert_eq!(
+            resolved.provenance,
+            ResolutionProvenance::KeyBif {
+                bif_index: 0,
+                resource_id,
+            }
+        );
+        assert_eq!(resolved.data, b"keybif");
+
+        let missing_resref = ResRef::new("only_in_key").expect("resref");
+        assert!(resolver
+            .resolve(&missing_resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .is_none());
+    }
+
+    #[test]
     fn resolver_falls_back_to_composite_when_override_missing() {
         let composite = sample_composite(b"composite");
         let override_source = OverrideSource::new();
@@ -373,6 +540,76 @@ mod tests {
             ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
         );
         assert_eq!(resolved.data, b"composite");
+    }
+
+    #[test]
+    fn key_bif_lookup_is_case_insensitive_for_resref() {
+        let (key, bif) = sample_key_bif(b"keybif");
+        let key_bif = KeyBifSource::new(&key).with_bif(0, &bif);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::KeyBif(&key_bif));
+
+        let resref = ResRef::new("module").expect("resref");
+        let resolved = resolver
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("must resolve");
+        assert_eq!(
+            resolved.provenance,
+            ResolutionProvenance::KeyBif {
+                bif_index: 0,
+                resource_id: ResourceId::from_parts(0, 1).expect("resource id"),
+            }
+        );
+        assert_eq!(resolved.data, b"keybif");
+    }
+
+    #[test]
+    fn resolver_prefers_override_then_composite_then_key_bif() {
+        let composite = sample_composite(b"composite");
+        let (key, bif) = sample_key_bif(b"keybif");
+        let key_bif = KeyBifSource::new(&key).with_bif(0, &bif);
+
+        let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+            resref: "module".to_string(),
+            resource_type: ResourceTypeCode::from(ResourceType::Dlg),
+            data: b"override".to_vec(),
+            source_label: "override/module.dlg".to_string(),
+        }])
+        .expect("override source");
+        let resolver = Resolver::new()
+            .with_source(ResolverSourceRef::Override(&override_source))
+            .with_source(ResolverSourceRef::CompositeModule(&composite))
+            .with_source(ResolverSourceRef::KeyBif(&key_bif));
+        let resref = ResRef::new("module").expect("resref");
+        let resolved = resolver
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("must resolve");
+        assert_eq!(resolved.data, b"override");
+        assert_eq!(resolved.provenance, ResolutionProvenance::Override);
+
+        let resolver_without_override = Resolver::new()
+            .with_source(ResolverSourceRef::CompositeModule(&composite))
+            .with_source(ResolverSourceRef::KeyBif(&key_bif));
+        let resolved = resolver_without_override
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("must resolve");
+        assert_eq!(resolved.data, b"composite");
+        assert_eq!(
+            resolved.provenance,
+            ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
+        );
+
+        let resolver_key_only = Resolver::new().with_source(ResolverSourceRef::KeyBif(&key_bif));
+        let resolved = resolver_key_only
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("must resolve");
+        assert_eq!(resolved.data, b"keybif");
+        assert_eq!(
+            resolved.provenance,
+            ResolutionProvenance::KeyBif {
+                bif_index: 0,
+                resource_id: ResourceId::from_parts(0, 1).expect("resource id"),
+            }
+        );
     }
 
     #[test]

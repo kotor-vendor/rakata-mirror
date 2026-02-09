@@ -22,6 +22,10 @@ pub use composite_module::CompositeModuleError;
 pub use composite_module::CompositeModuleSource;
 /// Resolved resource view with source provenance.
 pub use composite_module::ResolvedResource;
+/// One KEY/BIF BIF-index binding.
+pub use resolver::KeyBifBinding;
+/// KEY/BIF source adapter for resolver APIs.
+pub use resolver::KeyBifSource;
 /// Deterministic in-memory override source for resolver APIs.
 pub use resolver::OverrideSource;
 /// Concrete provenance for resolver results.

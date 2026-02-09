@@ -1,0 +1,195 @@
+//! Shared binary helpers and lightweight codec traits.
+//!
+//! This module is the low-level utility layer used across format modules for:
+//! - checked primitive reads (`u16`, `u32`, `u64`, `f32`, fourcc),
+//! - bounds validation for offset/size pairs,
+//! - narrow encode/decode traits used for composition.
+//!
+//! ## Layering Overview
+//! ```text
+//! format module (erf/rim/gff/tlk/twoda)
+//!   -> format-specific error mapping
+//!   -> binary::{read_*, write_*, check_*}
+//!   -> raw byte slice / writer
+//! ```
+
+use std::fmt::{Display, Formatter};
+use std::io::Write;
+
+/// Shared binary layout/read error used by low-level format helpers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BinaryLayoutError {
+    /// Integer/index arithmetic overflow while computing offsets or sizes.
+    Overflow(&'static str),
+    /// Requested read exceeds available input bytes.
+    UnexpectedEof(&'static str),
+    /// Named region exceeds the allowed bounds.
+    BoundsExceeded(String),
+}
+
+impl Display for BinaryLayoutError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Overflow(context) => write!(f, "{context} overflow"),
+            Self::UnexpectedEof(context) => {
+                write!(f, "unexpected EOF while reading {context}")
+            }
+            Self::BoundsExceeded(label) => write!(f, "{label} exceeds file bounds"),
+        }
+    }
+}
+
+impl std::error::Error for BinaryLayoutError {}
+
+/// Minimal decode trait for binary format value types.
+pub trait DecodeBinary: Sized {
+    /// Error type used by the format.
+    type Error;
+
+    /// Decodes a value from raw bytes.
+    fn decode_binary(bytes: &[u8]) -> Result<Self, Self::Error>;
+}
+
+/// Minimal encode trait for binary format value types.
+pub trait EncodeBinary {
+    /// Error type used by the format.
+    type Error;
+
+    /// Encodes a value into an owned byte buffer.
+    fn encode_binary(&self) -> Result<Vec<u8>, Self::Error>;
+}
+
+/// Validates that `[offset, offset + size)` is within `total_len`.
+pub fn check_range_in_bounds(
+    total_len: usize,
+    offset: usize,
+    size: usize,
+    label: &str,
+) -> Result<(), BinaryLayoutError> {
+    if offset.checked_add(size).is_none_or(|end| end > total_len) {
+        return Err(BinaryLayoutError::BoundsExceeded(label.to_string()));
+    }
+    Ok(())
+}
+
+/// Validates that `[offset, offset + size)` is within `bytes`.
+pub fn check_slice_in_bounds(
+    bytes: &[u8],
+    offset: usize,
+    size: usize,
+    label: &str,
+) -> Result<(), BinaryLayoutError> {
+    check_range_in_bounds(bytes.len(), offset, size, label)
+}
+
+/// Converts a 32-bit offset/count value to `usize` with overflow checking.
+pub fn checked_to_usize(value: u32, field: &'static str) -> Result<usize, BinaryLayoutError> {
+    usize::try_from(value).map_err(|_| BinaryLayoutError::Overflow(field))
+}
+
+/// Reads a 4-byte tag at `offset`.
+pub fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], BinaryLayoutError> {
+    read_array::<4>(bytes, offset, "fourcc")
+}
+
+/// Reads little-endian `u16` at `offset`.
+pub fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, BinaryLayoutError> {
+    Ok(u16::from_le_bytes(read_array::<2>(bytes, offset, "u16")?))
+}
+
+/// Reads little-endian `u32` at `offset`.
+pub fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, BinaryLayoutError> {
+    Ok(u32::from_le_bytes(read_array::<4>(bytes, offset, "u32")?))
+}
+
+/// Reads little-endian `u64` at `offset`.
+pub fn read_u64(bytes: &[u8], offset: usize) -> Result<u64, BinaryLayoutError> {
+    Ok(u64::from_le_bytes(read_array::<8>(bytes, offset, "u64")?))
+}
+
+/// Reads little-endian `f32` at `offset`.
+pub fn read_f32(bytes: &[u8], offset: usize) -> Result<f32, BinaryLayoutError> {
+    Ok(f32::from_le_bytes(read_array::<4>(bytes, offset, "f32")?))
+}
+
+/// Writes little-endian `u16`.
+pub fn write_u16<W: Write>(writer: &mut W, value: u16) -> std::io::Result<()> {
+    writer.write_all(&value.to_le_bytes())
+}
+
+/// Writes little-endian `u32`.
+pub fn write_u32<W: Write>(writer: &mut W, value: u32) -> std::io::Result<()> {
+    writer.write_all(&value.to_le_bytes())
+}
+
+fn read_array<const N: usize>(
+    bytes: &[u8],
+    offset: usize,
+    context: &'static str,
+) -> Result<[u8; N], BinaryLayoutError> {
+    let end = offset
+        .checked_add(N)
+        .ok_or(BinaryLayoutError::Overflow(context))?;
+    let raw = bytes
+        .get(offset..end)
+        .ok_or(BinaryLayoutError::UnexpectedEof(context))?;
+    let mut out = [0_u8; N];
+    out.copy_from_slice(raw);
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_primitives_from_little_endian_bytes() {
+        let bytes = [
+            b'R', b'I', b'M', b' ', // fourcc
+            0x34, 0x12, // u16
+            0x78, 0x56, 0x34, 0x12, // u32
+            0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, // u64
+            0x00, 0x00, 0x80, 0x3f, // f32 = 1.0
+        ];
+
+        assert_eq!(read_fourcc(&bytes, 0).expect("fourcc"), *b"RIM ");
+        assert_eq!(read_u16(&bytes, 4).expect("u16"), 0x1234);
+        assert_eq!(read_u32(&bytes, 6).expect("u32"), 0x1234_5678);
+        assert_eq!(read_u64(&bytes, 10).expect("u64"), 0x0102_0304_0506_0708);
+        assert_eq!(read_f32(&bytes, 18).expect("f32"), 1.0);
+    }
+
+    #[test]
+    fn reports_eof_and_overflow_for_invalid_reads() {
+        let bytes = [0_u8; 4];
+
+        let eof = read_u32(&bytes, 2).expect_err("expected EOF");
+        assert!(matches!(eof, BinaryLayoutError::UnexpectedEof("u32")));
+
+        let overflow = read_u32(&bytes, usize::MAX).expect_err("expected overflow");
+        assert!(matches!(overflow, BinaryLayoutError::Overflow("u32")));
+    }
+
+    #[test]
+    fn validates_slice_bounds() {
+        let bytes = [0_u8; 16];
+
+        check_slice_in_bounds(&bytes, 4, 8, "table").expect("in bounds");
+
+        let err = check_slice_in_bounds(&bytes, 12, 8, "table").expect_err("must fail");
+        assert_eq!(err, BinaryLayoutError::BoundsExceeded("table".to_string()));
+    }
+
+    #[test]
+    fn converts_u32_to_usize_with_error() {
+        assert_eq!(checked_to_usize(42, "count").expect("convert"), 42usize);
+    }
+
+    #[test]
+    fn writes_little_endian_primitives() {
+        let mut out = Vec::new();
+        write_u16(&mut out, 0x1234).expect("write u16");
+        write_u32(&mut out, 0x1234_5678).expect("write u32");
+        assert_eq!(out, vec![0x34, 0x12, 0x78, 0x56, 0x34, 0x12]);
+    }
+}

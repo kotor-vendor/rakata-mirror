@@ -1,9 +1,9 @@
 macro_rules! define_resource_types {
-    ($( $(#[$meta:meta])* $variant:ident => $ext:literal, )+ ) => {
+    ($( $(#[$meta:meta])* $variant:ident => { ext: $ext:literal, type_id: $type_id:literal }, )+ ) => {
         /// Known KotOR resource types used for extension mapping and dispatch.
         ///
-        /// The variant-to-extension mapping is defined from one source table to
-        /// avoid drift between conversion methods.
+        /// The variant-to-extension and variant-to-type-id mappings are defined
+        /// from one source table to avoid drift between conversion methods.
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum ResourceType {
             $(
@@ -25,6 +25,29 @@ macro_rules! define_resource_types {
                 }
             }
 
+            /// Returns the canonical numeric resource type ID used in container
+            /// index tables.
+            ///
+            /// `Invalid` uses the sentinel `0xFFFF` in this API.
+            pub const fn type_id(self) -> u16 {
+                match self {
+                    $(Self::$variant => $type_id,)+
+                }
+            }
+
+            /// Maps a numeric resource type ID to a known [`ResourceType`].
+            ///
+            /// Unknown IDs return `None` so callers can preserve them losslessly.
+            pub const fn from_type_id(type_id: u16) -> Option<Self> {
+                if type_id == Self::Invalid.type_id() {
+                    return None;
+                }
+                match type_id {
+                    $($type_id => Some(Self::$variant),)+
+                    _ => None,
+                }
+            }
+
             /// Maps a file extension to [`ResourceType`].
             ///
             /// The input can include or omit the leading dot and is matched
@@ -42,90 +65,133 @@ macro_rules! define_resource_types {
 
 define_resource_types! {
     /// Unknown or unsupported type.
-    Invalid => "",
+    Invalid => { ext: "", type_id: 65535 },
     /// Generic GFF container.
-    Gff => "gff",
+    Gff => { ext: "gff", type_id: 2037 },
     /// Area (`.are`) GFF generic.
-    Are => "are",
+    Are => { ext: "are", type_id: 2012 },
     /// Dialogue (`.dlg`) GFF generic.
-    Dlg => "dlg",
+    Dlg => { ext: "dlg", type_id: 2029 },
     /// Module instance (`.git`) GFF generic.
-    Git => "git",
+    Git => { ext: "git", type_id: 2023 },
     /// Module info (`.ifo`) GFF generic.
-    Ifo => "ifo",
+    Ifo => { ext: "ifo", type_id: 2014 },
     /// Journal (`.jrl`) GFF generic.
-    Jrl => "jrl",
+    Jrl => { ext: "jrl", type_id: 2056 },
     /// Pathing (`.pth`) GFF generic.
-    Pth => "pth",
+    Pth => { ext: "pth", type_id: 3003 },
     /// Creature (`.utc`) GFF generic.
-    Utc => "utc",
+    Utc => { ext: "utc", type_id: 2027 },
     /// Door (`.utd`) GFF generic.
-    Utd => "utd",
+    Utd => { ext: "utd", type_id: 2042 },
     /// Encounter (`.ute`) GFF generic.
-    Ute => "ute",
+    Ute => { ext: "ute", type_id: 2040 },
     /// Item (`.uti`) GFF generic.
-    Uti => "uti",
+    Uti => { ext: "uti", type_id: 2025 },
     /// Merchant (`.utm`) GFF generic.
-    Utm => "utm",
+    Utm => { ext: "utm", type_id: 2051 },
     /// Placeable (`.utp`) GFF generic.
-    Utp => "utp",
+    Utp => { ext: "utp", type_id: 2044 },
     /// Sound (`.uts`) GFF generic.
-    Uts => "uts",
+    Uts => { ext: "uts", type_id: 2035 },
     /// Trigger (`.utt`) GFF generic.
-    Utt => "utt",
+    Utt => { ext: "utt", type_id: 2032 },
     /// Waypoint (`.utw`) GFF generic.
-    Utw => "utw",
+    Utw => { ext: "utw", type_id: 2058 },
     /// 2DA table.
-    TwoDa => "2da",
+    TwoDa => { ext: "2da", type_id: 2017 },
     /// TLK talk table.
-    Tlk => "tlk",
+    Tlk => { ext: "tlk", type_id: 2018 },
     /// ERF archive.
-    Erf => "erf",
+    Erf => { ext: "erf", type_id: 9997 },
     /// MOD archive.
-    Mod => "mod",
+    Mod => { ext: "mod", type_id: 2011 },
     /// SAV archive.
-    Sav => "sav",
+    Sav => { ext: "sav", type_id: 2057 },
     /// RIM archive.
-    Rim => "rim",
+    Rim => { ext: "rim", type_id: 3002 },
     /// BIF archive.
-    Bif => "bif",
+    Bif => { ext: "bif", type_id: 9998 },
     /// BZF archive variant.
-    Bzf => "bzf",
+    Bzf => { ext: "bzf", type_id: 26000 },
     /// KEY index.
-    Key => "key",
+    Key => { ext: "key", type_id: 9999 },
     /// LIP file.
-    Lip => "lip",
+    Lip => { ext: "lip", type_id: 3004 },
     /// SSF file.
-    Ssf => "ssf",
+    Ssf => { ext: "ssf", type_id: 2060 },
     /// LYT file.
-    Lyt => "lyt",
+    Lyt => { ext: "lyt", type_id: 3000 },
     /// VIS file.
-    Vis => "vis",
+    Vis => { ext: "vis", type_id: 3001 },
     /// LTR file.
-    Ltr => "ltr",
+    Ltr => { ext: "ltr", type_id: 2036 },
     /// TXI sidecar text.
-    Txi => "txi",
+    Txi => { ext: "txi", type_id: 2022 },
     /// TPC texture.
-    Tpc => "tpc",
+    Tpc => { ext: "tpc", type_id: 3007 },
     /// TGA texture.
-    Tga => "tga",
+    Tga => { ext: "tga", type_id: 3 },
     /// DDS texture.
-    Dds => "dds",
+    Dds => { ext: "dds", type_id: 2033 },
     /// WAV (including KotOR-obfuscated variants).
-    Wav => "wav",
+    Wav => { ext: "wav", type_id: 4 },
     /// BWM walkmesh.
-    Bwm => "bwm",
+    Bwm => { ext: "bwm", type_id: 3005 },
     /// WOK walkmesh extension.
-    Wok => "wok",
+    Wok => { ext: "wok", type_id: 2016 },
     /// MDL model.
-    Mdl => "mdl",
+    Mdl => { ext: "mdl", type_id: 2002 },
     /// NCS compiled script.
-    Ncs => "ncs",
+    Ncs => { ext: "ncs", type_id: 2010 },
+}
+
+/// Lossless resource type code wrapper for binary table entries.
+///
+/// This preserves unknown numeric IDs during parse/write roundtrips while still
+/// allowing access to known [`ResourceType`] values when possible.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ResourceTypeCode(u16);
+
+impl ResourceTypeCode {
+    /// Creates a type code from raw on-disk numeric value.
+    pub const fn from_raw_id(raw_id: u16) -> Self {
+        Self(raw_id)
+    }
+
+    /// Returns the raw on-disk numeric value.
+    pub const fn raw_id(self) -> u16 {
+        self.0
+    }
+
+    /// Returns the known resource type for this code when available.
+    pub const fn known_type(self) -> Option<ResourceType> {
+        ResourceType::from_type_id(self.0)
+    }
+
+    /// Returns `true` when this code maps to a known resource type.
+    pub const fn is_known(self) -> bool {
+        self.known_type().is_some()
+    }
+}
+
+impl From<ResourceType> for ResourceTypeCode {
+    fn from(value: ResourceType) -> Self {
+        Self(value.type_id())
+    }
+}
+
+impl From<u16> for ResourceTypeCode {
+    fn from(value: u16) -> Self {
+        Self::from_raw_id(value)
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::ResourceType;
+    use std::collections::HashSet;
+
+    use super::{ResourceType, ResourceTypeCode};
 
     #[test]
     fn extension_round_trip() {
@@ -148,5 +214,63 @@ mod tests {
             let ext = resource_type.extension();
             assert_eq!(ResourceType::from_extension(ext), *resource_type);
         }
+    }
+
+    #[test]
+    fn all_type_ids_roundtrip() {
+        for resource_type in ResourceType::ALL {
+            if *resource_type == ResourceType::Invalid {
+                continue;
+            }
+            assert_eq!(
+                ResourceType::from_type_id(resource_type.type_id()),
+                Some(*resource_type)
+            );
+        }
+    }
+
+    #[test]
+    fn type_ids_are_unique_for_known_types() {
+        let mut ids = HashSet::new();
+        for resource_type in ResourceType::ALL {
+            if *resource_type == ResourceType::Invalid {
+                continue;
+            }
+            assert!(
+                ids.insert(resource_type.type_id()),
+                "duplicate type id for {:?}",
+                resource_type
+            );
+        }
+    }
+
+    #[test]
+    fn extensions_are_unique_for_known_types() {
+        let mut extensions = HashSet::new();
+        for resource_type in ResourceType::ALL {
+            if *resource_type == ResourceType::Invalid {
+                continue;
+            }
+            assert!(
+                extensions.insert(resource_type.extension()),
+                "duplicate extension for {:?}",
+                resource_type
+            );
+        }
+    }
+
+    #[test]
+    fn unknown_type_code_is_preserved() {
+        let code = ResourceTypeCode::from_raw_id(42424);
+        assert_eq!(code.raw_id(), 42424);
+        assert_eq!(code.known_type(), None);
+        assert!(!code.is_known());
+    }
+
+    #[test]
+    fn known_type_code_maps_back_to_resource_type() {
+        let code = ResourceTypeCode::from(ResourceType::TwoDa);
+        assert_eq!(code.raw_id(), 2017);
+        assert_eq!(code.known_type(), Some(ResourceType::TwoDa));
     }
 }

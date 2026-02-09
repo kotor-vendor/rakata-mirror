@@ -19,3 +19,5 @@ pub use detect::detect_resource_type;
 pub use resource_identifier::ResourceIdentifier;
 /// Resource type enum.
 pub use resource_type::ResourceType;
+/// Lossless resource type code wrapper for raw on-disk type IDs.
+pub use resource_type::ResourceTypeCode;

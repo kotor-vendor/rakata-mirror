@@ -464,9 +464,9 @@ impl<'a> Resolver<'a> {
         &self,
         resref: &ResRef,
     ) -> Result<Option<TpcWithTxiHandoffResult<'_>>, TpcHandoffError> {
-        // TODO(tpc-handoff): Once fixture/disassembly evidence is available,
-        // add explicit payload decode hints (for example DDS/TGA wrapper
-        // expectations) instead of exposing only raw payload bytes.
+        // TODO(tpc-handoff): Validate and refine embedded-body hint heuristics
+        // (DDS magic vs likely TGA vs unknown) with fixture/disassembly
+        // evidence, especially for ambiguous compressed payload cases.
         let resolved = match self
             .resolve_texture_with_txi(resref, ResourceTypeCode::from(ResourceType::Tpc))
         {

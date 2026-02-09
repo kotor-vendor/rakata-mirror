@@ -176,3 +176,40 @@ fn provenance(found: ResolutionProvenance) -> ExpectedProvenance {
         },
     }
 }
+
+#[test]
+fn resolver_texture_txi_sidecar_parity_for_ordered_sources() -> Result<(), Box<dyn Error>> {
+    let tpc_type = ResourceTypeCode::from(ResourceType::Tpc);
+    let txi_type = ResourceTypeCode::from(ResourceType::Txi);
+
+    let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+        resref: "module".to_string(),
+        resource_type: tpc_type,
+        data: b"override-texture".to_vec(),
+        source_label: "override/module.tpc".to_string(),
+    }])?;
+
+    let mut dialog_erf = Erf::new(ErfFileType::Erf);
+    dialog_erf.push_resource_with_type("module", tpc_type, b"dialog-texture".to_vec());
+    dialog_erf.push_resource_with_type("module", txi_type, b"dialog-txi".to_vec());
+    let composite = CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf))?;
+
+    let resolver = Resolver::new()
+        .with_source(ResolverSourceRef::Override(&override_source))
+        .with_source(ResolverSourceRef::CompositeModule(&composite));
+
+    let query = ResRef::new("MoDuLe")?;
+    let resolved = resolver
+        .resolve_texture_with_txi(&query, tpc_type)
+        .expect("texture should resolve");
+    assert_eq!(resolved.texture.provenance, ResolutionProvenance::Override);
+    assert_eq!(resolved.texture.data, b"override-texture");
+    let txi = resolved.txi.expect("txi should resolve");
+    assert_eq!(
+        txi.provenance,
+        ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
+    );
+    assert_eq!(txi.data, b"dialog-txi");
+
+    Ok(())
+}

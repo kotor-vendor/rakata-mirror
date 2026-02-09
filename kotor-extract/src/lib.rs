@@ -40,3 +40,5 @@ pub use resolver::ResolverResult;
 pub use resolver::ResolverSourceFamily;
 /// Borrowed source reference for resolver composition.
 pub use resolver::ResolverSourceRef;
+/// Texture resource plus optional TXI sidecar resolution view.
+pub use resolver::TextureWithTxiResult;

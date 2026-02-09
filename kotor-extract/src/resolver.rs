@@ -8,6 +8,11 @@
 //! - Composite module (`.rim`, `_s.rim`, `_dlg.erf`)
 //! - KEY/BIF archive pair
 //!
+//! ## Texture Sidecar Helper
+//! - `Resolver::resolve_texture_with_txi` resolves a texture resource and then
+//!   resolves an optional same-`resref` `TXI` sidecar using the same source
+//!   precedence ordering.
+//!
 //! ## Case Sensitivity Policy
 //! - Queries are case-insensitive via canonical `ResRef` normalization.
 //! - Override collision handling is deterministic:
@@ -20,7 +25,7 @@ use std::fmt::{Display, Formatter};
 
 use kotor_core::{ResRef, ResRefError};
 use kotor_formats::{Bif, Key};
-use kotor_resource::{ResourceId, ResourceTypeCode};
+use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
 
 use crate::composite_module::{CompositeModule, CompositeModuleSource};
 
@@ -73,6 +78,15 @@ pub struct ResolverResult<'a> {
     pub resource_type: ResourceTypeCode,
     /// Borrowed payload bytes.
     pub data: &'a [u8],
+}
+
+/// Resolver output for a texture resource and optional TXI sidecar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextureWithTxiResult<'a> {
+    /// Resolved texture resource.
+    pub texture: ResolverResult<'a>,
+    /// Optional resolved TXI sidecar for the same `resref`.
+    pub txi: Option<ResolverResult<'a>>,
 }
 
 /// One override entry.
@@ -368,6 +382,26 @@ impl<'a> Resolver<'a> {
         None
     }
 
+    /// Resolves one texture resource and optional `TXI` sidecar.
+    ///
+    /// Resolution behavior:
+    /// 1. Resolve the texture using normal source precedence.
+    /// 2. Resolve `TXI` with the same `resref` using normal source precedence.
+    ///
+    /// If texture resolution fails, returns `None` even if a `TXI` exists.
+    pub fn resolve_texture_with_txi(
+        &self,
+        resref: &ResRef,
+        texture_type: ResourceTypeCode,
+    ) -> Option<TextureWithTxiResult<'_>> {
+        // TODO(txi-parity): Validate with engine behavior whether TXI lookup is
+        // coupled to the selected texture source, or truly independent global
+        // resolution across source families.
+        let texture = self.resolve(resref, texture_type)?;
+        let txi = self.resolve(resref, ResourceTypeCode::from(ResourceType::Txi));
+        Some(TextureWithTxiResult { texture, txi })
+    }
+
     /// Resolves one resource from raw query values.
     pub fn resolve_raw(
         &self,
@@ -379,6 +413,19 @@ impl<'a> Resolver<'a> {
             source,
         })?;
         Ok(self.resolve(&resref, ResourceTypeCode::from_raw_id(resource_type_id)))
+    }
+
+    /// Resolves one texture and optional `TXI` sidecar from raw query values.
+    pub fn resolve_texture_with_txi_raw(
+        &self,
+        resref: &str,
+        texture_type_id: u16,
+    ) -> Result<Option<TextureWithTxiResult<'_>>, ResolverError> {
+        let resref = ResRef::new(resref).map_err(|source| ResolverError::InvalidResRef {
+            value: resref.to_string(),
+            source,
+        })?;
+        Ok(self.resolve_texture_with_txi(&resref, ResourceTypeCode::from_raw_id(texture_type_id)))
     }
 }
 
@@ -665,5 +712,134 @@ mod tests {
             .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
             .expect("must resolve");
         assert_eq!(resolved.data, b"early");
+    }
+
+    #[test]
+    fn texture_with_txi_returns_none_when_texture_is_missing() {
+        let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+            resref: "module".to_string(),
+            resource_type: ResourceTypeCode::from(ResourceType::Txi),
+            data: b"mipmap 0".to_vec(),
+            source_label: "override/module.txi".to_string(),
+        }])
+        .expect("override source");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+
+        let resref = ResRef::new("module").expect("resref");
+        assert!(resolver
+            .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Tpc))
+            .is_none());
+    }
+
+    #[test]
+    fn texture_with_txi_is_case_insensitive_for_pairing() {
+        let override_source = OverrideSource::from_inputs(vec![
+            OverrideInput {
+                resref: "MoDuLe".to_string(),
+                resource_type: ResourceTypeCode::from(ResourceType::Tpc),
+                data: b"texture".to_vec(),
+                source_label: "override/module.tpc".to_string(),
+            },
+            OverrideInput {
+                resref: "module".to_string(),
+                resource_type: ResourceTypeCode::from(ResourceType::Txi),
+                data: b"mipmap 0".to_vec(),
+                source_label: "override/module.txi".to_string(),
+            },
+        ])
+        .expect("override source");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+
+        let resref = ResRef::new("MODULE").expect("resref");
+        let resolved = resolver
+            .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Tpc))
+            .expect("must resolve");
+        assert_eq!(resolved.texture.data, b"texture");
+        assert_eq!(resolved.txi.expect("txi").data, b"mipmap 0");
+    }
+
+    #[test]
+    fn texture_with_txi_uses_same_source_order_for_txi_fallback() {
+        let mut dialog_erf = kotor_formats::Erf::new(ErfFileType::Erf);
+        dialog_erf.push_resource_with_type(
+            "module",
+            ResourceTypeCode::from(ResourceType::Tpc),
+            b"composite-texture".to_vec(),
+        );
+        dialog_erf.push_resource_with_type(
+            "module",
+            ResourceTypeCode::from(ResourceType::Txi),
+            b"composite-txi".to_vec(),
+        );
+        let composite =
+            CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf)).expect("module");
+        let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+            resref: "module".to_string(),
+            resource_type: ResourceTypeCode::from(ResourceType::Tpc),
+            data: b"override-texture".to_vec(),
+            source_label: "override/module.tpc".to_string(),
+        }])
+        .expect("override source");
+
+        let resolver = Resolver::new()
+            .with_source(ResolverSourceRef::Override(&override_source))
+            .with_source(ResolverSourceRef::CompositeModule(&composite));
+        let resref = ResRef::new("module").expect("resref");
+        let resolved = resolver
+            .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Tpc))
+            .expect("must resolve");
+        assert_eq!(resolved.texture.provenance, ResolutionProvenance::Override);
+        assert_eq!(resolved.texture.data, b"override-texture");
+        let txi = resolved.txi.expect("txi");
+        assert_eq!(
+            txi.provenance,
+            ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
+        );
+        assert_eq!(txi.data, b"composite-txi");
+    }
+
+    #[test]
+    fn texture_with_txi_supports_tpc_tga_and_dds_queries() {
+        let mut inputs = Vec::new();
+        for (label, ty) in [
+            ("tpc", ResourceType::Tpc),
+            ("tga", ResourceType::Tga),
+            ("dds", ResourceType::Dds),
+        ] {
+            inputs.push(OverrideInput {
+                resref: "module".to_string(),
+                resource_type: ResourceTypeCode::from(ty),
+                data: label.as_bytes().to_vec(),
+                source_label: format!("override/module.{label}"),
+            });
+        }
+        inputs.push(OverrideInput {
+            resref: "module".to_string(),
+            resource_type: ResourceTypeCode::from(ResourceType::Txi),
+            data: b"mipmap 0".to_vec(),
+            source_label: "override/module.txi".to_string(),
+        });
+
+        let override_source = OverrideSource::from_inputs(inputs).expect("override");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+        let resref = ResRef::new("module").expect("resref");
+
+        let resolved_tpc = resolver
+            .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Tpc))
+            .expect("tpc");
+        assert_eq!(resolved_tpc.texture.data, b"tpc");
+        assert_eq!(resolved_tpc.txi.expect("txi").data, b"mipmap 0");
+
+        let resolved_tga = resolver
+            .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Tga))
+            .expect("tga");
+        assert_eq!(resolved_tga.texture.data, b"tga");
+        assert_eq!(resolved_tga.txi.expect("txi").data, b"mipmap 0");
+
+        let resolved_dds = resolver
+            .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Dds))
+            .expect("dds");
+        assert_eq!(resolved_dds.texture.data, b"dds");
+        assert_eq!(resolved_dds.txi.expect("txi").data, b"mipmap 0");
     }
 }

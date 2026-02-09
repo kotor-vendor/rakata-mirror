@@ -28,6 +28,8 @@ pub mod rim;
 pub mod ssf;
 /// Talk table (TLK) binary support.
 pub mod tlk;
+/// TPC binary texture-container support.
+pub mod tpc;
 /// 2DA binary table support.
 pub mod twoda;
 /// TXI ASCII texture-info support.
@@ -219,6 +221,24 @@ pub use tlk::Tlk;
 pub use tlk::TlkBinaryError;
 /// In-memory TLK entry type.
 pub use tlk::TlkEntry;
+/// Reads TPC binary data from a reader at the current stream position.
+pub use tpc::read_tpc;
+/// Reads TPC binary data directly from bytes.
+pub use tpc::read_tpc_from_bytes;
+/// Writes TPC binary data to an output writer.
+pub use tpc::write_tpc;
+/// Serializes TPC binary data into a byte vector.
+pub use tpc::write_tpc_to_vec;
+/// In-memory TPC container type.
+pub use tpc::Tpc;
+/// TPC binary parsing/serialization error type.
+pub use tpc::TpcBinaryError;
+/// TPC header fields.
+pub use tpc::TpcHeader;
+/// Known TPC pixel-format mapping.
+pub use tpc::TpcKnownPixelFormat;
+/// Raw TPC pixel-format code.
+pub use tpc::TpcPixelFormatCode;
 /// Reads binary 2DA data from a reader at the current stream position.
 pub use twoda::read_twoda;
 /// Reads binary 2DA data directly from bytes.

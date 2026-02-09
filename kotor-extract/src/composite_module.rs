@@ -1,0 +1,530 @@
+//! Composite module resource resolution.
+//!
+//! KotOR module content is commonly split across up to three archive files:
+//!
+//! ```text
+//! <root>.rim       (base module resources)
+//! <root>_s.rim     (supplemental module resources)
+//! <root>_dlg.erf   (K2 dialog resources)
+//! ```
+//!
+//! This module provides an idiomatic Rust abstraction for composing those
+//! sources and resolving `(resref, type)` lookups with deterministic precedence.
+//!
+//! ## Default Precedence
+//! ```text
+//! 1. <root>_dlg.erf
+//! 2. <root>_s.rim
+//! 3. <root>.rim
+//! ```
+//!
+//! This matches the project's current canonical precedence candidate and keeps
+//! conflict behavior explicit and testable.
+
+use std::fmt::{Display, Formatter};
+use std::path::{Path, PathBuf};
+
+use kotor_core::{ResRef, ResRefError};
+use kotor_formats::{
+    read_erf_from_bytes, read_rim_from_bytes, Erf, ErfBinaryError, Rim, RimBinaryError,
+};
+use kotor_resource::ResourceTypeCode;
+
+/// Source archive kind inside a composite module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CompositeModuleSource {
+    /// `<root>_dlg.erf`
+    DialogErf,
+    /// `<root>_s.rim`
+    SupplementalRim,
+    /// `<root>.rim`
+    MainRim,
+}
+
+impl CompositeModuleSource {
+    fn suffix(self) -> &'static str {
+        match self {
+            Self::DialogErf => "_dlg.erf",
+            Self::SupplementalRim => "_s.rim",
+            Self::MainRim => ".rim",
+        }
+    }
+}
+
+/// One resolved resource view returned by [`CompositeModule`] queries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedResource<'a> {
+    /// Source archive where this resource was found.
+    pub source: CompositeModuleSource,
+    /// Canonical query resref.
+    pub resref: ResRef,
+    /// Raw on-disk resource type code.
+    pub resource_type: ResourceTypeCode,
+    /// Borrowed payload bytes.
+    pub data: &'a [u8],
+}
+
+/// In-memory composite module made of optional RIM/ERF parts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompositeModule {
+    module_root: String,
+    dialog_erf: Option<Erf>,
+    supplemental_rim: Option<Rim>,
+    main_rim: Option<Rim>,
+}
+
+impl CompositeModule {
+    /// Builds a composite module from parsed archive values.
+    ///
+    /// At least one source archive must be present.
+    pub fn from_archives(
+        module_root: impl Into<String>,
+        main_rim: Option<Rim>,
+        supplemental_rim: Option<Rim>,
+        dialog_erf: Option<Erf>,
+    ) -> Result<Self, CompositeModuleError> {
+        let module_root = module_root.into();
+        if dialog_erf.is_none() && supplemental_rim.is_none() && main_rim.is_none() {
+            return Err(CompositeModuleError::MissingAllSources {
+                module_root: module_root.clone(),
+            });
+        }
+        Ok(Self {
+            module_root,
+            dialog_erf,
+            supplemental_rim,
+            main_rim,
+        })
+    }
+
+    /// Builds a composite module from optional archive byte slices.
+    ///
+    /// At least one source archive must be provided.
+    pub fn from_bytes(
+        module_root: impl Into<String>,
+        main_rim_bytes: Option<&[u8]>,
+        supplemental_rim_bytes: Option<&[u8]>,
+        dialog_erf_bytes: Option<&[u8]>,
+    ) -> Result<Self, CompositeModuleError> {
+        let module_root = module_root.into();
+        let main_rim = main_rim_bytes
+            .map(read_rim_from_bytes)
+            .transpose()
+            .map_err(|source| CompositeModuleError::ParseRim {
+                source,
+                source_kind: CompositeModuleSource::MainRim,
+            })?;
+        let supplemental_rim = supplemental_rim_bytes
+            .map(read_rim_from_bytes)
+            .transpose()
+            .map_err(|source| CompositeModuleError::ParseRim {
+                source,
+                source_kind: CompositeModuleSource::SupplementalRim,
+            })?;
+        let dialog_erf = dialog_erf_bytes
+            .map(read_erf_from_bytes)
+            .transpose()
+            .map_err(|source| CompositeModuleError::ParseErf {
+                source,
+                source_kind: CompositeModuleSource::DialogErf,
+            })?;
+        Self::from_archives(module_root, main_rim, supplemental_rim, dialog_erf)
+    }
+
+    /// Loads a composite module from a directory and module root name.
+    ///
+    /// Missing source files are treated as absent module parts.
+    /// At least one of the three canonical part files must exist.
+    pub fn load_from_directory(
+        directory: impl AsRef<Path>,
+        module_root: impl Into<String>,
+    ) -> Result<Self, CompositeModuleError> {
+        let directory = directory.as_ref();
+        let module_root = module_root.into();
+
+        let main_rim = load_optional_rim(directory, &module_root, CompositeModuleSource::MainRim)?;
+        let supplemental_rim = load_optional_rim(
+            directory,
+            &module_root,
+            CompositeModuleSource::SupplementalRim,
+        )?;
+        let dialog_erf =
+            load_optional_erf(directory, &module_root, CompositeModuleSource::DialogErf)?;
+
+        // TODO(composite-module): Extend discovery/resolution parity for
+        // `.mod` single-file overrides and `_a.rim` / `_adx.rim` variants.
+        Self::from_archives(module_root, main_rim, supplemental_rim, dialog_erf)
+    }
+
+    /// Returns the module root name used by this composite view.
+    pub fn module_root(&self) -> &str {
+        &self.module_root
+    }
+
+    /// Returns `true` when the specified source archive is present.
+    pub fn has_source(&self, source: CompositeModuleSource) -> bool {
+        match source {
+            CompositeModuleSource::DialogErf => self.dialog_erf.is_some(),
+            CompositeModuleSource::SupplementalRim => self.supplemental_rim.is_some(),
+            CompositeModuleSource::MainRim => self.main_rim.is_some(),
+        }
+    }
+
+    /// Resolves a resource using composite precedence.
+    pub fn resolve(
+        &self,
+        resref: &ResRef,
+        resource_type: ResourceTypeCode,
+    ) -> Option<ResolvedResource<'_>> {
+        if let Some(dialog_erf) = &self.dialog_erf {
+            if let Some(resource) = dialog_erf.resources.iter().find(|resource| {
+                resource.resource_type == resource_type
+                    && resource.resref.eq_ignore_ascii_case(resref.as_str())
+            }) {
+                return Some(ResolvedResource {
+                    source: CompositeModuleSource::DialogErf,
+                    resref: resref.clone(),
+                    resource_type,
+                    data: resource.data.as_slice(),
+                });
+            }
+        }
+
+        if let Some(supplemental_rim) = &self.supplemental_rim {
+            if let Some(resource) = supplemental_rim.resources.iter().find(|resource| {
+                resource.resource_type == resource_type
+                    && resource.resref.eq_ignore_ascii_case(resref.as_str())
+            }) {
+                return Some(ResolvedResource {
+                    source: CompositeModuleSource::SupplementalRim,
+                    resref: resref.clone(),
+                    resource_type,
+                    data: resource.data.as_slice(),
+                });
+            }
+        }
+
+        if let Some(main_rim) = &self.main_rim {
+            if let Some(resource) = main_rim.resources.iter().find(|resource| {
+                resource.resource_type == resource_type
+                    && resource.resref.eq_ignore_ascii_case(resref.as_str())
+            }) {
+                return Some(ResolvedResource {
+                    source: CompositeModuleSource::MainRim,
+                    resref: resref.clone(),
+                    resource_type,
+                    data: resource.data.as_slice(),
+                });
+            }
+        }
+
+        None
+    }
+
+    /// Resolves a resource from raw query values.
+    ///
+    /// The `resref` value is validated before lookup.
+    pub fn resolve_raw(
+        &self,
+        resref: &str,
+        resource_type_id: u16,
+    ) -> Result<Option<ResolvedResource<'_>>, CompositeModuleError> {
+        let resref = ResRef::new(resref).map_err(|source| CompositeModuleError::InvalidResRef {
+            value: resref.to_string(),
+            source,
+        })?;
+        Ok(self.resolve(&resref, ResourceTypeCode::from_raw_id(resource_type_id)))
+    }
+}
+
+/// Errors returned by [`CompositeModule`] constructors and lookups.
+#[derive(Debug)]
+pub enum CompositeModuleError {
+    /// A filesystem read failed while loading a module part.
+    Io {
+        /// Source I/O error.
+        source: std::io::Error,
+        /// Path that failed to read.
+        path: PathBuf,
+        /// Source kind being loaded.
+        source_kind: CompositeModuleSource,
+    },
+    /// A RIM source failed to parse.
+    ParseRim {
+        /// Source parse error.
+        source: RimBinaryError,
+        /// Source kind being parsed.
+        source_kind: CompositeModuleSource,
+    },
+    /// An ERF source failed to parse.
+    ParseErf {
+        /// Source parse error.
+        source: ErfBinaryError,
+        /// Source kind being parsed.
+        source_kind: CompositeModuleSource,
+    },
+    /// Query `resref` failed validation.
+    InvalidResRef {
+        /// Original query value.
+        value: String,
+        /// Validation error.
+        source: ResRefError,
+    },
+    /// No canonical module source file was present.
+    MissingAllSources {
+        /// Module root that was requested.
+        module_root: String,
+    },
+}
+
+impl Display for CompositeModuleError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Io {
+                source,
+                path,
+                source_kind,
+            } => write!(f, "failed to read {source_kind:?} at `{}`: {source}", path.display()),
+            Self::ParseRim {
+                source,
+                source_kind,
+            } => {
+                write!(f, "failed to parse {source_kind:?} as RIM: {source}")
+            }
+            Self::ParseErf {
+                source,
+                source_kind,
+            } => {
+                write!(f, "failed to parse {source_kind:?} as ERF: {source}")
+            }
+            Self::InvalidResRef { value, source } => {
+                write!(f, "invalid resource query resref `{value}`: {source}")
+            }
+            Self::MissingAllSources { module_root } => write!(
+                f,
+                "module `{module_root}` has no available source files (`.rim`, `_s.rim`, `_dlg.erf`)"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for CompositeModuleError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io { source, .. } => Some(source),
+            Self::ParseRim { source, .. } => Some(source),
+            Self::ParseErf { source, .. } => Some(source),
+            Self::InvalidResRef { source, .. } => Some(source),
+            Self::MissingAllSources { .. } => None,
+        }
+    }
+}
+
+fn load_optional_rim(
+    directory: &Path,
+    module_root: &str,
+    source_kind: CompositeModuleSource,
+) -> Result<Option<Rim>, CompositeModuleError> {
+    let path = directory.join(format!("{module_root}{}", source_kind.suffix()));
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let bytes = std::fs::read(&path).map_err(|source| CompositeModuleError::Io {
+        source,
+        path: path.clone(),
+        source_kind,
+    })?;
+    read_rim_from_bytes(&bytes)
+        .map(Some)
+        .map_err(|source| CompositeModuleError::ParseRim {
+            source,
+            source_kind,
+        })
+}
+
+fn load_optional_erf(
+    directory: &Path,
+    module_root: &str,
+    source_kind: CompositeModuleSource,
+) -> Result<Option<Erf>, CompositeModuleError> {
+    let path = directory.join(format!("{module_root}{}", source_kind.suffix()));
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let bytes = std::fs::read(&path).map_err(|source| CompositeModuleError::Io {
+        source,
+        path: path.clone(),
+        source_kind,
+    })?;
+    read_erf_from_bytes(&bytes)
+        .map(Some)
+        .map_err(|source| CompositeModuleError::ParseErf {
+            source,
+            source_kind,
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use kotor_core::ResRef;
+    use kotor_formats::{write_erf_to_vec, write_rim_to_vec, ErfFileType};
+    use kotor_resource::{ResourceType, ResourceTypeCode};
+
+    use super::{CompositeModule, CompositeModuleError, CompositeModuleSource};
+
+    fn sample_main_rim(payload: &[u8]) -> kotor_formats::Rim {
+        let mut rim = kotor_formats::Rim::new();
+        rim.push_resource_with_type(
+            "module",
+            ResourceTypeCode::from(ResourceType::Dlg),
+            payload.to_vec(),
+        );
+        rim
+    }
+
+    fn sample_supplemental_rim(payload: &[u8]) -> kotor_formats::Rim {
+        let mut rim = kotor_formats::Rim::new();
+        rim.push_resource_with_type(
+            "module",
+            ResourceTypeCode::from(ResourceType::Dlg),
+            payload.to_vec(),
+        );
+        rim
+    }
+
+    fn sample_dialog_erf(payload: &[u8]) -> kotor_formats::Erf {
+        let mut erf = kotor_formats::Erf::new(ErfFileType::Erf);
+        erf.push_resource_with_type(
+            "module",
+            ResourceTypeCode::from(ResourceType::Dlg),
+            payload.to_vec(),
+        );
+        erf
+    }
+
+    fn temp_test_dir() -> PathBuf {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system time before epoch")
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "kotor_extract_composite_module_{}_{}",
+            std::process::id(),
+            stamp
+        ));
+        fs::create_dir_all(&dir).expect("failed to create temp test dir");
+        dir
+    }
+
+    #[test]
+    fn resolve_prefers_dialog_over_supplemental_and_main() {
+        let module = CompositeModule::from_archives(
+            "m01aa",
+            Some(sample_main_rim(b"main")),
+            Some(sample_supplemental_rim(b"supp")),
+            Some(sample_dialog_erf(b"dlg")),
+        )
+        .expect("composite should build");
+
+        let resref = ResRef::new("module").expect("valid resref");
+        let resolved = module
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("resource should resolve");
+        assert_eq!(resolved.source, CompositeModuleSource::DialogErf);
+        assert_eq!(resolved.data, b"dlg");
+    }
+
+    #[test]
+    fn resolve_prefers_supplemental_when_dialog_missing() {
+        let module = CompositeModule::from_archives(
+            "m01aa",
+            Some(sample_main_rim(b"main")),
+            Some(sample_supplemental_rim(b"supp")),
+            None,
+        )
+        .expect("composite should build");
+
+        let resref = ResRef::new("module").expect("valid resref");
+        let resolved = module
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("resource should resolve");
+        assert_eq!(resolved.source, CompositeModuleSource::SupplementalRim);
+        assert_eq!(resolved.data, b"supp");
+    }
+
+    #[test]
+    fn resolve_falls_back_to_main() {
+        let module =
+            CompositeModule::from_archives("m01aa", Some(sample_main_rim(b"main")), None, None)
+                .expect("composite should build");
+
+        let resref = ResRef::new("module").expect("valid resref");
+        let resolved = module
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("resource should resolve");
+        assert_eq!(resolved.source, CompositeModuleSource::MainRim);
+        assert_eq!(resolved.data, b"main");
+    }
+
+    #[test]
+    fn resolve_returns_none_when_not_found() {
+        let module =
+            CompositeModule::from_archives("m01aa", Some(sample_main_rim(b"main")), None, None)
+                .expect("composite should build");
+
+        let resref = ResRef::new("missing").expect("valid resref");
+        assert!(module
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .is_none());
+    }
+
+    #[test]
+    fn resolve_raw_validates_resref() {
+        let module =
+            CompositeModule::from_archives("m01aa", Some(sample_main_rim(b"main")), None, None)
+                .expect("composite should build");
+
+        let err = module
+            .resolve_raw("bad-name", ResourceType::Dlg.type_id())
+            .expect_err("invalid resref must fail");
+        assert!(matches!(err, CompositeModuleError::InvalidResRef { .. }));
+    }
+
+    #[test]
+    fn from_archives_requires_at_least_one_source() {
+        let err = CompositeModule::from_archives("m01aa", None, None, None)
+            .expect_err("empty sources should fail");
+        assert!(matches!(
+            err,
+            CompositeModuleError::MissingAllSources { .. }
+        ));
+    }
+
+    #[test]
+    fn load_from_directory_parses_present_sources() {
+        let dir = temp_test_dir();
+        let root = "m01aa";
+        let main_bytes = write_rim_to_vec(&sample_main_rim(b"main")).expect("main rim bytes");
+        let supp_bytes =
+            write_rim_to_vec(&sample_supplemental_rim(b"supp")).expect("supplemental rim bytes");
+        let dlg_bytes = write_erf_to_vec(&sample_dialog_erf(b"dlg")).expect("dialog erf bytes");
+
+        fs::write(dir.join(format!("{root}.rim")), main_bytes).expect("write main rim");
+        fs::write(dir.join(format!("{root}_s.rim")), supp_bytes).expect("write supplemental rim");
+        fs::write(dir.join(format!("{root}_dlg.erf")), dlg_bytes).expect("write dialog erf");
+
+        let module = CompositeModule::load_from_directory(&dir, root).expect("load composite");
+        let resref = ResRef::new("module").expect("valid resref");
+        let resolved = module
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("resource should resolve");
+        assert_eq!(resolved.source, CompositeModuleSource::DialogErf);
+        assert_eq!(resolved.data, b"dlg");
+
+        let _ = fs::remove_dir_all(dir);
+    }
+}

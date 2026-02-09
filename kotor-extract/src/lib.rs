@@ -1,10 +1,22 @@
-//! Archive and installation extraction helpers.
+//! Archive and resource-resolution helpers.
 //!
-//! This crate is scaffolded and will host higher-level resource lookup and
-//! extraction APIs for KEY/BIF, ERF/RIM capsules, and game installations.
+//! This crate hosts higher-level lookup composition built on `kotor-formats`
+//! and `kotor-resource`.
+//!
+//! Installation detection/probing is intentionally out of scope for this
+//! workspace; downstream consumers own platform-specific discovery.
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
-/// Current implementation status for this crate.
-pub const PORT_STATUS: &str = "scaffolded";
+/// Composite module composition and deterministic per-module resolution.
+pub mod composite_module;
+
+/// Composite KotOR module abstraction.
+pub use composite_module::CompositeModule;
+/// Composite module loading and query errors.
+pub use composite_module::CompositeModuleError;
+/// Source part where a resolved resource was found.
+pub use composite_module::CompositeModuleSource;
+/// Resolved resource view with source provenance.
+pub use composite_module::ResolvedResource;

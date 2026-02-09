@@ -18,6 +18,8 @@ pub mod gff;
 pub mod key;
 /// LIP binary lip-sync support.
 pub mod lip;
+/// LYT ASCII layout support.
+pub mod lyt;
 /// RIM archive support.
 pub mod rim;
 /// SSF binary sound-set support.
@@ -26,6 +28,8 @@ pub mod ssf;
 pub mod tlk;
 /// 2DA binary table support.
 pub mod twoda;
+/// VIS ASCII visibility support.
+pub mod vis;
 
 /// Reads BIF binary data from a reader at the current stream position.
 pub use bif::read_bif;
@@ -129,6 +133,30 @@ pub use lip::LipKeyframe;
 pub use lip::LipShape;
 /// Lossless LIP shape code wrapper.
 pub use lip::LipShapeCode;
+/// Reads LYT ASCII data from a reader at the current stream position.
+pub use lyt::read_lyt;
+/// Reads LYT ASCII data directly from bytes.
+pub use lyt::read_lyt_from_bytes;
+/// Writes LYT ASCII data to an output writer.
+pub use lyt::write_lyt;
+/// Serializes LYT ASCII data into a byte vector.
+pub use lyt::write_lyt_to_vec;
+/// In-memory LYT container type.
+pub use lyt::Lyt;
+/// In-memory LYT door-hook type.
+pub use lyt::LytDoorHook;
+/// LYT ASCII parsing/serialization error type.
+pub use lyt::LytError;
+/// In-memory LYT obstacle type.
+pub use lyt::LytObstacle;
+/// In-memory LYT room type.
+pub use lyt::LytRoom;
+/// In-memory LYT track type.
+pub use lyt::LytTrack;
+/// Quaternion type used by LYT door-hook orientation.
+pub use lyt::Quaternion;
+/// Three-dimensional vector type used by LYT entries.
+pub use lyt::Vec3;
 /// Reads RIM binary data from a reader at the current stream position.
 pub use rim::read_rim;
 /// Reads RIM binary data directly from bytes.
@@ -195,3 +223,15 @@ pub use twoda::TwoDaBinaryError;
 pub use twoda::TwoDaBinaryOptions;
 /// In-memory 2DA row type.
 pub use twoda::TwoDaRow;
+/// Reads VIS ASCII data from a reader at the current stream position.
+pub use vis::read_vis;
+/// Reads VIS ASCII data directly from bytes.
+pub use vis::read_vis_from_bytes;
+/// Writes VIS ASCII data to an output writer.
+pub use vis::write_vis;
+/// Serializes VIS ASCII data into a byte vector.
+pub use vis::write_vis_to_vec;
+/// In-memory VIS graph type.
+pub use vis::Vis;
+/// VIS ASCII parsing/serialization error type.
+pub use vis::VisError;

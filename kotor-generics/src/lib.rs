@@ -7,10 +7,12 @@
 #![deny(missing_docs)]
 
 /// Current implementation status for this crate.
-pub const PORT_STATUS: &str = "are-bootstrap";
+pub const PORT_STATUS: &str = "are-utc-bootstrap";
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
+/// Typed UTC (`.utc`) model and conversion helpers.
+pub mod utc;
 
 /// Reads typed ARE data from a reader.
 pub use are::read_are;
@@ -28,3 +30,19 @@ pub use are::AreError;
 pub use are::AreMap;
 /// Typed nested room model for ARE resources.
 pub use are::AreRoom;
+/// Reads typed UTC data from a reader.
+pub use utc::read_utc;
+/// Reads typed UTC data from bytes.
+pub use utc::read_utc_from_bytes;
+/// Writes typed UTC data to a writer.
+pub use utc::write_utc;
+/// Writes typed UTC data to bytes.
+pub use utc::write_utc_to_vec;
+/// Typed UTC model.
+pub use utc::Utc;
+/// Typed UTC class entry model.
+pub use utc::UtcClass;
+/// Errors produced while reading/writing typed UTC data.
+pub use utc::UtcError;
+/// Typed UTC skill set model.
+pub use utc::UtcSkills;

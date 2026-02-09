@@ -30,6 +30,8 @@ pub mod ssf;
 pub mod tlk;
 /// 2DA binary table support.
 pub mod twoda;
+/// TXI ASCII texture-info support.
+pub mod txi;
 /// VIS ASCII visibility support.
 pub mod vis;
 
@@ -241,6 +243,26 @@ pub use twoda::TwoDaBinaryError;
 pub use twoda::TwoDaBinaryOptions;
 /// In-memory 2DA row type.
 pub use twoda::TwoDaRow;
+/// Reads TXI ASCII data from a reader at the current stream position.
+pub use txi::read_txi;
+/// Reads TXI ASCII data directly from bytes.
+pub use txi::read_txi_from_bytes;
+/// Writes TXI ASCII data to an output writer.
+pub use txi::write_txi;
+/// Serializes TXI ASCII data into a byte vector.
+pub use txi::write_txi_to_vec;
+/// In-memory TXI container type.
+pub use txi::Txi;
+/// One TXI UV coordinate entry.
+pub use txi::TxiCoordinate;
+/// One TXI coordinate block command.
+pub use txi::TxiCoordinateBlock;
+/// One TXI command entry.
+pub use txi::TxiDirective;
+/// One TXI ordered entry.
+pub use txi::TxiEntry;
+/// TXI ASCII parsing/serialization error type.
+pub use txi::TxiError;
 /// Reads VIS ASCII data from a reader at the current stream position.
 pub use vis::read_vis;
 /// Reads VIS ASCII data directly from bytes.

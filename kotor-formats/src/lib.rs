@@ -40,6 +40,8 @@ pub mod twoda;
 pub mod txi;
 /// VIS ASCII visibility support.
 pub mod vis;
+/// WAV audio container support.
+pub mod wav;
 
 /// Reads BIF binary data from a reader at the current stream position.
 pub use bif::read_bif;
@@ -347,3 +349,35 @@ pub use vis::write_vis_to_vec;
 pub use vis::Vis;
 /// VIS ASCII parsing/serialization error type.
 pub use vis::VisError;
+/// Reads WAV data from a reader at the current stream position.
+pub use wav::read_wav;
+/// Reads WAV data directly from bytes.
+pub use wav::read_wav_from_bytes;
+/// Writes WAV data to an output writer using game-compatible wrapping.
+pub use wav::write_wav;
+/// Serializes WAV data into a byte vector using game-compatible wrapping.
+pub use wav::write_wav_to_vec;
+/// Serializes WAV data into a byte vector with explicit mode options.
+pub use wav::write_wav_to_vec_with_options;
+/// Writes WAV data to an output writer with explicit mode options.
+pub use wav::write_wav_with_options;
+/// In-memory WAV container type.
+pub use wav::Wav;
+/// WAV audio payload kind.
+pub use wav::WavAudioFormat;
+/// Known WAVE encoding tags.
+pub use wav::WavEncoding;
+/// Lossless WAVE encoding tag wrapper.
+pub use wav::WavEncodingCode;
+/// WAV parsing/serialization error type.
+pub use wav::WavError;
+/// KotOR WAV wrapper kind.
+pub use wav::WavType;
+/// WAVE-format metadata fields.
+pub use wav::WavWaveMetadata;
+/// WAV wrapper variant detected in source bytes.
+pub use wav::WavWrapperKind;
+/// WAV writer output mode.
+pub use wav::WavWriteMode;
+/// WAV writer option set.
+pub use wav::WavWriteOptions;

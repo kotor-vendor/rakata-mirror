@@ -12,6 +12,8 @@
 //! - `Resolver::resolve_texture_with_txi` resolves a texture resource and then
 //!   resolves an optional same-`resref` `TXI` sidecar using the same source
 //!   precedence ordering.
+//! - `Resolver::resolve_tpc_with_txi_handoff` resolves and parses TPC container
+//!   data, exposing header/payload/footer plus conservative embedded-body hints.
 //!
 //! ## Case Sensitivity Policy
 //! - Queries are case-insensitive via canonical `ResRef` normalization.
@@ -97,6 +99,24 @@ pub struct TpcWithTxiHandoffResult<'a> {
     pub resolved: TextureWithTxiResult<'a>,
     /// Parsed TPC container with separated header/payload/footer.
     pub tpc: Tpc,
+}
+
+/// Conservative interpretation hint for TPC embedded payload bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TpcEmbeddedPayloadHint {
+    /// Payload starts with `DDS ` magic.
+    DdsByMagic,
+    /// Payload matches a plausible TGA header layout.
+    LikelyTga,
+    /// Payload does not match currently recognized hints.
+    Unknown,
+}
+
+impl<'a> TpcWithTxiHandoffResult<'a> {
+    /// Returns a conservative hint for interpreting embedded payload bytes.
+    pub fn embedded_payload_hint(&self) -> TpcEmbeddedPayloadHint {
+        classify_tpc_embedded_payload(&self.tpc.payload)
+    }
 }
 
 /// One override entry.
@@ -539,6 +559,37 @@ impl std::error::Error for TpcHandoffError {
     }
 }
 
+fn classify_tpc_embedded_payload(payload: &[u8]) -> TpcEmbeddedPayloadHint {
+    if payload.starts_with(b"DDS ") {
+        return TpcEmbeddedPayloadHint::DdsByMagic;
+    }
+    if is_likely_tga_payload(payload) {
+        return TpcEmbeddedPayloadHint::LikelyTga;
+    }
+    TpcEmbeddedPayloadHint::Unknown
+}
+
+fn is_likely_tga_payload(payload: &[u8]) -> bool {
+    if payload.len() < 18 {
+        return false;
+    }
+    let color_map_type = payload[1];
+    if !matches!(color_map_type, 0 | 1) {
+        return false;
+    }
+    let image_type = payload[2];
+    if !matches!(image_type, 1 | 2 | 3 | 9 | 10 | 11) {
+        return false;
+    }
+    let width = u16::from_le_bytes([payload[12], payload[13]]);
+    let height = u16::from_le_bytes([payload[14], payload[15]]);
+    if width == 0 || height == 0 {
+        return false;
+    }
+    let pixel_depth = payload[16];
+    matches!(pixel_depth, 8 | 16 | 24 | 32)
+}
+
 #[cfg(test)]
 mod tests {
     use kotor_core::ResRef;
@@ -548,8 +599,9 @@ mod tests {
     use crate::composite_module::{CompositeModule, CompositeModuleSource};
 
     use super::{
-        KeyBifSource, OverrideInput, OverrideSource, ResolutionProvenance, Resolver, ResolverError,
-        ResolverSourceRef, TpcHandoffError,
+        classify_tpc_embedded_payload, KeyBifSource, OverrideInput, OverrideSource,
+        ResolutionProvenance, Resolver, ResolverError, ResolverSourceRef, TpcEmbeddedPayloadHint,
+        TpcHandoffError,
     };
 
     fn sample_composite(payload: &[u8]) -> CompositeModule {
@@ -990,11 +1042,69 @@ mod tests {
     }
 
     #[test]
+    fn tpc_handoff_exposes_embedded_payload_hint() {
+        let mut payload = vec![0_u8; 16];
+        payload[..4].copy_from_slice(b"DDS ");
+        let tpc_bytes = sample_tpc_bytes(&payload, &[]);
+
+        let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+            resref: "module".to_string(),
+            resource_type: ResourceTypeCode::from(ResourceType::Tpc),
+            data: tpc_bytes,
+            source_label: "override/module.tpc".to_string(),
+        }])
+        .expect("override source");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+        let resref = ResRef::new("module").expect("resref");
+
+        let handoff = resolver
+            .resolve_tpc_with_txi_handoff(&resref)
+            .expect("handoff parse")
+            .expect("resolved");
+        assert_eq!(
+            handoff.embedded_payload_hint(),
+            TpcEmbeddedPayloadHint::DdsByMagic
+        );
+    }
+
+    #[test]
     fn tpc_handoff_raw_query_validates_resref() {
         let resolver = Resolver::new();
         let err = resolver
             .resolve_tpc_with_txi_handoff_raw("bad-name")
             .expect_err("invalid resref should fail");
         assert!(matches!(err, TpcHandoffError::InvalidResRef { .. }));
+    }
+
+    #[test]
+    fn tpc_embedded_payload_hint_detects_dds_magic() {
+        let payload = b"DDS \x01\x02\x03\x04";
+        assert_eq!(
+            classify_tpc_embedded_payload(payload),
+            TpcEmbeddedPayloadHint::DdsByMagic
+        );
+    }
+
+    #[test]
+    fn tpc_embedded_payload_hint_detects_likely_tga() {
+        let mut payload = [0_u8; 18];
+        payload[1] = 0; // no color map
+        payload[2] = 2; // uncompressed true-color
+        payload[12] = 1; // width
+        payload[14] = 1; // height
+        payload[16] = 32; // bpp
+        assert_eq!(
+            classify_tpc_embedded_payload(&payload),
+            TpcEmbeddedPayloadHint::LikelyTga
+        );
+    }
+
+    #[test]
+    fn tpc_embedded_payload_hint_is_unknown_when_no_signature_matches() {
+        let payload = [0xFF_u8; 12];
+        assert_eq!(
+            classify_tpc_embedded_payload(&payload),
+            TpcEmbeddedPayloadHint::Unknown
+        );
     }
 }

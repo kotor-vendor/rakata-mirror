@@ -42,6 +42,8 @@ pub use resolver::ResolverSourceFamily;
 pub use resolver::ResolverSourceRef;
 /// Texture resource plus optional TXI sidecar resolution view.
 pub use resolver::TextureWithTxiResult;
+/// Conservative hint for interpreting TPC embedded payload bytes.
+pub use resolver::TpcEmbeddedPayloadHint;
 /// TPC handoff helper error type.
 pub use resolver::TpcHandoffError;
 /// Parsed TPC handoff view plus optional external TXI sidecar.

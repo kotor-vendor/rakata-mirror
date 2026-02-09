@@ -1,8 +1,40 @@
+//! 2DA `V2.b` binary reader and writer.
+//!
+//! 2DA is a compact table format used for gameplay metadata. The binary form
+//! stores column headers, row labels, a cell-offset matrix, and a shared string
+//! table.
+//!
+//! ## Format Layout
+//! ```text
+//! +------------------------------+
+//! | "2DA " + "V2.b" + '\n'       |
+//! +------------------------------+
+//! | Header row text              |
+//! | tab-separated, NUL-terminated|
+//! +------------------------------+
+//! | Row count (u32)              |
+//! +------------------------------+
+//! | Row labels                   |
+//! | each terminated by '\t'      |
+//! +------------------------------+
+//! | Cell offset table            |
+//! | u16 * (rows * columns)       |
+//! +------------------------------+
+//! | String table blob            |
+//! | NUL-terminated cell strings  |
+//! +------------------------------+
+//! ```
+//!
+//! Writer output is deterministic: repeated cell strings are deduplicated in
+//! the string table while preserving row and column order.
+
 use std::collections::HashMap;
 use std::fmt::{Display, Formatter};
-use std::io::{Cursor, Read, Seek, SeekFrom, Write};
+use std::io::{Cursor, Read, Write};
 
 use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
+
+use crate::binary::{self, DecodeBinary, EncodeBinary};
 
 /// 2DA file type marker.
 const TWODA_MAGIC: &[u8; 4] = b"2DA ";
@@ -96,6 +128,22 @@ impl TwoDa {
     }
 }
 
+impl DecodeBinary for TwoDa {
+    type Error = TwoDaBinaryError;
+
+    fn decode_binary(bytes: &[u8]) -> Result<Self, Self::Error> {
+        read_twoda_from_bytes(bytes)
+    }
+}
+
+impl EncodeBinary for TwoDa {
+    type Error = TwoDaBinaryError;
+
+    fn encode_binary(&self) -> Result<Vec<u8>, Self::Error> {
+        write_twoda_to_vec(self)
+    }
+}
+
 /// One row in a 2DA table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TwoDaRow {
@@ -172,17 +220,20 @@ impl From<std::io::Error> for TwoDaBinaryError {
     }
 }
 
-/// Reads a binary 2DA from a seekable reader.
-pub fn read_twoda<R: Read + Seek>(reader: &mut R) -> Result<TwoDa, TwoDaBinaryError> {
+/// Reads a binary 2DA from a reader.
+///
+/// The stream is consumed from its current position.
+pub fn read_twoda<R: Read>(reader: &mut R) -> Result<TwoDa, TwoDaBinaryError> {
     read_twoda_with_options(reader, TwoDaBinaryOptions::default())
 }
 
-/// Reads a binary 2DA from a seekable reader with explicit text options.
-pub fn read_twoda_with_options<R: Read + Seek>(
+/// Reads a binary 2DA from a reader with explicit text options.
+///
+/// The stream is consumed from its current position.
+pub fn read_twoda_with_options<R: Read>(
     reader: &mut R,
     options: TwoDaBinaryOptions,
 ) -> Result<TwoDa, TwoDaBinaryError> {
-    reader.seek(SeekFrom::Start(0))?;
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
     read_twoda_from_bytes_with_options(&bytes, options)
@@ -499,39 +550,19 @@ fn split_tabbed(bytes: &[u8]) -> Vec<&[u8]> {
 }
 
 fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], TwoDaBinaryError> {
-    let end = offset
-        .checked_add(4)
-        .ok_or_else(|| TwoDaBinaryError::InvalidHeader("fourcc read overflow".into()))?;
-    let raw = bytes.get(offset..end).ok_or_else(|| {
-        TwoDaBinaryError::InvalidHeader("unexpected EOF while reading fourcc".into())
-    })?;
-    let mut out = [0_u8; 4];
-    out.copy_from_slice(raw);
-    Ok(out)
+    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, TwoDaBinaryError> {
-    let end = offset
-        .checked_add(4)
-        .ok_or_else(|| TwoDaBinaryError::InvalidHeader("u32 read overflow".into()))?;
-    let raw = bytes.get(offset..end).ok_or_else(|| {
-        TwoDaBinaryError::InvalidHeader("unexpected EOF while reading u32".into())
-    })?;
-    let mut out = [0_u8; 4];
-    out.copy_from_slice(raw);
-    Ok(u32::from_le_bytes(out))
+    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, TwoDaBinaryError> {
-    let end = offset
-        .checked_add(2)
-        .ok_or_else(|| TwoDaBinaryError::InvalidHeader("u16 read overflow".into()))?;
-    let raw = bytes.get(offset..end).ok_or_else(|| {
-        TwoDaBinaryError::InvalidHeader("unexpected EOF while reading u16".into())
-    })?;
-    let mut out = [0_u8; 2];
-    out.copy_from_slice(raw);
-    Ok(u16::from_le_bytes(out))
+    binary::read_u16(bytes, offset).map_err(layout_to_header_error)
+}
+
+fn layout_to_header_error(error: binary::BinaryLayoutError) -> TwoDaBinaryError {
+    TwoDaBinaryError::InvalidHeader(error.to_string())
 }
 
 #[cfg(test)]

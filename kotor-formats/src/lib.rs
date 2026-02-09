@@ -6,6 +6,8 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+/// Shared binary utilities and lightweight format codec traits.
+pub mod binary;
 /// ERF/MOD/SAV archive support.
 pub mod erf;
 /// GFF binary container support.
@@ -17,7 +19,11 @@ pub mod tlk;
 /// 2DA binary table support.
 pub mod twoda;
 
-/// Reads ERF/MOD/SAV binary data from a seekable reader.
+/// Trait for decoding format values from byte slices.
+pub use binary::DecodeBinary;
+/// Trait for encoding format values into byte vectors.
+pub use binary::EncodeBinary;
+/// Reads ERF/MOD/SAV binary data from a reader at the current stream position.
 pub use erf::read_erf;
 /// Reads ERF/MOD/SAV binary data directly from bytes.
 pub use erf::read_erf_from_bytes;
@@ -43,7 +49,7 @@ pub use erf::ErfResource;
 pub use erf::ErfWriteOptions;
 /// MOD write layout policy.
 pub use erf::ModLayout;
-/// Reads GFF binary data from a seekable reader.
+/// Reads GFF binary data from a reader at the current stream position.
 pub use gff::read_gff;
 /// Reads GFF binary data directly from bytes.
 pub use gff::read_gff_from_bytes;
@@ -65,7 +71,7 @@ pub use gff::GffLocalizedSubstring;
 pub use gff::GffStruct;
 /// In-memory GFF value type.
 pub use gff::GffValue;
-/// Reads RIM binary data from a seekable reader.
+/// Reads RIM binary data from a reader at the current stream position.
 pub use rim::read_rim;
 /// Reads RIM binary data directly from bytes.
 pub use rim::read_rim_from_bytes;
@@ -79,7 +85,7 @@ pub use rim::Rim;
 pub use rim::RimBinaryError;
 /// In-memory RIM resource entry type.
 pub use rim::RimResource;
-/// Reads TLK binary data from a seekable reader.
+/// Reads TLK binary data from a reader at the current stream position.
 pub use tlk::read_tlk;
 /// Reads TLK binary data directly from bytes.
 pub use tlk::read_tlk_from_bytes;
@@ -93,13 +99,13 @@ pub use tlk::Tlk;
 pub use tlk::TlkBinaryError;
 /// In-memory TLK entry type.
 pub use tlk::TlkEntry;
-/// Reads binary 2DA data from a seekable reader.
+/// Reads binary 2DA data from a reader at the current stream position.
 pub use twoda::read_twoda;
 /// Reads binary 2DA data directly from bytes.
 pub use twoda::read_twoda_from_bytes;
 /// Reads binary 2DA data directly from bytes with explicit text options.
 pub use twoda::read_twoda_from_bytes_with_options;
-/// Reads binary 2DA data from a seekable reader with explicit text options.
+/// Reads binary 2DA data from a reader at the current stream position with explicit text options.
 pub use twoda::read_twoda_with_options;
 /// Writes binary 2DA data to an output writer.
 pub use twoda::write_twoda;

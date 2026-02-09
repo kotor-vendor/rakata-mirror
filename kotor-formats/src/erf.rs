@@ -1,8 +1,52 @@
+//! ERF/MOD/SAV binary reader and writer.
+//!
+//! This module provides a strict, roundtrip-safe implementation of the KotOR
+//! ERF family container format.
+//!
+//! ## Format Layout
+//! ```text
+//! +------------------------------+ 0x0000
+//! | Header (160 bytes)           |
+//! +------------------------------+ localized_strings_offset
+//! | Localized string block       |
+//! | (variable size)              |
+//! +------------------------------+ keys_offset
+//! | Key table                    |
+//! | 24 bytes * entry_count       |
+//! +------------------------------+ resources_offset
+//! | Resource table               |
+//! | 8 bytes * entry_count        |
+//! +------------------------------+ data offsets from resource table
+//! | Resource payload blob        |
+//! | (concatenated file data)     |
+//! +------------------------------+
+//! ```
+//!
+//! MOD archives may include an optional legacy blank block between key and
+//! resource tables. This implementation supports both tight and blank-block
+//! variants for compatibility.
+//!
+//! ## Key Entry (24 bytes)
+//! ```text
+//! 0x00..0x10  resref[16]  (null padded)
+//! 0x10..0x14  resource_id (u32)
+//! 0x14..0x16  type_id     (u16)
+//! 0x16..0x18  unused      (u16)
+//! ```
+//!
+//! ## Resource Entry (8 bytes)
+//! ```text
+//! 0x00..0x04  data_offset (u32)
+//! 0x04..0x08  data_size   (u32)
+//! ```
+
 use std::fmt::{Display, Formatter};
-use std::io::{Cursor, Read, Seek, SeekFrom, Write};
+use std::io::{Cursor, Read, Write};
 
 use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 use kotor_resource::ResourceTypeCode;
+
+use crate::binary::{self, write_u16, write_u32, DecodeBinary, EncodeBinary};
 
 /// ERF/MOD/SAV binary header size.
 const FILE_HEADER_SIZE: usize = 160;
@@ -167,6 +211,22 @@ impl Erf {
     }
 }
 
+impl DecodeBinary for Erf {
+    type Error = ErfBinaryError;
+
+    fn decode_binary(bytes: &[u8]) -> Result<Self, Self::Error> {
+        read_erf_from_bytes(bytes)
+    }
+}
+
+impl EncodeBinary for Erf {
+    type Error = ErfBinaryError;
+
+    fn encode_binary(&self) -> Result<Vec<u8>, Self::Error> {
+        write_erf_to_vec(self)
+    }
+}
+
 /// Errors produced while parsing or serializing ERF binary data.
 #[derive(Debug)]
 pub enum ErfBinaryError {
@@ -254,9 +314,10 @@ impl From<std::io::Error> for ErfBinaryError {
     }
 }
 
-/// Reads an ERF/MOD/SAV archive from a seekable reader.
-pub fn read_erf<R: Read + Seek>(reader: &mut R) -> Result<Erf, ErfBinaryError> {
-    reader.seek(SeekFrom::Start(0))?;
+/// Reads an ERF/MOD/SAV archive from a reader.
+///
+/// The stream is consumed from its current position.
+pub fn read_erf<R: Read>(reader: &mut R) -> Result<Erf, ErfBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
     read_erf_from_bytes(&bytes)
@@ -591,68 +652,31 @@ fn check_slice_in_bounds(
     size: usize,
     label: &str,
 ) -> Result<(), ErfBinaryError> {
-    if offset.checked_add(size).is_none_or(|end| end > bytes.len()) {
-        return Err(ErfBinaryError::InvalidHeader(format!(
-            "{label} exceeds file bounds"
-        )));
-    }
-    Ok(())
+    binary::check_slice_in_bounds(bytes, offset, size, label).map_err(layout_to_header_error)
 }
 
 fn to_usize(value: u32, field: &'static str) -> Result<usize, ErfBinaryError> {
-    usize::try_from(value).map_err(|_| {
-        ErfBinaryError::InvalidHeader(format!("{field} does not fit target platform usize"))
-    })
+    binary::checked_to_usize(value, field).map_err(layout_to_header_error)
 }
 
 fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], ErfBinaryError> {
-    let end = offset
-        .checked_add(4)
-        .ok_or_else(|| ErfBinaryError::InvalidHeader("fourcc read overflow".into()))?;
-    let raw = bytes.get(offset..end).ok_or_else(|| {
-        ErfBinaryError::InvalidHeader("unexpected EOF while reading fourcc".into())
-    })?;
-    let mut out = [0_u8; 4];
-    out.copy_from_slice(raw);
-    Ok(out)
+    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, ErfBinaryError> {
-    let end = offset
-        .checked_add(4)
-        .ok_or_else(|| ErfBinaryError::InvalidHeader("u32 read overflow".into()))?;
-    let raw = bytes
-        .get(offset..end)
-        .ok_or_else(|| ErfBinaryError::InvalidHeader("unexpected EOF while reading u32".into()))?;
-    let mut out = [0_u8; 4];
-    out.copy_from_slice(raw);
-    Ok(u32::from_le_bytes(out))
+    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, ErfBinaryError> {
-    let end = offset
-        .checked_add(2)
-        .ok_or_else(|| ErfBinaryError::InvalidHeader("u16 read overflow".into()))?;
-    let raw = bytes
-        .get(offset..end)
-        .ok_or_else(|| ErfBinaryError::InvalidHeader("unexpected EOF while reading u16".into()))?;
-    let mut out = [0_u8; 2];
-    out.copy_from_slice(raw);
-    Ok(u16::from_le_bytes(out))
-}
-
-fn write_u32<W: Write>(writer: &mut W, value: u32) -> Result<(), ErfBinaryError> {
-    writer.write_all(&value.to_le_bytes())?;
-    Ok(())
-}
-
-fn write_u16<W: Write>(writer: &mut W, value: u16) -> Result<(), ErfBinaryError> {
-    writer.write_all(&value.to_le_bytes())?;
-    Ok(())
+    binary::read_u16(bytes, offset).map_err(layout_to_header_error)
 }
 
 fn push_u32(bytes: &mut Vec<u8>, value: u32) {
     bytes.extend_from_slice(&value.to_le_bytes());
+}
+
+fn layout_to_header_error(error: binary::BinaryLayoutError) -> ErfBinaryError {
+    ErfBinaryError::InvalidHeader(error.to_string())
 }
 
 #[cfg(test)]

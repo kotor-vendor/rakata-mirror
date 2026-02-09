@@ -1,8 +1,37 @@
+//! RIM binary reader and writer.
+//!
+//! RIM is a compact resource archive format used by KotOR module assets.
+//! This module implements strict parsing plus deterministic serialization.
+//!
+//! ## Format Layout
+//! ```text
+//! +------------------------------+ 0x0000
+//! | Header (120 bytes)           |
+//! +------------------------------+ keys_offset (or implicit 120)
+//! | Key table                    |
+//! | 32 bytes * entry_count       |
+//! +------------------------------+ offsets from key entries
+//! | Resource payload blob        |
+//! | (concatenated file data)     |
+//! +------------------------------+
+//! ```
+//!
+//! ## Key Entry (32 bytes)
+//! ```text
+//! 0x00..0x10  resref[16]   (null padded)
+//! 0x10..0x14  type_id      (u32; validated to u16 range)
+//! 0x14..0x18  resource_id  (u32)
+//! 0x18..0x1C  data_offset  (u32)
+//! 0x1C..0x20  data_size    (u32)
+//! ```
+
 use std::fmt::{Display, Formatter};
-use std::io::{Cursor, Read, Seek, SeekFrom, Write};
+use std::io::{Cursor, Read, Write};
 
 use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 use kotor_resource::ResourceTypeCode;
+
+use crate::binary::{self, write_u32, DecodeBinary, EncodeBinary};
 
 /// RIM binary header size.
 const FILE_HEADER_SIZE: usize = 120;
@@ -87,6 +116,22 @@ impl Rim {
                     && resource.resref.eq_ignore_ascii_case(resref)
             })
             .map(|resource| resource.data.as_slice())
+    }
+}
+
+impl DecodeBinary for Rim {
+    type Error = RimBinaryError;
+
+    fn decode_binary(bytes: &[u8]) -> Result<Self, Self::Error> {
+        read_rim_from_bytes(bytes)
+    }
+}
+
+impl EncodeBinary for Rim {
+    type Error = RimBinaryError;
+
+    fn encode_binary(&self) -> Result<Vec<u8>, Self::Error> {
+        write_rim_to_vec(self)
     }
 }
 
@@ -177,9 +222,10 @@ impl From<std::io::Error> for RimBinaryError {
     }
 }
 
-/// Reads a RIM archive from a seekable reader.
-pub fn read_rim<R: Read + Seek>(reader: &mut R) -> Result<Rim, RimBinaryError> {
-    reader.seek(SeekFrom::Start(0))?;
+/// Reads a RIM archive from a reader.
+///
+/// The stream is consumed from its current position.
+pub fn read_rim<R: Read>(reader: &mut R) -> Result<Rim, RimBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
     read_rim_from_bytes(&bytes)
@@ -343,47 +389,23 @@ fn check_slice_in_bounds(
     size: usize,
     label: &str,
 ) -> Result<(), RimBinaryError> {
-    if offset.checked_add(size).is_none_or(|end| end > bytes.len()) {
-        return Err(RimBinaryError::InvalidHeader(format!(
-            "{label} exceeds file bounds"
-        )));
-    }
-    Ok(())
+    binary::check_slice_in_bounds(bytes, offset, size, label).map_err(layout_to_header_error)
 }
 
 fn to_usize(value: u32, field: &'static str) -> Result<usize, RimBinaryError> {
-    usize::try_from(value).map_err(|_| {
-        RimBinaryError::InvalidHeader(format!("{field} does not fit target platform usize"))
-    })
+    binary::checked_to_usize(value, field).map_err(layout_to_header_error)
 }
 
 fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], RimBinaryError> {
-    let end = offset
-        .checked_add(4)
-        .ok_or_else(|| RimBinaryError::InvalidHeader("fourcc read overflow".into()))?;
-    let raw = bytes.get(offset..end).ok_or_else(|| {
-        RimBinaryError::InvalidHeader("unexpected EOF while reading fourcc".into())
-    })?;
-    let mut out = [0_u8; 4];
-    out.copy_from_slice(raw);
-    Ok(out)
+    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, RimBinaryError> {
-    let end = offset
-        .checked_add(4)
-        .ok_or_else(|| RimBinaryError::InvalidHeader("u32 read overflow".into()))?;
-    let raw = bytes
-        .get(offset..end)
-        .ok_or_else(|| RimBinaryError::InvalidHeader("unexpected EOF while reading u32".into()))?;
-    let mut out = [0_u8; 4];
-    out.copy_from_slice(raw);
-    Ok(u32::from_le_bytes(out))
+    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
 }
 
-fn write_u32<W: Write>(writer: &mut W, value: u32) -> Result<(), RimBinaryError> {
-    writer.write_all(&value.to_le_bytes())?;
-    Ok(())
+fn layout_to_header_error(error: binary::BinaryLayoutError) -> RimBinaryError {
+    RimBinaryError::InvalidHeader(error.to_string())
 }
 
 #[cfg(test)]

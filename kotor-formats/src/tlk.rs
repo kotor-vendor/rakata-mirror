@@ -1,10 +1,46 @@
+//! TLK V3.0 binary reader and writer.
+//!
+//! TLK is the global talk table format used for localized game strings.
+//! Entries store flags, optional voice-over resrefs, and text offsets into a
+//! shared string blob.
+//!
+//! ## Format Layout
+//! ```text
+//! +------------------------------+ 0x0000
+//! | Header (20 bytes)            |
+//! | magic/version/language/count |
+//! +------------------------------+ 0x0014
+//! | Entry table                  |
+//! | 40 bytes * entry_count       |
+//! +------------------------------+ entries_offset
+//! | Text blob                    |
+//! | concatenated string bytes    |
+//! +------------------------------+
+//! ```
+//!
+//! ## Entry Record (40 bytes)
+//! ```text
+//! 0x00..0x04  flags        (u32)
+//! 0x04..0x14  sound_resref (16-byte field)
+//! 0x14..0x18  volume var   (u32, reserved)
+//! 0x18..0x1C  pitch var    (u32, reserved)
+//! 0x1C..0x20  text_offset  (u32, relative to text blob start)
+//! 0x20..0x24  text_length  (u32)
+//! 0x24..0x28  sound_length (f32)
+//! ```
+//!
+//! Text encoding is selected from `language_id` and enforced strictly for
+//! lossless behavior.
+
 use std::fmt::{Display, Formatter};
-use std::io::{Cursor, Read, Seek, SeekFrom, Write};
+use std::io::{Cursor, Read, Write};
 
 use kotor_core::{
     decode_text_strict, encode_text, text_encoding_for_language, DecodeTextError, EncodeTextError,
     ResRef,
 };
+
+use crate::binary::{self, DecodeBinary, EncodeBinary};
 
 /// TLK file type marker.
 const TLK_MAGIC: &[u8; 4] = b"TLK ";
@@ -30,6 +66,22 @@ impl Tlk {
             language_id,
             entries: Vec::new(),
         }
+    }
+}
+
+impl DecodeBinary for Tlk {
+    type Error = TlkBinaryError;
+
+    fn decode_binary(bytes: &[u8]) -> Result<Self, Self::Error> {
+        read_tlk_from_bytes(bytes)
+    }
+}
+
+impl EncodeBinary for Tlk {
+    type Error = TlkBinaryError;
+
+    fn encode_binary(&self) -> Result<Vec<u8>, Self::Error> {
+        write_tlk_to_vec(self)
     }
 }
 
@@ -158,9 +210,10 @@ impl From<std::io::Error> for TlkBinaryError {
     }
 }
 
-/// Reads a TLK from a seekable reader.
-pub fn read_tlk<R: Read + Seek>(reader: &mut R) -> Result<Tlk, TlkBinaryError> {
-    reader.seek(SeekFrom::Start(0))?;
+/// Reads a TLK from a reader.
+///
+/// The stream is consumed from its current position.
+pub fn read_tlk<R: Read>(reader: &mut R) -> Result<Tlk, TlkBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
     read_tlk_from_bytes(&bytes)
@@ -351,41 +404,21 @@ fn write_resref_field<W: Write>(writer: &mut W, resref: &ResRef) -> Result<(), T
 
 /// Reads a four-byte tag from a byte slice.
 fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], TlkBinaryError> {
-    let end = offset
-        .checked_add(4)
-        .ok_or_else(|| TlkBinaryError::InvalidHeader("fourcc read overflow".into()))?;
-    let raw = bytes.get(offset..end).ok_or_else(|| {
-        TlkBinaryError::InvalidHeader("unexpected EOF while reading fourcc".into())
-    })?;
-    let mut out = [0_u8; 4];
-    out.copy_from_slice(raw);
-    Ok(out)
+    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
 }
 
 /// Reads little-endian `u32` from a byte slice.
 fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, TlkBinaryError> {
-    let end = offset
-        .checked_add(4)
-        .ok_or_else(|| TlkBinaryError::InvalidHeader("u32 read overflow".into()))?;
-    let raw = bytes
-        .get(offset..end)
-        .ok_or_else(|| TlkBinaryError::InvalidHeader("unexpected EOF while reading u32".into()))?;
-    let mut out = [0_u8; 4];
-    out.copy_from_slice(raw);
-    Ok(u32::from_le_bytes(out))
+    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
 }
 
 /// Reads little-endian `f32` from a byte slice.
 fn read_f32(bytes: &[u8], offset: usize) -> Result<f32, TlkBinaryError> {
-    let end = offset
-        .checked_add(4)
-        .ok_or_else(|| TlkBinaryError::InvalidHeader("f32 read overflow".into()))?;
-    let raw = bytes
-        .get(offset..end)
-        .ok_or_else(|| TlkBinaryError::InvalidHeader("unexpected EOF while reading f32".into()))?;
-    let mut out = [0_u8; 4];
-    out.copy_from_slice(raw);
-    Ok(f32::from_le_bytes(out))
+    binary::read_f32(bytes, offset).map_err(layout_to_header_error)
+}
+
+fn layout_to_header_error(error: binary::BinaryLayoutError) -> TlkBinaryError {
+    TlkBinaryError::InvalidHeader(error.to_string())
 }
 
 #[cfg(test)]

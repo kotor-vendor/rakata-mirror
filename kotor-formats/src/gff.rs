@@ -1,11 +1,54 @@
+//! GFF V3.2 binary reader and writer.
+//!
+//! GFF is a typed, table-backed binary graph format used for most KotOR game
+//! data objects (`UTC`, `UTI`, `ARE`, `DLG`, and others).
+//!
+//! ## Format Layout
+//! ```text
+//! +------------------------------+ 0x0000
+//! | Header (56 bytes)            |
+//! | file_type + version +        |
+//! | offsets/counts for tables    |
+//! +------------------------------+ struct_offset
+//! | Struct table                 |
+//! | 12 bytes * struct_count      |
+//! +------------------------------+ field_offset
+//! | Field table                  |
+//! | 12 bytes * field_count       |
+//! +------------------------------+ label_offset
+//! | Label table                  |
+//! | 16 bytes * label_count       |
+//! +------------------------------+ field_data_offset
+//! | Field data blob              |
+//! +------------------------------+ field_indices_offset
+//! | Field indices array (u32)    |
+//! +------------------------------+ list_indices_offset
+//! | List indices array (u32)     |
+//! +------------------------------+
+//! ```
+//!
+//! ## Logical Data Model
+//! ```text
+//! Gff
+//!  `-- root GffStruct
+//!       `-- [GffField(label, GffValue)]
+//!            `-- nested structs/lists recursively reference tables
+//! ```
+//!
+//! Offsets in struct and field records reference table locations or blob
+//! offsets depending on field type. This module keeps those rules explicit and
+//! validates all ranges before decoding.
+
 use std::collections::HashMap;
 use std::fmt::{Display, Formatter};
-use std::io::{Cursor, Read, Seek, SeekFrom, Write};
+use std::io::{Cursor, Read, Write};
 
 use kotor_core::{
     decode_text_strict, encode_text, text_encoding_for_language, DecodeTextError, EncodeTextError,
     TextEncoding,
 };
+
+use crate::binary::{self, write_u32, DecodeBinary, EncodeBinary};
 
 /// GFF V3.2 header size.
 const GFF_HEADER_SIZE: usize = 56;
@@ -41,6 +84,22 @@ impl Gff {
             file_type: *b"GFF ",
             root,
         }
+    }
+}
+
+impl DecodeBinary for Gff {
+    type Error = GffBinaryError;
+
+    fn decode_binary(bytes: &[u8]) -> Result<Self, Self::Error> {
+        read_gff_from_bytes(bytes)
+    }
+}
+
+impl EncodeBinary for Gff {
+    type Error = GffBinaryError;
+
+    fn encode_binary(&self) -> Result<Vec<u8>, Self::Error> {
+        write_gff_to_vec(self)
     }
 }
 
@@ -268,9 +327,10 @@ impl From<std::io::Error> for GffBinaryError {
     }
 }
 
-/// Reads a binary GFF file from a seekable reader.
-pub fn read_gff<R: Read + Seek>(reader: &mut R) -> Result<Gff, GffBinaryError> {
-    reader.seek(SeekFrom::Start(0))?;
+/// Reads a binary GFF file from a reader.
+///
+/// The stream is consumed from its current position.
+pub fn read_gff<R: Read>(reader: &mut R) -> Result<Gff, GffBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
     read_gff_from_bytes(&bytes)
@@ -1248,12 +1308,8 @@ fn check_table_bounds(
     size: usize,
     table_name: &str,
 ) -> Result<(), GffBinaryError> {
-    if offset.checked_add(size).is_none_or(|end| end > total_len) {
-        return Err(GffBinaryError::InvalidHeader(format!(
-            "{table_name} exceeds file bounds"
-        )));
-    }
-    Ok(())
+    binary::check_range_in_bounds(total_len, offset, size, table_name)
+        .map_err(layout_to_header_error)
 }
 
 fn to_u32(value: usize, name: &'static str) -> Result<u32, GffBinaryError> {
@@ -1261,8 +1317,9 @@ fn to_u32(value: usize, name: &'static str) -> Result<u32, GffBinaryError> {
 }
 
 fn to_usize(value: u32, name: &'static str) -> Result<usize, GffBinaryError> {
-    usize::try_from(value)
-        .map_err(|_| GffBinaryError::InvalidData(format!("{name} does not fit usize")))
+    binary::checked_to_usize(value, name).map_err(|_| {
+        GffBinaryError::InvalidData(format!("{name} does not fit target platform usize"))
+    })
 }
 
 fn encode_with_context(
@@ -1277,33 +1334,12 @@ fn push_u32(bytes: &mut Vec<u8>, value: u32) {
     bytes.extend_from_slice(&value.to_le_bytes());
 }
 
-fn write_u32<W: Write>(writer: &mut W, value: u32) -> Result<(), GffBinaryError> {
-    writer.write_all(&value.to_le_bytes())?;
-    Ok(())
-}
-
 fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], GffBinaryError> {
-    let end = offset
-        .checked_add(4)
-        .ok_or_else(|| GffBinaryError::InvalidHeader("fourcc read overflow".into()))?;
-    let raw = bytes.get(offset..end).ok_or_else(|| {
-        GffBinaryError::InvalidHeader("unexpected EOF while reading fourcc".into())
-    })?;
-    let mut out = [0_u8; 4];
-    out.copy_from_slice(raw);
-    Ok(out)
+    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, GffBinaryError> {
-    let end = offset
-        .checked_add(4)
-        .ok_or_else(|| GffBinaryError::InvalidHeader("u32 read overflow".into()))?;
-    let raw = bytes
-        .get(offset..end)
-        .ok_or_else(|| GffBinaryError::InvalidHeader("unexpected EOF while reading u32".into()))?;
-    let mut out = [0_u8; 4];
-    out.copy_from_slice(raw);
-    Ok(u32::from_le_bytes(out))
+    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
 }
 
 fn read_i32(bytes: &[u8], offset: usize) -> Result<i32, GffBinaryError> {
@@ -1312,20 +1348,15 @@ fn read_i32(bytes: &[u8], offset: usize) -> Result<i32, GffBinaryError> {
 }
 
 fn read_u64(bytes: &[u8], offset: usize) -> Result<u64, GffBinaryError> {
-    let end = offset
-        .checked_add(8)
-        .ok_or_else(|| GffBinaryError::InvalidHeader("u64 read overflow".into()))?;
-    let raw = bytes
-        .get(offset..end)
-        .ok_or_else(|| GffBinaryError::InvalidHeader("unexpected EOF while reading u64".into()))?;
-    let mut out = [0_u8; 8];
-    out.copy_from_slice(raw);
-    Ok(u64::from_le_bytes(out))
+    binary::read_u64(bytes, offset).map_err(layout_to_header_error)
 }
 
 fn read_f32(bytes: &[u8], offset: usize) -> Result<f32, GffBinaryError> {
-    let bits = read_u32(bytes, offset)?;
-    Ok(f32::from_bits(bits))
+    binary::read_f32(bytes, offset).map_err(layout_to_header_error)
+}
+
+fn layout_to_header_error(error: binary::BinaryLayoutError) -> GffBinaryError {
+    GffBinaryError::InvalidHeader(error.to_string())
 }
 
 #[cfg(test)]

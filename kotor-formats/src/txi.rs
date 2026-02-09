@@ -17,7 +17,7 @@
 //!
 //! Empty lines are ignored. Commands are treated case-insensitively and are
 //! normalized to lowercase in-memory.
-//! Text is decoded/encoded as Windows-1252 for parity with KOTOR
+//! Text is decoded/encoded as Windows-1252.
 
 use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};

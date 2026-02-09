@@ -19,7 +19,7 @@
 //!
 //! The parser ignores non-section lines (such as comments and dependency
 //! metadata) and only consumes known count sections.
-//! Text is decoded/encoded as Windows-1252
+//! Text is decoded/encoded as Windows-1252.
 
 use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};

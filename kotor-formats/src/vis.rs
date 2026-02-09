@@ -14,7 +14,7 @@
 //!
 //! Empty lines are ignored. Room names are treated case-insensitively and are
 //! normalized to lowercase in-memory.
-//! Text is decoded/encoded as Windows-1252
+//! Text is decoded/encoded as Windows-1252.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Display, Formatter};

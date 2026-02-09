@@ -1,0 +1,178 @@
+use std::error::Error;
+
+use kotor_core::ResRef;
+use kotor_extract::resolver::OverrideInput;
+use kotor_extract::{
+    CompositeModule, CompositeModuleSource, KeyBifSource, OverrideSource, ResolutionProvenance,
+    Resolver, ResolverSourceRef,
+};
+use kotor_formats::{Bif, Erf, ErfFileType, Key, Rim};
+use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
+
+#[derive(Debug, Clone, Copy)]
+struct QueryCase {
+    source_order: &'static [&'static str],
+    resref: &'static str,
+    expected_provenance: Option<ExpectedProvenance>,
+    expected_data: Option<&'static [u8]>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ExpectedProvenance {
+    Override,
+    Composite(CompositeModuleSource),
+    KeyBif {
+        bif_index: u32,
+        resource_id: ResourceId,
+    },
+}
+
+#[test]
+fn resolver_feature_parity_for_ordered_source_families() -> Result<(), Box<dyn Error>> {
+    let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
+
+    let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+        resref: "module".to_string(),
+        resource_type: dlg_type,
+        data: b"override".to_vec(),
+        source_label: "override/module.dlg".to_string(),
+    }])?;
+
+    let mut main_rim = Rim::new();
+    main_rim.push_resource_with_type("module", dlg_type, b"main".to_vec());
+    main_rim.push_resource_with_type("mainonly", dlg_type, b"main-only".to_vec());
+
+    let mut supplemental_rim = Rim::new();
+    supplemental_rim.push_resource_with_type("module", dlg_type, b"supp".to_vec());
+    supplemental_rim.push_resource_with_type("supponly", dlg_type, b"supp-only".to_vec());
+
+    let mut dialog_erf = Erf::new(ErfFileType::Erf);
+    dialog_erf.push_resource_with_type("module", dlg_type, b"dialog".to_vec());
+    dialog_erf.push_resource_with_type("dlgonly", dlg_type, b"dlg-only".to_vec());
+
+    let composite = CompositeModule::from_archives(
+        "m01aa",
+        Some(main_rim),
+        Some(supplemental_rim),
+        Some(dialog_erf),
+    )?;
+
+    let shared_resource_id = ResourceId::from_parts(0, 1)?;
+    let key_only_resource_id = ResourceId::from_parts(0, 2)?;
+
+    let mut key = Key::new();
+    key.push_bif_entry("chitin\\test.bif", 0, 0);
+    key.push_resource_with_type("module", dlg_type, shared_resource_id);
+    key.push_resource_with_type("keyonly", dlg_type, key_only_resource_id);
+
+    let mut bif = Bif::new();
+    bif.push_resource_with_type(shared_resource_id, dlg_type, b"key-shared".to_vec());
+    bif.push_resource_with_type(key_only_resource_id, dlg_type, b"key-only".to_vec());
+
+    let mut key_bif = KeyBifSource::new(&key);
+    key_bif.push_bif(0, &bif);
+
+    let cases = [
+        QueryCase {
+            source_order: &["override", "composite", "keybif"],
+            resref: "module",
+            expected_provenance: Some(ExpectedProvenance::Override),
+            expected_data: Some(b"override"),
+        },
+        QueryCase {
+            source_order: &["composite", "keybif"],
+            resref: "MoDuLe",
+            expected_provenance: Some(ExpectedProvenance::Composite(
+                CompositeModuleSource::DialogErf,
+            )),
+            expected_data: Some(b"dialog"),
+        },
+        QueryCase {
+            source_order: &["keybif", "composite"],
+            resref: "module",
+            expected_provenance: Some(ExpectedProvenance::KeyBif {
+                bif_index: 0,
+                resource_id: shared_resource_id,
+            }),
+            expected_data: Some(b"key-shared"),
+        },
+        QueryCase {
+            source_order: &["override", "composite", "keybif"],
+            resref: "dlgonly",
+            expected_provenance: Some(ExpectedProvenance::Composite(
+                CompositeModuleSource::DialogErf,
+            )),
+            expected_data: Some(b"dlg-only"),
+        },
+        QueryCase {
+            source_order: &["override", "composite", "keybif"],
+            resref: "supponly",
+            expected_provenance: Some(ExpectedProvenance::Composite(
+                CompositeModuleSource::SupplementalRim,
+            )),
+            expected_data: Some(b"supp-only"),
+        },
+        QueryCase {
+            source_order: &["override", "composite", "keybif"],
+            resref: "mainonly",
+            expected_provenance: Some(ExpectedProvenance::Composite(
+                CompositeModuleSource::MainRim,
+            )),
+            expected_data: Some(b"main-only"),
+        },
+        QueryCase {
+            source_order: &["override", "composite", "keybif"],
+            resref: "keyonly",
+            expected_provenance: Some(ExpectedProvenance::KeyBif {
+                bif_index: 0,
+                resource_id: key_only_resource_id,
+            }),
+            expected_data: Some(b"key-only"),
+        },
+        QueryCase {
+            source_order: &["override", "composite", "keybif"],
+            resref: "missing",
+            expected_provenance: None,
+            expected_data: None,
+        },
+    ];
+
+    for case in cases {
+        let mut resolver = Resolver::new();
+        for source in case.source_order {
+            match *source {
+                "override" => resolver.push_source(ResolverSourceRef::Override(&override_source)),
+                "composite" => resolver.push_source(ResolverSourceRef::CompositeModule(&composite)),
+                "keybif" => resolver.push_source(ResolverSourceRef::KeyBif(&key_bif)),
+                _ => panic!("unknown test source family: {source}"),
+            }
+        }
+
+        let query = ResRef::new(case.resref)?;
+        let result = resolver.resolve(&query, dlg_type);
+        match (result, case.expected_provenance, case.expected_data) {
+            (None, None, None) => {}
+            (Some(found), Some(expected_provenance), Some(expected_data)) => {
+                assert_eq!(provenance(found.provenance), expected_provenance);
+                assert_eq!(found.data, expected_data);
+            }
+            _ => panic!("unexpected resolver result for case {:?}", case),
+        }
+    }
+
+    Ok(())
+}
+
+fn provenance(found: ResolutionProvenance) -> ExpectedProvenance {
+    match found {
+        ResolutionProvenance::Override => ExpectedProvenance::Override,
+        ResolutionProvenance::Composite(source) => ExpectedProvenance::Composite(source),
+        ResolutionProvenance::KeyBif {
+            bif_index,
+            resource_id,
+        } => ExpectedProvenance::KeyBif {
+            bif_index,
+            resource_id,
+        },
+    }
+}

@@ -325,10 +325,10 @@ fn load_optional_rim(
     module_root: &str,
     source_kind: CompositeModuleSource,
 ) -> Result<Option<Rim>, CompositeModuleError> {
-    let path = directory.join(format!("{module_root}{}", source_kind.suffix()));
-    if !path.is_file() {
+    let file_name = format!("{module_root}{}", source_kind.suffix());
+    let Some(path) = find_case_insensitive_source_path(directory, &file_name, source_kind)? else {
         return Ok(None);
-    }
+    };
     let bytes = std::fs::read(&path).map_err(|source| CompositeModuleError::Io {
         source,
         path: path.clone(),
@@ -347,10 +347,10 @@ fn load_optional_erf(
     module_root: &str,
     source_kind: CompositeModuleSource,
 ) -> Result<Option<Erf>, CompositeModuleError> {
-    let path = directory.join(format!("{module_root}{}", source_kind.suffix()));
-    if !path.is_file() {
+    let file_name = format!("{module_root}{}", source_kind.suffix());
+    let Some(path) = find_case_insensitive_source_path(directory, &file_name, source_kind)? else {
         return Ok(None);
-    }
+    };
     let bytes = std::fs::read(&path).map_err(|source| CompositeModuleError::Io {
         source,
         path: path.clone(),
@@ -362,6 +362,61 @@ fn load_optional_erf(
             source,
             source_kind,
         })
+}
+
+fn find_case_insensitive_source_path(
+    directory: &Path,
+    expected_file_name: &str,
+    source_kind: CompositeModuleSource,
+) -> Result<Option<PathBuf>, CompositeModuleError> {
+    let mut matches = Vec::new();
+    let entries = std::fs::read_dir(directory).map_err(|source| CompositeModuleError::Io {
+        source,
+        path: directory.join(expected_file_name),
+        source_kind,
+    })?;
+
+    for entry in entries {
+        let entry = entry.map_err(|source| CompositeModuleError::Io {
+            source,
+            path: directory.join(expected_file_name),
+            source_kind,
+        })?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if name.eq_ignore_ascii_case(expected_file_name) {
+            matches.push(path);
+        }
+    }
+
+    if matches.is_empty() {
+        return Ok(None);
+    }
+
+    // Deterministic tie-break policy for case-only collisions:
+    // sort by lowercase filename, then original filename bytes.
+    matches.sort_by(|a, b| {
+        let a_name = a
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default();
+        let b_name = b
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default();
+        a_name
+            .to_ascii_lowercase()
+            .cmp(&b_name.to_ascii_lowercase())
+            .then(a_name.cmp(b_name))
+    });
+
+    Ok(matches.into_iter().next())
 }
 
 #[cfg(test)]
@@ -524,6 +579,52 @@ mod tests {
             .expect("resource should resolve");
         assert_eq!(resolved.source, CompositeModuleSource::DialogErf);
         assert_eq!(resolved.data, b"dlg");
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn load_from_directory_matches_source_files_case_insensitively() {
+        let dir = temp_test_dir();
+        let root = "m01aa";
+        let main_bytes = write_rim_to_vec(&sample_main_rim(b"main")).expect("main rim bytes");
+
+        fs::write(dir.join("M01AA.RIM"), main_bytes).expect("write upper-case source file");
+
+        let module = CompositeModule::load_from_directory(&dir, root).expect("load composite");
+        let resref = ResRef::new("module").expect("valid resref");
+        let resolved = module
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("resource should resolve");
+        assert_eq!(resolved.source, CompositeModuleSource::MainRim);
+        assert_eq!(resolved.data, b"main");
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn load_from_directory_uses_deterministic_case_collision_tiebreak() {
+        let dir = temp_test_dir();
+        let root = "m01aa";
+        let lower_bytes = write_rim_to_vec(&sample_main_rim(b"lower")).expect("lower bytes");
+        let upper_bytes = write_rim_to_vec(&sample_main_rim(b"upper")).expect("upper bytes");
+
+        fs::write(dir.join("m01aa.rim"), lower_bytes).expect("write lower-case source file");
+        // Some filesystems are case-insensitive and cannot store both names.
+        if fs::write(dir.join("M01AA.RIM"), upper_bytes).is_err() {
+            let _ = fs::remove_dir_all(dir);
+            return;
+        }
+
+        let module = CompositeModule::load_from_directory(&dir, root).expect("load composite");
+        let resref = ResRef::new("module").expect("valid resref");
+        let resolved = module
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("resource should resolve");
+
+        // Tie-break rule prefers lexicographically-first original name when
+        // lowercase keys are equal (`M01AA.RIM` before `m01aa.rim`).
+        assert_eq!(resolved.data, b"upper");
 
         let _ = fs::remove_dir_all(dir);
     }

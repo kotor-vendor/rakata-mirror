@@ -11,6 +11,8 @@
 
 /// Composite module composition and deterministic per-module resolution.
 pub mod composite_module;
+/// Shared ordered resource resolver across source families.
+pub mod resolver;
 
 /// Composite KotOR module abstraction.
 pub use composite_module::CompositeModule;
@@ -20,3 +22,17 @@ pub use composite_module::CompositeModuleError;
 pub use composite_module::CompositeModuleSource;
 /// Resolved resource view with source provenance.
 pub use composite_module::ResolvedResource;
+/// Deterministic in-memory override source for resolver APIs.
+pub use resolver::OverrideSource;
+/// Concrete provenance for resolver results.
+pub use resolver::ResolutionProvenance;
+/// Shared ordered resource resolver.
+pub use resolver::Resolver;
+/// Errors produced by resolver operations.
+pub use resolver::ResolverError;
+/// One resolver output view.
+pub use resolver::ResolverResult;
+/// High-level source family classification.
+pub use resolver::ResolverSourceFamily;
+/// Borrowed source reference for resolver composition.
+pub use resolver::ResolverSourceRef;

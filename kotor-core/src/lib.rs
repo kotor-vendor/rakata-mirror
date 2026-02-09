@@ -6,6 +6,8 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+/// Language ID wrapper used by localized/text-bearing formats.
+pub mod language_id;
 /// Resource reference (`ResRef`) value type and validation errors.
 pub mod resref;
 /// TLK string-reference (`StrRef`) value type and conversion helpers.
@@ -13,6 +15,8 @@ pub mod strref;
 /// Shared text encoding helpers for binary format parsers/writers.
 pub mod text;
 
+/// Language ID wrapper used for TLK and localized-string metadata.
+pub use language_id::LanguageId;
 /// Fixed-length resource reference type used in KotOR binary formats.
 pub use resref::{ResRef, ResRefError};
 /// TLK string-reference wrapper used by cross-format structures.

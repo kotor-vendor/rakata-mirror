@@ -1,0 +1,496 @@
+use std::fmt::{Display, Formatter};
+use std::io::{Cursor, Read, Seek, SeekFrom, Write};
+
+use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
+use kotor_resource::ResourceTypeCode;
+
+/// RIM binary header size.
+const FILE_HEADER_SIZE: usize = 120;
+/// RIM resource key entry size.
+const KEY_ENTRY_SIZE: usize = 32;
+/// RIM container signature used by KotOR.
+const RIM_MAGIC: [u8; 4] = *b"RIM ";
+/// RIM container version used by KotOR.
+const RIM_VERSION_V10: [u8; 4] = *b"V1.0";
+/// RIM resref text encoding.
+const RIM_TEXT_ENCODING: TextEncoding = TextEncoding::Windows1252;
+
+/// One resource entry stored in a RIM archive.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RimResource {
+    /// Resource name (up to 16 bytes on disk).
+    pub resref: String,
+    /// Resource type code from the key table.
+    ///
+    /// Unknown numeric IDs are preserved as raw values.
+    pub resource_type: ResourceTypeCode,
+    /// Resource payload bytes.
+    pub data: Vec<u8>,
+}
+
+/// In-memory RIM archive.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Rim {
+    /// Ordered archive resources.
+    pub resources: Vec<RimResource>,
+}
+
+impl Rim {
+    /// Creates an empty RIM archive.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Appends one resource entry.
+    pub fn push_resource(
+        &mut self,
+        resref: impl Into<String>,
+        resource_type_id: u16,
+        data: Vec<u8>,
+    ) {
+        self.push_resource_with_type(
+            resref,
+            ResourceTypeCode::from_raw_id(resource_type_id),
+            data,
+        );
+    }
+
+    /// Appends one resource entry with explicit type wrapper.
+    pub fn push_resource_with_type(
+        &mut self,
+        resref: impl Into<String>,
+        resource_type: ResourceTypeCode,
+        data: Vec<u8>,
+    ) {
+        self.resources.push(RimResource {
+            resref: resref.into(),
+            resource_type,
+            data,
+        });
+    }
+
+    /// Returns the first matching resource payload.
+    pub fn resource(&self, resref: &str, resource_type_id: u16) -> Option<&[u8]> {
+        self.resource_with_type(resref, ResourceTypeCode::from_raw_id(resource_type_id))
+    }
+
+    /// Returns the first matching resource payload for explicit type wrapper.
+    pub fn resource_with_type(
+        &self,
+        resref: &str,
+        resource_type: ResourceTypeCode,
+    ) -> Option<&[u8]> {
+        self.resources
+            .iter()
+            .find(|resource| {
+                resource.resource_type == resource_type
+                    && resource.resref.eq_ignore_ascii_case(resref)
+            })
+            .map(|resource| resource.data.as_slice())
+    }
+}
+
+/// Errors produced while parsing or serializing RIM binary data.
+#[derive(Debug)]
+pub enum RimBinaryError {
+    /// I/O read/write failure.
+    Io(std::io::Error),
+    /// Header signature is not `RIM `.
+    InvalidMagic([u8; 4]),
+    /// Header version is unsupported.
+    InvalidVersion([u8; 4]),
+    /// Header/body layout is invalid or truncated.
+    InvalidHeader(String),
+    /// Archive content is structurally invalid.
+    InvalidData(String),
+    /// Value cannot fit on-disk integer width.
+    ValueOverflow(&'static str),
+    /// Resource name cannot fit in 16-byte RIM key field.
+    ResRefTooLong {
+        /// Resource name.
+        resref: String,
+        /// Encoded byte length.
+        len: usize,
+        /// Maximum allowed length.
+        max: usize,
+    },
+    /// Resource name contains an embedded NUL byte.
+    ResRefContainsNul {
+        /// Resource name.
+        resref: String,
+    },
+    /// Text cannot be represented as RIM encoding.
+    TextEncoding {
+        /// Value context.
+        context: String,
+        /// Encoding error details.
+        source: EncodeTextError,
+    },
+    /// Text bytes cannot be decoded as RIM encoding.
+    TextDecoding {
+        /// Value context.
+        context: String,
+        /// Decoding error details.
+        source: DecodeTextError,
+    },
+}
+
+impl Display for RimBinaryError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Io(err) => write!(f, "{err}"),
+            Self::InvalidMagic(magic) => write!(f, "invalid RIM magic: {magic:?}"),
+            Self::InvalidVersion(version) => write!(f, "invalid RIM version: {version:?}"),
+            Self::InvalidHeader(msg) => write!(f, "invalid RIM header: {msg}"),
+            Self::InvalidData(msg) => write!(f, "invalid RIM data: {msg}"),
+            Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
+            Self::ResRefTooLong { resref, len, max } => {
+                write!(f, "resref `{resref}` has encoded length {len} (max {max})")
+            }
+            Self::ResRefContainsNul { resref } => {
+                write!(f, "resref `{resref}` contains NUL byte")
+            }
+            Self::TextEncoding { context, source } => {
+                write!(f, "RIM text encoding failed for {context}: {source}")
+            }
+            Self::TextDecoding { context, source } => {
+                write!(f, "RIM text decoding failed for {context}: {source}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for RimBinaryError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(err) => Some(err),
+            Self::TextEncoding { source, .. } => Some(source),
+            Self::TextDecoding { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for RimBinaryError {
+    fn from(value: std::io::Error) -> Self {
+        Self::Io(value)
+    }
+}
+
+/// Reads a RIM archive from a seekable reader.
+pub fn read_rim<R: Read + Seek>(reader: &mut R) -> Result<Rim, RimBinaryError> {
+    reader.seek(SeekFrom::Start(0))?;
+    let mut bytes = Vec::new();
+    reader.read_to_end(&mut bytes)?;
+    read_rim_from_bytes(&bytes)
+}
+
+/// Reads a RIM archive from bytes.
+pub fn read_rim_from_bytes(bytes: &[u8]) -> Result<Rim, RimBinaryError> {
+    if bytes.len() < FILE_HEADER_SIZE {
+        return Err(RimBinaryError::InvalidHeader(
+            "file smaller than RIM header".into(),
+        ));
+    }
+
+    let magic = read_fourcc(bytes, 0)?;
+    if magic != RIM_MAGIC {
+        return Err(RimBinaryError::InvalidMagic(magic));
+    }
+    let version = read_fourcc(bytes, 4)?;
+    if version != RIM_VERSION_V10 {
+        return Err(RimBinaryError::InvalidVersion(version));
+    }
+
+    let entry_count = to_usize(read_u32(bytes, 12)?, "entry_count")?;
+    let mut keys_offset = to_usize(read_u32(bytes, 16)?, "keys_offset")?;
+
+    // Some files use implicit key-table offset when this value is zero.
+    if keys_offset == 0 {
+        keys_offset = FILE_HEADER_SIZE;
+    }
+
+    let keys_table_size =
+        entry_count
+            .checked_mul(KEY_ENTRY_SIZE)
+            .ok_or(RimBinaryError::InvalidHeader(
+                "keys table size overflow".into(),
+            ))?;
+    check_slice_in_bounds(bytes, keys_offset, keys_table_size, "keys table")?;
+
+    let mut resources = Vec::with_capacity(entry_count);
+    for key_index in 0..entry_count {
+        let base = keys_offset + key_index * KEY_ENTRY_SIZE;
+        let raw_resref = bytes
+            .get(base..base + 16)
+            .ok_or_else(|| RimBinaryError::InvalidData("resref key bytes missing".into()))?;
+        let end = raw_resref.iter().position(|byte| *byte == 0).unwrap_or(16);
+        let resref =
+            decode_text_strict(&raw_resref[..end], RIM_TEXT_ENCODING).map_err(|source| {
+                RimBinaryError::TextDecoding {
+                    context: format!("keys[{key_index}].resref"),
+                    source,
+                }
+            })?;
+        let resource_type_u32 = read_u32(bytes, base + 16)?;
+        let resource_type_id = u16::try_from(resource_type_u32).map_err(|_| {
+            RimBinaryError::InvalidData(format!(
+                "keys[{key_index}] resource_type_id {resource_type_u32} exceeds u16 range"
+            ))
+        })?;
+        let data_offset = to_usize(read_u32(bytes, base + 24)?, "resource_data_offset")?;
+        let data_size = to_usize(read_u32(bytes, base + 28)?, "resource_data_size")?;
+        check_slice_in_bounds(
+            bytes,
+            data_offset,
+            data_size,
+            &format!("resource data[{key_index}]"),
+        )?;
+        let data = bytes
+            .get(data_offset..(data_offset + data_size))
+            .ok_or_else(|| {
+                RimBinaryError::InvalidData(format!(
+                    "resource data slice missing for keys[{key_index}]"
+                ))
+            })?
+            .to_vec();
+        resources.push(RimResource {
+            resref,
+            resource_type: ResourceTypeCode::from_raw_id(resource_type_id),
+            data,
+        });
+    }
+
+    Ok(Rim { resources })
+}
+
+/// Writes a RIM archive to a writer.
+pub fn write_rim<W: Write>(writer: &mut W, rim: &Rim) -> Result<(), RimBinaryError> {
+    let entry_count = u32::try_from(rim.resources.len())
+        .map_err(|_| RimBinaryError::ValueOverflow("entry_count"))?;
+    let keys_offset = u32::try_from(FILE_HEADER_SIZE)
+        .map_err(|_| RimBinaryError::ValueOverflow("keys_offset"))?;
+    let mut next_data_offset = keys_offset
+        .checked_add(
+            entry_count
+                .checked_mul(KEY_ENTRY_SIZE as u32)
+                .ok_or(RimBinaryError::ValueOverflow("data_offset"))?,
+        )
+        .ok_or(RimBinaryError::ValueOverflow("data_offset"))?;
+
+    writer.write_all(&RIM_MAGIC)?;
+    writer.write_all(&RIM_VERSION_V10)?;
+    write_u32(writer, 0)?; // unused/reserved
+    write_u32(writer, entry_count)?;
+    write_u32(writer, keys_offset)?;
+    write_u32(writer, 0)?; // unused/reserved
+    writer.write_all(&[0_u8; 96])?;
+
+    for (index, resource) in rim.resources.iter().enumerate() {
+        let encoded_resref =
+            encode_text(&resource.resref, RIM_TEXT_ENCODING).map_err(|source| {
+                RimBinaryError::TextEncoding {
+                    context: format!("resources[{index}].resref"),
+                    source,
+                }
+            })?;
+        if resource.resref.contains('\0') {
+            return Err(RimBinaryError::ResRefContainsNul {
+                resref: resource.resref.clone(),
+            });
+        }
+        if encoded_resref.len() > 16 {
+            return Err(RimBinaryError::ResRefTooLong {
+                resref: resource.resref.clone(),
+                len: encoded_resref.len(),
+                max: 16,
+            });
+        }
+        let mut key_resref = [0_u8; 16];
+        key_resref[..encoded_resref.len()].copy_from_slice(&encoded_resref);
+        writer.write_all(&key_resref)?;
+        write_u32(writer, u32::from(resource.resource_type.raw_id()))?;
+        write_u32(
+            writer,
+            u32::try_from(index).map_err(|_| RimBinaryError::ValueOverflow("resource_id"))?,
+        )?;
+        write_u32(writer, next_data_offset)?;
+        let data_len = u32::try_from(resource.data.len())
+            .map_err(|_| RimBinaryError::ValueOverflow("resource_size"))?;
+        write_u32(writer, data_len)?;
+        next_data_offset = next_data_offset
+            .checked_add(data_len)
+            .ok_or(RimBinaryError::ValueOverflow("data_offset"))?;
+    }
+
+    for resource in &rim.resources {
+        writer.write_all(&resource.data)?;
+    }
+
+    Ok(())
+}
+
+/// Serializes a RIM archive to bytes.
+pub fn write_rim_to_vec(rim: &Rim) -> Result<Vec<u8>, RimBinaryError> {
+    let mut cursor = Cursor::new(Vec::new());
+    write_rim(&mut cursor, rim)?;
+    Ok(cursor.into_inner())
+}
+
+fn check_slice_in_bounds(
+    bytes: &[u8],
+    offset: usize,
+    size: usize,
+    label: &str,
+) -> Result<(), RimBinaryError> {
+    if offset.checked_add(size).is_none_or(|end| end > bytes.len()) {
+        return Err(RimBinaryError::InvalidHeader(format!(
+            "{label} exceeds file bounds"
+        )));
+    }
+    Ok(())
+}
+
+fn to_usize(value: u32, field: &'static str) -> Result<usize, RimBinaryError> {
+    usize::try_from(value).map_err(|_| {
+        RimBinaryError::InvalidHeader(format!("{field} does not fit target platform usize"))
+    })
+}
+
+fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], RimBinaryError> {
+    let end = offset
+        .checked_add(4)
+        .ok_or_else(|| RimBinaryError::InvalidHeader("fourcc read overflow".into()))?;
+    let raw = bytes.get(offset..end).ok_or_else(|| {
+        RimBinaryError::InvalidHeader("unexpected EOF while reading fourcc".into())
+    })?;
+    let mut out = [0_u8; 4];
+    out.copy_from_slice(raw);
+    Ok(out)
+}
+
+fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, RimBinaryError> {
+    let end = offset
+        .checked_add(4)
+        .ok_or_else(|| RimBinaryError::InvalidHeader("u32 read overflow".into()))?;
+    let raw = bytes
+        .get(offset..end)
+        .ok_or_else(|| RimBinaryError::InvalidHeader("unexpected EOF while reading u32".into()))?;
+    let mut out = [0_u8; 4];
+    out.copy_from_slice(raw);
+    Ok(u32::from_le_bytes(out))
+}
+
+fn write_u32<W: Write>(writer: &mut W, value: u32) -> Result<(), RimBinaryError> {
+    writer.write_all(&value.to_le_bytes())?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PYKOTOR_TEST_RIM: &[u8] =
+        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.rim");
+    const PYKOTOR_CAPSULE_RIM: &[u8] =
+        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/capsule.rim");
+    const PYKOTOR_CORRUPTED_RIM: &[u8] =
+        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test_corrupted.rim");
+
+    #[test]
+    fn parses_pykotor_rim_fixture() {
+        let rim = read_rim_from_bytes(PYKOTOR_TEST_RIM).expect("fixture should parse");
+        assert_eq!(rim.resources.len(), 3);
+        assert_eq!(rim.resource("1", 10), Some(b"abc".as_slice()));
+        assert_eq!(rim.resource("2", 10), Some(b"def".as_slice()));
+        assert_eq!(rim.resource("3", 10), Some(b"ghi".as_slice()));
+    }
+
+    #[test]
+    fn parses_real_rim_fixture() {
+        let rim = read_rim_from_bytes(PYKOTOR_CAPSULE_RIM).expect("fixture should parse");
+        assert_eq!(rim.resources.len(), 3);
+        assert_eq!(rim.resources[0].resref, "m13aa");
+        assert!(!rim.resources[0].data.is_empty());
+    }
+
+    #[test]
+    fn roundtrip_synthetic_rim() {
+        let mut rim = Rim::new();
+        rim.push_resource("alpha", 2017, b"abc".to_vec());
+        rim.push_resource("beta", 2018, b"defghi".to_vec());
+
+        let bytes = write_rim_to_vec(&rim).expect("write should succeed");
+        let parsed = read_rim_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed, rim);
+    }
+
+    #[test]
+    fn roundtrip_preserves_unknown_resource_type_ids() {
+        let mut rim = Rim::new();
+        rim.push_resource_with_type(
+            "mystery",
+            ResourceTypeCode::from_raw_id(42424),
+            vec![1, 2, 3],
+        );
+
+        let bytes = write_rim_to_vec(&rim).expect("write should succeed");
+        let parsed = read_rim_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed.resources.len(), 1);
+        assert_eq!(parsed.resources[0].resource_type.raw_id(), 42424);
+        assert_eq!(parsed.resources[0].resource_type.known_type(), None);
+    }
+
+    #[test]
+    fn read_write_roundtrip_preserves_fixture_semantics() {
+        let parsed = read_rim_from_bytes(PYKOTOR_TEST_RIM).expect("fixture should parse");
+        let bytes = write_rim_to_vec(&parsed).expect("write should succeed");
+        let reparsed = read_rim_from_bytes(&bytes).expect("re-read should succeed");
+        assert_eq!(reparsed, parsed);
+    }
+
+    #[test]
+    fn rejects_invalid_magic() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(b"NOPE");
+        bytes[4..8].copy_from_slice(&RIM_VERSION_V10);
+        let err = read_rim_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, RimBinaryError::InvalidMagic(_)));
+    }
+
+    #[test]
+    fn rejects_invalid_version() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(&RIM_MAGIC);
+        bytes[4..8].copy_from_slice(b"V9.9");
+        let err = read_rim_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, RimBinaryError::InvalidVersion(_)));
+    }
+
+    #[test]
+    fn fallback_offsets_handle_zero_header_offsets() {
+        let mut bytes = PYKOTOR_TEST_RIM.to_vec();
+        bytes[16..20].copy_from_slice(&0_u32.to_le_bytes());
+
+        let rim = read_rim_from_bytes(&bytes).expect("should parse with fallback offsets");
+        assert_eq!(rim.resources.len(), 3);
+        assert_eq!(rim.resource("1", 10), Some(b"abc".as_slice()));
+    }
+
+    #[test]
+    fn rejects_malformed_fixture_with_invalid_key_offset() {
+        let err = read_rim_from_bytes(PYKOTOR_CORRUPTED_RIM).expect_err("must fail");
+        assert!(matches!(
+            err,
+            RimBinaryError::InvalidHeader(_) | RimBinaryError::InvalidData(_)
+        ));
+    }
+
+    #[test]
+    fn writer_rejects_long_resref() {
+        let mut rim = Rim::new();
+        rim.push_resource("this_name_is_too_long", 2017, b"abc".to_vec());
+        let err = write_rim_to_vec(&rim).expect_err("must fail");
+        assert!(matches!(err, RimBinaryError::ResRefTooLong { .. }));
+    }
+}

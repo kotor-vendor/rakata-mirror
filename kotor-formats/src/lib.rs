@@ -10,6 +10,8 @@
 pub mod erf;
 /// GFF binary container support.
 pub mod gff;
+/// RIM archive support.
+pub mod rim;
 /// Talk table (TLK) binary support.
 pub mod tlk;
 /// 2DA binary table support.
@@ -63,6 +65,20 @@ pub use gff::GffLocalizedSubstring;
 pub use gff::GffStruct;
 /// In-memory GFF value type.
 pub use gff::GffValue;
+/// Reads RIM binary data from a seekable reader.
+pub use rim::read_rim;
+/// Reads RIM binary data directly from bytes.
+pub use rim::read_rim_from_bytes;
+/// Writes RIM binary data to an output writer.
+pub use rim::write_rim;
+/// Serializes RIM binary data into a byte vector.
+pub use rim::write_rim_to_vec;
+/// In-memory RIM archive type.
+pub use rim::Rim;
+/// RIM binary parsing/serialization error type.
+pub use rim::RimBinaryError;
+/// In-memory RIM resource entry type.
+pub use rim::RimResource;
 /// Reads TLK binary data from a seekable reader.
 pub use tlk::read_tlk;
 /// Reads TLK binary data directly from bytes.

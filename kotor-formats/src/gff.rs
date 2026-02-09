@@ -45,7 +45,7 @@ use std::io::{Cursor, Read, Write};
 
 use kotor_core::{
     decode_text_strict, encode_text, text_encoding_for_language, DecodeTextError, EncodeTextError,
-    TextEncoding,
+    StrRef, TextEncoding,
 };
 
 use crate::binary::{self, write_u32, DecodeBinary, EncodeBinary};
@@ -192,23 +192,23 @@ pub enum GffValue {
     /// Vector3 / position.
     Vector3([f32; 3]),
     /// StrRef extension field (type id 18).
-    StrRef(i32),
+    StrRef(StrRef),
 }
 
 /// CExoLocString payload.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GffLocalizedString {
-    /// TLK string reference (`-1` means use substrings).
-    pub string_ref: i32,
+    /// TLK string reference (`StrRef::invalid()` means use substrings).
+    pub string_ref: StrRef,
     /// Embedded localized substrings.
     pub substrings: Vec<GffLocalizedSubstring>,
 }
 
 impl GffLocalizedString {
     /// Creates an empty localized string.
-    pub fn new(string_ref: i32) -> Self {
+    pub fn new(string_ref: impl Into<StrRef>) -> Self {
         Self {
-            string_ref,
+            string_ref: string_ref.into(),
             substrings: Vec::new(),
         }
     }
@@ -674,7 +674,9 @@ impl<'a> GffParser<'a> {
             FieldType::List => GffValue::List(read_struct_list(self, data_or_offset, depth + 1)?),
             FieldType::Vector4 => GffValue::Vector4(read_vector4(self, data_or_offset)?),
             FieldType::Vector3 => GffValue::Vector3(read_vector3(self, data_or_offset)?),
-            FieldType::StrRef => GffValue::StrRef(i32::from_le_bytes(data_or_offset.to_le_bytes())),
+            FieldType::StrRef => GffValue::StrRef(StrRef::from_raw(i32::from_le_bytes(
+                data_or_offset.to_le_bytes(),
+            ))),
         };
 
         Ok(GffField { label, value })
@@ -784,7 +786,7 @@ impl GffWriterState {
             GffValue::UInt32(v) => (FieldType::UInt32, *v),
             GffValue::Int32(v) => (FieldType::Int32, u32::from_le_bytes(v.to_le_bytes())),
             GffValue::Single(v) => (FieldType::Single, v.to_bits()),
-            GffValue::StrRef(v) => (FieldType::StrRef, u32::from_le_bytes(v.to_le_bytes())),
+            GffValue::StrRef(v) => (FieldType::StrRef, u32::from_le_bytes(v.raw().to_le_bytes())),
             GffValue::UInt64(v) => {
                 let offset = to_u32(self.field_data.len(), "field_data_offset")?;
                 self.field_data.extend_from_slice(&v.to_le_bytes());
@@ -822,7 +824,10 @@ impl GffWriterState {
             GffValue::LocalizedString(v) => {
                 let offset = to_u32(self.field_data.len(), "field_data_offset")?;
                 let mut payload = Vec::new();
-                push_u32(&mut payload, u32::from_le_bytes(v.string_ref.to_le_bytes()));
+                push_u32(
+                    &mut payload,
+                    u32::from_le_bytes(v.string_ref.raw().to_le_bytes()),
+                );
                 push_u32(
                     &mut payload,
                     to_u32(v.substrings.len(), "locstring_substring_count")?,
@@ -1251,7 +1256,7 @@ fn read_localized_string(
     }
 
     let payload_start = base + 4;
-    let string_ref = read_i32(parser.bytes, payload_start)?;
+    let string_ref = StrRef::from_raw(read_i32(parser.bytes, payload_start)?);
     let substring_count = to_usize(
         read_u32(parser.bytes, payload_start + 4)?,
         "substring_count",
@@ -1389,7 +1394,7 @@ mod tests {
         root.push_field(
             "locstring",
             GffValue::LocalizedString(GffLocalizedString {
-                string_ref: -1,
+                string_ref: StrRef::invalid(),
                 substrings: vec![
                     GffLocalizedSubstring {
                         string_id: 0,
@@ -1445,7 +1450,7 @@ mod tests {
         );
         match find_field(&gff.root, "locstring") {
             GffValue::LocalizedString(loc) => {
-                assert_eq!(loc.string_ref, -1);
+                assert_eq!(loc.string_ref, StrRef::invalid());
                 assert_eq!(loc.substrings.len(), 2);
                 assert_eq!(loc.substrings[0].text, "male_eng");
                 assert_eq!(loc.substrings[1].text, "fem_german");
@@ -1498,7 +1503,7 @@ mod tests {
         root.push_field(
             "locstring",
             GffValue::LocalizedString(GffLocalizedString {
-                string_ref: -1,
+                string_ref: StrRef::invalid(),
                 substrings: vec![GffLocalizedSubstring {
                     string_id: 140,
                     text: "test".into(),

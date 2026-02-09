@@ -22,7 +22,7 @@
 use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
 
-use kotor_core::{decode_text, encode_text, EncodeTextError, TextEncoding};
+use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 
 use crate::binary::{DecodeBinary, EncodeBinary};
 
@@ -144,6 +144,13 @@ pub enum TxiError {
         /// Encoding error details.
         source: EncodeTextError,
     },
+    /// Input bytes could not be decoded losslessly as Windows-1252.
+    TextDecoding {
+        /// Value context.
+        context: String,
+        /// Decoding error details.
+        source: DecodeTextError,
+    },
 }
 
 impl Display for TxiError {
@@ -154,6 +161,9 @@ impl Display for TxiError {
             Self::TextEncoding { context, source } => {
                 write!(f, "TXI text encoding failed for {context}: {source}")
             }
+            Self::TextDecoding { context, source } => {
+                write!(f, "TXI text decoding failed for {context}: {source}")
+            }
         }
     }
 }
@@ -163,6 +173,7 @@ impl std::error::Error for TxiError {
         match self {
             Self::Io(err) => Some(err),
             Self::TextEncoding { source, .. } => Some(source),
+            Self::TextDecoding { source, .. } => Some(source),
             _ => None,
         }
     }
@@ -183,7 +194,12 @@ pub fn read_txi<R: Read>(reader: &mut R) -> Result<Txi, TxiError> {
 
 /// Reads TXI data from bytes.
 pub fn read_txi_from_bytes(bytes: &[u8]) -> Result<Txi, TxiError> {
-    let text = decode_text(bytes, TextEncoding::Windows1252);
+    let text = decode_text_strict(bytes, TextEncoding::Windows1252).map_err(|source| {
+        TxiError::TextDecoding {
+            context: "TXI payload".into(),
+            source,
+        }
+    })?;
     let lines: Vec<&str> = text.lines().collect();
     let mut entries = Vec::new();
 

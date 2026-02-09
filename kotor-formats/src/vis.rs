@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
 
-use kotor_core::{decode_text, encode_text, EncodeTextError, TextEncoding};
+use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 
 use crate::binary::{DecodeBinary, EncodeBinary};
 
@@ -173,6 +173,13 @@ pub enum VisError {
         /// Encoding error details.
         source: EncodeTextError,
     },
+    /// Input bytes could not be decoded losslessly as Windows-1252.
+    TextDecoding {
+        /// Value context.
+        context: String,
+        /// Decoding error details.
+        source: DecodeTextError,
+    },
     /// A room referenced by an API call does not exist.
     MissingRoom(String),
     /// A room token contains disallowed whitespace.
@@ -187,6 +194,9 @@ impl Display for VisError {
             Self::TextEncoding { context, source } => {
                 write!(f, "VIS text encoding failed for {context}: {source}")
             }
+            Self::TextDecoding { context, source } => {
+                write!(f, "VIS text decoding failed for {context}: {source}")
+            }
             Self::MissingRoom(room) => write!(f, "VIS room `{room}` does not exist"),
             Self::InvalidRoom(room) => {
                 write!(f, "invalid VIS room `{room}` (whitespace is not allowed)")
@@ -200,6 +210,7 @@ impl std::error::Error for VisError {
         match self {
             Self::Io(err) => Some(err),
             Self::TextEncoding { source, .. } => Some(source),
+            Self::TextDecoding { source, .. } => Some(source),
             _ => None,
         }
     }
@@ -220,7 +231,12 @@ pub fn read_vis<R: Read>(reader: &mut R) -> Result<Vis, VisError> {
 
 /// Reads a VIS graph from bytes.
 pub fn read_vis_from_bytes(bytes: &[u8]) -> Result<Vis, VisError> {
-    let text = decode_text(bytes, TextEncoding::Windows1252);
+    let text = decode_text_strict(bytes, TextEncoding::Windows1252).map_err(|source| {
+        VisError::TextDecoding {
+            context: "VIS payload".into(),
+            source,
+        }
+    })?;
     let lines: Vec<&str> = text.lines().collect();
 
     let mut vis = Vis::new();

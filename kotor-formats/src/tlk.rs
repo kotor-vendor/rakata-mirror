@@ -37,7 +37,7 @@ use std::io::{Cursor, Read, Write};
 
 use kotor_core::{
     decode_text_strict, encode_text, text_encoding_for_language, DecodeTextError, EncodeTextError,
-    LanguageId, ResRef,
+    LanguageId, ResRef, ResRefError, TextEncoding,
 };
 
 use crate::binary::{self, DecodeBinary, EncodeBinary};
@@ -161,6 +161,15 @@ pub enum TlkBinaryError {
         /// Source decoding error with byte position details.
         source: DecodeTextError,
     },
+    /// Entry sound resref bytes decoded but failed ResRef validation.
+    InvalidSoundResRef {
+        /// Index of the entry that failed to decode.
+        entry_index: usize,
+        /// Decoded sound resref token.
+        value: String,
+        /// ResRef validation error.
+        source: ResRefError,
+    },
 }
 
 impl Display for TlkBinaryError {
@@ -189,6 +198,16 @@ impl Display for TlkBinaryError {
             } => {
                 write!(f, "entry {entry_index} text decoding failed: {source}")
             }
+            Self::InvalidSoundResRef {
+                entry_index,
+                value,
+                source,
+            } => {
+                write!(
+                    f,
+                    "entry {entry_index} sound resref `{value}` failed validation: {source}"
+                )
+            }
         }
     }
 }
@@ -199,6 +218,7 @@ impl std::error::Error for TlkBinaryError {
             Self::Io(err) => Some(err),
             Self::TextEncoding { source, .. } => Some(source),
             Self::TextDecoding { source, .. } => Some(source),
+            Self::InvalidSoundResRef { source, .. } => Some(source),
             _ => None,
         }
     }
@@ -274,8 +294,17 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
             .iter()
             .position(|byte| *byte == 0)
             .unwrap_or(sound_bytes.len());
-        let sound_name = String::from_utf8_lossy(&sound_bytes[..sound_end]).to_string();
-        let voiceover = ResRef::new(sound_name).unwrap_or_else(|_| ResRef::blank());
+        let sound_name = decode_text_strict(&sound_bytes[..sound_end], TextEncoding::Windows1252)
+            .map_err(|source| TlkBinaryError::TextDecoding {
+            entry_index: index,
+            source,
+        })?;
+        let voiceover =
+            ResRef::new(&sound_name).map_err(|source| TlkBinaryError::InvalidSoundResRef {
+                entry_index: index,
+                value: sound_name,
+                source,
+            })?;
 
         let text_offset = usize::try_from(read_u32(bytes, base + 28)?)
             .map_err(|_| TlkBinaryError::InvalidHeader("text offset does not fit usize".into()))?;
@@ -573,5 +602,22 @@ mod tests {
 
         let err = read_tlk_from_bytes(&bytes).expect_err("read must fail");
         assert!(matches!(err, TlkBinaryError::TextDecoding { .. }));
+    }
+
+    #[test]
+    fn reader_rejects_invalid_sound_resref_token() {
+        let mut tlk = Tlk::new(0);
+        tlk.entries
+            .push(TlkEntry::new("ok", ResRef::new("voice").expect("valid")));
+
+        let mut bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
+        let entry_base = FILE_HEADER_SIZE;
+        bytes[entry_base + 4] = b'-';
+
+        let err = read_tlk_from_bytes(&bytes).expect_err("read must fail");
+        assert!(matches!(
+            err,
+            TlkBinaryError::InvalidSoundResRef { entry_index: 0, .. }
+        ));
     }
 }

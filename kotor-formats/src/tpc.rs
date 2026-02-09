@@ -30,7 +30,7 @@
 use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
 
-use kotor_core::{decode_text, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
+use kotor_core::{encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 
 use crate::binary::{self, DecodeBinary, EncodeBinary};
 
@@ -178,7 +178,8 @@ impl Tpc {
 
     /// Decodes the trailing TXI footer as Windows-1252 text.
     pub fn txi_text(&self) -> String {
-        decode_text(&self.txi_footer, TextEncoding::Windows1252)
+        self.txi_text_strict()
+            .expect("Windows-1252 decoding should not fail")
     }
 
     /// Decodes the trailing TXI footer as strict Windows-1252 text.

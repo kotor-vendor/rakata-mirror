@@ -24,7 +24,7 @@
 use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
 
-use kotor_core::{decode_text, encode_text, EncodeTextError, TextEncoding};
+use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 
 use crate::binary::{DecodeBinary, EncodeBinary};
 
@@ -159,6 +159,13 @@ pub enum LytError {
         /// Encoding error details.
         source: EncodeTextError,
     },
+    /// Input bytes could not be decoded losslessly as Windows-1252.
+    TextDecoding {
+        /// Value context.
+        context: String,
+        /// Decoding error details.
+        source: DecodeTextError,
+    },
     /// A name token contains disallowed whitespace.
     InvalidName {
         /// Field context.
@@ -176,6 +183,9 @@ impl Display for LytError {
             Self::TextEncoding { context, source } => {
                 write!(f, "LYT text encoding failed for {context}: {source}")
             }
+            Self::TextDecoding { context, source } => {
+                write!(f, "LYT text decoding failed for {context}: {source}")
+            }
             Self::InvalidName { field, value } => {
                 write!(
                     f,
@@ -191,6 +201,7 @@ impl std::error::Error for LytError {
         match self {
             Self::Io(err) => Some(err),
             Self::TextEncoding { source, .. } => Some(source),
+            Self::TextDecoding { source, .. } => Some(source),
             _ => None,
         }
     }
@@ -211,7 +222,12 @@ pub fn read_lyt<R: Read>(reader: &mut R) -> Result<Lyt, LytError> {
 
 /// Reads a LYT layout from bytes.
 pub fn read_lyt_from_bytes(bytes: &[u8]) -> Result<Lyt, LytError> {
-    let text = decode_text(bytes, TextEncoding::Windows1252);
+    let text = decode_text_strict(bytes, TextEncoding::Windows1252).map_err(|source| {
+        LytError::TextDecoding {
+            context: "LYT payload".into(),
+            source,
+        }
+    })?;
     let lines: Vec<&str> = text.lines().collect();
 
     let mut lyt = Lyt::new();

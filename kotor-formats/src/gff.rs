@@ -839,7 +839,7 @@ impl GffWriterState {
                         // TODO(kotor-formats/gff): Remove this error path once
                         // language IDs 70..=72 are implemented in `kotor-core::text`.
                         .map_err(|err| {
-                            GffBinaryError::UnsupportedLanguageEncoding(err.language_id)
+                            GffBinaryError::UnsupportedLanguageEncoding(err.language_id.raw())
                         })?;
                     let encoded = encode_with_context(
                         &substring.text,
@@ -1289,7 +1289,7 @@ fn read_localized_string(
         let encoding = text_encoding_for_language(language_id)
             // TODO(kotor-formats/gff): Remove this error path once language
             // IDs 70..=72 are implemented in `kotor-core::text`.
-            .map_err(|err| GffBinaryError::UnsupportedLanguageEncoding(err.language_id))?;
+            .map_err(|err| GffBinaryError::UnsupportedLanguageEncoding(err.language_id.raw()))?;
         let text =
             decode_text_strict(bytes, encoding).map_err(|source| GffBinaryError::TextDecoding {
                 context: format!("field[{field_index}] locstring[{substring_index}]"),

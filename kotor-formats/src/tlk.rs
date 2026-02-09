@@ -37,7 +37,7 @@ use std::io::{Cursor, Read, Write};
 
 use kotor_core::{
     decode_text_strict, encode_text, text_encoding_for_language, DecodeTextError, EncodeTextError,
-    ResRef,
+    LanguageId, ResRef,
 };
 
 use crate::binary::{self, DecodeBinary, EncodeBinary};
@@ -54,16 +54,16 @@ const ENTRY_SIZE: usize = 40;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tlk {
     /// Language identifier stored in TLK header.
-    pub language_id: u32,
+    pub language_id: LanguageId,
     /// Ordered string entries (stringref index = vector index).
     pub entries: Vec<TlkEntry>,
 }
 
 impl Tlk {
     /// Creates an empty TLK with the provided language identifier.
-    pub fn new(language_id: u32) -> Self {
+    pub fn new(language_id: impl Into<LanguageId>) -> Self {
         Self {
-            language_id,
+            language_id: language_id.into(),
             entries: Vec::new(),
         }
     }
@@ -237,11 +237,11 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
         return Err(TlkBinaryError::InvalidVersion(version));
     }
 
-    let language_id = read_u32(bytes, 8)?;
+    let language_id = LanguageId::from_raw(read_u32(bytes, 8)?);
     let text_encoding = text_encoding_for_language(language_id)
         // TODO(kotor-formats/tlk): Remove this error path once language IDs
         // 70..=72 are implemented in `kotor-core::text`.
-        .map_err(|err| TlkBinaryError::UnsupportedLanguageEncoding(err.language_id))?;
+        .map_err(|err| TlkBinaryError::UnsupportedLanguageEncoding(err.language_id.raw()))?;
     let entry_count = usize::try_from(read_u32(bytes, 12)?)
         .map_err(|_| TlkBinaryError::InvalidHeader("entry count does not fit usize".into()))?;
     let entries_offset = usize::try_from(read_u32(bytes, 16)?)
@@ -326,7 +326,7 @@ pub fn write_tlk<W: Write>(writer: &mut W, tlk: &Tlk) -> Result<(), TlkBinaryErr
     let text_encoding = text_encoding_for_language(tlk.language_id)
         // TODO(kotor-formats/tlk): Remove this error path once language IDs
         // 70..=72 are implemented in `kotor-core::text`.
-        .map_err(|err| TlkBinaryError::UnsupportedLanguageEncoding(err.language_id))?;
+        .map_err(|err| TlkBinaryError::UnsupportedLanguageEncoding(err.language_id.raw()))?;
     let entry_count = u32::try_from(tlk.entries.len())
         .map_err(|_| TlkBinaryError::ValueOverflow("entry_count"))?;
     let entries_offset = u32::try_from(
@@ -343,7 +343,7 @@ pub fn write_tlk<W: Write>(writer: &mut W, tlk: &Tlk) -> Result<(), TlkBinaryErr
 
     writer.write_all(TLK_MAGIC)?;
     writer.write_all(TLK_VERSION_V3)?;
-    writer.write_all(&tlk.language_id.to_le_bytes())?;
+    writer.write_all(&tlk.language_id.raw().to_le_bytes())?;
     writer.write_all(&entry_count.to_le_bytes())?;
     writer.write_all(&entries_offset.to_le_bytes())?;
 
@@ -441,7 +441,7 @@ mod tests {
         let bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
         let parsed = read_tlk_from_bytes(&bytes).expect("read should succeed");
 
-        assert_eq!(parsed.language_id, 0);
+        assert_eq!(parsed.language_id, LanguageId::from_raw(0));
         assert_eq!(parsed.entries.len(), 2);
         assert_eq!(parsed.entries[0].text, "Hello € world");
         assert_eq!(parsed.entries[0].voiceover.as_str(), "n_gendro");
@@ -504,7 +504,7 @@ mod tests {
 
         let bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
         let parsed = read_tlk_from_bytes(&bytes).expect("read should succeed");
-        assert_eq!(parsed.language_id, 5);
+        assert_eq!(parsed.language_id, LanguageId::from_raw(5));
         assert_eq!(parsed.entries[0].text, "Zażółć gęślą jaźń");
     }
 
@@ -527,7 +527,7 @@ mod tests {
 
         let bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
         let parsed = read_tlk_from_bytes(&bytes).expect("read should succeed");
-        assert_eq!(parsed.language_id, 41);
+        assert_eq!(parsed.language_id, LanguageId::from_raw(41));
         assert_eq!(parsed.entries[0].text, "Привет");
     }
 
@@ -538,7 +538,7 @@ mod tests {
 
         let bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
         let parsed = read_tlk_from_bytes(&bytes).expect("read should succeed");
-        assert_eq!(parsed.language_id, 131);
+        assert_eq!(parsed.language_id, LanguageId::from_raw(131));
         assert_eq!(parsed.entries[0].text, "テスト");
     }
 

@@ -44,7 +44,8 @@ use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
 
 use kotor_core::{
-    decode_text_strict, encode_text, DecodeTextError, EncodeTextError, StrRef, TextEncoding,
+    decode_text_strict, encode_text, DecodeTextError, EncodeTextError, LanguageId, StrRef,
+    TextEncoding,
 };
 use kotor_resource::ResourceTypeCode;
 
@@ -116,7 +117,7 @@ pub struct ErfWriteOptions {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ErfLocalizedString {
     /// Language ID.
-    pub language_id: u32,
+    pub language_id: LanguageId,
     /// Localized text.
     pub text: String,
 }
@@ -386,7 +387,7 @@ pub fn read_erf_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError> {
                     "localized string entry {index} header out of bounds"
                 )));
             }
-            let language_id = read_u32(bytes, cursor)?;
+            let language_id = LanguageId::from_raw(read_u32(bytes, cursor)?);
             let text_len = to_usize(read_u32(bytes, cursor + 4)?, "localized_string_len")?;
             cursor += 8;
             if cursor
@@ -514,7 +515,7 @@ pub fn write_erf_with_options<W: Write>(
 
     let mut localized_bytes = Vec::new();
     for (index, entry) in erf.localized_strings.iter().enumerate() {
-        push_u32(&mut localized_bytes, entry.language_id);
+        push_u32(&mut localized_bytes, entry.language_id.raw());
         let encoded = encode_text(&entry.text, ERF_TEXT_ENCODING).map_err(|source| {
             ErfBinaryError::TextEncoding {
                 context: format!("localized_strings[{index}]"),
@@ -717,11 +718,11 @@ mod tests {
         erf.build_day = 42;
         erf.description_strref = StrRef::invalid();
         erf.localized_strings.push(ErfLocalizedString {
-            language_id: 0,
+            language_id: LanguageId::from_raw(0),
             text: "Test Module".into(),
         });
         erf.localized_strings.push(ErfLocalizedString {
-            language_id: 3,
+            language_id: LanguageId::from_raw(3),
             text: "Modulo".into(),
         });
         erf.push_resource("alpha", 2017, b"abc".to_vec());

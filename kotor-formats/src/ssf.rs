@@ -33,6 +33,8 @@
 use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
 
+use kotor_core::StrRef;
+
 use crate::binary::{self, DecodeBinary, EncodeBinary};
 
 /// SSF header size in bytes.
@@ -157,20 +159,20 @@ pub struct Ssf {
     ///
     /// Most files use `12`.
     pub sound_table_offset: u32,
-    /// Core sound table entries (`StrRef` values, `-1` means unset).
-    pub sounds: [i32; SOUND_SLOT_COUNT],
+    /// Core sound table entries (`-1` means unset).
+    pub sounds: [StrRef; SOUND_SLOT_COUNT],
     /// Trailing entries after the core table.
     ///
     /// KotOR/PyKotor typically write 12 entries set to `-1`.
-    pub reserved_entries: Vec<i32>,
+    pub reserved_entries: Vec<StrRef>,
 }
 
 impl Default for Ssf {
     fn default() -> Self {
         Self {
             sound_table_offset: CANONICAL_SOUND_TABLE_OFFSET,
-            sounds: [-1; SOUND_SLOT_COUNT],
-            reserved_entries: vec![-1; CANONICAL_RESERVED_ENTRY_COUNT],
+            sounds: [StrRef::invalid(); SOUND_SLOT_COUNT],
+            reserved_entries: vec![StrRef::invalid(); CANONICAL_RESERVED_ENTRY_COUNT],
         }
     }
 }
@@ -182,18 +184,28 @@ impl Ssf {
     }
 
     /// Returns the StrRef for one sound slot.
-    pub fn get(&self, slot: SsfSoundSlot) -> i32 {
+    pub fn get(&self, slot: SsfSoundSlot) -> StrRef {
         self.sounds[slot.index()]
     }
 
     /// Sets the StrRef for one sound slot.
-    pub fn set(&mut self, slot: SsfSoundSlot, strref: i32) {
+    pub fn set(&mut self, slot: SsfSoundSlot, strref: StrRef) {
         self.sounds[slot.index()] = strref;
+    }
+
+    /// Returns the raw StrRef value for one sound slot.
+    pub fn get_raw(&self, slot: SsfSoundSlot) -> i32 {
+        self.get(slot).raw()
+    }
+
+    /// Sets a raw StrRef value for one sound slot.
+    pub fn set_raw(&mut self, slot: SsfSoundSlot, strref_raw: i32) {
+        self.set(slot, StrRef::from_raw(strref_raw));
     }
 
     /// Resets all core slots to `-1`.
     pub fn reset(&mut self) {
-        self.sounds.fill(-1);
+        self.sounds.fill(StrRef::invalid());
     }
 }
 
@@ -304,11 +316,11 @@ pub fn read_ssf_from_bytes(bytes: &[u8]) -> Result<Ssf, SsfBinaryError> {
         "sound table",
     )?;
 
-    let mut sounds = [-1_i32; SOUND_SLOT_COUNT];
+    let mut sounds = [StrRef::invalid(); SOUND_SLOT_COUNT];
     for (index, slot) in sounds.iter_mut().enumerate() {
         let base = sound_table_offset_usize + index * SOUND_ENTRY_SIZE;
         let raw = read_u32(bytes, base)?;
-        *slot = i32::from_le_bytes(raw.to_le_bytes());
+        *slot = StrRef::from_raw(i32::from_le_bytes(raw.to_le_bytes()));
     }
 
     let tail_offset = sound_table_offset_usize
@@ -325,7 +337,7 @@ pub fn read_ssf_from_bytes(bytes: &[u8]) -> Result<Ssf, SsfBinaryError> {
     for entry_index in 0..(remaining / SOUND_ENTRY_SIZE) {
         let base = tail_offset + entry_index * SOUND_ENTRY_SIZE;
         let raw = read_u32(bytes, base)?;
-        reserved_entries.push(i32::from_le_bytes(raw.to_le_bytes()));
+        reserved_entries.push(StrRef::from_raw(i32::from_le_bytes(raw.to_le_bytes())));
     }
 
     Ok(Ssf {
@@ -354,11 +366,11 @@ pub fn write_ssf<W: Write>(writer: &mut W, ssf: &Ssf) -> Result<(), SsfBinaryErr
     }
 
     for strref in &ssf.sounds {
-        writer.write_all(&u32::from_le_bytes(strref.to_le_bytes()).to_le_bytes())?;
+        writer.write_all(&u32::from_le_bytes(strref.raw().to_le_bytes()).to_le_bytes())?;
     }
 
     for strref in &ssf.reserved_entries {
-        writer.write_all(&u32::from_le_bytes(strref.to_le_bytes()).to_le_bytes())?;
+        writer.write_all(&u32::from_le_bytes(strref.raw().to_le_bytes()).to_le_bytes())?;
     }
 
     Ok(())
@@ -421,11 +433,11 @@ mod tests {
         assert_eq!(ssf.sounds.len(), SOUND_SLOT_COUNT);
         assert_eq!(ssf.reserved_entries.len(), CANONICAL_RESERVED_ENTRY_COUNT);
 
-        assert_eq!(ssf.get(SsfSoundSlot::BattleCry1), 123075);
-        assert_eq!(ssf.get(SsfSoundSlot::BattleCry6), 123070);
-        assert_eq!(ssf.get(SsfSoundSlot::Select1), 123069);
-        assert_eq!(ssf.get(SsfSoundSlot::Poisoned), 123048);
-        assert!(ssf.reserved_entries.iter().all(|entry| *entry == -1));
+        assert_eq!(ssf.get(SsfSoundSlot::BattleCry1), StrRef::from_raw(123075));
+        assert_eq!(ssf.get(SsfSoundSlot::BattleCry6), StrRef::from_raw(123070));
+        assert_eq!(ssf.get(SsfSoundSlot::Select1), StrRef::from_raw(123069));
+        assert_eq!(ssf.get(SsfSoundSlot::Poisoned), StrRef::from_raw(123048));
+        assert!(ssf.reserved_entries.iter().all(|entry| entry.is_invalid()));
     }
 
     #[test]
@@ -438,10 +450,15 @@ mod tests {
     #[test]
     fn roundtrip_synthetic_ssf() {
         let mut ssf = Ssf::new();
-        ssf.set(SsfSoundSlot::BattleCry1, 111);
-        ssf.set(SsfSoundSlot::UnlockFailed, 222);
-        ssf.set(SsfSoundSlot::Poisoned, -1);
-        ssf.reserved_entries = vec![-1, -1, 999, -1];
+        ssf.set(SsfSoundSlot::BattleCry1, StrRef::from_raw(111));
+        ssf.set(SsfSoundSlot::UnlockFailed, StrRef::from_raw(222));
+        ssf.set(SsfSoundSlot::Poisoned, StrRef::invalid());
+        ssf.reserved_entries = vec![
+            StrRef::invalid(),
+            StrRef::invalid(),
+            StrRef::from_raw(999),
+            StrRef::invalid(),
+        ];
 
         let bytes = write_ssf_to_vec(&ssf).expect("write should succeed");
         let parsed = read_ssf_from_bytes(&bytes).expect("read should succeed");

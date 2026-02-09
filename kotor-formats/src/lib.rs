@@ -10,6 +10,8 @@
 pub mod bif;
 /// Shared binary utilities and lightweight format codec traits.
 pub mod binary;
+/// BWM/WOK binary walkmesh support.
+pub mod bwm;
 /// DDS texture-container support.
 pub mod dds;
 /// ERF/MOD/SAV archive support.
@@ -61,6 +63,32 @@ pub use bif::BifResource;
 pub use binary::DecodeBinary;
 /// Trait for encoding format values into byte vectors.
 pub use binary::EncodeBinary;
+/// Reads BWM data from a reader at the current stream position.
+pub use bwm::read_bwm;
+/// Reads BWM data directly from bytes.
+pub use bwm::read_bwm_from_bytes;
+/// Writes BWM data to an output writer.
+pub use bwm::write_bwm;
+/// Serializes BWM data into a byte vector.
+pub use bwm::write_bwm_to_vec;
+/// In-memory BWM container type.
+pub use bwm::Bwm;
+/// One AABB-node row.
+pub use bwm::BwmAabbNode;
+/// One adjacency row.
+pub use bwm::BwmAdjacency;
+/// BWM binary parsing/serialization error type.
+pub use bwm::BwmBinaryError;
+/// One edge-transition row.
+pub use bwm::BwmEdge;
+/// One face row in BWM tables.
+pub use bwm::BwmFace;
+/// Known walkmesh type values.
+pub use bwm::BwmType;
+/// Lossless walkmesh-type wrapper.
+pub use bwm::BwmTypeCode;
+/// Three-dimensional vector value for BWM data.
+pub use bwm::BwmVec3;
 /// Reads DDS data from a reader at the current stream position.
 pub use dds::read_dds;
 /// Reads DDS data directly from bytes.

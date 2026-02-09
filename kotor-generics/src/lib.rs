@@ -7,12 +7,14 @@
 #![deny(missing_docs)]
 
 /// Current implementation status for this crate.
-pub const PORT_STATUS: &str = "are-utc-bootstrap";
+pub const PORT_STATUS: &str = "are-utc-uti-bootstrap";
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
 /// Typed UTC (`.utc`) model and conversion helpers.
 pub mod utc;
+/// Typed UTI (`.uti`) model and conversion helpers.
+pub mod uti;
 
 /// Reads typed ARE data from a reader.
 pub use are::read_are;
@@ -46,3 +48,17 @@ pub use utc::UtcClass;
 pub use utc::UtcError;
 /// Typed UTC skill set model.
 pub use utc::UtcSkills;
+/// Reads typed UTI data from a reader.
+pub use uti::read_uti;
+/// Reads typed UTI data from bytes.
+pub use uti::read_uti_from_bytes;
+/// Writes typed UTI data to a writer.
+pub use uti::write_uti;
+/// Writes typed UTI data to bytes.
+pub use uti::write_uti_to_vec;
+/// Typed UTI model.
+pub use uti::Uti;
+/// Errors produced while reading/writing typed UTI data.
+pub use uti::UtiError;
+/// Typed UTI property entry model.
+pub use uti::UtiProperty;

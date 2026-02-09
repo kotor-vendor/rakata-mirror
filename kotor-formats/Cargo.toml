@@ -8,3 +8,4 @@ publish = false
 [dependencies]
 kotor-core = { path = "../kotor-core" }
 kotor-resource = { path = "../kotor-resource" }
+tinytga = "0.5"

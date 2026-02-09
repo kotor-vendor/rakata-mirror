@@ -2,6 +2,7 @@ use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Seek, SeekFrom, Write};
 
 use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
+use kotor_resource::ResourceTypeCode;
 
 /// ERF/MOD/SAV binary header size.
 const FILE_HEADER_SIZE: usize = 160;
@@ -79,8 +80,10 @@ pub struct ErfLocalizedString {
 pub struct ErfResource {
     /// Resource name (up to 16 bytes on disk).
     pub resref: String,
-    /// Raw resource type ID from the key table.
-    pub resource_type_id: u16,
+    /// Resource type code from the key table.
+    ///
+    /// Unknown numeric IDs are preserved as raw values.
+    pub resource_type: ResourceTypeCode,
     /// Resource payload bytes.
     pub data: Vec<u8>,
 }
@@ -122,19 +125,42 @@ impl Erf {
         resource_type_id: u16,
         data: Vec<u8>,
     ) {
+        self.push_resource_with_type(
+            resref,
+            ResourceTypeCode::from_raw_id(resource_type_id),
+            data,
+        );
+    }
+
+    /// Appends one resource entry with explicit type wrapper.
+    pub fn push_resource_with_type(
+        &mut self,
+        resref: impl Into<String>,
+        resource_type: ResourceTypeCode,
+        data: Vec<u8>,
+    ) {
         self.resources.push(ErfResource {
             resref: resref.into(),
-            resource_type_id,
+            resource_type,
             data,
         });
     }
 
     /// Returns the first matching resource payload.
     pub fn resource(&self, resref: &str, resource_type_id: u16) -> Option<&[u8]> {
+        self.resource_with_type(resref, ResourceTypeCode::from_raw_id(resource_type_id))
+    }
+
+    /// Returns the first matching resource payload for explicit type wrapper.
+    pub fn resource_with_type(
+        &self,
+        resref: &str,
+        resource_type: ResourceTypeCode,
+    ) -> Option<&[u8]> {
         self.resources
             .iter()
             .find(|resource| {
-                resource.resource_type_id == resource_type_id
+                resource.resource_type == resource_type
                     && resource.resref.eq_ignore_ascii_case(resref)
             })
             .map(|resource| resource.data.as_slice())
@@ -393,7 +419,7 @@ pub fn read_erf_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError> {
             .to_vec();
         resources.push(ErfResource {
             resref,
-            resource_type_id,
+            resource_type: ResourceTypeCode::from_raw_id(resource_type_id),
             data,
         });
     }
@@ -508,7 +534,7 @@ pub fn write_erf_with_options<W: Write>(
             writer,
             u32::try_from(index).map_err(|_| ErfBinaryError::ValueOverflow("resource_id"))?,
         )?;
-        write_u16(writer, resource.resource_type_id)?;
+        write_u16(writer, resource.resource_type.raw_id())?;
         write_u16(writer, 0)?;
     }
 
@@ -677,6 +703,22 @@ mod tests {
         let bytes = write_erf_to_vec(&erf).expect("write should succeed");
         let parsed = read_erf_from_bytes(&bytes).expect("read should succeed");
         assert_eq!(parsed, erf);
+    }
+
+    #[test]
+    fn roundtrip_preserves_unknown_resource_type_ids() {
+        let mut erf = Erf::new(ErfFileType::Erf);
+        erf.push_resource_with_type(
+            "mystery",
+            ResourceTypeCode::from_raw_id(42424),
+            vec![1, 2, 3],
+        );
+
+        let bytes = write_erf_to_vec(&erf).expect("write should succeed");
+        let parsed = read_erf_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed.resources.len(), 1);
+        assert_eq!(parsed.resources[0].resource_type.raw_id(), 42424);
+        assert_eq!(parsed.resources[0].resource_type.known_type(), None);
     }
 
     #[test]

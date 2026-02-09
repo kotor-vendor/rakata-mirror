@@ -16,6 +16,8 @@ pub mod erf;
 pub mod gff;
 /// KEY index support.
 pub mod key;
+/// LIP binary lip-sync support.
+pub mod lip;
 /// RIM archive support.
 pub mod rim;
 /// Talk table (TLK) binary support.
@@ -107,6 +109,24 @@ pub use key::KeyBifEntry;
 pub use key::KeyBinaryError;
 /// In-memory KEY resource entry type.
 pub use key::KeyResourceEntry;
+/// Reads LIP binary data from a reader at the current stream position.
+pub use lip::read_lip;
+/// Reads LIP binary data directly from bytes.
+pub use lip::read_lip_from_bytes;
+/// Writes LIP binary data to an output writer.
+pub use lip::write_lip;
+/// Serializes LIP binary data into a byte vector.
+pub use lip::write_lip_to_vec;
+/// In-memory LIP container type.
+pub use lip::Lip;
+/// LIP binary parsing/serialization error type.
+pub use lip::LipBinaryError;
+/// In-memory LIP keyframe type.
+pub use lip::LipKeyframe;
+/// Known LIP viseme shape IDs.
+pub use lip::LipShape;
+/// Lossless LIP shape code wrapper.
+pub use lip::LipShapeCode;
 /// Reads RIM binary data from a reader at the current stream position.
 pub use rim::read_rim;
 /// Reads RIM binary data directly from bytes.

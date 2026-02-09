@@ -76,7 +76,14 @@ impl Bif {
     }
 
     /// Appends one resource entry.
-    pub fn push_resource(&mut self, resource_id: u32, resource_type_id: u16, data: Vec<u8>) {
+    ///
+    /// Accepts either a typed [`ResourceId`] or raw `u32`.
+    pub fn push_resource(
+        &mut self,
+        resource_id: impl Into<ResourceId>,
+        resource_type_id: u16,
+        data: Vec<u8>,
+    ) {
         self.push_resource_with_type(
             resource_id,
             ResourceTypeCode::from_raw_id(resource_type_id),
@@ -87,22 +94,23 @@ impl Bif {
     /// Appends one resource entry with explicit type wrapper.
     pub fn push_resource_with_type(
         &mut self,
-        resource_id: u32,
+        resource_id: impl Into<ResourceId>,
         resource_type: ResourceTypeCode,
         data: Vec<u8>,
     ) {
         self.resources.push(BifResource {
-            resource_id: ResourceId::from_raw(resource_id),
+            resource_id: resource_id.into(),
             resource_type,
             data,
         });
     }
 
     /// Returns the first matching resource payload by resource ID.
-    pub fn resource_by_id(&self, resource_id: u32) -> Option<&[u8]> {
+    pub fn resource_by_id(&self, resource_id: impl Into<ResourceId>) -> Option<&[u8]> {
+        let resource_id = resource_id.into();
         self.resources
             .iter()
-            .find(|resource| resource.resource_id.raw() == resource_id)
+            .find(|resource| resource.resource_id == resource_id)
             .map(|resource| resource.data.as_slice())
     }
 }
@@ -201,14 +209,11 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
         // and add fixture-driven read/write differential coverage.
         return Err(BifBinaryError::UnsupportedCompressedVariant);
     }
-    if magic != BIF_MAGIC {
-        return Err(BifBinaryError::InvalidMagic(magic));
-    }
+    binary::expect_fourcc(magic, BIF_MAGIC).map_err(BifBinaryError::InvalidMagic)?;
 
     let version = read_fourcc(bytes, 4)?;
-    if version != BIF_VERSION_V10 && version != BIF_VERSION_V11 {
-        return Err(BifBinaryError::InvalidVersion(version));
-    }
+    binary::expect_any_fourcc(version, &[BIF_VERSION_V10, BIF_VERSION_V11])
+        .map_err(BifBinaryError::InvalidVersion)?;
 
     let variable_count = to_usize(read_u32(bytes, 8)?, "variable_count")?;
     let fixed_count = read_u32(bytes, 12)?;
@@ -514,5 +519,18 @@ mod tests {
 
         let err = read_bif_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, BifBinaryError::InvalidData(_)));
+    }
+
+    #[test]
+    fn resource_lookup_by_id_accepts_raw_and_typed_values() {
+        let mut bif = Bif::new();
+        let resource_id = ResourceId::from_raw(0x0010_0000);
+        bif.push_resource(resource_id, 2017, b"abc".to_vec());
+
+        assert_eq!(bif.resource_by_id(resource_id), Some(b"abc".as_slice()));
+        assert_eq!(
+            bif.resource_by_id(resource_id.raw()),
+            Some(b"abc".as_slice())
+        );
     }
 }

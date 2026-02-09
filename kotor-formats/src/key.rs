@@ -153,11 +153,13 @@ impl Key {
     }
 
     /// Appends one resource entry with pre-packed `resource_id`.
+    ///
+    /// Accepts either a typed [`ResourceId`] or raw `u32`.
     pub fn push_resource(
         &mut self,
         resref: impl Into<String>,
         resource_type_id: u16,
-        resource_id: u32,
+        resource_id: impl Into<ResourceId>,
     ) {
         self.push_resource_with_type(
             resref,
@@ -171,12 +173,12 @@ impl Key {
         &mut self,
         resref: impl Into<String>,
         resource_type: ResourceTypeCode,
-        resource_id: u32,
+        resource_id: impl Into<ResourceId>,
     ) {
         self.resources.push(KeyResourceEntry {
             resref: resref.into(),
             resource_type,
-            resource_id: ResourceId::from_raw(resource_id),
+            resource_id: resource_id.into(),
         });
     }
 
@@ -194,6 +196,14 @@ impl Key {
         self.resources.iter().find(|entry| {
             entry.resource_type == resource_type && entry.resref.eq_ignore_ascii_case(resref)
         })
+    }
+
+    /// Returns the first matching resource entry by packed resource ID.
+    pub fn resource_by_id(&self, resource_id: impl Into<ResourceId>) -> Option<&KeyResourceEntry> {
+        let resource_id = resource_id.into();
+        self.resources
+            .iter()
+            .find(|entry| entry.resource_id == resource_id)
     }
 }
 
@@ -372,14 +382,11 @@ pub fn read_key_from_bytes(bytes: &[u8]) -> Result<Key, KeyBinaryError> {
     }
 
     let magic = read_fourcc(bytes, 0)?;
-    if magic != KEY_MAGIC {
-        return Err(KeyBinaryError::InvalidMagic(magic));
-    }
+    binary::expect_fourcc(magic, KEY_MAGIC).map_err(KeyBinaryError::InvalidMagic)?;
 
     let version = read_fourcc(bytes, 4)?;
-    if version != KEY_VERSION_V10 && version != KEY_VERSION_V11 {
-        return Err(KeyBinaryError::InvalidVersion(version));
-    }
+    binary::expect_any_fourcc(version, &[KEY_VERSION_V10, KEY_VERSION_V11])
+        .map_err(KeyBinaryError::InvalidVersion)?;
 
     let bif_count = to_usize(read_u32(bytes, 8)?, "bif_count")?;
     let key_count = to_usize(read_u32(bytes, 12)?, "key_count")?;
@@ -754,5 +761,15 @@ mod tests {
 
         let err = write_key_to_vec(&key).expect_err("must fail");
         assert!(matches!(err, KeyBinaryError::ResRefTooLong { .. }));
+    }
+
+    #[test]
+    fn resource_lookup_by_packed_id_accepts_raw_and_typed_values() {
+        let mut key = Key::new();
+        let packed = ResourceId::from_parts(2, 7).expect("valid packed id");
+        key.push_resource("alpha", 2017, packed);
+
+        assert!(key.resource_by_id(packed).is_some());
+        assert!(key.resource_by_id(packed.raw()).is_some());
     }
 }

@@ -11,6 +11,9 @@
 //! +------------------------------+ variable_table_offset
 //! | Variable resource table      |
 //! | 16 bytes * resource_count    |
+//! +------------------------------+ (optional)
+//! | Fixed resource table         |
+//! | 20 bytes * fixed_count       |
 //! +------------------------------+ offsets from table
 //! | Resource payload blob        |
 //! | (aligned to 4-byte boundary) |
@@ -25,8 +28,19 @@
 //! 0x0C..0x10  type_id      (u32; validated to u16 range)
 //! ```
 //!
+//! ## Fixed Resource Entry (20 bytes)
+//! ```text
+//! 0x00..0x04  resource_id  (u32)
+//! 0x04..0x08  data_offset  (u32)
+//! 0x08..0x0C  part_count   (u32)
+//! 0x0C..0x10  data_size    (u32)
+//! 0x10..0x14  type_id      (u32; validated to u16 range)
+//! ```
+//!
 //! Notes:
-//! - KotOR uses variable-resource entries (`fixed_count == 0`).
+//! - Vanilla KotOR BIFs typically use only variable-resource entries
+//!   (`fixed_count == 0`), but this module also supports fixed-table entries for
+//!   compatibility with broader Aurora-family content.
 //! - BZF (`BZF `) compressed variant is intentionally deferred in this module.
 
 use std::fmt::{Display, Formatter};
@@ -40,6 +54,8 @@ use crate::binary::{self, write_u32, DecodeBinary, EncodeBinary};
 const FILE_HEADER_SIZE: usize = 20;
 /// Variable resource-table entry size.
 const VARIABLE_ENTRY_SIZE: usize = 16;
+/// Fixed resource-table entry size.
+const FIXED_ENTRY_SIZE: usize = 20;
 /// BIF file signature.
 const BIF_MAGIC: [u8; 4] = *b"BIFF";
 /// BZF file signature (not currently decoded).
@@ -58,8 +74,22 @@ pub struct BifResource {
     ///
     /// Unknown IDs are preserved losslessly.
     pub resource_type: ResourceTypeCode,
+    /// Source table metadata for this resource entry.
+    pub storage: BifResourceStorage,
     /// Resource payload bytes.
     pub data: Vec<u8>,
+}
+
+/// Storage table kind for a [`BifResource`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BifResourceStorage {
+    /// Entry comes from the variable resource table.
+    Variable,
+    /// Entry comes from the fixed resource table.
+    Fixed {
+        /// Declared fixed part count from the fixed table entry.
+        part_count: u32,
+    },
 }
 
 /// In-memory BIF archive.
@@ -101,6 +131,39 @@ impl Bif {
         self.resources.push(BifResource {
             resource_id: resource_id.into(),
             resource_type,
+            storage: BifResourceStorage::Variable,
+            data,
+        });
+    }
+
+    /// Appends one fixed-table resource entry.
+    pub fn push_fixed_resource(
+        &mut self,
+        resource_id: impl Into<ResourceId>,
+        resource_type_id: u16,
+        part_count: u32,
+        data: Vec<u8>,
+    ) {
+        self.push_fixed_resource_with_type(
+            resource_id,
+            ResourceTypeCode::from_raw_id(resource_type_id),
+            part_count,
+            data,
+        );
+    }
+
+    /// Appends one fixed-table resource entry with explicit type wrapper.
+    pub fn push_fixed_resource_with_type(
+        &mut self,
+        resource_id: impl Into<ResourceId>,
+        resource_type: ResourceTypeCode,
+        part_count: u32,
+        data: Vec<u8>,
+    ) {
+        self.resources.push(BifResource {
+            resource_id: resource_id.into(),
+            resource_type,
+            storage: BifResourceStorage::Fixed { part_count },
             data,
         });
     }
@@ -146,8 +209,6 @@ pub enum BifBinaryError {
     InvalidHeader(String),
     /// Archive content is structurally invalid.
     InvalidData(String),
-    /// KotOR does not use fixed resources in BIF files.
-    UnsupportedFixedResources(u32),
     /// Value cannot fit on-disk integer width.
     ValueOverflow(&'static str),
 }
@@ -163,9 +224,6 @@ impl Display for BifBinaryError {
             }
             Self::InvalidHeader(msg) => write!(f, "invalid BIF header: {msg}"),
             Self::InvalidData(msg) => write!(f, "invalid BIF data: {msg}"),
-            Self::UnsupportedFixedResources(count) => {
-                write!(f, "BIF fixed resources are unsupported (count={count})")
-            }
             Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
         }
     }
@@ -216,12 +274,7 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
         .map_err(BifBinaryError::InvalidVersion)?;
 
     let variable_count = to_usize(read_u32(bytes, 8)?, "variable_count")?;
-    let fixed_count = read_u32(bytes, 12)?;
-    if fixed_count != 0 {
-        // TODO(kotor-formats/bif): Support fixed-resource table entries when
-        // fixture-backed layout details are validated.
-        return Err(BifBinaryError::UnsupportedFixedResources(fixed_count));
-    }
+    let fixed_count = to_usize(read_u32(bytes, 12)?, "fixed_count")?;
 
     let variable_table_offset = to_usize(read_u32(bytes, 16)?, "variable_table_offset")?;
     let variable_table_size = variable_count
@@ -234,7 +287,24 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
         "variable resource table",
     )?;
 
-    let mut resource_entries = Vec::with_capacity(variable_count);
+    let fixed_table_offset = variable_table_offset
+        .checked_add(variable_table_size)
+        .ok_or_else(|| BifBinaryError::InvalidHeader("fixed table offset overflow".into()))?;
+    let fixed_table_size = fixed_count
+        .checked_mul(FIXED_ENTRY_SIZE)
+        .ok_or_else(|| BifBinaryError::InvalidHeader("fixed table size overflow".into()))?;
+    check_header_slice_in_bounds(
+        bytes,
+        fixed_table_offset,
+        fixed_table_size,
+        "fixed resource table",
+    )?;
+
+    let mut resource_entries = Vec::with_capacity(
+        variable_count
+            .checked_add(fixed_count)
+            .ok_or_else(|| BifBinaryError::InvalidHeader("resource count overflow".into()))?,
+    );
     for resource_index in 0..variable_count {
         let base = variable_table_offset + resource_index * VARIABLE_ENTRY_SIZE;
         let resource_id = read_u32(bytes, base)?;
@@ -252,11 +322,34 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
             ResourceTypeCode::from_raw_id(resource_type_id),
             data_offset,
             data_size,
+            BifResourceStorage::Variable,
         ));
     }
 
-    let mut resources = Vec::with_capacity(variable_count);
-    for (resource_index, (resource_id, resource_type, data_offset, data_size)) in
+    for fixed_index in 0..fixed_count {
+        let base = fixed_table_offset + fixed_index * FIXED_ENTRY_SIZE;
+        let resource_id = read_u32(bytes, base)?;
+        let data_offset = to_usize(read_u32(bytes, base + 4)?, "fixed_resource_data_offset")?;
+        let part_count = read_u32(bytes, base + 8)?;
+        let data_size = to_usize(read_u32(bytes, base + 12)?, "fixed_resource_data_size")?;
+        let resource_type_u32 = read_u32(bytes, base + 16)?;
+        let resource_type_id = u16::try_from(resource_type_u32).map_err(|_| {
+            BifBinaryError::InvalidData(format!(
+                "fixed resource[{fixed_index}] type id {resource_type_u32} exceeds u16 range"
+            ))
+        })?;
+
+        resource_entries.push((
+            resource_id,
+            ResourceTypeCode::from_raw_id(resource_type_id),
+            data_offset,
+            data_size,
+            BifResourceStorage::Fixed { part_count },
+        ));
+    }
+
+    let mut resources = Vec::with_capacity(resource_entries.len());
+    for (resource_index, (resource_id, resource_type, data_offset, data_size, storage)) in
         resource_entries.into_iter().enumerate()
     {
         check_data_slice_in_bounds(
@@ -278,6 +371,7 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
         resources.push(BifResource {
             resource_id: ResourceId::from_raw(resource_id),
             resource_type,
+            storage,
             data,
         });
     }
@@ -287,26 +381,52 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
 
 /// Writes a BIF archive to a writer.
 pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryError> {
-    let variable_count = u32::try_from(bif.resources.len())
+    let variable_resources: Vec<&BifResource> = bif
+        .resources
+        .iter()
+        .filter(|resource| matches!(resource.storage, BifResourceStorage::Variable))
+        .collect();
+    let fixed_resources: Vec<&BifResource> = bif
+        .resources
+        .iter()
+        .filter(|resource| matches!(resource.storage, BifResourceStorage::Fixed { .. }))
+        .collect();
+
+    let variable_count = u32::try_from(variable_resources.len())
         .map_err(|_| BifBinaryError::ValueOverflow("variable_count"))?;
+    let fixed_count = u32::try_from(fixed_resources.len())
+        .map_err(|_| BifBinaryError::ValueOverflow("fixed_count"))?;
     let variable_table_offset = u32::try_from(FILE_HEADER_SIZE)
         .map_err(|_| BifBinaryError::ValueOverflow("variable_table_offset"))?;
 
-    let variable_table_size = bif
-        .resources
+    let variable_table_size = variable_resources
         .len()
         .checked_mul(VARIABLE_ENTRY_SIZE)
         .ok_or(BifBinaryError::ValueOverflow("variable_table_size"))?;
+    let fixed_table_size = fixed_resources
+        .len()
+        .checked_mul(FIXED_ENTRY_SIZE)
+        .ok_or(BifBinaryError::ValueOverflow("fixed_table_size"))?;
 
-    let mut resource_offsets = Vec::with_capacity(bif.resources.len());
+    let mut variable_offsets = Vec::with_capacity(variable_resources.len());
+    let mut fixed_offsets = Vec::with_capacity(fixed_resources.len());
     let mut next_data_offset = FILE_HEADER_SIZE
         .checked_add(variable_table_size)
+        .and_then(|offset| offset.checked_add(fixed_table_size))
         .ok_or(BifBinaryError::ValueOverflow("data_offset"))?;
 
-    for resource in &bif.resources {
+    for resource in &variable_resources {
         next_data_offset = align_to_four(next_data_offset)
             .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?;
-        resource_offsets.push(next_data_offset);
+        variable_offsets.push(next_data_offset);
+        next_data_offset = next_data_offset
+            .checked_add(resource.data.len())
+            .ok_or(BifBinaryError::ValueOverflow("data_offset"))?;
+    }
+    for resource in &fixed_resources {
+        next_data_offset = align_to_four(next_data_offset)
+            .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?;
+        fixed_offsets.push(next_data_offset);
         next_data_offset = next_data_offset
             .checked_add(resource.data.len())
             .ok_or(BifBinaryError::ValueOverflow("data_offset"))?;
@@ -315,10 +435,10 @@ pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryErr
     writer.write_all(&BIF_MAGIC)?;
     writer.write_all(&BIF_VERSION_V10)?;
     write_u32(writer, variable_count)?;
-    write_u32(writer, 0)?; // fixed_count
+    write_u32(writer, fixed_count)?;
     write_u32(writer, variable_table_offset)?;
 
-    for (resource, data_offset) in bif.resources.iter().zip(resource_offsets.iter()) {
+    for (resource, data_offset) in variable_resources.iter().zip(variable_offsets.iter()) {
         write_u32(writer, resource.resource_id.raw())?;
         write_u32(
             writer,
@@ -333,10 +453,47 @@ pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryErr
         write_u32(writer, u32::from(resource.resource_type.raw_id()))?;
     }
 
+    for (resource, data_offset) in fixed_resources.iter().zip(fixed_offsets.iter()) {
+        let part_count = match resource.storage {
+            BifResourceStorage::Fixed { part_count } => part_count,
+            BifResourceStorage::Variable => {
+                unreachable!("fixed resource vector must only contain fixed entries")
+            }
+        };
+        write_u32(writer, resource.resource_id.raw())?;
+        write_u32(
+            writer,
+            u32::try_from(*data_offset)
+                .map_err(|_| BifBinaryError::ValueOverflow("fixed_data_offset"))?,
+        )?;
+        write_u32(writer, part_count)?;
+        write_u32(
+            writer,
+            u32::try_from(resource.data.len())
+                .map_err(|_| BifBinaryError::ValueOverflow("fixed_data_size"))?,
+        )?;
+        write_u32(writer, u32::from(resource.resource_type.raw_id()))?;
+    }
+
     let mut written_offset = FILE_HEADER_SIZE
         .checked_add(variable_table_size)
+        .and_then(|offset| offset.checked_add(fixed_table_size))
         .ok_or(BifBinaryError::ValueOverflow("written_offset"))?;
-    for (resource, target_offset) in bif.resources.iter().zip(resource_offsets.iter()) {
+    for (resource, target_offset) in variable_resources.iter().zip(variable_offsets.iter()) {
+        if written_offset < *target_offset {
+            let pad_len = target_offset
+                .checked_sub(written_offset)
+                .ok_or(BifBinaryError::ValueOverflow("padding"))?;
+            writer.write_all(&vec![0_u8; pad_len])?;
+            written_offset = *target_offset;
+        }
+
+        writer.write_all(&resource.data)?;
+        written_offset = written_offset
+            .checked_add(resource.data.len())
+            .ok_or(BifBinaryError::ValueOverflow("written_offset"))?;
+    }
+    for (resource, target_offset) in fixed_resources.iter().zip(fixed_offsets.iter()) {
         if written_offset < *target_offset {
             let pad_len = target_offset
                 .checked_sub(written_offset)
@@ -464,6 +621,61 @@ mod tests {
     }
 
     #[test]
+    fn roundtrip_includes_fixed_resource_entries() {
+        let mut bif = Bif::new();
+        bif.push_resource(0x0010_0000, 2017, b"abc".to_vec());
+        bif.push_fixed_resource(0x0010_4000, 2027, 3, b"fixed".to_vec());
+
+        let bytes = write_bif_to_vec(&bif).expect("write should succeed");
+        assert_eq!(
+            u32::from_le_bytes(bytes[8..12].try_into().expect("slice")),
+            1
+        );
+        assert_eq!(
+            u32::from_le_bytes(bytes[12..16].try_into().expect("slice")),
+            1
+        );
+
+        let parsed = read_bif_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed, bif);
+        assert_eq!(
+            parsed.resources[1].storage,
+            BifResourceStorage::Fixed { part_count: 3 }
+        );
+    }
+
+    #[test]
+    fn parses_fixed_resource_table_entries() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE + FIXED_ENTRY_SIZE + 4];
+        bytes[0..4].copy_from_slice(&BIF_MAGIC);
+        bytes[4..8].copy_from_slice(&BIF_VERSION_V10);
+        bytes[12..16].copy_from_slice(&1_u32.to_le_bytes()); // fixed_count
+        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+
+        let fixed_base = FILE_HEADER_SIZE;
+        bytes[fixed_base..fixed_base + 4].copy_from_slice(&0x0010_4000_u32.to_le_bytes()); // id
+        bytes[fixed_base + 4..fixed_base + 8]
+            .copy_from_slice(&((FILE_HEADER_SIZE + FIXED_ENTRY_SIZE) as u32).to_le_bytes()); // offset
+        bytes[fixed_base + 8..fixed_base + 12].copy_from_slice(&2_u32.to_le_bytes()); // part_count
+        bytes[fixed_base + 12..fixed_base + 16].copy_from_slice(&4_u32.to_le_bytes()); // size
+        bytes[fixed_base + 16..fixed_base + 20].copy_from_slice(&2027_u32.to_le_bytes()); // type
+        bytes[FILE_HEADER_SIZE + FIXED_ENTRY_SIZE..FILE_HEADER_SIZE + FIXED_ENTRY_SIZE + 4]
+            .copy_from_slice(&[1, 2, 3, 4]);
+
+        let bif = read_bif_from_bytes(&bytes).expect("fixed entries should parse");
+        assert_eq!(bif.resources.len(), 1);
+        assert_eq!(
+            bif.resources[0].storage,
+            BifResourceStorage::Fixed { part_count: 2 }
+        );
+        assert_eq!(bif.resources[0].data, vec![1, 2, 3, 4]);
+        assert_eq!(
+            bif.resource_by_id(0x0010_4000_u32),
+            Some([1, 2, 3, 4].as_slice())
+        );
+    }
+
+    #[test]
     fn rejects_invalid_magic() {
         let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
         bytes[0..4].copy_from_slice(b"NOPE");
@@ -489,18 +701,6 @@ mod tests {
 
         let err = read_bif_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, BifBinaryError::UnsupportedCompressedVariant));
-    }
-
-    #[test]
-    fn rejects_fixed_resources() {
-        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
-        bytes[0..4].copy_from_slice(&BIF_MAGIC);
-        bytes[4..8].copy_from_slice(&BIF_VERSION_V10);
-        bytes[12..16].copy_from_slice(&1_u32.to_le_bytes());
-        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
-
-        let err = read_bif_from_bytes(&bytes).expect_err("must fail");
-        assert!(matches!(err, BifBinaryError::UnsupportedFixedResources(1)));
     }
 
     #[test]

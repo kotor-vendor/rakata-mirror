@@ -59,6 +59,8 @@ pub use bif::Bif;
 pub use bif::BifBinaryError;
 /// In-memory BIF resource entry type.
 pub use bif::BifResource;
+/// BIF resource storage-table descriptor.
+pub use bif::BifResourceStorage;
 /// Trait for decoding format values from byte slices.
 pub use binary::DecodeBinary;
 /// Trait for encoding format values into byte vectors.

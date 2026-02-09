@@ -836,8 +836,9 @@ impl GffWriterState {
                     push_u32(&mut payload, substring.string_id);
                     let language_id = substring.string_id / 2;
                     let encoding = text_encoding_for_language(language_id)
-                        // TODO(kotor-formats/gff): Remove this error path once
-                        // language IDs 70..=72 are implemented in `kotor-core::text`.
+                        // Optional enhancement track: language IDs 70..=72
+                        // remain unsupported by default because they are not
+                        // required for vanilla K1/K2 parity.
                         .map_err(|err| {
                             GffBinaryError::UnsupportedLanguageEncoding(err.language_id.raw())
                         })?;
@@ -1285,8 +1286,9 @@ fn read_localized_string(
         })?;
         let language_id = string_id / 2;
         let encoding = text_encoding_for_language(language_id)
-            // TODO(kotor-formats/gff): Remove this error path once language
-            // IDs 70..=72 are implemented in `kotor-core::text`.
+            // Optional enhancement track: language IDs 70..=72 remain
+            // unsupported by default because they are not required for
+            // vanilla K1/K2 parity.
             .map_err(|err| GffBinaryError::UnsupportedLanguageEncoding(err.language_id.raw()))?;
         let text =
             decode_text_strict(bytes, encoding).map_err(|source| GffBinaryError::TextDecoding {

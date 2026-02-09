@@ -183,9 +183,9 @@ pub fn text_encoding_for_language(
         129 => TextEncoding::Big5,
         130 => TextEncoding::Gbk,
         131 => TextEncoding::ShiftJis,
-        // TODO(kotor-core/text): Add support for language IDs 70..=72
-        // (Armenian/Georgian/Tamil legacy codepages) when fixtures and a
-        // stable encoding backend are available.
+        // Optional enhancement track: add support for language IDs 70..=72
+        // (Armenian/Georgian/Tamil legacy codepages) only if downstream
+        // extended-localization use cases require it.
         70..=72 => {
             return Err(LanguageEncodingError { language_id });
         }

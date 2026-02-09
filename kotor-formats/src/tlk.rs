@@ -255,8 +255,8 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
 
     let language_id = LanguageId::from_raw(read_u32(bytes, 8)?);
     let text_encoding = text_encoding_for_language(language_id)
-        // TODO(kotor-formats/tlk): Remove this error path once language IDs
-        // 70..=72 are implemented in `kotor-core::text`.
+        // Optional enhancement track: language IDs 70..=72 remain unsupported
+        // by default because they are not required for vanilla K1/K2 parity.
         .map_err(|err| TlkBinaryError::UnsupportedLanguageEncoding(err.language_id.raw()))?;
     let entry_count = usize::try_from(read_u32(bytes, 12)?)
         .map_err(|_| TlkBinaryError::InvalidHeader("entry count does not fit usize".into()))?;
@@ -349,8 +349,8 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
 /// Writes a TLK to a writer in KotOR TLK V3.0 binary format.
 pub fn write_tlk<W: Write>(writer: &mut W, tlk: &Tlk) -> Result<(), TlkBinaryError> {
     let text_encoding = text_encoding_for_language(tlk.language_id)
-        // TODO(kotor-formats/tlk): Remove this error path once language IDs
-        // 70..=72 are implemented in `kotor-core::text`.
+        // Optional enhancement track: language IDs 70..=72 remain unsupported
+        // by default because they are not required for vanilla K1/K2 parity.
         .map_err(|err| TlkBinaryError::UnsupportedLanguageEncoding(err.language_id.raw()))?;
     let entry_count = u32::try_from(tlk.entries.len())
         .map_err(|_| TlkBinaryError::ValueOverflow("entry_count"))?;

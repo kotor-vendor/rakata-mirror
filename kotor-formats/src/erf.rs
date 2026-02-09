@@ -337,9 +337,7 @@ pub fn read_erf_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError> {
     let magic = read_fourcc(bytes, 0)?;
     let file_type = ErfFileType::from_fourcc(magic).ok_or(ErfBinaryError::InvalidMagic(magic))?;
     let version = read_fourcc(bytes, 4)?;
-    if version != ERF_VERSION_V10 {
-        return Err(ErfBinaryError::InvalidVersion(version));
-    }
+    binary::expect_fourcc(version, ERF_VERSION_V10).map_err(ErfBinaryError::InvalidVersion)?;
 
     let language_count = to_usize(read_u32(bytes, 8)?, "language_count")?;
     let localized_string_size = to_usize(read_u32(bytes, 12)?, "localized_string_size")?;

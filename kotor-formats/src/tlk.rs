@@ -228,14 +228,10 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
     }
 
     let magic = read_fourcc(bytes, 0)?;
-    if &magic != TLK_MAGIC {
-        return Err(TlkBinaryError::InvalidMagic(magic));
-    }
+    binary::expect_fourcc(magic, *TLK_MAGIC).map_err(TlkBinaryError::InvalidMagic)?;
 
     let version = read_fourcc(bytes, 4)?;
-    if &version != TLK_VERSION_V3 {
-        return Err(TlkBinaryError::InvalidVersion(version));
-    }
+    binary::expect_fourcc(version, *TLK_VERSION_V3).map_err(TlkBinaryError::InvalidVersion)?;
 
     let language_id = LanguageId::from_raw(read_u32(bytes, 8)?);
     let text_encoding = text_encoding_for_language(language_id)

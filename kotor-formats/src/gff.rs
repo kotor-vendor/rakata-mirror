@@ -921,9 +921,7 @@ fn parse_header(bytes: &[u8]) -> Result<GffHeader, GffBinaryError> {
     }
     let file_type = read_fourcc(bytes, 0)?;
     let version = read_fourcc(bytes, 4)?;
-    if version != GFF_VERSION_V32 {
-        return Err(GffBinaryError::InvalidVersion(version));
-    }
+    binary::expect_fourcc(version, GFF_VERSION_V32).map_err(GffBinaryError::InvalidVersion)?;
 
     let struct_offset = to_usize(read_u32(bytes, 8)?, "struct_offset")?;
     let struct_count = to_usize(read_u32(bytes, 12)?, "struct_count")?;

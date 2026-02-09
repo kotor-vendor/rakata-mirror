@@ -8,11 +8,15 @@
 
 /// Resource reference (`ResRef`) value type and validation errors.
 pub mod resref;
+/// TLK string-reference (`StrRef`) value type and conversion helpers.
+pub mod strref;
 /// Shared text encoding helpers for binary format parsers/writers.
 pub mod text;
 
 /// Fixed-length resource reference type used in KotOR binary formats.
 pub use resref::{ResRef, ResRefError};
+/// TLK string-reference wrapper used by cross-format structures.
+pub use strref::{StrRef, StrRefError, INVALID_STRREF_RAW};
 /// Decodes bytes using a supported KotOR text encoding.
 pub use text::decode_text;
 /// Decodes bytes using strict lossless behavior for supported encodings.

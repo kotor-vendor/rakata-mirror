@@ -6,6 +6,8 @@ use encoding_rs::{
     WINDOWS_1258, WINDOWS_874,
 };
 
+use crate::LanguageId;
+
 /// Text encodings currently used by supported KotOR formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TextEncoding {
@@ -87,7 +89,7 @@ impl std::error::Error for DecodeTextError {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LanguageEncodingError {
     /// Unsupported language ID.
-    pub language_id: u32,
+    pub language_id: LanguageId,
 }
 
 impl Display for LanguageEncodingError {
@@ -95,7 +97,7 @@ impl Display for LanguageEncodingError {
         write!(
             f,
             "unsupported language id {} for text encoding",
-            self.language_id
+            self.language_id.raw()
         )
     }
 }
@@ -150,8 +152,11 @@ pub fn encode_text(input: &str, encoding: TextEncoding) -> Result<Vec<u8>, Encod
 ///
 /// This mapping is shared by TLK and GFF localized-string paths so behavior
 /// stays centralized and avoids cross-crate drift.
-pub fn text_encoding_for_language(language_id: u32) -> Result<TextEncoding, LanguageEncodingError> {
-    let encoding = match language_id {
+pub fn text_encoding_for_language(
+    language_id: impl Into<LanguageId>,
+) -> Result<TextEncoding, LanguageEncodingError> {
+    let language_id = language_id.into();
+    let encoding = match language_id.raw() {
         // Official KotOR releases.
         0..=4 => TextEncoding::Windows1252,
         5 => TextEncoding::Windows1250,
@@ -306,6 +311,6 @@ mod tests {
     #[test]
     fn language_id_mapping_rejects_unsupported_legacy_codepages() {
         let err = text_encoding_for_language(70).expect_err("must fail");
-        assert_eq!(err.language_id, 70);
+        assert_eq!(err.language_id, LanguageId::from_raw(70));
     }
 }

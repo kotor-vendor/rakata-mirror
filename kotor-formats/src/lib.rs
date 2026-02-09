@@ -317,8 +317,8 @@ pub use tpc::Tpc;
 pub use tpc::TpcBinaryError;
 /// TPC header fields.
 pub use tpc::TpcHeader;
-/// Known TPC pixel-format mapping.
-pub use tpc::TpcKnownPixelFormat;
+/// Header-derived TPC pixel-format classification.
+pub use tpc::TpcHeaderPixelFormat;
 /// Raw TPC pixel-format code.
 pub use tpc::TpcPixelFormatCode;
 /// Reads binary 2DA data from a reader at the current stream position.

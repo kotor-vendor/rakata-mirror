@@ -38,9 +38,9 @@ const FILE_HEADER_SIZE: usize = 128;
 const RESERVED_SIZE: usize = 114;
 const CUBEMAP_LAYER_COUNT: usize = 6;
 
-/// Known TPC texture payload format for one pixel/mip interpretation path.
+/// Header-derived TPC texture payload format classification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TpcKnownPixelFormat {
+pub enum TpcHeaderPixelFormat {
     /// 8-bit greyscale uncompressed.
     Greyscale,
     /// 24-bit RGB uncompressed.
@@ -51,13 +51,17 @@ pub enum TpcKnownPixelFormat {
     Bgra,
     /// Block-compressed DXT1.
     Dxt1,
-    /// Block-compressed DXT5.
-    Dxt5,
+    /// Block-compressed 16-byte DXT family (`DXT3`/`DXT5`) payload.
+    ///
+    /// The TPC header's `pixel_type`/compression fields do not currently expose
+    /// enough information to disambiguate BC2 (`DXT3`) from BC3 (`DXT5`) for the
+    /// container-level API in this crate.
+    Dxt3OrDxt5,
 }
 
-impl TpcKnownPixelFormat {
+impl TpcHeaderPixelFormat {
     fn is_compressed(self) -> bool {
-        matches!(self, Self::Dxt1 | Self::Dxt5)
+        matches!(self, Self::Dxt1 | Self::Dxt3OrDxt5)
     }
 
     fn bytes_per_pixel(self) -> Option<usize> {
@@ -65,14 +69,14 @@ impl TpcKnownPixelFormat {
             Self::Greyscale => Some(1),
             Self::Rgb => Some(3),
             Self::Rgba | Self::Bgra => Some(4),
-            Self::Dxt1 | Self::Dxt5 => None,
+            Self::Dxt1 | Self::Dxt3OrDxt5 => None,
         }
     }
 
     fn bytes_per_block(self) -> Option<usize> {
         match self {
             Self::Dxt1 => Some(8),
-            Self::Dxt5 => Some(16),
+            Self::Dxt3OrDxt5 => Some(16),
             _ => None,
         }
     }
@@ -89,16 +93,19 @@ pub struct TpcPixelFormatCode {
 
 impl TpcPixelFormatCode {
     /// Returns known format mapping when this code is currently supported.
-    pub const fn known_format(self) -> Option<TpcKnownPixelFormat> {
-        // TODO(tpc-parity): Confirm and add remaining valid TPC pixel-type mappings
-        // from fixture coverage and engine behavior notes.
+    pub const fn known_format(self) -> Option<TpcHeaderPixelFormat> {
+        // TODO(tpc-evidence): Validate TPC compressed pixel_type signaling against
+        // direct engine behavior (disassembly/fixtures), especially whether and how
+        // BC2 (DXT3) vs BC3 (DXT5) are disambiguated in game-native paths.
+        // TODO(tpc-parity): Fixture-validate additional pixel-type codes, if any,
+        // beyond the currently observed/implemented container mappings.
         match (self.compressed, self.pixel_type) {
-            (false, 1) => Some(TpcKnownPixelFormat::Greyscale),
-            (false, 2) => Some(TpcKnownPixelFormat::Rgb),
-            (false, 4) => Some(TpcKnownPixelFormat::Rgba),
-            (false, 12) => Some(TpcKnownPixelFormat::Bgra),
-            (true, 2) => Some(TpcKnownPixelFormat::Dxt1),
-            (true, 4) => Some(TpcKnownPixelFormat::Dxt5),
+            (false, 1) => Some(TpcHeaderPixelFormat::Greyscale),
+            (false, 2) => Some(TpcHeaderPixelFormat::Rgb),
+            (false, 4) => Some(TpcHeaderPixelFormat::Rgba),
+            (false, 12) => Some(TpcHeaderPixelFormat::Bgra),
+            (true, 2) => Some(TpcHeaderPixelFormat::Dxt1),
+            (true, 4) => Some(TpcHeaderPixelFormat::Dxt3OrDxt5),
             _ => None,
         }
     }
@@ -162,7 +169,7 @@ impl Tpc {
     }
 
     /// Returns known pixel format if this header code is currently supported.
-    pub fn known_pixel_format(&self) -> Option<TpcKnownPixelFormat> {
+    pub fn known_pixel_format(&self) -> Option<TpcHeaderPixelFormat> {
         self.header.pixel_format_code().known_format()
     }
 
@@ -401,7 +408,7 @@ fn expected_payload_size(header: &TpcHeader) -> Result<usize, TpcBinaryError> {
 }
 
 fn mip_level_size(
-    format: TpcKnownPixelFormat,
+    format: TpcHeaderPixelFormat,
     width: usize,
     height: usize,
 ) -> Result<usize, TpcBinaryError> {
@@ -472,7 +479,10 @@ mod tests {
 
         assert_eq!(parsed, tpc);
         assert_eq!(parsed.txi_text(), "mipmap 0\ncube 1");
-        assert_eq!(parsed.known_pixel_format(), Some(TpcKnownPixelFormat::Rgba));
+        assert_eq!(
+            parsed.known_pixel_format(),
+            Some(TpcHeaderPixelFormat::Rgba)
+        );
     }
 
     #[test]
@@ -486,7 +496,10 @@ mod tests {
 
         assert!(parsed.is_cube_map());
         assert_eq!(parsed.payload.len(), 48);
-        assert_eq!(parsed.known_pixel_format(), Some(TpcKnownPixelFormat::Dxt1));
+        assert_eq!(
+            parsed.known_pixel_format(),
+            Some(TpcHeaderPixelFormat::Dxt1)
+        );
     }
 
     #[test]
@@ -517,5 +530,46 @@ mod tests {
         let tpc = Tpc::new(header, vec![0_u8; 8], Vec::new());
         let err = write_tpc_to_vec(&tpc).expect_err("must fail");
         assert!(matches!(err, TpcBinaryError::InvalidData(_)));
+    }
+
+    #[test]
+    fn pixel_format_code_mapping_matches_supported_matrix() {
+        let supported = [
+            ((false, 1_u8), TpcHeaderPixelFormat::Greyscale),
+            ((false, 2_u8), TpcHeaderPixelFormat::Rgb),
+            ((false, 4_u8), TpcHeaderPixelFormat::Rgba),
+            ((false, 12_u8), TpcHeaderPixelFormat::Bgra),
+            ((true, 2_u8), TpcHeaderPixelFormat::Dxt1),
+            ((true, 4_u8), TpcHeaderPixelFormat::Dxt3OrDxt5),
+        ];
+
+        for ((compressed, pixel_type), expected) in supported {
+            let code = TpcPixelFormatCode {
+                compressed,
+                pixel_type,
+            };
+            assert_eq!(code.known_format(), Some(expected));
+        }
+
+        let unsupported = [(true, 1_u8), (true, 12_u8), (false, 9_u8), (true, 9_u8)];
+        for (compressed, pixel_type) in unsupported {
+            let code = TpcPixelFormatCode {
+                compressed,
+                pixel_type,
+            };
+            assert_eq!(code.known_format(), None);
+        }
+    }
+
+    #[test]
+    fn compressed_pixel_type_four_maps_to_16_byte_block_family() {
+        let header = make_header(16, 4, 4, 4, 1);
+        let tpc = Tpc::new(header, vec![0_u8; 16], Vec::new());
+        let bytes = write_tpc_to_vec(&tpc).expect("write should succeed");
+        let parsed = read_tpc_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(
+            parsed.known_pixel_format(),
+            Some(TpcHeaderPixelFormat::Dxt3OrDxt5)
+        );
     }
 }

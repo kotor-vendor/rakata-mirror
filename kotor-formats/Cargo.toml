@@ -5,8 +5,13 @@ edition = "2021"
 license = "LGPL-3.0-or-later"
 publish = false
 
+[features]
+default = []
+bzf = ["dep:lzma-rust2"]
+
 [dependencies]
 ddsfile = "0.5"
 kotor-core = { path = "../kotor-core" }
 kotor-resource = { path = "../kotor-resource" }
+lzma-rust2 = { version = "0.13", optional = true }
 tinytga = "0.5"

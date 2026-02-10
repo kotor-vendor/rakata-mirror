@@ -5,6 +5,7 @@
 //! ## Scope of this first slice
 //! - Typed access for high-value creature fields (identity, scripts, core stats).
 //! - Typed handling for `SkillList` and `ClassList` / `KnownList0` spell data.
+//! - Typed handling for `FeatList`, `Equip_ItemList`, and `ItemList`.
 //! - Loss-aware conversion by preserving unmodeled fields through source templates.
 //!
 //! ## Field Layout (simplified)
@@ -19,6 +20,9 @@
 //! +-- ClassList                          (List<Struct>)
 //! |   +-- Class / ClassLevel
 //! |   `-- KnownList0                     (List<Struct Spell>)
+//! +-- FeatList                           (List<Struct Feat>)
+//! +-- Equip_ItemList                     (List<Struct EquippedRes/Dropable>)
+//! +-- ItemList                           (List<Struct InventoryRes/...>)
 //! `-- additional fields preserved via source template
 //! ```
 
@@ -164,6 +168,12 @@ pub struct Utc {
     pub skills: UtcSkills,
     /// Class entries from `ClassList`.
     pub classes: Vec<UtcClass>,
+    /// Feat identifiers from `FeatList` (`Feat`).
+    pub feats: Vec<u16>,
+    /// Equipped-item entries from `Equip_ItemList`.
+    pub equipment: Vec<UtcEquipmentItem>,
+    /// Inventory entries from `ItemList`.
+    pub inventory: Vec<UtcInventoryItem>,
     source_root: Option<GffStruct>,
 }
 
@@ -235,6 +245,9 @@ impl Default for Utc {
             on_user_defined: String::new(),
             skills: UtcSkills::default(),
             classes: Vec::new(),
+            feats: Vec::new(),
+            equipment: Vec::new(),
+            inventory: Vec::new(),
             source_root: None,
         }
     }
@@ -279,9 +292,51 @@ impl Utc {
             None => Vec::new(),
         };
 
-        // TODO(kotor-generics/utc): Extend typed UTC coverage to inventory,
-        // equipment, feat ordering, and remaining secondary stat fields after
-        // the initial `UTI` bootstrap is in place.
+        let feats = match root.field("FeatList") {
+            Some(GffValue::List(feat_structs)) => feat_structs
+                .iter()
+                .map(|feat_struct| get_u16(feat_struct, "Feat").unwrap_or(0))
+                .collect::<Vec<_>>(),
+            Some(_) => {
+                return Err(UtcError::TypeMismatch {
+                    field: "FeatList",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        let equipment = match root.field("Equip_ItemList") {
+            Some(GffValue::List(equipment_structs)) => equipment_structs
+                .iter()
+                .map(UtcEquipmentItem::from_struct)
+                .collect::<Vec<_>>(),
+            Some(_) => {
+                return Err(UtcError::TypeMismatch {
+                    field: "Equip_ItemList",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        let inventory = match root.field("ItemList") {
+            Some(GffValue::List(inventory_structs)) => inventory_structs
+                .iter()
+                .map(UtcInventoryItem::from_struct)
+                .collect::<Vec<_>>(),
+            Some(_) => {
+                return Err(UtcError::TypeMismatch {
+                    field: "ItemList",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        // TODO(kotor-generics/utc): Extend typed UTC coverage to remaining
+        // secondary stats and game/toolset-specific fields after baseline
+        // parity for ARE/UTC/UTI is complete.
         Ok(Self {
             template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
             tag: get_string(root, "Tag").unwrap_or_default(),
@@ -352,6 +407,9 @@ impl Utc {
             on_user_defined: get_resref(root, "ScriptUserDefine").unwrap_or_default(),
             skills,
             classes,
+            feats,
+            equipment,
+            inventory,
             source_root: Some(root.clone()),
         })
     }
@@ -593,6 +651,37 @@ impl Utc {
             .collect::<Vec<GffStruct>>();
         upsert_field(&mut root, "ClassList", GffValue::List(class_structs));
 
+        let existing_feat_structs = match root.field("FeatList") {
+            Some(GffValue::List(list)) => Some(list.clone()),
+            _ => None,
+        };
+        upsert_field(
+            &mut root,
+            "FeatList",
+            GffValue::List(write_feat_structs(
+                &self.feats,
+                existing_feat_structs.as_deref(),
+            )),
+        );
+
+        let equipment_structs = self
+            .equipment
+            .iter()
+            .map(UtcEquipmentItem::to_struct)
+            .collect::<Vec<GffStruct>>();
+        upsert_field(
+            &mut root,
+            "Equip_ItemList",
+            GffValue::List(equipment_structs),
+        );
+
+        let inventory_structs = self
+            .inventory
+            .iter()
+            .map(UtcInventoryItem::to_struct)
+            .collect::<Vec<GffStruct>>();
+        upsert_field(&mut root, "ItemList", GffValue::List(inventory_structs));
+
         Gff::new(*b"UTC ", root)
     }
 }
@@ -730,6 +819,131 @@ impl UtcClass {
     }
 }
 
+/// One equipped item entry from `Equip_ItemList`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UtcEquipmentItem {
+    /// Equipment slot identifier from list struct id.
+    pub slot_id: i32,
+    /// Equipped item resref (`EquippedRes`).
+    pub resref: String,
+    /// Drop flag (`Dropable`).
+    pub droppable: bool,
+    source_struct: Option<GffStruct>,
+}
+
+impl UtcEquipmentItem {
+    /// Creates a new equipped-item entry.
+    pub fn new(slot_id: i32, resref: impl Into<String>) -> Self {
+        Self {
+            slot_id,
+            resref: resref.into(),
+            droppable: false,
+            source_struct: None,
+        }
+    }
+
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            slot_id: structure.struct_id,
+            resref: get_resref(structure, "EquippedRes").unwrap_or_default(),
+            droppable: get_bool(structure, "Dropable").unwrap_or(false),
+            source_struct: Some(structure.clone()),
+        }
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut structure = self
+            .source_struct
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(self.slot_id));
+        structure.struct_id = self.slot_id;
+
+        upsert_field(
+            &mut structure,
+            "EquippedRes",
+            GffValue::ResRef(self.resref.clone()),
+        );
+        if self.droppable {
+            upsert_field(&mut structure, "Dropable", GffValue::UInt8(1));
+        } else {
+            remove_field(&mut structure, "Dropable");
+        }
+
+        structure
+    }
+}
+
+/// One inventory item entry from `ItemList`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UtcInventoryItem {
+    /// Inventory entry identifier from list struct id.
+    pub entry_id: i32,
+    /// Inventory item resref (`InventoryRes`).
+    pub resref: String,
+    /// Drop flag (`Dropable`).
+    pub droppable: bool,
+    /// Optional inventory grid X (`Repos_PosX`).
+    pub repos_pos_x: Option<u16>,
+    /// Optional inventory grid Y (`Repos_Posy`).
+    pub repos_pos_y: Option<u16>,
+    source_struct: Option<GffStruct>,
+}
+
+impl UtcInventoryItem {
+    /// Creates a new inventory-item entry.
+    pub fn new(entry_id: i32, resref: impl Into<String>) -> Self {
+        Self {
+            entry_id,
+            resref: resref.into(),
+            droppable: false,
+            repos_pos_x: None,
+            repos_pos_y: None,
+            source_struct: None,
+        }
+    }
+
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            entry_id: structure.struct_id,
+            resref: get_resref(structure, "InventoryRes").unwrap_or_default(),
+            droppable: get_bool(structure, "Dropable").unwrap_or(false),
+            repos_pos_x: get_u16(structure, "Repos_PosX"),
+            repos_pos_y: get_u16(structure, "Repos_Posy"),
+            source_struct: Some(structure.clone()),
+        }
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut structure = self
+            .source_struct
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(self.entry_id));
+        structure.struct_id = self.entry_id;
+
+        upsert_field(
+            &mut structure,
+            "InventoryRes",
+            GffValue::ResRef(self.resref.clone()),
+        );
+        if self.droppable {
+            upsert_field(&mut structure, "Dropable", GffValue::UInt8(1));
+        } else {
+            remove_field(&mut structure, "Dropable");
+        }
+
+        match self.repos_pos_x {
+            Some(value) => upsert_field(&mut structure, "Repos_PosX", GffValue::UInt16(value)),
+            None => remove_field(&mut structure, "Repos_PosX"),
+        }
+        match self.repos_pos_y {
+            Some(value) => upsert_field(&mut structure, "Repos_Posy", GffValue::UInt16(value)),
+            None => remove_field(&mut structure, "Repos_Posy"),
+        }
+
+        structure
+    }
+}
+
 /// Errors produced while reading or writing typed UTC data.
 #[derive(Debug)]
 pub enum UtcError {
@@ -814,6 +1028,28 @@ fn upsert_field(structure: &mut GffStruct, label: &str, value: GffValue) {
     } else {
         structure.push_field(label.to_string(), value);
     }
+}
+
+fn remove_field(structure: &mut GffStruct, label: &str) {
+    structure.fields.retain(|field| field.label != label);
+}
+
+fn write_feat_structs(feats: &[u16], existing: Option<&[GffStruct]>) -> Vec<GffStruct> {
+    let mut feat_structs = existing.map_or_else(Vec::new, <[GffStruct]>::to_vec);
+
+    while feat_structs.len() < feats.len() {
+        feat_structs.push(GffStruct::new(1));
+    }
+    if feat_structs.len() > feats.len() {
+        feat_structs.truncate(feats.len());
+    }
+
+    for (idx, feat_id) in feats.iter().copied().enumerate() {
+        let feat_struct = &mut feat_structs[idx];
+        upsert_field(feat_struct, "Feat", GffValue::UInt16(feat_id));
+    }
+
+    feat_structs
 }
 
 fn default_skill_structs() -> Vec<GffStruct> {
@@ -1015,6 +1251,27 @@ mod tests {
             .find(|class| class.class_id == 1 && class.class_level == 3)
             .expect("fixture should contain class_id=1 level=3");
         assert_eq!(scout_class.powers, vec![9, 11]);
+
+        assert_eq!(utc.feats, vec![93, 94]);
+
+        assert_eq!(utc.equipment.len(), 2);
+        assert_eq!(utc.equipment[0].slot_id, 2);
+        assert_eq!(utc.equipment[0].resref, "mineruniform");
+        assert!(utc.equipment[0].droppable);
+        assert_eq!(utc.equipment[1].slot_id, 131_072);
+        assert_eq!(utc.equipment[1].resref, "g_i_crhide008");
+        assert!(!utc.equipment[1].droppable);
+
+        assert_eq!(utc.inventory.len(), 4);
+        assert_eq!(utc.inventory[0].entry_id, 0);
+        assert_eq!(utc.inventory[0].resref, "g_w_thermldet01");
+        assert!(utc.inventory[0].droppable);
+        assert_eq!(utc.inventory[1].entry_id, 1);
+        assert_eq!(utc.inventory[1].resref, "g_w_thermldet01");
+        assert!(!utc.inventory[1].droppable);
+        assert_eq!(utc.inventory[3].resref, "g_w_thermldet02");
+        assert_eq!(utc.inventory[3].repos_pos_x, Some(3));
+        assert_eq!(utc.inventory[3].repos_pos_y, Some(0));
     }
 
     #[test]
@@ -1023,13 +1280,13 @@ mod tests {
         let rebuilt = utc.to_gff();
 
         // Not currently modeled in `Utc`, should be preserved via source template.
-        let feat_list = rebuilt
+        let template_list = rebuilt
             .root
-            .field("FeatList")
+            .field("TemplateList")
             .expect("unmodeled field must remain");
-        match feat_list {
-            GffValue::List(values) => assert_eq!(values.len(), 2),
-            _ => panic!("FeatList must remain a list"),
+        match template_list {
+            GffValue::List(values) => assert!(values.is_empty()),
+            _ => panic!("TemplateList must remain a list"),
         }
     }
 
@@ -1039,6 +1296,18 @@ mod tests {
         utc.tag = "Coorta_Mod".to_string();
         utc.on_spawn = "k_new_spawn".to_string();
         utc.skills.persuade = 12;
+        utc.feats = vec![94, 93, 120];
+        utc.equipment[0].resref = "g_a_class4001".to_string();
+        utc.equipment[0].droppable = false;
+        utc.inventory[0].resref = "g_w_blstrrfl01".to_string();
+        utc.inventory.push(UtcInventoryItem {
+            entry_id: 4,
+            resref: "g_i_progspike01".to_string(),
+            droppable: true,
+            repos_pos_x: Some(4),
+            repos_pos_y: Some(0),
+            source_struct: None,
+        });
 
         let encoded = write_utc_to_vec(&utc).expect("encode");
         let reparsed = read_utc_from_bytes(&encoded).expect("decode");
@@ -1046,6 +1315,14 @@ mod tests {
         assert_eq!(reparsed.tag, "Coorta_Mod");
         assert_eq!(reparsed.on_spawn, "k_new_spawn");
         assert_eq!(reparsed.skills.persuade, 12);
+        assert_eq!(reparsed.feats, vec![94, 93, 120]);
+        assert_eq!(reparsed.equipment[0].resref, "g_a_class4001");
+        assert!(!reparsed.equipment[0].droppable);
+        assert_eq!(reparsed.inventory[0].resref, "g_w_blstrrfl01");
+        assert_eq!(reparsed.inventory.len(), 5);
+        assert_eq!(reparsed.inventory[4].entry_id, 4);
+        assert_eq!(reparsed.inventory[4].resref, "g_i_progspike01");
+        assert!(reparsed.inventory[4].droppable);
     }
 
     #[test]

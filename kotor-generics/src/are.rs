@@ -40,6 +40,10 @@ use kotor_formats::{
 /// Typed ARE model built from/to [`Gff`] data.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Are {
+    /// Legacy area id (`ID`).
+    pub unused_id: i32,
+    /// Legacy creator id (`Creator_ID`).
+    pub creator_id: i32,
     /// Area format version (`Version`).
     pub version: u32,
     /// Area tag (`Tag`).
@@ -54,6 +58,42 @@ pub struct Are {
     pub camera_style: i32,
     /// Default environment map resref (`DefaultEnvMap`).
     pub default_envmap: String,
+    /// Grass texture resref (`Grass_TexName`).
+    pub grass_texture: String,
+    /// Grass density (`Grass_Density`).
+    pub grass_density: f32,
+    /// Grass quad size (`Grass_QuadSize`).
+    pub grass_size: f32,
+    /// Grass probability lower-left (`Grass_Prob_LL`).
+    pub grass_prob_ll: f32,
+    /// Grass probability lower-right (`Grass_Prob_LR`).
+    pub grass_prob_lr: f32,
+    /// Grass probability upper-left (`Grass_Prob_UL`).
+    pub grass_prob_ul: f32,
+    /// Grass probability upper-right (`Grass_Prob_UR`).
+    pub grass_prob_ur: f32,
+    /// Sun fog enabled (`SunFogOn`).
+    pub fog_enabled: bool,
+    /// Sun fog near distance (`SunFogNear`).
+    pub fog_near: f32,
+    /// Sun fog far distance (`SunFogFar`).
+    pub fog_far: f32,
+    /// Sun shadows enabled (`SunShadows`).
+    pub shadows: bool,
+    /// Shadow opacity (`ShadowOpacity`).
+    pub shadow_opacity: u8,
+    /// Wind power (`WindPower`).
+    pub wind_power: i32,
+    /// Unescapable area flag (`Unescapable`).
+    pub unescapable: bool,
+    /// Disable transit flag (`DisableTransit`).
+    pub disable_transit: bool,
+    /// Stealth XP enabled (`StealthXPEnabled`).
+    pub stealth_xp: bool,
+    /// Stealth XP loss (`StealthXPLoss`).
+    pub stealth_xp_loss: u32,
+    /// Stealth XP max (`StealthXPMax`).
+    pub stealth_xp_max: u32,
     /// Enter script resref (`OnEnter`).
     pub on_enter: String,
     /// Exit script resref (`OnExit`).
@@ -72,6 +112,76 @@ pub struct Are {
     pub chance_snow: i32,
     /// Chance of lightning (`ChanceLightning`, K2).
     pub chance_lightning: i32,
+    /// Mod spot-check modifier (`ModSpotCheck`).
+    pub mod_spot_check: i32,
+    /// Mod listen-check modifier (`ModListenCheck`).
+    pub mod_listen_check: i32,
+    /// Moon ambient color (`MoonAmbientColor`).
+    pub moon_ambient_color: u32,
+    /// Moon diffuse color (`MoonDiffuseColor`).
+    pub moon_diffuse_color: u32,
+    /// Moon fog enabled (`MoonFogOn`).
+    pub moon_fog_enabled: bool,
+    /// Moon fog near distance (`MoonFogNear`).
+    pub moon_fog_near: f32,
+    /// Moon fog far distance (`MoonFogFar`).
+    pub moon_fog_far: f32,
+    /// Moon fog color (`MoonFogColor`).
+    pub moon_fog_color: u32,
+    /// Moon shadows enabled (`MoonShadows`).
+    pub moon_shadows: bool,
+    /// Sun ambient color (`SunAmbientColor`).
+    pub sun_ambient_color: u32,
+    /// Sun diffuse color (`SunDiffuseColor`).
+    pub sun_diffuse_color: u32,
+    /// Dynamic ambient color (`DynAmbientColor`).
+    pub dynamic_ambient_color: u32,
+    /// Sun fog color (`SunFogColor`).
+    pub sun_fog_color: u32,
+    /// Grass ambient color (`Grass_Ambient`).
+    pub grass_ambient_color: u32,
+    /// Grass diffuse color (`Grass_Diffuse`).
+    pub grass_diffuse_color: u32,
+    /// Grass emissive color (`Grass_Emissive`).
+    pub grass_emissive_color: u32,
+    /// Dirty overlay color one (`DirtyARGBOne`).
+    pub dirty_argb_one: i32,
+    /// Dirty overlay size one (`DirtySizeOne`).
+    pub dirty_size_one: i32,
+    /// Dirty overlay formula one (`DirtyFormulaOne`).
+    pub dirty_formula_one: i32,
+    /// Dirty overlay func one (`DirtyFuncOne`).
+    pub dirty_func_one: i32,
+    /// Dirty overlay color two (`DirtyARGBTwo`).
+    pub dirty_argb_two: i32,
+    /// Dirty overlay size two (`DirtySizeTwo`).
+    pub dirty_size_two: i32,
+    /// Dirty overlay formula two (`DirtyFormulaTwo`).
+    pub dirty_formula_two: i32,
+    /// Dirty overlay func two (`DirtyFuncTwo`).
+    pub dirty_func_two: i32,
+    /// Dirty overlay color three (`DirtyARGBThree`).
+    pub dirty_argb_three: i32,
+    /// Dirty overlay size three (`DirtySizeThree`).
+    pub dirty_size_three: i32,
+    /// Dirty overlay formula three (`DirtyFormulaThre`).
+    pub dirty_formula_three: i32,
+    /// Dirty overlay func three (`DirtyFuncThree`).
+    pub dirty_func_three: i32,
+    /// Is-night flag (`IsNight`).
+    pub is_night: bool,
+    /// Lighting scheme (`LightingScheme`).
+    pub lighting_scheme: u8,
+    /// Day/night cycle flag (`DayNightCycle`).
+    pub day_night_cycle: u8,
+    /// No-rest flag (`NoRest`).
+    pub no_rest: bool,
+    /// No-hang-back flag (`NoHangBack`).
+    pub no_hang_back: bool,
+    /// Player-only flag (`PlayerOnly`).
+    pub player_only: bool,
+    /// Player-vs-player mode (`PlayerVsPlayer`).
+    pub player_vs_player: u8,
     /// Embedded map metadata (`Map` struct).
     pub map: AreMap,
     /// Embedded room metadata (`Rooms` list).
@@ -82,6 +192,8 @@ pub struct Are {
 impl Default for Are {
     fn default() -> Self {
         Self {
+            unused_id: 0,
+            creator_id: 0,
             version: 0,
             tag: String::new(),
             name: GffLocalizedString::new(StrRef::invalid()),
@@ -89,6 +201,24 @@ impl Default for Are {
             alpha_test: 0.0,
             camera_style: 0,
             default_envmap: String::new(),
+            grass_texture: String::new(),
+            grass_density: 0.0,
+            grass_size: 0.0,
+            grass_prob_ll: 0.0,
+            grass_prob_lr: 0.0,
+            grass_prob_ul: 0.0,
+            grass_prob_ur: 0.0,
+            fog_enabled: false,
+            fog_near: 0.0,
+            fog_far: 0.0,
+            shadows: false,
+            shadow_opacity: 0,
+            wind_power: 0,
+            unescapable: false,
+            disable_transit: false,
+            stealth_xp: false,
+            stealth_xp_loss: 0,
+            stealth_xp_max: 0,
             on_enter: String::new(),
             on_exit: String::new(),
             on_heartbeat: String::new(),
@@ -98,6 +228,41 @@ impl Default for Are {
             chance_rain: 0,
             chance_snow: 0,
             chance_lightning: 0,
+            mod_spot_check: 0,
+            mod_listen_check: 0,
+            moon_ambient_color: 0,
+            moon_diffuse_color: 0,
+            moon_fog_enabled: false,
+            moon_fog_near: 0.0,
+            moon_fog_far: 0.0,
+            moon_fog_color: 0,
+            moon_shadows: false,
+            sun_ambient_color: 0,
+            sun_diffuse_color: 0,
+            dynamic_ambient_color: 0,
+            sun_fog_color: 0,
+            grass_ambient_color: 0,
+            grass_diffuse_color: 0,
+            grass_emissive_color: 0,
+            dirty_argb_one: 0,
+            dirty_size_one: 0,
+            dirty_formula_one: 0,
+            dirty_func_one: 0,
+            dirty_argb_two: 0,
+            dirty_size_two: 0,
+            dirty_formula_two: 0,
+            dirty_func_two: 0,
+            dirty_argb_three: 0,
+            dirty_size_three: 0,
+            dirty_formula_three: 0,
+            dirty_func_three: 0,
+            is_night: false,
+            lighting_scheme: 0,
+            day_night_cycle: 0,
+            no_rest: false,
+            no_hang_back: false,
+            player_only: false,
+            player_vs_player: 0,
             map: AreMap::default(),
             rooms: Vec::new(),
             source_root: None,
@@ -144,9 +309,12 @@ impl Are {
             None => Vec::new(),
         };
 
-        // TODO(kotor-generics/are): Extend typed ARE coverage to the remaining
-        // root/map/room fields once `UTC`/`UTI` baseline is complete.
+        // TODO(kotor-generics/are): Extend typed ARE coverage to remaining
+        // specialized fields (for example `Expansion_List` semantics and any
+        // map/room variants not present in distributable fixtures).
         Ok(Self {
+            unused_id: get_i32(root, "ID").unwrap_or(0),
+            creator_id: get_i32(root, "Creator_ID").unwrap_or(0),
             version: get_u32(root, "Version").unwrap_or(0),
             tag: get_string(root, "Tag").unwrap_or_default(),
             name: get_locstring(root, "Name")
@@ -156,6 +324,24 @@ impl Are {
             alpha_test: get_f32(root, "AlphaTest").unwrap_or(0.0),
             camera_style: get_i32(root, "CameraStyle").unwrap_or(0),
             default_envmap: get_resref(root, "DefaultEnvMap").unwrap_or_default(),
+            grass_texture: get_resref(root, "Grass_TexName").unwrap_or_default(),
+            grass_density: get_f32(root, "Grass_Density").unwrap_or(0.0),
+            grass_size: get_f32(root, "Grass_QuadSize").unwrap_or(0.0),
+            grass_prob_ll: get_f32(root, "Grass_Prob_LL").unwrap_or(0.0),
+            grass_prob_lr: get_f32(root, "Grass_Prob_LR").unwrap_or(0.0),
+            grass_prob_ul: get_f32(root, "Grass_Prob_UL").unwrap_or(0.0),
+            grass_prob_ur: get_f32(root, "Grass_Prob_UR").unwrap_or(0.0),
+            fog_enabled: get_bool(root, "SunFogOn").unwrap_or(false),
+            fog_near: get_f32(root, "SunFogNear").unwrap_or(0.0),
+            fog_far: get_f32(root, "SunFogFar").unwrap_or(0.0),
+            shadows: get_bool(root, "SunShadows").unwrap_or(false),
+            shadow_opacity: get_u8(root, "ShadowOpacity").unwrap_or(0),
+            wind_power: get_i32(root, "WindPower").unwrap_or(0),
+            unescapable: get_bool(root, "Unescapable").unwrap_or(false),
+            disable_transit: get_bool(root, "DisableTransit").unwrap_or(false),
+            stealth_xp: get_bool(root, "StealthXPEnabled").unwrap_or(false),
+            stealth_xp_loss: get_u32(root, "StealthXPLoss").unwrap_or(0),
+            stealth_xp_max: get_u32(root, "StealthXPMax").unwrap_or(0),
             on_enter: get_resref(root, "OnEnter").unwrap_or_default(),
             on_exit: get_resref(root, "OnExit").unwrap_or_default(),
             on_heartbeat: get_resref(root, "OnHeartbeat").unwrap_or_default(),
@@ -165,6 +351,41 @@ impl Are {
             chance_rain: get_i32(root, "ChanceRain").unwrap_or(0),
             chance_snow: get_i32(root, "ChanceSnow").unwrap_or(0),
             chance_lightning: get_i32(root, "ChanceLightning").unwrap_or(0),
+            mod_spot_check: get_i32(root, "ModSpotCheck").unwrap_or(0),
+            mod_listen_check: get_i32(root, "ModListenCheck").unwrap_or(0),
+            moon_ambient_color: get_u32(root, "MoonAmbientColor").unwrap_or(0),
+            moon_diffuse_color: get_u32(root, "MoonDiffuseColor").unwrap_or(0),
+            moon_fog_enabled: get_bool(root, "MoonFogOn").unwrap_or(false),
+            moon_fog_near: get_f32(root, "MoonFogNear").unwrap_or(0.0),
+            moon_fog_far: get_f32(root, "MoonFogFar").unwrap_or(0.0),
+            moon_fog_color: get_u32(root, "MoonFogColor").unwrap_or(0),
+            moon_shadows: get_bool(root, "MoonShadows").unwrap_or(false),
+            sun_ambient_color: get_u32(root, "SunAmbientColor").unwrap_or(0),
+            sun_diffuse_color: get_u32(root, "SunDiffuseColor").unwrap_or(0),
+            dynamic_ambient_color: get_u32(root, "DynAmbientColor").unwrap_or(0),
+            sun_fog_color: get_u32(root, "SunFogColor").unwrap_or(0),
+            grass_ambient_color: get_u32(root, "Grass_Ambient").unwrap_or(0),
+            grass_diffuse_color: get_u32(root, "Grass_Diffuse").unwrap_or(0),
+            grass_emissive_color: get_u32(root, "Grass_Emissive").unwrap_or(0),
+            dirty_argb_one: get_i32(root, "DirtyARGBOne").unwrap_or(0),
+            dirty_size_one: get_i32(root, "DirtySizeOne").unwrap_or(0),
+            dirty_formula_one: get_i32(root, "DirtyFormulaOne").unwrap_or(0),
+            dirty_func_one: get_i32(root, "DirtyFuncOne").unwrap_or(0),
+            dirty_argb_two: get_i32(root, "DirtyARGBTwo").unwrap_or(0),
+            dirty_size_two: get_i32(root, "DirtySizeTwo").unwrap_or(0),
+            dirty_formula_two: get_i32(root, "DirtyFormulaTwo").unwrap_or(0),
+            dirty_func_two: get_i32(root, "DirtyFuncTwo").unwrap_or(0),
+            dirty_argb_three: get_i32(root, "DirtyARGBThree").unwrap_or(0),
+            dirty_size_three: get_i32(root, "DirtySizeThree").unwrap_or(0),
+            dirty_formula_three: get_i32(root, "DirtyFormulaThre").unwrap_or(0),
+            dirty_func_three: get_i32(root, "DirtyFuncThree").unwrap_or(0),
+            is_night: get_bool(root, "IsNight").unwrap_or(false),
+            lighting_scheme: get_u8(root, "LightingScheme").unwrap_or(0),
+            day_night_cycle: get_u8(root, "DayNightCycle").unwrap_or(0),
+            no_rest: get_bool(root, "NoRest").unwrap_or(false),
+            no_hang_back: get_bool(root, "NoHangBack").unwrap_or(false),
+            player_only: get_bool(root, "PlayerOnly").unwrap_or(false),
+            player_vs_player: get_u8(root, "PlayerVsPlayer").unwrap_or(0),
             map,
             rooms,
             source_root: Some(root.clone()),
@@ -181,6 +402,8 @@ impl Are {
             .clone()
             .unwrap_or_else(|| GffStruct::new(-1));
 
+        upsert_field(&mut root, "ID", GffValue::Int32(self.unused_id));
+        upsert_field(&mut root, "Creator_ID", GffValue::Int32(self.creator_id));
         upsert_field(&mut root, "Version", GffValue::UInt32(self.version));
         upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(
@@ -199,6 +422,84 @@ impl Are {
             &mut root,
             "DefaultEnvMap",
             GffValue::ResRef(self.default_envmap.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "Grass_TexName",
+            GffValue::ResRef(self.grass_texture.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "Grass_Density",
+            GffValue::Single(self.grass_density),
+        );
+        upsert_field(
+            &mut root,
+            "Grass_QuadSize",
+            GffValue::Single(self.grass_size),
+        );
+        upsert_field(
+            &mut root,
+            "Grass_Prob_LL",
+            GffValue::Single(self.grass_prob_ll),
+        );
+        upsert_field(
+            &mut root,
+            "Grass_Prob_LR",
+            GffValue::Single(self.grass_prob_lr),
+        );
+        upsert_field(
+            &mut root,
+            "Grass_Prob_UL",
+            GffValue::Single(self.grass_prob_ul),
+        );
+        upsert_field(
+            &mut root,
+            "Grass_Prob_UR",
+            GffValue::Single(self.grass_prob_ur),
+        );
+        upsert_field(
+            &mut root,
+            "SunFogOn",
+            GffValue::UInt8(u8::from(self.fog_enabled)),
+        );
+        upsert_field(&mut root, "SunFogNear", GffValue::Single(self.fog_near));
+        upsert_field(&mut root, "SunFogFar", GffValue::Single(self.fog_far));
+        upsert_field(
+            &mut root,
+            "SunShadows",
+            GffValue::UInt8(u8::from(self.shadows)),
+        );
+        upsert_field(
+            &mut root,
+            "ShadowOpacity",
+            GffValue::UInt8(self.shadow_opacity),
+        );
+        upsert_field(&mut root, "WindPower", GffValue::Int32(self.wind_power));
+        upsert_field(
+            &mut root,
+            "Unescapable",
+            GffValue::UInt8(u8::from(self.unescapable)),
+        );
+        upsert_field(
+            &mut root,
+            "DisableTransit",
+            GffValue::UInt8(u8::from(self.disable_transit)),
+        );
+        upsert_field(
+            &mut root,
+            "StealthXPEnabled",
+            GffValue::UInt8(u8::from(self.stealth_xp)),
+        );
+        upsert_field(
+            &mut root,
+            "StealthXPLoss",
+            GffValue::UInt32(self.stealth_xp_loss),
+        );
+        upsert_field(
+            &mut root,
+            "StealthXPMax",
+            GffValue::UInt32(self.stealth_xp_max),
         );
         upsert_field(
             &mut root,
@@ -228,6 +529,173 @@ impl Are {
             &mut root,
             "ChanceLightning",
             GffValue::Int32(self.chance_lightning),
+        );
+        upsert_field(
+            &mut root,
+            "ModSpotCheck",
+            GffValue::Int32(self.mod_spot_check),
+        );
+        upsert_field(
+            &mut root,
+            "ModListenCheck",
+            GffValue::Int32(self.mod_listen_check),
+        );
+        upsert_field(
+            &mut root,
+            "MoonAmbientColor",
+            GffValue::UInt32(self.moon_ambient_color),
+        );
+        upsert_field(
+            &mut root,
+            "MoonDiffuseColor",
+            GffValue::UInt32(self.moon_diffuse_color),
+        );
+        upsert_field(
+            &mut root,
+            "MoonFogOn",
+            GffValue::UInt8(u8::from(self.moon_fog_enabled)),
+        );
+        upsert_field(
+            &mut root,
+            "MoonFogNear",
+            GffValue::Single(self.moon_fog_near),
+        );
+        upsert_field(&mut root, "MoonFogFar", GffValue::Single(self.moon_fog_far));
+        upsert_field(
+            &mut root,
+            "MoonFogColor",
+            GffValue::UInt32(self.moon_fog_color),
+        );
+        upsert_field(
+            &mut root,
+            "MoonShadows",
+            GffValue::UInt8(u8::from(self.moon_shadows)),
+        );
+        upsert_field(
+            &mut root,
+            "SunAmbientColor",
+            GffValue::UInt32(self.sun_ambient_color),
+        );
+        upsert_field(
+            &mut root,
+            "SunDiffuseColor",
+            GffValue::UInt32(self.sun_diffuse_color),
+        );
+        upsert_field(
+            &mut root,
+            "DynAmbientColor",
+            GffValue::UInt32(self.dynamic_ambient_color),
+        );
+        upsert_field(
+            &mut root,
+            "SunFogColor",
+            GffValue::UInt32(self.sun_fog_color),
+        );
+        upsert_field(
+            &mut root,
+            "Grass_Ambient",
+            GffValue::UInt32(self.grass_ambient_color),
+        );
+        upsert_field(
+            &mut root,
+            "Grass_Diffuse",
+            GffValue::UInt32(self.grass_diffuse_color),
+        );
+        upsert_field(
+            &mut root,
+            "Grass_Emissive",
+            GffValue::UInt32(self.grass_emissive_color),
+        );
+        upsert_field(
+            &mut root,
+            "DirtyARGBOne",
+            GffValue::Int32(self.dirty_argb_one),
+        );
+        upsert_field(
+            &mut root,
+            "DirtySizeOne",
+            GffValue::Int32(self.dirty_size_one),
+        );
+        upsert_field(
+            &mut root,
+            "DirtyFormulaOne",
+            GffValue::Int32(self.dirty_formula_one),
+        );
+        upsert_field(
+            &mut root,
+            "DirtyFuncOne",
+            GffValue::Int32(self.dirty_func_one),
+        );
+        upsert_field(
+            &mut root,
+            "DirtyARGBTwo",
+            GffValue::Int32(self.dirty_argb_two),
+        );
+        upsert_field(
+            &mut root,
+            "DirtySizeTwo",
+            GffValue::Int32(self.dirty_size_two),
+        );
+        upsert_field(
+            &mut root,
+            "DirtyFormulaTwo",
+            GffValue::Int32(self.dirty_formula_two),
+        );
+        upsert_field(
+            &mut root,
+            "DirtyFuncTwo",
+            GffValue::Int32(self.dirty_func_two),
+        );
+        upsert_field(
+            &mut root,
+            "DirtyARGBThree",
+            GffValue::Int32(self.dirty_argb_three),
+        );
+        upsert_field(
+            &mut root,
+            "DirtySizeThree",
+            GffValue::Int32(self.dirty_size_three),
+        );
+        upsert_field(
+            &mut root,
+            "DirtyFormulaThre",
+            GffValue::Int32(self.dirty_formula_three),
+        );
+        upsert_field(
+            &mut root,
+            "DirtyFuncThree",
+            GffValue::Int32(self.dirty_func_three),
+        );
+        upsert_field(
+            &mut root,
+            "IsNight",
+            GffValue::UInt8(u8::from(self.is_night)),
+        );
+        upsert_field(
+            &mut root,
+            "LightingScheme",
+            GffValue::UInt8(self.lighting_scheme),
+        );
+        upsert_field(
+            &mut root,
+            "DayNightCycle",
+            GffValue::UInt8(self.day_night_cycle),
+        );
+        upsert_field(&mut root, "NoRest", GffValue::UInt8(u8::from(self.no_rest)));
+        upsert_field(
+            &mut root,
+            "NoHangBack",
+            GffValue::UInt8(u8::from(self.no_hang_back)),
+        );
+        upsert_field(
+            &mut root,
+            "PlayerOnly",
+            GffValue::UInt8(u8::from(self.player_only)),
+        );
+        upsert_field(
+            &mut root,
+            "PlayerVsPlayer",
+            GffValue::UInt8(self.player_vs_player),
         );
 
         let map_struct = self.map.to_struct();
@@ -567,6 +1035,18 @@ fn get_u16(structure: &GffStruct, label: &str) -> Option<u16> {
     }
 }
 
+fn get_u8(structure: &GffStruct, label: &str) -> Option<u8> {
+    match structure.field(label) {
+        Some(GffValue::UInt8(value)) => Some(*value),
+        Some(GffValue::Int8(value)) => u8::try_from(*value).ok(),
+        Some(GffValue::UInt16(value)) => u8::try_from(*value).ok(),
+        Some(GffValue::Int16(value)) => u8::try_from(*value).ok(),
+        Some(GffValue::UInt32(value)) => u8::try_from(*value).ok(),
+        Some(GffValue::Int32(value)) => u8::try_from(*value).ok(),
+        _ => None,
+    }
+}
+
 fn get_bool(structure: &GffStruct, label: &str) -> Option<bool> {
     match structure.field(label) {
         Some(GffValue::UInt8(value)) => Some(*value != 0),
@@ -590,11 +1070,42 @@ mod tests {
     fn reads_core_are_fields_from_fixture() {
         let are = read_are_from_bytes(PYKOTOR_TEST_ARE).expect("fixture must parse");
 
+        assert_eq!(are.unused_id, 0);
+        assert_eq!(are.creator_id, 0);
         assert_eq!(are.tag, "Untitled");
+        assert_eq!(are.name.string_ref.raw(), 75_101);
+        assert_eq!(are.comment, "comments");
         assert_eq!(are.version, 88);
         assert_eq!(are.flags, 0);
+        assert_eq!(are.mod_spot_check, 0);
+        assert_eq!(are.mod_listen_check, 0);
         assert_eq!(are.camera_style, 1);
         assert_eq!(are.default_envmap, "defaultenvmap");
+        assert_eq!(are.grass_texture, "grasstexture");
+        assert!((are.grass_density - 1.0).abs() < f32::EPSILON);
+        assert!((are.grass_size - 1.0).abs() < f32::EPSILON);
+        assert!((are.grass_prob_ll - 0.25).abs() < f32::EPSILON);
+        assert!((are.grass_prob_lr - 0.25).abs() < f32::EPSILON);
+        assert!((are.grass_prob_ul - 0.25).abs() < f32::EPSILON);
+        assert!((are.grass_prob_ur - 0.25).abs() < f32::EPSILON);
+        assert_eq!(are.sun_ambient_color, 16_777_215);
+        assert_eq!(are.sun_diffuse_color, 16_777_215);
+        assert_eq!(are.dynamic_ambient_color, 16_777_215);
+        assert_eq!(are.sun_fog_color, 16_777_215);
+        assert_eq!(are.grass_ambient_color, 16_777_215);
+        assert_eq!(are.grass_diffuse_color, 16_777_215);
+        assert_eq!(are.grass_emissive_color, 16_777_215);
+        assert!(are.fog_enabled);
+        assert!((are.fog_near - 99.0).abs() < f32::EPSILON);
+        assert!((are.fog_far - 100.0).abs() < f32::EPSILON);
+        assert!(are.shadows);
+        assert_eq!(are.shadow_opacity, 205);
+        assert_eq!(are.wind_power, 1);
+        assert!(are.unescapable);
+        assert!(are.disable_transit);
+        assert!(are.stealth_xp);
+        assert_eq!(are.stealth_xp_loss, 25);
+        assert_eq!(are.stealth_xp_max, 25);
         assert_eq!(are.on_enter, "k_on_enter");
         assert_eq!(are.on_exit, "onexit");
         assert_eq!(are.on_heartbeat, "onheartbeat");
@@ -603,6 +1114,32 @@ mod tests {
         assert_eq!(are.chance_rain, 99);
         assert_eq!(are.chance_snow, 99);
         assert_eq!(are.chance_lightning, 99);
+        assert_eq!(are.moon_ambient_color, 0);
+        assert_eq!(are.moon_diffuse_color, 0);
+        assert!(!are.moon_fog_enabled);
+        assert!((are.moon_fog_near - 99.0).abs() < f32::EPSILON);
+        assert!((are.moon_fog_far - 100.0).abs() < f32::EPSILON);
+        assert_eq!(are.moon_fog_color, 0);
+        assert!(!are.moon_shadows);
+        assert_eq!(are.dirty_argb_one, 123);
+        assert_eq!(are.dirty_size_one, 1);
+        assert_eq!(are.dirty_formula_one, 1);
+        assert_eq!(are.dirty_func_one, 1);
+        assert_eq!(are.dirty_argb_two, 1234);
+        assert_eq!(are.dirty_size_two, 1);
+        assert_eq!(are.dirty_formula_two, 1);
+        assert_eq!(are.dirty_func_two, 1);
+        assert_eq!(are.dirty_argb_three, 12_345);
+        assert_eq!(are.dirty_size_three, 1);
+        assert_eq!(are.dirty_formula_three, 1);
+        assert_eq!(are.dirty_func_three, 1);
+        assert!(!are.is_night);
+        assert_eq!(are.lighting_scheme, 0);
+        assert_eq!(are.day_night_cycle, 0);
+        assert!(!are.no_rest);
+        assert!(!are.no_hang_back);
+        assert!(!are.player_only);
+        assert_eq!(are.player_vs_player, 3);
         assert_eq!(are.map.map_zoom, 1);
         assert_eq!(are.map.map_res_x, 18);
         assert_eq!(are.rooms.len(), 2);
@@ -616,17 +1153,14 @@ mod tests {
         let rebuilt = are.to_gff();
 
         // Not currently modeled in `Are`, should be preserved via source template.
-        let dirty_formula = rebuilt
+        let expansion_list = rebuilt
             .root
-            .field("DirtyFormulaThre")
+            .field("Expansion_List")
             .expect("unmodeled root field must remain");
-        assert_eq!(dirty_formula, &GffValue::Int32(1));
-
-        let dirty_argb = rebuilt
-            .root
-            .field("DirtyARGBOne")
-            .expect("unmodeled root field must remain");
-        assert_eq!(dirty_argb, &GffValue::Int32(123));
+        match expansion_list {
+            GffValue::List(entries) => assert!(entries.is_empty()),
+            _ => panic!("Expansion_List must remain a list"),
+        }
     }
 
     #[test]
@@ -634,6 +1168,13 @@ mod tests {
         let mut are = read_are_from_bytes(PYKOTOR_TEST_ARE).expect("fixture must parse");
         are.tag = "m01aa".to_string();
         are.on_enter = "k_on_newenter".to_string();
+        are.grass_texture = "new_grass".to_string();
+        are.fog_enabled = false;
+        are.fog_near = 50.0;
+        are.shadow_opacity = 180;
+        are.stealth_xp_loss = 33;
+        are.dirty_formula_three = 9;
+        are.player_vs_player = 2;
         are.map.map_zoom = 7;
         are.rooms[0].ambient_scale = 0.5;
 
@@ -642,6 +1183,13 @@ mod tests {
 
         assert_eq!(reparsed.tag, "m01aa");
         assert_eq!(reparsed.on_enter, "k_on_newenter");
+        assert_eq!(reparsed.grass_texture, "new_grass");
+        assert!(!reparsed.fog_enabled);
+        assert!((reparsed.fog_near - 50.0).abs() < f32::EPSILON);
+        assert_eq!(reparsed.shadow_opacity, 180);
+        assert_eq!(reparsed.stealth_xp_loss, 33);
+        assert_eq!(reparsed.dirty_formula_three, 9);
+        assert_eq!(reparsed.player_vs_player, 2);
         assert_eq!(reparsed.map.map_zoom, 7);
         assert_eq!(reparsed.rooms[0].ambient_scale, 0.5);
         assert_eq!(reparsed.rooms.len(), 2);

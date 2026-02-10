@@ -1441,6 +1441,29 @@ mod tests {
     }
 
     #[test]
+    fn no_op_rebuild_preserves_list_order_and_struct_ids() {
+        let utc = read_utc_from_bytes(PYKOTOR_TEST_UTC).expect("fixture must parse");
+        let rebuilt = utc.to_gff();
+
+        assert_eq!(
+            list_struct_ids(find_list(&rebuilt.root, "FeatList")),
+            vec![1, 1]
+        );
+        assert_eq!(
+            list_struct_ids(find_list(&rebuilt.root, "Equip_ItemList")),
+            vec![2, 131_072]
+        );
+        assert_eq!(
+            list_struct_ids(find_list(&rebuilt.root, "ItemList")),
+            vec![0, 1, 2, 3]
+        );
+        assert_eq!(
+            list_u16_field(find_list(&rebuilt.root, "FeatList"), "Feat"),
+            vec![93, 94]
+        );
+    }
+
+    #[test]
     fn rejects_non_utc_file_type() {
         let gff = Gff::new(*b"UTI ", GffStruct::new(-1));
         let err = Utc::from_gff(&gff).expect_err("must fail");
@@ -1479,5 +1502,27 @@ mod tests {
         let gff = utc.to_gff();
         let from_gff = kotor_formats::write_gff_to_vec(&gff).expect("gff encode");
         assert_eq!(from_utc, from_gff);
+    }
+
+    fn find_list<'a>(structure: &'a GffStruct, label: &str) -> &'a [GffStruct] {
+        match structure.field(label) {
+            Some(GffValue::List(values)) => values.as_slice(),
+            Some(other) => panic!("field {label} is not a list: {other:?}"),
+            None => panic!("missing list field {label}"),
+        }
+    }
+
+    fn list_struct_ids(list: &[GffStruct]) -> Vec<i32> {
+        list.iter().map(|entry| entry.struct_id).collect::<Vec<_>>()
+    }
+
+    fn list_u16_field(list: &[GffStruct], label: &str) -> Vec<u16> {
+        list.iter()
+            .map(|entry| match entry.field(label) {
+                Some(GffValue::UInt16(value)) => *value,
+                Some(other) => panic!("field {label} is not UInt16: {other:?}"),
+                None => panic!("missing field {label}"),
+            })
+            .collect::<Vec<_>>()
     }
 }

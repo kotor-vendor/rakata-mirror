@@ -870,9 +870,29 @@ impl GffWriterState {
             GffValue::List(v) => {
                 let offset = to_u32(self.list_indices.len(), "list_indices_offset")?;
                 push_u32(&mut self.list_indices, to_u32(v.len(), "list_count")?);
-                for item in v {
+                // Reserve contiguous index slots first so nested list writes
+                // inside list structs cannot interleave and corrupt this list.
+                let indices_base = self.list_indices.len();
+                self.list_indices.resize(
+                    indices_base
+                        .checked_add(
+                            v.len()
+                                .checked_mul(4)
+                                .ok_or(GffBinaryError::ValueOverflow("list_indices_size"))?,
+                        )
+                        .ok_or(GffBinaryError::ValueOverflow("list_indices_size"))?,
+                    0,
+                );
+                for (index, item) in v.iter().enumerate() {
                     let struct_index = self.build_struct(item)?;
-                    push_u32(&mut self.list_indices, struct_index);
+                    let slot = indices_base
+                        .checked_add(
+                            index
+                                .checked_mul(4)
+                                .ok_or(GffBinaryError::ValueOverflow("list_index_slot"))?,
+                        )
+                        .ok_or(GffBinaryError::ValueOverflow("list_index_slot"))?;
+                    self.list_indices[slot..slot + 4].copy_from_slice(&struct_index.to_le_bytes());
                 }
                 (FieldType::List, offset)
             }
@@ -1375,6 +1395,8 @@ mod tests {
 
     const PYKOTOR_TEST_GFF: &[u8] =
         include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.gff");
+    const PYKOTOR_TEST_UTC: &[u8] =
+        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.utc");
 
     #[test]
     fn roundtrip_gff_binary_with_all_core_field_variants() {
@@ -1468,6 +1490,57 @@ mod tests {
     }
 
     #[test]
+    fn roundtrip_preserves_list_order_and_struct_ids() {
+        let mut first = GffStruct::new(500);
+        first.push_field("marker", GffValue::UInt16(11));
+
+        let mut second = GffStruct::new(2);
+        second.push_field("marker", GffValue::UInt16(22));
+
+        let mut third = GffStruct::new(9_999);
+        third.push_field("marker", GffValue::UInt16(33));
+
+        let mut root = GffStruct::new(-1);
+        root.push_field("ordered", GffValue::List(vec![first, second, third]));
+
+        let gff = Gff::generic(root);
+        let bytes = write_gff_to_vec(&gff).expect("write should succeed");
+        let reparsed = read_gff_from_bytes(&bytes).expect("read should succeed");
+
+        let list = find_list(&reparsed.root, "ordered");
+        assert_eq!(list_struct_ids(list), vec![500, 2, 9_999]);
+        assert_eq!(list_u16_field(list, "marker"), vec![11, 22, 33]);
+    }
+
+    #[test]
+    fn utc_fixture_roundtrip_preserves_list_indices_and_values() {
+        let parsed = read_gff_from_bytes(PYKOTOR_TEST_UTC).expect("fixture should parse");
+        let bytes = write_gff_to_vec(&parsed).expect("write should succeed");
+        let reparsed = read_gff_from_bytes(&bytes).expect("re-read should succeed");
+
+        for label in ["FeatList", "Equip_ItemList", "ItemList", "ClassList"] {
+            assert_eq!(
+                list_struct_ids(find_list(&parsed.root, label)),
+                list_struct_ids(find_list(&reparsed.root, label)),
+                "list struct_id order changed for {label}"
+            );
+        }
+
+        assert_eq!(
+            list_u16_field(find_list(&parsed.root, "FeatList"), "Feat"),
+            list_u16_field(find_list(&reparsed.root, "FeatList"), "Feat")
+        );
+        assert_eq!(
+            list_resref_field(find_list(&parsed.root, "Equip_ItemList"), "EquippedRes"),
+            list_resref_field(find_list(&reparsed.root, "Equip_ItemList"), "EquippedRes")
+        );
+        assert_eq!(
+            list_resref_field(find_list(&parsed.root, "ItemList"), "InventoryRes"),
+            list_resref_field(find_list(&reparsed.root, "ItemList"), "InventoryRes")
+        );
+    }
+
+    #[test]
     fn rejects_invalid_version() {
         let mut bytes = vec![0_u8; GFF_HEADER_SIZE];
         bytes[0..4].copy_from_slice(b"GFF ");
@@ -1523,5 +1596,37 @@ mod tests {
         structure
             .field(label)
             .unwrap_or_else(|| panic!("missing field {label}"))
+    }
+
+    fn find_list<'a>(structure: &'a GffStruct, label: &str) -> &'a [GffStruct] {
+        match structure.field(label) {
+            Some(GffValue::List(values)) => values.as_slice(),
+            Some(other) => panic!("field {label} is not a list: {other:?}"),
+            None => panic!("missing list field {label}"),
+        }
+    }
+
+    fn list_struct_ids(list: &[GffStruct]) -> Vec<i32> {
+        list.iter().map(|entry| entry.struct_id).collect::<Vec<_>>()
+    }
+
+    fn list_u16_field(list: &[GffStruct], label: &str) -> Vec<u16> {
+        list.iter()
+            .map(|entry| match entry.field(label) {
+                Some(GffValue::UInt16(value)) => *value,
+                Some(other) => panic!("field {label} is not UInt16: {other:?}"),
+                None => panic!("missing field {label}"),
+            })
+            .collect::<Vec<_>>()
+    }
+
+    fn list_resref_field(list: &[GffStruct], label: &str) -> Vec<String> {
+        list.iter()
+            .map(|entry| match entry.field(label) {
+                Some(GffValue::ResRef(value)) => value.clone(),
+                Some(other) => panic!("field {label} is not ResRef: {other:?}"),
+                None => panic!("missing field {label}"),
+            })
+            .collect::<Vec<_>>()
     }
 }

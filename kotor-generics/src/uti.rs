@@ -32,6 +32,23 @@ use kotor_formats::{
     GffValue,
 };
 
+/// Returns `true` when `base_item` belongs to the canonical armor base-item set.
+///
+/// Source/provenance:
+/// - Game data classification from `baseitems.2da` (KotOR I/II).
+/// - Mirrored in PyKotor as `ARMOR_BASE_ITEMS`:
+///   `PyKotor/Libraries/PyKotor/src/pykotor/resource/generics/uti.py`
+///
+pub const fn is_armor_base_item(base_item: i32) -> bool {
+    match base_item {
+        // Contiguous core armor block.
+        35..=43 => true,
+        // Non-contiguous armor-classified base items.
+        53 | 58 | 63..=65 | 69 | 71 | 85 | 89 | 98 | 100 | 102 | 103 => true,
+        _ => false,
+    }
+}
+
 /// Typed UTI model built from/to [`Gff`] data.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Uti {
@@ -112,6 +129,11 @@ impl Uti {
         Self::default()
     }
 
+    /// Returns `true` when this item's `BaseItem` belongs to the armor family.
+    pub fn is_armor(&self) -> bool {
+        is_armor_base_item(self.base_item)
+    }
+
     /// Builds typed UTI data from a parsed GFF container.
     pub fn from_gff(gff: &Gff) -> Result<Self, UtiError> {
         if gff.file_type != *b"UTI " && gff.file_type != *b"GFF " {
@@ -135,7 +157,8 @@ impl Uti {
         };
 
         // TODO(kotor-generics/uti): Extend typed UTI coverage to additional
-        // game/toolset-specific fields after the initial Phase 3 baseline.
+        // runtime/toolset-specific flags (for example engine-side charge/state
+        // fields) once fixture-backed parity targets are defined.
         Ok(Self {
             template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
             base_item: get_i32(root, "BaseItem").unwrap_or(0),
@@ -265,6 +288,10 @@ pub struct UtiProperty {
     pub subtype: u16,
     /// Appearance chance (`ChanceAppear`).
     pub chance_appear: u8,
+    /// Useable flag (`Useable`, optional).
+    pub useable: Option<bool>,
+    /// Uses-per-day value (`UsesPerDay`, optional).
+    pub uses_per_day: Option<u8>,
     /// Upgrade type (`UpgradeType`, optional).
     pub upgrade_type: Option<u8>,
     source_struct: Option<GffStruct>,
@@ -280,6 +307,8 @@ impl UtiProperty {
             property_name: get_u16(structure, "PropertyName").unwrap_or(0),
             subtype: get_u16(structure, "Subtype").unwrap_or(0),
             chance_appear: get_u8(structure, "ChanceAppear").unwrap_or(100),
+            useable: get_bool(structure, "Useable"),
+            uses_per_day: get_u8(structure, "UsesPerDay"),
             upgrade_type: get_u8(structure, "UpgradeType"),
             source_struct: Some(structure.clone()),
         }
@@ -318,6 +347,16 @@ impl UtiProperty {
             "ChanceAppear",
             GffValue::UInt8(self.chance_appear),
         );
+        match self.useable {
+            Some(value) => {
+                upsert_field(&mut structure, "Useable", GffValue::UInt8(u8::from(value)))
+            }
+            None => remove_field(&mut structure, "Useable"),
+        }
+        match self.uses_per_day {
+            Some(value) => upsert_field(&mut structure, "UsesPerDay", GffValue::UInt8(value)),
+            None => remove_field(&mut structure, "UsesPerDay"),
+        }
 
         match self.upgrade_type {
             Some(value) => upsert_field(&mut structure, "UpgradeType", GffValue::UInt8(value)),
@@ -526,6 +565,7 @@ mod tests {
         assert_eq!(uti.body_variation, 3);
         assert_eq!(uti.texture_variation, 1);
         assert_eq!(uti.upgrade_level, 0);
+        assert!(uti.is_armor());
         assert!(uti.stolen);
         assert!(uti.identified);
 
@@ -537,6 +577,8 @@ mod tests {
         assert_eq!(uti.properties[0].param1, 255);
         assert_eq!(uti.properties[0].param1_value, 1);
         assert_eq!(uti.properties[0].chance_appear, 100);
+        assert_eq!(uti.properties[0].useable, None);
+        assert_eq!(uti.properties[0].uses_per_day, None);
         assert_eq!(uti.properties[0].upgrade_type, None);
         assert_eq!(uti.properties[1].upgrade_type, Some(24));
     }
@@ -564,6 +606,8 @@ mod tests {
         uti.cost = 777;
         uti.plot = false;
         uti.properties[0].chance_appear = 25;
+        uti.properties[0].useable = Some(true);
+        uti.properties[0].uses_per_day = Some(5);
         uti.properties[0].upgrade_type = Some(5);
 
         let encoded = write_uti_to_vec(&uti).expect("encode");
@@ -573,6 +617,8 @@ mod tests {
         assert_eq!(reparsed.cost, 777);
         assert!(!reparsed.plot);
         assert_eq!(reparsed.properties[0].chance_appear, 25);
+        assert_eq!(reparsed.properties[0].useable, Some(true));
+        assert_eq!(reparsed.properties[0].uses_per_day, Some(5));
         assert_eq!(reparsed.properties[0].upgrade_type, Some(5));
     }
 
@@ -615,5 +661,13 @@ mod tests {
         let gff = uti.to_gff();
         let from_gff = kotor_formats::write_gff_to_vec(&gff).expect("gff encode");
         assert_eq!(from_uti, from_gff);
+    }
+
+    #[test]
+    fn armor_base_item_helper_matches_known_values() {
+        assert!(is_armor_base_item(38));
+        assert!(is_armor_base_item(103));
+        assert!(!is_armor_base_item(1));
+        assert!(!is_armor_base_item(-1));
     }
 }

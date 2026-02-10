@@ -68,6 +68,18 @@ pub struct Utc {
     pub soundset_id: u16,
     /// Portrait ID (`PortraitId`).
     pub portrait_id: u16,
+    /// Portrait resref override (`Portrait`).
+    pub portrait_resref: String,
+    /// Will save (`SaveWill`).
+    pub save_will: u8,
+    /// Fortitude save (`SaveFortitude`).
+    pub save_fortitude: u8,
+    /// Morale (`Morale`).
+    pub morale: u8,
+    /// Morale recovery (`MoraleRecovery`).
+    pub morale_recovery: u8,
+    /// Morale breakpoint (`MoraleBreakpoint`).
+    pub morale_breakpoint: u8,
     /// Palette ID (`PaletteID`).
     pub palette_id: u8,
     /// Body-bag ID (`BodyBag`).
@@ -136,6 +148,16 @@ pub struct Utc {
     pub hologram: bool,
     /// Will-not-render flag (`WillNotRender`).
     pub will_not_render: bool,
+    /// Deprecated deity field (`Deity`).
+    pub deity: String,
+    /// Deprecated localized description (`Description`).
+    pub description: GffLocalizedString,
+    /// Deprecated lawfulness alignment (`LawfulChaotic`).
+    pub lawfulness: u8,
+    /// Deprecated phenotype (`Phenotype`).
+    pub phenotype_id: i32,
+    /// Deprecated textual subrace (`Subrace`).
+    pub subrace_name: String,
     /// On-end-dialog script (`ScriptEndDialogu`).
     pub on_end_dialog: String,
     /// On-blocked script (`ScriptOnBlocked`).
@@ -195,6 +217,12 @@ impl Default for Utc {
             walkrate_id: 0,
             soundset_id: 0,
             portrait_id: 0,
+            portrait_resref: String::new(),
+            save_will: 0,
+            save_fortitude: 0,
+            morale: 0,
+            morale_recovery: 0,
+            morale_breakpoint: 0,
             palette_id: 0,
             bodybag_id: 0,
             body_variation: 0,
@@ -229,6 +257,11 @@ impl Default for Utc {
             ignore_cre_path: false,
             hologram: false,
             will_not_render: false,
+            deity: String::new(),
+            description: GffLocalizedString::new(StrRef::invalid()),
+            lawfulness: 0,
+            phenotype_id: 0,
+            subrace_name: String::new(),
             on_end_dialog: String::new(),
             on_blocked: String::new(),
             on_heartbeat: String::new(),
@@ -335,8 +368,9 @@ impl Utc {
         };
 
         // TODO(kotor-generics/utc): Extend typed UTC coverage to remaining
-        // secondary stats and game/toolset-specific fields after baseline
-        // parity for ARE/UTC/UTI is complete.
+        // advanced gameplay/toolset fields (for example `SpecAbilityList`,
+        // `TemplateList`, additional class spell lists, and >8 skill entries)
+        // after baseline parity for ARE/UTC/UTI is complete.
         Ok(Self {
             template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
             tag: get_string(root, "Tag").unwrap_or_default(),
@@ -357,6 +391,12 @@ impl Utc {
             walkrate_id: get_i32(root, "WalkRate").unwrap_or(0),
             soundset_id: get_u16(root, "SoundSetFile").unwrap_or(0),
             portrait_id: get_u16(root, "PortraitId").unwrap_or(0),
+            portrait_resref: get_resref(root, "Portrait").unwrap_or_default(),
+            save_will: get_u8(root, "SaveWill").unwrap_or(0),
+            save_fortitude: get_u8(root, "SaveFortitude").unwrap_or(0),
+            morale: get_u8(root, "Morale").unwrap_or(0),
+            morale_recovery: get_u8(root, "MoraleRecovery").unwrap_or(0),
+            morale_breakpoint: get_u8(root, "MoraleBreakpoint").unwrap_or(0),
             palette_id: get_u8(root, "PaletteID").unwrap_or(0),
             bodybag_id: get_u8(root, "BodyBag").unwrap_or(0),
             body_variation: get_u8(root, "BodyVariation").unwrap_or(0),
@@ -391,6 +431,13 @@ impl Utc {
             ignore_cre_path: get_bool(root, "IgnoreCrePath").unwrap_or(false),
             hologram: get_bool(root, "Hologram").unwrap_or(false),
             will_not_render: get_bool(root, "WillNotRender").unwrap_or(false),
+            deity: get_string(root, "Deity").unwrap_or_default(),
+            description: get_locstring(root, "Description")
+                .cloned()
+                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
+            lawfulness: get_u8(root, "LawfulChaotic").unwrap_or(0),
+            phenotype_id: get_i32(root, "Phenotype").unwrap_or(0),
+            subrace_name: get_string(root, "Subrace").unwrap_or_default(),
             on_end_dialog: get_resref(root, "ScriptEndDialogu").unwrap_or_default(),
             on_blocked: get_resref(root, "ScriptOnBlocked").unwrap_or_default(),
             on_heartbeat: get_resref(root, "ScriptHeartbeat").unwrap_or_default(),
@@ -468,6 +515,28 @@ impl Utc {
             GffValue::UInt16(self.soundset_id),
         );
         upsert_field(&mut root, "PortraitId", GffValue::UInt16(self.portrait_id));
+        upsert_field(
+            &mut root,
+            "Portrait",
+            GffValue::ResRef(self.portrait_resref.clone()),
+        );
+        upsert_field(&mut root, "SaveWill", GffValue::UInt8(self.save_will));
+        upsert_field(
+            &mut root,
+            "SaveFortitude",
+            GffValue::UInt8(self.save_fortitude),
+        );
+        upsert_field(&mut root, "Morale", GffValue::UInt8(self.morale));
+        upsert_field(
+            &mut root,
+            "MoraleRecovery",
+            GffValue::UInt8(self.morale_recovery),
+        );
+        upsert_field(
+            &mut root,
+            "MoraleBreakpoint",
+            GffValue::UInt8(self.morale_breakpoint),
+        );
         upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
         upsert_field(&mut root, "BodyBag", GffValue::UInt8(self.bodybag_id));
         upsert_field(
@@ -565,6 +634,19 @@ impl Utc {
             &mut root,
             "WillNotRender",
             GffValue::UInt8(u8::from(self.will_not_render)),
+        );
+        upsert_field(&mut root, "Deity", GffValue::String(self.deity.clone()));
+        upsert_field(
+            &mut root,
+            "Description",
+            GffValue::LocalizedString(self.description.clone()),
+        );
+        upsert_field(&mut root, "LawfulChaotic", GffValue::UInt8(self.lawfulness));
+        upsert_field(&mut root, "Phenotype", GffValue::Int32(self.phenotype_id));
+        upsert_field(
+            &mut root,
+            "Subrace",
+            GffValue::String(self.subrace_name.clone()),
         );
 
         upsert_field(
@@ -1188,6 +1270,17 @@ mod tests {
         assert_eq!(utc.walkrate_id, 7);
         assert_eq!(utc.soundset_id, 46);
         assert_eq!(utc.portrait_id, 1);
+        assert!(utc.portrait_resref.is_empty());
+        assert_eq!(utc.save_will, 0);
+        assert_eq!(utc.save_fortitude, 0);
+        assert_eq!(utc.morale, 0);
+        assert_eq!(utc.morale_recovery, 0);
+        assert_eq!(utc.morale_breakpoint, 0);
+        assert_eq!(utc.description.string_ref.raw(), 123);
+        assert_eq!(utc.lawfulness, 0);
+        assert_eq!(utc.phenotype_id, 0);
+        assert!(utc.deity.is_empty());
+        assert!(utc.subrace_name.is_empty());
 
         assert_eq!(utc.alignment, 50);
         assert!((utc.challenge_rating - 1.0).abs() < f32::EPSILON);
@@ -1296,6 +1389,17 @@ mod tests {
         utc.tag = "Coorta_Mod".to_string();
         utc.on_spawn = "k_new_spawn".to_string();
         utc.skills.persuade = 12;
+        utc.portrait_resref = "po_pfha01".to_string();
+        utc.save_will = 11;
+        utc.save_fortitude = 9;
+        utc.morale = 8;
+        utc.morale_recovery = 7;
+        utc.morale_breakpoint = 6;
+        utc.description = GffLocalizedString::new(StrRef::from_raw(42_424));
+        utc.lawfulness = 35;
+        utc.phenotype_id = 2;
+        utc.deity = "The Force".to_string();
+        utc.subrace_name = "Miner".to_string();
         utc.feats = vec![94, 93, 120];
         utc.equipment[0].resref = "g_a_class4001".to_string();
         utc.equipment[0].droppable = false;
@@ -1315,6 +1419,17 @@ mod tests {
         assert_eq!(reparsed.tag, "Coorta_Mod");
         assert_eq!(reparsed.on_spawn, "k_new_spawn");
         assert_eq!(reparsed.skills.persuade, 12);
+        assert_eq!(reparsed.portrait_resref, "po_pfha01");
+        assert_eq!(reparsed.save_will, 11);
+        assert_eq!(reparsed.save_fortitude, 9);
+        assert_eq!(reparsed.morale, 8);
+        assert_eq!(reparsed.morale_recovery, 7);
+        assert_eq!(reparsed.morale_breakpoint, 6);
+        assert_eq!(reparsed.description.string_ref.raw(), 42_424);
+        assert_eq!(reparsed.lawfulness, 35);
+        assert_eq!(reparsed.phenotype_id, 2);
+        assert_eq!(reparsed.deity, "The Force");
+        assert_eq!(reparsed.subrace_name, "Miner");
         assert_eq!(reparsed.feats, vec![94, 93, 120]);
         assert_eq!(reparsed.equipment[0].resref, "g_a_class4001");
         assert!(!reparsed.equipment[0].droppable);

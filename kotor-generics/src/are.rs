@@ -28,7 +28,6 @@
 //!     +-- RoomName / AmbientScale / EnvAudio / ForceRating / DisableWeather
 //! ```
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
 
 use kotor_core::StrRef;
@@ -36,6 +35,7 @@ use kotor_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
+use thiserror::Error;
 
 /// Typed ARE model built from/to [`Gff`] data.
 #[derive(Debug, Clone, PartialEq)]
@@ -888,11 +888,13 @@ impl AreRoom {
 }
 
 /// Errors produced while reading or writing typed ARE data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum AreError {
     /// Source file type is not supported by this parser.
+    #[error("unsupported ARE file type: {0:?}")]
     UnsupportedFileType([u8; 4]),
     /// A required container field had an unexpected runtime type.
+    #[error("ARE field `{field}` has incompatible type (expected {expected})")]
     TypeMismatch {
         /// Field label where mismatch occurred.
         field: &'static str,
@@ -900,39 +902,8 @@ pub enum AreError {
         expected: &'static str,
     },
     /// Underlying GFF parser/writer error.
-    Gff(GffBinaryError),
-}
-
-impl Display for AreError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::UnsupportedFileType(file_type) => {
-                write!(f, "unsupported ARE file type: {file_type:?}")
-            }
-            Self::TypeMismatch { field, expected } => {
-                write!(
-                    f,
-                    "ARE field `{field}` has incompatible type (expected {expected})"
-                )
-            }
-            Self::Gff(err) => write!(f, "{err}"),
-        }
-    }
-}
-
-impl std::error::Error for AreError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Gff(err) => Some(err),
-            _ => None,
-        }
-    }
-}
-
-impl From<GffBinaryError> for AreError {
-    fn from(value: GffBinaryError) -> Self {
-        Self::Gff(value)
-    }
+    #[error(transparent)]
+    Gff(#[from] GffBinaryError),
 }
 
 /// Reads typed ARE data from a reader at the current stream position.

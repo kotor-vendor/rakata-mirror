@@ -26,7 +26,6 @@
 //! `-- additional fields preserved via source template
 //! ```
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
 
 use kotor_core::StrRef;
@@ -34,6 +33,7 @@ use kotor_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
+use thiserror::Error;
 
 /// Typed UTC model built from/to [`Gff`] data.
 #[derive(Debug, Clone, PartialEq)]
@@ -1027,11 +1027,13 @@ impl UtcInventoryItem {
 }
 
 /// Errors produced while reading or writing typed UTC data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum UtcError {
     /// Source file type is not supported by this parser.
+    #[error("unsupported UTC file type: {0:?}")]
     UnsupportedFileType([u8; 4]),
     /// A required container field had an unexpected runtime type.
+    #[error("UTC field `{field}` has incompatible type (expected {expected})")]
     TypeMismatch {
         /// Field label where mismatch occurred.
         field: &'static str,
@@ -1039,39 +1041,8 @@ pub enum UtcError {
         expected: &'static str,
     },
     /// Underlying GFF parser/writer error.
-    Gff(GffBinaryError),
-}
-
-impl Display for UtcError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::UnsupportedFileType(file_type) => {
-                write!(f, "unsupported UTC file type: {file_type:?}")
-            }
-            Self::TypeMismatch { field, expected } => {
-                write!(
-                    f,
-                    "UTC field `{field}` has incompatible type (expected {expected})"
-                )
-            }
-            Self::Gff(err) => write!(f, "{err}"),
-        }
-    }
-}
-
-impl std::error::Error for UtcError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Gff(err) => Some(err),
-            _ => None,
-        }
-    }
-}
-
-impl From<GffBinaryError> for UtcError {
-    fn from(value: GffBinaryError) -> Self {
-        Self::Gff(value)
-    }
+    #[error(transparent)]
+    Gff(#[from] GffBinaryError),
 }
 
 /// Reads typed UTC data from a reader at the current stream position.

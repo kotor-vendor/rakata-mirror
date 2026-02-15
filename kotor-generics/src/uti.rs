@@ -23,7 +23,6 @@
 //!     `-- UpgradeType (optional)
 //! ```
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
 
 use kotor_core::StrRef;
@@ -31,6 +30,7 @@ use kotor_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
+use thiserror::Error;
 
 /// Returns `true` when `base_item` belongs to the canonical armor base-item set.
 ///
@@ -368,11 +368,13 @@ impl UtiProperty {
 }
 
 /// Errors produced while reading or writing typed UTI data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum UtiError {
     /// Source file type is not supported by this parser.
+    #[error("unsupported UTI file type: {0:?}")]
     UnsupportedFileType([u8; 4]),
     /// A required container field had an unexpected runtime type.
+    #[error("UTI field `{field}` has incompatible type (expected {expected})")]
     TypeMismatch {
         /// Field label where mismatch occurred.
         field: &'static str,
@@ -380,39 +382,8 @@ pub enum UtiError {
         expected: &'static str,
     },
     /// Underlying GFF parser/writer error.
-    Gff(GffBinaryError),
-}
-
-impl Display for UtiError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::UnsupportedFileType(file_type) => {
-                write!(f, "unsupported UTI file type: {file_type:?}")
-            }
-            Self::TypeMismatch { field, expected } => {
-                write!(
-                    f,
-                    "UTI field `{field}` has incompatible type (expected {expected})"
-                )
-            }
-            Self::Gff(err) => write!(f, "{err}"),
-        }
-    }
-}
-
-impl std::error::Error for UtiError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Gff(err) => Some(err),
-            _ => None,
-        }
-    }
-}
-
-impl From<GffBinaryError> for UtiError {
-    fn from(value: GffBinaryError) -> Self {
-        Self::Gff(value)
-    }
+    #[error(transparent)]
+    Gff(#[from] GffBinaryError),
 }
 
 /// Reads typed UTI data from a reader at the current stream position.

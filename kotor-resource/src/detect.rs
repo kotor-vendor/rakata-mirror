@@ -3,6 +3,18 @@ use crate::ResourceType;
 /// KotOR SFX-obfuscated WAV magic marker.
 const SFX_WAV_MAGIC: [u8; 4] = [0xFF, 0xF3, 0x60, 0xC4];
 
+#[cfg(feature = "tracing")]
+macro_rules! trace_debug {
+    ($($arg:tt)*) => {
+        tracing::debug!($($arg)*);
+    };
+}
+
+#[cfg(not(feature = "tracing"))]
+macro_rules! trace_debug {
+    ($($arg:tt)*) => {};
+}
+
 /// Detects a resource type from binary signature and optional extension hint.
 ///
 /// Detection priority:
@@ -10,30 +22,42 @@ const SFX_WAV_MAGIC: [u8; 4] = [0xFF, 0xF3, 0x60, 0xC4];
 /// 2. KotOR WAV obfuscation marker
 /// 3. 4-byte magic values
 /// 4. Extension hint fallback
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(
+        level = "debug",
+        skip(bytes),
+        fields(bytes_len = bytes.len(), extension_hint = extension_hint.unwrap_or(""))
+    )
+)]
 pub fn detect_resource_type(bytes: &[u8], extension_hint: Option<&str>) -> ResourceType {
-    if bytes.len() >= 8 {
-        if &bytes[..8] == b"LTR V1.0" {
-            return ResourceType::Ltr;
-        }
-        if &bytes[..4] == b"BWM " && &bytes[4..8] == b"V1.0" {
-            return ResourceType::Bwm;
-        }
-    }
-
-    if bytes.starts_with(&SFX_WAV_MAGIC) {
-        return ResourceType::Wav;
-    }
-
-    if bytes.len() >= 4 {
+    let (detected, _reason) = if bytes.len() >= 8 && &bytes[..8] == b"LTR V1.0" {
+        (ResourceType::Ltr, "magic_8_ltr")
+    } else if bytes.len() >= 8 && &bytes[..4] == b"BWM " && &bytes[4..8] == b"V1.0" {
+        (ResourceType::Bwm, "magic_8_bwm")
+    } else if bytes.starts_with(&SFX_WAV_MAGIC) {
+        (ResourceType::Wav, "sfx_wav_magic")
+    } else if bytes.len() >= 4 {
         let first4 = [bytes[0], bytes[1], bytes[2], bytes[3]];
         if let Some(resource_type) = detect_by_first4(first4) {
-            return resource_type;
+            (resource_type, "magic_4")
+        } else if let Some(ext) = extension_hint {
+            (ResourceType::from_extension(ext), "extension_hint")
+        } else {
+            (ResourceType::Invalid, "no_match")
         }
-    }
+    } else if let Some(ext) = extension_hint {
+        (ResourceType::from_extension(ext), "extension_hint")
+    } else {
+        (ResourceType::Invalid, "no_match")
+    };
 
-    extension_hint
-        .map(ResourceType::from_extension)
-        .unwrap_or(ResourceType::Invalid)
+    trace_debug!(
+        detected = ?detected,
+        reason = _reason,
+        "resource detection complete"
+    );
+    detected
 }
 
 /// Maps a four-byte magic header to a known resource type.
@@ -69,8 +93,12 @@ fn detect_by_first4(first4: [u8; 4]) -> Option<ResourceType> {
         b"UTS " => ResourceType::Uts,
         b"UTT " => ResourceType::Utt,
         b"UTW " => ResourceType::Utw,
-        _ => return None,
+        _ => {
+            trace_debug!(first4 = ?first4, "resource type not detected by first4 magic");
+            return None;
+        }
     };
+    trace_debug!(detected = ?detected, "resource type detected by first4 magic");
     Some(detected)
 }
 
@@ -108,6 +136,12 @@ mod tests {
             ResourceType::Wav
         );
         assert_eq!(detect_resource_type(b"RIFFxxxx", None), ResourceType::Wav);
+    }
+
+    #[test]
+    fn detects_ltr_and_bwm_via_strong_8_byte_signatures() {
+        assert_eq!(detect_resource_type(b"LTR V1.0", None), ResourceType::Ltr);
+        assert_eq!(detect_resource_type(b"BWM V1.0", None), ResourceType::Bwm);
     }
 
     #[test]

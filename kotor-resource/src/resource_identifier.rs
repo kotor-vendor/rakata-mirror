@@ -6,6 +6,18 @@ use kotor_core::ResRef;
 
 use crate::resource_type::ResourceType;
 
+#[cfg(feature = "tracing")]
+macro_rules! trace_debug {
+    ($($arg:tt)*) => {
+        tracing::debug!($($arg)*);
+    };
+}
+
+#[cfg(not(feature = "tracing"))]
+macro_rules! trace_debug {
+    ($($arg:tt)*) => {};
+}
+
 /// Case-insensitive `(resname, restype)` identifier.
 ///
 /// Equality and hashing are normalized to lowercase filename form so that
@@ -33,29 +45,45 @@ impl ResourceIdentifier {
     ///
     /// Parsing uses the final path component and maps its extension to
     /// [`ResourceType`]. Unknown extensions map to [`ResourceType::Invalid`].
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(path)))]
     pub fn from_path(path: impl AsRef<Path>) -> Self {
+        let path = path.as_ref();
         let filename = path
-            .as_ref()
             .file_name()
             .and_then(|s| s.to_str())
             .unwrap_or_default();
 
         if filename.is_empty() {
+            trace_debug!("resource identifier path had empty filename");
             return Self::new("", ResourceType::Invalid);
         }
 
         if filename.ends_with('.') {
+            trace_debug!(
+                filename,
+                "resource identifier filename ended with trailing dot"
+            );
             return Self::new(filename, ResourceType::Invalid);
         }
 
         if let Some((stem, ext)) = filename.rsplit_once('.') {
             if stem.is_empty() {
                 // Keep full filename when it is only an extension-like token.
+                trace_debug!(
+                    filename,
+                    "resource identifier filename had empty stem before extension"
+                );
                 return Self::new(filename, ResourceType::Invalid);
             }
-            return Self::new(stem, ResourceType::from_extension(ext));
+            let restype = ResourceType::from_extension(ext);
+            trace_debug!(filename, stem, ext, restype = ?restype, "resource identifier parsed");
+            return Self::new(stem, restype);
         }
 
+        trace_debug!(
+            filename,
+            "resource identifier filename had no extension; defaulting to invalid type"
+        );
         Self::new(filename, ResourceType::Invalid)
     }
 

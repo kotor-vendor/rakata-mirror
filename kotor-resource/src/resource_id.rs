@@ -1,6 +1,18 @@
 use std::fmt::{Display, Formatter};
 use thiserror::Error;
 
+#[cfg(feature = "tracing")]
+macro_rules! trace_debug {
+    ($($arg:tt)*) => {
+        tracing::debug!($($arg)*);
+    };
+}
+
+#[cfg(not(feature = "tracing"))]
+macro_rules! trace_debug {
+    ($($arg:tt)*) => {};
+}
+
 /// Packed KEY/BIF resource identifier bitmask for the low 20-bit resource index.
 pub const RESOURCE_INDEX_MASK: u32 = 0x000F_FFFF;
 /// Maximum KEY/BIF BIF index representable in a packed resource ID.
@@ -36,14 +48,21 @@ impl ResourceId {
     }
 
     /// Packs `(bif_index, resource_index)` into a `ResourceId`.
+    #[cfg_attr(
+        feature = "tracing",
+        tracing::instrument(level = "debug", fields(bif_index, resource_index))
+    )]
     pub fn from_parts(bif_index: u32, resource_index: u32) -> Result<Self, ResourceIdError> {
         if bif_index > MAX_BIF_INDEX || resource_index > RESOURCE_INDEX_MASK {
+            trace_debug!("resource id parts are out of range");
             return Err(ResourceIdError::InvalidParts {
                 bif_index,
                 resource_index,
             });
         }
-        Ok(Self((bif_index << 20) | resource_index))
+        let raw = (bif_index << 20) | resource_index;
+        trace_debug!(raw, "packed resource id from parts");
+        Ok(Self(raw))
     }
 
     /// Returns the raw on-disk value.

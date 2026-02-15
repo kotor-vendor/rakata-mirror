@@ -178,6 +178,7 @@ dependencies = [
  "kotor-core",
  "num_enum",
  "thiserror",
+ "tracing",
 ]
 
 [[package]]

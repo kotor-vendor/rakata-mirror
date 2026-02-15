@@ -832,6 +832,76 @@ mod tests {
     }
 
     #[test]
+    fn key_bif_lookup_returns_none_when_bif_binding_missing() {
+        let mut key = kotor_formats::Key::new();
+        key.push_bif_entry("chitin\\missing.bif", 0, 0);
+        let resource_id = ResourceId::from_parts(1, 0).expect("resource id");
+        key.push_resource_with_type(
+            "module",
+            ResourceTypeCode::from(ResourceType::Dlg),
+            resource_id,
+        );
+        let bif = kotor_formats::Bif::new();
+        let key_bif = KeyBifSource::new(&key).with_bif(0, &bif);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::KeyBif(&key_bif));
+
+        let resref = ResRef::new("module").expect("resref");
+        assert!(resolver
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .is_none());
+    }
+
+    #[test]
+    fn key_bif_lookup_prefers_first_duplicate_key_entry() {
+        let mut key = kotor_formats::Key::new();
+        key.push_bif_entry("chitin\\a.bif", 0, 0);
+        key.push_bif_entry("chitin\\b.bif", 0, 0);
+        let first_id = ResourceId::from_parts(0, 1).expect("resource id");
+        let second_id = ResourceId::from_parts(1, 2).expect("resource id");
+        key.push_resource_with_type(
+            "module",
+            ResourceTypeCode::from(ResourceType::Dlg),
+            first_id,
+        );
+        key.push_resource_with_type(
+            "module",
+            ResourceTypeCode::from(ResourceType::Dlg),
+            second_id,
+        );
+
+        let mut bif_a = kotor_formats::Bif::new();
+        bif_a.push_resource_with_type(
+            first_id,
+            ResourceTypeCode::from(ResourceType::Dlg),
+            b"first".to_vec(),
+        );
+        let mut bif_b = kotor_formats::Bif::new();
+        bif_b.push_resource_with_type(
+            second_id,
+            ResourceTypeCode::from(ResourceType::Dlg),
+            b"second".to_vec(),
+        );
+
+        let key_bif = KeyBifSource::new(&key)
+            .with_bif(0, &bif_a)
+            .with_bif(1, &bif_b);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::KeyBif(&key_bif));
+        let resref = ResRef::new("module").expect("resref");
+        let resolved = resolver
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("must resolve");
+
+        assert_eq!(
+            resolved.provenance,
+            ResolutionProvenance::KeyBif {
+                bif_index: 0,
+                resource_id: first_id,
+            }
+        );
+        assert_eq!(resolved.data, b"first");
+    }
+
+    #[test]
     fn resolver_prefers_override_then_composite_then_key_bif() {
         let composite = sample_composite(b"composite");
         let (key, bif) = sample_key_bif(b"keybif");

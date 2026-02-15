@@ -756,4 +756,36 @@ mod tests {
         assert!(key.resource_by_id(packed).is_some());
         assert!(key.resource_by_id(packed.raw()).is_some());
     }
+
+    #[test]
+    fn pack_resource_id_accepts_boundary_values() {
+        let packed = pack_resource_id(0x0fff, 0x0f_ffff).expect("max parts should pack");
+        let resource_id = ResourceId::from_raw(packed);
+
+        assert_eq!(resource_id.bif_index(), 0x0fff);
+        assert_eq!(resource_id.resource_index(), 0x0f_ffff);
+    }
+
+    #[test]
+    fn duplicate_key_entries_keep_order_and_first_lookup() {
+        let mut key = Key::new();
+        key.push_bif_entry("data/test.bif", 10, 0);
+        let first_id = ResourceId::from_parts(0, 1).expect("valid id");
+        let second_id = ResourceId::from_parts(0, 2).expect("valid id");
+        key.push_resource("dup_res", 2017, first_id);
+        key.push_resource("dup_res", 2017, second_id);
+
+        let bytes = write_key_to_vec(&key).expect("write should succeed");
+        let parsed = read_key_from_bytes(&bytes).expect("read should succeed");
+
+        assert_eq!(parsed.resources.len(), 2);
+        assert_eq!(parsed.resources[0].resource_id, first_id);
+        assert_eq!(parsed.resources[1].resource_id, second_id);
+        assert_eq!(
+            parsed
+                .resource_with_type("dup_res", ResourceTypeCode::from_raw_id(2017))
+                .expect("duplicate key should resolve"),
+            &parsed.resources[0]
+        );
+    }
 }

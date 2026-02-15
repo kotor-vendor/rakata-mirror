@@ -27,6 +27,7 @@
 //! 0x04..0x05  shape        (u8)
 //! ```
 
+use num_enum::{IntoPrimitive, TryFromPrimitive};
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
@@ -42,7 +43,8 @@ const LIP_MAGIC: [u8; 4] = *b"LIP ";
 const LIP_VERSION_V10: [u8; 4] = *b"V1.0";
 
 /// Known LIP viseme (mouth shape) IDs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive)]
+#[repr(u8)]
 pub enum LipShape {
     /// Neutral/rest position.
     Neutral = 0,
@@ -80,31 +82,13 @@ pub enum LipShape {
 
 impl LipShape {
     /// Returns the known shape for a raw ID, if defined.
-    pub const fn from_raw_id(raw_id: u8) -> Option<Self> {
-        match raw_id {
-            0 => Some(Self::Neutral),
-            1 => Some(Self::Ee),
-            2 => Some(Self::Eh),
-            3 => Some(Self::Ah),
-            4 => Some(Self::Oh),
-            5 => Some(Self::Ooh),
-            6 => Some(Self::Y),
-            7 => Some(Self::Sts),
-            8 => Some(Self::Fv),
-            9 => Some(Self::Ng),
-            10 => Some(Self::Th),
-            11 => Some(Self::Mpb),
-            12 => Some(Self::Td),
-            13 => Some(Self::Sh),
-            14 => Some(Self::L),
-            15 => Some(Self::Kg),
-            _ => None,
-        }
+    pub fn from_raw_id(raw_id: u8) -> Option<Self> {
+        Self::try_from(raw_id).ok()
     }
 
     /// Returns the raw viseme ID stored in binary files.
-    pub const fn raw_id(self) -> u8 {
-        self as u8
+    pub fn raw_id(self) -> u8 {
+        u8::from(self)
     }
 }
 
@@ -127,19 +111,19 @@ impl LipShapeCode {
     }
 
     /// Returns the known shape when this code maps to one.
-    pub const fn known_shape(self) -> Option<LipShape> {
+    pub fn known_shape(self) -> Option<LipShape> {
         LipShape::from_raw_id(self.0)
     }
 
     /// Returns `true` when this code maps to a known shape.
-    pub const fn is_known(self) -> bool {
+    pub fn is_known(self) -> bool {
         self.known_shape().is_some()
     }
 }
 
 impl From<LipShape> for LipShapeCode {
     fn from(value: LipShape) -> Self {
-        Self(value.raw_id())
+        Self(u8::from(value))
     }
 }
 

@@ -39,6 +39,7 @@
 //! offsets depending on field type. This module keeps those rules explicit and
 //! validates all ranges before decoding.
 
+use num_enum::{IntoPrimitive, TryFromPrimitive};
 use std::collections::HashMap;
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
@@ -417,7 +418,7 @@ pub fn write_gff_to_vec(gff: &Gff) -> Result<Vec<u8>, GffBinaryError> {
     Ok(cursor.into_inner())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, IntoPrimitive, TryFromPrimitive)]
 #[repr(u32)]
 enum FieldType {
     UInt8 = 0,
@@ -439,36 +440,6 @@ enum FieldType {
     Vector4 = 16,
     Vector3 = 17,
     StrRef = 18,
-}
-
-impl TryFrom<u32> for FieldType {
-    type Error = GffBinaryError;
-
-    fn try_from(value: u32) -> Result<Self, Self::Error> {
-        let field_type = match value {
-            0 => Self::UInt8,
-            1 => Self::Int8,
-            2 => Self::UInt16,
-            3 => Self::Int16,
-            4 => Self::UInt32,
-            5 => Self::Int32,
-            6 => Self::UInt64,
-            7 => Self::Int64,
-            8 => Self::Single,
-            9 => Self::Double,
-            10 => Self::String,
-            11 => Self::ResRef,
-            12 => Self::LocalizedString,
-            13 => Self::Binary,
-            14 => Self::Struct,
-            15 => Self::List,
-            16 => Self::Vector4,
-            17 => Self::Vector3,
-            18 => Self::StrRef,
-            _ => return Err(GffBinaryError::InvalidFieldType(value)),
-        };
-        Ok(field_type)
-    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -583,7 +554,9 @@ impl<'a> GffParser<'a> {
             )
             .ok_or_else(|| GffBinaryError::InvalidHeader("field base overflow".into()))?;
 
-        let field_type = FieldType::try_from(read_u32(self.bytes, base)?)?;
+        let field_type_raw = read_u32(self.bytes, base)?;
+        let field_type = FieldType::try_from(field_type_raw)
+            .map_err(|_| GffBinaryError::InvalidFieldType(field_type_raw))?;
         let label_index = usize::try_from(read_u32(self.bytes, base + 4)?)
             .map_err(|_| GffBinaryError::InvalidData("label index does not fit usize".into()))?;
         let data_or_offset = read_u32(self.bytes, base + 8)?;
@@ -724,7 +697,7 @@ impl GffWriterState {
         });
         let (field_type, data_or_offset) = self.build_field_payload(&field.value)?;
         self.fields[field_index] = TempFieldEntry {
-            field_type: field_type as u32,
+            field_type: u32::from(field_type),
             label_index,
             data_or_offset,
         };

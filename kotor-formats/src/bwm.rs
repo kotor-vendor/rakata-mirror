@@ -43,6 +43,7 @@
 //! +------------------------------+
 //! ```
 
+use num_enum::{IntoPrimitive, TryFromPrimitive};
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
@@ -74,7 +75,7 @@ const BWM_MAGIC: [u8; 4] = *b"BWM ";
 const BWM_VERSION_V10: [u8; 4] = *b"V1.0";
 
 /// Known walkmesh type values.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive)]
 #[repr(u32)]
 pub enum BwmType {
     /// Placeable/door walkmesh (`PWK`/`DWK`) in local coordinates.
@@ -99,18 +100,14 @@ impl BwmTypeCode {
     }
 
     /// Returns the known walkmesh type for this code when available.
-    pub const fn known(self) -> Option<BwmType> {
-        match self.0 {
-            0 => Some(BwmType::PlaceableOrDoor),
-            1 => Some(BwmType::AreaModel),
-            _ => None,
-        }
+    pub fn known(self) -> Option<BwmType> {
+        BwmType::try_from(self.0).ok()
     }
 }
 
 impl From<BwmType> for BwmTypeCode {
     fn from(value: BwmType) -> Self {
-        Self(value as u32)
+        Self(u32::from(value))
     }
 }
 

@@ -34,6 +34,7 @@
 //! +------------------------------+
 //! ```
 
+use num_enum::{IntoPrimitive, TryFromPrimitive};
 use std::io::{Read, Write};
 use thiserror::Error;
 
@@ -84,7 +85,7 @@ pub enum WavAudioFormat {
 }
 
 /// Known WAVE encoding tags.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive)]
 #[repr(u16)]
 pub enum WavEncoding {
     /// Linear PCM.
@@ -117,22 +118,14 @@ impl WavEncodingCode {
     }
 
     /// Returns the known encoding tag when available.
-    pub const fn known(self) -> Option<WavEncoding> {
-        match self.0 {
-            0x0001 => Some(WavEncoding::Pcm),
-            0x0002 => Some(WavEncoding::MsAdpcm),
-            0x0006 => Some(WavEncoding::ALaw),
-            0x0007 => Some(WavEncoding::MuLaw),
-            0x0011 => Some(WavEncoding::ImaAdpcm),
-            0x0055 => Some(WavEncoding::Mp3),
-            _ => None,
-        }
+    pub fn known(self) -> Option<WavEncoding> {
+        WavEncoding::try_from(self.0).ok()
     }
 }
 
 impl From<WavEncoding> for WavEncodingCode {
     fn from(value: WavEncoding) -> Self {
-        Self(value as u16)
+        Self(u16::from(value))
     }
 }
 

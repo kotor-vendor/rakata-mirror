@@ -290,13 +290,25 @@ pub enum ErfBinaryError {
 /// Reads an ERF/MOD/SAV archive from a reader.
 ///
 /// The stream is consumed from its current position.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_erf<R: Read>(reader: &mut R) -> Result<Erf, ErfBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
+    crate::trace_debug!(
+        bytes_len = bytes.len(),
+        "read erf/mod/sav bytes from reader"
+    );
     read_erf_from_bytes(&bytes)
 }
 
 /// Reads an ERF/MOD/SAV archive from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_erf_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(ErfBinaryError::InvalidHeader(
@@ -457,22 +469,37 @@ pub fn read_erf_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError> {
         });
     }
 
-    Ok(Erf {
+    let erf = Erf {
         file_type,
         build_year,
         build_day,
         description_strref,
         localized_strings,
         resources,
-    })
+    };
+    crate::trace_debug!(
+        file_type = ?erf.file_type,
+        localized_string_count = erf.localized_strings.len(),
+        resource_count = erf.resources.len(),
+        "parsed erf/mod/sav from bytes"
+    );
+    Ok(erf)
 }
 
 /// Writes an ERF/MOD/SAV archive to a writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, erf))
+)]
 pub fn write_erf<W: Write>(writer: &mut W, erf: &Erf) -> Result<(), ErfBinaryError> {
     write_erf_with_options(writer, erf, ErfWriteOptions::default())
 }
 
 /// Writes an ERF/MOD/SAV archive to a writer with explicit layout options.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, erf), fields(file_type = ?erf.file_type, mod_layout = ?options.mod_layout))
+)]
 pub fn write_erf_with_options<W: Write>(
     writer: &mut W,
     erf: &Erf,
@@ -600,22 +627,35 @@ pub fn write_erf_with_options<W: Write>(
     for resource in &erf.resources {
         writer.write_all(&resource.data)?;
     }
+    crate::trace_debug!(
+        file_type = ?erf.file_type,
+        localized_string_count = erf.localized_strings.len(),
+        resource_count = erf.resources.len(),
+        "wrote erf/mod/sav to writer"
+    );
     Ok(())
 }
 
 /// Serializes an ERF/MOD/SAV archive to bytes.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(erf)))]
 pub fn write_erf_to_vec(erf: &Erf) -> Result<Vec<u8>, ErfBinaryError> {
     write_erf_to_vec_with_options(erf, ErfWriteOptions::default())
 }
 
 /// Serializes an ERF/MOD/SAV archive to bytes with explicit layout options.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(erf), fields(file_type = ?erf.file_type, mod_layout = ?options.mod_layout))
+)]
 pub fn write_erf_to_vec_with_options(
     erf: &Erf,
     options: ErfWriteOptions,
 ) -> Result<Vec<u8>, ErfBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_erf_with_options(&mut cursor, erf, options)?;
-    Ok(cursor.into_inner())
+    let bytes = cursor.into_inner();
+    crate::trace_debug!(bytes_len = bytes.len(), "serialized erf/mod/sav to vec");
+    Ok(bytes)
 }
 
 fn check_slice_in_bounds(

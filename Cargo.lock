@@ -159,6 +159,7 @@ dependencies = [
  "num_enum",
  "thiserror",
  "tinytga",
+ "tracing",
 ]
 
 [[package]]

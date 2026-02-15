@@ -8,6 +8,7 @@ publish = false
 [features]
 default = []
 bzf = ["dep:lzma-rust2"]
+tracing = ["dep:tracing"]
 
 [dependencies]
 ddsfile = "0.5"
@@ -17,3 +18,4 @@ lzma-rust2 = { version = "0.13", default-features = false, features = ["std", "e
 num_enum = "0.7"
 tinytga = "0.5"
 thiserror = "2"
+tracing = { version = "0.1", optional = true }

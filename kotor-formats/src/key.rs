@@ -324,13 +324,22 @@ pub fn pack_resource_id(bif_index: u32, resource_index: u32) -> Result<u32, KeyB
 /// Reads a KEY index from a reader.
 ///
 /// The stream is consumed from its current position.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_key<R: Read>(reader: &mut R) -> Result<Key, KeyBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
+    crate::trace_debug!(bytes_len = bytes.len(), "read key bytes from reader");
     read_key_from_bytes(&bytes)
 }
 
 /// Reads a KEY index from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_key_from_bytes(bytes: &[u8]) -> Result<Key, KeyBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(KeyBinaryError::InvalidHeader(
@@ -425,15 +434,25 @@ pub fn read_key_from_bytes(bytes: &[u8]) -> Result<Key, KeyBinaryError> {
         });
     }
 
-    Ok(Key {
+    let key = Key {
         build_year,
         build_day,
         bif_entries,
         resources,
-    })
+    };
+    crate::trace_debug!(
+        bif_count = key.bif_entries.len(),
+        resource_count = key.resources.len(),
+        "parsed key from bytes"
+    );
+    Ok(key)
 }
 
 /// Writes a KEY index to a writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, key))
+)]
 pub fn write_key<W: Write>(writer: &mut W, key: &Key) -> Result<(), KeyBinaryError> {
     let bif_count = u32::try_from(key.bif_entries.len())
         .map_err(|_| KeyBinaryError::ValueOverflow("bif_count"))?;
@@ -560,14 +579,22 @@ pub fn write_key<W: Write>(writer: &mut W, key: &Key) -> Result<(), KeyBinaryErr
         write_u32(writer, resource.resource_id.raw())?;
     }
 
+    crate::trace_debug!(
+        bif_count = key.bif_entries.len(),
+        resource_count = key.resources.len(),
+        "wrote key to writer"
+    );
     Ok(())
 }
 
 /// Serializes a KEY index to bytes.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(key)))]
 pub fn write_key_to_vec(key: &Key) -> Result<Vec<u8>, KeyBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_key(&mut cursor, key)?;
-    Ok(cursor.into_inner())
+    let bytes = cursor.into_inner();
+    crate::trace_debug!(bytes_len = bytes.len(), "serialized key to vec");
+    Ok(bytes)
 }
 
 fn check_header_slice_in_bounds(

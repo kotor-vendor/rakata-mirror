@@ -293,13 +293,22 @@ pub enum GffBinaryError {
 /// Reads a binary GFF file from a reader.
 ///
 /// The stream is consumed from its current position.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_gff<R: Read>(reader: &mut R) -> Result<Gff, GffBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
+    crate::trace_debug!(bytes_len = bytes.len(), "read gff bytes from reader");
     read_gff_from_bytes(&bytes)
 }
 
 /// Reads a binary GFF file from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_gff_from_bytes(bytes: &[u8]) -> Result<Gff, GffBinaryError> {
     let header = parse_header(bytes)?;
     let labels = read_labels(bytes, &header)?;
@@ -309,6 +318,14 @@ pub fn read_gff_from_bytes(bytes: &[u8]) -> Result<Gff, GffBinaryError> {
         labels,
     };
     let root = parser.read_struct(0, 0)?;
+    crate::trace_debug!(
+        file_type = ?parser.header.file_type,
+        struct_count = parser.header.struct_count,
+        field_count = parser.header.field_count,
+        label_count = parser.header.label_count,
+        root_field_count = root.fields.len(),
+        "parsed gff from bytes"
+    );
     Ok(Gff {
         file_type: parser.header.file_type,
         root,
@@ -316,6 +333,10 @@ pub fn read_gff_from_bytes(bytes: &[u8]) -> Result<Gff, GffBinaryError> {
 }
 
 /// Writes a GFF in binary V3.2 format.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, gff), fields(file_type = ?gff.file_type))
+)]
 pub fn write_gff<W: Write>(writer: &mut W, gff: &Gff) -> Result<(), GffBinaryError> {
     let mut state = GffWriterState::default();
     let root_index = state.build_struct(&gff.root)?;
@@ -408,14 +429,26 @@ pub fn write_gff<W: Write>(writer: &mut W, gff: &Gff) -> Result<(), GffBinaryErr
     writer.write_all(&state.field_data)?;
     writer.write_all(&state.field_indices)?;
     writer.write_all(&state.list_indices)?;
+    crate::trace_debug!(
+        struct_count = state.structs.len(),
+        field_count = state.fields.len(),
+        label_count = state.labels.len(),
+        field_data_len = state.field_data.len(),
+        field_indices_len = state.field_indices.len(),
+        list_indices_len = state.list_indices.len(),
+        "wrote gff tables to writer"
+    );
     Ok(())
 }
 
 /// Serializes a GFF to a byte vector.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(gff)))]
 pub fn write_gff_to_vec(gff: &Gff) -> Result<Vec<u8>, GffBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_gff(&mut cursor, gff)?;
-    Ok(cursor.into_inner())
+    let bytes = cursor.into_inner();
+    crate::trace_debug!(bytes_len = bytes.len(), "serialized gff to vec");
+    Ok(bytes)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, IntoPrimitive, TryFromPrimitive)]

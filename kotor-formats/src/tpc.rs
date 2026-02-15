@@ -241,13 +241,22 @@ pub enum TpcBinaryError {
 }
 
 /// Reads TPC data from a reader.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_tpc<R: Read>(reader: &mut R) -> Result<Tpc, TpcBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
+    crate::trace_debug!(bytes_len = bytes.len(), "read tpc bytes from reader");
     read_tpc_from_bytes(&bytes)
 }
 
 /// Reads TPC data from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_tpc_from_bytes(bytes: &[u8]) -> Result<Tpc, TpcBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(TpcBinaryError::InvalidHeader(
@@ -269,10 +278,26 @@ pub fn read_tpc_from_bytes(bytes: &[u8]) -> Result<Tpc, TpcBinaryError> {
     let payload = remaining[..payload_size].to_vec();
     let txi_footer = remaining[payload_size..].to_vec();
 
-    Ok(Tpc::new(header, payload, txi_footer))
+    let tpc = Tpc::new(header, payload, txi_footer);
+    crate::trace_debug!(
+        pixel_type = tpc.header.pixel_type,
+        mipmap_count = tpc.header.mipmap_count,
+        payload_len = tpc.payload.len(),
+        txi_footer_len = tpc.txi_footer.len(),
+        "parsed tpc from bytes"
+    );
+    Ok(tpc)
 }
 
 /// Writes TPC data to a writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(
+        level = "debug",
+        skip(writer, tpc),
+        fields(pixel_type = tpc.header.pixel_type, mipmap_count = tpc.header.mipmap_count)
+    )
+)]
 pub fn write_tpc<W: Write>(writer: &mut W, tpc: &Tpc) -> Result<(), TpcBinaryError> {
     let expected_payload_size = expected_payload_size(&tpc.header)?;
     if expected_payload_size != tpc.payload.len() {
@@ -285,14 +310,29 @@ pub fn write_tpc<W: Write>(writer: &mut W, tpc: &Tpc) -> Result<(), TpcBinaryErr
     write_header(writer, &tpc.header)?;
     writer.write_all(&tpc.payload)?;
     writer.write_all(&tpc.txi_footer)?;
+    crate::trace_debug!(
+        payload_len = tpc.payload.len(),
+        txi_footer_len = tpc.txi_footer.len(),
+        "wrote tpc to writer"
+    );
     Ok(())
 }
 
 /// Serializes TPC data to a byte vector.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(
+        level = "debug",
+        skip(tpc),
+        fields(pixel_type = tpc.header.pixel_type, mipmap_count = tpc.header.mipmap_count)
+    )
+)]
 pub fn write_tpc_to_vec(tpc: &Tpc) -> Result<Vec<u8>, TpcBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_tpc(&mut cursor, tpc)?;
-    Ok(cursor.into_inner())
+    let bytes = cursor.into_inner();
+    crate::trace_debug!(bytes_len = bytes.len(), "serialized tpc to vec");
+    Ok(bytes)
 }
 
 fn read_header(bytes: &[u8]) -> Result<TpcHeader, TpcBinaryError> {

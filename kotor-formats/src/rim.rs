@@ -195,13 +195,22 @@ pub enum RimBinaryError {
 /// Reads a RIM archive from a reader.
 ///
 /// The stream is consumed from its current position.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_rim<R: Read>(reader: &mut R) -> Result<Rim, RimBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
+    crate::trace_debug!(bytes_len = bytes.len(), "read rim bytes from reader");
     read_rim_from_bytes(&bytes)
 }
 
 /// Reads a RIM archive from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_rim_from_bytes(bytes: &[u8]) -> Result<Rim, RimBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(RimBinaryError::InvalidHeader(
@@ -277,10 +286,19 @@ pub fn read_rim_from_bytes(bytes: &[u8]) -> Result<Rim, RimBinaryError> {
         });
     }
 
-    Ok(Rim { resources })
+    let rim = Rim { resources };
+    crate::trace_debug!(
+        resource_count = rim.resources.len(),
+        "parsed rim from bytes"
+    );
+    Ok(rim)
 }
 
 /// Writes a RIM archive to a writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, rim))
+)]
 pub fn write_rim<W: Write>(writer: &mut W, rim: &Rim) -> Result<(), RimBinaryError> {
     let entry_count = u32::try_from(rim.resources.len())
         .map_err(|_| RimBinaryError::ValueOverflow("entry_count"))?;
@@ -343,14 +361,18 @@ pub fn write_rim<W: Write>(writer: &mut W, rim: &Rim) -> Result<(), RimBinaryErr
         writer.write_all(&resource.data)?;
     }
 
+    crate::trace_debug!(resource_count = rim.resources.len(), "wrote rim to writer");
     Ok(())
 }
 
 /// Serializes a RIM archive to bytes.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(rim)))]
 pub fn write_rim_to_vec(rim: &Rim) -> Result<Vec<u8>, RimBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_rim(&mut cursor, rim)?;
-    Ok(cursor.into_inner())
+    let bytes = cursor.into_inner();
+    crate::trace_debug!(bytes_len = bytes.len(), "serialized rim to vec");
+    Ok(bytes)
 }
 
 fn check_slice_in_bounds(

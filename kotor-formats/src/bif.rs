@@ -238,13 +238,22 @@ pub enum BifBinaryError {
 /// Reads a BIF archive from a reader.
 ///
 /// The stream is consumed from its current position.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_bif<R: Read>(reader: &mut R) -> Result<Bif, BifBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
+    crate::trace_debug!(bytes_len = bytes.len(), "read bif/bzf bytes from reader");
     read_bif_from_bytes(&bytes)
 }
 
 /// Reads a BIF archive from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(BifBinaryError::InvalidHeader(
@@ -405,29 +414,51 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
         });
     }
 
-    Ok(Bif {
+    let bif = Bif {
         container,
         resources,
-    })
+    };
+    crate::trace_debug!(
+        container = ?bif.container,
+        resource_count = bif.resources.len(),
+        "parsed bif/bzf from bytes"
+    );
+    Ok(bif)
 }
 
 /// Writes a BIF archive to a writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, bif))
+)]
 pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryError> {
-    match bif.container {
+    let result = match bif.container {
         BifContainer::Biff => write_bif_impl(writer, bif, false),
         BifContainer::Bzf => {
             #[cfg(not(feature = "bzf"))]
             {
-                return Err(BifBinaryError::BzfFeatureDisabled);
+                Err(BifBinaryError::BzfFeatureDisabled)
             }
             #[cfg(feature = "bzf")]
             {
                 write_bif_impl(writer, bif, true)
             }
         }
+    };
+    if result.is_ok() {
+        crate::trace_debug!(
+            container = ?bif.container,
+            resource_count = bif.resources.len(),
+            "wrote bif/bzf to writer"
+        );
     }
+    result
 }
 
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, bif), fields(as_bzf, resource_count = bif.resources.len()))
+)]
 fn write_bif_impl<W: Write>(writer: &mut W, bif: &Bif, as_bzf: bool) -> Result<(), BifBinaryError> {
     let variable_resources: Vec<&BifResource> = bif
         .resources
@@ -669,10 +700,17 @@ fn write_bif_impl<W: Write>(writer: &mut W, bif: &Bif, as_bzf: bool) -> Result<(
 }
 
 /// Serializes a BIF archive to bytes.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(bif), fields(container = ?bif.container)))]
 pub fn write_bif_to_vec(bif: &Bif) -> Result<Vec<u8>, BifBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_bif(&mut cursor, bif)?;
-    Ok(cursor.into_inner())
+    let bytes = cursor.into_inner();
+    crate::trace_debug!(
+        container = ?bif.container,
+        bytes_len = bytes.len(),
+        "serialized bif/bzf to vec"
+    );
+    Ok(bytes)
 }
 
 fn align_to_four(value: usize) -> Option<usize> {

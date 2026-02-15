@@ -19,8 +19,8 @@
 //! normalized to lowercase in-memory.
 //! Text is decoded/encoded as Windows-1252.
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 
@@ -131,58 +131,32 @@ impl EncodeBinary for Txi {
 }
 
 /// Errors produced while parsing or serializing TXI text data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum TxiError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// TXI text is structurally invalid.
+    #[error("invalid TXI data: {0}")]
     InvalidData(String),
     /// Text cannot be represented in Windows-1252 output.
+    #[error("TXI text encoding failed for {context}: {source}")]
     TextEncoding {
         /// Value context.
         context: String,
         /// Encoding error details.
+        #[source]
         source: EncodeTextError,
     },
     /// Input bytes could not be decoded losslessly as Windows-1252.
+    #[error("TXI text decoding failed for {context}: {source}")]
     TextDecoding {
         /// Value context.
         context: String,
         /// Decoding error details.
+        #[source]
         source: DecodeTextError,
     },
-}
-
-impl Display for TxiError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidData(msg) => write!(f, "invalid TXI data: {msg}"),
-            Self::TextEncoding { context, source } => {
-                write!(f, "TXI text encoding failed for {context}: {source}")
-            }
-            Self::TextDecoding { context, source } => {
-                write!(f, "TXI text decoding failed for {context}: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for TxiError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            Self::TextEncoding { source, .. } => Some(source),
-            Self::TextDecoding { source, .. } => Some(source),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for TxiError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads TXI data from a reader.

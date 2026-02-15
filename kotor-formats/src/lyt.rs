@@ -21,8 +21,8 @@
 //! metadata) and only consumes known count sections.
 //! Text is decoded/encoded as Windows-1252.
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 
@@ -146,71 +146,40 @@ impl Quaternion {
 }
 
 /// Errors produced while parsing or serializing LYT ASCII data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum LytError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Text content is malformed.
+    #[error("invalid LYT data: {0}")]
     InvalidData(String),
     /// Text cannot be represented in Windows-1252 output.
+    #[error("LYT text encoding failed for {context}: {source}")]
     TextEncoding {
         /// Value context.
         context: String,
         /// Encoding error details.
+        #[source]
         source: EncodeTextError,
     },
     /// Input bytes could not be decoded losslessly as Windows-1252.
+    #[error("LYT text decoding failed for {context}: {source}")]
     TextDecoding {
         /// Value context.
         context: String,
         /// Decoding error details.
+        #[source]
         source: DecodeTextError,
     },
     /// A name token contains disallowed whitespace.
+    #[error("invalid LYT {field} token `{value}` (whitespace is not allowed)")]
     InvalidName {
         /// Field context.
         field: &'static str,
         /// Invalid name value.
         value: String,
     },
-}
-
-impl Display for LytError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidData(msg) => write!(f, "invalid LYT data: {msg}"),
-            Self::TextEncoding { context, source } => {
-                write!(f, "LYT text encoding failed for {context}: {source}")
-            }
-            Self::TextDecoding { context, source } => {
-                write!(f, "LYT text decoding failed for {context}: {source}")
-            }
-            Self::InvalidName { field, value } => {
-                write!(
-                    f,
-                    "invalid LYT {field} token `{value}` (whitespace is not allowed)"
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for LytError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            Self::TextEncoding { source, .. } => Some(source),
-            Self::TextDecoding { source, .. } => Some(source),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for LytError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads a LYT layout from a reader.

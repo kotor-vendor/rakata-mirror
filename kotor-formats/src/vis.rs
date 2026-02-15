@@ -17,8 +17,8 @@
 //! Text is decoded/encoded as Windows-1252.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 
@@ -160,66 +160,38 @@ impl EncodeBinary for Vis {
 }
 
 /// Errors produced while parsing or serializing VIS ASCII data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum VisError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Text content is malformed.
+    #[error("invalid VIS data: {0}")]
     InvalidData(String),
     /// Text cannot be represented in Windows-1252 output.
+    #[error("VIS text encoding failed for {context}: {source}")]
     TextEncoding {
         /// Value context.
         context: String,
         /// Encoding error details.
+        #[source]
         source: EncodeTextError,
     },
     /// Input bytes could not be decoded losslessly as Windows-1252.
+    #[error("VIS text decoding failed for {context}: {source}")]
     TextDecoding {
         /// Value context.
         context: String,
         /// Decoding error details.
+        #[source]
         source: DecodeTextError,
     },
     /// A room referenced by an API call does not exist.
+    #[error("VIS room `{0}` does not exist")]
     MissingRoom(String),
     /// A room token contains disallowed whitespace.
+    #[error("invalid VIS room `{0}` (whitespace is not allowed)")]
     InvalidRoom(String),
-}
-
-impl Display for VisError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidData(msg) => write!(f, "invalid VIS data: {msg}"),
-            Self::TextEncoding { context, source } => {
-                write!(f, "VIS text encoding failed for {context}: {source}")
-            }
-            Self::TextDecoding { context, source } => {
-                write!(f, "VIS text decoding failed for {context}: {source}")
-            }
-            Self::MissingRoom(room) => write!(f, "VIS room `{room}` does not exist"),
-            Self::InvalidRoom(room) => {
-                write!(f, "invalid VIS room `{room}` (whitespace is not allowed)")
-            }
-        }
-    }
-}
-
-impl std::error::Error for VisError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            Self::TextEncoding { source, .. } => Some(source),
-            Self::TextDecoding { source, .. } => Some(source),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for VisError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads a VIS graph from a reader.

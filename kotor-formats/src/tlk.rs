@@ -32,8 +32,8 @@
 //! Text encoding is selected from `language_id` and enforced strictly for
 //! lossless behavior.
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use kotor_core::{
     decode_text_strict, encode_text, text_encoding_for_language, DecodeTextError, EncodeTextError,
@@ -133,101 +133,55 @@ impl TlkEntry {
 }
 
 /// Errors produced while parsing or serializing TLK binary data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum TlkBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Header magic does not match `TLK `.
+    #[error("invalid TLK magic: {0:?}")]
     InvalidMagic([u8; 4]),
     /// Header version is unsupported.
+    #[error("invalid TLK version: {0:?}")]
     InvalidVersion([u8; 4]),
     /// Header/offset table is structurally invalid.
+    #[error("invalid TLK header: {0}")]
     InvalidHeader(String),
     /// Value cannot be represented in binary field width.
+    #[error("value overflow while writing field `{0}`")]
     ValueOverflow(&'static str),
     /// Language ID maps to a text encoding that is not currently supported.
+    #[error("unsupported TLK language id {0} for text encoding")]
     UnsupportedLanguageEncoding(u32),
     /// Entry text contains characters that cannot be represented in the selected encoding.
+    #[error("entry {entry_index} text encoding failed: {source}")]
     TextEncoding {
         /// Index of the entry that failed to encode.
         entry_index: usize,
         /// Source encoding error with exact character location.
+        #[source]
         source: EncodeTextError,
     },
     /// Entry text bytes could not be decoded without data loss.
+    #[error("entry {entry_index} text decoding failed: {source}")]
     TextDecoding {
         /// Index of the entry that failed to decode.
         entry_index: usize,
         /// Source decoding error with byte position details.
+        #[source]
         source: DecodeTextError,
     },
     /// Entry sound resref bytes decoded but failed ResRef validation.
+    #[error("entry {entry_index} sound resref `{value}` failed validation: {source}")]
     InvalidSoundResRef {
         /// Index of the entry that failed to decode.
         entry_index: usize,
         /// Decoded sound resref token.
         value: String,
         /// ResRef validation error.
+        #[source]
         source: ResRefError,
     },
-}
-
-impl Display for TlkBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidMagic(magic) => write!(f, "invalid TLK magic: {magic:?}"),
-            Self::InvalidVersion(version) => write!(f, "invalid TLK version: {version:?}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid TLK header: {msg}"),
-            Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
-            Self::UnsupportedLanguageEncoding(language_id) => {
-                write!(
-                    f,
-                    "unsupported TLK language id {language_id} for text encoding"
-                )
-            }
-            Self::TextEncoding {
-                entry_index,
-                source,
-            } => {
-                write!(f, "entry {entry_index} text encoding failed: {source}")
-            }
-            Self::TextDecoding {
-                entry_index,
-                source,
-            } => {
-                write!(f, "entry {entry_index} text decoding failed: {source}")
-            }
-            Self::InvalidSoundResRef {
-                entry_index,
-                value,
-                source,
-            } => {
-                write!(
-                    f,
-                    "entry {entry_index} sound resref `{value}` failed validation: {source}"
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for TlkBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            Self::TextEncoding { source, .. } => Some(source),
-            Self::TextDecoding { source, .. } => Some(source),
-            Self::InvalidSoundResRef { source, .. } => Some(source),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for TlkBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads a TLK from a reader.

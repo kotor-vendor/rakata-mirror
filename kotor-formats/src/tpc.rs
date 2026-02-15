@@ -590,7 +590,10 @@ mod tests {
         let tpc = Tpc::new(header, vec![0_u8; 16], Vec::new());
         let bytes = write_tpc_to_vec(&tpc).expect("write should succeed");
         let parsed = read_tpc_from_bytes(&bytes).expect("read should succeed");
-        assert_eq!(parsed.known_pixel_format(), Some(TpcHeaderPixelFormat::Dxt5));
+        assert_eq!(
+            parsed.known_pixel_format(),
+            Some(TpcHeaderPixelFormat::Dxt5)
+        );
     }
 
     #[test]

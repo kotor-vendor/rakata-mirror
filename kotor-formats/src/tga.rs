@@ -21,6 +21,7 @@
 //! +------------------------------+
 //! ```
 
+use std::collections::HashMap;
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
@@ -259,10 +260,13 @@ pub enum TgaWriteMode {
     /// Emit canonical uncompressed 32-bit top-left output.
     Canonical,
     /// Emit non-canonical output that preserves source header orientation and
-    /// true-color compression policy (`uncompressed` or `RLE`) where possible.
+    /// source compression policy (`uncompressed` or `RLE`) where possible.
     ///
-    /// This mode currently supports true-color payloads and preserves
-    /// `x_origin`, `y_origin`, `image_origin`, and source compression mode.
+    /// This mode preserves `x_origin`, `y_origin`, `image_origin`, and source
+    /// compression mode. For non-true-color payloads, unchanged parsed payloads
+    /// are passed through verbatim; edited payloads are re-encoded while
+    /// preserving source header fields. Color-mapped edits are constrained to
+    /// colors representable by the original palette.
     /// If parse-time source sections are available, color-map and trailer bytes
     /// are also re-emitted.
     SourcePreserving,
@@ -583,31 +587,30 @@ fn write_tga_source_preserving<W: Write>(writer: &mut W, tga: &Tga) -> Result<()
     writer.write_all(&tga.image_id)?;
     writer.write_all(color_map_bytes)?;
 
+    let width = usize::from(tga.header.width);
+    let height = usize::from(tga.header.height);
+    let oriented = oriented_rgba_pixels(&tga.rgba_pixels, width, height, tga.header.image_origin)?;
+
     if is_true_color {
-        let width = usize::from(tga.header.width);
-        let height = usize::from(tga.header.height);
-        let oriented =
-            oriented_rgba_pixels(&tga.rgba_pixels, width, height, tga.header.image_origin)?;
         if use_rle {
             write_truecolor_rle(writer, &oriented, include_alpha)?;
         } else {
             write_truecolor_uncompressed(writer, &oriented, include_alpha)?;
         }
     } else {
-        let source = source_sections.ok_or_else(|| {
-            TgaBinaryError::InvalidHeader(
+        if let Some(source) = source_sections {
+            if source.rgba_snapshot == tga.rgba_pixels {
+                writer.write_all(&source.image_data_bytes)?;
+            } else {
+                let encoded = encode_non_true_color_image_data(tga, source, &oriented)?;
+                write_non_true_color_payload(writer, &encoded, use_rle, tga.header.pixel_depth)?;
+            }
+        } else {
+            return Err(TgaBinaryError::InvalidHeader(
                 "source-preserving non-true-color write requires parsed source sections"
                     .to_string(),
-            )
-        })?;
-        // TODO(tga-parity): Add non-true-color re-encoding paths so edited
-        // RGBA data can be reserialized without relying on passthrough bytes.
-        if source.rgba_snapshot != tga.rgba_pixels {
-            return Err(TgaBinaryError::InvalidData(
-                "non-true-color source-preserving write requires unchanged RGBA data".to_string(),
             ));
         }
-        writer.write_all(&source.image_data_bytes)?;
     }
 
     if let Some(source) = source_sections {
@@ -618,6 +621,14 @@ fn write_tga_source_preserving<W: Write>(writer: &mut W, tga: &Tga) -> Result<()
 }
 
 fn source_preserving_image_type(header: &TgaHeader) -> Result<u8, TgaBinaryError> {
+    if matches!(header.data_type, TgaDataType::BlackAndWhite)
+        && matches!(header.compression, TgaCompression::Rle)
+    {
+        return Err(TgaBinaryError::InvalidHeader(
+            "source-preserving grayscale RLE (type 11) is rejected for vanilla parity".to_string(),
+        ));
+    }
+
     let base = match header.data_type {
         TgaDataType::NoData => {
             return Err(TgaBinaryError::InvalidHeader(
@@ -737,9 +748,49 @@ fn write_truecolor_rle<W: Write>(
         }
     }
 
+    write_rle_pixels(writer, &encoded, stride)
+}
+
+fn write_non_true_color_payload<W: Write>(
+    writer: &mut W,
+    encoded_pixels: &[u8],
+    use_rle: bool,
+    pixel_depth: TgaBitsPerPixel,
+) -> Result<(), TgaBinaryError> {
+    let stride = usize::from(pixel_depth.bits() / 8);
+    if stride == 0 {
+        return Err(TgaBinaryError::InvalidHeader(
+            "non-true-color write requires non-zero pixel depth".to_string(),
+        ));
+    }
+    if encoded_pixels.len() % stride != 0 {
+        return Err(TgaBinaryError::InvalidData(
+            "non-true-color encoded payload length is not aligned to pixel depth".to_string(),
+        ));
+    }
+    if use_rle {
+        write_rle_pixels(writer, encoded_pixels, stride)
+    } else {
+        writer.write_all(encoded_pixels)?;
+        Ok(())
+    }
+}
+
+fn write_rle_pixels<W: Write>(
+    writer: &mut W,
+    encoded_pixels: &[u8],
+    stride: usize,
+) -> Result<(), TgaBinaryError> {
+    if stride == 0 || encoded_pixels.len() % stride != 0 {
+        return Err(TgaBinaryError::InvalidData(
+            "RLE payload length is not aligned to pixel stride".to_string(),
+        ));
+    }
+
+    let pixel_count = encoded_pixels.len() / stride;
     let pixel = |index: usize| -> &[u8] {
         let start = index * stride;
-        &encoded[start..start + stride]
+        &encoded_pixels[start..start + stride]
     };
 
     let mut index = 0_usize;
@@ -779,10 +830,162 @@ fn write_truecolor_rle<W: Write>(
         writer.write_all(&[(raw_len - 1) as u8])?;
         let start = raw_start * stride;
         let end = index * stride;
-        writer.write_all(&encoded[start..end])?;
+        writer.write_all(&encoded_pixels[start..end])?;
     }
 
     Ok(())
+}
+
+fn encode_non_true_color_image_data(
+    tga: &Tga,
+    source_sections: &TgaSourceSections,
+    oriented_rgba: &[u8],
+) -> Result<Vec<u8>, TgaBinaryError> {
+    match tga.header.data_type {
+        TgaDataType::ColorMapped => {
+            encode_color_mapped_image_data(tga, source_sections, oriented_rgba)
+        }
+        TgaDataType::BlackAndWhite => encode_grayscale_image_data(tga, oriented_rgba),
+        TgaDataType::NoData => Err(TgaBinaryError::InvalidHeader(
+            "source-preserving write does not support no-data image type".to_string(),
+        )),
+        TgaDataType::TrueColor => Err(TgaBinaryError::InvalidHeader(
+            "non-true-color encoder called for true-color payload".to_string(),
+        )),
+    }
+}
+
+fn encode_color_mapped_image_data(
+    tga: &Tga,
+    source_sections: &TgaSourceSections,
+    oriented_rgba: &[u8],
+) -> Result<Vec<u8>, TgaBinaryError> {
+    let palette = decode_color_map_rgba_palette(&tga.header, &source_sections.color_map_bytes)?;
+    let mut lookup: HashMap<[u8; 4], u32> = HashMap::with_capacity(palette.len());
+    let start = u32::from(tga.header.color_map_start);
+    for (idx, rgba) in palette.iter().enumerate() {
+        let raw_index = start
+            .checked_add(
+                u32::try_from(idx).map_err(|_| TgaBinaryError::ValueOverflow("palette index"))?,
+            )
+            .ok_or(TgaBinaryError::ValueOverflow("palette raw index"))?;
+        lookup.entry(*rgba).or_insert(raw_index);
+    }
+
+    let bytes_per_index = usize::from(tga.header.pixel_depth.bits() / 8);
+    if bytes_per_index == 0 || bytes_per_index > 4 {
+        return Err(TgaBinaryError::InvalidHeader(format!(
+            "unsupported color-mapped index width: {} bits",
+            tga.header.pixel_depth.bits()
+        )));
+    }
+    let max_index = (1_u64 << (bytes_per_index * 8)) - 1;
+    let pixel_count = oriented_rgba.len() / 4;
+    let mut out = Vec::with_capacity(pixel_count * bytes_per_index);
+
+    for rgba in oriented_rgba.chunks_exact(4) {
+        let key = [rgba[0], rgba[1], rgba[2], rgba[3]];
+        let Some(raw_index) = lookup.get(&key).copied() else {
+            // Keep source-preserving mode vanilla-safe: do not invent or mutate
+            // palette entries that were not present in source content.
+            return Err(TgaBinaryError::InvalidData(format!(
+                "edited RGBA color [{}, {}, {}, {}] is not representable in source palette",
+                key[0], key[1], key[2], key[3]
+            )));
+        };
+        if u64::from(raw_index) > max_index {
+            return Err(TgaBinaryError::InvalidData(format!(
+                "palette index {raw_index} exceeds {}-bit index capacity",
+                bytes_per_index * 8
+            )));
+        }
+
+        let bytes = raw_index.to_le_bytes();
+        out.extend_from_slice(&bytes[..bytes_per_index]);
+    }
+
+    Ok(out)
+}
+
+fn decode_color_map_rgba_palette(
+    header: &TgaHeader,
+    color_map_bytes: &[u8],
+) -> Result<Vec<[u8; 4]>, TgaBinaryError> {
+    if !header.has_color_map {
+        return Err(TgaBinaryError::InvalidHeader(
+            "color-mapped re-encode requires source color-map data".to_string(),
+        ));
+    }
+    let depth = header.color_map_depth.ok_or_else(|| {
+        TgaBinaryError::InvalidHeader(
+            "color-mapped re-encode requires source color-map depth".to_string(),
+        )
+    })?;
+    let entry_size = usize::from(depth.bits() / 8);
+    if entry_size == 0 {
+        return Err(TgaBinaryError::InvalidHeader(
+            "color-mapped re-encode requires non-zero color-map depth".to_string(),
+        ));
+    }
+    let expected_len = usize::from(header.color_map_len)
+        .checked_mul(entry_size)
+        .ok_or(TgaBinaryError::ValueOverflow("color-map byte length"))?;
+    if color_map_bytes.len() != expected_len {
+        return Err(TgaBinaryError::InvalidData(format!(
+            "source color-map length mismatch: expected {expected_len}, got {}",
+            color_map_bytes.len()
+        )));
+    }
+
+    let bpp = bits_to_bpp(depth)?;
+    let mut out = Vec::with_capacity(usize::from(header.color_map_len));
+    for entry in color_map_bytes.chunks_exact(entry_size) {
+        let raw = decode_raw_entry(entry)?;
+        out.push(decode_raw_color(raw, bpp, header.alpha_channel_depth)?);
+    }
+    Ok(out)
+}
+
+fn bits_to_bpp(bits: TgaBitsPerPixel) -> Result<Bpp, TgaBinaryError> {
+    match bits {
+        TgaBitsPerPixel::Bits8 => Ok(Bpp::Bits8),
+        TgaBitsPerPixel::Bits16 => Ok(Bpp::Bits16),
+        TgaBitsPerPixel::Bits24 => Ok(Bpp::Bits24),
+        TgaBitsPerPixel::Bits32 => Ok(Bpp::Bits32),
+    }
+}
+
+fn decode_raw_entry(entry: &[u8]) -> Result<u32, TgaBinaryError> {
+    match entry.len() {
+        1 => Ok(u32::from(entry[0])),
+        2 => Ok(u32::from(u16::from_le_bytes([entry[0], entry[1]]))),
+        3 => Ok(u32::from(entry[0]) | (u32::from(entry[1]) << 8) | (u32::from(entry[2]) << 16)),
+        4 => Ok(u32::from_le_bytes([entry[0], entry[1], entry[2], entry[3]])),
+        _ => Err(TgaBinaryError::InvalidHeader(
+            "unsupported raw entry width while decoding color map".to_string(),
+        )),
+    }
+}
+
+fn encode_grayscale_image_data(tga: &Tga, oriented_rgba: &[u8]) -> Result<Vec<u8>, TgaBinaryError> {
+    let mut out = Vec::with_capacity(oriented_rgba.len());
+
+    for rgba in oriented_rgba.chunks_exact(4) {
+        let gray = luma_u8(rgba[0], rgba[1], rgba[2]);
+        match tga.header.pixel_depth {
+            TgaBitsPerPixel::Bits8 => out.push(gray),
+            TgaBitsPerPixel::Bits16 => out.extend_from_slice(&[gray, rgba[3]]),
+            TgaBitsPerPixel::Bits24 => out.extend_from_slice(&[gray, gray, gray]),
+            TgaBitsPerPixel::Bits32 => out.extend_from_slice(&[gray, gray, gray, rgba[3]]),
+        }
+    }
+
+    Ok(out)
+}
+
+fn luma_u8(r: u8, g: u8, b: u8) -> u8 {
+    let luma = u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114;
+    ((luma + 500) / 1000) as u8
 }
 
 fn resolve_raw_pixel_color(
@@ -1290,7 +1493,44 @@ mod tests {
     }
 
     #[test]
-    fn source_preserving_non_true_color_rejects_pixel_edits() {
+    fn source_preserving_non_true_color_reencodes_palette_representable_edits() {
+        let mut bytes = make_tga_header(TestHeaderSpec {
+            color_map_type: 1,
+            image_type: 1,
+            color_map_start: 0,
+            color_map_len: 2,
+            color_map_depth: 24,
+            width: 1,
+            height: 1,
+            pixel_depth: 8,
+            descriptor: 0x20,
+        });
+        bytes.extend_from_slice(&[0, 0, 255]); // palette entry 0: red
+        bytes.extend_from_slice(&[0, 255, 0]); // palette entry 1: green
+        bytes.push(0); // pixel initially red
+
+        let mut tga = read_tga_from_bytes(&bytes).expect("parse should succeed");
+        tga.rgba_pixels = vec![0, 255, 0, 255]; // edited to green (exists in palette)
+
+        let written = write_tga_to_vec_with_options(
+            &tga,
+            TgaWriteOptions {
+                output: TgaWriteMode::SourcePreserving,
+            },
+        )
+        .expect("palette-representable edit should source-preserving re-encode");
+        assert_eq!(
+            written[18 + 6],
+            1,
+            "pixel index should be rewritten to palette entry 1"
+        );
+
+        let parsed = read_tga_from_bytes(&written).expect("re-encoded parse should succeed");
+        assert_eq!(parsed.rgba_pixels, vec![0, 255, 0, 255]);
+    }
+
+    #[test]
+    fn source_preserving_non_true_color_rejects_unrepresentable_palette_edits() {
         let mut bytes = make_tga_header(TestHeaderSpec {
             color_map_type: 1,
             image_type: 1,
@@ -1314,7 +1554,66 @@ mod tests {
                 output: TgaWriteMode::SourcePreserving,
             },
         )
-        .expect_err("edited non-true-color payload should fail source-preserving write");
+        .expect_err("palette-unrepresentable edit should fail source-preserving write");
         assert!(matches!(err, TgaBinaryError::InvalidData(_)));
+    }
+
+    #[test]
+    fn source_preserving_non_true_color_reencodes_grayscale_edits() {
+        let mut bytes = make_tga_header(TestHeaderSpec {
+            color_map_type: 0,
+            image_type: 3,
+            color_map_start: 0,
+            color_map_len: 0,
+            color_map_depth: 0,
+            width: 1,
+            height: 1,
+            pixel_depth: 8,
+            descriptor: 0x20,
+        });
+        bytes.push(10); // dark grayscale pixel
+
+        let mut tga = read_tga_from_bytes(&bytes).expect("parse should succeed");
+        tga.rgba_pixels = vec![255, 0, 0, 255]; // edited: bright red
+
+        let written = write_tga_to_vec_with_options(
+            &tga,
+            TgaWriteOptions {
+                output: TgaWriteMode::SourcePreserving,
+            },
+        )
+        .expect("grayscale edit should source-preserving re-encode");
+
+        let parsed = read_tga_from_bytes(&written).expect("re-encoded parse should succeed");
+        assert_eq!(parsed.rgba_pixels.len(), 4);
+        assert_eq!(parsed.rgba_pixels[0], parsed.rgba_pixels[1]);
+        assert_eq!(parsed.rgba_pixels[1], parsed.rgba_pixels[2]);
+        assert_eq!(parsed.rgba_pixels[3], 255);
+    }
+
+    #[test]
+    fn source_preserving_rejects_grayscale_rle_for_vanilla_parity() {
+        let mut bytes = make_tga_header(TestHeaderSpec {
+            color_map_type: 0,
+            image_type: 11,
+            color_map_start: 0,
+            color_map_len: 0,
+            color_map_depth: 0,
+            width: 1,
+            height: 1,
+            pixel_depth: 8,
+            descriptor: 0x20,
+        });
+        bytes.extend_from_slice(&[0x80, 0x40]); // one-pixel RLE packet
+
+        let tga = read_tga_from_bytes(&bytes).expect("parse should succeed");
+        let err = write_tga_to_vec_with_options(
+            &tga,
+            TgaWriteOptions {
+                output: TgaWriteMode::SourcePreserving,
+            },
+        )
+        .expect_err("vanilla-parity source-preserving write should reject type 11");
+        assert!(matches!(err, TgaBinaryError::InvalidHeader(_)));
     }
 }

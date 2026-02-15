@@ -7,8 +7,8 @@ use kotor_extract::{
     Resolver, ResolverSourceRef, TpcEmbeddedPayloadHint,
 };
 use kotor_formats::{
-    write_dds_to_vec, write_tga_to_vec, write_tpc_to_vec, Bif, Dds, DdsD3dFormat,
-    DdsNewD3dParams, Erf, ErfFileType, Key, Rim, Tga, Tpc, TpcHeader,
+    write_dds_to_vec, write_tga_to_vec, write_tpc_to_vec, Bif, Dds, DdsD3dFormat, DdsNewD3dParams,
+    Erf, ErfFileType, Key, Rim, Tga, Tpc, TpcHeader,
 };
 use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
 
@@ -363,7 +363,10 @@ fn resolver_tpc_handoff_parity_embedded_payload_hints() -> Result<(), Box<dyn Er
     let cases = [
         (dds_payload.as_slice(), TpcEmbeddedPayloadHint::DdsByMagic),
         (tga_payload.as_slice(), TpcEmbeddedPayloadHint::LikelyTga),
-        (b"\xAA\xBB\xCC\xDD\xEE".as_slice(), TpcEmbeddedPayloadHint::Unknown),
+        (
+            b"\xAA\xBB\xCC\xDD\xEE".as_slice(),
+            TpcEmbeddedPayloadHint::Unknown,
+        ),
     ];
 
     for (index, (payload, expected_hint)) in cases.iter().enumerate() {

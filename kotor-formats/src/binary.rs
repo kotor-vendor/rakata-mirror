@@ -13,33 +13,22 @@
 //!   -> raw byte slice / writer
 //! ```
 
-use std::fmt::{Display, Formatter};
 use std::io::Write;
+use thiserror::Error;
 
 /// Shared binary layout/read error used by low-level format helpers.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum BinaryLayoutError {
     /// Integer/index arithmetic overflow while computing offsets or sizes.
+    #[error("{0} overflow")]
     Overflow(&'static str),
     /// Requested read exceeds available input bytes.
+    #[error("unexpected EOF while reading {0}")]
     UnexpectedEof(&'static str),
     /// Named region exceeds the allowed bounds.
+    #[error("{0} exceeds file bounds")]
     BoundsExceeded(String),
 }
-
-impl Display for BinaryLayoutError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Overflow(context) => write!(f, "{context} overflow"),
-            Self::UnexpectedEof(context) => {
-                write!(f, "unexpected EOF while reading {context}")
-            }
-            Self::BoundsExceeded(label) => write!(f, "{label} exceeds file bounds"),
-        }
-    }
-}
-
-impl std::error::Error for BinaryLayoutError {}
 
 /// Minimal decode trait for binary format value types.
 pub trait DecodeBinary: Sized {

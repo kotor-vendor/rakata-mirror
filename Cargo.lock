@@ -133,6 +133,7 @@ dependencies = [
  "kotor-core",
  "kotor-resource",
  "lzma-rust2",
+ "thiserror",
  "tinytga",
 ]
 
@@ -151,6 +152,7 @@ name = "kotor-resource"
 version = "0.0.1"
 dependencies = [
  "kotor-core",
+ "thiserror",
 ]
 
 [[package]]

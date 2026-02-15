@@ -15,3 +15,4 @@ kotor-core = { path = "../kotor-core" }
 kotor-resource = { path = "../kotor-resource" }
 lzma-rust2 = { version = "0.13", default-features = false, features = ["std", "encoder"], optional = true }
 tinytga = "0.5"
+thiserror = "2"

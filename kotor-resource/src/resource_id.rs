@@ -1,4 +1,5 @@
 use std::fmt::{Display, Formatter};
+use thiserror::Error;
 
 /// Packed KEY/BIF resource identifier bitmask for the low 20-bit resource index.
 pub const RESOURCE_INDEX_MASK: u32 = 0x000F_FFFF;
@@ -6,9 +7,12 @@ pub const RESOURCE_INDEX_MASK: u32 = 0x000F_FFFF;
 pub const MAX_BIF_INDEX: u32 = 0x0000_0FFF;
 
 /// Error returned when `(bif_index, resource_index)` parts exceed packed limits.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ResourceIdError {
     /// Packed parts exceed the format's fixed bit widths.
+    #[error(
+        "resource id parts out of range (bif_index={bif_index}, resource_index={resource_index})"
+    )]
     InvalidParts {
         /// BIF index (must be `<= 0xFFF`).
         bif_index: u32,
@@ -16,24 +20,6 @@ pub enum ResourceIdError {
         resource_index: u32,
     },
 }
-
-impl Display for ResourceIdError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::InvalidParts {
-                bif_index,
-                resource_index,
-            } => {
-                write!(
-                    f,
-                    "resource id parts out of range (bif_index={bif_index}, resource_index={resource_index})"
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for ResourceIdError {}
 
 /// Packed KEY/BIF resource identifier.
 ///

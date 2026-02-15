@@ -40,8 +40,8 @@
 //! 0x04..0x08  data_size   (u32)
 //! ```
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use kotor_core::{
     decode_text_strict, encode_text, DecodeTextError, EncodeTextError, LanguageId, StrRef,
@@ -231,21 +231,28 @@ impl EncodeBinary for Erf {
 }
 
 /// Errors produced while parsing or serializing ERF binary data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum ErfBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Header signature is not a supported ERF family type.
+    #[error("invalid ERF magic: {0:?}")]
     InvalidMagic([u8; 4]),
     /// Header version is unsupported.
+    #[error("invalid ERF version: {0:?}")]
     InvalidVersion([u8; 4]),
     /// Header/body layout is invalid or truncated.
+    #[error("invalid ERF header: {0}")]
     InvalidHeader(String),
     /// Archive content is structurally invalid.
+    #[error("invalid ERF data: {0}")]
     InvalidData(String),
     /// Value cannot fit on-disk integer width.
+    #[error("value overflow while writing field `{0}`")]
     ValueOverflow(&'static str),
     /// Resource name cannot fit in 16-byte ERF key field.
+    #[error("resref `{resref}` has encoded length {len} (max {max})")]
     ResRefTooLong {
         /// Resource name.
         resref: String,
@@ -255,66 +262,29 @@ pub enum ErfBinaryError {
         max: usize,
     },
     /// Resource name contains an embedded NUL byte.
+    #[error("resref `{resref}` contains NUL byte")]
     ResRefContainsNul {
         /// Resource name.
         resref: String,
     },
     /// Text cannot be represented as ERF encoding.
+    #[error("ERF text encoding failed for {context}: {source}")]
     TextEncoding {
         /// Value context.
         context: String,
         /// Encoding error details.
+        #[source]
         source: EncodeTextError,
     },
     /// Text bytes cannot be decoded as ERF encoding.
+    #[error("ERF text decoding failed for {context}: {source}")]
     TextDecoding {
         /// Value context.
         context: String,
         /// Decoding error details.
+        #[source]
         source: DecodeTextError,
     },
-}
-
-impl Display for ErfBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidMagic(magic) => write!(f, "invalid ERF magic: {magic:?}"),
-            Self::InvalidVersion(version) => write!(f, "invalid ERF version: {version:?}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid ERF header: {msg}"),
-            Self::InvalidData(msg) => write!(f, "invalid ERF data: {msg}"),
-            Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
-            Self::ResRefTooLong { resref, len, max } => {
-                write!(f, "resref `{resref}` has encoded length {len} (max {max})")
-            }
-            Self::ResRefContainsNul { resref } => {
-                write!(f, "resref `{resref}` contains NUL byte")
-            }
-            Self::TextEncoding { context, source } => {
-                write!(f, "ERF text encoding failed for {context}: {source}")
-            }
-            Self::TextDecoding { context, source } => {
-                write!(f, "ERF text decoding failed for {context}: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for ErfBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            Self::TextEncoding { source, .. } => Some(source),
-            Self::TextDecoding { source, .. } => Some(source),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for ErfBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads an ERF/MOD/SAV archive from a reader.

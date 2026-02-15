@@ -29,8 +29,8 @@
 //! the string table while preserving row and column order.
 
 use std::collections::HashMap;
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 
@@ -154,70 +154,44 @@ pub struct TwoDaRow {
 }
 
 /// Errors produced while parsing or serializing binary 2DA data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum TwoDaBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Header magic does not match `2DA `.
+    #[error("invalid 2DA magic: {0:?}")]
     InvalidMagic([u8; 4]),
     /// Header version is unsupported.
+    #[error("invalid 2DA version: {0:?}")]
     InvalidVersion([u8; 4]),
     /// Header/body layout is invalid or truncated.
+    #[error("invalid 2DA header: {0}")]
     InvalidHeader(String),
     /// In-memory table content is structurally invalid for writing.
+    #[error("invalid 2DA table: {0}")]
     InvalidTable(String),
     /// Value cannot fit the target on-disk integer width.
+    #[error("value overflow while writing field `{0}`")]
     ValueOverflow(&'static str),
     /// Text cannot be represented losslessly as the configured target encoding.
+    #[error("2DA text encoding failed for {context}: {source}")]
     TextEncoding {
         /// Context of the value being encoded.
         context: String,
         /// Source encoding error with exact character location.
+        #[source]
         source: EncodeTextError,
     },
     /// Text bytes cannot be decoded losslessly using the configured encoding.
+    #[error("2DA text decoding failed for {context}: {source}")]
     TextDecoding {
         /// Context of the value being decoded.
         context: String,
         /// Source decoding error with byte position details.
+        #[source]
         source: DecodeTextError,
     },
-}
-
-impl Display for TwoDaBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidMagic(magic) => write!(f, "invalid 2DA magic: {magic:?}"),
-            Self::InvalidVersion(version) => write!(f, "invalid 2DA version: {version:?}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid 2DA header: {msg}"),
-            Self::InvalidTable(msg) => write!(f, "invalid 2DA table: {msg}"),
-            Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
-            Self::TextEncoding { context, source } => {
-                write!(f, "2DA text encoding failed for {context}: {source}")
-            }
-            Self::TextDecoding { context, source } => {
-                write!(f, "2DA text decoding failed for {context}: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for TwoDaBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            Self::TextEncoding { source, .. } => Some(source),
-            Self::TextDecoding { source, .. } => Some(source),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for TwoDaBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads a binary 2DA from a reader.

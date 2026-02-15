@@ -1,20 +1,30 @@
 //! DDS (DirectDraw Surface) reader and writer.
 //!
-//! This module provides container-level support for KotOR-era legacy DDS files.
+//! This module provides container-level support for KotOR-era DDS files.
 //! Parsing and serialization are backed by `ddsfile`, but the public API is kept
 //! focused on D3D9-era headers and formats that KotOR actually uses.
 //!
 //! ## KotOR Notes
-//! - KotOR-era DDS files use the standard `DDS ` container header.
-//! - Common KotOR texture compression formats are DXT1/DXT3/DXT5.
-//! - DX10 extension headers are intentionally rejected in this module.
+//! - Reader support includes:
+//!   - standard `DDS ` containers (D3D9-era headers; canonical compressed formats are DXT1/DXT5).
+//!   - a `CResDDS` prefix-header container variant used by vanilla resource paths.
+//! - Canonical KotOR compressed paths currently target DXT1 and DXT5.
+//! - Writer support currently emits standard `DDS ` containers only.
 //!
 //! ## Format Layout
 //! ```text
+//! Standard DDS:
 //! +------------------------------+ 0x0000
 //! | Magic "DDS " (4 bytes)      |
 //! +------------------------------+
 //! | Header (124 bytes)           |
+//! +------------------------------+
+//! | Surface payload bytes        |
+//! +------------------------------+
+//!
+//! CResDDS prefix-header variant:
+//! +------------------------------+ 0x0000
+//! | Prefix metadata (20 bytes)   |
 //! +------------------------------+
 //! | Surface payload bytes        |
 //! +------------------------------+
@@ -41,11 +51,46 @@ pub struct Dds {
     pub header: Header,
     /// Raw surface payload bytes.
     pub data: Vec<u8>,
+    /// Source container flavor used on decode.
+    pub source_flavor: DdsSourceFlavor,
+}
+
+/// DDS source container flavor.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DdsSourceFlavor {
+    /// Standard `DDS ` container.
+    Standard,
+    /// CResDDS compressed-raster prefix container used by vanilla resource paths.
+    ///
+    /// Observed in `swkotor.exe` `CResDDS::OnResourceServiced` (`0x00710f30`) and
+    /// `CResDDS::GetDDSAttrib` (`0x00710ee0`): a 20-byte metadata header precedes
+    /// surface payload bytes.
+    CResDdsPrefix(CResDdsPrefixHeader),
+}
+
+/// Parsed `CResDDS` prefix metadata header.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CResDdsPrefixHeader {
+    /// Base width in pixels.
+    pub width: u32,
+    /// Base height in pixels.
+    pub height: u32,
+    /// Prefix bytes-per-pixel code as stored on disk.
+    ///
+    /// Canonically observed values:
+    /// - `3` => DXT1 payload sizing
+    /// - `4` => 16-byte block-family payload sizing (modeled as DXT5 here)
+    pub bytes_per_pixel_code: u8,
+    /// Base-level payload size field from header.
+    pub base_level_data_size: u32,
+    /// Prefix float metadata field (`+0x10`).
+    pub unknown_scale: f32,
 }
 
 impl Dds {
     /// Creates a DDS container with a D3D format.
     pub fn new_d3d(params: DdsNewD3dParams) -> Result<Self, DdsBinaryError> {
+        validate_canonical_standard_d3d_format(params.format)?;
         let dds = DdsFile::new_d3d(params).map_err(DdsBinaryError::from)?;
         Ok(Self::from_ddsfile(dds))
     }
@@ -84,7 +129,7 @@ impl Dds {
         self.header.caps2.contains(Caps2::CUBEMAP)
     }
 
-    /// Returns the parsed D3D format when representable from the legacy pixel format fields.
+    /// Returns the parsed D3D format when representable from pixel format fields.
     pub fn d3d_format(&self) -> Option<DdsD3dFormat> {
         D3DFormat::try_from_pixel_format(&self.header.spf)
     }
@@ -93,6 +138,7 @@ impl Dds {
         Self {
             header: dds.header,
             data: dds.data,
+            source_flavor: DdsSourceFlavor::Standard,
         }
     }
 
@@ -154,11 +200,7 @@ pub fn read_dds<R: Read>(reader: &mut R) -> Result<Dds, DdsBinaryError> {
 /// Reads DDS data from bytes.
 pub fn read_dds_from_bytes(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
     if !bytes.starts_with(b"DDS ") {
-        // TODO(dds-parity): Support BioWare legacy DDS variant parsing once fixture-backed
-        // behavior and compatibility goals are established.
-        return Err(DdsBinaryError::InvalidHeader(
-            "missing standard DDS magic (`DDS `)".to_string(),
-        ));
+        return read_cresdds_prefix(bytes);
     }
 
     if has_dx10_extension_header(bytes) {
@@ -173,12 +215,18 @@ pub fn read_dds_from_bytes(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
             "DX10 extension headers are unsupported for KotOR-focused DDS handling".to_string(),
         ));
     }
-
-    Ok(Dds::from_ddsfile(dds))
+    let parsed = Dds::from_ddsfile(dds);
+    if let Some(format) = parsed.d3d_format() {
+        validate_canonical_standard_d3d_format(format)?;
+    }
+    Ok(parsed)
 }
 
 /// Writes DDS data to a writer.
 pub fn write_dds<W: Write>(writer: &mut W, dds: &Dds) -> Result<(), DdsBinaryError> {
+    if let Some(format) = dds.d3d_format() {
+        validate_canonical_standard_d3d_format(format)?;
+    }
     dds.to_ddsfile().write(writer).map_err(DdsBinaryError::from)
 }
 
@@ -192,6 +240,19 @@ pub fn write_dds_to_vec(dds: &Dds) -> Result<Vec<u8>, DdsBinaryError> {
 const DDS_DDPF_FLAGS_OFFSET: usize = 84;
 const DDS_DDPF_FOURCC_OFFSET: usize = 88;
 const DDPF_FOURCC_FLAG: u32 = 0x4;
+const CRESDDS_PREFIX_HEADER_SIZE: usize = 20;
+const CRESDDS_PREFIX_DXT1_CODE: u8 = 3;
+const CRESDDS_PREFIX_DXT5_CODE: u8 = 4;
+
+fn validate_canonical_standard_d3d_format(format: D3DFormat) -> Result<(), DdsBinaryError> {
+    if format == D3DFormat::DXT3 {
+        return Err(DdsBinaryError::InvalidHeader(
+            "DXT3 is non-canonical for vanilla KotOR DDS handling; canonical support is DXT1/DXT5"
+                .to_string(),
+        ));
+    }
+    Ok(())
+}
 
 fn has_dx10_extension_header(bytes: &[u8]) -> bool {
     if bytes.len() < DDS_DDPF_FOURCC_OFFSET + 4 {
@@ -206,6 +267,155 @@ fn has_dx10_extension_header(bytes: &[u8]) -> bool {
     ]);
     let fourcc = &bytes[DDS_DDPF_FOURCC_OFFSET..DDS_DDPF_FOURCC_OFFSET + 4];
     flags & DDPF_FOURCC_FLAG != 0 && fourcc == b"DX10"
+}
+
+fn read_cresdds_prefix(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
+    if bytes.len() < CRESDDS_PREFIX_HEADER_SIZE {
+        return Err(DdsBinaryError::InvalidHeader(
+            "missing standard DDS magic (`DDS `) and too short for CResDDS prefix header"
+                .to_string(),
+        ));
+    }
+
+    let width = read_u32_le(bytes, 0);
+    let height = read_u32_le(bytes, 4);
+    if width == 0 || height == 0 {
+        return Err(DdsBinaryError::InvalidHeader(
+            "CResDDS prefix dimensions must be non-zero".to_string(),
+        ));
+    }
+    if !width.is_power_of_two() || !height.is_power_of_two() {
+        return Err(DdsBinaryError::InvalidHeader(
+            "CResDDS prefix dimensions must be powers of two".to_string(),
+        ));
+    }
+
+    let bytes_per_pixel_raw = read_u32_le(bytes, 8);
+    let bytes_per_pixel_code = u8::try_from(bytes_per_pixel_raw).map_err(|_| {
+        DdsBinaryError::InvalidHeader(format!(
+            "unsupported CResDDS prefix bytes-per-pixel code value: {bytes_per_pixel_raw}"
+        ))
+    })?;
+    let format = match bytes_per_pixel_code {
+        CRESDDS_PREFIX_DXT1_CODE => D3DFormat::DXT1,
+        CRESDDS_PREFIX_DXT5_CODE => D3DFormat::DXT5,
+        _ => {
+            return Err(DdsBinaryError::InvalidHeader(format!(
+                "unsupported CResDDS prefix bytes-per-pixel code: {bytes_per_pixel_code}"
+            )));
+        }
+    };
+
+    let base_level_data_size = read_u32_le(bytes, 12);
+    let expected_base_level_size = compressed_mipmap_size(width, height, format)?;
+    if base_level_data_size != expected_base_level_size {
+        return Err(DdsBinaryError::InvalidHeader(format!(
+            "CResDDS prefix base-level size mismatch: header={base_level_data_size}, expected={expected_base_level_size}"
+        )));
+    }
+
+    let unknown_scale = f32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+    let payload = &bytes[CRESDDS_PREFIX_HEADER_SIZE..];
+    let mipmap_levels = infer_compressed_mipmap_count(payload.len(), width, height, format)?;
+
+    let mut dds = Dds::new_d3d(NewD3dParams {
+        height,
+        width,
+        depth: None,
+        format,
+        mipmap_levels: Some(mipmap_levels),
+        caps2: None,
+    })?;
+    if dds.data.len() != payload.len() {
+        return Err(DdsBinaryError::InvalidHeader(format!(
+            "CResDDS prefix payload size mismatch: expected {} bytes for inferred mip levels, got {}",
+            dds.data.len(),
+            payload.len()
+        )));
+    }
+    dds.data.copy_from_slice(payload);
+    dds.source_flavor = DdsSourceFlavor::CResDdsPrefix(CResDdsPrefixHeader {
+        width,
+        height,
+        bytes_per_pixel_code,
+        base_level_data_size,
+        unknown_scale,
+    });
+
+    Ok(dds)
+}
+
+fn infer_compressed_mipmap_count(
+    payload_len: usize,
+    mut width: u32,
+    mut height: u32,
+    format: D3DFormat,
+) -> Result<u32, DdsBinaryError> {
+    let mut consumed = 0_usize;
+    let mut levels = 0_u32;
+    loop {
+        let level_size =
+            usize::try_from(compressed_mipmap_size(width, height, format)?).map_err(|_| {
+                DdsBinaryError::InvalidHeader("prefix mip size exceeds host usize".to_string())
+            })?;
+        let next = consumed.checked_add(level_size).ok_or_else(|| {
+            DdsBinaryError::InvalidHeader("prefix mip size accumulation overflow".to_string())
+        })?;
+        if next > payload_len {
+            break;
+        }
+        consumed = next;
+        levels += 1;
+        if width == 1 && height == 1 {
+            break;
+        }
+        width = (width / 2).max(1);
+        height = (height / 2).max(1);
+    }
+
+    if levels == 0 {
+        return Err(DdsBinaryError::InvalidHeader(
+            "CResDDS prefix payload does not contain enough data for base mip".to_string(),
+        ));
+    }
+    if consumed != payload_len {
+        return Err(DdsBinaryError::InvalidHeader(format!(
+            "CResDDS prefix payload size does not align to inferred mip chain: consumed={consumed}, payload={payload_len}"
+        )));
+    }
+
+    Ok(levels)
+}
+
+fn compressed_mipmap_size(
+    width: u32,
+    height: u32,
+    format: D3DFormat,
+) -> Result<u32, DdsBinaryError> {
+    let block_bytes = match format {
+        D3DFormat::DXT1 => 8_u32,
+        D3DFormat::DXT5 => 16_u32,
+        _ => {
+            return Err(DdsBinaryError::InvalidHeader(
+                "prefix mip sizing only supports DXT1/DXT5".to_string(),
+            ));
+        }
+    };
+    let blocks_w = width.div_ceil(4).max(1);
+    let blocks_h = height.div_ceil(4).max(1);
+    blocks_w
+        .checked_mul(blocks_h)
+        .and_then(|blocks| blocks.checked_mul(block_bytes))
+        .ok_or_else(|| DdsBinaryError::InvalidHeader("prefix mip size overflow".to_string()))
+}
+
+fn read_u32_le(bytes: &[u8], offset: usize) -> u32 {
+    u32::from_le_bytes([
+        bytes[offset],
+        bytes[offset + 1],
+        bytes[offset + 2],
+        bytes[offset + 3],
+    ])
 }
 
 #[cfg(test)]
@@ -237,8 +447,8 @@ mod tests {
     }
 
     #[test]
-    fn supports_common_kotor_dxt_formats() {
-        for format in [D3DFormat::DXT1, D3DFormat::DXT3, D3DFormat::DXT5] {
+    fn supports_canonical_kotor_dxt_formats() {
+        for format in [D3DFormat::DXT1, D3DFormat::DXT5] {
             let mut dds = Dds::new_d3d(DdsNewD3dParams {
                 height: 4,
                 width: 4,
@@ -256,6 +466,48 @@ mod tests {
             assert_eq!(parsed.d3d_format(), Some(format));
             assert_eq!(parsed.data, dds.data);
         }
+    }
+
+    #[test]
+    fn rejects_standard_dxt3_on_read() {
+        let mut dds = DdsFile::new_d3d(NewD3dParams {
+            height: 4,
+            width: 4,
+            depth: None,
+            format: D3DFormat::DXT3,
+            mipmap_levels: Some(1),
+            caps2: None,
+        })
+        .expect("create DXT3 DDS via backend");
+        dds.data.fill(0xAB);
+        let mut cursor = Cursor::new(Vec::new());
+        dds.write(&mut cursor).expect("serialize backend DDS");
+        let bytes = cursor.into_inner();
+
+        let err = read_dds_from_bytes(&bytes).expect_err("canonical reader must reject DXT3");
+        assert!(matches!(err, DdsBinaryError::InvalidHeader(_)));
+    }
+
+    #[test]
+    fn rejects_standard_dxt3_on_write() {
+        let mut dds = DdsFile::new_d3d(NewD3dParams {
+            height: 4,
+            width: 4,
+            depth: None,
+            format: D3DFormat::DXT3,
+            mipmap_levels: Some(1),
+            caps2: None,
+        })
+        .expect("create DXT3 DDS via backend");
+        dds.data.fill(0xCD);
+
+        let model = Dds {
+            header: dds.header,
+            data: dds.data,
+            source_flavor: DdsSourceFlavor::Standard,
+        };
+        let err = write_dds_to_vec(&model).expect_err("canonical writer must reject DXT3");
+        assert!(matches!(err, DdsBinaryError::InvalidHeader(_)));
     }
 
     #[test]
@@ -280,6 +532,89 @@ mod tests {
         assert!(matches!(err, DdsBinaryError::InvalidHeader(_)));
     }
 
+    fn make_cresdds_prefix_header(
+        width: u32,
+        height: u32,
+        bytes_per_pixel_code: u32,
+        base_level_data_size: u32,
+        unknown_scale: f32,
+    ) -> Vec<u8> {
+        let mut out = Vec::with_capacity(CRESDDS_PREFIX_HEADER_SIZE);
+        out.extend_from_slice(&width.to_le_bytes());
+        out.extend_from_slice(&height.to_le_bytes());
+        out.extend_from_slice(&bytes_per_pixel_code.to_le_bytes());
+        out.extend_from_slice(&base_level_data_size.to_le_bytes());
+        out.extend_from_slice(&unknown_scale.to_le_bytes());
+        out
+    }
+
+    #[test]
+    fn parses_cresdds_prefix_dxt1_header_variant() {
+        let width = 8_u32;
+        let height = 8_u32;
+        let base_size = compressed_mipmap_size(width, height, D3DFormat::DXT1).expect("base size");
+        let mut bytes = make_cresdds_prefix_header(width, height, 3, base_size, 1.0);
+        // 8x8 DXT1 mip chain: 32 + 8 + 8 = 48
+        bytes.extend_from_slice(&[0xAA; 48]);
+
+        let parsed = read_dds_from_bytes(&bytes).expect("prefix parse should succeed");
+        assert_eq!(parsed.width(), width);
+        assert_eq!(parsed.height(), height);
+        assert_eq!(parsed.d3d_format(), Some(D3DFormat::DXT1));
+        assert_eq!(parsed.mipmap_levels(), 3);
+        assert_eq!(parsed.data.len(), 48);
+        match parsed.source_flavor {
+            DdsSourceFlavor::CResDdsPrefix(header) => {
+                assert_eq!(header.bytes_per_pixel_code, 3);
+                assert_eq!(header.base_level_data_size, base_size);
+            }
+            DdsSourceFlavor::Standard => panic!("expected prefix flavor"),
+        }
+    }
+
+    #[test]
+    fn parses_cresdds_prefix_dxt5_header_variant() {
+        let width = 4_u32;
+        let height = 4_u32;
+        let base_size = compressed_mipmap_size(width, height, D3DFormat::DXT5).expect("base size");
+        let mut bytes = make_cresdds_prefix_header(width, height, 4, base_size, 0.0);
+        // 4x4 has one mip in this synthetic payload.
+        bytes.extend_from_slice(&[0x11; 16]);
+
+        let parsed = read_dds_from_bytes(&bytes).expect("prefix parse should succeed");
+        assert_eq!(parsed.d3d_format(), Some(D3DFormat::DXT5));
+        assert_eq!(parsed.mipmap_levels(), 1);
+        assert_eq!(parsed.data.len(), 16);
+    }
+
+    #[test]
+    fn rejects_cresdds_prefix_with_unknown_bpp_code() {
+        let mut bytes = make_cresdds_prefix_header(4, 4, 9, 16, 0.0);
+        bytes.extend_from_slice(&[0_u8; 16]);
+
+        let err = read_dds_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, DdsBinaryError::InvalidHeader(_)));
+    }
+
+    #[test]
+    fn rejects_cresdds_prefix_non_power_of_two() {
+        let mut bytes = make_cresdds_prefix_header(6, 4, 3, 12, 0.0);
+        bytes.extend_from_slice(&[0_u8; 12]);
+
+        let err = read_dds_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, DdsBinaryError::InvalidHeader(_)));
+    }
+
+    #[test]
+    fn rejects_cresdds_prefix_payload_size_mismatch() {
+        let mut bytes = make_cresdds_prefix_header(8, 8, 3, 32, 1.0);
+        // Not aligned to full mip chain.
+        bytes.extend_from_slice(&[0x22; 41]);
+
+        let err = read_dds_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, DdsBinaryError::InvalidHeader(_)));
+    }
+
     #[test]
     fn decode_encode_traits_roundtrip() {
         let dds = Dds::new_d3d(DdsNewD3dParams {
@@ -299,6 +634,7 @@ mod tests {
         assert_eq!(decoded.height(), 4);
         assert_eq!(decoded.d3d_format(), Some(D3DFormat::DXT1));
         assert_eq!(decoded.data.len(), dds.data.len());
+        assert_eq!(decoded.source_flavor, DdsSourceFlavor::Standard);
     }
 
     #[test]

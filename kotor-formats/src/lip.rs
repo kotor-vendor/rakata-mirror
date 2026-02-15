@@ -27,8 +27,8 @@
 //! 0x04..0x05  shape        (u8)
 //! ```
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use crate::binary::{self, DecodeBinary, EncodeBinary};
 
@@ -201,48 +201,26 @@ impl EncodeBinary for Lip {
 }
 
 /// Errors produced while parsing or serializing LIP binary data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum LipBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Header signature is not `LIP `.
+    #[error("invalid LIP magic: {0:?}")]
     InvalidMagic([u8; 4]),
     /// Header version is unsupported.
+    #[error("invalid LIP version: {0:?}")]
     InvalidVersion([u8; 4]),
     /// Header/body layout is invalid or truncated.
+    #[error("invalid LIP header: {0}")]
     InvalidHeader(String),
     /// LIP content is structurally invalid.
+    #[error("invalid LIP data: {0}")]
     InvalidData(String),
     /// Value cannot fit on-disk integer width.
+    #[error("value overflow while writing field `{0}`")]
     ValueOverflow(&'static str),
-}
-
-impl Display for LipBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidMagic(magic) => write!(f, "invalid LIP magic: {magic:?}"),
-            Self::InvalidVersion(version) => write!(f, "invalid LIP version: {version:?}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid LIP header: {msg}"),
-            Self::InvalidData(msg) => write!(f, "invalid LIP data: {msg}"),
-            Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
-        }
-    }
-}
-
-impl std::error::Error for LipBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for LipBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads a LIP file from a reader.

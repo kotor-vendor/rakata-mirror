@@ -34,8 +34,8 @@
 //! +------------------------------+
 //! ```
 
-use std::fmt::{Display, Formatter};
 use std::io::{Read, Write};
+use thiserror::Error;
 
 use crate::binary::{self, DecodeBinary, EncodeBinary};
 
@@ -242,39 +242,17 @@ pub struct WavWriteOptions {
 }
 
 /// WAV parse/write errors.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum WavError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Header-level validation failure.
+    #[error("invalid WAV header: {0}")]
     InvalidHeader(String),
     /// RIFF chunk-level validation failure.
+    #[error("invalid WAV chunk: {0}")]
     InvalidChunk(String),
-}
-
-impl Display for WavError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid WAV header: {msg}"),
-            Self::InvalidChunk(msg) => write!(f, "invalid WAV chunk: {msg}"),
-        }
-    }
-}
-
-impl std::error::Error for WavError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            Self::InvalidHeader(_) | Self::InvalidChunk(_) => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for WavError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads WAV data from a reader.

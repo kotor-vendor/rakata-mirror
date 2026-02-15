@@ -30,8 +30,8 @@
 //!
 //! A value of `-1` indicates an unset/absent sound for that slot.
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use kotor_core::StrRef;
 
@@ -226,48 +226,26 @@ impl EncodeBinary for Ssf {
 }
 
 /// Errors produced while parsing or serializing SSF binary data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum SsfBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Header signature is not `SSF `.
+    #[error("invalid SSF magic: {0:?}")]
     InvalidMagic([u8; 4]),
     /// Header version is unsupported.
+    #[error("invalid SSF version: {0:?}")]
     InvalidVersion([u8; 4]),
     /// Header/body layout is invalid or truncated.
+    #[error("invalid SSF header: {0}")]
     InvalidHeader(String),
     /// SSF content is structurally invalid.
+    #[error("invalid SSF data: {0}")]
     InvalidData(String),
     /// Value cannot fit on-disk integer width.
+    #[error("value overflow while writing field `{0}`")]
     ValueOverflow(&'static str),
-}
-
-impl Display for SsfBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidMagic(magic) => write!(f, "invalid SSF magic: {magic:?}"),
-            Self::InvalidVersion(version) => write!(f, "invalid SSF version: {version:?}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid SSF header: {msg}"),
-            Self::InvalidData(msg) => write!(f, "invalid SSF data: {msg}"),
-            Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
-        }
-    }
-}
-
-impl std::error::Error for SsfBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for SsfBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads an SSF file from a reader.

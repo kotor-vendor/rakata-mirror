@@ -12,6 +12,9 @@
 //! - `Resolver::resolve_texture_with_txi` resolves a texture resource and then
 //!   resolves an optional same-`resref` `TXI` sidecar using the same source
 //!   precedence ordering.
+//! - `Resolver::txi_coupling` controls whether `TXI` uses independent global
+//!   precedence (current default) or must come from the same winning source as
+//!   the texture resource.
 //! - `Resolver::resolve_tpc_with_txi_handoff` resolves and parses TPC container
 //!   data, exposing header/payload/footer plus conservative embedded-body hints.
 //!
@@ -122,6 +125,22 @@ pub enum TpcEmbeddedPayloadHint {
     LikelyTga,
     /// Payload does not match currently recognized hints.
     Unknown,
+}
+
+/// TXI sidecar lookup policy for texture resolver helpers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum TxiCouplingMode {
+    /// Resolve TXI independently using normal global source precedence.
+    ///
+    /// This matches the resolver's current behavior baseline and existing
+    /// parity tests.
+    #[default]
+    IndependentGlobal,
+    /// Resolve TXI only from the same source that provided the texture.
+    ///
+    /// This mode is exposed to support engine-evidence validation for TXI
+    /// coupling semantics without changing call-site APIs.
+    CoupledToTextureSource,
 }
 
 impl<'a> TpcWithTxiHandoffResult<'a> {
@@ -386,6 +405,7 @@ pub enum ResolverSourceRef<'a> {
 #[derive(Debug, Clone, Default)]
 pub struct Resolver<'a> {
     sources: Vec<ResolverSourceRef<'a>>,
+    txi_coupling: TxiCouplingMode,
 }
 
 impl<'a> Resolver<'a> {
@@ -393,12 +413,29 @@ impl<'a> Resolver<'a> {
     pub fn new() -> Self {
         Self {
             sources: Vec::new(),
+            txi_coupling: TxiCouplingMode::IndependentGlobal,
         }
     }
 
     /// Returns all configured source references in precedence order.
     pub fn sources(&self) -> &[ResolverSourceRef<'a>] {
         &self.sources
+    }
+
+    /// Returns the configured TXI lookup coupling mode.
+    pub fn txi_coupling(&self) -> TxiCouplingMode {
+        self.txi_coupling
+    }
+
+    /// Sets the TXI lookup coupling mode.
+    pub fn set_txi_coupling(&mut self, txi_coupling: TxiCouplingMode) {
+        self.txi_coupling = txi_coupling;
+    }
+
+    /// Sets the TXI lookup coupling mode and returns `self`.
+    pub fn with_txi_coupling(mut self, txi_coupling: TxiCouplingMode) -> Self {
+        self.set_txi_coupling(txi_coupling);
+        self
     }
 
     /// Appends one source reference.
@@ -412,6 +449,71 @@ impl<'a> Resolver<'a> {
         self
     }
 
+    fn resolve_from_source(
+        source: ResolverSourceRef<'a>,
+        resref: &ResRef,
+        resource_type: ResourceTypeCode,
+    ) -> Option<ResolverResult<'a>> {
+        match source {
+            ResolverSourceRef::Override(override_source) => {
+                let data = override_source.resolve(resref, resource_type)?;
+                trace_debug!(source = "override", data_len = data.len(), "resolver hit");
+                Some(ResolverResult {
+                    provenance: ResolutionProvenance::Override,
+                    resref: resref.clone(),
+                    resource_type,
+                    data,
+                })
+            }
+            ResolverSourceRef::CompositeModule(composite) => {
+                let found = composite.resolve(resref, resource_type)?;
+                trace_debug!(
+                    source = ?found.source,
+                    data_len = found.data.len(),
+                    "resolver hit"
+                );
+                Some(ResolverResult {
+                    provenance: ResolutionProvenance::Composite(found.source),
+                    resref: found.resref,
+                    resource_type: found.resource_type,
+                    data: found.data,
+                })
+            }
+            ResolverSourceRef::KeyBif(key_bif) => {
+                let (bif_index, resource_id, data) = key_bif.resolve(resref, resource_type)?;
+                trace_debug!(
+                    source = "key_bif",
+                    bif_index,
+                    resource_id = resource_id.raw(),
+                    data_len = data.len(),
+                    "resolver hit"
+                );
+                Some(ResolverResult {
+                    provenance: ResolutionProvenance::KeyBif {
+                        bif_index,
+                        resource_id,
+                    },
+                    resref: resref.clone(),
+                    resource_type,
+                    data,
+                })
+            }
+        }
+    }
+
+    fn resolve_with_source_index(
+        &self,
+        resref: &ResRef,
+        resource_type: ResourceTypeCode,
+    ) -> Option<(usize, ResolverResult<'a>)> {
+        for (index, source) in self.sources.iter().copied().enumerate() {
+            if let Some(result) = Self::resolve_from_source(source, resref, resource_type) {
+                return Some((index, result));
+            }
+        }
+        None
+    }
+
     /// Resolves one resource using configured source precedence.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), resource_type = resource_type.raw_id())))]
     pub fn resolve(
@@ -419,67 +521,18 @@ impl<'a> Resolver<'a> {
         resref: &ResRef,
         resource_type: ResourceTypeCode,
     ) -> Option<ResolverResult<'_>> {
-        for source in &self.sources {
-            match source {
-                ResolverSourceRef::Override(override_source) => {
-                    if let Some(data) = override_source.resolve(resref, resource_type) {
-                        trace_debug!(source = "override", data_len = data.len(), "resolver hit");
-                        return Some(ResolverResult {
-                            provenance: ResolutionProvenance::Override,
-                            resref: resref.clone(),
-                            resource_type,
-                            data,
-                        });
-                    }
-                }
-                ResolverSourceRef::CompositeModule(composite) => {
-                    if let Some(found) = composite.resolve(resref, resource_type) {
-                        trace_debug!(
-                            source = ?found.source,
-                            data_len = found.data.len(),
-                            "resolver hit"
-                        );
-                        return Some(ResolverResult {
-                            provenance: ResolutionProvenance::Composite(found.source),
-                            resref: found.resref,
-                            resource_type: found.resource_type,
-                            data: found.data,
-                        });
-                    }
-                }
-                ResolverSourceRef::KeyBif(key_bif) => {
-                    if let Some((bif_index, resource_id, data)) =
-                        key_bif.resolve(resref, resource_type)
-                    {
-                        trace_debug!(
-                            source = "key_bif",
-                            bif_index,
-                            resource_id = resource_id.raw(),
-                            data_len = data.len(),
-                            "resolver hit"
-                        );
-                        return Some(ResolverResult {
-                            provenance: ResolutionProvenance::KeyBif {
-                                bif_index,
-                                resource_id,
-                            },
-                            resref: resref.clone(),
-                            resource_type,
-                            data,
-                        });
-                    }
-                }
-            }
+        let resolved = self.resolve_with_source_index(resref, resource_type);
+        if resolved.is_none() {
+            trace_debug!("resolver miss");
         }
-        trace_debug!("resolver miss");
-        None
+        resolved.map(|(_, result)| result)
     }
 
     /// Resolves one texture resource and optional `TXI` sidecar.
     ///
     /// Resolution behavior:
     /// 1. Resolve the texture using normal source precedence.
-    /// 2. Resolve `TXI` with the same `resref` using normal source precedence.
+    /// 2. Resolve `TXI` with the same `resref` using [`Self::txi_coupling`].
     ///
     /// If texture resolution fails, returns `None` even if a `TXI` exists.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), texture_type = texture_type.raw_id())))]
@@ -488,12 +541,20 @@ impl<'a> Resolver<'a> {
         resref: &ResRef,
         texture_type: ResourceTypeCode,
     ) -> Option<TextureWithTxiResult<'_>> {
-        // TODO(txi-parity): Validate with engine behavior whether TXI lookup is
-        // coupled to the selected texture source, or truly independent global
-        // resolution across source families.
-        let texture = self.resolve(resref, texture_type)?;
-        let txi = self.resolve(resref, ResourceTypeCode::from(ResourceType::Txi));
+        let (texture_source_index, texture) =
+            self.resolve_with_source_index(resref, texture_type)?;
+        let txi_type = ResourceTypeCode::from(ResourceType::Txi);
+        let txi = match self.txi_coupling {
+            TxiCouplingMode::IndependentGlobal => self.resolve(resref, txi_type),
+            TxiCouplingMode::CoupledToTextureSource => {
+                let source = self.sources[texture_source_index];
+                Self::resolve_from_source(source, resref, txi_type)
+            }
+        };
+        // TODO(txi-parity): Promote one TXI coupling mode to canonical default
+        // once engine-native evidence is collected and documented.
         trace_debug!(
+            txi_coupling = ?self.txi_coupling,
             texture_source = ?texture.provenance.family(),
             txi_resolved = txi.is_some(),
             "texture+txi resolution complete"
@@ -650,7 +711,7 @@ mod tests {
     use super::{
         classify_tpc_embedded_payload, KeyBifSource, OverrideInput, OverrideSource,
         ResolutionProvenance, Resolver, ResolverError, ResolverSourceRef, TpcEmbeddedPayloadHint,
-        TpcHandoffError,
+        TpcHandoffError, TxiCouplingMode,
     };
 
     fn sample_composite(payload: &[u8]) -> CompositeModule {
@@ -991,6 +1052,86 @@ mod tests {
             ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
         );
         assert_eq!(txi.data, b"composite-txi");
+    }
+
+    #[test]
+    fn texture_with_txi_can_couple_txi_to_texture_source() {
+        let mut dialog_erf = kotor_formats::Erf::new(ErfFileType::Erf);
+        dialog_erf.push_resource_with_type(
+            "module",
+            ResourceTypeCode::from(ResourceType::Tpc),
+            b"composite-texture".to_vec(),
+        );
+        dialog_erf.push_resource_with_type(
+            "module",
+            ResourceTypeCode::from(ResourceType::Txi),
+            b"composite-txi".to_vec(),
+        );
+        let composite =
+            CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf)).expect("module");
+
+        let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+            resref: "module".to_string(),
+            resource_type: ResourceTypeCode::from(ResourceType::Txi),
+            data: b"override-txi".to_vec(),
+            source_label: "override/module.txi".to_string(),
+        }])
+        .expect("override source");
+
+        let resolver = Resolver::new()
+            .with_source(ResolverSourceRef::Override(&override_source))
+            .with_source(ResolverSourceRef::CompositeModule(&composite))
+            .with_txi_coupling(TxiCouplingMode::CoupledToTextureSource);
+
+        let resref = ResRef::new("module").expect("resref");
+        let resolved = resolver
+            .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Tpc))
+            .expect("must resolve");
+        assert_eq!(
+            resolved.texture.provenance,
+            ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
+        );
+        let txi = resolved.txi.expect("txi");
+        assert_eq!(
+            txi.provenance,
+            ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
+        );
+        assert_eq!(txi.data, b"composite-txi");
+    }
+
+    #[test]
+    fn texture_with_txi_coupled_mode_returns_none_when_source_lacks_txi() {
+        let mut dialog_erf = kotor_formats::Erf::new(ErfFileType::Erf);
+        dialog_erf.push_resource_with_type(
+            "module",
+            ResourceTypeCode::from(ResourceType::Tpc),
+            b"composite-texture".to_vec(),
+        );
+        let composite =
+            CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf)).expect("module");
+
+        let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+            resref: "module".to_string(),
+            resource_type: ResourceTypeCode::from(ResourceType::Txi),
+            data: b"override-txi".to_vec(),
+            source_label: "override/module.txi".to_string(),
+        }])
+        .expect("override source");
+
+        let resolver = Resolver::new()
+            .with_source(ResolverSourceRef::Override(&override_source))
+            .with_source(ResolverSourceRef::CompositeModule(&composite))
+            .with_txi_coupling(TxiCouplingMode::CoupledToTextureSource);
+
+        let resref = ResRef::new("module").expect("resref");
+        let resolved = resolver
+            .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Tpc))
+            .expect("must resolve");
+        assert_eq!(
+            resolved.texture.provenance,
+            ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
+        );
+        assert!(resolved.txi.is_none());
     }
 
     #[test]

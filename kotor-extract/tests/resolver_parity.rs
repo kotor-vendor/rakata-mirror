@@ -4,10 +4,15 @@ use kotor_core::ResRef;
 use kotor_extract::resolver::OverrideInput;
 use kotor_extract::{
     CompositeModule, CompositeModuleSource, KeyBifSource, OverrideSource, ResolutionProvenance,
-    Resolver, ResolverSourceRef,
+    Resolver, ResolverSourceRef, TpcEmbeddedPayloadHint, TxiCouplingMode,
 };
 use kotor_formats::{write_tpc_to_vec, Bif, Erf, ErfFileType, Key, Rim, Tpc, TpcHeader};
 use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
+
+const FIXTURE_TXI_CUBE: &[u8] =
+    include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/textures/cube/cm_506ond.txi");
+const FIXTURE_TXI_LABEL: &[u8] =
+    include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/textures/lbl_menudarr.txi");
 
 #[derive(Debug, Clone, Copy)]
 struct QueryCase {
@@ -214,6 +219,94 @@ fn resolver_texture_txi_sidecar_parity_for_ordered_sources() -> Result<(), Box<d
     Ok(())
 }
 
+#[test]
+fn resolver_texture_txi_parity_uses_global_source_precedence_for_txi() -> Result<(), Box<dyn Error>>
+{
+    let tga_type = ResourceTypeCode::from(ResourceType::Tga);
+    let txi_type = ResourceTypeCode::from(ResourceType::Txi);
+
+    // Higher-priority source provides TXI only.
+    let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+        resref: "module".to_string(),
+        resource_type: txi_type,
+        data: FIXTURE_TXI_CUBE.to_vec(),
+        source_label: "override/module.txi".to_string(),
+    }])?;
+
+    // Lower-priority source provides the texture and an alternate TXI.
+    let mut dialog_erf = Erf::new(ErfFileType::Erf);
+    dialog_erf.push_resource_with_type("module", tga_type, b"dialog-texture".to_vec());
+    dialog_erf.push_resource_with_type("module", txi_type, FIXTURE_TXI_LABEL.to_vec());
+    let composite = CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf))?;
+
+    let resolver = Resolver::new()
+        .with_source(ResolverSourceRef::Override(&override_source))
+        .with_source(ResolverSourceRef::CompositeModule(&composite));
+
+    let query = ResRef::new("MoDuLe")?;
+    let resolved = resolver
+        .resolve_texture_with_txi(&query, tga_type)
+        .expect("texture should resolve");
+
+    // Texture resolves from composite, but TXI resolves from higher-priority
+    // override source (current independent TXI precedence semantics).
+    assert_eq!(
+        resolved.texture.provenance,
+        ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
+    );
+    assert_eq!(resolved.texture.data, b"dialog-texture");
+    let txi = resolved.txi.expect("txi should resolve");
+    assert_eq!(txi.provenance, ResolutionProvenance::Override);
+    assert_eq!(txi.data, FIXTURE_TXI_CUBE);
+
+    Ok(())
+}
+
+#[test]
+fn resolver_texture_txi_parity_supports_coupled_source_mode() -> Result<(), Box<dyn Error>> {
+    let tga_type = ResourceTypeCode::from(ResourceType::Tga);
+    let txi_type = ResourceTypeCode::from(ResourceType::Txi);
+
+    // Higher-priority source provides TXI only.
+    let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+        resref: "module".to_string(),
+        resource_type: txi_type,
+        data: FIXTURE_TXI_CUBE.to_vec(),
+        source_label: "override/module.txi".to_string(),
+    }])?;
+
+    // Lower-priority source provides the texture and an alternate TXI.
+    let mut dialog_erf = Erf::new(ErfFileType::Erf);
+    dialog_erf.push_resource_with_type("module", tga_type, b"dialog-texture".to_vec());
+    dialog_erf.push_resource_with_type("module", txi_type, FIXTURE_TXI_LABEL.to_vec());
+    let composite = CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf))?;
+
+    let resolver = Resolver::new()
+        .with_source(ResolverSourceRef::Override(&override_source))
+        .with_source(ResolverSourceRef::CompositeModule(&composite))
+        .with_txi_coupling(TxiCouplingMode::CoupledToTextureSource);
+
+    let query = ResRef::new("MoDuLe")?;
+    let resolved = resolver
+        .resolve_texture_with_txi(&query, tga_type)
+        .expect("texture should resolve");
+
+    // Coupled mode keeps TXI from the same source that provided the texture.
+    assert_eq!(
+        resolved.texture.provenance,
+        ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
+    );
+    assert_eq!(resolved.texture.data, b"dialog-texture");
+    let txi = resolved.txi.expect("txi should resolve");
+    assert_eq!(
+        txi.provenance,
+        ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
+    );
+    assert_eq!(txi.data, FIXTURE_TXI_LABEL);
+
+    Ok(())
+}
+
 fn sample_tpc_bytes(payload: &[u8], txi_footer: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
     let header = TpcHeader {
         data_size: 0,
@@ -225,6 +318,21 @@ fn sample_tpc_bytes(payload: &[u8], txi_footer: &[u8]) -> Result<Vec<u8>, Box<dy
         reserved: [0_u8; 114],
     };
     let tpc = Tpc::new(header, payload.to_vec(), txi_footer.to_vec());
+    Ok(write_tpc_to_vec(&tpc)?)
+}
+
+fn sample_tpc_bytes_exact_payload(payload: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+    let width = u16::try_from(payload.len())?;
+    let header = TpcHeader {
+        data_size: 0,
+        alpha_test: 0.0,
+        width,
+        height: 1,
+        pixel_type: 1,
+        mipmap_count: 1,
+        reserved: [0_u8; 114],
+    };
+    let tpc = Tpc::new(header, payload.to_vec(), Vec::new());
     Ok(write_tpc_to_vec(&tpc)?)
 }
 
@@ -266,6 +374,46 @@ fn resolver_tpc_handoff_parity_for_ordered_sources() -> Result<(), Box<dyn Error
         handoff.resolved.txi.expect("txi should resolve").provenance,
         ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
     );
+
+    Ok(())
+}
+
+#[test]
+fn resolver_tpc_handoff_parity_embedded_payload_hints() -> Result<(), Box<dyn Error>> {
+    let tpc_type = ResourceTypeCode::from(ResourceType::Tpc);
+
+    let cases = [
+        (
+            b"DDS \x7C\0\0\0rest".as_slice(),
+            TpcEmbeddedPayloadHint::DdsByMagic,
+        ),
+        (
+            // Minimal plausible TGA header (uncompressed truecolor, 1x1, 24bpp).
+            [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 24, 0].as_slice(),
+            TpcEmbeddedPayloadHint::LikelyTga,
+        ),
+        (
+            b"\xAA\xBB\xCC\xDD\xEE".as_slice(),
+            TpcEmbeddedPayloadHint::Unknown,
+        ),
+    ];
+
+    for (index, (payload, expected_hint)) in cases.iter().enumerate() {
+        let tpc_bytes = sample_tpc_bytes_exact_payload(payload)?;
+        let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+            resref: format!("module{index}"),
+            resource_type: tpc_type,
+            data: tpc_bytes,
+            source_label: format!("override/module{index}.tpc"),
+        }])?;
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+        let query = ResRef::new(&format!("module{index}"))?;
+
+        let handoff = resolver
+            .resolve_tpc_with_txi_handoff(&query)?
+            .expect("tpc handoff should resolve");
+        assert_eq!(handoff.embedded_payload_hint(), *expected_hint);
+    }
 
     Ok(())
 }

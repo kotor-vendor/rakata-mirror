@@ -51,17 +51,19 @@ pub enum TpcHeaderPixelFormat {
     Bgra,
     /// Block-compressed DXT1.
     Dxt1,
-    /// Block-compressed 16-byte DXT family (`DXT3`/`DXT5`) payload.
+    /// Block-compressed DXT5 payload (16-byte BC3 blocks).
     ///
-    /// The TPC header's `pixel_type`/compression fields do not currently expose
-    /// enough information to disambiguate BC2 (`DXT3`) from BC3 (`DXT5`) for the
-    /// container-level API in this crate.
-    Dxt3OrDxt5,
+    /// Engine-native parsing (`CAuroraProcessedTexture::ReadProcessedTextureHeader`,
+    /// `CResTPC::GetTPCAttrib`) maps the header flag byte to a `1`/`3`/`4` code and
+    /// treats `4` as the 16-byte compressed branch. K1's OpenGL upload path maps
+    /// that branch to the S3TC DXT5 internal format (`0x83F3`) with no DXT3
+    /// (`0x83F2`) enum observed in the texture format table.
+    Dxt5,
 }
 
 impl TpcHeaderPixelFormat {
     fn is_compressed(self) -> bool {
-        matches!(self, Self::Dxt1 | Self::Dxt3OrDxt5)
+        matches!(self, Self::Dxt1 | Self::Dxt5)
     }
 
     fn bytes_per_pixel(self) -> Option<usize> {
@@ -69,14 +71,14 @@ impl TpcHeaderPixelFormat {
             Self::Greyscale => Some(1),
             Self::Rgb => Some(3),
             Self::Rgba | Self::Bgra => Some(4),
-            Self::Dxt1 | Self::Dxt3OrDxt5 => None,
+            Self::Dxt1 | Self::Dxt5 => None,
         }
     }
 
     fn bytes_per_block(self) -> Option<usize> {
         match self {
             Self::Dxt1 => Some(8),
-            Self::Dxt3OrDxt5 => Some(16),
+            Self::Dxt5 => Some(16),
             _ => None,
         }
     }
@@ -94,9 +96,13 @@ pub struct TpcPixelFormatCode {
 impl TpcPixelFormatCode {
     /// Returns known format mapping when this code is currently supported.
     pub const fn known_format(self) -> Option<TpcHeaderPixelFormat> {
-        // TODO(tpc-evidence): Validate TPC compressed pixel_type signaling against
-        // direct engine behavior (disassembly/fixtures), especially whether and how
-        // BC2 (DXT3) vs BC3 (DXT5) are disambiguated in game-native paths.
+        // K1 engine evidence confirms header flag-byte mapping:
+        // - bit0 -> code 1
+        // - bit1 -> code 3
+        // - bit2 -> code 4
+        // (`CAuroraProcessedTexture::ReadProcessedTextureHeader`,
+        //  `CResTPC::GetTPCAttrib` in `swkotor.exe`).
+        //
         // TODO(tpc-parity): Fixture-validate additional pixel-type codes, if any,
         // beyond the currently observed/implemented container mappings.
         match (self.compressed, self.pixel_type) {
@@ -105,7 +111,7 @@ impl TpcPixelFormatCode {
             (false, 4) => Some(TpcHeaderPixelFormat::Rgba),
             (false, 12) => Some(TpcHeaderPixelFormat::Bgra),
             (true, 2) => Some(TpcHeaderPixelFormat::Dxt1),
-            (true, 4) => Some(TpcHeaderPixelFormat::Dxt3OrDxt5),
+            (true, 4) => Some(TpcHeaderPixelFormat::Dxt5),
             _ => None,
         }
     }
@@ -555,7 +561,7 @@ mod tests {
             ((false, 4_u8), TpcHeaderPixelFormat::Rgba),
             ((false, 12_u8), TpcHeaderPixelFormat::Bgra),
             ((true, 2_u8), TpcHeaderPixelFormat::Dxt1),
-            ((true, 4_u8), TpcHeaderPixelFormat::Dxt3OrDxt5),
+            ((true, 4_u8), TpcHeaderPixelFormat::Dxt5),
         ];
 
         for ((compressed, pixel_type), expected) in supported {
@@ -577,14 +583,11 @@ mod tests {
     }
 
     #[test]
-    fn compressed_pixel_type_four_maps_to_16_byte_block_family() {
+    fn compressed_pixel_type_four_maps_to_dxt5() {
         let header = make_header(16, 4, 4, 4, 1);
         let tpc = Tpc::new(header, vec![0_u8; 16], Vec::new());
         let bytes = write_tpc_to_vec(&tpc).expect("write should succeed");
         let parsed = read_tpc_from_bytes(&bytes).expect("read should succeed");
-        assert_eq!(
-            parsed.known_pixel_format(),
-            Some(TpcHeaderPixelFormat::Dxt3OrDxt5)
-        );
+        assert_eq!(parsed.known_pixel_format(), Some(TpcHeaderPixelFormat::Dxt5));
     }
 }

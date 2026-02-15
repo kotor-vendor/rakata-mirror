@@ -10,8 +10,8 @@
 //!
 //! ## Texture Sidecar Helper
 //! - `Resolver::resolve_texture_with_txi` resolves a texture resource and then
-//!   resolves an optional same-`resref` `TXI` sidecar using the same source
-//!   precedence ordering.
+//!   resolves an optional same-`resref` `TXI` sidecar using independent global
+//!   source precedence ordering (no same-container/source coupling).
 //! - `Resolver::resolve_tpc_with_txi_handoff` resolves and parses TPC container
 //!   data, exposing header/payload/footer plus conservative embedded-body hints.
 //!
@@ -101,7 +101,8 @@ pub struct ResolverResult<'a> {
 pub struct TextureWithTxiResult<'a> {
     /// Resolved texture resource.
     pub texture: ResolverResult<'a>,
-    /// Optional resolved TXI sidecar for the same `resref`.
+    /// Optional resolved TXI sidecar for the same `resref`, resolved through
+    /// independent global precedence.
     pub txi: Option<ResolverResult<'a>>,
 }
 
@@ -497,7 +498,8 @@ impl<'a> Resolver<'a> {
     ///
     /// Resolution behavior:
     /// 1. Resolve the texture using normal source precedence.
-    /// 2. Resolve `TXI` with the same `resref` using normal source precedence.
+    /// 2. Resolve `TXI` with the same `resref` using independent global source
+    ///    precedence (not bound to the texture's winning source).
     ///
     /// If texture resolution fails, returns `None` even if a `TXI` exists.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), texture_type = texture_type.raw_id())))]
@@ -1051,7 +1053,7 @@ mod tests {
     }
 
     #[test]
-    fn texture_with_txi_uses_same_source_order_for_txi_fallback() {
+    fn texture_with_txi_uses_independent_global_source_order() {
         let mut dialog_erf = kotor_formats::Erf::new(ErfFileType::Erf);
         dialog_erf.push_resource_with_type(
             "module",

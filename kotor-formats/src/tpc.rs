@@ -4,6 +4,10 @@
 //! This module currently focuses on container-level parity: header fields,
 //! payload boundaries, and optional trailing TXI footer bytes.
 //!
+//! ## KotOR Notes
+//! - Canonical K1 pixel-type mappings are explicit and enforced.
+//! - Unknown pixel-type combinations are rejected by default.
+//!
 //! ## Format Layout
 //! ```text
 //! +------------------------------+ 0x0000
@@ -47,8 +51,6 @@ pub enum TpcHeaderPixelFormat {
     Rgb,
     /// 32-bit RGBA uncompressed.
     Rgba,
-    /// 32-bit BGRA uncompressed.
-    Bgra,
     /// Block-compressed DXT1.
     Dxt1,
     /// Block-compressed DXT5 payload (16-byte BC3 blocks).
@@ -70,7 +72,7 @@ impl TpcHeaderPixelFormat {
         match self {
             Self::Greyscale => Some(1),
             Self::Rgb => Some(3),
-            Self::Rgba | Self::Bgra => Some(4),
+            Self::Rgba => Some(4),
             Self::Dxt1 | Self::Dxt5 => None,
         }
     }
@@ -103,15 +105,15 @@ impl TpcPixelFormatCode {
         // (`CAuroraProcessedTexture::ReadProcessedTextureHeader`,
         //  `CResTPC::GetTPCAttrib` in `swkotor.exe`).
         //
-        // Supported matrix is intentionally explicit. Unknown values are rejected
-        // to avoid silent misclassification; expand only when new fixture/native
-        // evidence is available.
+        // Supported matrix is intentionally explicit and canonical-K1 scoped:
+        // - uncompressed: pixel_type 1/2/4
+        // - compressed: pixel_type 2/4
+        // Unknown values are rejected to avoid silent misclassification;
+        // expand only when new fixture/native evidence is available.
         match (self.compressed, self.pixel_type) {
             (false, 1) => Some(TpcHeaderPixelFormat::Greyscale),
             (false, 2) => Some(TpcHeaderPixelFormat::Rgb),
             (false, 4) => Some(TpcHeaderPixelFormat::Rgba),
-            // Kept for PyKotor/legacy content interoperability.
-            (false, 12) => Some(TpcHeaderPixelFormat::Bgra),
             (true, 2) => Some(TpcHeaderPixelFormat::Dxt1),
             (true, 4) => Some(TpcHeaderPixelFormat::Dxt5),
             _ => None,
@@ -537,6 +539,17 @@ mod tests {
     }
 
     #[test]
+    fn rejects_uncompressed_pixel_type_twelve() {
+        let header = make_header(0, 4, 4, 12, 1);
+        let mut bytes = Vec::new();
+        write_header(&mut bytes, &header).expect("header write");
+        bytes.extend_from_slice(&[0_u8; 64]);
+
+        let err = read_tpc_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, TpcBinaryError::UnsupportedPixelType(_)));
+    }
+
+    #[test]
     fn rejects_truncated_header_or_payload() {
         let err = read_tpc_from_bytes(&[]).expect_err("must fail");
         assert!(matches!(err, TpcBinaryError::InvalidHeader(_)));
@@ -561,7 +574,6 @@ mod tests {
             ((false, 1_u8), TpcHeaderPixelFormat::Greyscale),
             ((false, 2_u8), TpcHeaderPixelFormat::Rgb),
             ((false, 4_u8), TpcHeaderPixelFormat::Rgba),
-            ((false, 12_u8), TpcHeaderPixelFormat::Bgra),
             ((true, 2_u8), TpcHeaderPixelFormat::Dxt1),
             ((true, 4_u8), TpcHeaderPixelFormat::Dxt5),
         ];
@@ -574,7 +586,13 @@ mod tests {
             assert_eq!(code.known_format(), Some(expected));
         }
 
-        let unsupported = [(true, 1_u8), (true, 12_u8), (false, 9_u8), (true, 9_u8)];
+        let unsupported = [
+            (false, 12_u8),
+            (true, 1_u8),
+            (true, 12_u8),
+            (false, 9_u8),
+            (true, 9_u8),
+        ];
         for (compressed, pixel_type) in unsupported {
             let code = TpcPixelFormatCode {
                 compressed,

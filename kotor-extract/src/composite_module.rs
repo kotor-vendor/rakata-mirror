@@ -4,6 +4,8 @@
 //!
 //! ```text
 //! <root>.rim       (base module resources)
+//! <root>_a.rim     (area replacement base resources; replaces <root>.rim)
+//! <root>_adx.rim   (extended area replacement base resources; fallback when _a is absent)
 //! <root>_s.rim     (supplemental module resources)
 //! <root>_dlg.erf   (K2 dialog resources)
 //! <root>.mod       (single-file module ERF archive)
@@ -16,14 +18,12 @@
 //! ```text
 //! 1. <root>_dlg.erf
 //! 2. <root>_s.rim
-//! 3. <root>.rim
+//! 3. <root>_a.rim (if present) else <root>_adx.rim (if present) else <root>.rim
 //! 4. <root>.mod
 //! ```
 //!
 //! This matches the project's current canonical precedence candidate and keeps
 //! conflict behavior explicit and testable.
-//! `.mod` and `_a`/`_adx` variants are intentionally deferred until native
-//! evidence-driven parity is implemented in this abstraction.
 
 use std::path::{Path, PathBuf};
 
@@ -53,6 +53,10 @@ pub enum CompositeModuleSource {
     DialogErf,
     /// `<root>_s.rim`
     SupplementalRim,
+    /// `<root>_a.rim`
+    AreaRim,
+    /// `<root>_adx.rim`
+    AreaExtendedRim,
     /// `<root>.rim`
     MainRim,
     /// `<root>.mod`
@@ -64,6 +68,8 @@ impl CompositeModuleSource {
         match self {
             Self::DialogErf => "_dlg.erf",
             Self::SupplementalRim => "_s.rim",
+            Self::AreaRim => "_a.rim",
+            Self::AreaExtendedRim => "_adx.rim",
             Self::MainRim => ".rim",
             Self::ModuleMod => ".mod",
         }
@@ -90,6 +96,7 @@ pub struct CompositeModule {
     dialog_erf: Option<Erf>,
     supplemental_rim: Option<Rim>,
     main_rim: Option<Rim>,
+    main_rim_source: Option<CompositeModuleSource>,
     module_mod: Option<Erf>,
 }
 
@@ -148,11 +155,17 @@ impl CompositeModule {
                 module_root: module_root.clone(),
             });
         }
+        let main_rim_source = if main_rim.is_some() {
+            Some(CompositeModuleSource::MainRim)
+        } else {
+            None
+        };
         Ok(Self {
             module_root,
             dialog_erf,
             supplemental_rim,
             main_rim,
+            main_rim_source,
             module_mod,
         })
     }
@@ -266,7 +279,27 @@ impl CompositeModule {
         let directory = directory.as_ref();
         let module_root = module_root.into();
 
-        let main_rim = load_optional_rim(directory, &module_root, CompositeModuleSource::MainRim)?;
+        let mut main_rim_source = None;
+        let main_rim = if let Some(area_rim) =
+            load_optional_rim(directory, &module_root, CompositeModuleSource::AreaRim)?
+        {
+            main_rim_source = Some(CompositeModuleSource::AreaRim);
+            Some(area_rim)
+        } else if let Some(area_extended_rim) = load_optional_rim(
+            directory,
+            &module_root,
+            CompositeModuleSource::AreaExtendedRim,
+        )? {
+            main_rim_source = Some(CompositeModuleSource::AreaExtendedRim);
+            Some(area_extended_rim)
+        } else if let Some(base_rim) =
+            load_optional_rim(directory, &module_root, CompositeModuleSource::MainRim)?
+        {
+            main_rim_source = Some(CompositeModuleSource::MainRim);
+            Some(base_rim)
+        } else {
+            None
+        };
         let module_mod =
             load_optional_erf(directory, &module_root, CompositeModuleSource::ModuleMod)?;
         let supplemental_rim = if module_mod.is_none() {
@@ -290,23 +323,26 @@ impl CompositeModule {
             has_supplemental_rim = supplemental_rim.is_some(),
             has_dialog_erf = dialog_erf.is_some(),
             has_module_mod = module_mod.is_some(),
+            chosen_main_source = ?main_rim_source,
             "loaded composite module parts from directory"
         );
 
-        // TODO(composite-module): Extend discovery/resolution parity for
-        // `.mod` single-file module archives and `_a.rim` / `_adx.rim` variants.
-        // K1 native references:
-        // - `CExoResMan::AsyncLoad` (`0x004094a0`) checks `MODULES:<root>.mod`
-        //   first, then falls back to `<root>_s.rim` when MOD is absent.
-        // - `CExoResMan::GetKeyEntry` (`0x00407230`) resolves with fixed table
-        //   precedence across key-table families.
-        Self::from_archives_with_mod(
+        if dialog_erf.is_none()
+            && supplemental_rim.is_none()
+            && main_rim.is_none()
+            && module_mod.is_none()
+        {
+            return Err(CompositeModuleError::MissingAllSources { module_root });
+        }
+
+        Ok(Self {
             module_root,
-            main_rim,
-            supplemental_rim,
             dialog_erf,
+            supplemental_rim,
+            main_rim,
+            main_rim_source,
             module_mod,
-        )
+        })
     }
 
     /// Returns the module root name used by this composite view.
@@ -319,7 +355,15 @@ impl CompositeModule {
         match source {
             CompositeModuleSource::DialogErf => self.dialog_erf.is_some(),
             CompositeModuleSource::SupplementalRim => self.supplemental_rim.is_some(),
-            CompositeModuleSource::MainRim => self.main_rim.is_some(),
+            CompositeModuleSource::AreaRim => {
+                self.main_rim_source == Some(CompositeModuleSource::AreaRim)
+            }
+            CompositeModuleSource::AreaExtendedRim => {
+                self.main_rim_source == Some(CompositeModuleSource::AreaExtendedRim)
+            }
+            CompositeModuleSource::MainRim => {
+                self.main_rim_source == Some(CompositeModuleSource::MainRim)
+            }
             CompositeModuleSource::ModuleMod => self.module_mod.is_some(),
         }
     }
@@ -366,9 +410,12 @@ impl CompositeModule {
                 resource.resource_type == resource_type
                     && resource.resref.eq_ignore_ascii_case(resref.as_str())
             }) {
-                trace_debug!(source = ?CompositeModuleSource::MainRim, data_len = resource.data.len(), "composite module hit");
+                let source = self
+                    .main_rim_source
+                    .unwrap_or(CompositeModuleSource::MainRim);
+                trace_debug!(source = ?source, data_len = resource.data.len(), "composite module hit");
                 return Some(ResolvedResource {
-                    source: CompositeModuleSource::MainRim,
+                    source,
                     resref: resref.clone(),
                     resource_type,
                     data: resource.data.as_slice(),
@@ -454,7 +501,7 @@ pub enum CompositeModuleError {
         source: ResRefError,
     },
     /// No canonical module source file was present.
-    #[error("module `{module_root}` has no available source files (`.rim`, `_s.rim`, `_dlg.erf`, `.mod`)")]
+    #[error("module `{module_root}` has no available source files (`.rim`, `_a.rim`, `_adx.rim`, `_s.rim`, `_dlg.erf`, `.mod`)")]
     MissingAllSources {
         /// Module root that was requested.
         module_root: String,
@@ -813,6 +860,83 @@ mod tests {
             .expect("resource should resolve");
         assert_eq!(resolved.source, CompositeModuleSource::MainRim);
         assert_eq!(resolved.data, b"main");
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn load_from_directory_prefers_area_rim_over_main_rim() {
+        let dir = temp_test_dir();
+        let root = "m01aa";
+        let main_bytes = write_rim_to_vec(&sample_main_rim(b"main")).expect("main rim bytes");
+        let area_bytes = write_rim_to_vec(&sample_main_rim(b"area")).expect("area rim bytes");
+
+        fs::write(dir.join(format!("{root}.rim")), main_bytes).expect("write main rim");
+        fs::write(dir.join(format!("{root}_a.rim")), area_bytes).expect("write area rim");
+
+        let module = CompositeModule::load_from_directory(&dir, root).expect("load composite");
+        assert!(module.has_source(CompositeModuleSource::AreaRim));
+        assert!(!module.has_source(CompositeModuleSource::MainRim));
+
+        let resref = ResRef::new("module").expect("valid resref");
+        let resolved = module
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("resource should resolve");
+        assert_eq!(resolved.source, CompositeModuleSource::AreaRim);
+        assert_eq!(resolved.data, b"area");
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn load_from_directory_uses_area_extended_when_area_missing() {
+        let dir = temp_test_dir();
+        let root = "m01aa";
+        let main_bytes = write_rim_to_vec(&sample_main_rim(b"main")).expect("main rim bytes");
+        let area_extended_bytes =
+            write_rim_to_vec(&sample_main_rim(b"adx")).expect("area-extended rim bytes");
+
+        fs::write(dir.join(format!("{root}.rim")), main_bytes).expect("write main rim");
+        fs::write(dir.join(format!("{root}_adx.rim")), area_extended_bytes)
+            .expect("write area-extended rim");
+
+        let module = CompositeModule::load_from_directory(&dir, root).expect("load composite");
+        assert!(module.has_source(CompositeModuleSource::AreaExtendedRim));
+        assert!(!module.has_source(CompositeModuleSource::AreaRim));
+        assert!(!module.has_source(CompositeModuleSource::MainRim));
+
+        let resref = ResRef::new("module").expect("valid resref");
+        let resolved = module
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("resource should resolve");
+        assert_eq!(resolved.source, CompositeModuleSource::AreaExtendedRim);
+        assert_eq!(resolved.data, b"adx");
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn load_from_directory_prefers_area_over_area_extended() {
+        let dir = temp_test_dir();
+        let root = "m01aa";
+        let area_bytes = write_rim_to_vec(&sample_main_rim(b"area")).expect("area rim bytes");
+        let area_extended_bytes =
+            write_rim_to_vec(&sample_main_rim(b"adx")).expect("area-extended rim bytes");
+
+        fs::write(dir.join(format!("{root}_a.rim")), area_bytes).expect("write area rim");
+        fs::write(dir.join(format!("{root}_adx.rim")), area_extended_bytes)
+            .expect("write area-extended rim");
+
+        let module = CompositeModule::load_from_directory(&dir, root).expect("load composite");
+        assert!(module.has_source(CompositeModuleSource::AreaRim));
+        assert!(!module.has_source(CompositeModuleSource::AreaExtendedRim));
+
+        let resref = ResRef::new("module").expect("valid resref");
+        let resolved = module
+            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
+            .expect("resource should resolve");
+        assert_eq!(resolved.source, CompositeModuleSource::AreaRim);
+        assert_eq!(resolved.data, b"area");
 
         let _ = fs::remove_dir_all(dir);
     }

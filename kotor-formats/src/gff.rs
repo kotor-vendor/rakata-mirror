@@ -40,8 +40,8 @@
 //! validates all ranges before decoding.
 
 use std::collections::HashMap;
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use kotor_core::{
     decode_text_strict, encode_text, text_encoding_for_language, DecodeTextError, EncodeTextError,
@@ -236,21 +236,28 @@ impl GffLocalizedSubstring {
 }
 
 /// Errors produced while parsing or writing binary GFF data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum GffBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Header/body layout is invalid or truncated.
+    #[error("invalid GFF header: {0}")]
     InvalidHeader(String),
     /// GFF version is unsupported.
+    #[error("invalid GFF version: {0:?}")]
     InvalidVersion([u8; 4]),
     /// Encountered an unknown field type ID.
+    #[error("invalid GFF field type id: {0}")]
     InvalidFieldType(u32),
     /// In-memory data is not valid for binary serialization.
+    #[error("invalid GFF data: {0}")]
     InvalidData(String),
     /// Value cannot fit the target on-disk width.
+    #[error("value overflow while writing `{0}`")]
     ValueOverflow(&'static str),
     /// Label exceeds 16 bytes after encoding.
+    #[error("label `{label}` encoded length {len} exceeds maximum {max}")]
     LabelTooLong {
         /// Label text.
         label: String,
@@ -260,71 +267,26 @@ pub enum GffBinaryError {
         max: usize,
     },
     /// Text cannot be represented in the target encoding.
+    #[error("GFF text encoding failed for {context}: {source}")]
     TextEncoding {
         /// Context path for error reporting.
         context: String,
         /// Source encoding error.
+        #[source]
         source: EncodeTextError,
     },
     /// Text bytes cannot be decoded losslessly.
+    #[error("GFF text decoding failed for {context}: {source}")]
     TextDecoding {
         /// Context path for error reporting.
         context: String,
         /// Source decoding error.
+        #[source]
         source: DecodeTextError,
     },
     /// Language ID maps to an unsupported encoding.
+    #[error("unsupported language id {0} for localized string encoding")]
     UnsupportedLanguageEncoding(u32),
-}
-
-impl Display for GffBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid GFF header: {msg}"),
-            Self::InvalidVersion(version) => write!(f, "invalid GFF version: {version:?}"),
-            Self::InvalidFieldType(field_type) => {
-                write!(f, "invalid GFF field type id: {field_type}")
-            }
-            Self::InvalidData(msg) => write!(f, "invalid GFF data: {msg}"),
-            Self::ValueOverflow(field) => write!(f, "value overflow while writing `{field}`"),
-            Self::LabelTooLong { label, len, max } => {
-                write!(
-                    f,
-                    "label `{label}` encoded length {len} exceeds maximum {max}"
-                )
-            }
-            Self::TextEncoding { context, source } => {
-                write!(f, "GFF text encoding failed for {context}: {source}")
-            }
-            Self::TextDecoding { context, source } => {
-                write!(f, "GFF text decoding failed for {context}: {source}")
-            }
-            Self::UnsupportedLanguageEncoding(language_id) => {
-                write!(
-                    f,
-                    "unsupported language id {language_id} for localized string encoding"
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for GffBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            Self::TextEncoding { source, .. } => Some(source),
-            Self::TextDecoding { source, .. } => Some(source),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for GffBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads a binary GFF file from a reader.

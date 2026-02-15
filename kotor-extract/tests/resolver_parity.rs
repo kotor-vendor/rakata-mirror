@@ -6,7 +6,10 @@ use kotor_extract::{
     CompositeModule, CompositeModuleSource, KeyBifSource, OverrideSource, ResolutionProvenance,
     Resolver, ResolverSourceRef, TpcEmbeddedPayloadHint,
 };
-use kotor_formats::{write_tpc_to_vec, Bif, Erf, ErfFileType, Key, Rim, Tpc, TpcHeader};
+use kotor_formats::{
+    write_dds_to_vec, write_tga_to_vec, write_tpc_to_vec, Bif, Dds, DdsD3dFormat,
+    DdsNewD3dParams, Erf, ErfFileType, Key, Rim, Tga, Tpc, TpcHeader,
+};
 use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
 
 const FIXTURE_TXI_CUBE: &[u8] =
@@ -291,6 +294,24 @@ fn sample_tpc_bytes_exact_payload(payload: &[u8]) -> Result<Vec<u8>, Box<dyn Err
     Ok(write_tpc_to_vec(&tpc)?)
 }
 
+fn sample_tga_bytes() -> Result<Vec<u8>, Box<dyn Error>> {
+    let tga = Tga::new_rgba(1, 1, vec![0x11, 0x22, 0x33, 0x44])?;
+    Ok(write_tga_to_vec(&tga)?)
+}
+
+fn sample_dds_bytes() -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut dds = Dds::new_d3d(DdsNewD3dParams {
+        height: 4,
+        width: 4,
+        depth: None,
+        format: DdsD3dFormat::DXT1,
+        mipmap_levels: Some(1),
+        caps2: None,
+    })?;
+    dds.data.fill(0x11);
+    Ok(write_dds_to_vec(&dds)?)
+}
+
 #[test]
 fn resolver_tpc_handoff_parity_for_ordered_sources() -> Result<(), Box<dyn Error>> {
     let tpc_type = ResourceTypeCode::from(ResourceType::Tpc);
@@ -336,21 +357,13 @@ fn resolver_tpc_handoff_parity_for_ordered_sources() -> Result<(), Box<dyn Error
 #[test]
 fn resolver_tpc_handoff_parity_embedded_payload_hints() -> Result<(), Box<dyn Error>> {
     let tpc_type = ResourceTypeCode::from(ResourceType::Tpc);
+    let dds_payload = sample_dds_bytes()?;
+    let tga_payload = sample_tga_bytes()?;
 
     let cases = [
-        (
-            b"DDS \x7C\0\0\0rest".as_slice(),
-            TpcEmbeddedPayloadHint::DdsByMagic,
-        ),
-        (
-            // Minimal plausible TGA header (uncompressed truecolor, 1x1, 24bpp).
-            [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 24, 0].as_slice(),
-            TpcEmbeddedPayloadHint::LikelyTga,
-        ),
-        (
-            b"\xAA\xBB\xCC\xDD\xEE".as_slice(),
-            TpcEmbeddedPayloadHint::Unknown,
-        ),
+        (dds_payload.as_slice(), TpcEmbeddedPayloadHint::DdsByMagic),
+        (tga_payload.as_slice(), TpcEmbeddedPayloadHint::LikelyTga),
+        (b"\xAA\xBB\xCC\xDD\xEE".as_slice(), TpcEmbeddedPayloadHint::Unknown),
     ];
 
     for (index, (payload, expected_hint)) in cases.iter().enumerate() {

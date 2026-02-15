@@ -25,7 +25,9 @@
 use std::collections::HashMap;
 
 use kotor_core::{ResRef, ResRefError};
-use kotor_formats::{read_tpc_from_bytes, Bif, Key, Tpc, TpcBinaryError};
+use kotor_formats::{
+    read_dds_from_bytes, read_tga_from_bytes, read_tpc_from_bytes, Bif, Key, Tpc, TpcBinaryError,
+};
 use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
 use thiserror::Error;
 
@@ -116,9 +118,9 @@ pub struct TpcWithTxiHandoffResult<'a> {
 /// Conservative interpretation hint for TPC embedded payload bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TpcEmbeddedPayloadHint {
-    /// Payload starts with `DDS ` magic.
+    /// Payload parses as a legacy DDS stream and starts with `DDS ` magic.
     DdsByMagic,
-    /// Payload matches a plausible TGA header layout.
+    /// Payload parses as TGA bytes.
     LikelyTga,
     /// Payload does not match currently recognized hints.
     Unknown,
@@ -550,9 +552,6 @@ impl<'a> Resolver<'a> {
         &self,
         resref: &ResRef,
     ) -> Result<Option<TpcWithTxiHandoffResult<'_>>, TpcHandoffError> {
-        // TODO(tpc-handoff): Validate and refine embedded-body hint heuristics
-        // (DDS magic vs likely TGA vs unknown) with fixture/disassembly
-        // evidence, especially for ambiguous compressed payload cases.
         let resolved = match self
             .resolve_texture_with_txi(resref, ResourceTypeCode::from(ResourceType::Tpc))
         {
@@ -623,34 +622,13 @@ pub enum TpcHandoffError {
 }
 
 fn classify_tpc_embedded_payload(payload: &[u8]) -> TpcEmbeddedPayloadHint {
-    if payload.starts_with(b"DDS ") {
+    if payload.starts_with(b"DDS ") && read_dds_from_bytes(payload).is_ok() {
         return TpcEmbeddedPayloadHint::DdsByMagic;
     }
-    if is_likely_tga_payload(payload) {
+    if read_tga_from_bytes(payload).is_ok() {
         return TpcEmbeddedPayloadHint::LikelyTga;
     }
     TpcEmbeddedPayloadHint::Unknown
-}
-
-fn is_likely_tga_payload(payload: &[u8]) -> bool {
-    if payload.len() < 18 {
-        return false;
-    }
-    let color_map_type = payload[1];
-    if !matches!(color_map_type, 0 | 1) {
-        return false;
-    }
-    let image_type = payload[2];
-    if !matches!(image_type, 1 | 2 | 3 | 9 | 10 | 11) {
-        return false;
-    }
-    let width = u16::from_le_bytes([payload[12], payload[13]]);
-    let height = u16::from_le_bytes([payload[14], payload[15]]);
-    if width == 0 || height == 0 {
-        return false;
-    }
-    let pixel_depth = payload[16];
-    matches!(pixel_depth, 8 | 16 | 24 | 32)
 }
 
 #[cfg(test)]
@@ -709,6 +687,41 @@ mod tests {
         };
         let tpc = kotor_formats::Tpc::new(header, payload.to_vec(), txi_footer.to_vec());
         kotor_formats::write_tpc_to_vec(&tpc).expect("tpc bytes")
+    }
+
+    fn sample_tpc_bytes_exact_payload(payload: &[u8]) -> Vec<u8> {
+        let width = u16::try_from(payload.len()).expect("payload len fits u16");
+        let header = kotor_formats::TpcHeader {
+            data_size: 0,
+            alpha_test: 0.0,
+            width,
+            height: 1,
+            pixel_type: 1,
+            mipmap_count: 1,
+            reserved: [0_u8; 114],
+        };
+        let tpc = kotor_formats::Tpc::new(header, payload.to_vec(), Vec::new());
+        kotor_formats::write_tpc_to_vec(&tpc).expect("tpc bytes")
+    }
+
+    fn sample_dds_bytes() -> Vec<u8> {
+        let mut dds = kotor_formats::Dds::new_d3d(kotor_formats::DdsNewD3dParams {
+            height: 4,
+            width: 4,
+            depth: None,
+            format: kotor_formats::DdsD3dFormat::DXT1,
+            mipmap_levels: Some(1),
+            caps2: None,
+        })
+        .expect("valid dds");
+        dds.data.fill(0x11);
+        kotor_formats::write_dds_to_vec(&dds).expect("dds bytes")
+    }
+
+    fn sample_tga_bytes() -> Vec<u8> {
+        let tga =
+            kotor_formats::Tga::new_rgba(1, 1, vec![0x11, 0x22, 0x33, 0x44]).expect("valid tga");
+        kotor_formats::write_tga_to_vec(&tga).expect("tga bytes")
     }
 
     #[test]
@@ -1106,9 +1119,8 @@ mod tests {
 
     #[test]
     fn tpc_handoff_exposes_embedded_payload_hint() {
-        let mut payload = vec![0_u8; 16];
-        payload[..4].copy_from_slice(b"DDS ");
-        let tpc_bytes = sample_tpc_bytes(&payload, &[]);
+        let payload = sample_dds_bytes();
+        let tpc_bytes = sample_tpc_bytes_exact_payload(&payload);
 
         let override_source = OverrideSource::from_inputs(vec![OverrideInput {
             resref: "module".to_string(),
@@ -1141,23 +1153,18 @@ mod tests {
 
     #[test]
     fn tpc_embedded_payload_hint_detects_dds_magic() {
-        let payload = b"DDS \x01\x02\x03\x04";
+        let payload = sample_dds_bytes();
         assert_eq!(
-            classify_tpc_embedded_payload(payload),
+            classify_tpc_embedded_payload(payload.as_slice()),
             TpcEmbeddedPayloadHint::DdsByMagic
         );
     }
 
     #[test]
     fn tpc_embedded_payload_hint_detects_likely_tga() {
-        let mut payload = [0_u8; 18];
-        payload[1] = 0; // no color map
-        payload[2] = 2; // uncompressed true-color
-        payload[12] = 1; // width
-        payload[14] = 1; // height
-        payload[16] = 32; // bpp
+        let payload = sample_tga_bytes();
         assert_eq!(
-            classify_tpc_embedded_payload(&payload),
+            classify_tpc_embedded_payload(payload.as_slice()),
             TpcEmbeddedPayloadHint::LikelyTga
         );
     }
@@ -1167,6 +1174,15 @@ mod tests {
         let payload = [0xFF_u8; 12];
         assert_eq!(
             classify_tpc_embedded_payload(&payload),
+            TpcEmbeddedPayloadHint::Unknown
+        );
+    }
+
+    #[test]
+    fn tpc_embedded_payload_hint_requires_valid_dds_parse() {
+        let payload = b"DDS not-a-valid-dds-container";
+        assert_eq!(
+            classify_tpc_embedded_payload(payload),
             TpcEmbeddedPayloadHint::Unknown
         );
     }

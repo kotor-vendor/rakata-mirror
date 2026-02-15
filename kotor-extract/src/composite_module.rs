@@ -21,7 +21,6 @@
 //! This matches the project's current canonical precedence candidate and keeps
 //! conflict behavior explicit and testable.
 
-use std::fmt::{Display, Formatter};
 use std::path::{Path, PathBuf};
 
 use kotor_core::{ResRef, ResRefError};
@@ -29,6 +28,7 @@ use kotor_formats::{
     read_erf_from_bytes, read_rim_from_bytes, Erf, ErfBinaryError, Rim, RimBinaryError,
 };
 use kotor_resource::ResourceTypeCode;
+use thiserror::Error;
 
 /// Source archive kind inside a composite module.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -238,11 +238,13 @@ impl CompositeModule {
 }
 
 /// Errors returned by [`CompositeModule`] constructors and lookups.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum CompositeModuleError {
     /// A filesystem read failed while loading a module part.
+    #[error("failed to read {source_kind:?} at `{}`: {source}", path.display())]
     Io {
         /// Source I/O error.
+        #[source]
         source: std::io::Error,
         /// Path that failed to read.
         path: PathBuf,
@@ -250,74 +252,38 @@ pub enum CompositeModuleError {
         source_kind: CompositeModuleSource,
     },
     /// A RIM source failed to parse.
+    #[error("failed to parse {source_kind:?} as RIM: {source}")]
     ParseRim {
         /// Source parse error.
+        #[source]
         source: RimBinaryError,
         /// Source kind being parsed.
         source_kind: CompositeModuleSource,
     },
     /// An ERF source failed to parse.
+    #[error("failed to parse {source_kind:?} as ERF: {source}")]
     ParseErf {
         /// Source parse error.
+        #[source]
         source: ErfBinaryError,
         /// Source kind being parsed.
         source_kind: CompositeModuleSource,
     },
     /// Query `resref` failed validation.
+    #[error("invalid resource query resref `{value}`: {source}")]
     InvalidResRef {
         /// Original query value.
         value: String,
         /// Validation error.
+        #[source]
         source: ResRefError,
     },
     /// No canonical module source file was present.
+    #[error("module `{module_root}` has no available source files (`.rim`, `_s.rim`, `_dlg.erf`)")]
     MissingAllSources {
         /// Module root that was requested.
         module_root: String,
     },
-}
-
-impl Display for CompositeModuleError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io {
-                source,
-                path,
-                source_kind,
-            } => write!(f, "failed to read {source_kind:?} at `{}`: {source}", path.display()),
-            Self::ParseRim {
-                source,
-                source_kind,
-            } => {
-                write!(f, "failed to parse {source_kind:?} as RIM: {source}")
-            }
-            Self::ParseErf {
-                source,
-                source_kind,
-            } => {
-                write!(f, "failed to parse {source_kind:?} as ERF: {source}")
-            }
-            Self::InvalidResRef { value, source } => {
-                write!(f, "invalid resource query resref `{value}`: {source}")
-            }
-            Self::MissingAllSources { module_root } => write!(
-                f,
-                "module `{module_root}` has no available source files (`.rim`, `_s.rim`, `_dlg.erf`)"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for CompositeModuleError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io { source, .. } => Some(source),
-            Self::ParseRim { source, .. } => Some(source),
-            Self::ParseErf { source, .. } => Some(source),
-            Self::InvalidResRef { source, .. } => Some(source),
-            Self::MissingAllSources { .. } => None,
-        }
-    }
 }
 
 fn load_optional_rim(

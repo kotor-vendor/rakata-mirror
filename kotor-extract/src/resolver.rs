@@ -23,11 +23,11 @@
 //!   - later duplicates are retained in collision metadata and ignored for lookup
 
 use std::collections::HashMap;
-use std::fmt::{Display, Formatter};
 
 use kotor_core::{ResRef, ResRefError};
 use kotor_formats::{read_tpc_from_bytes, Bif, Key, Tpc, TpcBinaryError};
 use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
+use thiserror::Error;
 
 use crate::composite_module::{CompositeModule, CompositeModuleSource};
 
@@ -493,70 +493,38 @@ impl<'a> Resolver<'a> {
 }
 
 /// Errors produced by resolver setup/query operations.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum ResolverError {
     /// Query/entry resref failed validation.
+    #[error("invalid resref `{value}`: {source}")]
     InvalidResRef {
         /// Original invalid value.
         value: String,
         /// Validation details.
+        #[source]
         source: ResRefError,
     },
 }
 
 /// Errors produced by TPC handoff helper operations.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum TpcHandoffError {
     /// Query `resref` failed validation.
+    #[error("invalid resref `{value}`: {source}")]
     InvalidResRef {
         /// Original invalid value.
         value: String,
         /// Validation details.
+        #[source]
         source: ResRefError,
     },
     /// TPC container parsing failed after resource resolution.
+    #[error("failed to parse resolved TPC: {source}")]
     ParseTpc {
         /// Underlying TPC parse/validation error.
+        #[source]
         source: TpcBinaryError,
     },
-}
-
-impl Display for ResolverError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::InvalidResRef { value, source } => {
-                write!(f, "invalid resref `{value}`: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for ResolverError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidResRef { source, .. } => Some(source),
-        }
-    }
-}
-
-impl Display for TpcHandoffError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::InvalidResRef { value, source } => {
-                write!(f, "invalid resref `{value}`: {source}")
-            }
-            Self::ParseTpc { source } => write!(f, "failed to parse resolved TPC: {source}"),
-        }
-    }
-}
-
-impl std::error::Error for TpcHandoffError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidResRef { source, .. } => Some(source),
-            Self::ParseTpc { source } => Some(source),
-        }
-    }
 }
 
 fn classify_tpc_embedded_payload(payload: &[u8]) -> TpcEmbeddedPayloadHint {

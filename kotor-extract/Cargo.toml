@@ -9,3 +9,4 @@ publish = false
 kotor-core = { path = "../kotor-core" }
 kotor-resource = { path = "../kotor-resource" }
 kotor-formats = { path = "../kotor-formats" }
+thiserror = "2"

@@ -7,4 +7,5 @@ publish = false
 
 [dependencies]
 kotor-core = { path = "../kotor-core" }
+num_enum = "0.7"
 thiserror = "2"

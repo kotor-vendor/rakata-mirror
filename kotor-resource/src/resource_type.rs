@@ -1,14 +1,17 @@
+use num_enum::{IntoPrimitive, TryFromPrimitive};
+
 macro_rules! define_resource_types {
     ($( $(#[$meta:meta])* $variant:ident => { ext: $ext:literal, type_id: $type_id:literal }, )+ ) => {
         /// Known KotOR resource types used for extension mapping and dispatch.
         ///
         /// The variant-to-extension and variant-to-type-id mappings are defined
         /// from one source table to avoid drift between conversion methods.
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive)]
+        #[repr(u16)]
         pub enum ResourceType {
             $(
                 $(#[$meta])*
-                $variant,
+                $variant = $type_id,
             )+
         }
 
@@ -30,9 +33,7 @@ macro_rules! define_resource_types {
             ///
             /// `Invalid` uses the sentinel `0xFFFF` in this API.
             pub const fn type_id(self) -> u16 {
-                match self {
-                    $(Self::$variant => $type_id,)+
-                }
+                self as u16
             }
 
             /// Maps a numeric resource type ID to a known [`ResourceType`].
@@ -272,5 +273,16 @@ mod tests {
         let code = ResourceTypeCode::from(ResourceType::TwoDa);
         assert_eq!(code.raw_id(), 2017);
         assert_eq!(code.known_type(), Some(ResourceType::TwoDa));
+    }
+
+    #[test]
+    fn num_enum_try_from_preserves_known_and_invalid_values() {
+        assert_eq!(ResourceType::try_from(2017_u16), Ok(ResourceType::TwoDa));
+        assert_eq!(ResourceType::try_from(65535_u16), Ok(ResourceType::Invalid));
+    }
+
+    #[test]
+    fn num_enum_try_from_rejects_unknown_values() {
+        assert!(ResourceType::try_from(42424_u16).is_err());
     }
 }

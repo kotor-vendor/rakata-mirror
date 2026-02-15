@@ -25,8 +25,8 @@
 //! 0x1C..0x20  data_size    (u32)
 //! ```
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 use kotor_resource::ResourceTypeCode;
@@ -136,21 +136,28 @@ impl EncodeBinary for Rim {
 }
 
 /// Errors produced while parsing or serializing RIM binary data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum RimBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Header signature is not `RIM `.
+    #[error("invalid RIM magic: {0:?}")]
     InvalidMagic([u8; 4]),
     /// Header version is unsupported.
+    #[error("invalid RIM version: {0:?}")]
     InvalidVersion([u8; 4]),
     /// Header/body layout is invalid or truncated.
+    #[error("invalid RIM header: {0}")]
     InvalidHeader(String),
     /// Archive content is structurally invalid.
+    #[error("invalid RIM data: {0}")]
     InvalidData(String),
     /// Value cannot fit on-disk integer width.
+    #[error("value overflow while writing field `{0}`")]
     ValueOverflow(&'static str),
     /// Resource name cannot fit in 16-byte RIM key field.
+    #[error("resref `{resref}` has encoded length {len} (max {max})")]
     ResRefTooLong {
         /// Resource name.
         resref: String,
@@ -160,66 +167,29 @@ pub enum RimBinaryError {
         max: usize,
     },
     /// Resource name contains an embedded NUL byte.
+    #[error("resref `{resref}` contains NUL byte")]
     ResRefContainsNul {
         /// Resource name.
         resref: String,
     },
     /// Text cannot be represented as RIM encoding.
+    #[error("RIM text encoding failed for {context}: {source}")]
     TextEncoding {
         /// Value context.
         context: String,
         /// Encoding error details.
+        #[source]
         source: EncodeTextError,
     },
     /// Text bytes cannot be decoded as RIM encoding.
+    #[error("RIM text decoding failed for {context}: {source}")]
     TextDecoding {
         /// Value context.
         context: String,
         /// Decoding error details.
+        #[source]
         source: DecodeTextError,
     },
-}
-
-impl Display for RimBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidMagic(magic) => write!(f, "invalid RIM magic: {magic:?}"),
-            Self::InvalidVersion(version) => write!(f, "invalid RIM version: {version:?}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid RIM header: {msg}"),
-            Self::InvalidData(msg) => write!(f, "invalid RIM data: {msg}"),
-            Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
-            Self::ResRefTooLong { resref, len, max } => {
-                write!(f, "resref `{resref}` has encoded length {len} (max {max})")
-            }
-            Self::ResRefContainsNul { resref } => {
-                write!(f, "resref `{resref}` contains NUL byte")
-            }
-            Self::TextEncoding { context, source } => {
-                write!(f, "RIM text encoding failed for {context}: {source}")
-            }
-            Self::TextDecoding { context, source } => {
-                write!(f, "RIM text decoding failed for {context}: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for RimBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            Self::TextEncoding { source, .. } => Some(source),
-            Self::TextDecoding { source, .. } => Some(source),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for RimBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads a RIM archive from a reader.

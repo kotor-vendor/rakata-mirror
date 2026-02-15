@@ -27,8 +27,8 @@
 //! 0x0E..0x80  reserved       (114 bytes)
 //! ```
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use kotor_core::{encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 
@@ -217,51 +217,27 @@ impl EncodeBinary for Tpc {
 }
 
 /// Errors produced while parsing or serializing TPC binary data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum TpcBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Header/body layout is invalid or truncated.
+    #[error("invalid TPC header: {0}")]
     InvalidHeader(String),
     /// Payload content is structurally invalid.
+    #[error("invalid TPC data: {0}")]
     InvalidData(String),
     /// Pixel-type + compression combination is not yet supported.
+    #[error(
+        "unsupported TPC pixel type: compressed={}, pixel_type={}",
+        .0.compressed,
+        .0.pixel_type
+    )]
     UnsupportedPixelType(TpcPixelFormatCode),
     /// Value cannot fit target integer width.
+    #[error("value overflow while handling field `{0}`")]
     ValueOverflow(&'static str),
-}
-
-impl Display for TpcBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid TPC header: {msg}"),
-            Self::InvalidData(msg) => write!(f, "invalid TPC data: {msg}"),
-            Self::UnsupportedPixelType(code) => write!(
-                f,
-                "unsupported TPC pixel type: compressed={}, pixel_type={}",
-                code.compressed, code.pixel_type
-            ),
-            Self::ValueOverflow(field) => {
-                write!(f, "value overflow while handling field `{field}`")
-            }
-        }
-    }
-}
-
-impl std::error::Error for TpcBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for TpcBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads TPC data from a reader.

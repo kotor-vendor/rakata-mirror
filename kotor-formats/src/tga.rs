@@ -21,8 +21,8 @@
 //! +------------------------------+
 //! ```
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use tinytga::{Bpp, Compression, DataType, ImageOrigin, ParseError, RawTga};
 
@@ -213,47 +213,23 @@ impl EncodeBinary for Tga {
 }
 
 /// Errors produced while parsing or serializing TGA data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum TgaBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// TGA parser-level error from `tinytga`.
+    #[error("TGA parse error: {0:?}")]
     Parse(ParseError),
     /// Invalid or unsupported source header/data relationship.
+    #[error("invalid TGA header: {0}")]
     InvalidHeader(String),
     /// Invalid image data body.
+    #[error("invalid TGA data: {0}")]
     InvalidData(String),
     /// Value cannot fit target integer width.
+    #[error("value overflow while handling field `{0}`")]
     ValueOverflow(&'static str),
-}
-
-impl Display for TgaBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::Parse(err) => write!(f, "TGA parse error: {err:?}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid TGA header: {msg}"),
-            Self::InvalidData(msg) => write!(f, "invalid TGA data: {msg}"),
-            Self::ValueOverflow(field) => {
-                write!(f, "value overflow while handling field `{field}`")
-            }
-        }
-    }
-}
-
-impl std::error::Error for TgaBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for TgaBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 impl From<ParseError> for TgaBinaryError {

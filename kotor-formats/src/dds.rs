@@ -20,8 +20,8 @@
 //! +------------------------------+
 //! ```
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use ddsfile::{Caps2, D3DFormat, Dds as DdsFile, Error, Header, NewD3dParams};
 
@@ -122,40 +122,17 @@ impl EncodeBinary for Dds {
 }
 
 /// Errors produced while parsing or serializing DDS data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum DdsBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// DDS parser/writer error from `ddsfile`.
-    Ddsfile(Error),
+    #[error("DDS parse/write error: {0}")]
+    Ddsfile(#[source] Error),
     /// Header/body layout is invalid.
+    #[error("invalid DDS header: {0}")]
     InvalidHeader(String),
-}
-
-impl Display for DdsBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::Ddsfile(err) => write!(f, "DDS parse/write error: {err}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid DDS header: {msg}"),
-        }
-    }
-}
-
-impl std::error::Error for DdsBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            Self::Ddsfile(err) => Some(err),
-            Self::InvalidHeader(_) => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for DdsBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 impl From<Error> for DdsBinaryError {

@@ -30,6 +30,18 @@ use kotor_formats::{
 use kotor_resource::ResourceTypeCode;
 use thiserror::Error;
 
+#[cfg(feature = "tracing")]
+macro_rules! trace_debug {
+    ($($arg:tt)*) => {
+        tracing::debug!($($arg)*);
+    };
+}
+
+#[cfg(not(feature = "tracing"))]
+macro_rules! trace_debug {
+    ($($arg:tt)*) => {};
+}
+
 /// Source archive kind inside a composite module.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CompositeModuleSource {
@@ -77,6 +89,13 @@ impl CompositeModule {
     /// Builds a composite module from parsed archive values.
     ///
     /// At least one source archive must be present.
+    #[cfg_attr(
+        feature = "tracing",
+        tracing::instrument(
+            level = "debug",
+            skip(module_root, main_rim, supplemental_rim, dialog_erf)
+        )
+    )]
     pub fn from_archives(
         module_root: impl Into<String>,
         main_rim: Option<Rim>,
@@ -84,6 +103,12 @@ impl CompositeModule {
         dialog_erf: Option<Erf>,
     ) -> Result<Self, CompositeModuleError> {
         let module_root = module_root.into();
+        trace_debug!(
+            has_main_rim = main_rim.is_some(),
+            has_supplemental_rim = supplemental_rim.is_some(),
+            has_dialog_erf = dialog_erf.is_some(),
+            "building composite module from archives"
+        );
         if dialog_erf.is_none() && supplemental_rim.is_none() && main_rim.is_none() {
             return Err(CompositeModuleError::MissingAllSources {
                 module_root: module_root.clone(),
@@ -100,6 +125,13 @@ impl CompositeModule {
     /// Builds a composite module from optional archive byte slices.
     ///
     /// At least one source archive must be provided.
+    #[cfg_attr(
+        feature = "tracing",
+        tracing::instrument(
+            level = "debug",
+            skip(module_root, main_rim_bytes, supplemental_rim_bytes, dialog_erf_bytes)
+        )
+    )]
     pub fn from_bytes(
         module_root: impl Into<String>,
         main_rim_bytes: Option<&[u8]>,
@@ -128,6 +160,12 @@ impl CompositeModule {
                 source,
                 source_kind: CompositeModuleSource::DialogErf,
             })?;
+        trace_debug!(
+            has_main_rim = main_rim.is_some(),
+            has_supplemental_rim = supplemental_rim.is_some(),
+            has_dialog_erf = dialog_erf.is_some(),
+            "parsed composite module parts from bytes"
+        );
         Self::from_archives(module_root, main_rim, supplemental_rim, dialog_erf)
     }
 
@@ -135,6 +173,10 @@ impl CompositeModule {
     ///
     /// Missing source files are treated as absent module parts.
     /// At least one of the three canonical part files must exist.
+    #[cfg_attr(
+        feature = "tracing",
+        tracing::instrument(level = "debug", skip(directory, module_root))
+    )]
     pub fn load_from_directory(
         directory: impl AsRef<Path>,
         module_root: impl Into<String>,
@@ -150,6 +192,13 @@ impl CompositeModule {
         )?;
         let dialog_erf =
             load_optional_erf(directory, &module_root, CompositeModuleSource::DialogErf)?;
+
+        trace_debug!(
+            has_main_rim = main_rim.is_some(),
+            has_supplemental_rim = supplemental_rim.is_some(),
+            has_dialog_erf = dialog_erf.is_some(),
+            "loaded composite module parts from directory"
+        );
 
         // TODO(composite-module): Extend discovery/resolution parity for
         // `.mod` single-file overrides and `_a.rim` / `_adx.rim` variants.
@@ -171,6 +220,7 @@ impl CompositeModule {
     }
 
     /// Resolves a resource using composite precedence.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), resource_type = resource_type.raw_id())))]
     pub fn resolve(
         &self,
         resref: &ResRef,
@@ -181,6 +231,7 @@ impl CompositeModule {
                 resource.resource_type == resource_type
                     && resource.resref.eq_ignore_ascii_case(resref.as_str())
             }) {
+                trace_debug!(source = ?CompositeModuleSource::DialogErf, data_len = resource.data.len(), "composite module hit");
                 return Some(ResolvedResource {
                     source: CompositeModuleSource::DialogErf,
                     resref: resref.clone(),
@@ -195,6 +246,7 @@ impl CompositeModule {
                 resource.resource_type == resource_type
                     && resource.resref.eq_ignore_ascii_case(resref.as_str())
             }) {
+                trace_debug!(source = ?CompositeModuleSource::SupplementalRim, data_len = resource.data.len(), "composite module hit");
                 return Some(ResolvedResource {
                     source: CompositeModuleSource::SupplementalRim,
                     resref: resref.clone(),
@@ -209,6 +261,7 @@ impl CompositeModule {
                 resource.resource_type == resource_type
                     && resource.resref.eq_ignore_ascii_case(resref.as_str())
             }) {
+                trace_debug!(source = ?CompositeModuleSource::MainRim, data_len = resource.data.len(), "composite module hit");
                 return Some(ResolvedResource {
                     source: CompositeModuleSource::MainRim,
                     resref: resref.clone(),
@@ -218,12 +271,14 @@ impl CompositeModule {
             }
         }
 
+        trace_debug!("composite module miss");
         None
     }
 
     /// Resolves a resource from raw query values.
     ///
     /// The `resref` value is validated before lookup.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref, resource_type = resource_type_id)))]
     pub fn resolve_raw(
         &self,
         resref: &str,
@@ -293,8 +348,10 @@ fn load_optional_rim(
 ) -> Result<Option<Rim>, CompositeModuleError> {
     let file_name = format!("{module_root}{}", source_kind.suffix());
     let Some(path) = find_case_insensitive_source_path(directory, &file_name, source_kind)? else {
+        trace_debug!(source = ?source_kind, "composite source file not found");
         return Ok(None);
     };
+    trace_debug!(source = ?source_kind, path = %path.display(), "reading composite source file");
     let bytes = std::fs::read(&path).map_err(|source| CompositeModuleError::Io {
         source,
         path: path.clone(),
@@ -315,8 +372,10 @@ fn load_optional_erf(
 ) -> Result<Option<Erf>, CompositeModuleError> {
     let file_name = format!("{module_root}{}", source_kind.suffix());
     let Some(path) = find_case_insensitive_source_path(directory, &file_name, source_kind)? else {
+        trace_debug!(source = ?source_kind, "composite source file not found");
         return Ok(None);
     };
+    trace_debug!(source = ?source_kind, path = %path.display(), "reading composite source file");
     let bytes = std::fs::read(&path).map_err(|source| CompositeModuleError::Io {
         source,
         path: path.clone(),
@@ -362,6 +421,11 @@ fn find_case_insensitive_source_path(
     }
 
     if matches.is_empty() {
+        trace_debug!(
+            source = ?source_kind,
+            expected = expected_file_name,
+            "no case-insensitive source match found"
+        );
         return Ok(None);
     }
 
@@ -382,7 +446,16 @@ fn find_case_insensitive_source_path(
             .then(a_name.cmp(b_name))
     });
 
-    Ok(matches.into_iter().next())
+    let selected = matches.into_iter().next();
+    #[cfg(feature = "tracing")]
+    if let Some(path) = &selected {
+        trace_debug!(
+            source = ?source_kind,
+            selected = %path.display(),
+            "selected deterministic case-insensitive source match"
+        );
+    }
+    Ok(selected)
 }
 
 #[cfg(test)]

@@ -5,8 +5,13 @@ edition = "2021"
 license = "LGPL-3.0-or-later"
 publish = false
 
+[features]
+default = []
+tracing = ["dep:tracing"]
+
 [dependencies]
 kotor-core = { path = "../kotor-core" }
 kotor-resource = { path = "../kotor-resource" }
 kotor-formats = { path = "../kotor-formats" }
 thiserror = "2"
+tracing = { version = "0.1", optional = true }

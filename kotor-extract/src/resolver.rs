@@ -31,6 +31,18 @@ use thiserror::Error;
 
 use crate::composite_module::{CompositeModule, CompositeModuleSource};
 
+#[cfg(feature = "tracing")]
+macro_rules! trace_debug {
+    ($($arg:tt)*) => {
+        tracing::debug!($($arg)*);
+    };
+}
+
+#[cfg(not(feature = "tracing"))]
+macro_rules! trace_debug {
+    ($($arg:tt)*) => {};
+}
+
 /// High-level source family used by the shared resolver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ResolverSourceFamily {
@@ -176,7 +188,12 @@ impl OverrideSource {
     ///
     /// Inputs are sorted by source label (case-insensitive, then original text)
     /// before insertion to keep collision outcomes deterministic.
+    #[cfg_attr(
+        feature = "tracing",
+        tracing::instrument(level = "debug", skip(inputs))
+    )]
     pub fn from_inputs(mut inputs: Vec<OverrideInput>) -> Result<Self, ResolverError> {
+        trace_debug!(input_count = inputs.len(), "building override source");
         inputs.sort_by(|a, b| {
             a.source_label
                 .to_ascii_lowercase()
@@ -193,6 +210,11 @@ impl OverrideSource {
                 input.source_label,
             )?;
         }
+        trace_debug!(
+            entry_count = source.entries.len(),
+            collision_count = source.collisions.len(),
+            "built override source"
+        );
         Ok(source)
     }
 
@@ -207,32 +229,47 @@ impl OverrideSource {
         data: Vec<u8>,
         source_label: impl Into<String>,
     ) -> Result<(), ResolverError> {
-        let source_label = source_label.into();
-        let canonical = ResRef::new(resref).map_err(|source| ResolverError::InvalidResRef {
-            value: resref.to_string(),
-            source,
-        })?;
-        let key = (canonical.clone(), resource_type);
+        #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(this, data, source_label), fields(resref = resref, resource_type = resource_type.raw_id())))]
+        fn add_entry_inner(
+            this: &mut OverrideSource,
+            resref: &str,
+            resource_type: ResourceTypeCode,
+            data: Vec<u8>,
+            source_label: impl Into<String>,
+        ) -> Result<(), ResolverError> {
+            let source_label = source_label.into();
+            let canonical = ResRef::new(resref).map_err(|source| ResolverError::InvalidResRef {
+                value: resref.to_string(),
+                source,
+            })?;
+            let key = (canonical.clone(), resource_type);
 
-        if let Some(kept_index) = self.key_index.get(&key).copied() {
-            self.collisions.push(OverrideCollision {
-                resref: canonical,
+            if let Some(kept_index) = this.key_index.get(&key).copied() {
+                trace_debug!(
+                    kept_source = this.entries[kept_index].source_label.as_str(),
+                    ignored_source = source_label.as_str(),
+                    "override collision: deterministic keep-first rule applied"
+                );
+                this.collisions.push(OverrideCollision {
+                    resref: canonical,
+                    resource_type,
+                    kept_source_label: this.entries[kept_index].source_label.clone(),
+                    ignored_source_label: source_label,
+                });
+                return Ok(());
+            }
+
+            let index = this.entries.len();
+            this.entries.push(OverrideEntry {
+                resref: canonical.clone(),
                 resource_type,
-                kept_source_label: self.entries[kept_index].source_label.clone(),
-                ignored_source_label: source_label,
+                data,
+                source_label,
             });
-            return Ok(());
+            this.key_index.insert((canonical, resource_type), index);
+            Ok(())
         }
-
-        let index = self.entries.len();
-        self.entries.push(OverrideEntry {
-            resref: canonical.clone(),
-            resource_type,
-            data,
-            source_label,
-        });
-        self.key_index.insert((canonical, resource_type), index);
-        Ok(())
+        add_entry_inner(self, resref, resource_type, data, source_label)
     }
 
     /// Returns all collision records.
@@ -241,11 +278,15 @@ impl OverrideSource {
     }
 
     /// Resolves one resource from the override source.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), resource_type = resource_type.raw_id())))]
     pub fn resolve(&self, resref: &ResRef, resource_type: ResourceTypeCode) -> Option<&[u8]> {
-        self.key_index
+        let resolved = self
+            .key_index
             .get(&(resref.clone(), resource_type))
             .and_then(|index| self.entries.get(*index))
-            .map(|entry| entry.data.as_slice())
+            .map(|entry| entry.data.as_slice());
+        trace_debug!(resolved = resolved.is_some(), "override lookup complete");
+        resolved
     }
 }
 
@@ -308,6 +349,7 @@ impl<'a> KeyBifSource<'a> {
     }
 
     /// Resolves one resource using KEY/BIF metadata.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), resource_type = resource_type.raw_id())))]
     pub fn resolve(
         &self,
         resref: &ResRef,
@@ -319,6 +361,12 @@ impl<'a> KeyBifSource<'a> {
         let bif_index = key_entry.bif_index();
         let bif = self.bif_for_index(bif_index)?;
         let data = bif.resource_by_id(key_entry.resource_id)?;
+        trace_debug!(
+            bif_index,
+            resource_id = key_entry.resource_id.raw(),
+            data_len = data.len(),
+            "key/bif lookup resolved"
+        );
         Some((bif_index, key_entry.resource_id, data))
     }
 }
@@ -365,6 +413,7 @@ impl<'a> Resolver<'a> {
     }
 
     /// Resolves one resource using configured source precedence.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), resource_type = resource_type.raw_id())))]
     pub fn resolve(
         &self,
         resref: &ResRef,
@@ -374,6 +423,7 @@ impl<'a> Resolver<'a> {
             match source {
                 ResolverSourceRef::Override(override_source) => {
                     if let Some(data) = override_source.resolve(resref, resource_type) {
+                        trace_debug!(source = "override", data_len = data.len(), "resolver hit");
                         return Some(ResolverResult {
                             provenance: ResolutionProvenance::Override,
                             resref: resref.clone(),
@@ -384,6 +434,11 @@ impl<'a> Resolver<'a> {
                 }
                 ResolverSourceRef::CompositeModule(composite) => {
                     if let Some(found) = composite.resolve(resref, resource_type) {
+                        trace_debug!(
+                            source = ?found.source,
+                            data_len = found.data.len(),
+                            "resolver hit"
+                        );
                         return Some(ResolverResult {
                             provenance: ResolutionProvenance::Composite(found.source),
                             resref: found.resref,
@@ -396,6 +451,13 @@ impl<'a> Resolver<'a> {
                     if let Some((bif_index, resource_id, data)) =
                         key_bif.resolve(resref, resource_type)
                     {
+                        trace_debug!(
+                            source = "key_bif",
+                            bif_index,
+                            resource_id = resource_id.raw(),
+                            data_len = data.len(),
+                            "resolver hit"
+                        );
                         return Some(ResolverResult {
                             provenance: ResolutionProvenance::KeyBif {
                                 bif_index,
@@ -409,6 +471,7 @@ impl<'a> Resolver<'a> {
                 }
             }
         }
+        trace_debug!("resolver miss");
         None
     }
 
@@ -419,6 +482,7 @@ impl<'a> Resolver<'a> {
     /// 2. Resolve `TXI` with the same `resref` using normal source precedence.
     ///
     /// If texture resolution fails, returns `None` even if a `TXI` exists.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), texture_type = texture_type.raw_id())))]
     pub fn resolve_texture_with_txi(
         &self,
         resref: &ResRef,
@@ -429,10 +493,16 @@ impl<'a> Resolver<'a> {
         // resolution across source families.
         let texture = self.resolve(resref, texture_type)?;
         let txi = self.resolve(resref, ResourceTypeCode::from(ResourceType::Txi));
+        trace_debug!(
+            texture_source = ?texture.provenance.family(),
+            txi_resolved = txi.is_some(),
+            "texture+txi resolution complete"
+        );
         Some(TextureWithTxiResult { texture, txi })
     }
 
     /// Resolves one resource from raw query values.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref, resource_type = resource_type_id)))]
     pub fn resolve_raw(
         &self,
         resref: &str,
@@ -446,6 +516,7 @@ impl<'a> Resolver<'a> {
     }
 
     /// Resolves one texture and optional `TXI` sidecar from raw query values.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref, texture_type = texture_type_id)))]
     pub fn resolve_texture_with_txi_raw(
         &self,
         resref: &str,
@@ -460,6 +531,7 @@ impl<'a> Resolver<'a> {
 
     /// Resolves one `TPC` resource, parses it, and returns handoff-ready
     /// container parts plus an optional external `TXI` sidecar.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str())))]
     pub fn resolve_tpc_with_txi_handoff(
         &self,
         resref: &ResRef,
@@ -471,15 +543,24 @@ impl<'a> Resolver<'a> {
             .resolve_texture_with_txi(resref, ResourceTypeCode::from(ResourceType::Tpc))
         {
             Some(resolved) => resolved,
-            None => return Ok(None),
+            None => {
+                trace_debug!("tpc handoff miss");
+                return Ok(None);
+            }
         };
         let tpc = read_tpc_from_bytes(resolved.texture.data)
             .map_err(|source| TpcHandoffError::ParseTpc { source })?;
+        trace_debug!(
+            payload_len = tpc.payload.len(),
+            txi_footer_len = tpc.txi_footer.len(),
+            "tpc handoff parse complete"
+        );
         Ok(Some(TpcWithTxiHandoffResult { resolved, tpc }))
     }
 
     /// Resolves one `TPC` resource and optional `TXI` sidecar from a raw query
     /// `resref`, returning parsed handoff-ready container parts.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref)))]
     pub fn resolve_tpc_with_txi_handoff_raw(
         &self,
         resref: &str,

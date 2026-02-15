@@ -27,8 +27,8 @@
 //! ```
 
 use std::array::from_fn;
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use crate::binary::{self, DecodeBinary, EncodeBinary};
 
@@ -129,50 +129,26 @@ impl EncodeBinary for Ltr {
 }
 
 /// Errors produced while parsing or serializing LTR binary data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum LtrBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Header signature is not `LTR `.
+    #[error("invalid LTR magic: {0:?}")]
     InvalidMagic([u8; 4]),
     /// Header version is unsupported.
+    #[error("invalid LTR version: {0:?}")]
     InvalidVersion([u8; 4]),
     /// Header/body layout is invalid or truncated.
+    #[error("invalid LTR header: {0}")]
     InvalidHeader(String),
     /// LTR content is structurally invalid.
+    #[error("invalid LTR data: {0}")]
     InvalidData(String),
     /// Letter count is not supported for current KotOR scope.
+    #[error("unsupported LTR letter count `{0}` (expected 28)")]
     UnsupportedLetterCount(u8),
-}
-
-impl Display for LtrBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidMagic(magic) => write!(f, "invalid LTR magic: {magic:?}"),
-            Self::InvalidVersion(version) => write!(f, "invalid LTR version: {version:?}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid LTR header: {msg}"),
-            Self::InvalidData(msg) => write!(f, "invalid LTR data: {msg}"),
-            Self::UnsupportedLetterCount(count) => {
-                write!(f, "unsupported LTR letter count `{count}` (expected 28)")
-            }
-        }
-    }
-}
-
-impl std::error::Error for LtrBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for LtrBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads an LTR file from a reader.

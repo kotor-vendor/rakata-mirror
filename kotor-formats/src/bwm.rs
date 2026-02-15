@@ -43,8 +43,8 @@
 //! +------------------------------+
 //! ```
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use crate::binary::{self, write_u32, DecodeBinary, EncodeBinary};
 
@@ -255,48 +255,26 @@ impl EncodeBinary for Bwm {
 }
 
 /// Errors produced while parsing or serializing BWM binary data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum BwmBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Header signature is not `BWM `.
+    #[error("invalid BWM magic: {0:?}")]
     InvalidMagic([u8; 4]),
     /// Header version is unsupported.
+    #[error("invalid BWM version: {0:?}")]
     InvalidVersion([u8; 4]),
     /// Header/body layout is invalid or truncated.
+    #[error("invalid BWM header: {0}")]
     InvalidHeader(String),
     /// Walkmesh content is structurally invalid.
+    #[error("invalid BWM data: {0}")]
     InvalidData(String),
     /// Value cannot fit on-disk integer width.
+    #[error("value overflow while writing field `{0}`")]
     ValueOverflow(&'static str),
-}
-
-impl Display for BwmBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidMagic(magic) => write!(f, "invalid BWM magic: {magic:?}"),
-            Self::InvalidVersion(version) => write!(f, "invalid BWM version: {version:?}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid BWM header: {msg}"),
-            Self::InvalidData(msg) => write!(f, "invalid BWM data: {msg}"),
-            Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
-        }
-    }
-}
-
-impl std::error::Error for BwmBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for BwmBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads BWM data from a reader.

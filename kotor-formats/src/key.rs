@@ -40,8 +40,8 @@
 //! - bits 31..20: BIF index
 //! - bits 19..0: resource index within that BIF
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 use kotor_resource::{ResourceId, ResourceIdError, ResourceTypeCode};
@@ -224,21 +224,28 @@ impl EncodeBinary for Key {
 }
 
 /// Errors produced while parsing or serializing KEY binary data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum KeyBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Header signature is not `KEY `.
+    #[error("invalid KEY magic: {0:?}")]
     InvalidMagic([u8; 4]),
     /// Header version is unsupported.
+    #[error("invalid KEY version: {0:?}")]
     InvalidVersion([u8; 4]),
     /// Header/body layout is invalid or truncated.
+    #[error("invalid KEY header: {0}")]
     InvalidHeader(String),
     /// KEY content is structurally invalid.
+    #[error("invalid KEY data: {0}")]
     InvalidData(String),
     /// Value cannot fit on-disk integer width.
+    #[error("value overflow while writing field `{0}`")]
     ValueOverflow(&'static str),
     /// Resource name cannot fit in 16-byte key-table field.
+    #[error("resref `{resref}` has encoded length {len} (max {max})")]
     ResRefTooLong {
         /// Resource name.
         resref: String,
@@ -248,11 +255,13 @@ pub enum KeyBinaryError {
         max: usize,
     },
     /// Resource name contains an embedded NUL byte.
+    #[error("resref `{resref}` contains NUL byte")]
     ResRefContainsNul {
         /// Resource name.
         resref: String,
     },
     /// BIF filename cannot fit in 16-bit length field.
+    #[error("filename `{filename}` has encoded length {len} (max {max})")]
     FilenameTooLong {
         /// BIF filename.
         filename: String,
@@ -262,11 +271,15 @@ pub enum KeyBinaryError {
         max: usize,
     },
     /// BIF filename contains an embedded NUL byte.
+    #[error("filename `{filename}` contains NUL byte")]
     FilenameContainsNul {
         /// BIF filename.
         filename: String,
     },
     /// BIF/resource indexes do not fit packed `resource_id` layout.
+    #[error(
+        "resource id parts out of range (bif_index={bif_index}, resource_index={resource_index})"
+    )]
     InvalidResourceIdParts {
         /// BIF index (must be `<= 0xFFF`).
         bif_index: u32,
@@ -274,79 +287,23 @@ pub enum KeyBinaryError {
         resource_index: u32,
     },
     /// Text cannot be represented as KEY encoding.
+    #[error("KEY text encoding failed for {context}: {source}")]
     TextEncoding {
         /// Value context.
         context: String,
         /// Encoding error details.
+        #[source]
         source: EncodeTextError,
     },
     /// Text bytes cannot be decoded as KEY encoding.
+    #[error("KEY text decoding failed for {context}: {source}")]
     TextDecoding {
         /// Value context.
         context: String,
         /// Decoding error details.
+        #[source]
         source: DecodeTextError,
     },
-}
-
-impl Display for KeyBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidMagic(magic) => write!(f, "invalid KEY magic: {magic:?}"),
-            Self::InvalidVersion(version) => write!(f, "invalid KEY version: {version:?}"),
-            Self::InvalidHeader(msg) => write!(f, "invalid KEY header: {msg}"),
-            Self::InvalidData(msg) => write!(f, "invalid KEY data: {msg}"),
-            Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
-            Self::ResRefTooLong { resref, len, max } => {
-                write!(f, "resref `{resref}` has encoded length {len} (max {max})")
-            }
-            Self::ResRefContainsNul { resref } => {
-                write!(f, "resref `{resref}` contains NUL byte")
-            }
-            Self::FilenameTooLong { filename, len, max } => {
-                write!(
-                    f,
-                    "filename `{filename}` has encoded length {len} (max {max})"
-                )
-            }
-            Self::FilenameContainsNul { filename } => {
-                write!(f, "filename `{filename}` contains NUL byte")
-            }
-            Self::InvalidResourceIdParts {
-                bif_index,
-                resource_index,
-            } => {
-                write!(
-                    f,
-                    "resource id parts out of range (bif_index={bif_index}, resource_index={resource_index})"
-                )
-            }
-            Self::TextEncoding { context, source } => {
-                write!(f, "KEY text encoding failed for {context}: {source}")
-            }
-            Self::TextDecoding { context, source } => {
-                write!(f, "KEY text decoding failed for {context}: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for KeyBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            Self::TextEncoding { source, .. } => Some(source),
-            Self::TextDecoding { source, .. } => Some(source),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for KeyBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Packs `(bif_index, resource_index)` into KEY `resource_id` format.

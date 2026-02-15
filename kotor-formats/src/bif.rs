@@ -44,8 +44,8 @@
 //! - BZF (`BZF `) compressed variant support is optional and gated behind the
 //!   crate feature `bzf`.
 
-use std::fmt::{Display, Formatter};
 use std::io::{Cursor, Read, Write};
+use thiserror::Error;
 
 use kotor_resource::{ResourceId, ResourceTypeCode};
 #[cfg(feature = "bzf")]
@@ -210,54 +210,29 @@ impl EncodeBinary for Bif {
 }
 
 /// Errors produced while parsing or serializing BIF binary data.
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum BifBinaryError {
     /// I/O read/write failure.
-    Io(std::io::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// Header signature is unsupported.
+    #[error("invalid BIF magic: {0:?}")]
     InvalidMagic([u8; 4]),
     /// Header version is unsupported.
+    #[error("invalid BIF version: {0:?}")]
     InvalidVersion([u8; 4]),
     /// BZF support is unavailable because the `bzf` crate feature is disabled.
+    #[error("BZF support requires enabling the `bzf` feature on `kotor-formats`")]
     BzfFeatureDisabled,
     /// Header/body layout is invalid or truncated.
+    #[error("invalid BIF header: {0}")]
     InvalidHeader(String),
     /// Archive content is structurally invalid.
+    #[error("invalid BIF data: {0}")]
     InvalidData(String),
     /// Value cannot fit on-disk integer width.
+    #[error("value overflow while writing field `{0}`")]
     ValueOverflow(&'static str),
-}
-
-impl Display for BifBinaryError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(err) => write!(f, "{err}"),
-            Self::InvalidMagic(magic) => write!(f, "invalid BIF magic: {magic:?}"),
-            Self::InvalidVersion(version) => write!(f, "invalid BIF version: {version:?}"),
-            Self::BzfFeatureDisabled => write!(
-                f,
-                "BZF support requires enabling the `bzf` feature on `kotor-formats`"
-            ),
-            Self::InvalidHeader(msg) => write!(f, "invalid BIF header: {msg}"),
-            Self::InvalidData(msg) => write!(f, "invalid BIF data: {msg}"),
-            Self::ValueOverflow(field) => write!(f, "value overflow while writing field `{field}`"),
-        }
-    }
-}
-
-impl std::error::Error for BifBinaryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(err) => Some(err),
-            _ => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for BifBinaryError {
-    fn from(value: std::io::Error) -> Self {
-        Self::Io(value)
-    }
 }
 
 /// Reads a BIF archive from a reader.

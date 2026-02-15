@@ -1,12 +1,14 @@
 use std::fmt::{Display, Formatter};
+use thiserror::Error;
 
 /// Maximum number of ASCII characters for a KotOR resource reference.
 const MAX_RESREF_LEN: usize = 16;
 
 /// Error returned when constructing a [`ResRef`] fails validation.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ResRefError {
     /// Input exceeded the maximum allowed resref length.
+    #[error("resref length {len} exceeds maximum {max}")]
     TooLong {
         /// Actual input length.
         len: usize,
@@ -14,22 +16,12 @@ pub enum ResRefError {
         max: usize,
     },
     /// Input contained a character outside `[A-Za-z0-9_]`.
+    #[error("invalid resref character '{ch}'")]
     InvalidChar {
         /// The invalid character that caused validation failure.
         ch: char,
     },
 }
-
-impl Display for ResRefError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::TooLong { len, max } => write!(f, "resref length {len} exceeds maximum {max}"),
-            Self::InvalidChar { ch } => write!(f, "invalid resref character '{ch}'"),
-        }
-    }
-}
-
-impl std::error::Error for ResRefError {}
 
 /// Canonicalized resource reference.
 ///

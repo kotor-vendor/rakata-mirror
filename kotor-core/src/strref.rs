@@ -1,26 +1,16 @@
 use std::fmt::{Display, Formatter};
+use thiserror::Error;
 
 /// Sentinel value used by KotOR formats to indicate an unset string reference.
 pub const INVALID_STRREF_RAW: i32 = -1;
 
 /// Error returned when converting a value into [`StrRef`] fails.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum StrRefError {
     /// Unsigned index cannot fit the signed on-disk width.
+    #[error("string reference index {0} exceeds i32 range")]
     IndexOverflow(u32),
 }
-
-impl Display for StrRefError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::IndexOverflow(value) => {
-                write!(f, "string reference index {value} exceeds i32 range")
-            }
-        }
-    }
-}
-
-impl std::error::Error for StrRefError {}
 
 /// TLK string-reference wrapper shared across KotOR formats.
 ///

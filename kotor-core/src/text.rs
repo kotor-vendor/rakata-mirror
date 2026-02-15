@@ -1,10 +1,9 @@
-use std::fmt::{Display, Formatter};
-
 use encoding_rs::{
     DecoderResult, Encoding, BIG5, EUC_KR, GBK, SHIFT_JIS, WINDOWS_1250, WINDOWS_1251,
     WINDOWS_1252, WINDOWS_1253, WINDOWS_1254, WINDOWS_1255, WINDOWS_1256, WINDOWS_1257,
     WINDOWS_1258, WINDOWS_874,
 };
+use thiserror::Error;
 
 use crate::LanguageId;
 
@@ -42,7 +41,8 @@ pub enum TextEncoding {
 }
 
 /// Error returned when strict text encoding would lose information.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[error("character {character:?} at char index {char_index} is not encodable as {encoding:?}")]
 pub struct EncodeTextError {
     /// Character position (by `char` index) that could not be encoded.
     pub char_index: usize,
@@ -52,20 +52,9 @@ pub struct EncodeTextError {
     pub encoding: TextEncoding,
 }
 
-impl Display for EncodeTextError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "character {:?} at char index {} is not encodable as {:?}",
-            self.character, self.char_index, self.encoding
-        )
-    }
-}
-
-impl std::error::Error for EncodeTextError {}
-
 /// Error returned when strict byte decoding encounters malformed input.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[error("malformed byte sequence at byte index {byte_index} while decoding {encoding:?}")]
 pub struct DecodeTextError {
     /// Byte offset where decoding first failed.
     pub byte_index: usize,
@@ -73,36 +62,13 @@ pub struct DecodeTextError {
     pub encoding: TextEncoding,
 }
 
-impl Display for DecodeTextError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "malformed byte sequence at byte index {} while decoding {:?}",
-            self.byte_index, self.encoding
-        )
-    }
-}
-
-impl std::error::Error for DecodeTextError {}
-
 /// Error returned when a language ID does not map to a supported text encoding.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[error("unsupported language id {} for text encoding", language_id.raw())]
 pub struct LanguageEncodingError {
     /// Unsupported language ID.
     pub language_id: LanguageId,
 }
-
-impl Display for LanguageEncodingError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "unsupported language id {} for text encoding",
-            self.language_id.raw()
-        )
-    }
-}
-
-impl std::error::Error for LanguageEncodingError {}
 
 /// Decodes bytes into Unicode text.
 ///

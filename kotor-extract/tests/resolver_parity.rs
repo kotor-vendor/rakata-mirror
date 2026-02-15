@@ -4,7 +4,7 @@ use kotor_core::ResRef;
 use kotor_extract::resolver::OverrideInput;
 use kotor_extract::{
     CompositeModule, CompositeModuleSource, KeyBifSource, OverrideSource, ResolutionProvenance,
-    Resolver, ResolverSourceRef, TpcEmbeddedPayloadHint, TxiCouplingMode,
+    Resolver, ResolverSourceRef, TpcEmbeddedPayloadHint,
 };
 use kotor_formats::{write_tpc_to_vec, Bif, Erf, ErfFileType, Key, Rim, Tpc, TpcHeader};
 use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
@@ -258,51 +258,6 @@ fn resolver_texture_txi_parity_uses_global_source_precedence_for_txi() -> Result
     let txi = resolved.txi.expect("txi should resolve");
     assert_eq!(txi.provenance, ResolutionProvenance::Override);
     assert_eq!(txi.data, FIXTURE_TXI_CUBE);
-
-    Ok(())
-}
-
-#[test]
-fn resolver_texture_txi_parity_supports_coupled_source_mode() -> Result<(), Box<dyn Error>> {
-    let tga_type = ResourceTypeCode::from(ResourceType::Tga);
-    let txi_type = ResourceTypeCode::from(ResourceType::Txi);
-
-    // Higher-priority source provides TXI only.
-    let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-        resref: "module".to_string(),
-        resource_type: txi_type,
-        data: FIXTURE_TXI_CUBE.to_vec(),
-        source_label: "override/module.txi".to_string(),
-    }])?;
-
-    // Lower-priority source provides the texture and an alternate TXI.
-    let mut dialog_erf = Erf::new(ErfFileType::Erf);
-    dialog_erf.push_resource_with_type("module", tga_type, b"dialog-texture".to_vec());
-    dialog_erf.push_resource_with_type("module", txi_type, FIXTURE_TXI_LABEL.to_vec());
-    let composite = CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf))?;
-
-    let resolver = Resolver::new()
-        .with_source(ResolverSourceRef::Override(&override_source))
-        .with_source(ResolverSourceRef::CompositeModule(&composite))
-        .with_txi_coupling(TxiCouplingMode::CoupledToTextureSource);
-
-    let query = ResRef::new("MoDuLe")?;
-    let resolved = resolver
-        .resolve_texture_with_txi(&query, tga_type)
-        .expect("texture should resolve");
-
-    // Coupled mode keeps TXI from the same source that provided the texture.
-    assert_eq!(
-        resolved.texture.provenance,
-        ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
-    );
-    assert_eq!(resolved.texture.data, b"dialog-texture");
-    let txi = resolved.txi.expect("txi should resolve");
-    assert_eq!(
-        txi.provenance,
-        ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
-    );
-    assert_eq!(txi.data, FIXTURE_TXI_LABEL);
 
     Ok(())
 }

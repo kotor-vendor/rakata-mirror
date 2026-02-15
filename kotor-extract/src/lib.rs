@@ -48,5 +48,3 @@ pub use resolver::TpcEmbeddedPayloadHint;
 pub use resolver::TpcHandoffError;
 /// Parsed TPC handoff view plus optional external TXI sidecar.
 pub use resolver::TpcWithTxiHandoffResult;
-/// TXI sidecar lookup mode for texture resolver helpers.
-pub use resolver::TxiCouplingMode;

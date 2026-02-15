@@ -103,12 +103,14 @@ impl TpcPixelFormatCode {
         // (`CAuroraProcessedTexture::ReadProcessedTextureHeader`,
         //  `CResTPC::GetTPCAttrib` in `swkotor.exe`).
         //
-        // TODO(tpc-parity): Fixture-validate additional pixel-type codes, if any,
-        // beyond the currently observed/implemented container mappings.
+        // Supported matrix is intentionally explicit. Unknown values are rejected
+        // to avoid silent misclassification; expand only when new fixture/native
+        // evidence is available.
         match (self.compressed, self.pixel_type) {
             (false, 1) => Some(TpcHeaderPixelFormat::Greyscale),
             (false, 2) => Some(TpcHeaderPixelFormat::Rgb),
             (false, 4) => Some(TpcHeaderPixelFormat::Rgba),
+            // Kept for PyKotor/legacy content interoperability.
             (false, 12) => Some(TpcHeaderPixelFormat::Bgra),
             (true, 2) => Some(TpcHeaderPixelFormat::Dxt1),
             (true, 4) => Some(TpcHeaderPixelFormat::Dxt5),
@@ -589,5 +591,26 @@ mod tests {
         let bytes = write_tpc_to_vec(&tpc).expect("write should succeed");
         let parsed = read_tpc_from_bytes(&bytes).expect("read should succeed");
         assert_eq!(parsed.known_pixel_format(), Some(TpcHeaderPixelFormat::Dxt5));
+    }
+
+    #[test]
+    fn rejects_additional_unknown_pixel_type_values() {
+        for (compressed, pixel_type) in [
+            (false, 0_u8),
+            (false, 3_u8),
+            (false, 5_u8),
+            (false, 8_u8),
+            (true, 0_u8),
+            (true, 1_u8),
+            (true, 3_u8),
+            (true, 5_u8),
+            (true, 12_u8),
+        ] {
+            let code = TpcPixelFormatCode {
+                compressed,
+                pixel_type,
+            };
+            assert_eq!(code.known_format(), None);
+        }
     }
 }

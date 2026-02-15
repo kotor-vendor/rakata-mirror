@@ -40,6 +40,7 @@ const LTR_MAGIC: [u8; 4] = *b"LTR ";
 const LTR_VERSION_V10: [u8; 4] = *b"V1.0";
 /// Number of letters in KotOR LTR tables (`a-z`, `'`, `-`).
 pub const LTR_CHARACTER_COUNT: usize = 28;
+const LTR_CHARACTER_COUNT_U8: u8 = 28;
 const PROBABILITY_SET_COUNT_PER_BLOCK: usize = 3;
 const FLOAT_SIZE_BYTES: usize = std::mem::size_of::<f32>();
 const BLOCK_FLOAT_COUNT: usize = LTR_CHARACTER_COUNT * PROBABILITY_SET_COUNT_PER_BLOCK;
@@ -233,7 +234,7 @@ pub fn read_ltr_from_bytes(bytes: &[u8]) -> Result<Ltr, LtrBinaryError> {
 pub fn write_ltr<W: Write>(writer: &mut W, ltr: &Ltr) -> Result<(), LtrBinaryError> {
     writer.write_all(&LTR_MAGIC)?;
     writer.write_all(&LTR_VERSION_V10)?;
-    writer.write_all(&[u8::try_from(LTR_CHARACTER_COUNT).expect("LTR character count fits u8")])?;
+    writer.write_all(&[LTR_CHARACTER_COUNT_U8])?;
 
     write_block(writer, &ltr.singles)?;
     for block in ltr.doubles.iter() {

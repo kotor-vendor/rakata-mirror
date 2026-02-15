@@ -710,7 +710,8 @@ struct GffWriterState {
 
 impl GffWriterState {
     fn build_struct(&mut self, structure: &GffStruct) -> Result<u32, GffBinaryError> {
-        let struct_index = to_u32(self.structs.len(), "struct_index")?;
+        let struct_index = self.structs.len();
+        let struct_index_u32 = to_u32(struct_index, "struct_index")?;
         self.structs.push(TempStructEntry {
             struct_id: structure.struct_id,
             data_or_offset: u32::MAX,
@@ -733,13 +734,12 @@ impl GffWriterState {
                 (offset, to_u32(field_indices.len(), "field_count")?)
             }
         };
-        self.structs[usize::try_from(struct_index).expect("u32 index fits usize")] =
-            TempStructEntry {
-                struct_id: structure.struct_id,
-                data_or_offset,
-                field_count,
-            };
-        Ok(struct_index)
+        self.structs[struct_index] = TempStructEntry {
+            struct_id: structure.struct_id,
+            data_or_offset,
+            field_count,
+        };
+        Ok(struct_index_u32)
     }
 
     fn build_field(&mut self, field: &GffField) -> Result<u32, GffBinaryError> {
@@ -749,7 +749,8 @@ impl GffWriterState {
                 field.label
             )));
         }
-        let field_index = to_u32(self.fields.len(), "field_index")?;
+        let field_index = self.fields.len();
+        let field_index_u32 = to_u32(field_index, "field_index")?;
         let label_index = self.label_index(&field.label)?;
         // Reserve the field slot before recursive payload building so parent
         // field indices remain stable when nested structs/lists emit more
@@ -760,12 +761,12 @@ impl GffWriterState {
             data_or_offset: 0,
         });
         let (field_type, data_or_offset) = self.build_field_payload(&field.value)?;
-        self.fields[usize::try_from(field_index).expect("u32 index fits usize")] = TempFieldEntry {
+        self.fields[field_index] = TempFieldEntry {
             field_type: field_type as u32,
             label_index,
             data_or_offset,
         };
-        Ok(field_index)
+        Ok(field_index_u32)
     }
 
     fn build_field_payload(

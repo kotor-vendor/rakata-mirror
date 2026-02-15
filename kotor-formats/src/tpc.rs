@@ -185,8 +185,7 @@ impl Tpc {
 
     /// Decodes the trailing TXI footer as Windows-1252 text.
     pub fn txi_text(&self) -> String {
-        self.txi_text_strict()
-            .expect("Windows-1252 decoding should not fail")
+        kotor_core::decode_text(&self.txi_footer, TextEncoding::Windows1252)
     }
 
     /// Decodes the trailing TXI footer as strict Windows-1252 text.

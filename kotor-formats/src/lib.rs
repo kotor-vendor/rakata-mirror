@@ -279,8 +279,12 @@ pub use ssf::SsfBinaryError;
 pub use ssf::SsfSoundSlot;
 /// Reads TGA data from a reader at the current stream position.
 pub use tga::read_tga;
+/// Reads TGA data from a reader at the current stream position with explicit options.
+pub use tga::read_tga_with_options;
 /// Reads TGA data directly from bytes.
 pub use tga::read_tga_from_bytes;
+/// Reads TGA data directly from bytes with explicit options.
+pub use tga::read_tga_from_bytes_with_options;
 /// Writes TGA data to an output writer.
 pub use tga::write_tga;
 /// Serializes TGA data into a byte vector.
@@ -303,6 +307,10 @@ pub use tga::TgaDataType;
 pub use tga::TgaHeader;
 /// Source TGA origin metadata.
 pub use tga::TgaOrigin;
+/// TGA reader input policy.
+pub use tga::TgaReadMode;
+/// TGA reader option set.
+pub use tga::TgaReadOptions;
 /// TGA writer output policy.
 pub use tga::TgaWriteMode;
 /// TGA writer option set.

@@ -2,9 +2,20 @@
 //!
 //! This module provides a Rust-centric TGA API for KotOR texture workflows:
 //! - parse many TGA source variants into a normalized top-left RGBA8 buffer,
-//! - write canonical output or a source-preserving true-color mode.
+//! - write canonical output or a source-preserving mode.
 //!
 //! Parsing is backed by `tinytga` for robust header/color-map/RLE handling.
+//!
+//! ## KotOR Notes
+//! - Reader defaults target canonical vanilla KotOR (K1) image types
+//!   (`1`, `2`, `3`, `9`, `10`) and reject non-canonical variants such as
+//!   grayscale RLE (`type 11`) unless compatibility mode is explicitly enabled.
+//! - Canonical writer output is always vanilla-safe uncompressed true-color
+//!   (type `2`, 32-bit, top-left origin).
+//! - Source-preserving mode is non-canonical by design, but still enforces
+//!   vanilla guardrails where known (for example, rejecting grayscale RLE
+//!   `type 11` emission). This mode is available only with the
+//!   `tga-source-preserving` crate feature.
 //!
 //! ## Format Layout
 //! ```text
@@ -21,8 +32,9 @@
 //! +------------------------------+
 //! ```
 
-use std::collections::HashMap;
 use std::io::{Cursor, Read, Write};
+#[cfg(feature = "tga-source-preserving")]
+use std::collections::HashMap;
 use thiserror::Error;
 
 use tinytga::{Bpp, Compression, DataType, ImageOrigin, ParseError, RawTga};
@@ -254,6 +266,33 @@ impl Default for TgaWriteOptions {
     }
 }
 
+/// TGA reader option set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TgaReadOptions {
+    /// Input policy for accepted source variants.
+    pub input: TgaReadMode,
+}
+
+impl Default for TgaReadOptions {
+    fn default() -> Self {
+        Self {
+            input: TgaReadMode::CanonicalK1,
+        }
+    }
+}
+
+/// TGA reader input policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TgaReadMode {
+    /// Accept only vanilla-safe K1 source variants.
+    ///
+    /// This mode admits image types `1`, `2`, `3`, `9`, and `10` and keeps
+    /// true-color RLE constrained to 24/32-bit payloads.
+    CanonicalK1,
+    /// Accept broader TGA variants for tooling compatibility.
+    Compatibility,
+}
+
 /// TGA writer output policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TgaWriteMode {
@@ -269,18 +308,35 @@ pub enum TgaWriteMode {
     /// colors representable by the original palette.
     /// If parse-time source sections are available, color-map and trailer bytes
     /// are also re-emitted.
+    #[cfg(feature = "tga-source-preserving")]
     SourcePreserving,
 }
 
 /// Reads TGA data from a reader.
 pub fn read_tga<R: Read>(reader: &mut R) -> Result<Tga, TgaBinaryError> {
+    read_tga_with_options(reader, TgaReadOptions::default())
+}
+
+/// Reads TGA data from a reader with explicit options.
+pub fn read_tga_with_options<R: Read>(
+    reader: &mut R,
+    options: TgaReadOptions,
+) -> Result<Tga, TgaBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
-    read_tga_from_bytes(&bytes)
+    read_tga_from_bytes_with_options(&bytes, options)
 }
 
 /// Reads TGA data from bytes.
 pub fn read_tga_from_bytes(bytes: &[u8]) -> Result<Tga, TgaBinaryError> {
+    read_tga_from_bytes_with_options(bytes, TgaReadOptions::default())
+}
+
+/// Reads TGA data from bytes with explicit options.
+pub fn read_tga_from_bytes_with_options(
+    bytes: &[u8],
+    options: TgaReadOptions,
+) -> Result<Tga, TgaBinaryError> {
     let raw = RawTga::from_slice(bytes)?;
     let source_header = raw.header();
 
@@ -296,6 +352,7 @@ pub fn read_tga_from_bytes(bytes: &[u8]) -> Result<Tga, TgaBinaryError> {
         ));
     }
 
+    validate_read_header_mode(&source_header, options.input)?;
     validate_uncompressed_source_size(&raw)?;
 
     let width = usize::from(source_header.width);
@@ -349,6 +406,48 @@ pub fn read_tga_from_bytes(bytes: &[u8]) -> Result<Tga, TgaBinaryError> {
     })
 }
 
+fn validate_read_header_mode(
+    header: &tinytga::TgaHeader,
+    mode: TgaReadMode,
+) -> Result<(), TgaBinaryError> {
+    if matches!(mode, TgaReadMode::Compatibility) {
+        return Ok(());
+    }
+
+    let supported_type = matches!(
+        (header.data_type, header.compression),
+        (DataType::ColorMapped, Compression::Uncompressed)
+            | (DataType::ColorMapped, Compression::Rle)
+            | (DataType::TrueColor, Compression::Uncompressed)
+            | (DataType::TrueColor, Compression::Rle)
+            | (DataType::BlackAndWhite, Compression::Uncompressed)
+    );
+    if !supported_type {
+        return Err(TgaBinaryError::InvalidHeader(
+            "canonical K1 reader rejects unsupported TGA image type".to_string(),
+        ));
+    }
+
+    if !matches!(header.pixel_depth, Bpp::Bits8 | Bpp::Bits24 | Bpp::Bits32) {
+        return Err(TgaBinaryError::InvalidHeader(
+            "canonical K1 reader only supports 8/24/32-bit source pixel depth".to_string(),
+        ));
+    }
+
+    if matches!(
+        (header.data_type, header.compression),
+        (DataType::TrueColor, Compression::Rle)
+    ) && !matches!(header.pixel_depth, Bpp::Bits24 | Bpp::Bits32)
+    {
+        return Err(TgaBinaryError::InvalidHeader(
+            "canonical K1 reader requires true-color RLE payloads to be 24 or 32-bit"
+                .to_string(),
+        ));
+    }
+
+    Ok(())
+}
+
 /// Writes TGA data to a writer.
 ///
 /// Output is canonicalized to uncompressed true-color 32-bit BGRA with
@@ -367,6 +466,7 @@ pub fn write_tga_with_options<W: Write>(
 
     match options.output {
         TgaWriteMode::Canonical => write_tga_canonical(writer, tga),
+        #[cfg(feature = "tga-source-preserving")]
         TgaWriteMode::SourcePreserving => write_tga_source_preserving(writer, tga),
     }
 }
@@ -447,6 +547,7 @@ fn source_color_map_len_from_tinytga(header: &tinytga::TgaHeader) -> Result<usiz
         .ok_or(TgaBinaryError::ValueOverflow("color map byte length"))
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn source_color_map_len(header: &TgaHeader) -> Result<usize, TgaBinaryError> {
     if !header.has_color_map {
         return Ok(0);
@@ -518,6 +619,7 @@ fn write_tga_canonical<W: Write>(writer: &mut W, tga: &Tga) -> Result<(), TgaBin
     Ok(())
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn write_tga_source_preserving<W: Write>(writer: &mut W, tga: &Tga) -> Result<(), TgaBinaryError> {
     let id_len = u8::try_from(tga.image_id.len()).map_err(|_| {
         TgaBinaryError::InvalidHeader("image_id is longer than 255 bytes".to_string())
@@ -620,6 +722,7 @@ fn write_tga_source_preserving<W: Write>(writer: &mut W, tga: &Tga) -> Result<()
     Ok(())
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn source_preserving_image_type(header: &TgaHeader) -> Result<u8, TgaBinaryError> {
     if matches!(header.data_type, TgaDataType::BlackAndWhite)
         && matches!(header.compression, TgaCompression::Rle)
@@ -646,6 +749,7 @@ fn source_preserving_image_type(header: &TgaHeader) -> Result<u8, TgaBinaryError
     })
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn source_preserving_pixel_format(header: &TgaHeader) -> (u8, u8, bool) {
     match header.pixel_depth {
         TgaBitsPerPixel::Bits24 => (24, 0, false),
@@ -660,6 +764,7 @@ fn source_preserving_pixel_format(header: &TgaHeader) -> (u8, u8, bool) {
     }
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn origin_to_descriptor_bits(origin: TgaOrigin) -> u8 {
     match origin {
         TgaOrigin::BottomLeft => 0x00,
@@ -669,6 +774,7 @@ fn origin_to_descriptor_bits(origin: TgaOrigin) -> u8 {
     }
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn oriented_rgba_pixels(
     rgba: &[u8],
     width: usize,
@@ -729,6 +835,7 @@ fn write_truecolor_uncompressed<W: Write>(
     Ok(())
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn write_truecolor_rle<W: Write>(
     writer: &mut W,
     rgba_pixels: &[u8],
@@ -751,6 +858,7 @@ fn write_truecolor_rle<W: Write>(
     write_rle_pixels(writer, &encoded, stride)
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn write_non_true_color_payload<W: Write>(
     writer: &mut W,
     encoded_pixels: &[u8],
@@ -776,6 +884,7 @@ fn write_non_true_color_payload<W: Write>(
     }
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn write_rle_pixels<W: Write>(
     writer: &mut W,
     encoded_pixels: &[u8],
@@ -836,6 +945,7 @@ fn write_rle_pixels<W: Write>(
     Ok(())
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn encode_non_true_color_image_data(
     tga: &Tga,
     source_sections: &TgaSourceSections,
@@ -855,6 +965,7 @@ fn encode_non_true_color_image_data(
     }
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn encode_color_mapped_image_data(
     tga: &Tga,
     source_sections: &TgaSourceSections,
@@ -907,6 +1018,7 @@ fn encode_color_mapped_image_data(
     Ok(out)
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn decode_color_map_rgba_palette(
     header: &TgaHeader,
     color_map_bytes: &[u8],
@@ -946,6 +1058,7 @@ fn decode_color_map_rgba_palette(
     Ok(out)
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn bits_to_bpp(bits: TgaBitsPerPixel) -> Result<Bpp, TgaBinaryError> {
     match bits {
         TgaBitsPerPixel::Bits8 => Ok(Bpp::Bits8),
@@ -955,6 +1068,7 @@ fn bits_to_bpp(bits: TgaBitsPerPixel) -> Result<Bpp, TgaBinaryError> {
     }
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn decode_raw_entry(entry: &[u8]) -> Result<u32, TgaBinaryError> {
     match entry.len() {
         1 => Ok(u32::from(entry[0])),
@@ -967,6 +1081,7 @@ fn decode_raw_entry(entry: &[u8]) -> Result<u32, TgaBinaryError> {
     }
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn encode_grayscale_image_data(tga: &Tga, oriented_rgba: &[u8]) -> Result<Vec<u8>, TgaBinaryError> {
     let mut out = Vec::with_capacity(oriented_rgba.len());
 
@@ -983,6 +1098,7 @@ fn encode_grayscale_image_data(tga: &Tga, oriented_rgba: &[u8]) -> Result<Vec<u8
     Ok(out)
 }
 
+#[cfg(feature = "tga-source-preserving")]
 fn luma_u8(r: u8, g: u8, b: u8) -> u8 {
     let luma = u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114;
     ((luma + 500) / 1000) as u8
@@ -1150,6 +1266,7 @@ mod tests {
         bytes
     }
 
+    #[cfg(feature = "tga-source-preserving")]
     fn make_truevision_footer() -> Vec<u8> {
         let mut footer = Vec::with_capacity(26);
         footer.extend_from_slice(&0_u32.to_le_bytes()); // extension area offset
@@ -1322,6 +1439,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "tga-source-preserving")]
     fn source_preserving_writer_preserves_origin_and_offsets() {
         let mut tga = Tga::new_rgba(
             2,
@@ -1358,6 +1476,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "tga-source-preserving")]
     fn source_preserving_writer_emits_rle_when_source_was_rle() {
         let mut tga = Tga::new_rgba(
             4,
@@ -1395,6 +1514,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "tga-source-preserving")]
     fn source_preserving_writer_rejects_color_map_without_source_sections() {
         let mut tga = Tga::new_rgba(1, 1, vec![1, 2, 3, 255]).expect("create tga");
         tga.header.has_color_map = true;
@@ -1411,6 +1531,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "tga-source-preserving")]
     fn source_preserving_writer_roundtrips_all_origins() {
         let rgba = vec![
             255, 0, 0, 255, // top-left
@@ -1454,6 +1575,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "tga-source-preserving")]
     fn source_preserving_roundtrips_color_mapped_with_footer() {
         let mut bytes = make_tga_header(TestHeaderSpec {
             color_map_type: 1,
@@ -1493,6 +1615,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "tga-source-preserving")]
     fn source_preserving_non_true_color_reencodes_palette_representable_edits() {
         let mut bytes = make_tga_header(TestHeaderSpec {
             color_map_type: 1,
@@ -1530,6 +1653,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "tga-source-preserving")]
     fn source_preserving_non_true_color_rejects_unrepresentable_palette_edits() {
         let mut bytes = make_tga_header(TestHeaderSpec {
             color_map_type: 1,
@@ -1559,6 +1683,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "tga-source-preserving")]
     fn source_preserving_non_true_color_reencodes_grayscale_edits() {
         let mut bytes = make_tga_header(TestHeaderSpec {
             color_map_type: 0,
@@ -1592,6 +1717,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "tga-source-preserving")]
     fn source_preserving_rejects_grayscale_rle_for_vanilla_parity() {
         let mut bytes = make_tga_header(TestHeaderSpec {
             color_map_type: 0,
@@ -1606,7 +1732,13 @@ mod tests {
         });
         bytes.extend_from_slice(&[0x80, 0x40]); // one-pixel RLE packet
 
-        let tga = read_tga_from_bytes(&bytes).expect("parse should succeed");
+        let tga = read_tga_from_bytes_with_options(
+            &bytes,
+            TgaReadOptions {
+                input: TgaReadMode::Compatibility,
+            },
+        )
+        .expect("compat parse should succeed");
         let err = write_tga_to_vec_with_options(
             &tga,
             TgaWriteOptions {
@@ -1615,5 +1747,116 @@ mod tests {
         )
         .expect_err("vanilla-parity source-preserving write should reject type 11");
         assert!(matches!(err, TgaBinaryError::InvalidHeader(_)));
+    }
+
+    #[test]
+    fn canonical_writer_normalizes_grayscale_rle_to_truecolor_type2() {
+        let mut bytes = make_tga_header(TestHeaderSpec {
+            color_map_type: 0,
+            image_type: 11,
+            color_map_start: 0,
+            color_map_len: 0,
+            color_map_depth: 0,
+            width: 1,
+            height: 1,
+            pixel_depth: 8,
+            descriptor: 0x20,
+        });
+        bytes.extend_from_slice(&[0x80, 0x40]); // one-pixel grayscale RLE packet
+
+        let tga = read_tga_from_bytes_with_options(
+            &bytes,
+            TgaReadOptions {
+                input: TgaReadMode::Compatibility,
+            },
+        )
+        .expect("compat parse should succeed");
+        let written = write_tga_to_vec(&tga).expect("canonical write should succeed");
+        assert_eq!(written[2], 2, "canonical output must use true-color type 2");
+        assert_eq!(written[16], 32, "canonical output must use 32bpp");
+        assert_eq!(
+            written[17], 0x28,
+            "canonical output must be top-left with 8-bit alpha"
+        );
+
+        let parsed = read_tga_from_bytes(&written).expect("canonical output should parse");
+        assert_eq!(parsed.rgba_pixels, tga.rgba_pixels);
+    }
+
+    #[test]
+    fn canonical_reader_rejects_grayscale_rle_type11() {
+        let mut bytes = make_tga_header(TestHeaderSpec {
+            color_map_type: 0,
+            image_type: 11,
+            color_map_start: 0,
+            color_map_len: 0,
+            color_map_depth: 0,
+            width: 1,
+            height: 1,
+            pixel_depth: 8,
+            descriptor: 0x20,
+        });
+        bytes.extend_from_slice(&[0x80, 0x40]);
+
+        let err = read_tga_from_bytes(&bytes).expect_err("canonical parse must fail");
+        assert!(matches!(err, TgaBinaryError::InvalidHeader(_)));
+    }
+
+    #[test]
+    fn compatibility_reader_allows_grayscale_rle_type11() {
+        let mut bytes = make_tga_header(TestHeaderSpec {
+            color_map_type: 0,
+            image_type: 11,
+            color_map_start: 0,
+            color_map_len: 0,
+            color_map_depth: 0,
+            width: 1,
+            height: 1,
+            pixel_depth: 8,
+            descriptor: 0x20,
+        });
+        bytes.extend_from_slice(&[0x80, 0x40]);
+
+        let parsed = read_tga_from_bytes_with_options(
+            &bytes,
+            TgaReadOptions {
+                input: TgaReadMode::Compatibility,
+            },
+        )
+        .expect("compat parse must succeed");
+        assert_eq!(parsed.rgba_pixels.len(), 4);
+    }
+
+    #[test]
+    #[cfg(feature = "tga-source-preserving")]
+    fn source_preserving_roundtrips_color_mapped_rle_type9() {
+        let mut bytes = make_tga_header(TestHeaderSpec {
+            color_map_type: 1,
+            image_type: 9,
+            color_map_start: 0,
+            color_map_len: 2,
+            color_map_depth: 24,
+            width: 1,
+            height: 1,
+            pixel_depth: 8,
+            descriptor: 0x20,
+        });
+        bytes.extend_from_slice(&[0, 0, 255]); // palette entry 0: red
+        bytes.extend_from_slice(&[0, 255, 0]); // palette entry 1: green
+        bytes.extend_from_slice(&[0x80, 0x01]); // one-pixel RLE packet (index=1)
+
+        let tga = read_tga_from_bytes(&bytes).expect("parse should succeed");
+        let written = write_tga_to_vec_with_options(
+            &tga,
+            TgaWriteOptions {
+                output: TgaWriteMode::SourcePreserving,
+            },
+        )
+        .expect("source-preserving write should succeed");
+
+        assert_eq!(
+            written, bytes,
+            "type 9 payload should pass through unchanged"
+        );
     }
 }

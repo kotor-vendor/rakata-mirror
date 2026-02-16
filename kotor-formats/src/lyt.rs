@@ -550,6 +550,25 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_lyt() {
+        let mut lyt = Lyt::new();
+        lyt.rooms.push(LytRoom {
+            model: "room_a".into(),
+            position: Vec3::new(1.0, 2.0, 3.0),
+        });
+        lyt.doorhooks.push(LytDoorHook {
+            room: "room_a".into(),
+            door: "door_00".into(),
+            position: Vec3::new(4.0, 5.0, 6.0),
+            orientation: Quaternion::new(0.0, 0.0, 0.0, 1.0),
+        });
+
+        let first = write_lyt_to_vec(&lyt).expect("first write should succeed");
+        let second = write_lyt_to_vec(&lyt).expect("second write should succeed");
+        assert_eq!(first, second);
+    }
+
+    #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
         let parsed = read_lyt_from_bytes(PYKOTOR_TEST_LYT).expect("read should succeed");
         let bytes = write_lyt_to_vec(&parsed).expect("write should succeed");
@@ -560,6 +579,13 @@ mod tests {
     #[test]
     fn rejects_corrupted_lyt_fixture() {
         let err = read_lyt_from_bytes(PYKOTOR_TEST_CORRUPTED_LYT).expect_err("must fail");
+        assert!(matches!(err, LytError::InvalidData(_)));
+    }
+
+    #[test]
+    fn rejects_truncated_layout_section() {
+        let bytes = b"beginlayout\r\nroomcount 1\r\n";
+        let err = read_lyt_from_bytes(bytes).expect_err("must fail");
         assert!(matches!(err, LytError::InvalidData(_)));
     }
 

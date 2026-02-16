@@ -356,6 +356,19 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_lip() {
+        let mut lip = Lip::new();
+        lip.length = 1.25;
+        lip.push_keyframe(0.0, 0);
+        lip.push_keyframe(0.5, 7);
+        lip.push_keyframe(1.0, 15);
+
+        let first = write_lip_to_vec(&lip).expect("first write should succeed");
+        let second = write_lip_to_vec(&lip).expect("second write should succeed");
+        assert_eq!(first, second);
+    }
+
+    #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
         let parsed = read_lip_from_bytes(PYKOTOR_TEST_LIP).expect("fixture should parse");
         let bytes = write_lip_to_vec(&parsed).expect("write should succeed");
@@ -381,6 +394,13 @@ mod tests {
 
         let err = read_lip_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, LipBinaryError::InvalidVersion(_)));
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let bytes = vec![0_u8; FILE_HEADER_SIZE - 1];
+        let err = read_lip_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, LipBinaryError::InvalidHeader(_)));
     }
 
     #[test]

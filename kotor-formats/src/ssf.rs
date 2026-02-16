@@ -444,6 +444,18 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_ssf() {
+        let mut ssf = Ssf::new();
+        ssf.set(SsfSoundSlot::Select1, StrRef::from_raw(42));
+        ssf.set(SsfSoundSlot::CriticalHit, StrRef::from_raw(77));
+        ssf.reserved_entries = vec![StrRef::invalid(); CANONICAL_RESERVED_ENTRY_COUNT];
+
+        let first = write_ssf_to_vec(&ssf).expect("first write should succeed");
+        let second = write_ssf_to_vec(&ssf).expect("second write should succeed");
+        assert_eq!(first, second);
+    }
+
+    #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
         let parsed = read_ssf_from_bytes(PYKOTOR_TEST_SSF).expect("fixture should parse");
         let bytes = write_ssf_to_vec(&parsed).expect("write should succeed");
@@ -469,6 +481,13 @@ mod tests {
 
         let err = read_ssf_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, SsfBinaryError::InvalidVersion(_)));
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let bytes = vec![0_u8; FILE_HEADER_SIZE - 1];
+        let err = read_ssf_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, SsfBinaryError::InvalidHeader(_)));
     }
 
     #[test]

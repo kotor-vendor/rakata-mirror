@@ -369,6 +369,19 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_vis() {
+        let mut vis = Vis::new();
+        vis.add_room("room_a");
+        vis.add_room("room_b");
+        vis.set_visible("room_a", "room_b", true)
+            .expect("rooms exist");
+
+        let first = write_vis_to_vec(&vis).expect("first write should succeed");
+        let second = write_vis_to_vec(&vis).expect("second write should succeed");
+        assert_eq!(first, second);
+    }
+
+    #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
         let parsed = read_vis_from_bytes(PYKOTOR_TEST_VIS).expect("fixture should parse");
         let bytes = write_vis_to_vec(&parsed).expect("write should succeed");
@@ -379,6 +392,13 @@ mod tests {
     #[test]
     fn rejects_corrupted_vis_fixture() {
         let err = read_vis_from_bytes(PYKOTOR_TEST_CORRUPTED_VIS).expect_err("must fail");
+        assert!(matches!(err, VisError::InvalidData(_)));
+    }
+
+    #[test]
+    fn rejects_truncated_child_list() {
+        let bytes = b"room_01 1\n";
+        let err = read_vis_from_bytes(bytes).expect_err("must fail");
         assert!(matches!(err, VisError::InvalidData(_)));
     }
 

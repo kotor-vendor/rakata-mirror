@@ -685,6 +685,14 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_bwm() {
+        let bwm = synthetic_bwm();
+        let first = write_bwm_to_vec(&bwm).expect("first write should succeed");
+        let second = write_bwm_to_vec(&bwm).expect("second write should succeed");
+        assert_eq!(first, second);
+    }
+
+    #[test]
     fn parses_pykotor_wok_fixture() {
         let bwm = read_bwm_from_bytes(PYKOTOR_TEST_WOK).expect("fixture should parse");
         assert_eq!(bwm.walkmesh_type.known(), Some(BwmType::AreaModel));
@@ -725,6 +733,13 @@ mod tests {
         bytes[4..8].copy_from_slice(b"V9.9");
         let err = read_bwm_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, BwmBinaryError::InvalidVersion(_)));
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let bytes = vec![0_u8; FILE_HEADER_SIZE - 1];
+        let err = read_bwm_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, BwmBinaryError::InvalidHeader(_)));
     }
 
     #[test]

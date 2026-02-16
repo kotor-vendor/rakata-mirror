@@ -566,6 +566,14 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_wave() {
+        let wav = sample_wave();
+        let first = write_wav_to_vec(&wav).expect("first write should succeed");
+        let second = write_wav_to_vec(&wav).expect("second write should succeed");
+        assert_eq!(first, second);
+    }
+
+    #[test]
     fn roundtrip_game_sfx_wrapper() {
         let mut wav = sample_wave();
         wav.wav_type = WavType::Sfx;
@@ -624,6 +632,12 @@ mod tests {
     #[test]
     fn rejects_non_riff_wave_payload() {
         let err = read_wav_from_bytes(b"not-riff").expect_err("must fail");
+        assert!(matches!(err, WavError::InvalidHeader(_)));
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let err = read_wav_from_bytes(&RIFF_MAGIC).expect_err("must fail");
         assert!(matches!(err, WavError::InvalidHeader(_)));
     }
 

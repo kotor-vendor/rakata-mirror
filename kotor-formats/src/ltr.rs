@@ -304,6 +304,14 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_ltr() {
+        let ltr = sample_ltr();
+        let first = write_ltr_to_vec(&ltr).expect("first write should succeed");
+        let second = write_ltr_to_vec(&ltr).expect("second write should succeed");
+        assert_eq!(first, second);
+    }
+
+    #[test]
     fn read_write_roundtrip_via_io_traits() {
         let ltr = sample_ltr();
         let mut out = Vec::new();
@@ -347,6 +355,13 @@ mod tests {
     fn rejects_truncated_payload() {
         let mut bytes = write_ltr_to_vec(&Ltr::new()).expect("write should succeed");
         bytes.truncate(bytes.len() - 1);
+        let err = read_ltr_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, LtrBinaryError::InvalidHeader(_)));
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let bytes = vec![0_u8; FILE_HEADER_SIZE - 1];
         let err = read_ltr_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, LtrBinaryError::InvalidHeader(_)));
     }

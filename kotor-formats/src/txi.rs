@@ -493,6 +493,26 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_txi() {
+        let mut txi = Txi::new();
+        txi.push_directive("mipmap", "0");
+        txi.push_directive("decal1", "");
+        txi.push_coordinate_block(
+            "upperleftcoords",
+            1,
+            vec![TxiCoordinate {
+                u: 0.0,
+                v: 0.0,
+                w: 0,
+            }],
+        );
+
+        let first = write_txi_to_vec(&txi).expect("first write should succeed");
+        let second = write_txi_to_vec(&txi).expect("second write should succeed");
+        assert_eq!(first, second);
+    }
+
+    #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
         let parsed = read_txi_from_bytes(PYKOTOR_CUBE_TXI).expect("fixture should parse");
         let bytes = write_txi_to_vec(&parsed).expect("write should succeed");
@@ -506,5 +526,11 @@ mod tests {
         txi.push_directive("controllerscript", "emoji_😀");
         let err = write_txi_to_vec(&txi).expect_err("must fail");
         assert!(matches!(err, TxiError::TextEncoding { .. }));
+    }
+
+    #[test]
+    fn rejects_malformed_coordinate_count() {
+        let err = read_txi_from_bytes(b"upperleftcoords nope\n").expect_err("must fail");
+        assert!(matches!(err, TxiError::InvalidData(_)));
     }
 }

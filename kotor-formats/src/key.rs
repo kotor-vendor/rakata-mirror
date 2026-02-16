@@ -648,6 +648,22 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_key() {
+        let mut key = Key::new();
+        key.build_year = 123;
+        key.build_day = 45;
+        key.push_bif_entry("data/models.bif", 111_222, 1);
+        key.push_bif_entry("data/textures.bif", 333_444, 1);
+        key.push_resource("m13aa", 2014, pack_resource_id(0, 1).expect("pack id"));
+        key.push_resource("m13ab", 2016, pack_resource_id(0, 2).expect("pack id"));
+        key.push_resource("lbl_map", 2017, pack_resource_id(1, 7).expect("pack id"));
+
+        let first = write_key_to_vec(&key).expect("first write should succeed");
+        let second = write_key_to_vec(&key).expect("second write should succeed");
+        assert_eq!(first, second, "canonical KEY writer output drifted");
+    }
+
+    #[test]
     fn roundtrip_preserves_unknown_resource_type_ids() {
         let mut key = Key::new();
         key.push_bif_entry("data/custom.bif", 42, 0);
@@ -717,6 +733,13 @@ mod tests {
         bytes[4..8].copy_from_slice(b"V9.9");
         let err = read_key_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, KeyBinaryError::InvalidVersion(_)));
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let bytes = vec![0_u8; FILE_HEADER_SIZE - 1];
+        let err = read_key_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, KeyBinaryError::InvalidHeader(_)));
     }
 
     #[test]

@@ -887,6 +887,16 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_bif() {
+        let mut bif = Bif::new();
+        bif.push_resource(0x0010_0000, 2017, b"abc".to_vec());
+        bif.push_resource(0x0010_0001, 2018, b"defghi".to_vec());
+        let first = write_bif_to_vec(&bif).expect("first write should succeed");
+        let second = write_bif_to_vec(&bif).expect("second write should succeed");
+        assert_eq!(first, second, "canonical BIF writer output drifted");
+    }
+
+    #[test]
     fn writer_aligns_payload_offsets_to_four_bytes() {
         let mut bif = Bif::new();
         bif.push_resource(1, 10, vec![1, 2, 3]);
@@ -984,6 +994,13 @@ mod tests {
         bytes[4..8].copy_from_slice(b"V9.9");
         let err = read_bif_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, BifBinaryError::InvalidVersion(_)));
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let bytes = vec![0_u8; FILE_HEADER_SIZE - 1];
+        let err = read_bif_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, BifBinaryError::InvalidHeader(_)));
     }
 
     #[cfg(not(feature = "bzf"))]

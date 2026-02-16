@@ -464,6 +464,14 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_parsed_fixture() {
+        let parsed = read_rim_from_bytes(PYKOTOR_TEST_RIM).expect("fixture should parse");
+        let first = write_rim_to_vec(&parsed).expect("first write should succeed");
+        let second = write_rim_to_vec(&parsed).expect("second write should succeed");
+        assert_eq!(first, second, "canonical RIM writer output drifted");
+    }
+
+    #[test]
     fn rejects_invalid_magic() {
         let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
         bytes[0..4].copy_from_slice(b"NOPE");
@@ -479,6 +487,13 @@ mod tests {
         bytes[4..8].copy_from_slice(b"V9.9");
         let err = read_rim_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, RimBinaryError::InvalidVersion(_)));
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let bytes = vec![0_u8; FILE_HEADER_SIZE - 1];
+        let err = read_rim_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, RimBinaryError::InvalidHeader(_)));
     }
 
     #[test]

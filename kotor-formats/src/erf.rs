@@ -766,12 +766,27 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_parsed_fixture() {
+        let parsed = read_erf_from_bytes(PYKOTOR_TEST_ERF).expect("fixture should parse");
+        let first = write_erf_to_vec(&parsed).expect("first write should succeed");
+        let second = write_erf_to_vec(&parsed).expect("second write should succeed");
+        assert_eq!(first, second, "canonical ERF writer output drifted");
+    }
+
+    #[test]
     fn rejects_invalid_version() {
         let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
         bytes[0..4].copy_from_slice(b"ERF ");
         bytes[4..8].copy_from_slice(b"V9.9");
         let err = read_erf_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, ErfBinaryError::InvalidVersion(_)));
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let bytes = vec![0_u8; FILE_HEADER_SIZE - 1];
+        let err = read_erf_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, ErfBinaryError::InvalidHeader(_)));
     }
 
     #[test]

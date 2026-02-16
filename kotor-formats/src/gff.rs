@@ -1459,6 +1459,14 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_parsed_fixture() {
+        let parsed = read_gff_from_bytes(PYKOTOR_TEST_GFF).expect("fixture should parse");
+        let first = write_gff_to_vec(&parsed).expect("first write should succeed");
+        let second = write_gff_to_vec(&parsed).expect("second write should succeed");
+        assert_eq!(first, second, "canonical GFF writer output drifted");
+    }
+
+    #[test]
     fn roundtrip_preserves_list_order_and_struct_ids() {
         let mut first = GffStruct::new(500);
         first.push_field("marker", GffValue::UInt16(11));
@@ -1516,6 +1524,13 @@ mod tests {
         bytes[4..8].copy_from_slice(b"V9.9");
         let err = read_gff_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, GffBinaryError::InvalidVersion(_)));
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let bytes = vec![0_u8; GFF_HEADER_SIZE - 1];
+        let err = read_gff_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, GffBinaryError::InvalidHeader(_)));
     }
 
     #[test]

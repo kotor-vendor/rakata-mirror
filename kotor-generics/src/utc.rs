@@ -4,7 +4,7 @@
 //!
 //! ## Scope of this first slice
 //! - Typed access for high-value creature fields (identity, scripts, core stats).
-//! - Typed handling for `SkillList` and `ClassList` / `KnownList0` spell data.
+//! - Typed handling for `SkillList` and `ClassList` / canonical `KnownList0` spell data.
 //! - Typed handling for `FeatList`, `Equip_ItemList`, and `ItemList`.
 //! - Loss-aware conversion by preserving unmodeled fields through source templates.
 //!
@@ -842,19 +842,7 @@ pub struct UtcClass {
 
 impl UtcClass {
     fn from_struct(structure: &GffStruct) -> Result<Self, UtcError> {
-        let powers = match structure.field("KnownList0") {
-            Some(GffValue::List(power_structs)) => power_structs
-                .iter()
-                .map(|power_struct| get_u16(power_struct, "Spell").unwrap_or(0))
-                .collect::<Vec<_>>(),
-            Some(_) => {
-                return Err(UtcError::TypeMismatch {
-                    field: "KnownList0",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
-        };
+        let powers = parse_known_list(structure, "KnownList0")?;
 
         Ok(Self {
             class_id: get_i32(structure, "Class").unwrap_or(0),
@@ -876,29 +864,46 @@ impl UtcClass {
             "ClassLevel",
             GffValue::Int16(self.class_level),
         );
-
-        let existing_powers = match structure.field("KnownList0") {
-            Some(GffValue::List(list)) => Some(list.clone()),
-            _ => None,
-        };
-        let mut power_structs = existing_powers.unwrap_or_default();
-        while power_structs.len() < self.powers.len() {
-            power_structs.push(GffStruct::new(3));
-        }
-        if power_structs.len() > self.powers.len() {
-            power_structs.truncate(self.powers.len());
-        }
-
-        for (idx, spell) in self.powers.iter().copied().enumerate() {
-            let power_struct = &mut power_structs[idx];
-            upsert_field(power_struct, "Spell", GffValue::UInt16(spell));
-            upsert_field(power_struct, "SpellFlags", GffValue::UInt8(1));
-            upsert_field(power_struct, "SpellMetaMagic", GffValue::UInt8(0));
-        }
-
-        upsert_field(&mut structure, "KnownList0", GffValue::List(power_structs));
+        write_known_list(&mut structure, "KnownList0", &self.powers);
         structure
     }
+}
+
+fn parse_known_list(structure: &GffStruct, label: &'static str) -> Result<Vec<u16>, UtcError> {
+    match structure.field(label) {
+        Some(GffValue::List(power_structs)) => Ok(power_structs
+            .iter()
+            .map(|power_struct| get_u16(power_struct, "Spell").unwrap_or(0))
+            .collect::<Vec<_>>()),
+        Some(_) => Err(UtcError::TypeMismatch {
+            field: label,
+            expected: "List",
+        }),
+        None => Ok(Vec::new()),
+    }
+}
+
+fn write_known_list(structure: &mut GffStruct, label: &'static str, powers: &[u16]) {
+    let existing_powers = match structure.field(label) {
+        Some(GffValue::List(list)) => Some(list.clone()),
+        _ => None,
+    };
+    let mut power_structs = existing_powers.unwrap_or_default();
+    while power_structs.len() < powers.len() {
+        power_structs.push(GffStruct::new(3));
+    }
+    if power_structs.len() > powers.len() {
+        power_structs.truncate(powers.len());
+    }
+
+    for (idx, spell) in powers.iter().copied().enumerate() {
+        let power_struct = &mut power_structs[idx];
+        upsert_field(power_struct, "Spell", GffValue::UInt16(spell));
+        upsert_field(power_struct, "SpellFlags", GffValue::UInt8(1));
+        upsert_field(power_struct, "SpellMetaMagic", GffValue::UInt8(0));
+    }
+
+    upsert_field(structure, label, GffValue::List(power_structs));
 }
 
 /// One equipped item entry from `Equip_ItemList`.
@@ -1372,6 +1377,7 @@ mod tests {
         utc.deity = "The Force".to_string();
         utc.subrace_name = "Miner".to_string();
         utc.feats = vec![94, 93, 120];
+        utc.classes[0].powers = vec![9, 12, 15];
         utc.equipment[0].resref = "g_a_class4001".to_string();
         utc.equipment[0].droppable = false;
         utc.inventory[0].resref = "g_w_blstrrfl01".to_string();
@@ -1402,6 +1408,7 @@ mod tests {
         assert_eq!(reparsed.deity, "The Force");
         assert_eq!(reparsed.subrace_name, "Miner");
         assert_eq!(reparsed.feats, vec![94, 93, 120]);
+        assert_eq!(reparsed.classes[0].powers, vec![9, 12, 15]);
         assert_eq!(reparsed.equipment[0].resref, "g_a_class4001");
         assert!(!reparsed.equipment[0].droppable);
         assert_eq!(reparsed.inventory[0].resref, "g_w_blstrrfl01");
@@ -1463,6 +1470,37 @@ mod tests {
                 expected: "List"
             }
         ));
+    }
+
+    #[test]
+    fn preserves_unmodeled_noncanonical_known_lists() {
+        let mut class_struct = GffStruct::new(2);
+        class_struct.push_field("Class", GffValue::Int32(1));
+        class_struct.push_field("ClassLevel", GffValue::Int16(3));
+        class_struct.push_field(
+            "KnownList1",
+            GffValue::List(vec![{
+                let mut spell = GffStruct::new(3);
+                spell.push_field("Spell", GffValue::UInt16(42));
+                spell
+            }]),
+        );
+
+        let mut root = GffStruct::new(-1);
+        root.push_field("ClassList", GffValue::List(vec![class_struct]));
+        let gff = Gff::new(*b"UTC ", root);
+
+        let utc = Utc::from_gff(&gff).expect("must parse");
+        let rebuilt = utc.to_gff();
+
+        let class_list = find_list(&rebuilt.root, "ClassList");
+        let known_list_1 = match class_list[0].field("KnownList1") {
+            Some(GffValue::List(values)) => values,
+            Some(other) => panic!("KnownList1 must remain list, got {other:?}"),
+            None => panic!("KnownList1 should be preserved"),
+        };
+        assert_eq!(known_list_1.len(), 1);
+        assert_eq!(get_u16(&known_list_1[0], "Spell"), Some(42));
     }
 
     #[test]

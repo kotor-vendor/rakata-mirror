@@ -5,6 +5,7 @@
 //! ## Scope of this first slice
 //! - Typed access for high-value creature fields (identity, scripts, core stats).
 //! - Typed handling for `SkillList` and `ClassList` / canonical `KnownList0` spell data.
+//! - Typed handling for `SpecAbilityList` (`Spell`, `SpellFlags`, `SpellCasterLevel`).
 //! - Typed handling for `FeatList`, `Equip_ItemList`, and `ItemList`.
 //! - Loss-aware conversion by preserving unmodeled fields through source templates.
 //!
@@ -20,6 +21,7 @@
 //! +-- ClassList                          (List<Struct>)
 //! |   +-- Class / ClassLevel
 //! |   `-- KnownList0                     (List<Struct Spell>)
+//! +-- SpecAbilityList                    (List<Struct Spell/SpellFlags/SpellCasterLevel>)
 //! +-- FeatList                           (List<Struct Feat>)
 //! +-- Equip_ItemList                     (List<Struct EquippedRes/Dropable>)
 //! +-- ItemList                           (List<Struct InventoryRes/...>)
@@ -190,6 +192,8 @@ pub struct Utc {
     pub skills: UtcSkills,
     /// Class entries from `ClassList`.
     pub classes: Vec<UtcClass>,
+    /// Special abilities from `SpecAbilityList`.
+    pub special_abilities: Vec<UtcSpecialAbility>,
     /// Feat identifiers from `FeatList` (`Feat`).
     pub feats: Vec<u16>,
     /// Equipped-item entries from `Equip_ItemList`.
@@ -278,6 +282,7 @@ impl Default for Utc {
             on_user_defined: String::new(),
             skills: UtcSkills::default(),
             classes: Vec::new(),
+            special_abilities: Vec::new(),
             feats: Vec::new(),
             equipment: Vec::new(),
             inventory: Vec::new(),
@@ -319,6 +324,20 @@ impl Utc {
             Some(_) => {
                 return Err(UtcError::TypeMismatch {
                     field: "ClassList",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        let special_abilities = match root.field("SpecAbilityList") {
+            Some(GffValue::List(ability_structs)) => ability_structs
+                .iter()
+                .map(UtcSpecialAbility::from_struct)
+                .collect::<Vec<_>>(),
+            Some(_) => {
+                return Err(UtcError::TypeMismatch {
+                    field: "SpecAbilityList",
                     expected: "List",
                 });
             }
@@ -368,8 +387,8 @@ impl Utc {
         };
 
         // TODO(kotor-generics/utc): Extend typed UTC coverage to remaining
-        // advanced gameplay/toolset fields (for example `SpecAbilityList`,
-        // `TemplateList`, additional class spell lists, and >8 skill entries)
+        // advanced gameplay/toolset fields (for example `TemplateList` and
+        // >8 skill entries)
         // after baseline parity for ARE/UTC/UTI is complete.
         Ok(Self {
             template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
@@ -454,6 +473,7 @@ impl Utc {
             on_user_defined: get_resref(root, "ScriptUserDefine").unwrap_or_default(),
             skills,
             classes,
+            special_abilities,
             feats,
             equipment,
             inventory,
@@ -733,6 +753,17 @@ impl Utc {
             .collect::<Vec<GffStruct>>();
         upsert_field(&mut root, "ClassList", GffValue::List(class_structs));
 
+        let special_ability_structs = self
+            .special_abilities
+            .iter()
+            .map(UtcSpecialAbility::to_struct)
+            .collect::<Vec<GffStruct>>();
+        upsert_field(
+            &mut root,
+            "SpecAbilityList",
+            GffValue::List(special_ability_structs),
+        );
+
         let existing_feat_structs = match root.field("FeatList") {
             Some(GffValue::List(list)) => Some(list.clone()),
             _ => None,
@@ -865,6 +896,49 @@ impl UtcClass {
             GffValue::Int16(self.class_level),
         );
         write_known_list(&mut structure, "KnownList0", &self.powers);
+        structure
+    }
+}
+
+/// One UTC special-ability entry from `SpecAbilityList`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UtcSpecialAbility {
+    /// Ability spell identifier (`Spell`).
+    pub spell_id: u16,
+    /// Ability behavior flags (`SpellFlags`).
+    pub spell_flags: u8,
+    /// Ability caster level (`SpellCasterLevel`).
+    pub spell_caster_level: u8,
+    source_struct: Option<GffStruct>,
+}
+
+impl UtcSpecialAbility {
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            spell_id: get_u16(structure, "Spell").unwrap_or(0),
+            spell_flags: get_u8(structure, "SpellFlags").unwrap_or(0),
+            spell_caster_level: get_u8(structure, "SpellCasterLevel").unwrap_or(0),
+            source_struct: Some(structure.clone()),
+        }
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut structure = self
+            .source_struct
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(4));
+
+        upsert_field(&mut structure, "Spell", GffValue::UInt16(self.spell_id));
+        upsert_field(
+            &mut structure,
+            "SpellFlags",
+            GffValue::UInt8(self.spell_flags),
+        );
+        upsert_field(
+            &mut structure,
+            "SpellCasterLevel",
+            GffValue::UInt8(self.spell_caster_level),
+        );
         structure
     }
 }
@@ -1320,6 +1394,7 @@ mod tests {
             .find(|class| class.class_id == 1 && class.class_level == 3)
             .expect("fixture should contain class_id=1 level=3");
         assert_eq!(scout_class.powers, vec![9, 11]);
+        assert!(utc.special_abilities.is_empty());
 
         assert_eq!(utc.feats, vec![93, 94]);
 
@@ -1378,6 +1453,12 @@ mod tests {
         utc.subrace_name = "Miner".to_string();
         utc.feats = vec![94, 93, 120];
         utc.classes[0].powers = vec![9, 12, 15];
+        utc.special_abilities = vec![UtcSpecialAbility {
+            spell_id: 321,
+            spell_flags: 0b11,
+            spell_caster_level: 7,
+            source_struct: None,
+        }];
         utc.equipment[0].resref = "g_a_class4001".to_string();
         utc.equipment[0].droppable = false;
         utc.inventory[0].resref = "g_w_blstrrfl01".to_string();
@@ -1409,6 +1490,10 @@ mod tests {
         assert_eq!(reparsed.subrace_name, "Miner");
         assert_eq!(reparsed.feats, vec![94, 93, 120]);
         assert_eq!(reparsed.classes[0].powers, vec![9, 12, 15]);
+        assert_eq!(reparsed.special_abilities.len(), 1);
+        assert_eq!(reparsed.special_abilities[0].spell_id, 321);
+        assert_eq!(reparsed.special_abilities[0].spell_flags, 0b11);
+        assert_eq!(reparsed.special_abilities[0].spell_caster_level, 7);
         assert_eq!(reparsed.equipment[0].resref, "g_a_class4001");
         assert!(!reparsed.equipment[0].droppable);
         assert_eq!(reparsed.inventory[0].resref, "g_w_blstrrfl01");
@@ -1467,6 +1552,21 @@ mod tests {
             err,
             UtcError::TypeMismatch {
                 field: "ClassList",
+                expected: "List"
+            }
+        ));
+    }
+
+    #[test]
+    fn type_mismatch_on_spec_ability_list_is_error() {
+        let mut root = GffStruct::new(-1);
+        root.push_field("SpecAbilityList", GffValue::UInt32(7));
+        let gff = Gff::new(*b"UTC ", root);
+        let err = Utc::from_gff(&gff).expect_err("must fail");
+        assert!(matches!(
+            err,
+            UtcError::TypeMismatch {
+                field: "SpecAbilityList",
                 expected: "List"
             }
         ));

@@ -3,8 +3,8 @@
 //! ## Topology
 //! - `types`: public save-layout and opened-save data types.
 //! - `error`: public error type for save I/O operations.
-//! - `read`: open/reload flows for embedded and split-save layouts.
-//! - `write`: save/backup flows for embedded and split-save layouts.
+//! - `read`: open/reload flows for canonical split-save layouts.
+//! - `write`: save/backup flows for canonical split-save layouts.
 //! - `discover`: save-path discovery/index helpers.
 //! - `map_gff`: typed model <-> GFF/archive mapping helpers.
 //! - `archive_updates`: archive patch routines for inventory/character/door edits.

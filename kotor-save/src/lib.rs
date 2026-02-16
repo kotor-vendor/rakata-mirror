@@ -4,7 +4,7 @@
 //! K1 save-domain backend APIs.
 //!
 //! This crate provides a K1-focused, typed save model and read/write helpers for
-//! `.sav` and split save-directory layouts.
+//! canonical split save-directory layouts.
 
 /// Save-domain I/O and layout helpers.
 pub mod io;

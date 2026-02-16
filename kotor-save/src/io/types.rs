@@ -13,12 +13,6 @@ pub struct OpenedSave {
     pub path: PathBuf,
     /// Canonical save archive (`savegame.sav`).
     pub archive: Erf,
-    /// Embedded `savenfo` index for single-file layouts.
-    pub savenfo_index: Option<usize>,
-    /// Embedded `globalvars` index for single-file layouts.
-    pub globalvars_index: Option<usize>,
-    /// Embedded `partytable` index for single-file layouts.
-    pub partytable_index: Option<usize>,
     /// Editable typed model.
     pub model: SaveEditorModel,
     /// Save layout metadata.
@@ -27,24 +21,19 @@ pub struct OpenedSave {
     pub screenshot: Option<SaveScreenshot>,
 }
 
-/// Backing save layout.
+/// Backing split-save directory layout.
 #[derive(Debug, Clone)]
-pub enum SaveLayout {
-    /// Single archive save.
-    EmbeddedInSav,
-    /// Directory save with sidecars.
-    Directory {
-        /// Save directory root.
-        save_dir: PathBuf,
-        /// Path to `savegame.sav`.
-        savegame_path: PathBuf,
-        /// Path to `savenfo.res`.
-        savenfo_path: PathBuf,
-        /// Path to `globalvars.res`.
-        globalvars_path: PathBuf,
-        /// Path to `partytable.res`.
-        partytable_path: PathBuf,
-    },
+pub struct SaveLayout {
+    /// Save directory root.
+    pub save_dir: PathBuf,
+    /// Path to `savegame.sav`.
+    pub savegame_path: PathBuf,
+    /// Path to `savenfo.res`.
+    pub savenfo_path: PathBuf,
+    /// Path to `globalvars.res`.
+    pub globalvars_path: PathBuf,
+    /// Path to `partytable.res`.
+    pub partytable_path: PathBuf,
 }
 
 /// Decoded save screenshot preview.

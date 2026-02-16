@@ -44,19 +44,6 @@ pub(super) fn find_file_case_insensitive(
     })
 }
 
-pub(super) fn read_screenshot_from_archive(archive: &Erf) -> Option<SaveScreenshot> {
-    let resource = archive
-        .resources
-        .iter()
-        .find(|resource| resource.resref.eq_ignore_ascii_case("screen"))?;
-    let tga = read_tga_from_bytes(&resource.data).ok()?;
-    Some(SaveScreenshot {
-        width: usize::from(tga.header.width),
-        height: usize::from(tga.header.height),
-        rgba_pixels: tga.rgba_pixels,
-    })
-}
-
 pub(super) fn read_screenshot_from_directory(save_dir: &Path) -> Option<SaveScreenshot> {
     let path = find_case_insensitive_file(save_dir, "screen.tga")
         .ok()
@@ -921,15 +908,6 @@ fn type_name(value: &GffValue) -> &'static str {
         GffValue::Vector3(_) => "Vector3",
         GffValue::StrRef(_) => "StrRef",
     }
-}
-
-pub(super) fn make_backup_path(path: &Path) -> PathBuf {
-    let stamp = Local::now().format("%Y%m%d-%H%M%S").to_string();
-    let filename = path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "save.sav".to_string());
-    path.with_file_name(format!("{filename}.{stamp}.bak"))
 }
 
 pub(super) fn make_backup_dir(save_dir: &Path) -> PathBuf {

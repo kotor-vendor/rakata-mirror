@@ -46,6 +46,14 @@ pub enum SaveEditorError {
         /// Input path lacking a parent.
         path: PathBuf,
     },
+    /// Input path does not map to canonical split-save layout.
+    #[error("unsupported save input path `{path}`: {detail}")]
+    UnsupportedInputPath {
+        /// Path provided by caller.
+        path: PathBuf,
+        /// Why this path is unsupported.
+        detail: &'static str,
+    },
     /// GFF parse failure.
     #[error("failed to parse `{resource}` GFF: {source}")]
     GffParse {

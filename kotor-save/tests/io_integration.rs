@@ -58,11 +58,9 @@ fn write_mapping_uses_expected_gff_field_types() {
     opened.model.party.party_xp = 42;
     let _backup = save_in_place_with_backup(&mut opened).expect("save should succeed");
 
-    let bytes = std::fs::read(&save_path).expect("save must be readable");
-    let archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
-    let nfo = parse_resource_gff(&archive, "savenfo");
-    let globals = parse_resource_gff(&archive, "globalvars");
-    let party = parse_resource_gff(&archive, "partytable");
+    let nfo = parse_sidecar_gff(&save_path, "savenfo.res");
+    let globals = parse_sidecar_gff(&save_path, "globalvars.res");
+    let party = parse_sidecar_gff(&save_path, "partytable.res");
 
     assert!(matches!(
         nfo.root.field("CHEATUSED"),
@@ -103,10 +101,8 @@ fn save_syncs_savenfo_cheatused_from_partytable_cheat_flag() {
     assert!(!opened.model.nfo.cheat_used);
     assert!(!opened.model.party.cheat_used);
 
-    let bytes = fs::read(&save_path).expect("save must be readable");
-    let archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
-    let nfo = parse_resource_gff(&archive, "savenfo");
-    let party = parse_resource_gff(&archive, "partytable");
+    let nfo = parse_sidecar_gff(&save_path, "savenfo.res");
+    let party = parse_sidecar_gff(&save_path, "partytable.res");
     assert!(matches!(
         nfo.root.field("CHEATUSED"),
         Some(GffValue::UInt8(0))
@@ -149,9 +145,9 @@ fn backup_file_is_created_before_overwrite() {
 
     let backup_path = save_in_place_with_backup(&mut opened).expect("save should succeed");
     assert!(backup_path.exists());
-    let backup_bytes = std::fs::read(backup_path).expect("backup must be readable");
-
-    assert_eq!(backup_bytes, original_bytes);
+    let backup_savegame = fs::read(find_case_insensitive_file(&backup_path, "savegame.sav"))
+        .expect("backup savegame should be readable");
+    assert_eq!(backup_savegame, original_bytes);
     cleanup_file(&save_path);
 }
 
@@ -381,9 +377,7 @@ fn globals_roundtrip_writes_bitpacked_boolean_values() {
     opened.model.globals.booleans[2].value = false;
     save_in_place_with_backup(&mut opened).expect("save should succeed");
 
-    let bytes = fs::read(&save_path).expect("save should be readable");
-    let archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
-    let globals = parse_resource_gff(&archive, "globalvars");
+    let globals = parse_sidecar_gff(&save_path, "globalvars.res");
     assert!(matches!(
         globals.root.field("ValNumber"),
         Some(GffValue::Binary(values)) if values.as_slice() == [9, 17]
@@ -417,9 +411,7 @@ fn partytable_roundtrip_syncs_member_count_and_lists() {
     });
     save_in_place_with_backup(&mut opened).expect("save should succeed");
 
-    let bytes = fs::read(&save_path).expect("save should be readable");
-    let archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
-    let party = parse_resource_gff(&archive, "partytable");
+    let party = parse_sidecar_gff(&save_path, "partytable.res");
 
     assert!(matches!(
         party.root.field("PT_NUM_MEMBERS"),
@@ -444,6 +436,15 @@ fn partytable_roundtrip_syncs_member_count_and_lists() {
 fn parse_resource_gff(archive: &Erf, resref: &str) -> Gff {
     let bytes = resource_bytes(archive, resref);
     kotor_formats::read_gff_from_bytes(&bytes).expect("resource gff should parse")
+}
+
+fn parse_sidecar_gff(savegame_path: &Path, filename: &str) -> Gff {
+    let save_dir = savegame_path
+        .parent()
+        .expect("savegame path should have a parent directory");
+    let sidecar_path = find_case_insensitive_file(save_dir, filename);
+    let bytes = fs::read(sidecar_path).expect("sidecar file should be readable");
+    read_gff_from_bytes(&bytes).expect("sidecar gff should parse")
 }
 
 fn resource_bytes(archive: &Erf, resref: &str) -> Vec<u8> {
@@ -557,34 +558,48 @@ fn write_fixture_save(
     let mut archive = Erf::new(ErfFileType::Mod);
     let gff_type = ResourceTypeCode::from(ResourceType::Gff);
     archive.push_resource_with_type(
-        "savenfo",
-        gff_type,
-        write_gff_to_vec(&nfo_gff).expect("nfo gff serialization should succeed"),
-    );
-    archive.push_resource_with_type(
-        "globalvars",
-        gff_type,
-        write_gff_to_vec(&globals_gff).expect("globals gff serialization should succeed"),
-    );
-    archive.push_resource_with_type(
-        "partytable",
-        gff_type,
-        write_gff_to_vec(&party_gff).expect("party gff serialization should succeed"),
-    );
-    archive.push_resource_with_type(
         "inventory",
         gff_type,
         write_gff_to_vec(&make_fixture_inventory_gff())
             .expect("inventory gff serialization should succeed"),
     );
 
-    let bytes = write_save_archive_to_vec(&archive).expect("save archive serialization");
-    let path = unique_temp_path("fixture.sav");
-    fs::write(&path, bytes).map_err(|source| SaveEditorError::Io {
-        path: path.clone(),
+    let save_dir = unique_temp_path("fixture-save");
+    fs::create_dir_all(&save_dir).map_err(|source| SaveEditorError::Io {
+        path: save_dir.clone(),
         source,
     })?;
-    Ok(path)
+    let savegame_path = save_dir.join("SAVEGAME.sav");
+    let bytes = write_save_archive_to_vec(&archive).expect("save archive serialization");
+    fs::write(&savegame_path, bytes).map_err(|source| SaveEditorError::Io {
+        path: savegame_path.clone(),
+        source,
+    })?;
+    fs::write(
+        save_dir.join("savenfo.res"),
+        write_gff_to_vec(&nfo_gff).expect("nfo gff serialization should succeed"),
+    )
+    .map_err(|source| SaveEditorError::Io {
+        path: save_dir.join("savenfo.res"),
+        source,
+    })?;
+    fs::write(
+        save_dir.join("globalvars.res"),
+        write_gff_to_vec(&globals_gff).expect("globals gff serialization should succeed"),
+    )
+    .map_err(|source| SaveEditorError::Io {
+        path: save_dir.join("globalvars.res"),
+        source,
+    })?;
+    fs::write(
+        save_dir.join("partytable.res"),
+        write_gff_to_vec(&party_gff).expect("party gff serialization should succeed"),
+    )
+    .map_err(|source| SaveEditorError::Io {
+        path: save_dir.join("partytable.res"),
+        source,
+    })?;
+    Ok(savegame_path)
 }
 
 fn write_fixture_save_with_pifo_fallback() -> Result<PathBuf, SaveEditorError> {
@@ -633,21 +648,6 @@ fn write_fixture_save_with_pifo_fallback() -> Result<PathBuf, SaveEditorError> {
     let mut archive = Erf::new(ErfFileType::Mod);
     let gff_type = ResourceTypeCode::from(ResourceType::Gff);
     archive.push_resource_with_type(
-        "savenfo",
-        gff_type,
-        write_gff_to_vec(&nfo_gff).expect("nfo gff serialization should succeed"),
-    );
-    archive.push_resource_with_type(
-        "globalvars",
-        gff_type,
-        write_gff_to_vec(&globals_gff).expect("globals gff serialization should succeed"),
-    );
-    archive.push_resource_with_type(
-        "partytable",
-        gff_type,
-        write_gff_to_vec(&party_gff).expect("party gff serialization should succeed"),
-    );
-    archive.push_resource_with_type(
         "inventory",
         gff_type,
         write_gff_to_vec(&make_fixture_inventory_gff())
@@ -659,13 +659,42 @@ fn write_fixture_save_with_pifo_fallback() -> Result<PathBuf, SaveEditorError> {
         write_gff_to_vec(&pifo_gff).expect("pifo gff serialization should succeed"),
     );
 
-    let bytes = write_save_archive_to_vec(&archive).expect("save archive serialization");
-    let path = unique_temp_path("fixture-pifo.sav");
-    fs::write(&path, bytes).map_err(|source| SaveEditorError::Io {
-        path: path.clone(),
+    let save_dir = unique_temp_path("fixture-pifo-save");
+    fs::create_dir_all(&save_dir).map_err(|source| SaveEditorError::Io {
+        path: save_dir.clone(),
         source,
     })?;
-    Ok(path)
+    let savegame_path = save_dir.join("SAVEGAME.sav");
+    let bytes = write_save_archive_to_vec(&archive).expect("save archive serialization");
+    fs::write(&savegame_path, bytes).map_err(|source| SaveEditorError::Io {
+        path: savegame_path.clone(),
+        source,
+    })?;
+    fs::write(
+        save_dir.join("savenfo.res"),
+        write_gff_to_vec(&nfo_gff).expect("nfo gff serialization should succeed"),
+    )
+    .map_err(|source| SaveEditorError::Io {
+        path: save_dir.join("savenfo.res"),
+        source,
+    })?;
+    fs::write(
+        save_dir.join("globalvars.res"),
+        write_gff_to_vec(&globals_gff).expect("globals gff serialization should succeed"),
+    )
+    .map_err(|source| SaveEditorError::Io {
+        path: save_dir.join("globalvars.res"),
+        source,
+    })?;
+    fs::write(
+        save_dir.join("partytable.res"),
+        write_gff_to_vec(&party_gff).expect("party gff serialization should succeed"),
+    )
+    .map_err(|source| SaveEditorError::Io {
+        path: save_dir.join("partytable.res"),
+        source,
+    })?;
+    Ok(savegame_path)
 }
 
 fn write_fixture_split_save() -> Result<PathBuf, SaveEditorError> {
@@ -923,6 +952,17 @@ fn unique_temp_path(name: &str) -> PathBuf {
 }
 
 fn cleanup_file(path: &Path) {
+    if path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case("savegame.sav"))
+    {
+        if let Some(parent) = path.parent() {
+            let _ = fs::remove_dir_all(parent);
+        }
+        return;
+    }
+
     let _ = fs::remove_file(path);
     let pattern_prefix = path
         .file_name()

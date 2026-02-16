@@ -21,11 +21,16 @@
 //! +-- Version          (DWORD)
 //! +-- LoadScreenID     (WORD)
 //! +-- ChanceRain/...   (INT, K2)
+//! +-- Expansion_List   (List<Struct>)
+//! |   +-- Expansion_Name (CExoLocString)
+//! |   `-- Expansion_ID   (INT)
 //! +-- Map              (Struct)
 //! |   +-- NorthAxis / MapZoom / MapResX
 //! |   +-- MapPt{1,2}{X,Y} / WorldPt{1,2}{X,Y}
 //! +-- Rooms            (List<Struct>)
 //!     +-- RoomName / AmbientScale / EnvAudio / ForceRating / DisableWeather
+//!     `-- PartSounds   (List<Struct>)
+//!         +-- Looping / ModelPart / OmenEvent / Sound
 //! ```
 
 use std::io::{Cursor, Read, Write};
@@ -186,6 +191,8 @@ pub struct Are {
     pub map: AreMap,
     /// Embedded room metadata (`Rooms` list).
     pub rooms: Vec<AreRoom>,
+    /// Area expansion entries (`Expansion_List` list).
+    pub expansion_list: Vec<AreExpansionEntry>,
     source_root: Option<GffStruct>,
 }
 
@@ -265,6 +272,7 @@ impl Default for Are {
             player_vs_player: 0,
             map: AreMap::default(),
             rooms: Vec::new(),
+            expansion_list: Vec::new(),
             source_root: None,
         }
     }
@@ -299,7 +307,7 @@ impl Are {
             Some(GffValue::List(room_structs)) => room_structs
                 .iter()
                 .map(AreRoom::from_struct)
-                .collect::<Vec<_>>(),
+                .collect::<Result<Vec<_>, _>>()?,
             Some(_) => {
                 return Err(AreError::TypeMismatch {
                     field: "Rooms",
@@ -309,9 +317,20 @@ impl Are {
             None => Vec::new(),
         };
 
-        // TODO(kotor-generics/are): Extend typed ARE coverage to remaining
-        // specialized fields (for example `Expansion_List` semantics and any
-        // map/room variants not present in distributable fixtures).
+        let expansion_list = match root.field("Expansion_List") {
+            Some(GffValue::List(expansion_structs)) => expansion_structs
+                .iter()
+                .map(AreExpansionEntry::from_struct)
+                .collect::<Result<Vec<_>, _>>()?,
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "Expansion_List",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
         Ok(Self {
             unused_id: get_i32(root, "ID").unwrap_or(0),
             creator_id: get_i32(root, "Creator_ID").unwrap_or(0),
@@ -388,6 +407,7 @@ impl Are {
             player_vs_player: get_u8(root, "PlayerVsPlayer").unwrap_or(0),
             map,
             rooms,
+            expansion_list,
             source_root: Some(root.clone()),
         })
     }
@@ -707,6 +727,16 @@ impl Are {
             .map(AreRoom::to_struct)
             .collect::<Vec<GffStruct>>();
         upsert_field(&mut root, "Rooms", GffValue::List(room_structs));
+        let expansion_structs = self
+            .expansion_list
+            .iter()
+            .map(AreExpansionEntry::to_struct)
+            .collect::<Vec<GffStruct>>();
+        upsert_field(
+            &mut root,
+            "Expansion_List",
+            GffValue::List(expansion_structs),
+        );
 
         Gff::new(*b"ARE ", root)
     }
@@ -754,12 +784,12 @@ impl AreMap {
             map_zoom: get_i32(structure, "MapZoom").unwrap_or(0),
             map_res_x: get_i32(structure, "MapResX").unwrap_or(0),
             map_point_1: [
-                get_f32(structure, "MapPt1X").unwrap_or(0.0),
-                get_f32(structure, "MapPt1Y").unwrap_or(0.0),
+                get_map_point_f32(structure, "MapPt1X").unwrap_or(0.0),
+                get_map_point_f32(structure, "MapPt1Y").unwrap_or(0.0),
             ],
             map_point_2: [
-                get_f32(structure, "MapPt2X").unwrap_or(0.0),
-                get_f32(structure, "MapPt2Y").unwrap_or(0.0),
+                get_map_point_f32(structure, "MapPt2X").unwrap_or(0.0),
+                get_map_point_f32(structure, "MapPt2Y").unwrap_or(0.0),
             ],
             world_point_1: [
                 get_f32(structure, "WorldPt1X").unwrap_or(0.0),
@@ -842,19 +872,36 @@ pub struct AreRoom {
     pub force_rating: i32,
     /// Weather-disable flag (`DisableWeather`, K2).
     pub disable_weather: bool,
+    /// Per-room part sound definitions (`PartSounds` list).
+    pub part_sounds: Vec<ArePartSound>,
     source_struct: Option<GffStruct>,
 }
 
 impl AreRoom {
-    fn from_struct(structure: &GffStruct) -> Self {
-        Self {
+    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
+        let part_sounds = match structure.field("PartSounds") {
+            Some(GffValue::List(part_sound_structs)) => part_sound_structs
+                .iter()
+                .map(ArePartSound::from_struct)
+                .collect::<Result<Vec<_>, _>>()?,
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "Rooms[].PartSounds",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        Ok(Self {
             room_name: get_string(structure, "RoomName").unwrap_or_default(),
             ambient_scale: get_f32(structure, "AmbientScale").unwrap_or(0.0),
             env_audio: get_i32(structure, "EnvAudio").unwrap_or(0),
             force_rating: get_i32(structure, "ForceRating").unwrap_or(0),
             disable_weather: get_bool(structure, "DisableWeather").unwrap_or(false),
+            part_sounds,
             source_struct: Some(structure.clone()),
-        }
+        })
     }
 
     fn to_struct(&self) -> GffStruct {
@@ -882,6 +929,135 @@ impl AreRoom {
             &mut structure,
             "DisableWeather",
             GffValue::UInt8(u8::from(self.disable_weather)),
+        );
+        let part_sound_structs = self
+            .part_sounds
+            .iter()
+            .map(ArePartSound::to_struct)
+            .collect::<Vec<GffStruct>>();
+        upsert_field(
+            &mut structure,
+            "PartSounds",
+            GffValue::List(part_sound_structs),
+        );
+        structure
+    }
+}
+
+/// Typed view over one ARE expansion-list entry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AreExpansionEntry {
+    /// Localized expansion name (`Expansion_Name`).
+    pub expansion_name: GffLocalizedString,
+    /// Expansion identifier (`Expansion_ID`).
+    pub expansion_id: i32,
+    source_struct: Option<GffStruct>,
+}
+
+impl AreExpansionEntry {
+    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
+        let expansion_name = match structure.field("Expansion_Name") {
+            Some(GffValue::LocalizedString(value)) => value.clone(),
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "Expansion_List[].Expansion_Name",
+                    expected: "LocalizedString",
+                });
+            }
+            None => GffLocalizedString::new(StrRef::invalid()),
+        };
+
+        Ok(Self {
+            expansion_name,
+            expansion_id: get_i32(structure, "Expansion_ID").unwrap_or(0),
+            source_struct: Some(structure.clone()),
+        })
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut structure = self
+            .source_struct
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(0));
+        upsert_field(
+            &mut structure,
+            "Expansion_Name",
+            GffValue::LocalizedString(self.expansion_name.clone()),
+        );
+        upsert_field(
+            &mut structure,
+            "Expansion_ID",
+            GffValue::Int32(self.expansion_id),
+        );
+        structure
+    }
+}
+
+/// Typed view over one room part-sound entry (`Rooms[].PartSounds[]`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ArePartSound {
+    /// Looping flag (`Looping`).
+    pub looping: bool,
+    /// Model part identifier (`ModelPart`).
+    pub model_part: String,
+    /// Optional omen event token (`OmenEvent`).
+    pub omen_event: String,
+    /// Sound resref (`Sound`).
+    pub sound: String,
+    source_struct: Option<GffStruct>,
+}
+
+impl ArePartSound {
+    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
+        let looping = match structure.field("Looping") {
+            Some(GffValue::UInt8(value)) => *value != 0,
+            Some(GffValue::Int8(value)) => *value != 0,
+            Some(GffValue::UInt16(value)) => *value != 0,
+            Some(GffValue::Int16(value)) => *value != 0,
+            Some(GffValue::UInt32(value)) => *value != 0,
+            Some(GffValue::Int32(value)) => *value != 0,
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "Rooms[].PartSounds[].Looping",
+                    expected: "numeric bool",
+                });
+            }
+            None => false,
+        };
+
+        Ok(Self {
+            looping,
+            model_part: get_string(structure, "ModelPart").unwrap_or_default(),
+            omen_event: get_string(structure, "OmenEvent").unwrap_or_default(),
+            sound: get_resref(structure, "Sound").unwrap_or_default(),
+            source_struct: Some(structure.clone()),
+        })
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut structure = self
+            .source_struct
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(0));
+        upsert_field(
+            &mut structure,
+            "Looping",
+            GffValue::UInt8(u8::from(self.looping)),
+        );
+        upsert_field(
+            &mut structure,
+            "ModelPart",
+            GffValue::String(self.model_part.clone()),
+        );
+        upsert_field(
+            &mut structure,
+            "OmenEvent",
+            GffValue::String(self.omen_event.clone()),
+        );
+        upsert_field(
+            &mut structure,
+            "Sound",
+            GffValue::ResRef(self.sound.clone()),
         );
         structure
     }
@@ -970,6 +1146,20 @@ fn get_f32(structure: &GffStruct, label: &str) -> Option<f32> {
     match structure.field(label) {
         Some(GffValue::Single(value)) => Some(*value),
         Some(GffValue::Double(value)) => Some(*value as f32),
+        _ => None,
+    }
+}
+
+fn get_map_point_f32(structure: &GffStruct, label: &str) -> Option<f32> {
+    match structure.field(label) {
+        Some(GffValue::Single(value)) => Some(*value),
+        Some(GffValue::Double(value)) => Some(*value as f32),
+        Some(GffValue::Int32(value)) => Some(*value as f32),
+        Some(GffValue::UInt32(value)) => Some(*value as f32),
+        Some(GffValue::Int16(value)) => Some(f32::from(*value)),
+        Some(GffValue::UInt16(value)) => Some(f32::from(*value)),
+        Some(GffValue::Int8(value)) => Some(f32::from(*value)),
+        Some(GffValue::UInt8(value)) => Some(f32::from(*value)),
         _ => None,
     }
 }
@@ -1114,20 +1304,21 @@ mod tests {
         assert_eq!(are.map.map_zoom, 1);
         assert_eq!(are.map.map_res_x, 18);
         assert_eq!(are.rooms.len(), 2);
+        assert!(are.expansion_list.is_empty());
         assert_eq!(are.rooms[0].room_name, "002ebo");
         assert!(are.rooms[0].disable_weather);
+        assert!(are.rooms[0].part_sounds.is_empty());
     }
 
     #[test]
-    fn preserves_unmodeled_fields_when_rebuilding_gff() {
+    fn preserves_expansion_list_through_roundtrip() {
         let are = read_are_from_bytes(PYKOTOR_TEST_ARE).expect("fixture must parse");
         let rebuilt = are.to_gff();
 
-        // Not currently modeled in `Are`, should be preserved via source template.
         let expansion_list = rebuilt
             .root
             .field("Expansion_List")
-            .expect("unmodeled root field must remain");
+            .expect("typed root field must remain");
         match expansion_list {
             GffValue::List(entries) => assert!(entries.is_empty()),
             _ => panic!("Expansion_List must remain a list"),
@@ -1148,6 +1339,18 @@ mod tests {
         are.player_vs_player = 2;
         are.map.map_zoom = 7;
         are.rooms[0].ambient_scale = 0.5;
+        are.expansion_list.push(AreExpansionEntry {
+            expansion_name: GffLocalizedString::new(StrRef::from_raw(321)),
+            expansion_id: 42,
+            source_struct: None,
+        });
+        are.rooms[0].part_sounds.push(ArePartSound {
+            looping: true,
+            model_part: "ROOM_A".to_string(),
+            omen_event: "ON_ENTER".to_string(),
+            sound: "amb_rooma".to_string(),
+            source_struct: None,
+        });
 
         let encoded = write_are_to_vec(&are).expect("encode");
         let reparsed = read_are_from_bytes(&encoded).expect("decode");
@@ -1163,6 +1366,17 @@ mod tests {
         assert_eq!(reparsed.player_vs_player, 2);
         assert_eq!(reparsed.map.map_zoom, 7);
         assert_eq!(reparsed.rooms[0].ambient_scale, 0.5);
+        assert_eq!(reparsed.expansion_list.len(), 1);
+        assert_eq!(reparsed.expansion_list[0].expansion_id, 42);
+        assert_eq!(
+            reparsed.expansion_list[0].expansion_name.string_ref.raw(),
+            321
+        );
+        assert_eq!(reparsed.rooms[0].part_sounds.len(), 1);
+        assert!(reparsed.rooms[0].part_sounds[0].looping);
+        assert_eq!(reparsed.rooms[0].part_sounds[0].model_part, "ROOM_A");
+        assert_eq!(reparsed.rooms[0].part_sounds[0].omen_event, "ON_ENTER");
+        assert_eq!(reparsed.rooms[0].part_sounds[0].sound, "amb_rooma");
         assert_eq!(reparsed.rooms.len(), 2);
     }
 
@@ -1193,6 +1407,73 @@ mod tests {
             AreError::TypeMismatch {
                 field: "Rooms",
                 expected: "List"
+            }
+        ));
+    }
+
+    #[test]
+    fn map_points_accept_int_encoding_for_k1_parity() {
+        let mut root = GffStruct::new(-1);
+        let mut map = GffStruct::new(0);
+        map.push_field("MapPt1X", GffValue::Int32(10));
+        map.push_field("MapPt1Y", GffValue::Int32(20));
+        map.push_field("MapPt2X", GffValue::UInt16(30));
+        map.push_field("MapPt2Y", GffValue::UInt8(40));
+        root.push_field("Map", GffValue::Struct(Box::new(map)));
+        let gff = Gff::new(*b"ARE ", root);
+
+        let are = Are::from_gff(&gff).expect("must parse");
+        assert_eq!(are.map.map_point_1, [10.0, 20.0]);
+        assert_eq!(are.map.map_point_2, [30.0, 40.0]);
+    }
+
+    #[test]
+    fn type_mismatch_on_expansion_list_field_is_error() {
+        let mut root = GffStruct::new(-1);
+        root.push_field("Expansion_List", GffValue::UInt32(7));
+        let gff = Gff::new(*b"ARE ", root);
+        let err = Are::from_gff(&gff).expect_err("must fail");
+        assert!(matches!(
+            err,
+            AreError::TypeMismatch {
+                field: "Expansion_List",
+                expected: "List"
+            }
+        ));
+    }
+
+    #[test]
+    fn type_mismatch_on_room_part_sounds_field_is_error() {
+        let mut root = GffStruct::new(-1);
+        let mut room = GffStruct::new(0);
+        room.push_field("PartSounds", GffValue::UInt32(7));
+        root.push_field("Rooms", GffValue::List(vec![room]));
+        let gff = Gff::new(*b"ARE ", root);
+        let err = Are::from_gff(&gff).expect_err("must fail");
+        assert!(matches!(
+            err,
+            AreError::TypeMismatch {
+                field: "Rooms[].PartSounds",
+                expected: "List"
+            }
+        ));
+    }
+
+    #[test]
+    fn type_mismatch_on_part_sound_looping_field_is_error() {
+        let mut root = GffStruct::new(-1);
+        let mut room = GffStruct::new(0);
+        let mut part_sound = GffStruct::new(0);
+        part_sound.push_field("Looping", GffValue::String("yes".to_string()));
+        room.push_field("PartSounds", GffValue::List(vec![part_sound]));
+        root.push_field("Rooms", GffValue::List(vec![room]));
+        let gff = Gff::new(*b"ARE ", root);
+        let err = Are::from_gff(&gff).expect_err("must fail");
+        assert!(matches!(
+            err,
+            AreError::TypeMismatch {
+                field: "Rooms[].PartSounds[].Looping",
+                expected: "numeric bool"
             }
         ));
     }

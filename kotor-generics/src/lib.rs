@@ -7,14 +7,18 @@
 #![deny(missing_docs)]
 
 /// Current implementation status for this crate.
-pub const PORT_STATUS: &str = "are-utc-uti-bootstrap";
+pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-bootstrap";
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
 /// Typed UTC (`.utc`) model and conversion helpers.
 pub mod utc;
+/// Typed UTD (`.utd`) model and conversion helpers.
+pub mod utd;
 /// Typed UTI (`.uti`) model and conversion helpers.
 pub mod uti;
+/// Typed UTP (`.utp`) model and conversion helpers.
+pub mod utp;
 
 /// Reads typed ARE data from a reader.
 pub use are::read_are;
@@ -48,6 +52,18 @@ pub use utc::UtcClass;
 pub use utc::UtcError;
 /// Typed UTC skill set model.
 pub use utc::UtcSkills;
+/// Reads typed UTD data from a reader.
+pub use utd::read_utd;
+/// Reads typed UTD data from bytes.
+pub use utd::read_utd_from_bytes;
+/// Writes typed UTD data to a writer.
+pub use utd::write_utd;
+/// Writes typed UTD data to bytes.
+pub use utd::write_utd_to_vec;
+/// Typed UTD model.
+pub use utd::Utd;
+/// Errors produced while reading/writing typed UTD data.
+pub use utd::UtdError;
 /// Reads typed UTI data from a reader.
 pub use uti::read_uti;
 /// Reads typed UTI data from bytes.
@@ -62,3 +78,17 @@ pub use uti::Uti;
 pub use uti::UtiError;
 /// Typed UTI property entry model.
 pub use uti::UtiProperty;
+/// Reads typed UTP data from a reader.
+pub use utp::read_utp;
+/// Reads typed UTP data from bytes.
+pub use utp::read_utp_from_bytes;
+/// Writes typed UTP data to a writer.
+pub use utp::write_utp;
+/// Writes typed UTP data to bytes.
+pub use utp::write_utp_to_vec;
+/// Typed UTP model.
+pub use utp::Utp;
+/// Errors produced while reading/writing typed UTP data.
+pub use utp::UtpError;
+/// Typed UTP inventory entry model.
+pub use utp::UtpInventoryItem;

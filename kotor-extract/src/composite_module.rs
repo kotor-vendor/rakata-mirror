@@ -34,6 +34,8 @@ use kotor_formats::{
 use kotor_resource::ResourceTypeCode;
 use thiserror::Error;
 
+use crate::fs_case::find_case_insensitive_file;
+
 #[cfg(feature = "tracing")]
 macro_rules! trace_debug {
     ($($arg:tt)*) => {
@@ -514,7 +516,14 @@ fn load_optional_rim(
     source_kind: CompositeModuleSource,
 ) -> Result<Option<Rim>, CompositeModuleError> {
     let file_name = format!("{module_root}{}", source_kind.suffix());
-    let Some(path) = find_case_insensitive_source_path(directory, &file_name, source_kind)? else {
+    let Some(path) = find_case_insensitive_file(directory, &file_name).map_err(|source| {
+        CompositeModuleError::Io {
+            source,
+            path: directory.join(&file_name),
+            source_kind,
+        }
+    })?
+    else {
         trace_debug!(source = ?source_kind, "composite source file not found");
         return Ok(None);
     };
@@ -538,7 +547,14 @@ fn load_optional_erf(
     source_kind: CompositeModuleSource,
 ) -> Result<Option<Erf>, CompositeModuleError> {
     let file_name = format!("{module_root}{}", source_kind.suffix());
-    let Some(path) = find_case_insensitive_source_path(directory, &file_name, source_kind)? else {
+    let Some(path) = find_case_insensitive_file(directory, &file_name).map_err(|source| {
+        CompositeModuleError::Io {
+            source,
+            path: directory.join(&file_name),
+            source_kind,
+        }
+    })?
+    else {
         trace_debug!(source = ?source_kind, "composite source file not found");
         return Ok(None);
     };
@@ -554,75 +570,6 @@ fn load_optional_erf(
             source,
             source_kind,
         })
-}
-
-fn find_case_insensitive_source_path(
-    directory: &Path,
-    expected_file_name: &str,
-    source_kind: CompositeModuleSource,
-) -> Result<Option<PathBuf>, CompositeModuleError> {
-    let mut matches = Vec::new();
-    let entries = std::fs::read_dir(directory).map_err(|source| CompositeModuleError::Io {
-        source,
-        path: directory.join(expected_file_name),
-        source_kind,
-    })?;
-
-    for entry in entries {
-        let entry = entry.map_err(|source| CompositeModuleError::Io {
-            source,
-            path: directory.join(expected_file_name),
-            source_kind,
-        })?;
-        let path = entry.path();
-        if !path.is_file() {
-            continue;
-        }
-
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if name.eq_ignore_ascii_case(expected_file_name) {
-            matches.push(path);
-        }
-    }
-
-    if matches.is_empty() {
-        trace_debug!(
-            source = ?source_kind,
-            expected = expected_file_name,
-            "no case-insensitive source match found"
-        );
-        return Ok(None);
-    }
-
-    // Deterministic tie-break policy for case-only collisions:
-    // sort by lowercase filename, then original filename bytes.
-    matches.sort_by(|a, b| {
-        let a_name = a
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or_default();
-        let b_name = b
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or_default();
-        a_name
-            .to_ascii_lowercase()
-            .cmp(&b_name.to_ascii_lowercase())
-            .then(a_name.cmp(b_name))
-    });
-
-    let selected = matches.into_iter().next();
-    #[cfg(feature = "tracing")]
-    if let Some(path) = &selected {
-        trace_debug!(
-            source = ?source_kind,
-            selected = %path.display(),
-            "selected deterministic case-insensitive source match"
-        );
-    }
-    Ok(selected)
 }
 
 #[cfg(test)]

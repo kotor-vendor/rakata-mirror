@@ -3,6 +3,7 @@
 //! This module binds one parsed KEY index to a filesystem base path and
 //! provides convenience lookup helpers that load BIF payload bytes.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -20,6 +21,7 @@ use kotor_resource::ResourceTypeCode;
 pub struct KeyFile {
     key_path: PathBuf,
     bif_base_path: PathBuf,
+    bif_path_index: BifPathIndex,
     key: Key,
 }
 
@@ -47,6 +49,7 @@ impl KeyFile {
         Ok(Self {
             key_path: key_path.to_path_buf(),
             bif_base_path: bif_base_path.to_path_buf(),
+            bif_path_index: BifPathIndex::build(bif_base_path),
             key: read_key_from_bytes(&bytes)?,
         })
     }
@@ -76,10 +79,51 @@ impl KeyFile {
     }
 
     /// Resolves one BIF path by KEY BIF index.
+    ///
+    /// Resolution order:
+    /// 1. direct `<base>/<key-relative-path>`
+    /// 2. `<base>/data/<key-relative-path>`
+    /// 3. case-insensitive indexed relative path match
+    /// 4. case-insensitive indexed basename match
     pub fn bif_path_by_index(&self, bif_index: u32) -> Option<PathBuf> {
         let index = usize::try_from(bif_index).ok()?;
         let filename = self.key.bif_entries.get(index)?.filename.as_str();
-        Some(self.bif_base_path.join(parse_key_relative_path(filename)))
+        self.resolve_bif_path(filename)
+    }
+
+    fn resolve_bif_path(&self, key_filename: &str) -> Option<PathBuf> {
+        let normalized = normalize_key_bif_name(key_filename);
+        if normalized.is_empty() {
+            return None;
+        }
+
+        let relative = parse_key_relative_path(&normalized);
+        let direct = self.bif_base_path.join(&relative);
+        if direct.exists() {
+            return Some(direct);
+        }
+
+        let direct_data = self.bif_base_path.join("data").join(&relative);
+        if direct_data.exists() {
+            return Some(direct_data);
+        }
+
+        let relative_key = normalized.to_ascii_lowercase();
+        if let Some(path) = self.bif_path_index.by_relposix.get(&relative_key) {
+            if path.exists() {
+                return Some(path.clone());
+            }
+        }
+
+        let basename = Path::new(&normalized)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .map(str::to_ascii_lowercase)?;
+        self.bif_path_index
+            .by_basename
+            .get(&basename)
+            .filter(|path| path.exists())
+            .cloned()
     }
 
     /// Reads one BIF archive by KEY BIF index.
@@ -126,6 +170,88 @@ fn parse_key_relative_path(filename: &str) -> PathBuf {
         }
     }
     path
+}
+
+fn normalize_key_bif_name(filename: &str) -> String {
+    filename
+        .replace('\\', "/")
+        .trim_start_matches('/')
+        .trim_start_matches("./")
+        .to_string()
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct BifPathIndex {
+    by_basename: HashMap<String, PathBuf>,
+    by_relposix: HashMap<String, PathBuf>,
+}
+
+impl BifPathIndex {
+    fn build(base_path: &Path) -> Self {
+        let mut files = Vec::new();
+        collect_bif_files_recursive(base_path, &mut files);
+
+        files.sort_by(|a, b| {
+            let a_key = a
+                .strip_prefix(base_path)
+                .unwrap_or(a)
+                .to_string_lossy()
+                .to_ascii_lowercase();
+            let b_key = b
+                .strip_prefix(base_path)
+                .unwrap_or(b)
+                .to_string_lossy()
+                .to_ascii_lowercase();
+            a_key.cmp(&b_key).then(a.cmp(b))
+        });
+
+        let mut index = Self::default();
+        for path in files {
+            let Ok(relative) = path.strip_prefix(base_path) else {
+                continue;
+            };
+            let rel_key = relative
+                .to_string_lossy()
+                .replace('\\', "/")
+                .to_ascii_lowercase();
+            index
+                .by_relposix
+                .entry(rel_key)
+                .or_insert_with(|| path.clone());
+
+            let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            index
+                .by_basename
+                .entry(file_name.to_ascii_lowercase())
+                .or_insert(path);
+        }
+        index
+    }
+}
+
+fn collect_bif_files_recursive(directory: &Path, output: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_bif_files_recursive(&path, output);
+            continue;
+        }
+        if !path.is_file() {
+            continue;
+        }
+        let is_bif = path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("bif"));
+        if is_bif {
+            output.push(path);
+        }
+    }
 }
 
 /// Errors produced by KEY/BIF primitives.
@@ -235,6 +361,62 @@ mod tests {
             .resource(&resref, resource_type)
             .expect("lookup should succeed");
         assert_eq!(resolved, None);
+
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn resolves_bif_from_data_directory_when_key_stores_basename() {
+        let resource_id = ResourceId::from_parts(0, 0).expect("valid resource id");
+        let resource_type = ResourceTypeCode::from(ResourceType::Utc);
+
+        let mut bif = Bif::new();
+        bif.push_resource_with_type(resource_id, resource_type, b"npc".to_vec());
+        let bif_bytes = write_bif_to_vec(&bif).expect("write bif");
+
+        let mut key = Key::new();
+        key.push_bif_entry("templates.bif", bif_bytes.len() as u32, 0);
+        key.push_resource_with_type("p_bastila", resource_type, resource_id);
+        let key_bytes = write_key_to_vec(&key).expect("write key");
+
+        let root = unique_test_dir();
+        let data_dir = root.join("data");
+        fs::create_dir_all(&data_dir).expect("create data dir");
+        let bif_path = data_dir.join("templates.bif");
+        let key_path = root.join("chitin.key");
+        fs::write(&bif_path, bif_bytes).expect("write bif");
+        fs::write(&key_path, key_bytes).expect("write key");
+
+        let key_file = KeyFile::read_from_file_with_base(&key_path, &root).expect("load keyfile");
+        assert_eq!(key_file.bif_path_by_index(0), Some(bif_path));
+
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn resolves_bif_case_insensitively_from_path_index() {
+        let resource_id = ResourceId::from_parts(0, 0).expect("valid resource id");
+        let resource_type = ResourceTypeCode::from(ResourceType::Utc);
+
+        let mut bif = Bif::new();
+        bif.push_resource_with_type(resource_id, resource_type, b"npc".to_vec());
+        let bif_bytes = write_bif_to_vec(&bif).expect("write bif");
+
+        let mut key = Key::new();
+        key.push_bif_entry("data\\templates.bif", bif_bytes.len() as u32, 0);
+        key.push_resource_with_type("p_bastila", resource_type, resource_id);
+        let key_bytes = write_key_to_vec(&key).expect("write key");
+
+        let root = unique_test_dir();
+        let data_dir = root.join("Data");
+        fs::create_dir_all(&data_dir).expect("create data dir");
+        let bif_path = data_dir.join("Templates.BIF");
+        let key_path = root.join("chitin.key");
+        fs::write(&bif_path, bif_bytes).expect("write bif");
+        fs::write(&key_path, key_bytes).expect("write key");
+
+        let key_file = KeyFile::read_from_file_with_base(&key_path, &root).expect("load keyfile");
+        assert_eq!(key_file.bif_path_by_index(0), Some(bif_path));
 
         fs::remove_dir_all(root).expect("cleanup");
     }

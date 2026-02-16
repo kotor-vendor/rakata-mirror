@@ -11,6 +11,7 @@ use kotor_core::ResRef;
 use kotor_formats::Key;
 use kotor_resource::ResourceTypeCode;
 
+use crate::fs_case::find_case_insensitive_file;
 use crate::keyfile::{KeyFile, KeyFileError};
 
 /// Canonical `chitin.key` wrapper for one game root.
@@ -24,7 +25,10 @@ impl Chitin {
     /// Loads `chitin.key` from `<game_root>/chitin.key`.
     pub fn read_from_root(game_root: impl AsRef<Path>) -> Result<Self, ChitinError> {
         let game_root = game_root.as_ref().to_path_buf();
-        let key_path = game_root.join("chitin.key");
+        let key_path = find_case_insensitive_file(&game_root, "chitin.key")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| game_root.join("chitin.key"));
         let key_file = KeyFile::read_from_file_with_base(&key_path, &game_root)?;
         Ok(Self {
             game_root,
@@ -108,6 +112,37 @@ mod tests {
         fs::create_dir_all(&data_dir).expect("create data dir");
         fs::write(data_dir.join("templates.bif"), bif_bytes).expect("write bif");
         fs::write(root.join("chitin.key"), key_bytes).expect("write key");
+
+        let chitin = Chitin::read_from_root(&root).expect("load chitin");
+        let resref = ResRef::new("p_bastila").expect("valid resref");
+        let data = chitin
+            .resource(&resref, resource_type)
+            .expect("resolve")
+            .expect("resource exists");
+        assert_eq!(data, b"utc");
+
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn loads_case_insensitive_chitin_key_name() {
+        let resource_id = ResourceId::from_parts(0, 0).expect("valid resource id");
+        let resource_type = ResourceTypeCode::from(ResourceType::Utc);
+
+        let mut bif = Bif::new();
+        bif.push_resource_with_type(resource_id, resource_type, b"utc".to_vec());
+        let bif_bytes = write_bif_to_vec(&bif).expect("write bif");
+
+        let mut key = Key::new();
+        key.push_bif_entry("data\\templates.bif", bif_bytes.len() as u32, 0);
+        key.push_resource_with_type("p_bastila", resource_type, resource_id);
+        let key_bytes = write_key_to_vec(&key).expect("write key");
+
+        let root = unique_test_dir();
+        let data_dir = root.join("data");
+        fs::create_dir_all(&data_dir).expect("create data dir");
+        fs::write(data_dir.join("templates.bif"), bif_bytes).expect("write bif");
+        fs::write(root.join("ChItIn.KeY"), key_bytes).expect("write key");
 
         let chitin = Chitin::read_from_root(&root).expect("load chitin");
         let resref = ResRef::new("p_bastila").expect("valid resref");

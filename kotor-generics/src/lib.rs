@@ -9,7 +9,7 @@
 mod gff_helpers;
 
 /// Current implementation status for this crate.
-pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-uts-utt-bootstrap";
+pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-uts-utt-utw-bootstrap";
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
@@ -29,6 +29,8 @@ pub mod utp;
 pub mod uts;
 /// Typed UTT (`.utt`) model and conversion helpers.
 pub mod utt;
+/// Typed UTW (`.utw`) model and conversion helpers.
+pub mod utw;
 
 /// Reads typed ARE data from a reader.
 pub use are::read_are;
@@ -148,3 +150,15 @@ pub use utt::write_utt_to_vec;
 pub use utt::Utt;
 /// Errors produced while reading/writing typed UTT data.
 pub use utt::UttError;
+/// Reads typed UTW data from a reader.
+pub use utw::read_utw;
+/// Reads typed UTW data from bytes.
+pub use utw::read_utw_from_bytes;
+/// Writes typed UTW data to a writer.
+pub use utw::write_utw;
+/// Writes typed UTW data to bytes.
+pub use utw::write_utw_to_vec;
+/// Typed UTW model.
+pub use utw::Utw;
+/// Errors produced while reading/writing typed UTW data.
+pub use utw::UtwError;

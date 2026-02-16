@@ -76,11 +76,8 @@ pub struct PartyTableModel {
     pub available_npcs: Vec<AvailableNpcModel>,
     /// Journal entries.
     pub journal_entries: Vec<JournalEntryModel>,
-    /// K1 often omits this; keep optional and preserve absence.
-    pub components: Option<u32>,
-    /// K1 often omits this; keep optional and preserve absence.
-    pub chemicals: Option<u32>,
-    // TODO(scope): TSL-only `PT_INFLUENCE` is intentionally not modeled in K1 backend APIs.
+    // TODO(scope): TSL-only `PT_ITEM_COMPONEN`, `PT_ITEM_CHEMICAL`, and `PT_INFLUENCE`
+    // are intentionally not modeled in K1 backend APIs.
 }
 
 /// Party member row.

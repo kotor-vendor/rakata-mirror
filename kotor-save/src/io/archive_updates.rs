@@ -9,6 +9,7 @@ use kotor_formats::{
     read_gff_from_bytes, read_save_archive_from_bytes, write_gff_to_vec, write_save_archive_to_vec,
     GffValue,
 };
+use kotor_resource::ResourceType;
 
 use crate::model::{CharacterModel, DoorModel};
 
@@ -114,7 +115,7 @@ fn update_module_doors(
     )?;
     let mut module_archive =
         read_save_archive_from_bytes(&opened.archive.resources[module_index].data)?;
-    let Some((git_index, mut git_gff)) = read_module_git_gff(&module_archive) else {
+    let Some((git_index, mut git_gff)) = read_module_git_gff(&module_archive, module_resref) else {
         return Ok(());
     };
     let list = match field_mut(&mut git_gff.root, "Door List") {
@@ -184,7 +185,16 @@ fn update_module_leader(
     let module_ifo_index = module_archive
         .resources
         .iter()
-        .position(|resource| resource.resref.eq_ignore_ascii_case("module"))
+        .position(|resource| {
+            resource.resource_type.known_type() == Some(ResourceType::Ifo)
+                && resource.resref.eq_ignore_ascii_case("module")
+        })
+        .or_else(|| {
+            module_archive
+                .resources
+                .iter()
+                .position(|resource| resource.resref.eq_ignore_ascii_case("module"))
+        })
         .ok_or(SaveEditorError::MissingArchiveResource {
             resource: format!("{module_resref}:module"),
         })?;

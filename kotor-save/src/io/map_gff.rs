@@ -12,6 +12,7 @@ use kotor_formats::{
     GffLocalizedSubstring, GffStruct, GffValue,
 };
 use kotor_fs::find_case_insensitive_file;
+use kotor_resource::ResourceType;
 
 use crate::model::{
     AvailableNpcModel, BooleanGlobalModel, CharacterModel, DoorModel, GlobalsModel,
@@ -128,9 +129,9 @@ pub(super) fn parse_nfo(gff: &Gff) -> Result<SaveNfoModel, SaveEditorError> {
 
 pub(super) fn parse_characters(archive: &Erf, nfo: &SaveNfoModel) -> Vec<CharacterModel> {
     let mut characters = Vec::new();
-    // TODO(scope): verify native fallback order for leader extraction across
-    // module IFO vs pifo save data; current behavior prefers module leader and
-    // falls back to pifo when the module path is unavailable.
+    // K1 runtime has explicit module-list and pifo loading paths. For save
+    // editing, prefer module leader data and fall back to pifo only when
+    // module leader data is unavailable.
     if let Some(leader) =
         parse_module_leader(archive, &nfo.last_module).or_else(|| parse_pifo_leader(archive))
     {
@@ -174,7 +175,16 @@ fn parse_module_leader(archive: &Erf, module_resref: &str) -> Option<CharacterMo
     let module_ifo = module_archive
         .resources
         .iter()
-        .find(|resource| resource.resref.eq_ignore_ascii_case("module"))?;
+        .find(|resource| {
+            resource.resource_type.known_type() == Some(ResourceType::Ifo)
+                && resource.resref.eq_ignore_ascii_case("module")
+        })
+        .or_else(|| {
+            module_archive
+                .resources
+                .iter()
+                .find(|resource| resource.resref.eq_ignore_ascii_case("module"))
+        })?;
     let gff = read_gff_from_bytes(&module_ifo.data).ok()?;
     let leader = read_leader_from_module_ifo_gff(&gff)?;
     let tag = read_optional_string(leader, "module.ifo", "Tag")
@@ -252,7 +262,7 @@ pub(super) fn parse_doors(archive: &Erf, module_resref: &str) -> Vec<DoorModel> 
     let Ok(module_archive) = read_save_archive_from_bytes(&module.data) else {
         return Vec::new();
     };
-    let Some((_, git_gff)) = read_module_git_gff(&module_archive) else {
+    let Some((_, git_gff)) = read_module_git_gff(&module_archive, module_resref) else {
         return Vec::new();
     };
     let Some(GffValue::List(doors)) = git_gff.root.field("Door List") else {
@@ -280,10 +290,39 @@ pub(super) fn parse_doors(archive: &Erf, module_resref: &str) -> Vec<DoorModel> 
         .collect()
 }
 
-pub(super) fn read_module_git_gff(module_archive: &Erf) -> Option<(usize, Gff)> {
-    // TODO(scope): verify native module-GIT selection semantics in save-module
-    // archives. Current policy picks the first GFF resource containing
-    // "Door List", which is deterministic but not yet native-verified.
+pub(super) fn read_module_git_gff(
+    module_archive: &Erf,
+    preferred_resref: &str,
+) -> Option<(usize, Gff)> {
+    // K1 writes GIT resources using resource type GIT (2023) and area resref.
+    // Prefer the typed + matching-resref entry first, then fallback to typed
+    // GIT, then fallback to legacy heuristic for compatibility data.
+    for (index, resource) in module_archive.resources.iter().enumerate() {
+        if resource.resource_type.known_type() != Some(ResourceType::Git)
+            || !resource.resref.eq_ignore_ascii_case(preferred_resref)
+        {
+            continue;
+        }
+        let Ok(gff) = read_gff_from_bytes(&resource.data) else {
+            continue;
+        };
+        if matches!(gff.root.field("Door List"), Some(GffValue::List(_))) {
+            return Some((index, gff));
+        }
+    }
+
+    for (index, resource) in module_archive.resources.iter().enumerate() {
+        if resource.resource_type.known_type() != Some(ResourceType::Git) {
+            continue;
+        }
+        let Ok(gff) = read_gff_from_bytes(&resource.data) else {
+            continue;
+        };
+        if matches!(gff.root.field("Door List"), Some(GffValue::List(_))) {
+            return Some((index, gff));
+        }
+    }
+
     for (index, resource) in module_archive.resources.iter().enumerate() {
         let Ok(gff) = read_gff_from_bytes(&resource.data) else {
             continue;
@@ -383,8 +422,6 @@ pub(super) fn parse_partytable(gff: &Gff) -> Result<PartyTableModel, SaveEditorE
         members,
         available_npcs,
         journal_entries,
-        components: read_optional_u32(root, "partytable", "PT_ITEM_COMPONEN")?,
-        chemicals: read_optional_u32(root, "partytable", "PT_ITEM_CHEMICAL")?,
     })
 }
 
@@ -515,16 +552,6 @@ pub(super) fn write_partytable(
         .collect::<Vec<_>>();
     set_field(root, "JNL_Entries", GffValue::List(journal_entries));
 
-    if let Some(components) = model.components {
-        set_field(root, "PT_ITEM_COMPONEN", GffValue::UInt32(components));
-    } else {
-        remove_field(root, "PT_ITEM_COMPONEN");
-    }
-    if let Some(chemicals) = model.chemicals {
-        set_field(root, "PT_ITEM_CHEMICAL", GffValue::UInt32(chemicals));
-    } else {
-        remove_field(root, "PT_ITEM_CHEMICAL");
-    }
     Ok(())
 }
 

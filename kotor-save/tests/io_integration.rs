@@ -8,8 +8,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use kotor_formats::{
-    read_save_archive_from_bytes, write_gff_to_vec, write_save_archive_to_vec, write_tga_to_vec,
-    Erf, ErfFileType, Gff, GffField, GffLocalizedString, GffStruct, GffValue, Tga,
+    read_gff_from_bytes, read_save_archive_from_bytes, write_gff_to_vec, write_save_archive_to_vec,
+    write_tga_to_vec, Erf, ErfFileType, Gff, GffField, GffLocalizedString, GffStruct, GffValue,
+    Tga,
 };
 use kotor_resource::{ResourceType, ResourceTypeCode};
 
@@ -20,25 +21,19 @@ use kotor_save::{
 
 #[test]
 fn gff_extraction_missing_optional_fields_is_supported() {
-    let save_path = write_fixture_save(false, false, None).expect("fixture save should write");
+    let save_path = write_fixture_save(false, None).expect("fixture save should write");
     let opened = open_save(&save_path).expect("save should open");
 
     assert_eq!(opened.model.nfo.pc_name, None);
     assert_eq!(opened.model.globals.numbers.len(), 2);
     assert_eq!(opened.model.globals.booleans.len(), 3);
-    assert_eq!(opened.model.party.components, None);
-    assert_eq!(opened.model.party.chemicals, None);
     cleanup_file(&save_path);
 }
 
 #[test]
 fn gff_extraction_invalid_required_field_type_returns_structured_error() {
-    let save_path = write_fixture_save(
-        true,
-        true,
-        Some(("PT_GOLD", GffValue::String("bad".into()))),
-    )
-    .expect("fixture save should write");
+    let save_path = write_fixture_save(true, Some(("PT_GOLD", GffValue::String("bad".into()))))
+        .expect("fixture save should write");
     let error = open_save(&save_path).expect_err("open must fail");
     assert!(matches!(
         error,
@@ -53,16 +48,14 @@ fn gff_extraction_invalid_required_field_type_returns_structured_error() {
 
 #[test]
 fn write_mapping_uses_expected_gff_field_types() {
-    let save_path = write_fixture_save(true, true, None).expect("fixture save should write");
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
     let mut opened = open_save(&save_path).expect("save should open");
 
-    opened.model.nfo.cheat_used = true;
+    opened.model.nfo.cheat_used = false;
+    opened.model.party.cheat_used = true;
     opened.model.nfo.time_played = 123_456;
     opened.model.party.credits = 987_654;
     opened.model.party.party_xp = 42;
-    opened.model.party.components = Some(17);
-    opened.model.party.chemicals = Some(99);
-
     let _backup = save_in_place_with_backup(&mut opened).expect("save should succeed");
 
     let bytes = std::fs::read(&save_path).expect("save must be readable");
@@ -73,6 +66,10 @@ fn write_mapping_uses_expected_gff_field_types() {
 
     assert!(matches!(
         nfo.root.field("CHEATUSED"),
+        Some(GffValue::UInt8(1))
+    ));
+    assert!(matches!(
+        party.root.field("PT_CHEAT_USED"),
         Some(GffValue::UInt8(1))
     ));
     assert!(matches!(
@@ -95,8 +92,36 @@ fn write_mapping_uses_expected_gff_field_types() {
 }
 
 #[test]
+fn save_syncs_savenfo_cheatused_from_partytable_cheat_flag() {
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
+    let mut opened = open_save(&save_path).expect("save should open");
+
+    opened.model.nfo.cheat_used = true;
+    opened.model.party.cheat_used = false;
+    save_in_place_with_backup(&mut opened).expect("save should succeed");
+
+    assert!(!opened.model.nfo.cheat_used);
+    assert!(!opened.model.party.cheat_used);
+
+    let bytes = fs::read(&save_path).expect("save must be readable");
+    let archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
+    let nfo = parse_resource_gff(&archive, "savenfo");
+    let party = parse_resource_gff(&archive, "partytable");
+    assert!(matches!(
+        nfo.root.field("CHEATUSED"),
+        Some(GffValue::UInt8(0))
+    ));
+    assert!(matches!(
+        party.root.field("PT_CHEAT_USED"),
+        Some(GffValue::UInt8(0))
+    ));
+
+    cleanup_file(&save_path);
+}
+
+#[test]
 fn archive_patch_only_changes_target_resources() {
-    let save_path = write_fixture_save(true, true, None).expect("fixture save should write");
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
     let original_bytes = std::fs::read(&save_path).expect("save must be readable");
     let original_archive =
         read_save_archive_from_bytes(&original_bytes).expect("archive should parse");
@@ -117,7 +142,7 @@ fn archive_patch_only_changes_target_resources() {
 
 #[test]
 fn backup_file_is_created_before_overwrite() {
-    let save_path = write_fixture_save(true, true, None).expect("fixture save should write");
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
     let original_bytes = std::fs::read(&save_path).expect("save must be readable");
     let mut opened = open_save(&save_path).expect("save should open");
     opened.model.nfo.save_name = "Backup Check".to_string();
@@ -132,7 +157,7 @@ fn backup_file_is_created_before_overwrite() {
 
 #[test]
 fn roundtrip_smoke_reopen_observes_persisted_values() {
-    let save_path = write_fixture_save(true, true, None).expect("fixture save should write");
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
     let mut opened = open_save(&save_path).expect("save should open");
     opened.model.nfo.save_name = "RoundtripName".into();
     opened.model.party.credits = 777;
@@ -223,6 +248,65 @@ fn split_save_keeps_missing_pcname_and_loads_screen_tga() {
 }
 
 #[test]
+fn door_parsing_prefers_typed_git_matching_module_resref() {
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
+    let bytes = fs::read(&save_path).expect("save should be readable");
+    let mut archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
+
+    let fixture_dir =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../PyKotor/Libraries/PyKotor/tests/test_files");
+    let wrong_git_bytes =
+        fs::read(fixture_dir.join("test.git")).expect("wrong git fixture should be readable");
+    let right_git_bytes = fs::read(fixture_dir.join("k1_same_git_test.git"))
+        .expect("right git fixture should be readable");
+
+    let mut module_archive = Erf::new(ErfFileType::Mod);
+    module_archive.push_resource_with_type(
+        "wrong",
+        ResourceTypeCode::from(ResourceType::Gff),
+        wrong_git_bytes,
+    );
+    module_archive.push_resource_with_type(
+        "tar_m03aa",
+        ResourceTypeCode::from(ResourceType::Git),
+        right_git_bytes,
+    );
+    let module_bytes =
+        write_save_archive_to_vec(&module_archive).expect("module archive should serialize");
+    let module_parsed =
+        read_save_archive_from_bytes(&module_bytes).expect("module archive should parse");
+    let typed_git = module_parsed
+        .resources
+        .iter()
+        .find(|resource| {
+            resource.resref.eq_ignore_ascii_case("tar_m03aa")
+                && resource.resource_type.known_type() == Some(ResourceType::Git)
+        })
+        .expect("typed git resource should exist");
+    let typed_git_gff = read_gff_from_bytes(&typed_git.data).expect("typed git gff should parse");
+    assert!(matches!(
+        typed_git_gff.root.field("Door List"),
+        Some(GffValue::List(values)) if !values.is_empty()
+    ));
+
+    archive.push_resource_with_type(
+        "tar_m03aa",
+        ResourceTypeCode::from(ResourceType::Mod),
+        module_bytes,
+    );
+
+    let save_bytes = write_save_archive_to_vec(&archive).expect("save archive should serialize");
+    fs::write(&save_path, save_bytes).expect("save file should write");
+
+    let opened = open_save(&save_path).expect("save should open");
+    assert_eq!(opened.model.nfo.last_module, "tar_m03aa");
+    assert!(!opened.model.doors.is_empty());
+    assert_eq!(opened.model.doors[0].tag, "ldr_static");
+
+    cleanup_file(&save_path);
+}
+
+#[test]
 #[ignore = "TODO(scope): replace synthetic pifo fixture with a verified real save sample"]
 fn falls_back_to_pifo_leader_when_last_module_save_is_missing() {
     let save_path = write_fixture_save_with_pifo_fallback().expect("fixture should write");
@@ -290,7 +374,7 @@ fn save_updates_pifo_leader_when_source_is_pifo() {
 
 #[test]
 fn globals_roundtrip_writes_bitpacked_boolean_values() {
-    let save_path = write_fixture_save(true, false, None).expect("fixture save should write");
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
     let mut opened = open_save(&save_path).expect("save should open");
     opened.model.globals.numbers[0].value = 9;
     opened.model.globals.booleans[1].value = true;
@@ -314,7 +398,7 @@ fn globals_roundtrip_writes_bitpacked_boolean_values() {
 
 #[test]
 fn partytable_roundtrip_syncs_member_count_and_lists() {
-    let save_path = write_fixture_save(true, false, None).expect("fixture save should write");
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
     let mut opened = open_save(&save_path).expect("save should open");
 
     opened.model.party.members.push(PartyMemberModel {
@@ -373,7 +457,6 @@ fn resource_bytes(archive: &Erf, resref: &str) -> Vec<u8> {
 
 fn write_fixture_save(
     include_pc_name: bool,
-    include_k2_crafting: bool,
     party_override: Option<(&'static str, GffValue)>,
 ) -> Result<PathBuf, SaveEditorError> {
     let mut nfo_root = GffStruct::new(-1);
@@ -391,10 +474,6 @@ fn write_fixture_save(
     party_root.push_field("PT_GOLD", GffValue::UInt32(1500));
     party_root.push_field("PT_XP_POOL", GffValue::Int32(22));
     party_root.push_field("PT_CHEAT_USED", GffValue::UInt8(0));
-    if include_k2_crafting {
-        party_root.push_field("PT_ITEM_COMPONEN", GffValue::UInt32(12));
-        party_root.push_field("PT_ITEM_CHEMICAL", GffValue::UInt32(8));
-    }
     if let Some((field, value)) = party_override {
         if let Some(existing) = party_root.fields.iter_mut().find(|f| f.label == field) {
             existing.value = value;
@@ -609,8 +688,6 @@ fn write_fixture_split_save() -> Result<PathBuf, SaveEditorError> {
     party_root.push_field("PT_GOLD", GffValue::UInt32(1500));
     party_root.push_field("PT_XP_POOL", GffValue::Int32(22));
     party_root.push_field("PT_CHEAT_USED", GffValue::UInt8(0));
-    party_root.push_field("PT_ITEM_COMPONEN", GffValue::UInt32(12));
-    party_root.push_field("PT_ITEM_CHEMICAL", GffValue::UInt32(8));
     party_root.push_field(
         "PT_MEMBERS",
         GffValue::List(vec![GffStruct::with_fields(

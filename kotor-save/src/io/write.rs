@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 
 use kotor_formats::{read_gff_from_bytes, write_gff_to_vec, write_save_archive_to_vec};
 
+use crate::model::SaveEditorModel;
+
 use super::archive_updates::apply_archive_updates;
 use super::map_gff::{
     backup_directory_files, make_backup_dir, make_backup_path, read_gff_file,
@@ -17,9 +19,8 @@ use super::{OpenedSave, SaveEditorError, SaveLayout};
 
 /// Save the edited model in place and create a backup.
 pub fn save_in_place_with_backup(opened: &mut OpenedSave) -> Result<PathBuf, SaveEditorError> {
-    // TODO(scope): verify native conflict-resolution semantics between
-    // `savenfo.CHEATUSED` and `partytable.PT_CHEAT_USED` when values diverge.
-    // Current policy writes both fields from the typed model as-is.
+    // K1 runtime writes `savenfo.CHEATUSED` from party-table cheat state.
+    synchronize_canonical_fields(&mut opened.model);
     let layout = opened.layout.clone();
     match layout {
         SaveLayout::EmbeddedInSav => save_embedded_in_sav(opened),
@@ -38,6 +39,10 @@ pub fn save_in_place_with_backup(opened: &mut OpenedSave) -> Result<PathBuf, Sav
             &partytable_path,
         ),
     }
+}
+
+fn synchronize_canonical_fields(model: &mut SaveEditorModel) {
+    model.nfo.cheat_used = model.party.cheat_used;
 }
 
 fn save_embedded_in_sav(opened: &mut OpenedSave) -> Result<PathBuf, SaveEditorError> {

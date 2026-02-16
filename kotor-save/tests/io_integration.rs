@@ -223,7 +223,7 @@ fn split_save_keeps_missing_pcname_and_loads_screen_tga() {
 }
 
 #[test]
-#[ignore = "TODO(fixtures): replace synthetic pifo fixture with a verified real save pifo sample"]
+#[ignore = "TODO(scope): replace synthetic pifo fixture with a verified real save sample"]
 fn falls_back_to_pifo_leader_when_last_module_save_is_missing() {
     let save_path = write_fixture_save_with_pifo_fallback().expect("fixture should write");
     let bytes = fs::read(&save_path).expect("save should be readable");
@@ -248,7 +248,7 @@ fn falls_back_to_pifo_leader_when_last_module_save_is_missing() {
 }
 
 #[test]
-#[ignore = "TODO(fixtures): replace synthetic pifo fixture with a verified real save pifo sample"]
+#[ignore = "TODO(scope): replace synthetic pifo fixture with a verified real save sample"]
 fn save_updates_pifo_leader_when_source_is_pifo() {
     let save_path = write_fixture_save_with_pifo_fallback().expect("fixture should write");
     let bytes = fs::read(&save_path).expect("save should be readable");

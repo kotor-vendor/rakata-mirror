@@ -10,8 +10,8 @@ use kotor_formats::{read_gff_from_bytes, write_gff_to_vec, write_save_archive_to
 
 use super::archive_updates::apply_archive_updates;
 use super::map_gff::{
-    backup_directory_files, make_backup_dir, make_backup_path, normalize_k1_consistency,
-    read_gff_file, read_screenshot_from_directory, write_globals, write_nfo, write_partytable,
+    backup_directory_files, make_backup_dir, make_backup_path, read_gff_file,
+    read_screenshot_from_directory, write_globals, write_nfo, write_partytable,
 };
 use super::{OpenedSave, SaveEditorError, SaveLayout};
 
@@ -53,8 +53,6 @@ fn save_embedded_in_sav(opened: &mut OpenedSave) -> Result<PathBuf, SaveEditorEr
         .ok_or(SaveEditorError::InternalInvariant {
             detail: "embedded save missing partytable index",
         })?;
-
-    normalize_k1_consistency(&mut opened.model);
 
     let mut savenfo_gff = read_gff_from_bytes(&opened.archive.resources[savenfo_index].data)
         .map_err(|source| SaveEditorError::GffParse {
@@ -115,8 +113,6 @@ fn save_directory_layout(
     globalvars_path: &Path,
     partytable_path: &Path,
 ) -> Result<PathBuf, SaveEditorError> {
-    normalize_k1_consistency(&mut opened.model);
-
     let mut savenfo_gff = read_gff_file(savenfo_path, "savenfo")?;
     let mut globals_gff = read_gff_file(globalvars_path, "globalvars")?;
     let mut partytable_gff = read_gff_file(partytable_path, "partytable")?;

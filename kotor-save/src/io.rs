@@ -7,6 +7,18 @@
 //! - `write`: save/backup flows for embedded and split-save layouts.
 //! - `map_gff`: typed model <-> GFF/archive mapping helpers.
 //! - `archive_updates`: archive patch routines for inventory/character/door edits.
+//!
+//! ## Flow
+//! ```text
+//! open_save
+//!   -> read (archive + sidecars)
+//!   -> map_gff (typed model extraction)
+//!
+//! save_in_place_with_backup
+//!   -> map_gff (typed model serialization)
+//!   -> archive_updates (inventory/character/door patches)
+//!   -> write (persist + backup)
+//! ```
 
 mod archive_updates;
 mod error;
@@ -15,7 +27,11 @@ mod read;
 mod types;
 mod write;
 
+/// Save I/O error type.
 pub use error::SaveEditorError;
+/// Save open/reload entrypoints.
 pub use read::{open_save, reload};
+/// Public save layout and loaded-save data types.
 pub use types::{OpenedSave, SaveLayout, SaveScreenshot};
+/// Save persistence entrypoint with backup creation.
 pub use write::save_in_place_with_backup;

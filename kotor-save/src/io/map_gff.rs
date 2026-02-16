@@ -16,18 +16,10 @@ use kotor_fs::find_case_insensitive_file;
 use crate::model::{
     AvailableNpcModel, BooleanGlobalModel, CharacterModel, DoorModel, GlobalsModel,
     InventoryItemModel, JournalEntryModel, NumberGlobalModel, PartyMemberModel, PartyTableModel,
-    SaveEditorModel, SaveNfoModel,
+    SaveNfoModel,
 };
 
 use super::{SaveEditorError, SaveScreenshot};
-
-pub(super) fn normalize_k1_consistency(model: &mut SaveEditorModel) {
-    // K1 policy default: keep mirrored cheat flags in sync before serialization.
-    // TODO(scope): verify exact load/write conflict resolution order in native K1 save code.
-    let cheat_used = model.nfo.cheat_used || model.party.cheat_used;
-    model.nfo.cheat_used = cheat_used;
-    model.party.cheat_used = cheat_used;
-}
 
 pub(super) fn find_resource_index_opt(archive: &Erf, name: &str) -> Option<usize> {
     archive

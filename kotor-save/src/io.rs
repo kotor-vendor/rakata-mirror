@@ -5,6 +5,7 @@
 //! - `error`: public error type for save I/O operations.
 //! - `read`: open/reload flows for embedded and split-save layouts.
 //! - `write`: save/backup flows for embedded and split-save layouts.
+//! - `discover`: save-path discovery/index helpers.
 //! - `map_gff`: typed model <-> GFF/archive mapping helpers.
 //! - `archive_updates`: archive patch routines for inventory/character/door edits.
 //!
@@ -21,12 +22,15 @@
 //! ```
 
 mod archive_updates;
+mod discover;
 mod error;
 mod map_gff;
 mod read;
 mod types;
 mod write;
 
+/// Save discovery/index entrypoints and data types.
+pub use discover::{discover_saves, SaveDiscoveryEntry, SaveLayoutKind};
 /// Save I/O error type.
 pub use error::SaveEditorError;
 /// Save open/reload entrypoints.

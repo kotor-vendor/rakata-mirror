@@ -10,7 +10,21 @@ members = [
 resolver = "2"
 
 [workspace.package]
+version = "0.1.0"
 edition = "2021"
-license = "LGPL-3.0-or-later"
+license = "GPL-3.0-or-later"
 publish = false
 
+[workspace.dependencies]
+ddsfile = "0.5"
+encoding_rs = "0.8"
+kotor-core = { path = "kotor-core" }
+kotor-extract = { path = "kotor-extract" }
+kotor-formats = { path = "kotor-formats" }
+kotor-generics = { path = "kotor-generics" }
+kotor-resource = { path = "kotor-resource" }
+lzma-rust2 = { version = "0.13", default-features = false, features = ["std", "encoder"] }
+num_enum = "0.7"
+thiserror = "2"
+tinytga = "0.5"
+tracing = "0.1"

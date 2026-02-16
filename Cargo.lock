@@ -120,7 +120,7 @@ dependencies = [
 
 [[package]]
 name = "kotor"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "kotor-core",
  "kotor-extract",
@@ -131,7 +131,7 @@ dependencies = [
 
 [[package]]
 name = "kotor-core"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "encoding_rs",
  "thiserror",
@@ -139,7 +139,7 @@ dependencies = [
 
 [[package]]
 name = "kotor-extract"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "kotor-core",
  "kotor-formats",
@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "kotor-formats"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "ddsfile",
  "kotor-core",
@@ -164,7 +164,7 @@ dependencies = [
 
 [[package]]
 name = "kotor-generics"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "kotor-core",
  "kotor-formats",
@@ -174,7 +174,7 @@ dependencies = [
 
 [[package]]
 name = "kotor-resource"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "kotor-core",
  "num_enum",

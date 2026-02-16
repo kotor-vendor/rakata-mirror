@@ -7,6 +7,9 @@
 //! ## KotOR Notes
 //! - Canonical K1 pixel-type mappings are explicit and enforced.
 //! - Unknown pixel-type combinations are rejected by default.
+//! - Mip payload sizing follows K1 native shift semantics (`>> 1` per level
+//!   without clamping), so extra mip levels after dimensions collapse to zero
+//!   contribute zero additional bytes.
 //!
 //! ## Format Layout
 //! ```text
@@ -419,11 +422,14 @@ fn expected_payload_size(header: &TpcHeader) -> Result<usize, TpcBinaryError> {
     };
 
     let mut per_layer_size = base_level_size;
-    for level in 1..mip_levels {
-        let mip_width = (width >> level).max(1);
-        let mip_height = (height >> level).max(1);
+    let mut level_width = width;
+    let mut level_height = height;
+    for _ in 1..mip_levels {
+        // K1 native behavior shifts dimensions each mip level without clamping.
+        level_width >>= 1;
+        level_height >>= 1;
         per_layer_size = per_layer_size
-            .checked_add(mip_level_size(format, mip_width, mip_height)?)
+            .checked_add(mip_level_size(format, level_width, level_height)?)
             .ok_or(TpcBinaryError::ValueOverflow("mip level sum"))?;
     }
 
@@ -449,10 +455,9 @@ fn mip_level_size(
     let block_count = block_width
         .checked_mul(block_height)
         .ok_or(TpcBinaryError::ValueOverflow("block count"))?;
-    let size = block_count
+    block_count
         .checked_mul(block_size)
-        .ok_or(TpcBinaryError::ValueOverflow("block bytes"))?;
-    Ok(size.max(block_size))
+        .ok_or(TpcBinaryError::ValueOverflow("block bytes"))
 }
 
 fn checked_uncompressed_level_size(
@@ -612,6 +617,28 @@ mod tests {
             parsed.known_pixel_format(),
             Some(TpcHeaderPixelFormat::Dxt5)
         );
+    }
+
+    #[test]
+    fn uncompressed_shifted_zero_mips_contribute_no_extra_bytes() {
+        let header = make_header(0, 1, 1, 1, 4);
+        // K1 behavior: 1x1 base contributes 1 byte, later shifted mip levels
+        // become 0x0 and contribute 0 bytes.
+        let tpc = Tpc::new(header, vec![0_u8; 1], Vec::new());
+        let bytes = write_tpc_to_vec(&tpc).expect("write should succeed");
+        let parsed = read_tpc_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed.payload.len(), 1);
+    }
+
+    #[test]
+    fn compressed_shifted_zero_mips_contribute_no_extra_blocks() {
+        let header = make_header(8, 4, 4, 2, 4);
+        // K1 behavior for DXT1 with 4 mips and 4x4 base:
+        // base=8, mip1(2x2)=8, mip2(1x1)=8, mip3(0x0)=0 => total 24.
+        let tpc = Tpc::new(header, vec![0_u8; 24], Vec::new());
+        let bytes = write_tpc_to_vec(&tpc).expect("write should succeed");
+        let parsed = read_tpc_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed.payload.len(), 24);
     }
 
     #[test]

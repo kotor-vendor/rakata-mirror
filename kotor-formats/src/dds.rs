@@ -290,12 +290,9 @@ fn read_cresdds_prefix(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
         ));
     }
 
-    let bytes_per_pixel_raw = read_u32_le(bytes, 8);
-    let bytes_per_pixel_code = u8::try_from(bytes_per_pixel_raw).map_err(|_| {
-        DdsBinaryError::InvalidHeader(format!(
-            "unsupported CResDDS prefix bytes-per-pixel code value: {bytes_per_pixel_raw}"
-        ))
-    })?;
+    // K1 `CResDDS::GetDDSAttrib` reads this as a single byte at +0x08.
+    // Bytes +0x09..+0x0B are reserved/unknown and are intentionally ignored.
+    let bytes_per_pixel_code = bytes[8];
     let format = match bytes_per_pixel_code {
         CRESDDS_PREFIX_DXT1_CODE => D3DFormat::DXT1,
         CRESDDS_PREFIX_DXT5_CODE => D3DFormat::DXT5,
@@ -535,14 +532,15 @@ mod tests {
     fn make_cresdds_prefix_header(
         width: u32,
         height: u32,
-        bytes_per_pixel_code: u32,
+        bytes_per_pixel_code: u8,
         base_level_data_size: u32,
         unknown_scale: f32,
     ) -> Vec<u8> {
         let mut out = Vec::with_capacity(CRESDDS_PREFIX_HEADER_SIZE);
         out.extend_from_slice(&width.to_le_bytes());
         out.extend_from_slice(&height.to_le_bytes());
-        out.extend_from_slice(&bytes_per_pixel_code.to_le_bytes());
+        out.push(bytes_per_pixel_code);
+        out.extend_from_slice(&[0_u8; 3]);
         out.extend_from_slice(&base_level_data_size.to_le_bytes());
         out.extend_from_slice(&unknown_scale.to_le_bytes());
         out
@@ -594,6 +592,28 @@ mod tests {
 
         let err = read_dds_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, DdsBinaryError::InvalidHeader(_)));
+    }
+
+    #[test]
+    fn parses_cresdds_prefix_with_nonzero_reserved_gap_bytes() {
+        let width = 4_u32;
+        let height = 4_u32;
+        let base_size = compressed_mipmap_size(width, height, D3DFormat::DXT1).expect("base size");
+        let mut bytes = make_cresdds_prefix_header(width, height, 3, base_size, 1.0);
+        // Reserved bytes at 0x09..0x0B are not part of the compression code.
+        bytes[9] = 0xAA;
+        bytes[10] = 0xBB;
+        bytes[11] = 0xCC;
+        bytes.extend_from_slice(&[0x42; 8]);
+
+        let parsed = read_dds_from_bytes(&bytes).expect("prefix parse should succeed");
+        assert_eq!(parsed.d3d_format(), Some(D3DFormat::DXT1));
+        match parsed.source_flavor {
+            DdsSourceFlavor::CResDdsPrefix(header) => {
+                assert_eq!(header.bytes_per_pixel_code, 3);
+            }
+            DdsSourceFlavor::Standard => panic!("expected prefix flavor"),
+        }
     }
 
     #[test]

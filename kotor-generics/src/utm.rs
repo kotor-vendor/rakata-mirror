@@ -20,6 +20,7 @@
 
 use std::io::{Cursor, Read, Write};
 
+use crate::shared::InventoryGridPosition;
 use kotor_core::StrRef;
 use kotor_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -249,6 +250,20 @@ impl UtmInventoryItem {
         }
 
         structure
+    }
+
+    /// Returns this item's repository/grid position as a shared typed value.
+    pub fn position(&self) -> InventoryGridPosition {
+        InventoryGridPosition {
+            x: self.repos_pos_x,
+            y: self.repos_pos_y,
+        }
+    }
+
+    /// Applies repository/grid position from a shared typed value.
+    pub fn set_position(&mut self, position: InventoryGridPosition) {
+        self.repos_pos_x = position.x;
+        self.repos_pos_y = position.y;
     }
 }
 

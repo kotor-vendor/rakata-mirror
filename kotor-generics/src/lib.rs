@@ -11,6 +11,8 @@ pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-uts-bootstrap";
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
+/// Shared typed components reused across generic wrappers.
+pub mod shared;
 /// Typed UTC (`.utc`) model and conversion helpers.
 pub mod utc;
 /// Typed UTD (`.utd`) model and conversion helpers.
@@ -40,6 +42,12 @@ pub use are::AreError;
 pub use are::AreMap;
 /// Typed nested room model for ARE resources.
 pub use are::AreRoom;
+/// Shared script hook bundle for door/placeable trap-related scripts.
+pub use shared::CommonTrapScripts;
+/// Shared inventory grid/repository position.
+pub use shared::InventoryGridPosition;
+/// Shared trap settings block used by multiple generic wrappers.
+pub use shared::TrapSettings;
 /// Reads typed UTC data from a reader.
 pub use utc::read_utc;
 /// Reads typed UTC data from bytes.

@@ -20,6 +20,7 @@
 
 use std::io::{Cursor, Read, Write};
 
+use crate::shared::{CommonTrapScripts, TrapSettings};
 use kotor_core::StrRef;
 use kotor_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -236,6 +237,66 @@ impl Utd {
         Self::default()
     }
 
+    /// Returns trap-related settings as a shared typed block.
+    pub fn trap_settings(&self) -> TrapSettings {
+        TrapSettings {
+            detectable: self.trap_detectable,
+            detect_dc: self.trap_detect_dc,
+            disarmable: self.trap_disarmable,
+            disarm_dc: self.trap_disarm_dc,
+            flag: self.trap_flag,
+            one_shot: self.trap_one_shot,
+            trap_type: self.trap_type,
+        }
+    }
+
+    /// Applies trap-related settings from a shared typed block.
+    pub fn set_trap_settings(&mut self, trap: TrapSettings) {
+        self.trap_detectable = trap.detectable;
+        self.trap_detect_dc = trap.detect_dc;
+        self.trap_disarmable = trap.disarmable;
+        self.trap_disarm_dc = trap.disarm_dc;
+        self.trap_flag = trap.flag;
+        self.trap_one_shot = trap.one_shot;
+        self.trap_type = trap.trap_type;
+    }
+
+    /// Returns the common trap-script hooks as a shared typed bundle.
+    pub fn common_trap_scripts(&self) -> CommonTrapScripts {
+        CommonTrapScripts {
+            on_closed: self.on_closed.clone(),
+            on_damaged: self.on_damaged.clone(),
+            on_death: self.on_death.clone(),
+            on_disarm: self.on_disarm.clone(),
+            on_heartbeat: self.on_heartbeat.clone(),
+            on_lock: self.on_lock.clone(),
+            on_melee_attacked: self.on_melee_attacked.clone(),
+            on_open: self.on_open.clone(),
+            on_spell_cast_at: self.on_spell_cast_at.clone(),
+            on_trap_triggered: self.on_trap_triggered.clone(),
+            on_unlock: self.on_unlock.clone(),
+            on_user_defined: self.on_user_defined.clone(),
+            on_fail_to_open: self.on_fail_to_open.clone(),
+        }
+    }
+
+    /// Applies the common trap-script hooks from a shared typed bundle.
+    pub fn set_common_trap_scripts(&mut self, scripts: CommonTrapScripts) {
+        self.on_closed = scripts.on_closed;
+        self.on_damaged = scripts.on_damaged;
+        self.on_death = scripts.on_death;
+        self.on_disarm = scripts.on_disarm;
+        self.on_heartbeat = scripts.on_heartbeat;
+        self.on_lock = scripts.on_lock;
+        self.on_melee_attacked = scripts.on_melee_attacked;
+        self.on_open = scripts.on_open;
+        self.on_spell_cast_at = scripts.on_spell_cast_at;
+        self.on_trap_triggered = scripts.on_trap_triggered;
+        self.on_unlock = scripts.on_unlock;
+        self.on_user_defined = scripts.on_user_defined;
+        self.on_fail_to_open = scripts.on_fail_to_open;
+    }
+
     /// Builds typed UTD data from a parsed GFF container.
     pub fn from_gff(gff: &Gff) -> Result<Self, UtdError> {
         if gff.file_type != *b"UTD " && gff.file_type != *b"GFF " {
@@ -262,6 +323,9 @@ impl Utd {
         let plot = get_bool(root, "Plot").unwrap_or(false);
         // K1 loader reads `Invulnerable` first with a plot-byte fallback path.
         let invulnerable = get_bool(root, "Invulnerable").unwrap_or(plot);
+
+        let trap = TrapSettings::read(|label| get_bool(root, label), |label| get_u8(root, label));
+        let common_scripts = CommonTrapScripts::read(|label| get_resref(root, label));
 
         Ok(Self {
             template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
@@ -304,27 +368,27 @@ impl Utd {
             interruptable: get_bool(root, "Interruptable").unwrap_or(false),
             portrait_id: get_u16(root, "PortraitId").unwrap_or(0),
             palette_id: get_u8(root, "PaletteID").unwrap_or(0),
-            trap_detectable: get_bool(root, "TrapDetectable").unwrap_or(false),
-            trap_detect_dc: get_u8(root, "TrapDetectDC").unwrap_or(0),
-            trap_disarmable: get_bool(root, "TrapDisarmable").unwrap_or(false),
-            trap_disarm_dc: get_u8(root, "DisarmDC").unwrap_or(0),
-            trap_flag: get_u8(root, "TrapFlag").unwrap_or(0),
-            trap_one_shot: get_bool(root, "TrapOneShot").unwrap_or(false),
-            trap_type: get_u8(root, "TrapType").unwrap_or(0),
-            on_closed: get_resref(root, "OnClosed").unwrap_or_default(),
-            on_damaged: get_resref(root, "OnDamaged").unwrap_or_default(),
-            on_death: get_resref(root, "OnDeath").unwrap_or_default(),
-            on_disarm: get_resref(root, "OnDisarm").unwrap_or_default(),
-            on_heartbeat: get_resref(root, "OnHeartbeat").unwrap_or_default(),
-            on_lock: get_resref(root, "OnLock").unwrap_or_default(),
-            on_melee_attacked: get_resref(root, "OnMeleeAttacked").unwrap_or_default(),
-            on_open: get_resref(root, "OnOpen").unwrap_or_default(),
-            on_spell_cast_at: get_resref(root, "OnSpellCastAt").unwrap_or_default(),
-            on_trap_triggered: get_resref(root, "OnTrapTriggered").unwrap_or_default(),
-            on_unlock: get_resref(root, "OnUnlock").unwrap_or_default(),
-            on_user_defined: get_resref(root, "OnUserDefined").unwrap_or_default(),
+            trap_detectable: trap.detectable,
+            trap_detect_dc: trap.detect_dc,
+            trap_disarmable: trap.disarmable,
+            trap_disarm_dc: trap.disarm_dc,
+            trap_flag: trap.flag,
+            trap_one_shot: trap.one_shot,
+            trap_type: trap.trap_type,
+            on_closed: common_scripts.on_closed,
+            on_damaged: common_scripts.on_damaged,
+            on_death: common_scripts.on_death,
+            on_disarm: common_scripts.on_disarm,
+            on_heartbeat: common_scripts.on_heartbeat,
+            on_lock: common_scripts.on_lock,
+            on_melee_attacked: common_scripts.on_melee_attacked,
+            on_open: common_scripts.on_open,
+            on_spell_cast_at: common_scripts.on_spell_cast_at,
+            on_trap_triggered: common_scripts.on_trap_triggered,
+            on_unlock: common_scripts.on_unlock,
+            on_user_defined: common_scripts.on_user_defined,
             on_click: get_resref(root, "OnClick").unwrap_or_default(),
-            on_fail_to_open: get_resref(root, "OnFailToOpen").unwrap_or_default(),
+            on_fail_to_open: common_scripts.on_fail_to_open,
             on_dialog: get_resref(root, "OnDialog").unwrap_or_default(),
             linked_to_flags: get_u8(root, "LinkedToFlags").unwrap_or(0),
             linked_to: get_string(root, "LinkedTo").unwrap_or_default(),
@@ -465,82 +529,10 @@ impl Utd {
         upsert_field(&mut root, "PortraitId", GffValue::UInt16(self.portrait_id));
         upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
 
-        upsert_field(
-            &mut root,
-            "TrapDetectable",
-            GffValue::UInt8(u8::from(self.trap_detectable)),
-        );
-        upsert_field(
-            &mut root,
-            "TrapDetectDC",
-            GffValue::UInt8(self.trap_detect_dc),
-        );
-        upsert_field(
-            &mut root,
-            "TrapDisarmable",
-            GffValue::UInt8(u8::from(self.trap_disarmable)),
-        );
-        upsert_field(&mut root, "DisarmDC", GffValue::UInt8(self.trap_disarm_dc));
-        upsert_field(&mut root, "TrapFlag", GffValue::UInt8(self.trap_flag));
-        upsert_field(
-            &mut root,
-            "TrapOneShot",
-            GffValue::UInt8(u8::from(self.trap_one_shot)),
-        );
-        upsert_field(&mut root, "TrapType", GffValue::UInt8(self.trap_type));
-
-        upsert_field(
-            &mut root,
-            "OnClosed",
-            GffValue::ResRef(self.on_closed.clone()),
-        );
-        upsert_field(
-            &mut root,
-            "OnDamaged",
-            GffValue::ResRef(self.on_damaged.clone()),
-        );
-        upsert_field(
-            &mut root,
-            "OnDeath",
-            GffValue::ResRef(self.on_death.clone()),
-        );
-        upsert_field(
-            &mut root,
-            "OnDisarm",
-            GffValue::ResRef(self.on_disarm.clone()),
-        );
-        upsert_field(
-            &mut root,
-            "OnHeartbeat",
-            GffValue::ResRef(self.on_heartbeat.clone()),
-        );
-        upsert_field(&mut root, "OnLock", GffValue::ResRef(self.on_lock.clone()));
-        upsert_field(
-            &mut root,
-            "OnMeleeAttacked",
-            GffValue::ResRef(self.on_melee_attacked.clone()),
-        );
-        upsert_field(&mut root, "OnOpen", GffValue::ResRef(self.on_open.clone()));
-        upsert_field(
-            &mut root,
-            "OnSpellCastAt",
-            GffValue::ResRef(self.on_spell_cast_at.clone()),
-        );
-        upsert_field(
-            &mut root,
-            "OnTrapTriggered",
-            GffValue::ResRef(self.on_trap_triggered.clone()),
-        );
-        upsert_field(
-            &mut root,
-            "OnUnlock",
-            GffValue::ResRef(self.on_unlock.clone()),
-        );
-        upsert_field(
-            &mut root,
-            "OnUserDefined",
-            GffValue::ResRef(self.on_user_defined.clone()),
-        );
+        self.trap_settings()
+            .write(|label, value| upsert_field(&mut root, label, value));
+        self.common_trap_scripts()
+            .write(|label, value| upsert_field(&mut root, label, value));
         upsert_field(
             &mut root,
             "OnClick",

@@ -393,12 +393,22 @@ pub use twoda::TwoDaRow;
 pub use txi::read_txi;
 /// Reads TXI ASCII data directly from bytes.
 pub use txi::read_txi_from_bytes;
+/// Reads TXI ASCII data directly from bytes with explicit command-token mode.
+pub use txi::read_txi_from_bytes_with_options;
+/// Reads TXI ASCII data from a reader with explicit command-token mode.
+pub use txi::read_txi_with_options;
 /// Writes TXI ASCII data to an output writer.
 pub use txi::write_txi;
 /// Serializes TXI ASCII data into a byte vector.
 pub use txi::write_txi_to_vec;
+/// Serializes TXI ASCII data into a byte vector with explicit command-token mode.
+pub use txi::write_txi_to_vec_with_options;
+/// Writes TXI ASCII data to an output writer with explicit command-token mode.
+pub use txi::write_txi_with_options;
 /// In-memory TXI container type.
 pub use txi::Txi;
+/// TXI command-token handling mode.
+pub use txi::TxiCommandMode;
 /// One TXI UV coordinate entry.
 pub use txi::TxiCoordinate;
 /// One TXI coordinate block command.
@@ -409,6 +419,10 @@ pub use txi::TxiDirective;
 pub use txi::TxiEntry;
 /// TXI ASCII parsing/serialization error type.
 pub use txi::TxiError;
+/// TXI parser option set.
+pub use txi::TxiReadOptions;
+/// TXI writer option set.
+pub use txi::TxiWriteOptions;
 /// Reads VIS ASCII data from a reader at the current stream position.
 pub use vis::read_vis;
 /// Reads VIS ASCII data directly from bytes.

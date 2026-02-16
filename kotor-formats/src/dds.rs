@@ -28,6 +28,14 @@
 //! +------------------------------+
 //! | Surface payload bytes        |
 //! +------------------------------+
+//!
+//! Prefix metadata layout (`0x14` bytes):
+//! - `+0x00` `u32`: width
+//! - `+0x04` `u32`: height
+//! - `+0x08` `u8`: bytes-per-pixel code
+//! - `+0x09..+0x0B`: reserved gap bytes
+//! - `+0x0C` `u32`: base-level payload size
+//! - `+0x10` `f32`: alpha-mean metadata float
 //! ```
 
 use std::io::{Cursor, Read, Write};
@@ -65,12 +73,12 @@ pub enum DdsSourceFlavor {
     /// Observed in `swkotor.exe` `CResDDS::OnResourceServiced` (`0x00710f30`) and
     /// `CResDDS::GetDDSAttrib` (`0x00710ee0`): a 20-byte metadata header precedes
     /// surface payload bytes.
-    CResDdsPrefix(CResDdsPrefixHeader),
+    CResDds(CResDdsHeader),
 }
 
 /// Parsed `CResDDS` prefix metadata header.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct CResDdsPrefixHeader {
+pub struct CResDdsHeader {
     /// Base width in pixels.
     pub width: u32,
     /// Base height in pixels.
@@ -81,10 +89,19 @@ pub struct CResDdsPrefixHeader {
     /// - `3` => DXT1 payload sizing
     /// - `4` => 16-byte block-family payload sizing (modeled as DXT5 here)
     pub bytes_per_pixel_code: u8,
+    /// Reserved bytes from offsets `+0x09..+0x0B`.
+    ///
+    /// Native K1 attribute-read paths do not consume these bytes, but they are
+    /// retained for loss-aware inspection/debugging.
+    pub reserved_gap_bytes: [u8; 3],
     /// Base-level payload size field from header.
     pub base_level_data_size: u32,
-    /// Prefix float metadata field (`+0x10`).
-    pub unknown_scale: f32,
+    /// Prefix alpha-mean metadata float (`+0x10`).
+    ///
+    /// Native K1 attribute-read paths surface this value directly as part of the
+    /// compressed-texture attribute tuple and route it into texture alpha-mean
+    /// handling.
+    pub alpha_mean: f32,
 }
 
 impl Dds {
@@ -200,7 +217,7 @@ pub fn read_dds<R: Read>(reader: &mut R) -> Result<Dds, DdsBinaryError> {
 /// Reads DDS data from bytes.
 pub fn read_dds_from_bytes(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
     if !bytes.starts_with(b"DDS ") {
-        return read_cresdds_prefix(bytes);
+        return read_cresdds_header(bytes);
     }
 
     if has_dx10_extension_header(bytes) {
@@ -240,9 +257,9 @@ pub fn write_dds_to_vec(dds: &Dds) -> Result<Vec<u8>, DdsBinaryError> {
 const DDS_DDPF_FLAGS_OFFSET: usize = 84;
 const DDS_DDPF_FOURCC_OFFSET: usize = 88;
 const DDPF_FOURCC_FLAG: u32 = 0x4;
-const CRESDDS_PREFIX_HEADER_SIZE: usize = 20;
-const CRESDDS_PREFIX_DXT1_CODE: u8 = 3;
-const CRESDDS_PREFIX_DXT5_CODE: u8 = 4;
+const CRESDDS_HEADER_SIZE: usize = 20;
+const CRESDDS_DXT1_CODE: u8 = 3;
+const CRESDDS_DXT5_CODE: u8 = 4;
 
 fn validate_canonical_standard_d3d_format(format: D3DFormat) -> Result<(), DdsBinaryError> {
     if format == D3DFormat::DXT3 {
@@ -269,8 +286,8 @@ fn has_dx10_extension_header(bytes: &[u8]) -> bool {
     flags & DDPF_FOURCC_FLAG != 0 && fourcc == b"DX10"
 }
 
-fn read_cresdds_prefix(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
-    if bytes.len() < CRESDDS_PREFIX_HEADER_SIZE {
+fn read_cresdds_header(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
+    if bytes.len() < CRESDDS_HEADER_SIZE {
         return Err(DdsBinaryError::InvalidHeader(
             "missing standard DDS magic (`DDS `) and too short for CResDDS prefix header"
                 .to_string(),
@@ -291,11 +308,11 @@ fn read_cresdds_prefix(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
     }
 
     // K1 `CResDDS::GetDDSAttrib` reads this as a single byte at +0x08.
-    // Bytes +0x09..+0x0B are reserved/unknown and are intentionally ignored.
     let bytes_per_pixel_code = bytes[8];
+    let reserved_gap_bytes = [bytes[9], bytes[10], bytes[11]];
     let format = match bytes_per_pixel_code {
-        CRESDDS_PREFIX_DXT1_CODE => D3DFormat::DXT1,
-        CRESDDS_PREFIX_DXT5_CODE => D3DFormat::DXT5,
+        CRESDDS_DXT1_CODE => D3DFormat::DXT1,
+        CRESDDS_DXT5_CODE => D3DFormat::DXT5,
         _ => {
             return Err(DdsBinaryError::InvalidHeader(format!(
                 "unsupported CResDDS prefix bytes-per-pixel code: {bytes_per_pixel_code}"
@@ -311,8 +328,8 @@ fn read_cresdds_prefix(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
         )));
     }
 
-    let unknown_scale = f32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
-    let payload = &bytes[CRESDDS_PREFIX_HEADER_SIZE..];
+    let alpha_mean = f32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+    let payload = &bytes[CRESDDS_HEADER_SIZE..];
     let mipmap_levels = infer_compressed_mipmap_count(payload.len(), width, height, format)?;
 
     let mut dds = Dds::new_d3d(NewD3dParams {
@@ -331,12 +348,13 @@ fn read_cresdds_prefix(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
         )));
     }
     dds.data.copy_from_slice(payload);
-    dds.source_flavor = DdsSourceFlavor::CResDdsPrefix(CResDdsPrefixHeader {
+    dds.source_flavor = DdsSourceFlavor::CResDds(CResDdsHeader {
         width,
         height,
         bytes_per_pixel_code,
+        reserved_gap_bytes,
         base_level_data_size,
-        unknown_scale,
+        alpha_mean,
     });
 
     Ok(dds)
@@ -562,15 +580,33 @@ mod tests {
         height: u32,
         bytes_per_pixel_code: u8,
         base_level_data_size: u32,
-        unknown_scale: f32,
+        alpha_mean: f32,
     ) -> Vec<u8> {
-        let mut out = Vec::with_capacity(CRESDDS_PREFIX_HEADER_SIZE);
+        make_cresdds_prefix_header_with_reserved(
+            width,
+            height,
+            bytes_per_pixel_code,
+            [0_u8; 3],
+            base_level_data_size,
+            alpha_mean,
+        )
+    }
+
+    fn make_cresdds_prefix_header_with_reserved(
+        width: u32,
+        height: u32,
+        bytes_per_pixel_code: u8,
+        reserved_gap_bytes: [u8; 3],
+        base_level_data_size: u32,
+        alpha_mean: f32,
+    ) -> Vec<u8> {
+        let mut out = Vec::with_capacity(CRESDDS_HEADER_SIZE);
         out.extend_from_slice(&width.to_le_bytes());
         out.extend_from_slice(&height.to_le_bytes());
         out.push(bytes_per_pixel_code);
-        out.extend_from_slice(&[0_u8; 3]);
+        out.extend_from_slice(&reserved_gap_bytes);
         out.extend_from_slice(&base_level_data_size.to_le_bytes());
-        out.extend_from_slice(&unknown_scale.to_le_bytes());
+        out.extend_from_slice(&alpha_mean.to_le_bytes());
         out
     }
 
@@ -590,9 +626,11 @@ mod tests {
         assert_eq!(parsed.mipmap_levels(), 3);
         assert_eq!(parsed.data.len(), 48);
         match parsed.source_flavor {
-            DdsSourceFlavor::CResDdsPrefix(header) => {
+            DdsSourceFlavor::CResDds(header) => {
                 assert_eq!(header.bytes_per_pixel_code, 3);
+                assert_eq!(header.reserved_gap_bytes, [0_u8; 3]);
                 assert_eq!(header.base_level_data_size, base_size);
+                assert_eq!(header.alpha_mean, 1.0);
             }
             DdsSourceFlavor::Standard => panic!("expected prefix flavor"),
         }
@@ -627,18 +665,39 @@ mod tests {
         let width = 4_u32;
         let height = 4_u32;
         let base_size = compressed_mipmap_size(width, height, D3DFormat::DXT1).expect("base size");
-        let mut bytes = make_cresdds_prefix_header(width, height, 3, base_size, 1.0);
-        // Reserved bytes at 0x09..0x0B are not part of the compression code.
-        bytes[9] = 0xAA;
-        bytes[10] = 0xBB;
-        bytes[11] = 0xCC;
+        let mut bytes = make_cresdds_prefix_header_with_reserved(
+            width,
+            height,
+            3,
+            [0xAA, 0xBB, 0xCC],
+            base_size,
+            1.0,
+        );
         bytes.extend_from_slice(&[0x42; 8]);
 
         let parsed = read_dds_from_bytes(&bytes).expect("prefix parse should succeed");
         assert_eq!(parsed.d3d_format(), Some(D3DFormat::DXT1));
         match parsed.source_flavor {
-            DdsSourceFlavor::CResDdsPrefix(header) => {
+            DdsSourceFlavor::CResDds(header) => {
                 assert_eq!(header.bytes_per_pixel_code, 3);
+                assert_eq!(header.reserved_gap_bytes, [0xAA, 0xBB, 0xCC]);
+            }
+            DdsSourceFlavor::Standard => panic!("expected prefix flavor"),
+        }
+    }
+
+    #[test]
+    fn parses_cresdds_prefix_alpha_mean_metadata() {
+        let width = 4_u32;
+        let height = 4_u32;
+        let base_size = compressed_mipmap_size(width, height, D3DFormat::DXT1).expect("base size");
+        let mut bytes = make_cresdds_prefix_header(width, height, 3, base_size, 0.625);
+        bytes.extend_from_slice(&[0x42; 8]);
+
+        let parsed = read_dds_from_bytes(&bytes).expect("prefix parse should succeed");
+        match parsed.source_flavor {
+            DdsSourceFlavor::CResDds(header) => {
+                assert_eq!(header.alpha_mean, 0.625);
             }
             DdsSourceFlavor::Standard => panic!("expected prefix flavor"),
         }

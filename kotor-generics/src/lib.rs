@@ -7,7 +7,7 @@
 #![deny(missing_docs)]
 
 /// Current implementation status for this crate.
-pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-bootstrap";
+pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-bootstrap";
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
@@ -17,6 +17,8 @@ pub mod utc;
 pub mod utd;
 /// Typed UTI (`.uti`) model and conversion helpers.
 pub mod uti;
+/// Typed UTM (`.utm`) model and conversion helpers.
+pub mod utm;
 /// Typed UTP (`.utp`) model and conversion helpers.
 pub mod utp;
 
@@ -78,6 +80,20 @@ pub use uti::Uti;
 pub use uti::UtiError;
 /// Typed UTI property entry model.
 pub use uti::UtiProperty;
+/// Reads typed UTM data from a reader.
+pub use utm::read_utm;
+/// Reads typed UTM data from bytes.
+pub use utm::read_utm_from_bytes;
+/// Writes typed UTM data to a writer.
+pub use utm::write_utm;
+/// Writes typed UTM data to bytes.
+pub use utm::write_utm_to_vec;
+/// Typed UTM model.
+pub use utm::Utm;
+/// Errors produced while reading/writing typed UTM data.
+pub use utm::UtmError;
+/// Typed UTM inventory entry model.
+pub use utm::UtmInventoryItem;
 /// Reads typed UTP data from a reader.
 pub use utp::read_utp;
 /// Reads typed UTP data from bytes.

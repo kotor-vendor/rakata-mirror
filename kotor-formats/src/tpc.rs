@@ -516,6 +516,18 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_tpc() {
+        let header = make_header(0, 4, 2, 4, 1);
+        let payload: Vec<u8> = (0_u8..32).collect();
+        let txi_footer = b"mipmap 0\ncube 1".to_vec();
+        let tpc = Tpc::new(header, payload, txi_footer);
+
+        let first = write_tpc_to_vec(&tpc).expect("first write should succeed");
+        let second = write_tpc_to_vec(&tpc).expect("second write should succeed");
+        assert_eq!(first, second, "canonical TPC writer output drifted");
+    }
+
+    #[test]
     fn parses_compressed_cubemap_payload() {
         let header = make_header(8, 4, 24, 2, 1);
         let payload = vec![0xAA; 48];
@@ -557,6 +569,8 @@ mod tests {
     #[test]
     fn rejects_truncated_header_or_payload() {
         let err = read_tpc_from_bytes(&[]).expect_err("must fail");
+        assert!(matches!(err, TpcBinaryError::InvalidHeader(_)));
+        let err = read_tpc_from_bytes(&vec![0_u8; FILE_HEADER_SIZE - 1]).expect_err("must fail");
         assert!(matches!(err, TpcBinaryError::InvalidHeader(_)));
 
         let header = make_header(0, 4, 4, 4, 1);

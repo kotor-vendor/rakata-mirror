@@ -429,6 +429,27 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_tlk() {
+        let mut tlk = Tlk::new(0);
+        let mut first = TlkEntry::new("Hello € world", ResRef::new("n_gendro").expect("valid"));
+        first.sound_length_present = true;
+        first.sound_length = 1.5;
+        tlk.entries.push(first);
+        tlk.entries.push(TlkEntry::new("Second", ResRef::blank()));
+
+        let first = write_tlk_to_vec(&tlk).expect("first write should succeed");
+        let second = write_tlk_to_vec(&tlk).expect("second write should succeed");
+        assert_eq!(first, second, "canonical TLK writer output drifted");
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let bytes = vec![0_u8; FILE_HEADER_SIZE - 1];
+        let err = read_tlk_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, TlkBinaryError::InvalidHeader(_)));
+    }
+
+    #[test]
     fn rejects_invalid_magic() {
         let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
         bytes[0..4].copy_from_slice(b"NOPE");

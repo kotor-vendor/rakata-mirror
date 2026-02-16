@@ -565,6 +565,31 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_twoda() {
+        let mut table = TwoDa::new(vec!["col3".into(), "col2".into(), "col1".into()]);
+        table
+            .push_row("10", vec!["ghi".into(), "def".into(), "abc".into()])
+            .expect("valid row");
+        table
+            .push_row("1", vec!["123".into(), "ghi".into(), "def".into()])
+            .expect("valid row");
+        table
+            .push_row("2", vec!["abc".into(), "".into(), "123".into()])
+            .expect("valid row");
+
+        let first = write_twoda_to_vec(&table).expect("first write should succeed");
+        let second = write_twoda_to_vec(&table).expect("second write should succeed");
+        assert_eq!(first, second, "canonical 2DA writer output drifted");
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let bytes = vec![0_u8; 8];
+        let err = read_twoda_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, TwoDaBinaryError::InvalidHeader(_)));
+    }
+
+    #[test]
     fn rejects_invalid_magic() {
         let mut bytes = vec![0_u8; 9];
         bytes[0..4].copy_from_slice(b"BAD!");

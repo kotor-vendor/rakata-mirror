@@ -444,6 +444,24 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_synthetic_dxt1_dds() {
+        let mut dds = Dds::new_d3d(DdsNewD3dParams {
+            height: 4,
+            width: 4,
+            depth: None,
+            format: D3DFormat::DXT1,
+            mipmap_levels: Some(1),
+            caps2: None,
+        })
+        .expect("create DXT1 DDS");
+        dds.data.copy_from_slice(&[0x11; 8]);
+
+        let first = write_dds_to_vec(&dds).expect("first write should succeed");
+        let second = write_dds_to_vec(&dds).expect("second write should succeed");
+        assert_eq!(first, second, "canonical DDS writer output drifted");
+    }
+
+    #[test]
     fn supports_canonical_kotor_dxt_formats() {
         for format in [D3DFormat::DXT1, D3DFormat::DXT5] {
             let mut dds = Dds::new_d3d(DdsNewD3dParams {
@@ -527,6 +545,16 @@ mod tests {
     fn rejects_missing_dds_magic() {
         let err = read_dds_from_bytes(&[0_u8; 16]).expect_err("must fail");
         assert!(matches!(err, DdsBinaryError::InvalidHeader(_)));
+    }
+
+    #[test]
+    fn rejects_truncated_standard_dds_header() {
+        let bytes = b"DDS ".to_vec();
+        let err = read_dds_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(
+            err,
+            DdsBinaryError::InvalidHeader(_) | DdsBinaryError::Ddsfile(_) | DdsBinaryError::Io(_)
+        ));
     }
 
     fn make_cresdds_prefix_header(

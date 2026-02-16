@@ -1311,6 +1311,33 @@ mod tests {
     }
 
     #[test]
+    fn writer_is_deterministic_for_canonical_tga() {
+        let mut tga = Tga::new_rgba(
+            2,
+            2,
+            vec![
+                255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 128,
+            ],
+        )
+        .expect("create tga");
+        tga.image_id = b"kotor-rs".to_vec();
+
+        let first = write_tga_to_vec(&tga).expect("first write should succeed");
+        let second = write_tga_to_vec(&tga).expect("second write should succeed");
+        assert_eq!(first, second, "canonical TGA writer output drifted");
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let bytes = vec![0_u8; 17];
+        let err = read_tga_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(
+            err,
+            TgaBinaryError::Parse(_) | TgaBinaryError::InvalidHeader(_)
+        ));
+    }
+
+    #[test]
     fn normalizes_bottom_left_origin_to_top_left() {
         let mut bytes = make_tga_header(TestHeaderSpec {
             color_map_type: 0,

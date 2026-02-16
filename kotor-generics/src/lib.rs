@@ -9,7 +9,7 @@
 mod gff_helpers;
 
 /// Current implementation status for this crate.
-pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-uts-bootstrap";
+pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-uts-utt-bootstrap";
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
@@ -27,6 +27,8 @@ pub mod utm;
 pub mod utp;
 /// Typed UTS (`.uts`) model and conversion helpers.
 pub mod uts;
+/// Typed UTT (`.utt`) model and conversion helpers.
+pub mod utt;
 
 /// Reads typed ARE data from a reader.
 pub use are::read_are;
@@ -134,3 +136,15 @@ pub use uts::Uts;
 pub use uts::UtsError;
 /// Typed UTS sound entry model.
 pub use uts::UtsSound;
+/// Reads typed UTT data from a reader.
+pub use utt::read_utt;
+/// Reads typed UTT data from bytes.
+pub use utt::read_utt_from_bytes;
+/// Writes typed UTT data to a writer.
+pub use utt::write_utt;
+/// Writes typed UTT data to bytes.
+pub use utt::write_utt_to_vec;
+/// Typed UTT model.
+pub use utt::Utt;
+/// Errors produced while reading/writing typed UTT data.
+pub use utt::UttError;

@@ -11,6 +11,7 @@ use kotor_formats::{
     read_gff_from_bytes, read_save_archive_from_bytes, read_tga_from_bytes, write_gff_to_vec,
     write_save_archive_to_vec, Erf, Gff, GffLocalizedSubstring, GffStruct, GffValue,
 };
+use kotor_fs::find_case_insensitive_file;
 
 use crate::model::{
     AvailableNpcModel, BooleanGlobalModel, CharacterModel, DoorModel, GlobalsModel,
@@ -39,26 +40,15 @@ pub(super) fn find_file_case_insensitive(
     directory: &Path,
     filename: &'static str,
 ) -> Result<PathBuf, SaveEditorError> {
-    find_file_case_insensitive_opt(directory, filename).ok_or(
-        SaveEditorError::MissingDirectoryFile {
-            filename,
-            directory: directory.to_path_buf(),
-        },
-    )
-}
-
-fn find_file_case_insensitive_opt(directory: &Path, filename: &str) -> Option<PathBuf> {
-    let entries = fs::read_dir(directory).ok()?;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if name.eq_ignore_ascii_case(filename) {
-            return Some(path);
-        }
-    }
-    None
+    let path =
+        find_case_insensitive_file(directory, filename).map_err(|source| SaveEditorError::Io {
+            path: directory.to_path_buf(),
+            source,
+        })?;
+    path.ok_or(SaveEditorError::MissingDirectoryFile {
+        filename,
+        directory: directory.to_path_buf(),
+    })
 }
 
 pub(super) fn read_screenshot_from_archive(archive: &Erf) -> Option<SaveScreenshot> {
@@ -75,7 +65,9 @@ pub(super) fn read_screenshot_from_archive(archive: &Erf) -> Option<SaveScreensh
 }
 
 pub(super) fn read_screenshot_from_directory(save_dir: &Path) -> Option<SaveScreenshot> {
-    let path = find_file_case_insensitive_opt(save_dir, "screen.tga")?;
+    let path = find_case_insensitive_file(save_dir, "screen.tga")
+        .ok()
+        .flatten()?;
     let bytes = fs::read(path).ok()?;
     let tga = read_tga_from_bytes(&bytes).ok()?;
     Some(SaveScreenshot {

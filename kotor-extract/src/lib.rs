@@ -9,8 +9,6 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
-mod fs_case;
-
 /// Capsule archive (`ERF`/`RIM`) extraction primitives.
 pub mod capsule;
 /// `chitin.key` + KEY/BIF extraction primitives.

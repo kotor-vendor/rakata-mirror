@@ -31,10 +31,9 @@ use kotor_core::{ResRef, ResRefError};
 use kotor_formats::{
     read_erf_from_bytes, read_rim_from_bytes, Erf, ErfBinaryError, Rim, RimBinaryError,
 };
+use kotor_fs::find_case_insensitive_file;
 use kotor_resource::ResourceTypeCode;
 use thiserror::Error;
-
-use crate::fs_case::find_case_insensitive_file;
 
 #[cfg(feature = "tracing")]
 macro_rules! trace_debug {

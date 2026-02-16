@@ -11,6 +11,7 @@ tracing = ["dep:tracing"]
 
 [dependencies]
 kotor-core.workspace = true
+kotor-fs.workspace = true
 kotor-resource.workspace = true
 kotor-formats.workspace = true
 thiserror.workspace = true

@@ -9,9 +9,9 @@ use thiserror::Error;
 
 use kotor_core::ResRef;
 use kotor_formats::Key;
+use kotor_fs::find_case_insensitive_file;
 use kotor_resource::ResourceTypeCode;
 
-use crate::fs_case::find_case_insensitive_file;
 use crate::keyfile::{KeyFile, KeyFileError};
 
 /// Canonical `chitin.key` wrapper for one game root.

@@ -39,8 +39,7 @@
 //!
 //! Notes:
 //! - Vanilla KotOR BIFs typically use only variable-resource entries
-//!   (`fixed_count == 0`), but this module also supports fixed-table entries for
-//!   compatibility with broader Aurora-family content.
+//!   (`fixed_count == 0`), but files with fixed-table entries are accepted.
 //! - BZF (`BZF `) compressed variant support is optional and gated behind the
 //!   crate feature `bzf`.
 
@@ -112,6 +111,35 @@ pub struct Bif {
     pub container: BifContainer,
     /// Ordered resource entries.
     pub resources: Vec<BifResource>,
+}
+
+/// BIF reader option set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BifReadOptions {
+    /// Input policy for accepted source variants.
+    pub input: BifReadMode,
+}
+
+impl Default for BifReadOptions {
+    fn default() -> Self {
+        Self {
+            input: BifReadMode::CanonicalK1,
+        }
+    }
+}
+
+/// BIF reader input policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BifReadMode {
+    /// Accept only canonical vanilla K1 BIF variants.
+    ///
+    /// This mode requires `V1  ` and follows K1 runtime behavior by loading only
+    /// variable-table entries.
+    CanonicalK1,
+    /// Accept broader Aurora-family BIF variants.
+    ///
+    /// This mode accepts `V1.1`.
+    CompatibilityAurora,
 }
 
 impl Bif {
@@ -243,10 +271,22 @@ pub enum BifBinaryError {
     tracing::instrument(level = "debug", skip(reader))
 )]
 pub fn read_bif<R: Read>(reader: &mut R) -> Result<Bif, BifBinaryError> {
+    read_bif_with_options(reader, BifReadOptions::default())
+}
+
+/// Reads a BIF archive from a reader with explicit options.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
+pub fn read_bif_with_options<R: Read>(
+    reader: &mut R,
+    options: BifReadOptions,
+) -> Result<Bif, BifBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
     crate::trace_debug!(bytes_len = bytes.len(), "read bif/bzf bytes from reader");
-    read_bif_from_bytes(&bytes)
+    read_bif_from_bytes_with_options(&bytes, options)
 }
 
 /// Reads a BIF archive from bytes.
@@ -255,6 +295,18 @@ pub fn read_bif<R: Read>(reader: &mut R) -> Result<Bif, BifBinaryError> {
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
 )]
 pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
+    read_bif_from_bytes_with_options(bytes, BifReadOptions::default())
+}
+
+/// Reads a BIF archive from bytes with explicit options.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
+pub fn read_bif_from_bytes_with_options(
+    bytes: &[u8],
+    options: BifReadOptions,
+) -> Result<Bif, BifBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(BifBinaryError::InvalidHeader(
             "file smaller than BIF header".into(),
@@ -277,8 +329,14 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
     };
 
     let version = read_fourcc(bytes, 4)?;
-    binary::expect_any_fourcc(version, &[BIF_VERSION_V10, BIF_VERSION_V11])
-        .map_err(BifBinaryError::InvalidVersion)?;
+    match options.input {
+        BifReadMode::CanonicalK1 => binary::expect_fourcc(version, BIF_VERSION_V10)
+            .map_err(BifBinaryError::InvalidVersion)?,
+        BifReadMode::CompatibilityAurora => {
+            binary::expect_any_fourcc(version, &[BIF_VERSION_V10, BIF_VERSION_V11])
+                .map_err(BifBinaryError::InvalidVersion)?
+        }
+    }
 
     let variable_count = to_usize(read_u32(bytes, 8)?, "variable_count")?;
     let fixed_count = to_usize(read_u32(bytes, 12)?, "fixed_count")?;
@@ -294,24 +352,30 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
         "variable resource table",
     )?;
 
+    let parse_fixed_entries = matches!(options.input, BifReadMode::CompatibilityAurora);
     let fixed_table_offset = variable_table_offset
         .checked_add(variable_table_size)
         .ok_or_else(|| BifBinaryError::InvalidHeader("fixed table offset overflow".into()))?;
-    let fixed_table_size = fixed_count
-        .checked_mul(FIXED_ENTRY_SIZE)
-        .ok_or_else(|| BifBinaryError::InvalidHeader("fixed table size overflow".into()))?;
-    check_header_slice_in_bounds(
-        bytes,
-        fixed_table_offset,
-        fixed_table_size,
-        "fixed resource table",
-    )?;
+    if parse_fixed_entries {
+        let fixed_table_size = fixed_count
+            .checked_mul(FIXED_ENTRY_SIZE)
+            .ok_or_else(|| BifBinaryError::InvalidHeader("fixed table size overflow".into()))?;
+        check_header_slice_in_bounds(
+            bytes,
+            fixed_table_offset,
+            fixed_table_size,
+            "fixed resource table",
+        )?;
+    }
 
-    let mut resource_entries = Vec::with_capacity(
+    let total_entry_count = if parse_fixed_entries {
         variable_count
             .checked_add(fixed_count)
-            .ok_or_else(|| BifBinaryError::InvalidHeader("resource count overflow".into()))?,
-    );
+            .ok_or_else(|| BifBinaryError::InvalidHeader("resource count overflow".into()))?
+    } else {
+        variable_count
+    };
+    let mut resource_entries = Vec::with_capacity(total_entry_count);
     for resource_index in 0..variable_count {
         let base = variable_table_offset + resource_index * VARIABLE_ENTRY_SIZE;
         let resource_id = read_u32(bytes, base)?;
@@ -333,26 +397,28 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
         ));
     }
 
-    for fixed_index in 0..fixed_count {
-        let base = fixed_table_offset + fixed_index * FIXED_ENTRY_SIZE;
-        let resource_id = read_u32(bytes, base)?;
-        let data_offset = to_usize(read_u32(bytes, base + 4)?, "fixed_resource_data_offset")?;
-        let part_count = read_u32(bytes, base + 8)?;
-        let data_size = to_usize(read_u32(bytes, base + 12)?, "fixed_resource_data_size")?;
-        let resource_type_u32 = read_u32(bytes, base + 16)?;
-        let resource_type_id = u16::try_from(resource_type_u32).map_err(|_| {
-            BifBinaryError::InvalidData(format!(
-                "fixed resource[{fixed_index}] type id {resource_type_u32} exceeds u16 range"
-            ))
-        })?;
+    if parse_fixed_entries {
+        for fixed_index in 0..fixed_count {
+            let base = fixed_table_offset + fixed_index * FIXED_ENTRY_SIZE;
+            let resource_id = read_u32(bytes, base)?;
+            let data_offset = to_usize(read_u32(bytes, base + 4)?, "fixed_resource_data_offset")?;
+            let part_count = read_u32(bytes, base + 8)?;
+            let data_size = to_usize(read_u32(bytes, base + 12)?, "fixed_resource_data_size")?;
+            let resource_type_u32 = read_u32(bytes, base + 16)?;
+            let resource_type_id = u16::try_from(resource_type_u32).map_err(|_| {
+                BifBinaryError::InvalidData(format!(
+                    "fixed resource[{fixed_index}] type id {resource_type_u32} exceeds u16 range"
+                ))
+            })?;
 
-        resource_entries.push((
-            resource_id,
-            ResourceTypeCode::from_raw_id(resource_type_id),
-            data_offset,
-            data_size,
-            BifResourceStorage::Fixed { part_count },
-        ));
+            resource_entries.push((
+                resource_id,
+                ResourceTypeCode::from_raw_id(resource_type_id),
+                data_offset,
+                data_size,
+                BifResourceStorage::Fixed { part_count },
+            ));
+        }
     }
 
     let packed_sizes = if container == BifContainer::Bzf {
@@ -939,7 +1005,13 @@ mod tests {
             1
         );
 
-        let parsed = read_bif_from_bytes(&bytes).expect("read should succeed");
+        let parsed = read_bif_from_bytes_with_options(
+            &bytes,
+            BifReadOptions {
+                input: BifReadMode::CompatibilityAurora,
+            },
+        )
+        .expect("read should succeed");
         assert_eq!(parsed, bif);
         assert_eq!(
             parsed.resources[1].storage,
@@ -965,7 +1037,13 @@ mod tests {
         bytes[FILE_HEADER_SIZE + FIXED_ENTRY_SIZE..FILE_HEADER_SIZE + FIXED_ENTRY_SIZE + 4]
             .copy_from_slice(&[1, 2, 3, 4]);
 
-        let bif = read_bif_from_bytes(&bytes).expect("fixed entries should parse");
+        let bif = read_bif_from_bytes_with_options(
+            &bytes,
+            BifReadOptions {
+                input: BifReadMode::CompatibilityAurora,
+            },
+        )
+        .expect("fixed entries should parse");
         assert_eq!(bif.resources.len(), 1);
         assert_eq!(
             bif.resources[0].storage,
@@ -976,6 +1054,56 @@ mod tests {
             bif.resource_by_id(0x0010_4000_u32),
             Some([1, 2, 3, 4].as_slice())
         );
+    }
+
+    #[test]
+    fn canonical_reader_accepts_fixed_resource_table_entries() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE + FIXED_ENTRY_SIZE];
+        bytes[0..4].copy_from_slice(&BIF_MAGIC);
+        bytes[4..8].copy_from_slice(&BIF_VERSION_V10);
+        bytes[12..16].copy_from_slice(&1_u32.to_le_bytes()); // fixed_count
+        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+
+        let bif = read_bif_from_bytes(&bytes).expect("canonical mode should parse");
+        assert_eq!(bif.resources.len(), 0);
+    }
+
+    #[test]
+    fn canonical_reader_ignores_fixed_table_bounds_when_not_loading_fixed_entries() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(&BIF_MAGIC);
+        bytes[4..8].copy_from_slice(&BIF_VERSION_V10);
+        bytes[12..16].copy_from_slice(&1_u32.to_le_bytes()); // fixed_count
+        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+
+        let bif = read_bif_from_bytes(&bytes).expect("canonical mode should ignore fixed table");
+        assert_eq!(bif.resources.len(), 0);
+
+        let err = read_bif_from_bytes_with_options(
+            &bytes,
+            BifReadOptions {
+                input: BifReadMode::CompatibilityAurora,
+            },
+        )
+        .expect_err("compat mode validates fixed table bounds");
+        assert!(matches!(err, BifBinaryError::InvalidHeader(_)));
+    }
+
+    #[test]
+    fn compatibility_reader_accepts_v11_bif_version() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(&BIF_MAGIC);
+        bytes[4..8].copy_from_slice(&BIF_VERSION_V11);
+        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+
+        let bif = read_bif_from_bytes_with_options(
+            &bytes,
+            BifReadOptions {
+                input: BifReadMode::CompatibilityAurora,
+            },
+        )
+        .expect("compat mode should accept v1.1");
+        assert_eq!(bif.resources.len(), 0);
     }
 
     #[test]
@@ -1025,7 +1153,13 @@ mod tests {
 
         let bytes = write_bif_to_vec(&bif).expect("write should succeed");
         assert_eq!(&bytes[0..4], b"BZF ");
-        let parsed = read_bif_from_bytes(&bytes).expect("read should succeed");
+        let parsed = read_bif_from_bytes_with_options(
+            &bytes,
+            BifReadOptions {
+                input: BifReadMode::CompatibilityAurora,
+            },
+        )
+        .expect("read should succeed");
         assert_eq!(parsed, bif);
     }
 

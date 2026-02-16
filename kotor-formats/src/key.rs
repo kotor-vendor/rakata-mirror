@@ -89,6 +89,30 @@ pub struct KeyResourceEntry {
     pub resource_id: ResourceId,
 }
 
+/// KEY reader option set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct KeyReadOptions {
+    /// Input policy for accepted source variants.
+    pub input: KeyReadMode,
+}
+
+impl Default for KeyReadOptions {
+    fn default() -> Self {
+        Self {
+            input: KeyReadMode::CanonicalK1,
+        }
+    }
+}
+
+/// KEY reader input policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum KeyReadMode {
+    /// Accept only canonical vanilla K1 KEY variants (`V1  `).
+    CanonicalK1,
+    /// Accept broader Aurora-family KEY variants (`V1  ` and `V1.1`).
+    CompatibilityAurora,
+}
+
 impl KeyResourceEntry {
     /// Returns BIF index encoded in [`Self::resource_id`].
     pub const fn bif_index(&self) -> u32 {
@@ -329,10 +353,22 @@ pub fn pack_resource_id(bif_index: u32, resource_index: u32) -> Result<u32, KeyB
     tracing::instrument(level = "debug", skip(reader))
 )]
 pub fn read_key<R: Read>(reader: &mut R) -> Result<Key, KeyBinaryError> {
+    read_key_with_options(reader, KeyReadOptions::default())
+}
+
+/// Reads a KEY index from a reader with explicit options.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
+pub fn read_key_with_options<R: Read>(
+    reader: &mut R,
+    options: KeyReadOptions,
+) -> Result<Key, KeyBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
     crate::trace_debug!(bytes_len = bytes.len(), "read key bytes from reader");
-    read_key_from_bytes(&bytes)
+    read_key_from_bytes_with_options(&bytes, options)
 }
 
 /// Reads a KEY index from bytes.
@@ -341,6 +377,18 @@ pub fn read_key<R: Read>(reader: &mut R) -> Result<Key, KeyBinaryError> {
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
 )]
 pub fn read_key_from_bytes(bytes: &[u8]) -> Result<Key, KeyBinaryError> {
+    read_key_from_bytes_with_options(bytes, KeyReadOptions::default())
+}
+
+/// Reads a KEY index from bytes with explicit options.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
+pub fn read_key_from_bytes_with_options(
+    bytes: &[u8],
+    options: KeyReadOptions,
+) -> Result<Key, KeyBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(KeyBinaryError::InvalidHeader(
             "file smaller than KEY header".into(),
@@ -351,8 +399,14 @@ pub fn read_key_from_bytes(bytes: &[u8]) -> Result<Key, KeyBinaryError> {
     binary::expect_fourcc(magic, KEY_MAGIC).map_err(KeyBinaryError::InvalidMagic)?;
 
     let version = read_fourcc(bytes, 4)?;
-    binary::expect_any_fourcc(version, &[KEY_VERSION_V10, KEY_VERSION_V11])
-        .map_err(KeyBinaryError::InvalidVersion)?;
+    match options.input {
+        KeyReadMode::CanonicalK1 => binary::expect_fourcc(version, KEY_VERSION_V10)
+            .map_err(KeyBinaryError::InvalidVersion)?,
+        KeyReadMode::CompatibilityAurora => {
+            binary::expect_any_fourcc(version, &[KEY_VERSION_V10, KEY_VERSION_V11])
+                .map_err(KeyBinaryError::InvalidVersion)?
+        }
+    }
 
     let bif_count = to_usize(read_u32(bytes, 8)?, "bif_count")?;
     let key_count = to_usize(read_u32(bytes, 12)?, "key_count")?;
@@ -705,16 +759,34 @@ mod tests {
     }
 
     #[test]
-    fn accepts_v11_key_version() {
+    fn compatibility_reader_accepts_v11_key_version() {
         let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
         bytes[0..4].copy_from_slice(&KEY_MAGIC);
         bytes[4..8].copy_from_slice(&KEY_VERSION_V11);
         bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
         bytes[20..24].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
 
-        let key = read_key_from_bytes(&bytes).expect("v1.1 should parse");
+        let key = read_key_from_bytes_with_options(
+            &bytes,
+            KeyReadOptions {
+                input: KeyReadMode::CompatibilityAurora,
+            },
+        )
+        .expect("v1.1 should parse");
         assert_eq!(key.bif_entries.len(), 0);
         assert_eq!(key.resources.len(), 0);
+    }
+
+    #[test]
+    fn canonical_reader_rejects_v11_key_version() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(&KEY_MAGIC);
+        bytes[4..8].copy_from_slice(&KEY_VERSION_V11);
+        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+        bytes[20..24].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+
+        let err = read_key_from_bytes(&bytes).expect_err("canonical mode must fail");
+        assert!(matches!(err, KeyBinaryError::InvalidVersion(_)));
     }
 
     #[test]

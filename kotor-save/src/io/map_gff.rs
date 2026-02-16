@@ -128,6 +128,9 @@ pub(super) fn parse_nfo(gff: &Gff) -> Result<SaveNfoModel, SaveEditorError> {
 
 pub(super) fn parse_characters(archive: &Erf, nfo: &SaveNfoModel) -> Vec<CharacterModel> {
     let mut characters = Vec::new();
+    // TODO(scope): verify native fallback order for leader extraction across
+    // module IFO vs pifo save data; current behavior prefers module leader and
+    // falls back to pifo when the module path is unavailable.
     if let Some(leader) =
         parse_module_leader(archive, &nfo.last_module).or_else(|| parse_pifo_leader(archive))
     {
@@ -278,6 +281,9 @@ pub(super) fn parse_doors(archive: &Erf, module_resref: &str) -> Vec<DoorModel> 
 }
 
 pub(super) fn read_module_git_gff(module_archive: &Erf) -> Option<(usize, Gff)> {
+    // TODO(scope): verify native module-GIT selection semantics in save-module
+    // archives. Current policy picks the first GFF resource containing
+    // "Door List", which is deterministic but not yet native-verified.
     for (index, resource) in module_archive.resources.iter().enumerate() {
         let Ok(gff) = read_gff_from_bytes(&resource.data) else {
             continue;

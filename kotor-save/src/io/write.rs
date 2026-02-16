@@ -17,6 +17,9 @@ use super::{OpenedSave, SaveEditorError, SaveLayout};
 
 /// Save the edited model in place and create a backup.
 pub fn save_in_place_with_backup(opened: &mut OpenedSave) -> Result<PathBuf, SaveEditorError> {
+    // TODO(scope): verify native conflict-resolution semantics between
+    // `savenfo.CHEATUSED` and `partytable.PT_CHEAT_USED` when values diverge.
+    // Current policy writes both fields from the typed model as-is.
     let layout = opened.layout.clone();
     match layout {
         SaveLayout::EmbeddedInSav => save_embedded_in_sav(opened),

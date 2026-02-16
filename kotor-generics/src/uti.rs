@@ -12,9 +12,11 @@
 //! UTI root struct
 //! +-- TemplateResRef / Tag / Comment
 //! +-- BaseItem / Charges / Cost / StackSize / AddCost
+//! +-- MaxCharges / Upgrades
 //! +-- LocalizedName / Description / DescIdentified
 //! +-- ModelVariation / BodyVariation / TextureVar
 //! +-- Plot / Stolen / Identified / UpgradeLevel
+//! +-- Dropable / Pickpocketable / NonEquippable / NewItem / DELETING
 //! `-- PropertiesList                 (List<Struct>)
 //!     +-- PropertyName / Subtype
 //!     +-- CostTable / CostValue
@@ -66,6 +68,8 @@ pub struct Uti {
     pub tag: String,
     /// Charges (`Charges`).
     pub charges: u8,
+    /// Maximum charges (`MaxCharges`).
+    pub max_charges: u8,
     /// Item cost (`Cost`).
     pub cost: u32,
     /// Maximum stack size (`StackSize`).
@@ -90,6 +94,18 @@ pub struct Uti {
     pub stolen: bool,
     /// Identified flag (`Identified`).
     pub identified: bool,
+    /// Droppable flag (`Dropable`).
+    pub droppable: bool,
+    /// Pickpocketable flag (`Pickpocketable`).
+    pub pickpocketable: bool,
+    /// Non-equippable flag (`NonEquippable`).
+    pub non_equippable: bool,
+    /// New-item flag (`NewItem`).
+    pub new_item: bool,
+    /// Deleting flag (`DELETING`).
+    pub deleting: bool,
+    /// Upgrade bitfield (`Upgrades`).
+    pub upgrades: u32,
     /// Item property entries (`PropertiesList`).
     pub properties: Vec<UtiProperty>,
     source_root: Option<GffStruct>,
@@ -105,6 +121,7 @@ impl Default for Uti {
             description_identified: GffLocalizedString::new(StrRef::invalid()),
             tag: String::new(),
             charges: 0,
+            max_charges: 0,
             cost: 0,
             stack_size: 0,
             plot: false,
@@ -117,6 +134,12 @@ impl Default for Uti {
             upgrade_level: 0,
             stolen: false,
             identified: false,
+            droppable: false,
+            pickpocketable: false,
+            non_equippable: false,
+            new_item: false,
+            deleting: false,
+            upgrades: 0,
             properties: Vec::new(),
             source_root: None,
         }
@@ -157,8 +180,11 @@ impl Uti {
         };
 
         // TODO(kotor-generics/uti): Extend typed UTI coverage to additional
-        // runtime/toolset-specific flags (for example engine-side charge/state
-        // fields) once fixture-backed parity targets are defined.
+        // runtime/toolset-specific fields once fixture-backed parity targets are
+        // defined (for example `ModelPart1` fallback behavior and legacy
+        // runtime-only flag derivations).
+        let charges = get_u8(root, "Charges").unwrap_or(50);
+        let max_charges = get_u8(root, "MaxCharges").unwrap_or(charges);
         Ok(Self {
             template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
             base_item: get_i32(root, "BaseItem").unwrap_or(0),
@@ -172,7 +198,8 @@ impl Uti {
                 .cloned()
                 .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
             tag: get_string(root, "Tag").unwrap_or_default(),
-            charges: get_u8(root, "Charges").unwrap_or(0),
+            charges,
+            max_charges,
             cost: get_u32(root, "Cost").unwrap_or(0),
             stack_size: get_u16(root, "StackSize").unwrap_or(0),
             plot: get_bool(root, "Plot").unwrap_or(false),
@@ -184,7 +211,13 @@ impl Uti {
             texture_variation: get_u8(root, "TextureVar").unwrap_or(0),
             upgrade_level: get_u8(root, "UpgradeLevel").unwrap_or(0),
             stolen: get_bool(root, "Stolen").unwrap_or(false),
-            identified: get_bool(root, "Identified").unwrap_or(false),
+            identified: get_bool(root, "Identified").unwrap_or(true),
+            droppable: get_bool(root, "Dropable").unwrap_or(false),
+            pickpocketable: get_bool(root, "Pickpocketable").unwrap_or(false),
+            non_equippable: get_bool(root, "NonEquippable").unwrap_or(false),
+            new_item: get_bool(root, "NewItem").unwrap_or(false),
+            deleting: get_bool(root, "DELETING").unwrap_or(false),
+            upgrades: get_u32(root, "Upgrades").unwrap_or(0),
             properties,
             source_root: Some(root.clone()),
         })
@@ -223,6 +256,7 @@ impl Uti {
         );
         upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(&mut root, "Charges", GffValue::UInt8(self.charges));
+        upsert_field(&mut root, "MaxCharges", GffValue::UInt8(self.max_charges));
         upsert_field(&mut root, "Cost", GffValue::UInt32(self.cost));
         upsert_field(&mut root, "StackSize", GffValue::UInt16(self.stack_size));
         upsert_field(&mut root, "Plot", GffValue::UInt8(u8::from(self.plot)));
@@ -255,6 +289,32 @@ impl Uti {
             "Identified",
             GffValue::UInt8(u8::from(self.identified)),
         );
+        upsert_field(
+            &mut root,
+            "Dropable",
+            GffValue::UInt8(u8::from(self.droppable)),
+        );
+        upsert_field(
+            &mut root,
+            "Pickpocketable",
+            GffValue::UInt8(u8::from(self.pickpocketable)),
+        );
+        upsert_field(
+            &mut root,
+            "NonEquippable",
+            GffValue::UInt8(u8::from(self.non_equippable)),
+        );
+        upsert_field(
+            &mut root,
+            "NewItem",
+            GffValue::UInt8(u8::from(self.new_item)),
+        );
+        upsert_field(
+            &mut root,
+            "DELETING",
+            GffValue::UInt8(u8::from(self.deleting)),
+        );
+        upsert_field(&mut root, "Upgrades", GffValue::UInt32(self.upgrades));
 
         let property_structs = self
             .properties
@@ -526,6 +586,7 @@ mod tests {
         assert_eq!(uti.description_identified.string_ref.raw(), 5633);
         assert_eq!(uti.tag, "G_A_CLASS4001");
         assert_eq!(uti.charges, 13);
+        assert_eq!(uti.max_charges, 13);
         assert_eq!(uti.cost, 50);
         assert_eq!(uti.stack_size, 1);
         assert!(uti.plot);
@@ -539,6 +600,12 @@ mod tests {
         assert!(uti.is_armor());
         assert!(uti.stolen);
         assert!(uti.identified);
+        assert!(!uti.droppable);
+        assert!(!uti.pickpocketable);
+        assert!(!uti.non_equippable);
+        assert!(!uti.new_item);
+        assert!(!uti.deleting);
+        assert_eq!(uti.upgrades, 0);
 
         assert_eq!(uti.properties.len(), 2);
         assert_eq!(uti.properties[0].property_name, 45);
@@ -576,6 +643,13 @@ mod tests {
         uti.tag = "g_a_class4001_mod".to_string();
         uti.cost = 777;
         uti.plot = false;
+        uti.max_charges = 55;
+        uti.droppable = true;
+        uti.pickpocketable = true;
+        uti.non_equippable = true;
+        uti.new_item = true;
+        uti.deleting = true;
+        uti.upgrades = 0xABCD;
         uti.properties[0].chance_appear = 25;
         uti.properties[0].useable = Some(true);
         uti.properties[0].uses_per_day = Some(5);
@@ -587,10 +661,90 @@ mod tests {
         assert_eq!(reparsed.tag, "g_a_class4001_mod");
         assert_eq!(reparsed.cost, 777);
         assert!(!reparsed.plot);
+        assert_eq!(reparsed.max_charges, 55);
+        assert!(reparsed.droppable);
+        assert!(reparsed.pickpocketable);
+        assert!(reparsed.non_equippable);
+        assert!(reparsed.new_item);
+        assert!(reparsed.deleting);
+        assert_eq!(reparsed.upgrades, 0xABCD);
         assert_eq!(reparsed.properties[0].chance_appear, 25);
         assert_eq!(reparsed.properties[0].useable, Some(true));
         assert_eq!(reparsed.properties[0].uses_per_day, Some(5));
         assert_eq!(reparsed.properties[0].upgrade_type, Some(5));
+    }
+
+    #[test]
+    fn applies_runtime_defaults_for_missing_charge_and_flag_fields() {
+        let mut root = GffStruct::new(-1);
+        root.push_field("TemplateResRef", GffValue::ResRef("g_i_test".to_string()));
+        root.push_field("BaseItem", GffValue::Int32(1));
+        root.push_field(
+            "LocalizedName",
+            GffValue::LocalizedString(GffLocalizedString::new(1)),
+        );
+        root.push_field(
+            "Description",
+            GffValue::LocalizedString(GffLocalizedString::new(2)),
+        );
+        root.push_field(
+            "DescIdentified",
+            GffValue::LocalizedString(GffLocalizedString::new(3)),
+        );
+        root.push_field("PropertiesList", GffValue::List(Vec::new()));
+        let gff = Gff::new(*b"UTI ", root);
+
+        let uti = Uti::from_gff(&gff).expect("must parse");
+        assert_eq!(uti.charges, 50);
+        assert_eq!(uti.max_charges, 50);
+        assert!(uti.identified);
+        assert!(!uti.droppable);
+        assert!(!uti.pickpocketable);
+        assert!(!uti.non_equippable);
+        assert!(!uti.new_item);
+        assert!(!uti.deleting);
+        assert_eq!(uti.upgrades, 0);
+    }
+
+    #[test]
+    fn reads_runtime_state_fields_from_gff() {
+        let mut root = GffStruct::new(-1);
+        root.push_field("TemplateResRef", GffValue::ResRef("g_i_test".to_string()));
+        root.push_field("BaseItem", GffValue::Int32(1));
+        root.push_field(
+            "LocalizedName",
+            GffValue::LocalizedString(GffLocalizedString::new(1)),
+        );
+        root.push_field(
+            "Description",
+            GffValue::LocalizedString(GffLocalizedString::new(2)),
+        );
+        root.push_field(
+            "DescIdentified",
+            GffValue::LocalizedString(GffLocalizedString::new(3)),
+        );
+        root.push_field("Charges", GffValue::UInt8(9));
+        root.push_field("MaxCharges", GffValue::UInt8(12));
+        root.push_field("Identified", GffValue::UInt8(0));
+        root.push_field("Dropable", GffValue::UInt8(1));
+        root.push_field("Pickpocketable", GffValue::UInt8(1));
+        root.push_field("NonEquippable", GffValue::UInt8(1));
+        root.push_field("NewItem", GffValue::UInt8(1));
+        root.push_field("DELETING", GffValue::UInt8(1));
+        root.push_field("Upgrades", GffValue::UInt32(0x1234_5678));
+        root.push_field("PropertiesList", GffValue::List(Vec::new()));
+        let gff = Gff::new(*b"UTI ", root);
+
+        let uti = Uti::from_gff(&gff).expect("must parse");
+        assert_eq!(uti.charges, 9);
+        assert_eq!(uti.max_charges, 12);
+        assert!(!uti.identified);
+        assert!(uti.droppable);
+        assert!(uti.pickpocketable);
+        assert!(uti.non_equippable);
+        assert!(uti.new_item);
+        assert!(uti.deleting);
+        assert_eq!(uti.upgrades, 0x1234_5678);
     }
 
     #[test]

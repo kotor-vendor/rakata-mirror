@@ -23,9 +23,9 @@
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
-use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
+use kotor_core::{decode_text_strict, DecodeTextError, EncodeTextError, TextEncoding};
 
-use crate::binary::{DecodeBinary, EncodeBinary};
+use crate::binary::{self, DecodeBinary, EncodeBinary};
 
 const UPPER_LEFT_COORDS_COMMAND: &str = "upperleftcoords";
 const LOWER_RIGHT_COORDS_COMMAND: &str = "lowerrightcoords";
@@ -360,7 +360,9 @@ pub fn write_txi_with_options<W: Write>(
     }
 
     let text = lines.join("\n");
-    write_cp1252(writer, &text, "TXI payload".into())
+    binary::write_cp1252(writer, &text, "TXI payload".into(), |context, source| {
+        TxiError::TextEncoding { context, source }
+    })
 }
 
 /// Serializes TXI data to bytes.
@@ -487,13 +489,6 @@ fn parse_coordinate_line(line: &str) -> Option<TxiCoordinate> {
     let v = parts.next()?.parse::<f32>().ok()?;
     let w = parts.next()?.parse::<i32>().ok()?;
     Some(TxiCoordinate { u, v, w })
-}
-
-fn write_cp1252<W: Write>(writer: &mut W, text: &str, context: String) -> Result<(), TxiError> {
-    let encoded = encode_text(text, TextEncoding::Windows1252)
-        .map_err(|source| TxiError::TextEncoding { context, source })?;
-    writer.write_all(&encoded)?;
-    Ok(())
 }
 
 #[cfg(test)]

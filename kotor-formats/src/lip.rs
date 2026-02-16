@@ -207,6 +207,12 @@ pub enum LipBinaryError {
     ValueOverflow(&'static str),
 }
 
+impl From<binary::BinaryLayoutError> for LipBinaryError {
+    fn from(error: binary::BinaryLayoutError) -> Self {
+        Self::InvalidHeader(error.to_string())
+    }
+}
+
 /// Reads a LIP file from a reader.
 ///
 /// The stream is consumed from its current position.
@@ -224,22 +230,22 @@ pub fn read_lip_from_bytes(bytes: &[u8]) -> Result<Lip, LipBinaryError> {
         ));
     }
 
-    let magic = read_fourcc(bytes, 0)?;
+    let magic = binary::read_fourcc(bytes, 0)?;
     if magic != LIP_MAGIC {
         return Err(LipBinaryError::InvalidMagic(magic));
     }
 
-    let version = read_fourcc(bytes, 4)?;
+    let version = binary::read_fourcc(bytes, 4)?;
     if version != LIP_VERSION_V10 {
         return Err(LipBinaryError::InvalidVersion(version));
     }
 
-    let length = read_f32(bytes, 8)?;
-    let entry_count = to_usize(read_u32(bytes, 12)?, "entry_count")?;
+    let length = binary::read_f32(bytes, 8)?;
+    let entry_count = binary::checked_to_usize(binary::read_u32(bytes, 12)?, "entry_count")?;
     let keyframes_table_size = entry_count
         .checked_mul(KEYFRAME_ENTRY_SIZE)
         .ok_or_else(|| LipBinaryError::InvalidHeader("keyframe table size overflow".into()))?;
-    check_header_slice_in_bounds(
+    binary::check_slice_in_bounds(
         bytes,
         FILE_HEADER_SIZE,
         keyframes_table_size,
@@ -249,7 +255,7 @@ pub fn read_lip_from_bytes(bytes: &[u8]) -> Result<Lip, LipBinaryError> {
     let mut keyframes = Vec::with_capacity(entry_count);
     for entry_index in 0..entry_count {
         let base = FILE_HEADER_SIZE + entry_index * KEYFRAME_ENTRY_SIZE;
-        let time = read_f32(bytes, base)?;
+        let time = binary::read_f32(bytes, base)?;
         let shape = *bytes
             .get(base + 4)
             .ok_or_else(|| LipBinaryError::InvalidData("shape byte missing".into()))?;
@@ -286,35 +292,6 @@ pub fn write_lip_to_vec(lip: &Lip) -> Result<Vec<u8>, LipBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_lip(&mut cursor, lip)?;
     Ok(cursor.into_inner())
-}
-
-fn check_header_slice_in_bounds(
-    bytes: &[u8],
-    offset: usize,
-    size: usize,
-    label: &str,
-) -> Result<(), LipBinaryError> {
-    binary::check_slice_in_bounds(bytes, offset, size, label).map_err(layout_to_header_error)
-}
-
-fn to_usize(value: u32, field: &'static str) -> Result<usize, LipBinaryError> {
-    binary::checked_to_usize(value, field).map_err(layout_to_header_error)
-}
-
-fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], LipBinaryError> {
-    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, LipBinaryError> {
-    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_f32(bytes: &[u8], offset: usize) -> Result<f32, LipBinaryError> {
-    binary::read_f32(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn layout_to_header_error(error: binary::BinaryLayoutError) -> LipBinaryError {
-    LipBinaryError::InvalidHeader(error.to_string())
 }
 
 #[cfg(test)]

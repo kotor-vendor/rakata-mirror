@@ -281,8 +281,12 @@ impl Erf {
         self.resources
             .iter()
             .find(|resource| {
-                resource.resource_type == resource_type
-                    && resource.resref.eq_ignore_ascii_case(resref)
+                binary::matches_resource_key(
+                    &resource.resref,
+                    resource.resource_type,
+                    resref,
+                    resource_type,
+                )
             })
             .map(|resource| resource.data.as_slice())
     }
@@ -361,6 +365,12 @@ pub enum ErfBinaryError {
     },
 }
 
+impl From<binary::BinaryLayoutError> for ErfBinaryError {
+    fn from(error: binary::BinaryLayoutError) -> Self {
+        Self::InvalidHeader(error.to_string())
+    }
+}
+
 /// Reads an ERF/MOD/HAK archive from a reader.
 ///
 /// The stream is consumed from its current position.
@@ -415,10 +425,10 @@ pub fn read_erf_from_bytes_with_options(
         ));
     }
 
-    let magic = read_fourcc(bytes, 0)?;
+    let magic = binary::read_fourcc(bytes, 0)?;
     let file_type = ErfFileType::from_fourcc_with_mode(magic, options.input)
         .ok_or(ErfBinaryError::InvalidMagic(magic))?;
-    let version = read_fourcc(bytes, 4)?;
+    let version = binary::read_fourcc(bytes, 4)?;
     match options.input {
         ErfReadMode::CanonicalK1 => {
             binary::expect_fourcc(version, ERF_VERSION_V10).map_err(ErfBinaryError::InvalidVersion)
@@ -432,16 +442,20 @@ pub fn read_erf_from_bytes_with_options(
         }
     }?;
 
-    let language_count = to_usize(read_u32(bytes, 8)?, "language_count")?;
-    let localized_string_size = to_usize(read_u32(bytes, 12)?, "localized_string_size")?;
-    let entry_count = to_usize(read_u32(bytes, 16)?, "entry_count")?;
-    let localized_strings_offset = to_usize(read_u32(bytes, 20)?, "localized_strings_offset")?;
-    let mut keys_offset = to_usize(read_u32(bytes, 24)?, "keys_offset")?;
-    let mut resources_offset = to_usize(read_u32(bytes, 28)?, "resources_offset")?;
-    let build_year = read_u32(bytes, 32)?;
-    let build_day = read_u32(bytes, 36)?;
-    let description_strref =
-        StrRef::from_raw(i32::from_le_bytes(read_u32(bytes, 40)?.to_le_bytes()));
+    let language_count = binary::checked_to_usize(binary::read_u32(bytes, 8)?, "language_count")?;
+    let localized_string_size =
+        binary::checked_to_usize(binary::read_u32(bytes, 12)?, "localized_string_size")?;
+    let entry_count = binary::checked_to_usize(binary::read_u32(bytes, 16)?, "entry_count")?;
+    let localized_strings_offset =
+        binary::checked_to_usize(binary::read_u32(bytes, 20)?, "localized_strings_offset")?;
+    let mut keys_offset = binary::checked_to_usize(binary::read_u32(bytes, 24)?, "keys_offset")?;
+    let mut resources_offset =
+        binary::checked_to_usize(binary::read_u32(bytes, 28)?, "resources_offset")?;
+    let build_year = binary::read_u32(bytes, 32)?;
+    let build_day = binary::read_u32(bytes, 36)?;
+    let description_strref = StrRef::from_raw(i32::from_le_bytes(
+        binary::read_u32(bytes, 40)?.to_le_bytes(),
+    ));
 
     // Some files use implicit offsets when these values are zero.
     if keys_offset == 0 {
@@ -464,7 +478,7 @@ pub fn read_erf_from_bytes_with_options(
                 "localized string block too small".into(),
             ));
         }
-        check_slice_in_bounds(
+        binary::check_slice_in_bounds(
             bytes,
             localized_strings_offset,
             localized_string_size,
@@ -478,8 +492,11 @@ pub fn read_erf_from_bytes_with_options(
                     "localized string entry {index} header out of bounds"
                 )));
             }
-            let language_id = LanguageId::from_raw(read_u32(bytes, cursor)?);
-            let text_len = to_usize(read_u32(bytes, cursor + 4)?, "localized_string_len")?;
+            let language_id = LanguageId::from_raw(binary::read_u32(bytes, cursor)?);
+            let text_len = binary::checked_to_usize(
+                binary::read_u32(bytes, cursor + 4)?,
+                "localized_string_len",
+            )?;
             cursor += 8;
             if cursor
                 .checked_add(text_len)
@@ -517,8 +534,8 @@ pub fn read_erf_from_bytes_with_options(
             .ok_or(ErfBinaryError::InvalidHeader(
                 "resources table size overflow".into(),
             ))?;
-    check_slice_in_bounds(bytes, keys_offset, keys_table_size, "keys table")?;
-    check_slice_in_bounds(
+    binary::check_slice_in_bounds(bytes, keys_offset, keys_table_size, "keys table")?;
+    binary::check_slice_in_bounds(
         bytes,
         resources_offset,
         resources_table_size,
@@ -539,17 +556,20 @@ pub fn read_erf_from_bytes_with_options(
                     source,
                 }
             })?;
-        let resource_id = to_usize(read_u32(bytes, base + 16)?, "resource_id")?;
-        let resource_type_id = read_u16(bytes, base + 20)?;
+        let resource_id =
+            binary::checked_to_usize(binary::read_u32(bytes, base + 16)?, "resource_id")?;
+        let resource_type_id = binary::read_u16(bytes, base + 20)?;
         keys.push((resref, resource_id, resource_type_id));
     }
 
     let mut resources_meta = Vec::with_capacity(entry_count);
     for resource_index in 0..entry_count {
         let base = resources_offset + resource_index * RESOURCE_ENTRY_SIZE;
-        let data_offset = to_usize(read_u32(bytes, base)?, "resource_data_offset")?;
-        let data_size = to_usize(read_u32(bytes, base + 4)?, "resource_data_size")?;
-        check_slice_in_bounds(
+        let data_offset =
+            binary::checked_to_usize(binary::read_u32(bytes, base)?, "resource_data_offset")?;
+        let data_size =
+            binary::checked_to_usize(binary::read_u32(bytes, base + 4)?, "resource_data_size")?;
+        binary::check_slice_in_bounds(
             bytes,
             data_offset,
             data_size,
@@ -842,37 +862,8 @@ pub fn write_save_archive_to_vec(erf: &Erf) -> Result<Vec<u8>, ErfBinaryError> {
     Ok(bytes)
 }
 
-fn check_slice_in_bounds(
-    bytes: &[u8],
-    offset: usize,
-    size: usize,
-    label: &str,
-) -> Result<(), ErfBinaryError> {
-    binary::check_slice_in_bounds(bytes, offset, size, label).map_err(layout_to_header_error)
-}
-
-fn to_usize(value: u32, field: &'static str) -> Result<usize, ErfBinaryError> {
-    binary::checked_to_usize(value, field).map_err(layout_to_header_error)
-}
-
-fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], ErfBinaryError> {
-    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, ErfBinaryError> {
-    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, ErfBinaryError> {
-    binary::read_u16(bytes, offset).map_err(layout_to_header_error)
-}
-
 fn push_u32(bytes: &mut Vec<u8>, value: u32) {
     bytes.extend_from_slice(&value.to_le_bytes());
-}
-
-fn layout_to_header_error(error: binary::BinaryLayoutError) -> ErfBinaryError {
-    ErfBinaryError::InvalidHeader(error.to_string())
 }
 
 #[cfg(test)]

@@ -24,9 +24,9 @@
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
-use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
+use kotor_core::{decode_text_strict, DecodeTextError, EncodeTextError, TextEncoding};
 
-use crate::binary::{DecodeBinary, EncodeBinary};
+use crate::binary::{self, DecodeBinary, EncodeBinary};
 
 const LYT_LINE_SEP: &str = "\r\n";
 const LYT_INDENT: &str = "   ";
@@ -487,10 +487,9 @@ fn validate_name_token(field: &'static str, value: &str) -> Result<(), LytError>
 }
 
 fn write_cp1252<W: Write>(writer: &mut W, text: &str, context: String) -> Result<(), LytError> {
-    let encoded = encode_text(text, TextEncoding::Windows1252)
-        .map_err(|source| LytError::TextEncoding { context, source })?;
-    writer.write_all(&encoded)?;
-    Ok(())
+    binary::write_cp1252(writer, text, context, |context, source| {
+        LytError::TextEncoding { context, source }
+    })
 }
 
 #[cfg(test)]

@@ -140,8 +140,12 @@ impl Rim {
         self.resources
             .iter()
             .find(|resource| {
-                resource.resource_type == resource_type
-                    && resource.resref.eq_ignore_ascii_case(resref)
+                binary::matches_resource_key(
+                    &resource.resref,
+                    resource.resource_type,
+                    resref,
+                    resource_type,
+                )
             })
             .map(|resource| resource.data.as_slice())
     }
@@ -220,6 +224,12 @@ pub enum RimBinaryError {
     },
 }
 
+impl From<binary::BinaryLayoutError> for RimBinaryError {
+    fn from(error: binary::BinaryLayoutError) -> Self {
+        Self::InvalidHeader(error.to_string())
+    }
+}
+
 /// Reads a RIM archive from a reader.
 ///
 /// The stream is consumed from its current position.
@@ -274,17 +284,17 @@ pub fn read_rim_from_bytes_with_options(
         ));
     }
 
-    let magic = read_fourcc(bytes, 0)?;
+    let magic = binary::read_fourcc(bytes, 0)?;
     if magic != RIM_MAGIC {
         return Err(RimBinaryError::InvalidMagic(magic));
     }
-    let version = read_fourcc(bytes, 4)?;
+    let version = binary::read_fourcc(bytes, 4)?;
     if version != RIM_VERSION_V10 {
         return Err(RimBinaryError::InvalidVersion(version));
     }
 
-    let entry_count = to_usize(read_u32(bytes, 12)?, "entry_count")?;
-    let mut keys_offset = to_usize(read_u32(bytes, 16)?, "keys_offset")?;
+    let entry_count = binary::checked_to_usize(binary::read_u32(bytes, 12)?, "entry_count")?;
+    let mut keys_offset = binary::checked_to_usize(binary::read_u32(bytes, 16)?, "keys_offset")?;
     if keys_offset == 0 {
         keys_offset = match options.input {
             RimReadMode::StrictExplicitOffsets => {
@@ -302,7 +312,7 @@ pub fn read_rim_from_bytes_with_options(
             .ok_or(RimBinaryError::InvalidHeader(
                 "keys table size overflow".into(),
             ))?;
-    check_slice_in_bounds(bytes, keys_offset, keys_table_size, "keys table")?;
+    binary::check_slice_in_bounds(bytes, keys_offset, keys_table_size, "keys table")?;
 
     let mut resources = Vec::with_capacity(entry_count);
     for key_index in 0..entry_count {
@@ -318,15 +328,17 @@ pub fn read_rim_from_bytes_with_options(
                     source,
                 }
             })?;
-        let resource_type_u32 = read_u32(bytes, base + 16)?;
+        let resource_type_u32 = binary::read_u32(bytes, base + 16)?;
         let resource_type_id = u16::try_from(resource_type_u32).map_err(|_| {
             RimBinaryError::InvalidData(format!(
                 "keys[{key_index}] resource_type_id {resource_type_u32} exceeds u16 range"
             ))
         })?;
-        let data_offset = to_usize(read_u32(bytes, base + 24)?, "resource_data_offset")?;
-        let data_size = to_usize(read_u32(bytes, base + 28)?, "resource_data_size")?;
-        check_slice_in_bounds(
+        let data_offset =
+            binary::checked_to_usize(binary::read_u32(bytes, base + 24)?, "resource_data_offset")?;
+        let data_size =
+            binary::checked_to_usize(binary::read_u32(bytes, base + 28)?, "resource_data_size")?;
+        binary::check_slice_in_bounds(
             bytes,
             data_offset,
             data_size,
@@ -434,31 +446,6 @@ pub fn write_rim_to_vec(rim: &Rim) -> Result<Vec<u8>, RimBinaryError> {
     let bytes = cursor.into_inner();
     crate::trace_debug!(bytes_len = bytes.len(), "serialized rim to vec");
     Ok(bytes)
-}
-
-fn check_slice_in_bounds(
-    bytes: &[u8],
-    offset: usize,
-    size: usize,
-    label: &str,
-) -> Result<(), RimBinaryError> {
-    binary::check_slice_in_bounds(bytes, offset, size, label).map_err(layout_to_header_error)
-}
-
-fn to_usize(value: u32, field: &'static str) -> Result<usize, RimBinaryError> {
-    binary::checked_to_usize(value, field).map_err(layout_to_header_error)
-}
-
-fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], RimBinaryError> {
-    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, RimBinaryError> {
-    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn layout_to_header_error(error: binary::BinaryLayoutError) -> RimBinaryError {
-    RimBinaryError::InvalidHeader(error.to_string())
 }
 
 #[cfg(test)]

@@ -263,6 +263,12 @@ pub enum BifBinaryError {
     ValueOverflow(&'static str),
 }
 
+impl From<binary::BinaryLayoutError> for BifBinaryError {
+    fn from(error: binary::BinaryLayoutError) -> Self {
+        Self::InvalidHeader(error.to_string())
+    }
+}
+
 /// Reads a BIF archive from a reader.
 ///
 /// The stream is consumed from its current position.
@@ -313,7 +319,7 @@ pub fn read_bif_from_bytes_with_options(
         ));
     }
 
-    let magic = read_fourcc(bytes, 0)?;
+    let magic = binary::read_fourcc(bytes, 0)?;
     let container = if magic == BZF_MAGIC {
         #[cfg(not(feature = "bzf"))]
         {
@@ -328,7 +334,7 @@ pub fn read_bif_from_bytes_with_options(
         BifContainer::Biff
     };
 
-    let version = read_fourcc(bytes, 4)?;
+    let version = binary::read_fourcc(bytes, 4)?;
     match options.input {
         BifReadMode::CanonicalK1 => binary::expect_fourcc(version, BIF_VERSION_V10)
             .map_err(BifBinaryError::InvalidVersion)?,
@@ -338,14 +344,15 @@ pub fn read_bif_from_bytes_with_options(
         }
     }
 
-    let variable_count = to_usize(read_u32(bytes, 8)?, "variable_count")?;
-    let fixed_count = to_usize(read_u32(bytes, 12)?, "fixed_count")?;
+    let variable_count = binary::checked_to_usize(binary::read_u32(bytes, 8)?, "variable_count")?;
+    let fixed_count = binary::checked_to_usize(binary::read_u32(bytes, 12)?, "fixed_count")?;
 
-    let variable_table_offset = to_usize(read_u32(bytes, 16)?, "variable_table_offset")?;
+    let variable_table_offset =
+        binary::checked_to_usize(binary::read_u32(bytes, 16)?, "variable_table_offset")?;
     let variable_table_size = variable_count
         .checked_mul(VARIABLE_ENTRY_SIZE)
         .ok_or_else(|| BifBinaryError::InvalidHeader("variable table size overflow".into()))?;
-    check_header_slice_in_bounds(
+    binary::check_slice_in_bounds(
         bytes,
         variable_table_offset,
         variable_table_size,
@@ -360,7 +367,7 @@ pub fn read_bif_from_bytes_with_options(
         let fixed_table_size = fixed_count
             .checked_mul(FIXED_ENTRY_SIZE)
             .ok_or_else(|| BifBinaryError::InvalidHeader("fixed table size overflow".into()))?;
-        check_header_slice_in_bounds(
+        binary::check_slice_in_bounds(
             bytes,
             fixed_table_offset,
             fixed_table_size,
@@ -378,10 +385,12 @@ pub fn read_bif_from_bytes_with_options(
     let mut resource_entries = Vec::with_capacity(total_entry_count);
     for resource_index in 0..variable_count {
         let base = variable_table_offset + resource_index * VARIABLE_ENTRY_SIZE;
-        let resource_id = read_u32(bytes, base)?;
-        let data_offset = to_usize(read_u32(bytes, base + 4)?, "resource_data_offset")?;
-        let data_size = to_usize(read_u32(bytes, base + 8)?, "resource_data_size")?;
-        let resource_type_u32 = read_u32(bytes, base + 12)?;
+        let resource_id = binary::read_u32(bytes, base)?;
+        let data_offset =
+            binary::checked_to_usize(binary::read_u32(bytes, base + 4)?, "resource_data_offset")?;
+        let data_size =
+            binary::checked_to_usize(binary::read_u32(bytes, base + 8)?, "resource_data_size")?;
+        let resource_type_u32 = binary::read_u32(bytes, base + 12)?;
         let resource_type_id = u16::try_from(resource_type_u32).map_err(|_| {
             BifBinaryError::InvalidData(format!(
                 "resource[{resource_index}] type id {resource_type_u32} exceeds u16 range"
@@ -400,11 +409,17 @@ pub fn read_bif_from_bytes_with_options(
     if parse_fixed_entries {
         for fixed_index in 0..fixed_count {
             let base = fixed_table_offset + fixed_index * FIXED_ENTRY_SIZE;
-            let resource_id = read_u32(bytes, base)?;
-            let data_offset = to_usize(read_u32(bytes, base + 4)?, "fixed_resource_data_offset")?;
-            let part_count = read_u32(bytes, base + 8)?;
-            let data_size = to_usize(read_u32(bytes, base + 12)?, "fixed_resource_data_size")?;
-            let resource_type_u32 = read_u32(bytes, base + 16)?;
+            let resource_id = binary::read_u32(bytes, base)?;
+            let data_offset = binary::checked_to_usize(
+                binary::read_u32(bytes, base + 4)?,
+                "fixed_resource_data_offset",
+            )?;
+            let part_count = binary::read_u32(bytes, base + 8)?;
+            let data_size = binary::checked_to_usize(
+                binary::read_u32(bytes, base + 12)?,
+                "fixed_resource_data_size",
+            )?;
+            let resource_type_u32 = binary::read_u32(bytes, base + 16)?;
             let resource_type_id = u16::try_from(resource_type_u32).map_err(|_| {
                 BifBinaryError::InvalidData(format!(
                     "fixed resource[{fixed_index}] type id {resource_type_u32} exceeds u16 range"
@@ -784,15 +799,6 @@ fn align_to_four(value: usize) -> Option<usize> {
     value.checked_add(padding)
 }
 
-fn check_header_slice_in_bounds(
-    bytes: &[u8],
-    offset: usize,
-    size: usize,
-    label: &str,
-) -> Result<(), BifBinaryError> {
-    binary::check_slice_in_bounds(bytes, offset, size, label).map_err(layout_to_header_error)
-}
-
 fn check_data_slice_in_bounds(
     bytes: &[u8],
     offset: usize,
@@ -801,22 +807,6 @@ fn check_data_slice_in_bounds(
 ) -> Result<(), BifBinaryError> {
     binary::check_slice_in_bounds(bytes, offset, size, label)
         .map_err(|error| BifBinaryError::InvalidData(error.to_string()))
-}
-
-fn to_usize(value: u32, field: &'static str) -> Result<usize, BifBinaryError> {
-    binary::checked_to_usize(value, field).map_err(layout_to_header_error)
-}
-
-fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], BifBinaryError> {
-    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, BifBinaryError> {
-    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn layout_to_header_error(error: binary::BinaryLayoutError) -> BifBinaryError {
-    BifBinaryError::InvalidHeader(error.to_string())
 }
 
 fn compute_bzf_packed_sizes(

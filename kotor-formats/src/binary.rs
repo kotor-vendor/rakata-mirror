@@ -16,6 +16,8 @@
 use std::io::Write;
 use thiserror::Error;
 
+use kotor_core::{encode_text, EncodeTextError, TextEncoding};
+
 /// Shared binary layout/read error used by low-level format helpers.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum BinaryLayoutError {
@@ -134,6 +136,36 @@ pub fn write_u32<W: Write>(writer: &mut W, value: u32) -> std::io::Result<()> {
     writer.write_all(&value.to_le_bytes())
 }
 
+/// Encodes `text` as Windows-1252 and writes it to `writer`.
+///
+/// Format modules can pass a format-specific mapper for text-encoding failures,
+/// while I/O errors are converted via `From<std::io::Error>`.
+pub fn write_cp1252<W: Write, E, F>(
+    writer: &mut W,
+    text: &str,
+    context: String,
+    map_text_error: F,
+) -> Result<(), E>
+where
+    E: From<std::io::Error>,
+    F: FnOnce(String, EncodeTextError) -> E,
+{
+    let encoded = encode_text(text, TextEncoding::Windows1252)
+        .map_err(|source| map_text_error(context, source))?;
+    writer.write_all(&encoded).map_err(E::from)
+}
+
+/// Returns `true` when two resource keys match by type and ASCII
+/// case-insensitive resource name.
+pub fn matches_resource_key<T: Eq>(
+    entry_resref: &str,
+    entry_type: T,
+    query_resref: &str,
+    query_type: T,
+) -> bool {
+    entry_type == query_type && entry_resref.eq_ignore_ascii_case(query_resref)
+}
+
 fn read_array<const N: usize>(
     bytes: &[u8],
     offset: usize,
@@ -215,5 +247,67 @@ mod tests {
         write_u16(&mut out, 0x1234).expect("write u16");
         write_u32(&mut out, 0x1234_5678).expect("write u32");
         assert_eq!(out, vec![0x34, 0x12, 0x78, 0x56, 0x34, 0x12]);
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
+    enum Cp1252TestError {
+        Io,
+        Encode { context: String },
+    }
+
+    impl From<std::io::Error> for Cp1252TestError {
+        fn from(_value: std::io::Error) -> Self {
+            Self::Io
+        }
+    }
+
+    #[test]
+    fn writes_cp1252_text_with_context_mapping() {
+        let mut out = Vec::new();
+        write_cp1252(&mut out, "café", "payload".into(), |context, _source| {
+            Cp1252TestError::Encode { context }
+        })
+        .expect("cp1252 should encode");
+        assert_eq!(out, b"caf\xe9");
+    }
+
+    #[test]
+    fn reports_cp1252_encoding_failures_with_context() {
+        let mut out = Vec::new();
+        let err = write_cp1252(
+            &mut out,
+            "emoji \u{1f600}",
+            "payload".into(),
+            |context, _source| Cp1252TestError::Encode { context },
+        )
+        .expect_err("must fail");
+        assert_eq!(
+            err,
+            Cp1252TestError::Encode {
+                context: "payload".into()
+            }
+        );
+    }
+
+    #[test]
+    fn matches_resource_keys_case_insensitively() {
+        assert!(matches_resource_key(
+            "P_Bastila",
+            2014_u16,
+            "p_bastila",
+            2014_u16
+        ));
+        assert!(!matches_resource_key(
+            "P_Bastila",
+            2014_u16,
+            "p_bastila",
+            2015_u16
+        ));
+        assert!(!matches_resource_key(
+            "P_Bastila",
+            2014_u16,
+            "p_carth",
+            2014_u16
+        ));
     }
 }

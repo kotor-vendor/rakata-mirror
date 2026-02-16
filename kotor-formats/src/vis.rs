@@ -20,9 +20,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
-use kotor_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
+use kotor_core::{decode_text_strict, DecodeTextError, EncodeTextError, TextEncoding};
 
-use crate::binary::{DecodeBinary, EncodeBinary};
+use crate::binary::{self, DecodeBinary, EncodeBinary};
 
 /// In-memory VIS graph.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -278,17 +278,19 @@ pub fn read_vis_from_bytes(bytes: &[u8]) -> Result<Vis, VisError> {
 pub fn write_vis<W: Write>(writer: &mut W, vis: &Vis) -> Result<(), VisError> {
     for (observer, observed) in &vis.visibility {
         validate_room_token(observer)?;
-        write_cp1252(
+        binary::write_cp1252(
             writer,
             &format!("{observer} {}\n", observed.len()),
             format!("observer `{observer}`"),
+            |context, source| VisError::TextEncoding { context, source },
         )?;
         for room in observed {
             validate_room_token(room)?;
-            write_cp1252(
+            binary::write_cp1252(
                 writer,
                 &format!("  {room}\n"),
                 format!("edge `{observer}` -> `{room}`"),
+                |context, source| VisError::TextEncoding { context, source },
             )?;
         }
     }
@@ -310,13 +312,6 @@ fn validate_room_token(room: &str) -> Result<(), VisError> {
     if room.is_empty() || room.chars().any(char::is_whitespace) {
         return Err(VisError::InvalidRoom(room.to_string()));
     }
-    Ok(())
-}
-
-fn write_cp1252<W: Write>(writer: &mut W, text: &str, context: String) -> Result<(), VisError> {
-    let encoded = encode_text(text, TextEncoding::Windows1252)
-        .map_err(|source| VisError::TextEncoding { context, source })?;
-    writer.write_all(&encoded)?;
     Ok(())
 }
 

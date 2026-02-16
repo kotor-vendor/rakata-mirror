@@ -184,6 +184,12 @@ pub enum TlkBinaryError {
     },
 }
 
+impl From<binary::BinaryLayoutError> for TlkBinaryError {
+    fn from(error: binary::BinaryLayoutError) -> Self {
+        Self::InvalidHeader(error.to_string())
+    }
+}
+
 /// Reads a TLK from a reader.
 ///
 /// The stream is consumed from its current position.
@@ -201,20 +207,20 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
         ));
     }
 
-    let magic = read_fourcc(bytes, 0)?;
+    let magic = binary::read_fourcc(bytes, 0)?;
     binary::expect_fourcc(magic, *TLK_MAGIC).map_err(TlkBinaryError::InvalidMagic)?;
 
-    let version = read_fourcc(bytes, 4)?;
+    let version = binary::read_fourcc(bytes, 4)?;
     binary::expect_fourcc(version, *TLK_VERSION_V3).map_err(TlkBinaryError::InvalidVersion)?;
 
-    let language_id = LanguageId::from_raw(read_u32(bytes, 8)?);
+    let language_id = LanguageId::from_raw(binary::read_u32(bytes, 8)?);
     let text_encoding = text_encoding_for_language(language_id)
         // Optional enhancement track: language IDs 70..=72 remain unsupported
         // by default because they are not required for vanilla K1/K2 parity.
         .map_err(|err| TlkBinaryError::UnsupportedLanguageEncoding(err.language_id.raw()))?;
-    let entry_count = usize::try_from(read_u32(bytes, 12)?)
+    let entry_count = usize::try_from(binary::read_u32(bytes, 12)?)
         .map_err(|_| TlkBinaryError::InvalidHeader("entry count does not fit usize".into()))?;
-    let entries_offset = usize::try_from(read_u32(bytes, 16)?)
+    let entries_offset = usize::try_from(binary::read_u32(bytes, 16)?)
         .map_err(|_| TlkBinaryError::InvalidHeader("entries offset does not fit usize".into()))?;
 
     let entries_table_end = FILE_HEADER_SIZE
@@ -241,7 +247,7 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
 
     for index in 0..entry_count {
         let base = FILE_HEADER_SIZE + index * ENTRY_SIZE;
-        let flags = read_u32(bytes, base)?;
+        let flags = binary::read_u32(bytes, base)?;
 
         let sound_bytes = &bytes[base + 4..base + 20];
         let sound_end = sound_bytes
@@ -260,11 +266,11 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
                 source,
             })?;
 
-        let text_offset = usize::try_from(read_u32(bytes, base + 28)?)
+        let text_offset = usize::try_from(binary::read_u32(bytes, base + 28)?)
             .map_err(|_| TlkBinaryError::InvalidHeader("text offset does not fit usize".into()))?;
-        let text_length = usize::try_from(read_u32(bytes, base + 32)?)
+        let text_length = usize::try_from(binary::read_u32(bytes, base + 32)?)
             .map_err(|_| TlkBinaryError::InvalidHeader("text length does not fit usize".into()))?;
-        let sound_length = read_f32(bytes, base + 36)?;
+        let sound_length = binary::read_f32(bytes, base + 36)?;
 
         // `entries_offset` points at the text blob start; each entry stores
         // offsets relative to that blob.
@@ -383,25 +389,6 @@ fn write_resref_field<W: Write>(writer: &mut W, resref: &ResRef) -> Result<(), T
     field[..bytes.len()].copy_from_slice(bytes);
     writer.write_all(&field)?;
     Ok(())
-}
-
-/// Reads a four-byte tag from a byte slice.
-fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], TlkBinaryError> {
-    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
-}
-
-/// Reads little-endian `u32` from a byte slice.
-fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, TlkBinaryError> {
-    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
-}
-
-/// Reads little-endian `f32` from a byte slice.
-fn read_f32(bytes: &[u8], offset: usize) -> Result<f32, TlkBinaryError> {
-    binary::read_f32(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn layout_to_header_error(error: binary::BinaryLayoutError) -> TlkBinaryError {
-    TlkBinaryError::InvalidHeader(error.to_string())
 }
 
 #[cfg(test)]

@@ -218,7 +218,7 @@ impl Key {
         resource_type: ResourceTypeCode,
     ) -> Option<&KeyResourceEntry> {
         self.resources.iter().find(|entry| {
-            entry.resource_type == resource_type && entry.resref.eq_ignore_ascii_case(resref)
+            binary::matches_resource_key(&entry.resref, entry.resource_type, resref, resource_type)
         })
     }
 
@@ -330,6 +330,12 @@ pub enum KeyBinaryError {
     },
 }
 
+impl From<binary::BinaryLayoutError> for KeyBinaryError {
+    fn from(error: binary::BinaryLayoutError) -> Self {
+        Self::InvalidHeader(error.to_string())
+    }
+}
+
 /// Packs `(bif_index, resource_index)` into KEY `resource_id` format.
 pub fn pack_resource_id(bif_index: u32, resource_index: u32) -> Result<u32, KeyBinaryError> {
     ResourceId::from_parts(bif_index, resource_index)
@@ -395,10 +401,10 @@ pub fn read_key_from_bytes_with_options(
         ));
     }
 
-    let magic = read_fourcc(bytes, 0)?;
+    let magic = binary::read_fourcc(bytes, 0)?;
     binary::expect_fourcc(magic, KEY_MAGIC).map_err(KeyBinaryError::InvalidMagic)?;
 
-    let version = read_fourcc(bytes, 4)?;
+    let version = binary::read_fourcc(bytes, 4)?;
     match options.input {
         KeyReadMode::CanonicalK1 => binary::expect_fourcc(version, KEY_VERSION_V10)
             .map_err(KeyBinaryError::InvalidVersion)?,
@@ -408,27 +414,30 @@ pub fn read_key_from_bytes_with_options(
         }
     }
 
-    let bif_count = to_usize(read_u32(bytes, 8)?, "bif_count")?;
-    let key_count = to_usize(read_u32(bytes, 12)?, "key_count")?;
-    let file_table_offset = to_usize(read_u32(bytes, 16)?, "file_table_offset")?;
-    let key_table_offset = to_usize(read_u32(bytes, 20)?, "key_table_offset")?;
-    let build_year = read_u32(bytes, 24)?;
-    let build_day = read_u32(bytes, 28)?;
+    let bif_count = binary::checked_to_usize(binary::read_u32(bytes, 8)?, "bif_count")?;
+    let key_count = binary::checked_to_usize(binary::read_u32(bytes, 12)?, "key_count")?;
+    let file_table_offset =
+        binary::checked_to_usize(binary::read_u32(bytes, 16)?, "file_table_offset")?;
+    let key_table_offset =
+        binary::checked_to_usize(binary::read_u32(bytes, 20)?, "key_table_offset")?;
+    let build_year = binary::read_u32(bytes, 24)?;
+    let build_day = binary::read_u32(bytes, 28)?;
 
     let file_table_size = bif_count
         .checked_mul(FILE_ENTRY_SIZE)
         .ok_or_else(|| KeyBinaryError::InvalidHeader("file table size overflow".into()))?;
-    check_header_slice_in_bounds(bytes, file_table_offset, file_table_size, "file table")?;
+    binary::check_slice_in_bounds(bytes, file_table_offset, file_table_size, "file table")?;
 
     let mut bif_entries = Vec::with_capacity(bif_count);
     for bif_index in 0..bif_count {
         let base = file_table_offset + bif_index * FILE_ENTRY_SIZE;
-        let file_size = read_u32(bytes, base)?;
-        let filename_offset = to_usize(read_u32(bytes, base + 4)?, "filename_offset")?;
-        let filename_size = usize::from(read_u16(bytes, base + 8)?);
-        let drives = read_u16(bytes, base + 10)?;
+        let file_size = binary::read_u32(bytes, base)?;
+        let filename_offset =
+            binary::checked_to_usize(binary::read_u32(bytes, base + 4)?, "filename_offset")?;
+        let filename_size = usize::from(binary::read_u16(bytes, base + 8)?);
+        let drives = binary::read_u16(bytes, base + 10)?;
 
-        check_header_slice_in_bounds(
+        binary::check_slice_in_bounds(
             bytes,
             filename_offset,
             filename_size,
@@ -462,7 +471,7 @@ pub fn read_key_from_bytes_with_options(
     let key_table_size = key_count
         .checked_mul(KEY_ENTRY_SIZE)
         .ok_or_else(|| KeyBinaryError::InvalidHeader("key table size overflow".into()))?;
-    check_header_slice_in_bounds(bytes, key_table_offset, key_table_size, "key table")?;
+    binary::check_slice_in_bounds(bytes, key_table_offset, key_table_size, "key table")?;
 
     let mut resources = Vec::with_capacity(key_count);
     for key_index in 0..key_count {
@@ -478,8 +487,8 @@ pub fn read_key_from_bytes_with_options(
                     source,
                 }
             })?;
-        let resource_type = ResourceTypeCode::from_raw_id(read_u16(bytes, base + 16)?);
-        let resource_id = ResourceId::from_raw(read_u32(bytes, base + 18)?);
+        let resource_type = ResourceTypeCode::from_raw_id(binary::read_u16(bytes, base + 16)?);
+        let resource_id = ResourceId::from_raw(binary::read_u32(bytes, base + 18)?);
 
         resources.push(KeyResourceEntry {
             resref,
@@ -649,35 +658,6 @@ pub fn write_key_to_vec(key: &Key) -> Result<Vec<u8>, KeyBinaryError> {
     let bytes = cursor.into_inner();
     crate::trace_debug!(bytes_len = bytes.len(), "serialized key to vec");
     Ok(bytes)
-}
-
-fn check_header_slice_in_bounds(
-    bytes: &[u8],
-    offset: usize,
-    size: usize,
-    label: &str,
-) -> Result<(), KeyBinaryError> {
-    binary::check_slice_in_bounds(bytes, offset, size, label).map_err(layout_to_header_error)
-}
-
-fn to_usize(value: u32, field: &'static str) -> Result<usize, KeyBinaryError> {
-    binary::checked_to_usize(value, field).map_err(layout_to_header_error)
-}
-
-fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], KeyBinaryError> {
-    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, KeyBinaryError> {
-    binary::read_u16(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, KeyBinaryError> {
-    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn layout_to_header_error(error: binary::BinaryLayoutError) -> KeyBinaryError {
-    KeyBinaryError::InvalidHeader(error.to_string())
 }
 
 #[cfg(test)]

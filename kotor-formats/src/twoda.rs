@@ -194,6 +194,12 @@ pub enum TwoDaBinaryError {
     },
 }
 
+impl From<binary::BinaryLayoutError> for TwoDaBinaryError {
+    fn from(error: binary::BinaryLayoutError) -> Self {
+        Self::InvalidHeader(error.to_string())
+    }
+}
+
 /// Reads a binary 2DA from a reader.
 ///
 /// The stream is consumed from its current position.
@@ -229,12 +235,12 @@ pub fn read_twoda_from_bytes_with_options(
         ));
     }
 
-    let magic = read_fourcc(bytes, 0)?;
+    let magic = binary::read_fourcc(bytes, 0)?;
     if &magic != TWODA_MAGIC {
         return Err(TwoDaBinaryError::InvalidMagic(magic));
     }
 
-    let version = read_fourcc(bytes, 4)?;
+    let version = binary::read_fourcc(bytes, 4)?;
     if &version != TWODA_VERSION_V2B {
         return Err(TwoDaBinaryError::InvalidVersion(version));
     }
@@ -265,7 +271,7 @@ pub fn read_twoda_from_bytes_with_options(
     }
     cursor = headers_end + 1;
 
-    let row_count = usize::try_from(read_u32(bytes, cursor)?)
+    let row_count = usize::try_from(binary::read_u32(bytes, cursor)?)
         .map_err(|_| TwoDaBinaryError::InvalidHeader("row count does not fit usize".into()))?;
     cursor = cursor
         .checked_add(4)
@@ -310,13 +316,13 @@ pub fn read_twoda_from_bytes_with_options(
 
     let mut cell_offsets = Vec::with_capacity(cell_count);
     for _ in 0..cell_count {
-        cell_offsets.push(read_u16(bytes, cursor)?);
+        cell_offsets.push(binary::read_u16(bytes, cursor)?);
         cursor = cursor
             .checked_add(2)
             .ok_or_else(|| TwoDaBinaryError::InvalidHeader("offset cursor overflow".into()))?;
     }
 
-    let cell_data_size = usize::from(read_u16(bytes, cursor)?);
+    let cell_data_size = usize::from(binary::read_u16(bytes, cursor)?);
     cursor = cursor
         .checked_add(2)
         .ok_or_else(|| TwoDaBinaryError::InvalidHeader("cell data cursor overflow".into()))?;
@@ -523,22 +529,6 @@ fn split_tabbed(bytes: &[u8]) -> Vec<&[u8]> {
     out
 }
 
-fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], TwoDaBinaryError> {
-    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, TwoDaBinaryError> {
-    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, TwoDaBinaryError> {
-    binary::read_u16(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn layout_to_header_error(error: binary::BinaryLayoutError) -> TwoDaBinaryError {
-    TwoDaBinaryError::InvalidHeader(error.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -689,7 +679,7 @@ mod tests {
             .ok_or_else(|| TwoDaBinaryError::InvalidHeader("missing header terminator".into()))?;
         cursor = headers_end + 1;
 
-        let row_count = usize::try_from(read_u32(bytes, cursor)?)
+        let row_count = usize::try_from(binary::read_u32(bytes, cursor)?)
             .map_err(|_| TwoDaBinaryError::InvalidHeader("row count conversion failed".into()))?;
         cursor += 4;
         for _ in 0..row_count {
@@ -702,7 +692,7 @@ mod tests {
         let cell_count = row_count * 2;
         let mut offsets = Vec::with_capacity(cell_count);
         for _ in 0..cell_count {
-            offsets.push(read_u16(bytes, cursor)?);
+            offsets.push(binary::read_u16(bytes, cursor)?);
             cursor += 2;
         }
         Ok(offsets)

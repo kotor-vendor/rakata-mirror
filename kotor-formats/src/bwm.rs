@@ -274,6 +274,12 @@ pub enum BwmBinaryError {
     ValueOverflow(&'static str),
 }
 
+impl From<binary::BinaryLayoutError> for BwmBinaryError {
+    fn from(error: binary::BinaryLayoutError) -> Self {
+        Self::InvalidHeader(error.to_string())
+    }
+}
+
 /// Reads BWM data from a reader.
 pub fn read_bwm<R: Read>(reader: &mut R) -> Result<Bwm, BwmBinaryError> {
     let mut bytes = Vec::new();
@@ -289,63 +295,70 @@ pub fn read_bwm_from_bytes(bytes: &[u8]) -> Result<Bwm, BwmBinaryError> {
         ));
     }
 
-    let magic = read_fourcc(bytes, 0)?;
+    let magic = binary::read_fourcc(bytes, 0)?;
     binary::expect_fourcc(magic, BWM_MAGIC).map_err(BwmBinaryError::InvalidMagic)?;
-    let version = read_fourcc(bytes, 4)?;
+    let version = binary::read_fourcc(bytes, 4)?;
     binary::expect_fourcc(version, BWM_VERSION_V10).map_err(BwmBinaryError::InvalidVersion)?;
 
-    let walkmesh_type = BwmTypeCode::from_raw(read_u32(bytes, 8)?);
+    let walkmesh_type = BwmTypeCode::from_raw(binary::read_u32(bytes, 8)?);
     let relative_hook1 = read_vec3(bytes, 12)?;
     let relative_hook2 = read_vec3(bytes, 24)?;
     let absolute_hook1 = read_vec3(bytes, 36)?;
     let absolute_hook2 = read_vec3(bytes, 48)?;
     let position = read_vec3(bytes, 60)?;
 
-    let vertex_count = to_usize(read_u32(bytes, 72)?, "vertex_count")?;
-    let vertex_offset = to_usize(read_u32(bytes, 76)?, "vertex_offset")?;
-    let face_count = to_usize(read_u32(bytes, 80)?, "face_count")?;
-    let face_indices_offset = to_usize(read_u32(bytes, 84)?, "face_indices_offset")?;
-    let materials_offset = to_usize(read_u32(bytes, 88)?, "materials_offset")?;
-    let normals_offset = to_usize(read_u32(bytes, 92)?, "normals_offset")?;
-    let planar_distances_offset = to_usize(read_u32(bytes, 96)?, "planar_distances_offset")?;
-    let aabb_count = to_usize(read_u32(bytes, 100)?, "aabb_count")?;
-    let aabb_offset = to_usize(read_u32(bytes, 104)?, "aabb_offset")?;
-    let unknown = read_u32(bytes, 108)?;
-    let adjacency_count = to_usize(read_u32(bytes, 112)?, "adjacency_count")?;
-    let adjacency_offset = to_usize(read_u32(bytes, 116)?, "adjacency_offset")?;
-    let edge_count = to_usize(read_u32(bytes, 120)?, "edge_count")?;
-    let edges_offset = to_usize(read_u32(bytes, 124)?, "edges_offset")?;
-    let perimeter_count = to_usize(read_u32(bytes, 128)?, "perimeter_count")?;
-    let perimeters_offset = to_usize(read_u32(bytes, 132)?, "perimeters_offset")?;
+    let vertex_count = binary::checked_to_usize(binary::read_u32(bytes, 72)?, "vertex_count")?;
+    let vertex_offset = binary::checked_to_usize(binary::read_u32(bytes, 76)?, "vertex_offset")?;
+    let face_count = binary::checked_to_usize(binary::read_u32(bytes, 80)?, "face_count")?;
+    let face_indices_offset =
+        binary::checked_to_usize(binary::read_u32(bytes, 84)?, "face_indices_offset")?;
+    let materials_offset =
+        binary::checked_to_usize(binary::read_u32(bytes, 88)?, "materials_offset")?;
+    let normals_offset = binary::checked_to_usize(binary::read_u32(bytes, 92)?, "normals_offset")?;
+    let planar_distances_offset =
+        binary::checked_to_usize(binary::read_u32(bytes, 96)?, "planar_distances_offset")?;
+    let aabb_count = binary::checked_to_usize(binary::read_u32(bytes, 100)?, "aabb_count")?;
+    let aabb_offset = binary::checked_to_usize(binary::read_u32(bytes, 104)?, "aabb_offset")?;
+    let unknown = binary::read_u32(bytes, 108)?;
+    let adjacency_count =
+        binary::checked_to_usize(binary::read_u32(bytes, 112)?, "adjacency_count")?;
+    let adjacency_offset =
+        binary::checked_to_usize(binary::read_u32(bytes, 116)?, "adjacency_offset")?;
+    let edge_count = binary::checked_to_usize(binary::read_u32(bytes, 120)?, "edge_count")?;
+    let edges_offset = binary::checked_to_usize(binary::read_u32(bytes, 124)?, "edges_offset")?;
+    let perimeter_count =
+        binary::checked_to_usize(binary::read_u32(bytes, 128)?, "perimeter_count")?;
+    let perimeters_offset =
+        binary::checked_to_usize(binary::read_u32(bytes, 132)?, "perimeters_offset")?;
 
     let vertices_size = checked_mul(vertex_count, VERTEX_ENTRY_SIZE, "vertices_size")?;
-    check_slice_in_bounds(bytes, vertex_offset, vertices_size, "vertices")?;
+    binary::check_slice_in_bounds(bytes, vertex_offset, vertices_size, "vertices")?;
     let face_indices_size = checked_mul(face_count, FACE_INDEX_ENTRY_SIZE, "face_indices_size")?;
-    check_slice_in_bounds(
+    binary::check_slice_in_bounds(
         bytes,
         face_indices_offset,
         face_indices_size,
         "face_indices",
     )?;
     let materials_size = checked_mul(face_count, MATERIAL_ENTRY_SIZE, "materials_size")?;
-    check_slice_in_bounds(bytes, materials_offset, materials_size, "materials")?;
+    binary::check_slice_in_bounds(bytes, materials_offset, materials_size, "materials")?;
     let normals_size = checked_mul(face_count, NORMAL_ENTRY_SIZE, "normals_size")?;
-    check_slice_in_bounds(bytes, normals_offset, normals_size, "normals")?;
+    binary::check_slice_in_bounds(bytes, normals_offset, normals_size, "normals")?;
     let distances_size = checked_mul(face_count, DISTANCE_ENTRY_SIZE, "distances_size")?;
-    check_slice_in_bounds(
+    binary::check_slice_in_bounds(
         bytes,
         planar_distances_offset,
         distances_size,
         "planar_distances",
     )?;
     let aabb_size = checked_mul(aabb_count, AABB_ENTRY_SIZE, "aabb_size")?;
-    check_slice_in_bounds(bytes, aabb_offset, aabb_size, "aabb_nodes")?;
+    binary::check_slice_in_bounds(bytes, aabb_offset, aabb_size, "aabb_nodes")?;
     let adjacency_size = checked_mul(adjacency_count, ADJACENCY_ENTRY_SIZE, "adjacency_size")?;
-    check_slice_in_bounds(bytes, adjacency_offset, adjacency_size, "adjacencies")?;
+    binary::check_slice_in_bounds(bytes, adjacency_offset, adjacency_size, "adjacencies")?;
     let edge_size = checked_mul(edge_count, EDGE_ENTRY_SIZE, "edge_size")?;
-    check_slice_in_bounds(bytes, edges_offset, edge_size, "edges")?;
+    binary::check_slice_in_bounds(bytes, edges_offset, edge_size, "edges")?;
     let perimeter_size = checked_mul(perimeter_count, PERIMETER_ENTRY_SIZE, "perimeter_size")?;
-    check_slice_in_bounds(bytes, perimeters_offset, perimeter_size, "perimeters")?;
+    binary::check_slice_in_bounds(bytes, perimeters_offset, perimeter_size, "perimeters")?;
 
     let mut vertices = Vec::with_capacity(vertex_count);
     for index in 0..vertex_count {
@@ -356,11 +369,11 @@ pub fn read_bwm_from_bytes(bytes: &[u8]) -> Result<Bwm, BwmBinaryError> {
     let mut faces = Vec::with_capacity(face_count);
     for index in 0..face_count {
         let indices_base = face_indices_offset + index * FACE_INDEX_ENTRY_SIZE;
-        let i1 = read_u32(bytes, indices_base)?;
-        let i2 = read_u32(bytes, indices_base + 4)?;
-        let i3 = read_u32(bytes, indices_base + 8)?;
+        let i1 = binary::read_u32(bytes, indices_base)?;
+        let i2 = binary::read_u32(bytes, indices_base + 4)?;
+        let i3 = binary::read_u32(bytes, indices_base + 8)?;
         for (slot, value) in [i1, i2, i3].iter().enumerate() {
-            let vertex_index = to_usize(*value, "face_vertex_index")?;
+            let vertex_index = binary::checked_to_usize(*value, "face_vertex_index")?;
             if vertex_index >= vertices.len() {
                 return Err(BwmBinaryError::InvalidData(format!(
                     "faces[{index}].vertex_indices[{slot}]={value} out of bounds for {} vertices",
@@ -370,11 +383,11 @@ pub fn read_bwm_from_bytes(bytes: &[u8]) -> Result<Bwm, BwmBinaryError> {
         }
 
         let material_base = materials_offset + index * MATERIAL_ENTRY_SIZE;
-        let material_id = read_u32(bytes, material_base)?;
+        let material_id = binary::read_u32(bytes, material_base)?;
         let normal_base = normals_offset + index * NORMAL_ENTRY_SIZE;
         let normal = read_vec3(bytes, normal_base)?;
         let distance_base = planar_distances_offset + index * DISTANCE_ENTRY_SIZE;
-        let planar_distance = read_f32(bytes, distance_base)?;
+        let planar_distance = binary::read_f32(bytes, distance_base)?;
 
         faces.push(BwmFace {
             vertex_indices: [i1, i2, i3],
@@ -390,11 +403,11 @@ pub fn read_bwm_from_bytes(bytes: &[u8]) -> Result<Bwm, BwmBinaryError> {
         aabb_nodes.push(BwmAabbNode {
             bb_min: read_vec3(bytes, base)?,
             bb_max: read_vec3(bytes, base + 12)?,
-            face_index: read_u32(bytes, base + 24)?,
-            unknown: read_u32(bytes, base + 28)?,
-            split_axis: read_u32(bytes, base + 32)?,
-            left_child: read_u32(bytes, base + 36)?,
-            right_child: read_u32(bytes, base + 40)?,
+            face_index: binary::read_u32(bytes, base + 24)?,
+            unknown: binary::read_u32(bytes, base + 28)?,
+            split_axis: binary::read_u32(bytes, base + 32)?,
+            left_child: binary::read_u32(bytes, base + 36)?,
+            right_child: binary::read_u32(bytes, base + 40)?,
         });
     }
 
@@ -422,7 +435,7 @@ pub fn read_bwm_from_bytes(bytes: &[u8]) -> Result<Bwm, BwmBinaryError> {
     let mut perimeters = Vec::with_capacity(perimeter_count);
     for index in 0..perimeter_count {
         let base = perimeters_offset + index * PERIMETER_ENTRY_SIZE;
-        perimeters.push(read_u32(bytes, base)?);
+        perimeters.push(binary::read_u32(bytes, base)?);
     }
 
     Ok(Bwm {
@@ -453,7 +466,7 @@ pub fn write_bwm<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBinaryErr
 
     for (index, face) in bwm.faces.iter().enumerate() {
         for (slot, vertex_index) in face.vertex_indices.iter().enumerate() {
-            let vertex_index = to_usize(*vertex_index, "face_vertex_index")?;
+            let vertex_index = binary::checked_to_usize(*vertex_index, "face_vertex_index")?;
             if vertex_index >= vertex_count {
                 return Err(BwmBinaryError::InvalidData(format!(
                     "faces[{index}].vertex_indices[{slot}] out of bounds for {vertex_count} vertices"
@@ -564,41 +577,16 @@ pub fn write_bwm_to_vec(bwm: &Bwm) -> Result<Vec<u8>, BwmBinaryError> {
     Ok(cursor.into_inner())
 }
 
-fn check_slice_in_bounds(
-    bytes: &[u8],
-    offset: usize,
-    size: usize,
-    label: &str,
-) -> Result<(), BwmBinaryError> {
-    binary::check_slice_in_bounds(bytes, offset, size, label).map_err(layout_to_header_error)
-}
-
-fn to_usize(value: u32, field: &'static str) -> Result<usize, BwmBinaryError> {
-    binary::checked_to_usize(value, field).map_err(layout_to_header_error)
-}
-
-fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], BwmBinaryError> {
-    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, BwmBinaryError> {
-    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_f32(bytes: &[u8], offset: usize) -> Result<f32, BwmBinaryError> {
-    binary::read_f32(bytes, offset).map_err(layout_to_header_error)
-}
-
 fn read_i32(bytes: &[u8], offset: usize) -> Result<i32, BwmBinaryError> {
-    let raw = read_u32(bytes, offset)?;
+    let raw = binary::read_u32(bytes, offset)?;
     Ok(i32::from_le_bytes(raw.to_le_bytes()))
 }
 
 fn read_vec3(bytes: &[u8], offset: usize) -> Result<BwmVec3, BwmBinaryError> {
     Ok(BwmVec3 {
-        x: read_f32(bytes, offset)?,
-        y: read_f32(bytes, offset + 4)?,
-        z: read_f32(bytes, offset + 8)?,
+        x: binary::read_f32(bytes, offset)?,
+        y: binary::read_f32(bytes, offset + 4)?,
+        z: binary::read_f32(bytes, offset + 8)?,
     })
 }
 
@@ -621,10 +609,6 @@ fn checked_add(lhs: usize, rhs: usize, field: &'static str) -> Result<usize, Bwm
 
 fn usize_to_u32(value: usize, field: &'static str) -> Result<u32, BwmBinaryError> {
     u32::try_from(value).map_err(|_| BwmBinaryError::ValueOverflow(field))
-}
-
-fn layout_to_header_error(error: binary::BinaryLayoutError) -> BwmBinaryError {
-    BwmBinaryError::InvalidHeader(error.to_string())
 }
 
 #[cfg(test)]

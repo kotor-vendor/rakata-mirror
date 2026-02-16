@@ -290,6 +290,12 @@ pub enum GffBinaryError {
     UnsupportedLanguageEncoding(u32),
 }
 
+impl From<binary::BinaryLayoutError> for GffBinaryError {
+    fn from(error: binary::BinaryLayoutError) -> Self {
+        Self::InvalidHeader(error.to_string())
+    }
+}
+
 /// Reads a binary GFF file from a reader.
 ///
 /// The stream is consumed from its current position.
@@ -521,8 +527,8 @@ impl<'a> GffParser<'a> {
             )
             .ok_or_else(|| GffBinaryError::InvalidHeader("struct base overflow".into()))?;
         let struct_id = read_i32(self.bytes, base)?;
-        let data_or_offset = read_u32(self.bytes, base + 4)?;
-        let field_count = usize::try_from(read_u32(self.bytes, base + 8)?)
+        let data_or_offset = binary::read_u32(self.bytes, base + 4)?;
+        let field_count = usize::try_from(binary::read_u32(self.bytes, base + 8)?)
             .map_err(|_| GffBinaryError::InvalidData("field count does not fit usize".into()))?;
 
         let mut fields = Vec::with_capacity(field_count);
@@ -557,12 +563,14 @@ impl<'a> GffParser<'a> {
                         GffBinaryError::InvalidData("field indices absolute offset overflow".into())
                     })?;
                 for i in 0..field_count {
-                    let field_index = usize::try_from(read_u32(self.bytes, indices_base + i * 4)?)
-                        .map_err(|_| {
-                            GffBinaryError::InvalidData(
-                                "field index from field-indices table does not fit usize".into(),
-                            )
-                        })?;
+                    let field_index =
+                        usize::try_from(binary::read_u32(self.bytes, indices_base + i * 4)?)
+                            .map_err(|_| {
+                                GffBinaryError::InvalidData(
+                                    "field index from field-indices table does not fit usize"
+                                        .into(),
+                                )
+                            })?;
                     fields.push(self.read_field(field_index, depth + 1)?);
                 }
             }
@@ -587,12 +595,12 @@ impl<'a> GffParser<'a> {
             )
             .ok_or_else(|| GffBinaryError::InvalidHeader("field base overflow".into()))?;
 
-        let field_type_raw = read_u32(self.bytes, base)?;
+        let field_type_raw = binary::read_u32(self.bytes, base)?;
         let field_type = FieldType::try_from(field_type_raw)
             .map_err(|_| GffBinaryError::InvalidFieldType(field_type_raw))?;
-        let label_index = usize::try_from(read_u32(self.bytes, base + 4)?)
+        let label_index = usize::try_from(binary::read_u32(self.bytes, base + 4)?)
             .map_err(|_| GffBinaryError::InvalidData("label index does not fit usize".into()))?;
-        let data_or_offset = read_u32(self.bytes, base + 8)?;
+        let data_or_offset = binary::read_u32(self.bytes, base + 8)?;
         let label = self
             .labels
             .get(label_index)
@@ -909,22 +917,22 @@ fn parse_header(bytes: &[u8]) -> Result<GffHeader, GffBinaryError> {
             "file smaller than GFF header".into(),
         ));
     }
-    let file_type = read_fourcc(bytes, 0)?;
-    let version = read_fourcc(bytes, 4)?;
+    let file_type = binary::read_fourcc(bytes, 0)?;
+    let version = binary::read_fourcc(bytes, 4)?;
     binary::expect_fourcc(version, GFF_VERSION_V32).map_err(GffBinaryError::InvalidVersion)?;
 
-    let struct_offset = to_usize(read_u32(bytes, 8)?, "struct_offset")?;
-    let struct_count = to_usize(read_u32(bytes, 12)?, "struct_count")?;
-    let field_offset = to_usize(read_u32(bytes, 16)?, "field_offset")?;
-    let field_count = to_usize(read_u32(bytes, 20)?, "field_count")?;
-    let label_offset = to_usize(read_u32(bytes, 24)?, "label_offset")?;
-    let label_count = to_usize(read_u32(bytes, 28)?, "label_count")?;
-    let field_data_offset = to_usize(read_u32(bytes, 32)?, "field_data_offset")?;
-    let field_data_count = to_usize(read_u32(bytes, 36)?, "field_data_count")?;
-    let field_indices_offset = to_usize(read_u32(bytes, 40)?, "field_indices_offset")?;
-    let field_indices_count = to_usize(read_u32(bytes, 44)?, "field_indices_count")?;
-    let list_indices_offset = to_usize(read_u32(bytes, 48)?, "list_indices_offset")?;
-    let list_indices_count = to_usize(read_u32(bytes, 52)?, "list_indices_count")?;
+    let struct_offset = to_usize(binary::read_u32(bytes, 8)?, "struct_offset")?;
+    let struct_count = to_usize(binary::read_u32(bytes, 12)?, "struct_count")?;
+    let field_offset = to_usize(binary::read_u32(bytes, 16)?, "field_offset")?;
+    let field_count = to_usize(binary::read_u32(bytes, 20)?, "field_count")?;
+    let label_offset = to_usize(binary::read_u32(bytes, 24)?, "label_offset")?;
+    let label_count = to_usize(binary::read_u32(bytes, 28)?, "label_count")?;
+    let field_data_offset = to_usize(binary::read_u32(bytes, 32)?, "field_data_offset")?;
+    let field_data_count = to_usize(binary::read_u32(bytes, 36)?, "field_data_count")?;
+    let field_indices_offset = to_usize(binary::read_u32(bytes, 40)?, "field_indices_offset")?;
+    let field_indices_count = to_usize(binary::read_u32(bytes, 44)?, "field_indices_count")?;
+    let list_indices_offset = to_usize(binary::read_u32(bytes, 48)?, "list_indices_offset")?;
+    let list_indices_count = to_usize(binary::read_u32(bytes, 52)?, "list_indices_count")?;
 
     check_table_bounds(
         bytes.len(),
@@ -1039,7 +1047,7 @@ fn read_u64_at_field_data(parser: &GffParser<'_>, offset: u32) -> Result<u64, Gf
             "field data u64 read out of range".into(),
         ));
     }
-    read_u64(parser.bytes, absolute)
+    Ok(binary::read_u64(parser.bytes, absolute)?)
 }
 
 fn read_sized_string(
@@ -1053,7 +1061,7 @@ fn read_sized_string(
         .field_data_offset
         .checked_add(offset)
         .ok_or_else(|| GffBinaryError::InvalidData("string base overflow".into()))?;
-    let len = to_usize(read_u32(parser.bytes, base)?, "string_length")?;
+    let len = to_usize(binary::read_u32(parser.bytes, base)?, "string_length")?;
     let data_rel_end = offset
         .checked_add(4)
         .and_then(|v| v.checked_add(len))
@@ -1112,7 +1120,7 @@ fn read_binary_blob(parser: &GffParser<'_>, offset: u32) -> Result<Vec<u8>, GffB
         .field_data_offset
         .checked_add(offset)
         .ok_or_else(|| GffBinaryError::InvalidData("binary base overflow".into()))?;
-    let len = to_usize(read_u32(parser.bytes, base)?, "binary_length")?;
+    let len = to_usize(binary::read_u32(parser.bytes, base)?, "binary_length")?;
     let data_rel_end = offset
         .checked_add(4)
         .and_then(|v| v.checked_add(len))
@@ -1146,10 +1154,10 @@ fn read_vector4(parser: &GffParser<'_>, offset: u32) -> Result<[f32; 4], GffBina
         ));
     }
     Ok([
-        read_f32(parser.bytes, base)?,
-        read_f32(parser.bytes, base + 4)?,
-        read_f32(parser.bytes, base + 8)?,
-        read_f32(parser.bytes, base + 12)?,
+        binary::read_f32(parser.bytes, base)?,
+        binary::read_f32(parser.bytes, base + 4)?,
+        binary::read_f32(parser.bytes, base + 8)?,
+        binary::read_f32(parser.bytes, base + 12)?,
     ])
 }
 
@@ -1169,9 +1177,9 @@ fn read_vector3(parser: &GffParser<'_>, offset: u32) -> Result<[f32; 3], GffBina
         ));
     }
     Ok([
-        read_f32(parser.bytes, base)?,
-        read_f32(parser.bytes, base + 4)?,
-        read_f32(parser.bytes, base + 8)?,
+        binary::read_f32(parser.bytes, base)?,
+        binary::read_f32(parser.bytes, base + 4)?,
+        binary::read_f32(parser.bytes, base + 8)?,
     ])
 }
 
@@ -1194,7 +1202,7 @@ fn read_struct_list(
             "list count read out of range".into(),
         ));
     }
-    let count = to_usize(read_u32(parser.bytes, count_base)?, "list_count")?;
+    let count = to_usize(binary::read_u32(parser.bytes, count_base)?, "list_count")?;
     let list_entries_size = count
         .checked_mul(4)
         .ok_or_else(|| GffBinaryError::InvalidData("list entries size overflow".into()))?;
@@ -1211,7 +1219,7 @@ fn read_struct_list(
     let entries_base = count_base + 4;
     for index in 0..count {
         let struct_index = to_usize(
-            read_u32(parser.bytes, entries_base + index * 4)?,
+            binary::read_u32(parser.bytes, entries_base + index * 4)?,
             "list_struct_index",
         )?;
         out.push(parser.read_struct(struct_index, depth + 1)?);
@@ -1230,7 +1238,10 @@ fn read_localized_string(
         .field_data_offset
         .checked_add(offset)
         .ok_or_else(|| GffBinaryError::InvalidData("locstring base overflow".into()))?;
-    let total_size = to_usize(read_u32(parser.bytes, base)?, "locstring_total_size")?;
+    let total_size = to_usize(
+        binary::read_u32(parser.bytes, base)?,
+        "locstring_total_size",
+    )?;
     let payload_rel_start = offset
         .checked_add(4)
         .ok_or_else(|| GffBinaryError::InvalidData("locstring payload start overflow".into()))?;
@@ -1246,7 +1257,7 @@ fn read_localized_string(
     let payload_start = base + 4;
     let string_ref = StrRef::from_raw(read_i32(parser.bytes, payload_start)?);
     let substring_count = to_usize(
-        read_u32(parser.bytes, payload_start + 4)?,
+        binary::read_u32(parser.bytes, payload_start + 4)?,
         "substring_count",
     )?;
     let mut cursor = payload_start + 8;
@@ -1259,8 +1270,11 @@ fn read_localized_string(
                 "locstring header truncated at substring {substring_index}"
             )));
         }
-        let string_id = read_u32(parser.bytes, cursor)?;
-        let length = to_usize(read_u32(parser.bytes, cursor + 4)?, "substring_length")?;
+        let string_id = binary::read_u32(parser.bytes, cursor)?;
+        let length = to_usize(
+            binary::read_u32(parser.bytes, cursor + 4)?,
+            "substring_length",
+        )?;
         cursor += 8;
         if cursor
             .checked_add(length)
@@ -1307,8 +1321,8 @@ fn check_table_bounds(
     size: usize,
     table_name: &str,
 ) -> Result<(), GffBinaryError> {
-    binary::check_range_in_bounds(total_len, offset, size, table_name)
-        .map_err(layout_to_header_error)
+    binary::check_range_in_bounds(total_len, offset, size, table_name)?;
+    Ok(())
 }
 
 fn to_u32(value: usize, name: &'static str) -> Result<u32, GffBinaryError> {
@@ -1333,29 +1347,9 @@ fn push_u32(bytes: &mut Vec<u8>, value: u32) {
     bytes.extend_from_slice(&value.to_le_bytes());
 }
 
-fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], GffBinaryError> {
-    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, GffBinaryError> {
-    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
-}
-
 fn read_i32(bytes: &[u8], offset: usize) -> Result<i32, GffBinaryError> {
-    let bits = read_u32(bytes, offset)?;
+    let bits = binary::read_u32(bytes, offset)?;
     Ok(i32::from_le_bytes(bits.to_le_bytes()))
-}
-
-fn read_u64(bytes: &[u8], offset: usize) -> Result<u64, GffBinaryError> {
-    binary::read_u64(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_f32(bytes: &[u8], offset: usize) -> Result<f32, GffBinaryError> {
-    binary::read_f32(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn layout_to_header_error(error: binary::BinaryLayoutError) -> GffBinaryError {
-    GffBinaryError::InvalidHeader(error.to_string())
 }
 
 #[cfg(test)]

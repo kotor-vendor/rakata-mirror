@@ -248,6 +248,12 @@ pub enum SsfBinaryError {
     ValueOverflow(&'static str),
 }
 
+impl From<binary::BinaryLayoutError> for SsfBinaryError {
+    fn from(error: binary::BinaryLayoutError) -> Self {
+        Self::InvalidHeader(error.to_string())
+    }
+}
+
 /// Reads an SSF file from a reader.
 ///
 /// The stream is consumed from its current position.
@@ -265,19 +271,19 @@ pub fn read_ssf_from_bytes(bytes: &[u8]) -> Result<Ssf, SsfBinaryError> {
         ));
     }
 
-    let magic = read_fourcc(bytes, 0)?;
+    let magic = binary::read_fourcc(bytes, 0)?;
     if magic != SSF_MAGIC {
         return Err(SsfBinaryError::InvalidMagic(magic));
     }
 
-    let version = read_fourcc(bytes, 4)?;
+    let version = binary::read_fourcc(bytes, 4)?;
     if version != SSF_VERSION_V11 {
         return Err(SsfBinaryError::InvalidVersion(version));
     }
 
-    let sound_table_offset = read_u32(bytes, 8)?;
+    let sound_table_offset = binary::read_u32(bytes, 8)?;
     let sound_table_offset_usize =
-        to_usize(sound_table_offset, "sound_table_offset").map_err(layout_to_header_error)?;
+        binary::checked_to_usize(sound_table_offset, "sound_table_offset")?;
     if sound_table_offset_usize < FILE_HEADER_SIZE {
         return Err(SsfBinaryError::InvalidHeader(
             "sound table offset overlaps SSF header".into(),
@@ -287,7 +293,7 @@ pub fn read_ssf_from_bytes(bytes: &[u8]) -> Result<Ssf, SsfBinaryError> {
     let core_table_size = SOUND_SLOT_COUNT
         .checked_mul(SOUND_ENTRY_SIZE)
         .ok_or_else(|| SsfBinaryError::InvalidHeader("core table size overflow".into()))?;
-    check_header_slice_in_bounds(
+    binary::check_slice_in_bounds(
         bytes,
         sound_table_offset_usize,
         core_table_size,
@@ -297,7 +303,7 @@ pub fn read_ssf_from_bytes(bytes: &[u8]) -> Result<Ssf, SsfBinaryError> {
     let mut sounds = [StrRef::invalid(); SOUND_SLOT_COUNT];
     for (index, slot) in sounds.iter_mut().enumerate() {
         let base = sound_table_offset_usize + index * SOUND_ENTRY_SIZE;
-        let raw = read_u32(bytes, base)?;
+        let raw = binary::read_u32(bytes, base)?;
         *slot = StrRef::from_raw(i32::from_le_bytes(raw.to_le_bytes()));
     }
 
@@ -314,7 +320,7 @@ pub fn read_ssf_from_bytes(bytes: &[u8]) -> Result<Ssf, SsfBinaryError> {
     let mut reserved_entries = Vec::with_capacity(remaining / SOUND_ENTRY_SIZE);
     for entry_index in 0..(remaining / SOUND_ENTRY_SIZE) {
         let base = tail_offset + entry_index * SOUND_ENTRY_SIZE;
-        let raw = read_u32(bytes, base)?;
+        let raw = binary::read_u32(bytes, base)?;
         reserved_entries.push(StrRef::from_raw(i32::from_le_bytes(raw.to_le_bytes())));
     }
 
@@ -328,7 +334,7 @@ pub fn read_ssf_from_bytes(bytes: &[u8]) -> Result<Ssf, SsfBinaryError> {
 /// Writes an SSF file to a writer.
 pub fn write_ssf<W: Write>(writer: &mut W, ssf: &Ssf) -> Result<(), SsfBinaryError> {
     let sound_table_offset =
-        to_usize(ssf.sound_table_offset, "sound_table_offset").map_err(layout_to_header_error)?;
+        binary::checked_to_usize(ssf.sound_table_offset, "sound_table_offset")?;
     if sound_table_offset < FILE_HEADER_SIZE {
         return Err(SsfBinaryError::InvalidHeader(
             "sound table offset overlaps SSF header".into(),
@@ -361,35 +367,10 @@ pub fn write_ssf_to_vec(ssf: &Ssf) -> Result<Vec<u8>, SsfBinaryError> {
     Ok(cursor.into_inner())
 }
 
-fn check_header_slice_in_bounds(
-    bytes: &[u8],
-    offset: usize,
-    size: usize,
-    label: &str,
-) -> Result<(), SsfBinaryError> {
-    binary::check_slice_in_bounds(bytes, offset, size, label).map_err(layout_to_header_error)
-}
-
-fn to_usize(value: u32, field: &'static str) -> Result<usize, binary::BinaryLayoutError> {
-    binary::checked_to_usize(value, field)
-}
-
-fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], SsfBinaryError> {
-    binary::read_fourcc(bytes, offset).map_err(layout_to_header_error)
-}
-
-fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, SsfBinaryError> {
-    binary::read_u32(bytes, offset).map_err(layout_to_header_error)
-}
-
 fn write_u32<W: Write>(writer: &mut W, value: u32) -> Result<(), SsfBinaryError> {
     writer
         .write_all(&value.to_le_bytes())
         .map_err(SsfBinaryError::from)
-}
-
-fn layout_to_header_error(error: binary::BinaryLayoutError) -> SsfBinaryError {
-    SsfBinaryError::InvalidHeader(error.to_string())
 }
 
 #[cfg(test)]

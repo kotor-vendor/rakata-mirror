@@ -1,0 +1,41 @@
+#![forbid(unsafe_code)]
+#![deny(missing_docs)]
+
+//! K1 save-domain backend APIs.
+//!
+//! This crate provides a K1-focused, typed save model and read/write helpers for
+//! `.sav` and split save-directory layouts.
+
+/// Save-domain I/O and layout helpers.
+pub mod io;
+/// Typed save-domain data model.
+pub mod model;
+
+pub use io::{
+    open_save, reload, save_in_place_with_backup, OpenedSave, SaveEditorError, SaveLayout,
+    SaveScreenshot,
+};
+/// Available NPC row.
+pub use model::AvailableNpcModel;
+/// Boolean global variable entry.
+pub use model::BooleanGlobalModel;
+/// Character summary row.
+pub use model::CharacterModel;
+/// Door state row.
+pub use model::DoorModel;
+/// Global variable groups.
+pub use model::GlobalsModel;
+/// Inventory item row.
+pub use model::InventoryItemModel;
+/// Journal entry row.
+pub use model::JournalEntryModel;
+/// Numeric global variable entry.
+pub use model::NumberGlobalModel;
+/// Party member row.
+pub use model::PartyMemberModel;
+/// Party-table data (`partytable`).
+pub use model::PartyTableModel;
+/// Top-level editable save model.
+pub use model::SaveEditorModel;
+/// Save metadata fields (`savenfo`).
+pub use model::SaveNfoModel;

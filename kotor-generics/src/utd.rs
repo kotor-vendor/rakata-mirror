@@ -20,6 +20,10 @@
 
 use std::io::{Cursor, Read, Write};
 
+use crate::gff_helpers::{
+    get_bool, get_f32, get_i16, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
+    get_u8, upsert_field,
+};
 use crate::shared::{CommonTrapScripts, TrapSettings};
 use kotor_core::StrRef;
 use kotor_formats::{
@@ -633,118 +637,6 @@ pub fn write_utd_to_vec(utd: &Utd) -> Result<Vec<u8>, UtdError> {
     let mut cursor = Cursor::new(Vec::new());
     write_utd(&mut cursor, utd)?;
     Ok(cursor.into_inner())
-}
-
-fn upsert_field(structure: &mut GffStruct, label: &str, value: GffValue) {
-    if let Some(field) = structure
-        .fields
-        .iter_mut()
-        .find(|field| field.label == label)
-    {
-        field.value = value;
-    } else {
-        structure.push_field(label.to_string(), value);
-    }
-}
-
-fn get_string(structure: &GffStruct, label: &str) -> Option<String> {
-    match structure.field(label) {
-        Some(GffValue::String(value)) => Some(value.clone()),
-        _ => None,
-    }
-}
-
-fn get_resref(structure: &GffStruct, label: &str) -> Option<String> {
-    match structure.field(label) {
-        Some(GffValue::ResRef(value)) => Some(value.clone()),
-        Some(GffValue::String(value)) => Some(value.clone()),
-        _ => None,
-    }
-}
-
-fn get_locstring<'a>(structure: &'a GffStruct, label: &str) -> Option<&'a GffLocalizedString> {
-    match structure.field(label) {
-        Some(GffValue::LocalizedString(value)) => Some(value),
-        _ => None,
-    }
-}
-
-fn get_i8(structure: &GffStruct, label: &str) -> Option<i8> {
-    match structure.field(label) {
-        Some(GffValue::Int8(value)) => Some(*value),
-        Some(GffValue::UInt8(value)) => i8::try_from(*value).ok(),
-        Some(GffValue::Int16(value)) => i8::try_from(*value).ok(),
-        Some(GffValue::UInt16(value)) => i8::try_from(*value).ok(),
-        Some(GffValue::Int32(value)) => i8::try_from(*value).ok(),
-        Some(GffValue::UInt32(value)) => i8::try_from(*value).ok(),
-        _ => None,
-    }
-}
-
-fn get_i16(structure: &GffStruct, label: &str) -> Option<i16> {
-    match structure.field(label) {
-        Some(GffValue::Int16(value)) => Some(*value),
-        Some(GffValue::UInt16(value)) => i16::try_from(*value).ok(),
-        Some(GffValue::Int8(value)) => Some(i16::from(*value)),
-        Some(GffValue::UInt8(value)) => Some(i16::from(*value)),
-        Some(GffValue::Int32(value)) => i16::try_from(*value).ok(),
-        Some(GffValue::UInt32(value)) => i16::try_from(*value).ok(),
-        _ => None,
-    }
-}
-
-fn get_u8(structure: &GffStruct, label: &str) -> Option<u8> {
-    match structure.field(label) {
-        Some(GffValue::UInt8(value)) => Some(*value),
-        Some(GffValue::Int8(value)) => u8::try_from(*value).ok(),
-        Some(GffValue::UInt16(value)) => u8::try_from(*value).ok(),
-        Some(GffValue::Int16(value)) => u8::try_from(*value).ok(),
-        Some(GffValue::UInt32(value)) => u8::try_from(*value).ok(),
-        Some(GffValue::Int32(value)) => u8::try_from(*value).ok(),
-        _ => None,
-    }
-}
-
-fn get_u16(structure: &GffStruct, label: &str) -> Option<u16> {
-    match structure.field(label) {
-        Some(GffValue::UInt16(value)) => Some(*value),
-        Some(GffValue::Int16(value)) => u16::try_from(*value).ok(),
-        Some(GffValue::UInt8(value)) => Some(u16::from(*value)),
-        Some(GffValue::Int8(value)) => u16::try_from(*value).ok(),
-        Some(GffValue::UInt32(value)) => u16::try_from(*value).ok(),
-        Some(GffValue::Int32(value)) => u16::try_from(*value).ok(),
-        _ => None,
-    }
-}
-
-fn get_u32(structure: &GffStruct, label: &str) -> Option<u32> {
-    match structure.field(label) {
-        Some(GffValue::UInt32(value)) => Some(*value),
-        Some(GffValue::Int32(value)) => u32::try_from(*value).ok(),
-        Some(GffValue::UInt16(value)) => Some(u32::from(*value)),
-        Some(GffValue::UInt8(value)) => Some(u32::from(*value)),
-        _ => None,
-    }
-}
-
-fn get_f32(structure: &GffStruct, label: &str) -> Option<f32> {
-    match structure.field(label) {
-        Some(GffValue::Single(value)) => Some(*value),
-        Some(GffValue::Double(value)) => Some(*value as f32),
-        _ => None,
-    }
-}
-
-fn get_bool(structure: &GffStruct, label: &str) -> Option<bool> {
-    match structure.field(label) {
-        Some(GffValue::UInt8(value)) => Some(*value != 0),
-        Some(GffValue::Int8(value)) => Some(*value != 0),
-        Some(GffValue::UInt16(value)) => Some(*value != 0),
-        Some(GffValue::Int16(value)) => Some(*value != 0),
-        Some(GffValue::UInt32(value)) => Some(*value != 0),
-        Some(GffValue::Int32(value)) => Some(*value != 0),
-        _ => None,
-    }
 }
 
 #[cfg(test)]

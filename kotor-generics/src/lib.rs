@@ -6,6 +6,8 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+mod gff_helpers;
+
 /// Current implementation status for this crate.
 pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-uts-bootstrap";
 

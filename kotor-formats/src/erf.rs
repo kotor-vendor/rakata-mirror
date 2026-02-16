@@ -158,10 +158,33 @@ pub enum ModLayout {
 }
 
 /// Writer options for ERF-family serialization.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ErfWriteOptions {
     /// Layout policy used when writing `MOD ` archives.
     pub mod_layout: ModLayout,
+    /// Output-profile behavior for serialized header signatures.
+    pub output: ErfWriteMode,
+}
+
+impl Default for ErfWriteOptions {
+    fn default() -> Self {
+        Self {
+            mod_layout: ModLayout::default(),
+            output: ErfWriteMode::CanonicalK1,
+        }
+    }
+}
+
+/// Output-profile behavior for ERF-family writers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ErfWriteMode {
+    /// Canonical KotOR profile:
+    /// - save archives serialize with `MOD ` header magic.
+    #[default]
+    CanonicalK1,
+    /// Compatibility profile:
+    /// - preserves/emits `SAV ` header magic when selected by caller.
+    CompatibilityAurora,
 }
 
 /// One localized ERF description entry.
@@ -574,6 +597,46 @@ pub fn read_erf_from_bytes_with_options(
     Ok(erf)
 }
 
+/// Reads a save archive from a reader.
+///
+/// This helper accepts both `MOD ` (canonical KotOR) and `SAV ` (compatibility)
+/// signatures on input, then normalizes the in-memory [`ErfFileType`] to
+/// [`ErfFileType::Mod`].
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
+pub fn read_save_archive<R: Read>(reader: &mut R) -> Result<Erf, ErfBinaryError> {
+    let mut erf = read_erf_with_options(
+        reader,
+        ErfReadOptions {
+            input: ErfReadMode::CompatibilityAurora,
+        },
+    )?;
+    match erf.file_type {
+        ErfFileType::Mod | ErfFileType::Sav => {
+            erf.file_type = ErfFileType::Mod;
+            Ok(erf)
+        }
+        _ => Err(ErfBinaryError::InvalidData(
+            "save archive must use MOD/SAV signature".into(),
+        )),
+    }
+}
+
+/// Reads a save archive directly from bytes.
+///
+/// This helper accepts both `MOD ` and `SAV ` signatures on input and
+/// normalizes the in-memory [`ErfFileType`] to [`ErfFileType::Mod`].
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
+pub fn read_save_archive_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError> {
+    let mut cursor = Cursor::new(bytes);
+    read_save_archive(&mut cursor)
+}
+
 /// Writes an ERF/MOD/HAK archive to a writer.
 #[cfg_attr(
     feature = "tracing",
@@ -637,7 +700,12 @@ pub fn write_erf_with_options<W: Write>(
         .and_then(|offset| offset.checked_add(mod_blank_block_size))
         .ok_or(ErfBinaryError::ValueOverflow("resources_offset"))?;
 
-    writer.write_all(&erf.file_type.fourcc())?;
+    let serialized_file_type = match options.output {
+        ErfWriteMode::CanonicalK1 if erf.file_type == ErfFileType::Sav => ErfFileType::Mod,
+        _ => erf.file_type,
+    };
+
+    writer.write_all(&serialized_file_type.fourcc())?;
     writer.write_all(&ERF_VERSION_V10)?;
     write_u32(writer, language_count)?;
     write_u32(writer, localized_size)?;
@@ -724,6 +792,19 @@ pub fn write_erf_with_options<W: Write>(
     Ok(())
 }
 
+/// Writes a save archive to a writer.
+///
+/// Output is canonicalized to the KotOR `MOD ` header signature.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, erf))
+)]
+pub fn write_save_archive<W: Write>(writer: &mut W, erf: &Erf) -> Result<(), ErfBinaryError> {
+    let mut archive = erf.clone();
+    archive.file_type = ErfFileType::Mod;
+    write_erf(writer, &archive)
+}
+
 /// Serializes an ERF/MOD/HAK archive to bytes.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(erf)))]
 pub fn write_erf_to_vec(erf: &Erf) -> Result<Vec<u8>, ErfBinaryError> {
@@ -746,6 +827,18 @@ pub fn write_erf_to_vec_with_options(
         bytes_len = bytes.len(),
         "serialized erf-family archive to vec"
     );
+    Ok(bytes)
+}
+
+/// Serializes a save archive to bytes.
+///
+/// Output is canonicalized to the KotOR `MOD ` header signature.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(erf)))]
+pub fn write_save_archive_to_vec(erf: &Erf) -> Result<Vec<u8>, ErfBinaryError> {
+    let mut cursor = Cursor::new(Vec::new());
+    write_save_archive(&mut cursor, erf)?;
+    let bytes = cursor.into_inner();
+    crate::trace_debug!(bytes_len = bytes.len(), "serialized save archive to vec");
     Ok(bytes)
 }
 
@@ -934,12 +1027,31 @@ mod tests {
     }
 
     #[test]
-    fn writer_supports_sav_signature_in_compatibility_mode() {
+    fn canonical_writer_normalizes_sav_signature_to_mod() {
         let mut erf = Erf::new(ErfFileType::Sav);
         erf.description_strref = StrRef::from_raw(0);
         erf.push_resource("save001", 2017, vec![1, 2, 3, 4]);
 
         let bytes = write_erf_to_vec(&erf).expect("write should succeed");
+        assert_eq!(&bytes[0..4], b"MOD ");
+        let parsed = read_erf_from_bytes(&bytes).expect("canonical read should succeed");
+        assert_eq!(parsed.file_type, ErfFileType::Mod);
+    }
+
+    #[test]
+    fn writer_supports_sav_signature_in_compatibility_mode() {
+        let mut erf = Erf::new(ErfFileType::Sav);
+        erf.description_strref = StrRef::from_raw(0);
+        erf.push_resource("save001", 2017, vec![1, 2, 3, 4]);
+
+        let bytes = write_erf_to_vec_with_options(
+            &erf,
+            ErfWriteOptions {
+                output: ErfWriteMode::CompatibilityAurora,
+                ..ErfWriteOptions::default()
+            },
+        )
+        .expect("write should succeed");
         assert_eq!(&bytes[0..4], b"SAV ");
         let parsed = read_erf_from_bytes_with_options(
             &bytes,
@@ -998,6 +1110,7 @@ mod tests {
             &mod_erf,
             ErfWriteOptions {
                 mod_layout: ModLayout::WithBlankBlock,
+                ..ErfWriteOptions::default()
             },
         )
         .expect("write should succeed");
@@ -1031,5 +1144,47 @@ mod tests {
 
         let expected_delta = KEY_ENTRY_SIZE * entry_count;
         assert_eq!(resources_offset - keys_offset, expected_delta);
+    }
+
+    #[test]
+    fn save_helper_reads_mod_signature() {
+        let mut erf = Erf::new(ErfFileType::Mod);
+        erf.push_resource("save001", 2017, vec![1, 2, 3, 4]);
+        let bytes = write_erf_to_vec(&erf).expect("write should succeed");
+
+        let parsed = read_save_archive_from_bytes(&bytes).expect("save helper should parse MOD");
+        assert_eq!(parsed.file_type, ErfFileType::Mod);
+        assert_eq!(parsed.resources.len(), 1);
+    }
+
+    #[test]
+    fn save_helper_reads_sav_signature_in_compatibility_mode() {
+        let mut erf = Erf::new(ErfFileType::Sav);
+        erf.push_resource("save001", 2017, vec![1, 2, 3, 4]);
+        let bytes = write_erf_to_vec_with_options(
+            &erf,
+            ErfWriteOptions {
+                output: ErfWriteMode::CompatibilityAurora,
+                ..ErfWriteOptions::default()
+            },
+        )
+        .expect("write should succeed");
+        assert_eq!(&bytes[0..4], b"SAV ");
+
+        let parsed = read_save_archive_from_bytes(&bytes).expect("save helper should parse SAV");
+        assert_eq!(parsed.file_type, ErfFileType::Mod);
+        assert_eq!(parsed.resources.len(), 1);
+    }
+
+    #[test]
+    fn save_helper_writer_emits_canonical_mod_signature() {
+        let mut erf = Erf::new(ErfFileType::Sav);
+        erf.push_resource("save001", 2017, vec![1, 2, 3, 4]);
+
+        let bytes = write_save_archive_to_vec(&erf).expect("save helper write should succeed");
+        assert_eq!(&bytes[0..4], b"MOD ");
+
+        let parsed = read_erf_from_bytes(&bytes).expect("canonical read should succeed");
+        assert_eq!(parsed.file_type, ErfFileType::Mod);
     }
 }

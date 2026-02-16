@@ -28,7 +28,7 @@ pub mod binary;
 pub mod bwm;
 /// DDS texture-container support.
 pub mod dds;
-/// ERF/MOD/SAV archive support.
+/// ERF-family archive support.
 pub mod erf;
 /// GFF binary container support.
 pub mod gff;
@@ -125,28 +125,46 @@ pub use dds::DdsCaps2;
 pub use dds::DdsD3dFormat;
 /// Constructor parameter set for D3D DDS creation.
 pub use dds::DdsNewD3dParams;
-/// Reads ERF/MOD/SAV binary data from a reader at the current stream position.
+/// Reads ERF-family binary data from a reader at the current stream position.
 pub use erf::read_erf;
-/// Reads ERF/MOD/SAV binary data directly from bytes.
+/// Reads ERF-family binary data directly from bytes.
 pub use erf::read_erf_from_bytes;
-/// Writes ERF/MOD/SAV binary data to an output writer.
+/// Reads ERF-family binary data directly from bytes with explicit read options.
+pub use erf::read_erf_from_bytes_with_options;
+/// Reads ERF-family binary data from a reader with explicit read options.
+pub use erf::read_erf_with_options;
+/// Reads save-archive data from a reader, accepting `MOD ` and `SAV ` input.
+pub use erf::read_save_archive;
+/// Reads save-archive data directly from bytes, accepting `MOD ` and `SAV ` input.
+pub use erf::read_save_archive_from_bytes;
+/// Writes ERF-family binary data to an output writer.
 pub use erf::write_erf;
-/// Serializes ERF/MOD/SAV binary data into a byte vector.
+/// Serializes ERF-family binary data into a byte vector.
 pub use erf::write_erf_to_vec;
-/// Serializes ERF/MOD/SAV binary data into a byte vector with explicit options.
+/// Serializes ERF-family binary data into a byte vector with explicit options.
 pub use erf::write_erf_to_vec_with_options;
-/// Writes ERF/MOD/SAV binary data to an output writer with explicit options.
+/// Writes ERF-family binary data to an output writer with explicit options.
 pub use erf::write_erf_with_options;
-/// In-memory ERF/MOD/SAV archive type.
+/// Writes save-archive data to an output writer using canonical `MOD ` output.
+pub use erf::write_save_archive;
+/// Serializes save-archive data into a byte vector using canonical `MOD ` output.
+pub use erf::write_save_archive_to_vec;
+/// In-memory ERF-family archive type.
 pub use erf::Erf;
-/// ERF/MOD/SAV parsing/serialization error type.
+/// ERF-family parsing/serialization error type.
 pub use erf::ErfBinaryError;
-/// Supported ERF/MOD/SAV file signatures.
+/// Supported ERF-family file signatures.
 pub use erf::ErfFileType;
 /// In-memory ERF localized string entry type.
 pub use erf::ErfLocalizedString;
+/// ERF reader behavior profile.
+pub use erf::ErfReadMode;
+/// ERF reader option set.
+pub use erf::ErfReadOptions;
 /// In-memory ERF resource entry type.
 pub use erf::ErfResource;
+/// ERF writer behavior profile.
+pub use erf::ErfWriteMode;
 /// ERF writer option set.
 pub use erf::ErfWriteOptions;
 /// MOD write layout policy.

@@ -7,7 +7,7 @@
 //! ```text
 //! +------------------------------+ 0x0000
 //! | Header (120 bytes)           |
-//! +------------------------------+ keys_offset (or implicit 120)
+//! +------------------------------+ keys_offset
 //! | Key table                    |
 //! | 32 bytes * entry_count       |
 //! +------------------------------+ offsets from key entries
@@ -43,6 +43,34 @@ const RIM_MAGIC: [u8; 4] = *b"RIM ";
 const RIM_VERSION_V10: [u8; 4] = *b"V1.0";
 /// RIM resref text encoding.
 const RIM_TEXT_ENCODING: TextEncoding = TextEncoding::Windows1252;
+
+/// Reader options for RIM parsing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct RimReadOptions {
+    /// Input-profile behavior for tolerance rules.
+    pub input: RimReadMode,
+}
+
+impl Default for RimReadOptions {
+    fn default() -> Self {
+        Self {
+            input: RimReadMode::CanonicalK1,
+        }
+    }
+}
+
+/// Input-profile behavior for RIM readers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum RimReadMode {
+    /// Canonical KotOR profile:
+    /// - tolerates `keys_offset == 0` by falling back to 120-byte header size.
+    ///   Some files rely on this implicit layout convention.
+    #[default]
+    CanonicalK1,
+    /// Strict profile:
+    /// - requires nonzero `keys_offset` and rejects implicit-offset files.
+    StrictExplicitOffsets,
+}
 
 /// One resource entry stored in a RIM archive.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -200,10 +228,22 @@ pub enum RimBinaryError {
     tracing::instrument(level = "debug", skip(reader))
 )]
 pub fn read_rim<R: Read>(reader: &mut R) -> Result<Rim, RimBinaryError> {
+    read_rim_with_options(reader, RimReadOptions::default())
+}
+
+/// Reads a RIM archive from a reader with explicit read options.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
+pub fn read_rim_with_options<R: Read>(
+    reader: &mut R,
+    options: RimReadOptions,
+) -> Result<Rim, RimBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
     crate::trace_debug!(bytes_len = bytes.len(), "read rim bytes from reader");
-    read_rim_from_bytes(&bytes)
+    read_rim_from_bytes_with_options(&bytes, options)
 }
 
 /// Reads a RIM archive from bytes.
@@ -212,6 +252,22 @@ pub fn read_rim<R: Read>(reader: &mut R) -> Result<Rim, RimBinaryError> {
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
 )]
 pub fn read_rim_from_bytes(bytes: &[u8]) -> Result<Rim, RimBinaryError> {
+    read_rim_from_bytes_with_options(bytes, RimReadOptions::default())
+}
+
+/// Reads a RIM archive from bytes with explicit read options.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(
+        level = "debug",
+        skip(bytes),
+        fields(bytes_len = bytes.len(), input_mode = ?options.input)
+    )
+)]
+pub fn read_rim_from_bytes_with_options(
+    bytes: &[u8],
+    options: RimReadOptions,
+) -> Result<Rim, RimBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(RimBinaryError::InvalidHeader(
             "file smaller than RIM header".into(),
@@ -229,10 +285,15 @@ pub fn read_rim_from_bytes(bytes: &[u8]) -> Result<Rim, RimBinaryError> {
 
     let entry_count = to_usize(read_u32(bytes, 12)?, "entry_count")?;
     let mut keys_offset = to_usize(read_u32(bytes, 16)?, "keys_offset")?;
-
-    // Some files use implicit key-table offset when this value is zero.
     if keys_offset == 0 {
-        keys_offset = FILE_HEADER_SIZE;
+        keys_offset = match options.input {
+            RimReadMode::StrictExplicitOffsets => {
+                return Err(RimBinaryError::InvalidHeader(
+                    "keys_offset is zero (strict mode requires explicit key table offset)".into(),
+                ));
+            }
+            RimReadMode::CanonicalK1 => FILE_HEADER_SIZE,
+        };
     }
 
     let keys_table_size =
@@ -497,13 +558,34 @@ mod tests {
     }
 
     #[test]
-    fn fallback_offsets_handle_zero_header_offsets() {
+    fn canonical_mode_falls_back_when_keys_offset_is_zero() {
         let mut bytes = PYKOTOR_TEST_RIM.to_vec();
         bytes[16..20].copy_from_slice(&0_u32.to_le_bytes());
 
-        let rim = read_rim_from_bytes(&bytes).expect("should parse with fallback offsets");
+        let rim = read_rim_from_bytes_with_options(
+            &bytes,
+            RimReadOptions {
+                input: RimReadMode::CanonicalK1,
+            },
+        )
+        .expect("canonical mode should parse with fallback offsets");
         assert_eq!(rim.resources.len(), 3);
         assert_eq!(rim.resource("1", 10), Some(b"abc".as_slice()));
+    }
+
+    #[test]
+    fn strict_mode_rejects_zero_keys_offset() {
+        let mut bytes = PYKOTOR_TEST_RIM.to_vec();
+        bytes[16..20].copy_from_slice(&0_u32.to_le_bytes());
+
+        let err = read_rim_from_bytes_with_options(
+            &bytes,
+            RimReadOptions {
+                input: RimReadMode::StrictExplicitOffsets,
+            },
+        )
+        .expect_err("strict mode should reject");
+        assert!(matches!(err, RimBinaryError::InvalidHeader(_)));
     }
 
     #[test]

@@ -1,7 +1,8 @@
-//! ERF/MOD/SAV binary reader and writer.
+//! ERF/MOD/HAK binary reader and writer.
 //!
 //! This module provides a strict, roundtrip-safe implementation of the KotOR
-//! ERF family container format.
+//! ERF family container format. Compatibility mode can also parse legacy
+//! non-canonical variants (for example `SAV ` headers).
 //!
 //! ## Format Layout
 //! ```text
@@ -51,7 +52,7 @@ use kotor_resource::ResourceTypeCode;
 
 use crate::binary::{self, write_u16, write_u32, DecodeBinary, EncodeBinary};
 
-/// ERF/MOD/SAV binary header size.
+/// ERF-family binary header size.
 const FILE_HEADER_SIZE: usize = 160;
 /// Key table element size.
 const KEY_ENTRY_SIZE: usize = 24;
@@ -62,6 +63,8 @@ const RESOURCE_ENTRY_SIZE: usize = 8;
 const MOD_BLANK_BLOCK_ENTRY_SIZE: usize = 8;
 /// ERF container version used by KotOR.
 const ERF_VERSION_V10: [u8; 4] = *b"V1.0";
+/// Compatibility-only ERF-family version accepted by some Aurora variants.
+const ERF_VERSION_V11: [u8; 4] = *b"V1.1";
 /// ERF localized-string and resref text encoding.
 const ERF_TEXT_ENCODING: TextEncoding = TextEncoding::Windows1252;
 
@@ -73,7 +76,12 @@ pub enum ErfFileType {
     /// Module archive (`MOD `).
     Mod,
     /// Save archive (`SAV `).
+    ///
+    /// This signature is not canonical for KotOR; the canonical save-game
+    /// archive signature is `MOD `.
     Sav,
+    /// Hak pack archive (`HAK `).
+    Hak,
 }
 
 impl ErfFileType {
@@ -82,7 +90,20 @@ impl ErfFileType {
             b"ERF " => Some(Self::Erf),
             b"MOD " => Some(Self::Mod),
             b"SAV " => Some(Self::Sav),
+            b"HAK " => Some(Self::Hak),
             _ => None,
+        }
+    }
+
+    fn from_fourcc_with_mode(fourcc: [u8; 4], mode: ErfReadMode) -> Option<Self> {
+        match mode {
+            ErfReadMode::CanonicalK1 => match &fourcc {
+                b"ERF " => Some(Self::Erf),
+                b"MOD " => Some(Self::Mod),
+                b"HAK " => Some(Self::Hak),
+                _ => None,
+            },
+            ErfReadMode::CompatibilityAurora => Self::from_fourcc(fourcc),
         }
     }
 
@@ -91,8 +112,38 @@ impl ErfFileType {
             Self::Erf => *b"ERF ",
             Self::Mod => *b"MOD ",
             Self::Sav => *b"SAV ",
+            Self::Hak => *b"HAK ",
         }
     }
+}
+
+/// Reader options for ERF/MOD/HAK parsing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ErfReadOptions {
+    /// Input-profile behavior for signature/version acceptance.
+    pub input: ErfReadMode,
+}
+
+impl Default for ErfReadOptions {
+    fn default() -> Self {
+        Self {
+            input: ErfReadMode::CanonicalK1,
+        }
+    }
+}
+
+/// Input-profile behavior for ERF-family readers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ErfReadMode {
+    /// Canonical KotOR profile:
+    /// - accepted signatures: `ERF `, `MOD `, `HAK `
+    /// - accepted version: `V1.0`
+    #[default]
+    CanonicalK1,
+    /// Compatibility profile for broader Aurora-style archives:
+    /// - accepted signatures: `ERF `, `MOD `, `SAV `, `HAK `
+    /// - accepted versions: `V1.0`, `V1.1`
+    CompatibilityAurora,
 }
 
 /// Layout mode for MOD key/resource table spacing during writes.
@@ -106,7 +157,7 @@ pub enum ModLayout {
     WithBlankBlock,
 }
 
-/// Writer options for ERF/MOD/SAV serialization.
+/// Writer options for ERF-family serialization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct ErfWriteOptions {
     /// Layout policy used when writing `MOD ` archives.
@@ -122,7 +173,7 @@ pub struct ErfLocalizedString {
     pub text: String,
 }
 
-/// One resource entry stored in an ERF/MOD/SAV archive.
+/// One resource entry stored in an ERF-family archive.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ErfResource {
     /// Resource name (up to 16 bytes on disk).
@@ -135,7 +186,7 @@ pub struct ErfResource {
     pub data: Vec<u8>,
 }
 
-/// In-memory ERF/MOD/SAV container.
+/// In-memory ERF-family container.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Erf {
     /// Container signature.
@@ -287,7 +338,7 @@ pub enum ErfBinaryError {
     },
 }
 
-/// Reads an ERF/MOD/SAV archive from a reader.
+/// Reads an ERF/MOD/HAK archive from a reader.
 ///
 /// The stream is consumed from its current position.
 #[cfg_attr(
@@ -295,21 +346,46 @@ pub enum ErfBinaryError {
     tracing::instrument(level = "debug", skip(reader))
 )]
 pub fn read_erf<R: Read>(reader: &mut R) -> Result<Erf, ErfBinaryError> {
-    let mut bytes = Vec::new();
-    reader.read_to_end(&mut bytes)?;
-    crate::trace_debug!(
-        bytes_len = bytes.len(),
-        "read erf/mod/sav bytes from reader"
-    );
-    read_erf_from_bytes(&bytes)
+    read_erf_with_options(reader, ErfReadOptions::default())
 }
 
-/// Reads an ERF/MOD/SAV archive from bytes.
+/// Reads an ERF-family archive from a reader with explicit read options.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
+pub fn read_erf_with_options<R: Read>(
+    reader: &mut R,
+    options: ErfReadOptions,
+) -> Result<Erf, ErfBinaryError> {
+    let mut bytes = Vec::new();
+    reader.read_to_end(&mut bytes)?;
+    crate::trace_debug!(bytes_len = bytes.len(), "read erf-family bytes from reader");
+    read_erf_from_bytes_with_options(&bytes, options)
+}
+
+/// Reads an ERF/MOD/HAK archive from bytes.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
 )]
 pub fn read_erf_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError> {
+    read_erf_from_bytes_with_options(bytes, ErfReadOptions::default())
+}
+
+/// Reads an ERF-family archive from bytes with explicit read options.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(
+        level = "debug",
+        skip(bytes),
+        fields(bytes_len = bytes.len(), input_mode = ?options.input)
+    )
+)]
+pub fn read_erf_from_bytes_with_options(
+    bytes: &[u8],
+    options: ErfReadOptions,
+) -> Result<Erf, ErfBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(ErfBinaryError::InvalidHeader(
             "file smaller than ERF header".into(),
@@ -317,9 +393,21 @@ pub fn read_erf_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError> {
     }
 
     let magic = read_fourcc(bytes, 0)?;
-    let file_type = ErfFileType::from_fourcc(magic).ok_or(ErfBinaryError::InvalidMagic(magic))?;
+    let file_type = ErfFileType::from_fourcc_with_mode(magic, options.input)
+        .ok_or(ErfBinaryError::InvalidMagic(magic))?;
     let version = read_fourcc(bytes, 4)?;
-    binary::expect_fourcc(version, ERF_VERSION_V10).map_err(ErfBinaryError::InvalidVersion)?;
+    match options.input {
+        ErfReadMode::CanonicalK1 => {
+            binary::expect_fourcc(version, ERF_VERSION_V10).map_err(ErfBinaryError::InvalidVersion)
+        }
+        ErfReadMode::CompatibilityAurora => {
+            if version == ERF_VERSION_V10 || version == ERF_VERSION_V11 {
+                Ok(())
+            } else {
+                Err(ErfBinaryError::InvalidVersion(version))
+            }
+        }
+    }?;
 
     let language_count = to_usize(read_u32(bytes, 8)?, "language_count")?;
     let localized_string_size = to_usize(read_u32(bytes, 12)?, "localized_string_size")?;
@@ -481,12 +569,12 @@ pub fn read_erf_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError> {
         file_type = ?erf.file_type,
         localized_string_count = erf.localized_strings.len(),
         resource_count = erf.resources.len(),
-        "parsed erf/mod/sav from bytes"
+        "parsed erf-family archive from bytes"
     );
     Ok(erf)
 }
 
-/// Writes an ERF/MOD/SAV archive to a writer.
+/// Writes an ERF/MOD/HAK archive to a writer.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, erf))
@@ -495,7 +583,7 @@ pub fn write_erf<W: Write>(writer: &mut W, erf: &Erf) -> Result<(), ErfBinaryErr
     write_erf_with_options(writer, erf, ErfWriteOptions::default())
 }
 
-/// Writes an ERF/MOD/SAV archive to a writer with explicit layout options.
+/// Writes an ERF/MOD/HAK archive to a writer with explicit layout options.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, erf), fields(file_type = ?erf.file_type, mod_layout = ?options.mod_layout))
@@ -631,18 +719,18 @@ pub fn write_erf_with_options<W: Write>(
         file_type = ?erf.file_type,
         localized_string_count = erf.localized_strings.len(),
         resource_count = erf.resources.len(),
-        "wrote erf/mod/sav to writer"
+        "wrote erf-family archive to writer"
     );
     Ok(())
 }
 
-/// Serializes an ERF/MOD/SAV archive to bytes.
+/// Serializes an ERF/MOD/HAK archive to bytes.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(erf)))]
 pub fn write_erf_to_vec(erf: &Erf) -> Result<Vec<u8>, ErfBinaryError> {
     write_erf_to_vec_with_options(erf, ErfWriteOptions::default())
 }
 
-/// Serializes an ERF/MOD/SAV archive to bytes with explicit layout options.
+/// Serializes an ERF/MOD/HAK archive to bytes with explicit layout options.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(erf), fields(file_type = ?erf.file_type, mod_layout = ?options.mod_layout))
@@ -654,7 +742,10 @@ pub fn write_erf_to_vec_with_options(
     let mut cursor = Cursor::new(Vec::new());
     write_erf_with_options(&mut cursor, erf, options)?;
     let bytes = cursor.into_inner();
-    crate::trace_debug!(bytes_len = bytes.len(), "serialized erf/mod/sav to vec");
+    crate::trace_debug!(
+        bytes_len = bytes.len(),
+        "serialized erf-family archive to vec"
+    );
     Ok(bytes)
 }
 
@@ -783,6 +874,30 @@ mod tests {
     }
 
     #[test]
+    fn canonical_reader_rejects_v11_erf_version() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(b"ERF ");
+        bytes[4..8].copy_from_slice(b"V1.1");
+        let err = read_erf_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, ErfBinaryError::InvalidVersion(_)));
+    }
+
+    #[test]
+    fn compatibility_reader_accepts_v11_erf_version() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(b"ERF ");
+        bytes[4..8].copy_from_slice(b"V1.1");
+        let erf = read_erf_from_bytes_with_options(
+            &bytes,
+            ErfReadOptions {
+                input: ErfReadMode::CompatibilityAurora,
+            },
+        )
+        .expect("compatibility mode should accept V1.1");
+        assert_eq!(erf.file_type, ErfFileType::Erf);
+    }
+
+    #[test]
     fn rejects_truncated_header() {
         let bytes = vec![0_u8; FILE_HEADER_SIZE - 1];
         let err = read_erf_from_bytes(&bytes).expect_err("must fail");
@@ -819,15 +934,39 @@ mod tests {
     }
 
     #[test]
-    fn writer_supports_sav_signature() {
+    fn writer_supports_sav_signature_in_compatibility_mode() {
         let mut erf = Erf::new(ErfFileType::Sav);
         erf.description_strref = StrRef::from_raw(0);
         erf.push_resource("save001", 2017, vec![1, 2, 3, 4]);
 
         let bytes = write_erf_to_vec(&erf).expect("write should succeed");
         assert_eq!(&bytes[0..4], b"SAV ");
-        let parsed = read_erf_from_bytes(&bytes).expect("read should succeed");
+        let parsed = read_erf_from_bytes_with_options(
+            &bytes,
+            ErfReadOptions {
+                input: ErfReadMode::CompatibilityAurora,
+            },
+        )
+        .expect("compatibility read should succeed");
         assert_eq!(parsed.file_type, ErfFileType::Sav);
+    }
+
+    #[test]
+    fn canonical_reader_rejects_sav_signature() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(b"SAV ");
+        bytes[4..8].copy_from_slice(b"V1.0");
+        let err = read_erf_from_bytes(&bytes).expect_err("canonical mode should reject SAV");
+        assert!(matches!(err, ErfBinaryError::InvalidMagic(_)));
+    }
+
+    #[test]
+    fn canonical_reader_accepts_hak_signature() {
+        let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
+        bytes[0..4].copy_from_slice(b"HAK ");
+        bytes[4..8].copy_from_slice(b"V1.0");
+        let parsed = read_erf_from_bytes(&bytes).expect("canonical mode should parse HAK");
+        assert_eq!(parsed.file_type, ErfFileType::Hak);
     }
 
     #[test]

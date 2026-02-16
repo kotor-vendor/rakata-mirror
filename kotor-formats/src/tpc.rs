@@ -570,7 +570,7 @@ mod tests {
     fn rejects_truncated_header_or_payload() {
         let err = read_tpc_from_bytes(&[]).expect_err("must fail");
         assert!(matches!(err, TpcBinaryError::InvalidHeader(_)));
-        let err = read_tpc_from_bytes(&vec![0_u8; FILE_HEADER_SIZE - 1]).expect_err("must fail");
+        let err = read_tpc_from_bytes(&[0_u8; FILE_HEADER_SIZE - 1]).expect_err("must fail");
         assert!(matches!(err, TpcBinaryError::InvalidHeader(_)));
 
         let header = make_header(0, 4, 4, 4, 1);

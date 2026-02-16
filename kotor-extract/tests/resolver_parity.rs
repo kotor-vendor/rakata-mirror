@@ -378,7 +378,7 @@ fn resolver_tpc_handoff_parity_embedded_payload_hints() -> Result<(), Box<dyn Er
             source_label: format!("override/module{index}.tpc"),
         }])?;
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
-        let query = ResRef::new(&format!("module{index}"))?;
+        let query = ResRef::new(format!("module{index}"))?;
 
         let handoff = resolver
             .resolve_tpc_with_txi_handoff(&query)?

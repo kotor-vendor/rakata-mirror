@@ -698,20 +698,17 @@ fn write_tga_source_preserving<W: Write>(writer: &mut W, tga: &Tga) -> Result<()
         } else {
             write_truecolor_uncompressed(writer, &oriented, include_alpha)?;
         }
-    } else {
-        if let Some(source) = source_sections {
-            if source.rgba_snapshot == tga.rgba_pixels {
-                writer.write_all(&source.image_data_bytes)?;
-            } else {
-                let encoded = encode_non_true_color_image_data(tga, source, &oriented)?;
-                write_non_true_color_payload(writer, &encoded, use_rle, tga.header.pixel_depth)?;
-            }
+    } else if let Some(source) = source_sections {
+        if source.rgba_snapshot == tga.rgba_pixels {
+            writer.write_all(&source.image_data_bytes)?;
         } else {
-            return Err(TgaBinaryError::InvalidHeader(
-                "source-preserving non-true-color write requires parsed source sections"
-                    .to_string(),
-            ));
+            let encoded = encode_non_true_color_image_data(tga, source, &oriented)?;
+            write_non_true_color_payload(writer, &encoded, use_rle, tga.header.pixel_depth)?;
         }
+    } else {
+        return Err(TgaBinaryError::InvalidHeader(
+            "source-preserving non-true-color write requires parsed source sections".to_string(),
+        ));
     }
 
     if let Some(source) = source_sections {
@@ -870,7 +867,7 @@ fn write_non_true_color_payload<W: Write>(
             "non-true-color write requires non-zero pixel depth".to_string(),
         ));
     }
-    if encoded_pixels.len() % stride != 0 {
+    if !encoded_pixels.len().is_multiple_of(stride) {
         return Err(TgaBinaryError::InvalidData(
             "non-true-color encoded payload length is not aligned to pixel depth".to_string(),
         ));
@@ -889,7 +886,7 @@ fn write_rle_pixels<W: Write>(
     encoded_pixels: &[u8],
     stride: usize,
 ) -> Result<(), TgaBinaryError> {
-    if stride == 0 || encoded_pixels.len() % stride != 0 {
+    if stride == 0 || !encoded_pixels.len().is_multiple_of(stride) {
         return Err(TgaBinaryError::InvalidData(
             "RLE payload length is not aligned to pixel stride".to_string(),
         ));

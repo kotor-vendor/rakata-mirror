@@ -7,7 +7,7 @@
 #![deny(missing_docs)]
 
 /// Current implementation status for this crate.
-pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-bootstrap";
+pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-uts-bootstrap";
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
@@ -21,6 +21,8 @@ pub mod uti;
 pub mod utm;
 /// Typed UTP (`.utp`) model and conversion helpers.
 pub mod utp;
+/// Typed UTS (`.uts`) model and conversion helpers.
+pub mod uts;
 
 /// Reads typed ARE data from a reader.
 pub use are::read_are;
@@ -108,3 +110,17 @@ pub use utp::Utp;
 pub use utp::UtpError;
 /// Typed UTP inventory entry model.
 pub use utp::UtpInventoryItem;
+/// Reads typed UTS data from a reader.
+pub use uts::read_uts;
+/// Reads typed UTS data from bytes.
+pub use uts::read_uts_from_bytes;
+/// Writes typed UTS data to a writer.
+pub use uts::write_uts;
+/// Writes typed UTS data to bytes.
+pub use uts::write_uts_to_vec;
+/// Typed UTS model.
+pub use uts::Uts;
+/// Errors produced while reading/writing typed UTS data.
+pub use uts::UtsError;
+/// Typed UTS sound entry model.
+pub use uts::UtsSound;

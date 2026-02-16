@@ -4,8 +4,8 @@ use kotor_formats::{
     pack_resource_id, read_bif_from_bytes, read_dds_from_bytes, read_erf_from_bytes,
     read_gff_from_bytes, read_key_from_bytes, read_rim_from_bytes, read_tga_from_bytes,
     read_tlk_from_bytes, read_tpc_from_bytes, read_twoda_from_bytes, write_bif_to_vec,
-    write_dds_to_vec, write_key_to_vec, write_tpc_to_vec, Bif, Dds, DdsD3dFormat,
-    DdsNewD3dParams, Key, Tpc, TpcHeader,
+    write_dds_to_vec, write_key_to_vec, write_tpc_to_vec, Bif, Dds, DdsD3dFormat, DdsNewD3dParams,
+    Key, Tpc, TpcHeader,
 };
 
 const TEST_2DA: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.2da");
@@ -13,9 +13,8 @@ const TEST_TLK: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/te
 const TEST_GFF: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.gff");
 const TEST_ERF: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.erf");
 const TEST_RIM: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.rim");
-const TEST_TGA: &[u8] = include_bytes!(
-    "../../PyKotor/Libraries/PyKotor/tests/test_files/textures/cube/cm_506ond.tga",
-);
+const TEST_TGA: &[u8] =
+    include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/textures/cube/cm_506ond.tga",);
 
 fn mutation_cases(seed: &[u8]) -> Vec<Vec<u8>> {
     let mut out = Vec::new();

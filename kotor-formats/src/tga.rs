@@ -32,9 +32,9 @@
 //! +------------------------------+
 //! ```
 
-use std::io::{Cursor, Read, Write};
 #[cfg(feature = "tga-source-preserving")]
 use std::collections::HashMap;
+use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
 use tinytga::{Bpp, Compression, DataType, ImageOrigin, ParseError, RawTga};
@@ -440,8 +440,7 @@ fn validate_read_header_mode(
     ) && !matches!(header.pixel_depth, Bpp::Bits24 | Bpp::Bits32)
     {
         return Err(TgaBinaryError::InvalidHeader(
-            "canonical K1 reader requires true-color RLE payloads to be 24 or 32-bit"
-                .to_string(),
+            "canonical K1 reader requires true-color RLE payloads to be 24 or 32-bit".to_string(),
         ));
     }
 

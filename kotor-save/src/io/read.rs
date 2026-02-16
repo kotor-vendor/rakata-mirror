@@ -10,7 +10,7 @@ use kotor_formats::{read_gff_from_bytes, read_save_archive_from_bytes};
 
 use crate::model::SaveEditorModel;
 
-use super::mapping::{
+use super::map_gff::{
     find_file_case_insensitive, find_resource_index_opt, parse_characters, parse_doors,
     parse_globals, parse_inventory, parse_nfo, parse_partytable, read_gff_file,
     read_screenshot_from_archive, read_screenshot_from_directory,

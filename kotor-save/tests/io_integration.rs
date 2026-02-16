@@ -1,0 +1,896 @@
+//! Integration tests for save read/write flows.
+
+use std::env;
+use std::fs;
+use std::path::Path;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use kotor_formats::{
+    read_save_archive_from_bytes, write_gff_to_vec, write_save_archive_to_vec, write_tga_to_vec,
+    Erf, ErfFileType, Gff, GffField, GffLocalizedString, GffStruct, GffValue, Tga,
+};
+use kotor_resource::{ResourceType, ResourceTypeCode};
+
+use kotor_save::{
+    open_save, save_in_place_with_backup, AvailableNpcModel, JournalEntryModel, PartyMemberModel,
+    SaveEditorError,
+};
+
+#[test]
+fn gff_extraction_missing_optional_fields_is_supported() {
+    let save_path = write_fixture_save(false, false, None).expect("fixture save should write");
+    let opened = open_save(&save_path).expect("save should open");
+
+    assert_eq!(opened.model.nfo.pc_name, None);
+    assert_eq!(opened.model.globals.numbers.len(), 2);
+    assert_eq!(opened.model.globals.booleans.len(), 3);
+    assert_eq!(opened.model.party.components, None);
+    assert_eq!(opened.model.party.chemicals, None);
+    cleanup_file(&save_path);
+}
+
+#[test]
+fn gff_extraction_invalid_required_field_type_returns_structured_error() {
+    let save_path = write_fixture_save(
+        true,
+        true,
+        Some(("PT_GOLD", GffValue::String("bad".into()))),
+    )
+    .expect("fixture save should write");
+    let error = open_save(&save_path).expect_err("open must fail");
+    assert!(matches!(
+        error,
+        SaveEditorError::InvalidFieldType {
+            resource: "partytable",
+            field: "PT_GOLD",
+            ..
+        }
+    ));
+    cleanup_file(&save_path);
+}
+
+#[test]
+fn write_mapping_uses_expected_gff_field_types() {
+    let save_path = write_fixture_save(true, true, None).expect("fixture save should write");
+    let mut opened = open_save(&save_path).expect("save should open");
+
+    opened.model.nfo.cheat_used = true;
+    opened.model.nfo.time_played = 123_456;
+    opened.model.party.credits = 987_654;
+    opened.model.party.party_xp = 42;
+    opened.model.party.components = Some(17);
+    opened.model.party.chemicals = Some(99);
+
+    let _backup = save_in_place_with_backup(&mut opened).expect("save should succeed");
+
+    let bytes = std::fs::read(&save_path).expect("save must be readable");
+    let archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
+    let nfo = parse_resource_gff(&archive, "savenfo");
+    let globals = parse_resource_gff(&archive, "globalvars");
+    let party = parse_resource_gff(&archive, "partytable");
+
+    assert!(matches!(
+        nfo.root.field("CHEATUSED"),
+        Some(GffValue::UInt8(1))
+    ));
+    assert!(matches!(
+        nfo.root.field("TIMEPLAYED"),
+        Some(GffValue::UInt32(123_456))
+    ));
+    assert!(matches!(
+        party.root.field("PT_GOLD"),
+        Some(GffValue::UInt32(987_654))
+    ));
+    assert!(matches!(
+        party.root.field("PT_XP_POOL"),
+        Some(GffValue::Int32(42))
+    ));
+    assert!(matches!(
+        globals.root.field("ValBoolean"),
+        Some(GffValue::Binary(_))
+    ));
+    cleanup_file(&save_path);
+}
+
+#[test]
+fn archive_patch_only_changes_target_resources() {
+    let save_path = write_fixture_save(true, true, None).expect("fixture save should write");
+    let original_bytes = std::fs::read(&save_path).expect("save must be readable");
+    let original_archive =
+        read_save_archive_from_bytes(&original_bytes).expect("archive should parse");
+    let original_inventory = resource_bytes(&original_archive, "inventory");
+
+    let mut opened = open_save(&save_path).expect("save should open");
+    opened.model.nfo.save_name = "Changed Name".to_string();
+    save_in_place_with_backup(&mut opened).expect("save should succeed");
+
+    let updated_bytes = std::fs::read(&save_path).expect("save must be readable");
+    let updated_archive =
+        read_save_archive_from_bytes(&updated_bytes).expect("archive should parse");
+    let updated_inventory = resource_bytes(&updated_archive, "inventory");
+
+    assert_eq!(original_inventory, updated_inventory);
+    cleanup_file(&save_path);
+}
+
+#[test]
+fn backup_file_is_created_before_overwrite() {
+    let save_path = write_fixture_save(true, true, None).expect("fixture save should write");
+    let original_bytes = std::fs::read(&save_path).expect("save must be readable");
+    let mut opened = open_save(&save_path).expect("save should open");
+    opened.model.nfo.save_name = "Backup Check".to_string();
+
+    let backup_path = save_in_place_with_backup(&mut opened).expect("save should succeed");
+    assert!(backup_path.exists());
+    let backup_bytes = std::fs::read(backup_path).expect("backup must be readable");
+
+    assert_eq!(backup_bytes, original_bytes);
+    cleanup_file(&save_path);
+}
+
+#[test]
+fn roundtrip_smoke_reopen_observes_persisted_values() {
+    let save_path = write_fixture_save(true, true, None).expect("fixture save should write");
+    let mut opened = open_save(&save_path).expect("save should open");
+    opened.model.nfo.save_name = "RoundtripName".into();
+    opened.model.party.credits = 777;
+    opened.model.party.party_xp = -123;
+    save_in_place_with_backup(&mut opened).expect("save should succeed");
+
+    let reopened = open_save(&save_path).expect("save should open");
+    assert_eq!(reopened.model.nfo.save_name, "RoundtripName");
+    assert_eq!(reopened.model.party.credits, 777);
+    assert_eq!(reopened.model.party.party_xp, -123);
+    cleanup_file(&save_path);
+}
+
+#[test]
+fn opens_split_save_directory_from_file_or_directory_path() {
+    let save_dir = write_fixture_split_save().expect("split save fixture should write");
+    let savegame_path = save_dir.join("SAVEGAME.sav");
+    let savenfo_path = save_dir.join("savenfo.res");
+
+    let opened_from_file = open_save(&savegame_path).expect("split save should open by file");
+    assert_eq!(opened_from_file.model.nfo.save_name, "TestSave");
+    assert_eq!(opened_from_file.model.party.credits, 1500);
+
+    let opened_from_dir = open_save(&save_dir).expect("split save should open by directory");
+    assert_eq!(opened_from_dir.model.nfo.save_name, "TestSave");
+    assert_eq!(opened_from_dir.model.party.credits, 1500);
+
+    let opened_from_sidecar =
+        open_save(&savenfo_path).expect("split save should open by sidecar .res file");
+    assert_eq!(opened_from_sidecar.model.nfo.save_name, "TestSave");
+    assert_eq!(opened_from_sidecar.model.party.credits, 1500);
+
+    cleanup_dir(&save_dir);
+}
+
+#[test]
+fn saves_split_save_directory_and_creates_backup_directory() {
+    let save_dir = write_fixture_split_save().expect("split save fixture should write");
+    let savegame_path = save_dir.join("SAVEGAME.sav");
+    let original_savegame = fs::read(&savegame_path).expect("savegame should be readable");
+
+    let mut opened = open_save(&savegame_path).expect("split save should open");
+    opened.model.nfo.save_name = "DirSaveChanged".to_string();
+    opened.model.party.credits = 31415;
+    let backup_path = save_in_place_with_backup(&mut opened).expect("save should succeed");
+
+    assert!(backup_path.is_dir());
+    assert!(contains_case_insensitive_file(&backup_path, "savegame.sav"));
+    assert!(contains_case_insensitive_file(&backup_path, "savenfo.res"));
+    assert!(contains_case_insensitive_file(
+        &backup_path,
+        "partytable.res"
+    ));
+    assert!(contains_case_insensitive_file(
+        &backup_path,
+        "globalvars.res"
+    ));
+    assert!(contains_case_insensitive_file(&backup_path, "screen.tga"));
+
+    let backup_savegame = fs::read(find_case_insensitive_file(&backup_path, "savegame.sav"))
+        .expect("backup savegame should be readable");
+    assert_eq!(backup_savegame, original_savegame);
+
+    let reopened = open_save(&savegame_path).expect("split save should reopen");
+    assert_eq!(reopened.model.nfo.save_name, "DirSaveChanged");
+    assert_eq!(reopened.model.party.credits, 31415);
+
+    let current_savegame = fs::read(&savegame_path).expect("savegame should be readable");
+    assert_eq!(current_savegame, original_savegame);
+
+    cleanup_dir(&save_dir);
+}
+
+#[test]
+fn split_save_keeps_missing_pcname_and_loads_screen_tga() {
+    let save_dir = write_fixture_split_save_missing_pcname().expect("fixture should write");
+    let savegame_path = save_dir.join("SAVEGAME.sav");
+
+    let opened = open_save(&savegame_path).expect("split save should open");
+    assert_eq!(opened.model.nfo.pc_name, None);
+    assert!(opened.screenshot.is_some());
+    let screenshot = opened.screenshot.expect("screenshot should exist");
+    assert_eq!(screenshot.width, 2);
+    assert_eq!(screenshot.height, 2);
+    assert_eq!(screenshot.rgba_pixels.len(), 16);
+
+    cleanup_dir(&save_dir);
+}
+
+#[test]
+#[ignore = "TODO(fixtures): replace synthetic pifo fixture with a verified real save pifo sample"]
+fn falls_back_to_pifo_leader_when_last_module_save_is_missing() {
+    let save_path = write_fixture_save_with_pifo_fallback().expect("fixture should write");
+    let bytes = fs::read(&save_path).expect("save should be readable");
+    let archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
+    let pifo = parse_resource_gff(&archive, "pifo");
+    assert!(matches!(
+        pifo.root.field("Mod_PlayerList"),
+        Some(GffValue::List(values)) if !values.is_empty()
+    ));
+    let opened = open_save(&save_path).expect("save should open");
+
+    let leader = opened
+        .model
+        .characters
+        .first()
+        .expect("leader should exist");
+    assert_eq!(leader.source, "leader:pifo");
+    assert_eq!(leader.tag, "PifoLeader");
+    assert_eq!(leader.first_name, "PifoName");
+
+    cleanup_file(&save_path);
+}
+
+#[test]
+#[ignore = "TODO(fixtures): replace synthetic pifo fixture with a verified real save pifo sample"]
+fn save_updates_pifo_leader_when_source_is_pifo() {
+    let save_path = write_fixture_save_with_pifo_fallback().expect("fixture should write");
+    let bytes = fs::read(&save_path).expect("save should be readable");
+    let archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
+    let pifo = parse_resource_gff(&archive, "pifo");
+    assert!(matches!(
+        pifo.root.field("Mod_PlayerList"),
+        Some(GffValue::List(values)) if !values.is_empty()
+    ));
+    let mut opened = open_save(&save_path).expect("save should open");
+    {
+        let leader = opened
+            .model
+            .characters
+            .first_mut()
+            .expect("leader should exist");
+        leader.tag = "EditedPifoTag".to_string();
+        leader.first_name = "EditedPifoName".to_string();
+    }
+    save_in_place_with_backup(&mut opened).expect("save should succeed");
+
+    let bytes = fs::read(&save_path).expect("save should be readable");
+    let archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
+    let pifo = parse_resource_gff(&archive, "pifo");
+    let list = match pifo.root.field("Mod_PlayerList") {
+        Some(GffValue::List(list)) => list,
+        _ => panic!("pifo missing Mod_PlayerList"),
+    };
+    let leader = &list[0];
+    assert!(matches!(
+        leader.field("Tag"),
+        Some(GffValue::String(tag)) if tag == "EditedPifoTag"
+    ));
+    let first_name = read_text_field(leader, "FirstName");
+    assert_eq!(first_name.as_deref(), Some("EditedPifoName"));
+
+    cleanup_file(&save_path);
+}
+
+#[test]
+fn globals_roundtrip_writes_bitpacked_boolean_values() {
+    let save_path = write_fixture_save(true, false, None).expect("fixture save should write");
+    let mut opened = open_save(&save_path).expect("save should open");
+    opened.model.globals.numbers[0].value = 9;
+    opened.model.globals.booleans[1].value = true;
+    opened.model.globals.booleans[2].value = false;
+    save_in_place_with_backup(&mut opened).expect("save should succeed");
+
+    let bytes = fs::read(&save_path).expect("save should be readable");
+    let archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
+    let globals = parse_resource_gff(&archive, "globalvars");
+    assert!(matches!(
+        globals.root.field("ValNumber"),
+        Some(GffValue::Binary(values)) if values.as_slice() == [9, 17]
+    ));
+    assert!(matches!(
+        globals.root.field("ValBoolean"),
+        Some(GffValue::Binary(values)) if values.as_slice() == [0b1100_0000]
+    ));
+
+    cleanup_file(&save_path);
+}
+
+#[test]
+fn partytable_roundtrip_syncs_member_count_and_lists() {
+    let save_path = write_fixture_save(true, false, None).expect("fixture save should write");
+    let mut opened = open_save(&save_path).expect("save should open");
+
+    opened.model.party.members.push(PartyMemberModel {
+        member_id: 2,
+        is_leader: false,
+    });
+    opened.model.party.available_npcs.push(AvailableNpcModel {
+        npc_available: true,
+        npc_selectable: true,
+    });
+    opened.model.party.journal_entries.push(JournalEntryModel {
+        plot_id: "tar02".to_string(),
+        state: 30,
+        date: 111,
+        time: 222,
+    });
+    save_in_place_with_backup(&mut opened).expect("save should succeed");
+
+    let bytes = fs::read(&save_path).expect("save should be readable");
+    let archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
+    let party = parse_resource_gff(&archive, "partytable");
+
+    assert!(matches!(
+        party.root.field("PT_NUM_MEMBERS"),
+        Some(GffValue::UInt8(3))
+    ));
+    assert!(matches!(
+        party.root.field("PT_MEMBERS"),
+        Some(GffValue::List(values)) if values.len() == 3
+    ));
+    assert!(matches!(
+        party.root.field("PT_AVAIL_NPCS"),
+        Some(GffValue::List(values)) if values.len() == 3
+    ));
+    assert!(matches!(
+        party.root.field("JNL_Entries"),
+        Some(GffValue::List(values)) if values.len() == 2
+    ));
+
+    cleanup_file(&save_path);
+}
+
+fn parse_resource_gff(archive: &Erf, resref: &str) -> Gff {
+    let bytes = resource_bytes(archive, resref);
+    kotor_formats::read_gff_from_bytes(&bytes).expect("resource gff should parse")
+}
+
+fn resource_bytes(archive: &Erf, resref: &str) -> Vec<u8> {
+    archive
+        .resources
+        .iter()
+        .find(|resource| resource.resref.eq_ignore_ascii_case(resref))
+        .map(|resource| resource.data.clone())
+        .expect("resource should exist")
+}
+
+fn write_fixture_save(
+    include_pc_name: bool,
+    include_k2_crafting: bool,
+    party_override: Option<(&'static str, GffValue)>,
+) -> Result<PathBuf, SaveEditorError> {
+    let mut nfo_root = GffStruct::new(-1);
+    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".to_string()));
+    if include_pc_name {
+        nfo_root.push_field("PCNAME", GffValue::String("Player".to_string()));
+    }
+    nfo_root.push_field("AREANAME", GffValue::String("Taris".to_string()));
+    nfo_root.push_field("LASTMODULE", GffValue::String("tar_m03aa".to_string()));
+    nfo_root.push_field("CHEATUSED", GffValue::UInt8(0));
+    nfo_root.push_field("TIMEPLAYED", GffValue::UInt32(1000));
+    let nfo_gff = Gff::generic(nfo_root);
+
+    let mut party_root = GffStruct::new(-1);
+    party_root.push_field("PT_GOLD", GffValue::UInt32(1500));
+    party_root.push_field("PT_XP_POOL", GffValue::Int32(22));
+    party_root.push_field("PT_CHEAT_USED", GffValue::UInt8(0));
+    if include_k2_crafting {
+        party_root.push_field("PT_ITEM_COMPONEN", GffValue::UInt32(12));
+        party_root.push_field("PT_ITEM_CHEMICAL", GffValue::UInt32(8));
+    }
+    if let Some((field, value)) = party_override {
+        if let Some(existing) = party_root.fields.iter_mut().find(|f| f.label == field) {
+            existing.value = value;
+        } else {
+            party_root.push_field(field, value);
+        }
+    }
+    party_root.push_field(
+        "PT_MEMBERS",
+        GffValue::List(vec![
+            GffStruct::with_fields(
+                -1,
+                vec![
+                    gff_field("PT_MEMBER_ID", GffValue::Int32(0)),
+                    gff_field("PT_IS_LEADER", GffValue::UInt8(1)),
+                ],
+            ),
+            GffStruct::with_fields(
+                -1,
+                vec![
+                    gff_field("PT_MEMBER_ID", GffValue::Int32(1)),
+                    gff_field("PT_IS_LEADER", GffValue::UInt8(0)),
+                ],
+            ),
+        ]),
+    );
+    party_root.push_field("PT_NUM_MEMBERS", GffValue::UInt8(2));
+    party_root.push_field(
+        "PT_AVAIL_NPCS",
+        GffValue::List(vec![
+            GffStruct::with_fields(
+                -1,
+                vec![
+                    gff_field("PT_NPC_AVAIL", GffValue::UInt8(1)),
+                    gff_field("PT_NPC_SELECT", GffValue::UInt8(1)),
+                ],
+            ),
+            GffStruct::with_fields(
+                -1,
+                vec![
+                    gff_field("PT_NPC_AVAIL", GffValue::UInt8(1)),
+                    gff_field("PT_NPC_SELECT", GffValue::UInt8(0)),
+                ],
+            ),
+        ]),
+    );
+    party_root.push_field(
+        "JNL_Entries",
+        GffValue::List(vec![GffStruct::with_fields(
+            -1,
+            vec![
+                gff_field("JNL_PlotID", GffValue::String("tat17".to_string())),
+                gff_field("JNL_State", GffValue::Int32(20)),
+                gff_field("JNL_Date", GffValue::UInt32(1_234)),
+                gff_field("JNL_Time", GffValue::UInt32(5_678)),
+            ],
+        )]),
+    );
+    let party_gff = Gff::generic(party_root);
+
+    let mut globals_root = GffStruct::new(-1);
+    globals_root.push_field(
+        "CatNumber",
+        GffValue::List(vec![
+            make_named_struct("K_CURRENT_PLANET"),
+            make_named_struct("K_SUPERLEVEL"),
+        ]),
+    );
+    globals_root.push_field("ValNumber", GffValue::Binary(vec![2, 17]));
+    globals_root.push_field(
+        "CatBoolean",
+        GffValue::List(vec![
+            make_named_struct("K_TARIS_SITH_BASE"),
+            make_named_struct("K_BASTILA_JOINED"),
+            make_named_struct("K_STAR_FORGE_UNLOCKED"),
+        ]),
+    );
+    globals_root.push_field("ValBoolean", GffValue::Binary(vec![0b1010_0000]));
+    let globals_gff = Gff::generic(globals_root);
+
+    let mut archive = Erf::new(ErfFileType::Mod);
+    let gff_type = ResourceTypeCode::from(ResourceType::Gff);
+    archive.push_resource_with_type(
+        "savenfo",
+        gff_type,
+        write_gff_to_vec(&nfo_gff).expect("nfo gff serialization should succeed"),
+    );
+    archive.push_resource_with_type(
+        "globalvars",
+        gff_type,
+        write_gff_to_vec(&globals_gff).expect("globals gff serialization should succeed"),
+    );
+    archive.push_resource_with_type(
+        "partytable",
+        gff_type,
+        write_gff_to_vec(&party_gff).expect("party gff serialization should succeed"),
+    );
+    archive.push_resource_with_type(
+        "inventory",
+        gff_type,
+        write_gff_to_vec(&make_fixture_inventory_gff())
+            .expect("inventory gff serialization should succeed"),
+    );
+
+    let bytes = write_save_archive_to_vec(&archive).expect("save archive serialization");
+    let path = unique_temp_path("fixture.sav");
+    fs::write(&path, bytes).map_err(|source| SaveEditorError::Io {
+        path: path.clone(),
+        source,
+    })?;
+    Ok(path)
+}
+
+fn write_fixture_save_with_pifo_fallback() -> Result<PathBuf, SaveEditorError> {
+    let mut nfo_root = GffStruct::new(-1);
+    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".to_string()));
+    nfo_root.push_field("AREANAME", GffValue::String("Taris".to_string()));
+    nfo_root.push_field("LASTMODULE", GffValue::String("missing_module".to_string()));
+    nfo_root.push_field("CHEATUSED", GffValue::UInt8(0));
+    nfo_root.push_field("TIMEPLAYED", GffValue::UInt32(1000));
+    let nfo_gff = Gff::generic(nfo_root);
+
+    let mut party_root = GffStruct::new(-1);
+    party_root.push_field("PT_GOLD", GffValue::UInt32(1500));
+    party_root.push_field("PT_XP_POOL", GffValue::Int32(22));
+    party_root.push_field("PT_CHEAT_USED", GffValue::UInt8(0));
+    party_root.push_field("PT_MEMBERS", GffValue::List(vec![]));
+    party_root.push_field("PT_NUM_MEMBERS", GffValue::UInt8(0));
+    party_root.push_field("PT_AVAIL_NPCS", GffValue::List(vec![]));
+    party_root.push_field("JNL_Entries", GffValue::List(vec![]));
+    let party_gff = Gff::generic(party_root);
+
+    let mut globals_root = GffStruct::new(-1);
+    globals_root.push_field("CatNumber", GffValue::List(vec![]));
+    globals_root.push_field("ValNumber", GffValue::Binary(vec![]));
+    globals_root.push_field("CatBoolean", GffValue::List(vec![]));
+    globals_root.push_field("ValBoolean", GffValue::Binary(vec![]));
+    let globals_gff = Gff::generic(globals_root);
+
+    let pifo_gff = Gff::generic(GffStruct::with_fields(
+        -1,
+        vec![
+            gff_field("Dummy", GffValue::UInt8(0)),
+            gff_field(
+                "Mod_PlayerList",
+                GffValue::List(vec![GffStruct::with_fields(
+                    0,
+                    vec![
+                        gff_field("Tag", GffValue::String("PifoLeader".to_string())),
+                        gff_field("FirstName", GffValue::String("PifoName".to_string())),
+                    ],
+                )]),
+            ),
+        ],
+    ));
+
+    let mut archive = Erf::new(ErfFileType::Mod);
+    let gff_type = ResourceTypeCode::from(ResourceType::Gff);
+    archive.push_resource_with_type(
+        "savenfo",
+        gff_type,
+        write_gff_to_vec(&nfo_gff).expect("nfo gff serialization should succeed"),
+    );
+    archive.push_resource_with_type(
+        "globalvars",
+        gff_type,
+        write_gff_to_vec(&globals_gff).expect("globals gff serialization should succeed"),
+    );
+    archive.push_resource_with_type(
+        "partytable",
+        gff_type,
+        write_gff_to_vec(&party_gff).expect("party gff serialization should succeed"),
+    );
+    archive.push_resource_with_type(
+        "inventory",
+        gff_type,
+        write_gff_to_vec(&make_fixture_inventory_gff())
+            .expect("inventory gff serialization should succeed"),
+    );
+    archive.push_resource_with_type(
+        "pifo",
+        gff_type,
+        write_gff_to_vec(&pifo_gff).expect("pifo gff serialization should succeed"),
+    );
+
+    let bytes = write_save_archive_to_vec(&archive).expect("save archive serialization");
+    let path = unique_temp_path("fixture-pifo.sav");
+    fs::write(&path, bytes).map_err(|source| SaveEditorError::Io {
+        path: path.clone(),
+        source,
+    })?;
+    Ok(path)
+}
+
+fn write_fixture_split_save() -> Result<PathBuf, SaveEditorError> {
+    let save_dir = unique_temp_path("split-save");
+    fs::create_dir_all(&save_dir).map_err(|source| SaveEditorError::Io {
+        path: save_dir.clone(),
+        source,
+    })?;
+
+    let mut nfo_root = GffStruct::new(-1);
+    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".to_string()));
+    nfo_root.push_field("PCNAME", GffValue::String("Player".to_string()));
+    nfo_root.push_field("AREANAME", GffValue::String("Taris".to_string()));
+    nfo_root.push_field("LASTMODULE", GffValue::String("tar_m03aa".to_string()));
+    nfo_root.push_field("CHEATUSED", GffValue::UInt8(0));
+    nfo_root.push_field("TIMEPLAYED", GffValue::UInt32(1000));
+    let nfo_gff = Gff::generic(nfo_root);
+
+    let mut party_root = GffStruct::new(-1);
+    party_root.push_field("PT_GOLD", GffValue::UInt32(1500));
+    party_root.push_field("PT_XP_POOL", GffValue::Int32(22));
+    party_root.push_field("PT_CHEAT_USED", GffValue::UInt8(0));
+    party_root.push_field("PT_ITEM_COMPONEN", GffValue::UInt32(12));
+    party_root.push_field("PT_ITEM_CHEMICAL", GffValue::UInt32(8));
+    party_root.push_field(
+        "PT_MEMBERS",
+        GffValue::List(vec![GffStruct::with_fields(
+            -1,
+            vec![
+                gff_field("PT_MEMBER_ID", GffValue::Int32(0)),
+                gff_field("PT_IS_LEADER", GffValue::UInt8(1)),
+            ],
+        )]),
+    );
+    party_root.push_field("PT_NUM_MEMBERS", GffValue::UInt8(1));
+    party_root.push_field(
+        "PT_AVAIL_NPCS",
+        GffValue::List(vec![GffStruct::with_fields(
+            -1,
+            vec![
+                gff_field("PT_NPC_AVAIL", GffValue::UInt8(1)),
+                gff_field("PT_NPC_SELECT", GffValue::UInt8(1)),
+            ],
+        )]),
+    );
+    party_root.push_field("JNL_Entries", GffValue::List(vec![]));
+    let party_gff = Gff::generic(party_root);
+
+    let mut globals_root = GffStruct::new(-1);
+    globals_root.push_field(
+        "CatNumber",
+        GffValue::List(vec![make_named_struct("K_CURRENT_PLANET")]),
+    );
+    globals_root.push_field("ValNumber", GffValue::Binary(vec![1]));
+    globals_root.push_field(
+        "CatBoolean",
+        GffValue::List(vec![make_named_struct("K_TUTORIAL_DONE")]),
+    );
+    globals_root.push_field("ValBoolean", GffValue::Binary(vec![0b1000_0000]));
+    let globals_gff = Gff::generic(globals_root);
+
+    let mut archive = Erf::new(ErfFileType::Mod);
+    let gff_type = ResourceTypeCode::from(ResourceType::Gff);
+    archive.push_resource_with_type(
+        "inventory",
+        gff_type,
+        write_gff_to_vec(&make_fixture_inventory_gff())
+            .expect("inventory gff serialization should succeed"),
+    );
+    archive.push_resource_with_type("availnpc0", gff_type, b"npc".to_vec());
+
+    let savegame_bytes = write_save_archive_to_vec(&archive).expect("save archive serialization");
+    fs::write(save_dir.join("SAVEGAME.sav"), savegame_bytes).map_err(|source| {
+        SaveEditorError::Io {
+            path: save_dir.join("SAVEGAME.sav"),
+            source,
+        }
+    })?;
+    fs::write(
+        save_dir.join("savenfo.res"),
+        write_gff_to_vec(&nfo_gff).expect("nfo gff serialization should succeed"),
+    )
+    .map_err(|source| SaveEditorError::Io {
+        path: save_dir.join("savenfo.res"),
+        source,
+    })?;
+    fs::write(
+        save_dir.join("PARTYTABLE.res"),
+        write_gff_to_vec(&party_gff).expect("party gff serialization should succeed"),
+    )
+    .map_err(|source| SaveEditorError::Io {
+        path: save_dir.join("PARTYTABLE.res"),
+        source,
+    })?;
+    fs::write(
+        save_dir.join("GLOBALVARS.res"),
+        write_gff_to_vec(&globals_gff).expect("globals gff serialization should succeed"),
+    )
+    .map_err(|source| SaveEditorError::Io {
+        path: save_dir.join("GLOBALVARS.res"),
+        source,
+    })?;
+    write_fixture_screen_tga(&save_dir)?;
+
+    Ok(save_dir)
+}
+
+fn write_fixture_split_save_missing_pcname() -> Result<PathBuf, SaveEditorError> {
+    let save_dir = unique_temp_path("split-save-missing-pcname");
+    fs::create_dir_all(&save_dir).map_err(|source| SaveEditorError::Io {
+        path: save_dir.clone(),
+        source,
+    })?;
+
+    let mut nfo_root = GffStruct::new(-1);
+    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".to_string()));
+    nfo_root.push_field("AREANAME", GffValue::String("Taris".to_string()));
+    nfo_root.push_field("LASTMODULE", GffValue::String("tar_m03aa".to_string()));
+    nfo_root.push_field("CHEATUSED", GffValue::UInt8(0));
+    nfo_root.push_field("TIMEPLAYED", GffValue::UInt32(1000));
+    let nfo_gff = Gff::generic(nfo_root);
+
+    let mut party_root = GffStruct::new(-1);
+    party_root.push_field("PT_GOLD", GffValue::UInt32(1500));
+    party_root.push_field("PT_XP_POOL", GffValue::Int32(22));
+    party_root.push_field("PT_CHEAT_USED", GffValue::UInt8(0));
+    party_root.push_field("PT_MEMBERS", GffValue::List(vec![]));
+    party_root.push_field("PT_NUM_MEMBERS", GffValue::UInt8(0));
+    party_root.push_field("PT_AVAIL_NPCS", GffValue::List(vec![]));
+    party_root.push_field("JNL_Entries", GffValue::List(vec![]));
+    let party_gff = Gff::generic(party_root);
+
+    let mut pc_root = GffStruct::new(-1);
+    pc_root.push_field("FirstName", GffValue::String("FallbackHero".to_string()));
+    let pc_gff = Gff::generic(pc_root);
+
+    let mut archive = Erf::new(ErfFileType::Mod);
+    let gff_type = ResourceTypeCode::from(ResourceType::Gff);
+    archive.push_resource_with_type(
+        "inventory",
+        gff_type,
+        write_gff_to_vec(&make_fixture_inventory_gff())
+            .expect("inventory gff serialization should succeed"),
+    );
+    archive.push_resource_with_type(
+        "pc",
+        ResourceTypeCode::from(ResourceType::Utc),
+        write_gff_to_vec(&pc_gff).expect("pc gff serialization should succeed"),
+    );
+
+    let mut globals_root = GffStruct::new(-1);
+    globals_root.push_field("CatNumber", GffValue::List(vec![]));
+    globals_root.push_field("ValNumber", GffValue::Binary(vec![]));
+    globals_root.push_field("CatBoolean", GffValue::List(vec![]));
+    globals_root.push_field("ValBoolean", GffValue::Binary(vec![]));
+    let globals_gff = Gff::generic(globals_root);
+
+    let savegame_bytes = write_save_archive_to_vec(&archive).expect("save archive serialization");
+    fs::write(save_dir.join("SAVEGAME.sav"), savegame_bytes).map_err(|source| {
+        SaveEditorError::Io {
+            path: save_dir.join("SAVEGAME.sav"),
+            source,
+        }
+    })?;
+    fs::write(
+        save_dir.join("savenfo.res"),
+        write_gff_to_vec(&nfo_gff).expect("nfo gff serialization should succeed"),
+    )
+    .map_err(|source| SaveEditorError::Io {
+        path: save_dir.join("savenfo.res"),
+        source,
+    })?;
+    fs::write(
+        save_dir.join("PARTYTABLE.res"),
+        write_gff_to_vec(&party_gff).expect("party gff serialization should succeed"),
+    )
+    .map_err(|source| SaveEditorError::Io {
+        path: save_dir.join("PARTYTABLE.res"),
+        source,
+    })?;
+    fs::write(
+        save_dir.join("globalvars.res"),
+        write_gff_to_vec(&globals_gff).expect("globals gff serialization should succeed"),
+    )
+    .map_err(|source| SaveEditorError::Io {
+        path: save_dir.join("globalvars.res"),
+        source,
+    })?;
+    write_fixture_screen_tga(&save_dir)?;
+
+    Ok(save_dir)
+}
+
+fn write_fixture_screen_tga(save_dir: &Path) -> Result<(), SaveEditorError> {
+    let tga = Tga::new_rgba(
+        2,
+        2,
+        vec![
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+        ],
+    )
+    .expect("tga should construct");
+    let bytes = write_tga_to_vec(&tga).expect("tga should serialize");
+    fs::write(save_dir.join("Screen.tga"), bytes).map_err(|source| SaveEditorError::Io {
+        path: save_dir.join("Screen.tga"),
+        source,
+    })?;
+    Ok(())
+}
+
+fn make_fixture_inventory_gff() -> Gff {
+    Gff::generic(GffStruct::with_fields(
+        -1,
+        vec![gff_field("ItemList", GffValue::List(vec![]))],
+    ))
+}
+
+fn gff_field(label: &'static str, value: GffValue) -> GffField {
+    GffField {
+        label: label.to_string(),
+        value,
+    }
+}
+
+fn make_named_struct(name: &str) -> GffStruct {
+    GffStruct::with_fields(
+        -1,
+        vec![gff_field("Name", GffValue::String(name.to_string()))],
+    )
+}
+
+fn read_text_field(root: &GffStruct, field: &str) -> Option<String> {
+    match root.field(field) {
+        Some(GffValue::String(value)) => Some(value.clone()),
+        Some(GffValue::LocalizedString(GffLocalizedString { substrings, .. })) => substrings
+            .iter()
+            .map(|entry| entry.text.trim())
+            .find(|text| !text.is_empty())
+            .map(ToOwned::to_owned),
+        _ => None,
+    }
+}
+
+fn unique_temp_path(name: &str) -> PathBuf {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock should be after unix epoch")
+        .as_nanos();
+    let sequence = COUNTER.fetch_add(1, Ordering::Relaxed);
+    env::temp_dir().join(format!(
+        "kotor-saveeditor-{}-{}-{}-{name}",
+        std::process::id(),
+        nanos,
+        sequence
+    ))
+}
+
+fn cleanup_file(path: &Path) {
+    let _ = fs::remove_file(path);
+    let pattern_prefix = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if let Some(parent) = path.parent() {
+        let Ok(entries) = fs::read_dir(parent) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let filename = entry.file_name().to_string_lossy().into_owned();
+            if filename.starts_with(&pattern_prefix) && filename.ends_with(".bak") {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+}
+
+fn cleanup_dir(path: &Path) {
+    let _ = fs::remove_dir_all(path);
+}
+
+fn contains_case_insensitive_file(directory: &Path, filename: &str) -> bool {
+    let Ok(entries) = fs::read_dir(directory) else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if name.to_string_lossy().eq_ignore_ascii_case(filename) {
+            return true;
+        }
+    }
+    false
+}
+
+fn find_case_insensitive_file(directory: &Path, filename: &str) -> PathBuf {
+    let entries = fs::read_dir(directory).expect("directory should be readable");
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if name.eq_ignore_ascii_case(filename) {
+            return path;
+        }
+    }
+    panic!("file `{filename}` not found in `{}`", directory.display());
+}

@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 
 use kotor_formats::{read_gff_from_bytes, write_gff_to_vec, write_save_archive_to_vec};
 
-use super::mapping::{
-    apply_archive_updates, backup_directory_files, make_backup_dir, make_backup_path,
-    normalize_k1_consistency, read_gff_file, read_screenshot_from_directory, write_globals,
-    write_nfo, write_partytable,
+use super::archive_updates::apply_archive_updates;
+use super::map_gff::{
+    backup_directory_files, make_backup_dir, make_backup_path, normalize_k1_consistency,
+    read_gff_file, read_screenshot_from_directory, write_globals, write_nfo, write_partytable,
 };
 use super::{OpenedSave, SaveEditorError, SaveLayout};
 

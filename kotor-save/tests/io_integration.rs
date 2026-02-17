@@ -19,6 +19,9 @@ use kotor_save::{
     JournalEntryModel, PartyMemberModel, SaveEditorError,
 };
 
+const REAL_SAVE_FIXTURE_ENV: &str = "KOTOR_SAVE_REAL_FIXTURE_DIR";
+const DEFAULT_REAL_SAVE_FIXTURE_DIR: &str = "/home/synchro/testsave/000232 - Game231";
+
 #[test]
 fn gff_extraction_missing_optional_fields_is_supported() {
     let save_path = write_fixture_save(false, None).expect("fixture save should write");
@@ -424,16 +427,24 @@ fn save_rejects_out_of_range_module_leader_index() {
 }
 
 #[test]
-#[ignore = "TODO(scope): replace synthetic pifo fixture with a verified real save sample"]
 fn falls_back_to_pifo_leader_when_last_module_save_is_missing() {
-    let save_path = write_fixture_save_with_pifo_fallback().expect("fixture should write");
+    let Some(save_path) =
+        write_fixture_save_with_real_pifo_fallback().expect("fixture setup should succeed")
+    else {
+        eprintln!("skipping: real save fixture not available or missing `pifo` player list");
+        return;
+    };
     let bytes = fs::read(&save_path).expect("save should be readable");
     let archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
     let pifo = parse_resource_gff(&archive, "pifo");
-    assert!(matches!(
+    let has_player_list = matches!(
         pifo.root.field("Mod_PlayerList"),
         Some(GffValue::List(values)) if !values.is_empty()
-    ));
+    ) || matches!(
+        pifo.root.field("PlayerList"),
+        Some(GffValue::List(values)) if !values.is_empty()
+    );
+    assert!(has_player_list, "pifo missing non-empty player list");
     let opened = open_save(&save_path).expect("save should open");
 
     let leader = opened
@@ -442,24 +453,45 @@ fn falls_back_to_pifo_leader_when_last_module_save_is_missing() {
         .first()
         .expect("leader should exist");
     assert_eq!(leader.source, "leader:pifo");
-    assert_eq!(leader.leader_list_index, Some(0));
-    assert_eq!(leader.tag, "PifoLeader");
-    assert_eq!(leader.first_name, "PifoName");
+    let leader_index = leader.leader_list_index.unwrap_or(0);
+    let list = match pifo.root.field("Mod_PlayerList") {
+        Some(GffValue::List(list)) => list,
+        _ => match pifo.root.field("PlayerList") {
+            Some(GffValue::List(list)) => list,
+            _ => panic!("pifo missing Mod_PlayerList/PlayerList"),
+        },
+    };
+    let pifo_leader = &list[leader_index];
+    let pifo_tag = match pifo_leader.field("Tag") {
+        Some(GffValue::String(tag)) => tag.clone(),
+        _ => String::new(),
+    };
+    let pifo_first_name = read_text_field(pifo_leader, "FirstName").unwrap_or_default();
+    assert_eq!(leader.tag, pifo_tag);
+    assert_eq!(leader.first_name, pifo_first_name);
 
     cleanup_file(&save_path);
 }
 
 #[test]
-#[ignore = "TODO(scope): replace synthetic pifo fixture with a verified real save sample"]
 fn save_updates_pifo_leader_when_source_is_pifo() {
-    let save_path = write_fixture_save_with_pifo_fallback().expect("fixture should write");
+    let Some(save_path) =
+        write_fixture_save_with_real_pifo_fallback().expect("fixture setup should succeed")
+    else {
+        eprintln!("skipping: real save fixture not available or missing `pifo` player list");
+        return;
+    };
     let bytes = fs::read(&save_path).expect("save should be readable");
     let archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
     let pifo = parse_resource_gff(&archive, "pifo");
-    assert!(matches!(
+    let has_player_list = matches!(
         pifo.root.field("Mod_PlayerList"),
         Some(GffValue::List(values)) if !values.is_empty()
-    ));
+    ) || matches!(
+        pifo.root.field("PlayerList"),
+        Some(GffValue::List(values)) if !values.is_empty()
+    );
+    assert!(has_player_list, "pifo missing non-empty player list");
     let mut opened = open_save(&save_path).expect("save should open");
     {
         let leader = opened
@@ -470,6 +502,12 @@ fn save_updates_pifo_leader_when_source_is_pifo() {
         leader.tag = "EditedPifoTag".to_string();
         leader.first_name = "EditedPifoName".to_string();
     }
+    let target_index = opened
+        .model
+        .characters
+        .first()
+        .and_then(|leader| leader.leader_list_index)
+        .unwrap_or(0);
     save_in_place_with_backup(&mut opened).expect("save should succeed");
 
     let bytes = fs::read(&save_path).expect("save should be readable");
@@ -477,9 +515,12 @@ fn save_updates_pifo_leader_when_source_is_pifo() {
     let pifo = parse_resource_gff(&archive, "pifo");
     let list = match pifo.root.field("Mod_PlayerList") {
         Some(GffValue::List(list)) => list,
-        _ => panic!("pifo missing Mod_PlayerList"),
+        _ => match pifo.root.field("PlayerList") {
+            Some(GffValue::List(list)) => list,
+            _ => panic!("pifo missing Mod_PlayerList/PlayerList"),
+        },
     };
-    let leader = &list[0];
+    let leader = &list[target_index];
     assert!(matches!(
         leader.field("Tag"),
         Some(GffValue::String(tag)) if tag == "EditedPifoTag"
@@ -811,99 +852,122 @@ fn write_fixture_save(
     Ok(savegame_path)
 }
 
-fn write_fixture_save_with_pifo_fallback() -> Result<PathBuf, SaveEditorError> {
-    let mut nfo_root = GffStruct::new(-1);
-    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".to_string()));
-    nfo_root.push_field("AREANAME", GffValue::String("Taris".to_string()));
-    nfo_root.push_field("LASTMODULE", GffValue::String("missing_module".to_string()));
-    nfo_root.push_field("CHEATUSED", GffValue::UInt8(0));
-    nfo_root.push_field("TIMEPLAYED", GffValue::UInt32(1000));
-    let nfo_gff = Gff::generic(nfo_root);
+fn write_fixture_save_with_real_pifo_fallback() -> Result<Option<PathBuf>, SaveEditorError> {
+    let Some(source_dir) = real_save_fixture_dir() else {
+        return Ok(None);
+    };
+    if !contains_case_insensitive_file(&source_dir, "savegame.sav")
+        || !contains_case_insensitive_file(&source_dir, "savenfo.res")
+        || !contains_case_insensitive_file(&source_dir, "globalvars.res")
+        || !contains_case_insensitive_file(&source_dir, "partytable.res")
+    {
+        return Ok(None);
+    }
 
-    let mut party_root = GffStruct::new(-1);
-    party_root.push_field("PT_GOLD", GffValue::UInt32(1500));
-    party_root.push_field("PT_XP_POOL", GffValue::Int32(22));
-    party_root.push_field("PT_CHEAT_USED", GffValue::UInt8(0));
-    party_root.push_field("PT_MEMBERS", GffValue::List(vec![]));
-    party_root.push_field("PT_NUM_MEMBERS", GffValue::UInt8(0));
-    party_root.push_field("PT_AVAIL_NPCS", GffValue::List(vec![]));
-    party_root.push_field("JNL_Entries", GffValue::List(vec![]));
-    let party_gff = Gff::generic(party_root);
-
-    let mut globals_root = GffStruct::new(-1);
-    globals_root.push_field("CatNumber", GffValue::List(vec![]));
-    globals_root.push_field("ValNumber", GffValue::Binary(vec![]));
-    globals_root.push_field("CatBoolean", GffValue::List(vec![]));
-    globals_root.push_field("ValBoolean", GffValue::Binary(vec![]));
-    let globals_gff = Gff::generic(globals_root);
-
-    let pifo_gff = Gff::generic(GffStruct::with_fields(
-        -1,
-        vec![
-            gff_field("Dummy", GffValue::UInt8(0)),
-            gff_field(
-                "Mod_PlayerList",
-                GffValue::List(vec![GffStruct::with_fields(
-                    -1,
-                    vec![
-                        gff_field("Tag", GffValue::String("PifoLeader".to_string())),
-                        gff_field("FirstName", GffValue::String("PifoName".to_string())),
-                    ],
-                )]),
-            ),
-        ],
-    ));
-
-    let mut archive = Erf::new(ErfFileType::Mod);
-    let gff_type = ResourceTypeCode::from(ResourceType::Gff);
-    archive.push_resource_with_type(
-        "inventory",
-        gff_type,
-        write_gff_to_vec(&make_fixture_inventory_gff())
-            .expect("inventory gff serialization should succeed"),
-    );
-    archive.push_resource_with_type(
-        "pifo",
-        gff_type,
-        write_gff_to_vec(&pifo_gff).expect("pifo gff serialization should succeed"),
-    );
-
-    let save_dir = unique_temp_path("fixture-pifo-save");
+    let save_dir = unique_temp_path("fixture-pifo-real-save");
     fs::create_dir_all(&save_dir).map_err(|source| SaveEditorError::Io {
         path: save_dir.clone(),
         source,
     })?;
-    let savegame_path = save_dir.join("SAVEGAME.sav");
-    let bytes = write_save_archive_to_vec(&archive).expect("save archive serialization");
-    fs::write(&savegame_path, bytes).map_err(|source| SaveEditorError::Io {
-        path: savegame_path.clone(),
+
+    let src_savegame = find_case_insensitive_file(&source_dir, "savegame.sav");
+    let src_savenfo = find_case_insensitive_file(&source_dir, "savenfo.res");
+    let src_globalvars = find_case_insensitive_file(&source_dir, "globalvars.res");
+    let src_partytable = find_case_insensitive_file(&source_dir, "partytable.res");
+
+    let dst_savegame = save_dir.join("SAVEGAME.sav");
+    let dst_savenfo = save_dir.join("savenfo.res");
+    let dst_globalvars = save_dir.join("globalvars.res");
+    let dst_partytable = save_dir.join("partytable.res");
+
+    fs::copy(&src_savegame, &dst_savegame).map_err(|source| SaveEditorError::Io {
+        path: dst_savegame.clone(),
         source,
     })?;
-    fs::write(
-        save_dir.join("savenfo.res"),
-        write_gff_to_vec(&nfo_gff).expect("nfo gff serialization should succeed"),
-    )
-    .map_err(|source| SaveEditorError::Io {
-        path: save_dir.join("savenfo.res"),
+    fs::copy(&src_savenfo, &dst_savenfo).map_err(|source| SaveEditorError::Io {
+        path: dst_savenfo.clone(),
         source,
     })?;
-    fs::write(
-        save_dir.join("globalvars.res"),
-        write_gff_to_vec(&globals_gff).expect("globals gff serialization should succeed"),
-    )
-    .map_err(|source| SaveEditorError::Io {
-        path: save_dir.join("globalvars.res"),
+    fs::copy(&src_globalvars, &dst_globalvars).map_err(|source| SaveEditorError::Io {
+        path: dst_globalvars.clone(),
         source,
     })?;
-    fs::write(
-        save_dir.join("partytable.res"),
-        write_gff_to_vec(&party_gff).expect("party gff serialization should succeed"),
-    )
-    .map_err(|source| SaveEditorError::Io {
-        path: save_dir.join("partytable.res"),
+    fs::copy(&src_partytable, &dst_partytable).map_err(|source| SaveEditorError::Io {
+        path: dst_partytable.clone(),
         source,
     })?;
-    Ok(savegame_path)
+
+    if contains_case_insensitive_file(&source_dir, "screen.tga") {
+        let src_screen = find_case_insensitive_file(&source_dir, "screen.tga");
+        let dst_screen = save_dir.join("Screen.tga");
+        fs::copy(&src_screen, &dst_screen).map_err(|source| SaveEditorError::Io {
+            path: dst_screen,
+            source,
+        })?;
+    }
+
+    let savegame_bytes = fs::read(&dst_savegame).map_err(|source| SaveEditorError::Io {
+        path: dst_savegame.clone(),
+        source,
+    })?;
+    let archive = read_save_archive_from_bytes(&savegame_bytes)?;
+    let Some(pifo_resource) = archive
+        .resources
+        .iter()
+        .find(|resource| resource.resref.eq_ignore_ascii_case("pifo"))
+    else {
+        cleanup_dir(&save_dir);
+        return Ok(None);
+    };
+    let pifo_gff =
+        read_gff_from_bytes(&pifo_resource.data).map_err(|source| SaveEditorError::GffParse {
+            resource: "pifo",
+            source,
+        })?;
+    let has_player_list = matches!(
+        pifo_gff.root.field("Mod_PlayerList"),
+        Some(GffValue::List(values)) if !values.is_empty()
+    ) || matches!(
+        pifo_gff.root.field("PlayerList"),
+        Some(GffValue::List(values)) if !values.is_empty()
+    );
+    if !has_player_list {
+        cleanup_dir(&save_dir);
+        return Ok(None);
+    }
+
+    let savenfo_bytes = fs::read(&dst_savenfo).map_err(|source| SaveEditorError::Io {
+        path: dst_savenfo.clone(),
+        source,
+    })?;
+    let mut savenfo =
+        read_gff_from_bytes(&savenfo_bytes).map_err(|source| SaveEditorError::GffParse {
+            resource: "savenfo",
+            source,
+        })?;
+    if let Some(field) = savenfo
+        .root
+        .fields
+        .iter_mut()
+        .find(|field| field.label.eq_ignore_ascii_case("LASTMODULE"))
+    {
+        field.value = GffValue::String("missing_module".to_string());
+    } else {
+        savenfo
+            .root
+            .push_field("LASTMODULE", GffValue::String("missing_module".to_string()));
+    }
+    let patched_savenfo =
+        write_gff_to_vec(&savenfo).map_err(|source| SaveEditorError::GffWrite {
+            resource: "savenfo",
+            source,
+        })?;
+    fs::write(&dst_savenfo, patched_savenfo).map_err(|source| SaveEditorError::Io {
+        path: dst_savenfo,
+        source,
+    })?;
+
+    Ok(Some(dst_savegame))
 }
 
 fn write_fixture_split_save() -> Result<PathBuf, SaveEditorError> {
@@ -1158,6 +1222,21 @@ fn unique_temp_path(name: &str) -> PathBuf {
         nanos,
         sequence
     ))
+}
+
+fn real_save_fixture_dir() -> Option<PathBuf> {
+    if let Ok(value) = env::var(REAL_SAVE_FIXTURE_ENV) {
+        let path = PathBuf::from(value);
+        if path.is_dir() {
+            return Some(path);
+        }
+    }
+
+    let default_path = PathBuf::from(DEFAULT_REAL_SAVE_FIXTURE_DIR);
+    if default_path.is_dir() {
+        return Some(default_path);
+    }
+    None
 }
 
 fn cleanup_file(path: &Path) {

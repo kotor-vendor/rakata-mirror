@@ -30,8 +30,8 @@ This work enables interoperability with community tools and external editing pip
 - [x] **GFF Roundtrip Tests**: Verify JSON → binary roundtrip fidelity.
 
 #### TLK Serialization (Priority: Low, Deferred to v0.4.0+)
-- [ ] **TLK → JSON**: Implement JSON serialization for `TalkTable`.
-- [ ] **TLK Roundtrip Tests**: Verify JSON → binary roundtrip.
+- [x] **TLK → JSON**: Implement JSON serialization for `TalkTable`.
+- [x] **TLK Roundtrip Tests**: Verify JSON → binary roundtrip.
 
 #### Audio Helpers (Priority: Medium)
 - [ ] **WAV PCM Decode**: Optional PCM decode helpers for playback/analysis tooling.

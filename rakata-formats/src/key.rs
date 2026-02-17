@@ -43,7 +43,9 @@
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
-use rakata_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
+use rakata_core::{
+    decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding,
+};
 use rakata_core::{ResourceId, ResourceIdError, ResourceTypeCode};
 
 use crate::binary::{self, write_u16, write_u32, DecodeBinary, EncodeBinary};

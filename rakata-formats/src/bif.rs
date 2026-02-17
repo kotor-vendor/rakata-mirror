@@ -46,9 +46,9 @@
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
-use rakata_core::{ResourceId, ResourceTypeCode};
 #[cfg(feature = "bzf")]
 use lzma_rust2::{LzmaOptions, LzmaReader, LzmaWriter};
+use rakata_core::{ResourceId, ResourceTypeCode};
 
 use crate::binary::{self, write_u32, DecodeBinary, EncodeBinary};
 

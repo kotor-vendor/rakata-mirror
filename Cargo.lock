@@ -2620,7 +2620,7 @@ checksum = "69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f"
 
 [[package]]
 name = "rakata"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rakata-core",
  "rakata-extract",
@@ -2630,7 +2630,7 @@ dependencies = [
 
 [[package]]
 name = "rakata-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "encoding_rs",
  "num_enum",
@@ -2641,7 +2641,7 @@ dependencies = [
 
 [[package]]
 name = "rakata-extract"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rakata-core",
  "rakata-formats",
@@ -2651,7 +2651,7 @@ dependencies = [
 
 [[package]]
 name = "rakata-formats"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "csv",
  "ddsfile",
@@ -2667,7 +2667,7 @@ dependencies = [
 
 [[package]]
 name = "rakata-generics"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rakata-core",
  "rakata-formats",
@@ -2676,7 +2676,7 @@ dependencies = [
 
 [[package]]
 name = "rakata-save"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "rakata-core",
@@ -2686,7 +2686,7 @@ dependencies = [
 
 [[package]]
 name = "rakata-saveeditor"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "eframe",
  "egui",

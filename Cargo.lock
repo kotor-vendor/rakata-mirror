@@ -1756,7 +1756,6 @@ dependencies = [
  "kotor-extract",
  "kotor-formats",
  "kotor-generics",
- "kotor-resource",
 ]
 
 [[package]]
@@ -1764,7 +1763,9 @@ name = "kotor-core"
 version = "0.1.0"
 dependencies = [
  "encoding_rs",
+ "num_enum",
  "thiserror 2.0.18",
+ "tracing",
 ]
 
 [[package]]
@@ -1773,8 +1774,6 @@ version = "0.1.0"
 dependencies = [
  "kotor-core",
  "kotor-formats",
- "kotor-fs",
- "kotor-resource",
  "thiserror 2.0.18",
  "tracing",
 ]
@@ -1785,7 +1784,6 @@ version = "0.1.0"
 dependencies = [
  "ddsfile",
  "kotor-core",
- "kotor-resource",
  "lzma-rust2",
  "num_enum",
  "thiserror 2.0.18",
@@ -1794,27 +1792,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "kotor-fs"
-version = "0.1.0"
-
-[[package]]
 name = "kotor-generics"
 version = "0.1.0"
 dependencies = [
  "kotor-core",
  "kotor-formats",
- "kotor-resource",
  "thiserror 2.0.18",
-]
-
-[[package]]
-name = "kotor-resource"
-version = "0.1.0"
-dependencies = [
- "kotor-core",
- "num_enum",
- "thiserror 2.0.18",
- "tracing",
 ]
 
 [[package]]
@@ -1822,9 +1805,8 @@ name = "kotor-save"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "kotor-core",
  "kotor-formats",
- "kotor-fs",
- "kotor-resource",
  "thiserror 2.0.18",
 ]
 

@@ -6,8 +6,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use kotor_core::ResourceType;
 use kotor_formats::{read_gff_from_bytes, read_save_archive_from_bytes, Gff, GffStruct, GffValue};
-use kotor_resource::ResourceType;
 
 use crate::model::{CharacterModel, SaveEditorModel};
 
@@ -448,8 +448,8 @@ fn gff_value_type_name(value: &GffValue) -> &'static str {
 mod tests {
     use std::path::PathBuf;
 
+    use kotor_core::{ResourceType, ResourceTypeCode};
     use kotor_formats::{write_gff_to_vec, Erf, ErfFileType, Gff, GffField, GffStruct, GffValue};
-    use kotor_resource::{ResourceType, ResourceTypeCode};
 
     use crate::model::{
         CharacterModel, DoorModel, GlobalsModel, PartyTableModel, SaveEditorModel, SaveNfoModel,

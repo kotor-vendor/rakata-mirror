@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
+use kotor_core::fs::find_case_insensitive_file;
 use kotor_core::ResRef;
+use kotor_core::ResourceTypeCode;
 use kotor_formats::Key;
-use kotor_fs::find_case_insensitive_file;
-use kotor_resource::ResourceTypeCode;
 
 use crate::keyfile::{KeyFile, KeyFileError};
 
@@ -78,8 +78,8 @@ mod tests {
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    use kotor_core::{ResourceId, ResourceType};
     use kotor_formats::{write_bif_to_vec, write_key_to_vec, Bif};
-    use kotor_resource::{ResourceId, ResourceType};
 
     fn unique_test_dir() -> PathBuf {
         let nanos = SystemTime::now()

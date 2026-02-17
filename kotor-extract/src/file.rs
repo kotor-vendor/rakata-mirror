@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
-use kotor_resource::ResourceIdentifier;
+use kotor_core::ResourceIdentifier;
 
 /// One loose resource file on disk.
 #[derive(Debug, Clone, PartialEq, Eq)]

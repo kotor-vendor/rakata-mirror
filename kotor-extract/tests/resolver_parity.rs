@@ -1,6 +1,7 @@
 use std::error::Error;
 
 use kotor_core::ResRef;
+use kotor_core::{ResourceId, ResourceType, ResourceTypeCode};
 use kotor_extract::resolver::OverrideInput;
 use kotor_extract::{
     CompositeModule, CompositeModuleSource, KeyBifSource, OverrideSource, ResolutionProvenance,
@@ -10,7 +11,6 @@ use kotor_formats::{
     write_dds_to_vec, write_tga_to_vec, write_tpc_to_vec, Bif, Dds, DdsD3dFormat, DdsNewD3dParams,
     Erf, ErfFileType, Key, Rim, Tga, Tpc, TpcHeader,
 };
-use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
 
 const FIXTURE_TXI_CUBE: &[u8] =
     include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/textures/cube/cm_506ond.txi");

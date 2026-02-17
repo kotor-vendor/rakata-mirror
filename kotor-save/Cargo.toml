@@ -7,7 +7,6 @@ publish.workspace = true
 
 [dependencies]
 chrono = "0.4"
-kotor-fs = { workspace = true }
+kotor-core = { workspace = true }
 kotor-formats = { workspace = true }
-kotor-resource = { workspace = true }
 thiserror = { workspace = true }

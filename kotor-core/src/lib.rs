@@ -1,13 +1,26 @@
 //! Core primitives used throughout the KotOR Rust workspace.
 //!
-//! This crate is intentionally small and dependency-light. It holds shared value
-//! types that are required by multiple higher-level crates.
+//! This crate holds shared value types (`ResRef`, `ResourceType`, `ResourceId`)
+//! and core utilities (`fs`, `text`, `detect`) required by multiple higher-level crates.
+//!
+//! It is intentionally dependency-light, serving as the foundational layer for
+//! the workspace.
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+/// Binary signature and extension-based resource type detection.
+pub mod detect;
+/// Filesystem helpers shared across KotOR crates.
+pub mod fs;
 /// Language ID wrapper used by localized/text-bearing formats.
 pub mod language_id;
+/// Packed KEY/BIF resource ID wrapper and helpers.
+pub mod resource_id;
+/// Case-insensitive `(resname, restype)` identifier abstraction.
+pub mod resource_identifier;
+/// Canonical resource type definitions and extension mapping.
+pub mod resource_type;
 /// Resource reference (`ResRef`) value type and validation errors.
 pub mod resref;
 /// TLK string-reference (`StrRef`) value type and conversion helpers.
@@ -15,8 +28,16 @@ pub mod strref;
 /// Shared text encoding helpers for binary format parsers/writers.
 pub mod text;
 
+/// Detects the most likely resource type for byte data.
+pub use detect::detect_resource_type;
 /// Language ID wrapper used for TLK and localized-string metadata.
 pub use language_id::LanguageId;
+/// Packed KEY/BIF resource identifier.
+pub use resource_id::{ResourceId, ResourceIdError};
+/// Canonical resource identifier type.
+pub use resource_identifier::ResourceIdentifier;
+/// Resource type enum.
+pub use resource_type::{ResourceType, ResourceTypeCode};
 /// Fixed-length resource reference type used in KotOR binary formats.
 pub use resref::{ResRef, ResRefError};
 /// TLK string-reference wrapper used by cross-format structures.

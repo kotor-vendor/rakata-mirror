@@ -5,11 +5,11 @@
 
 use std::collections::BTreeMap;
 
+use kotor_core::ResourceType;
 use kotor_formats::{
     read_gff_from_bytes, read_save_archive_from_bytes, write_gff_to_vec, write_save_archive_to_vec,
     GffValue,
 };
-use kotor_resource::ResourceType;
 
 use crate::model::{CharacterModel, DoorModel};
 

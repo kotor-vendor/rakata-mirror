@@ -7,6 +7,5 @@ publish.workspace = true
 
 [dependencies]
 kotor-core.workspace = true
-kotor-resource.workspace = true
 kotor-formats.workspace = true
 thiserror.workspace = true

@@ -7,7 +7,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use kotor_fs::find_case_insensitive_file;
+use kotor_core::fs::find_case_insensitive_file;
 
 /// Detected save layout kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

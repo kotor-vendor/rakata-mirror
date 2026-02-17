@@ -7,12 +7,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use chrono::Local;
+use kotor_core::fs::find_case_insensitive_file;
+use kotor_core::ResourceType;
 use kotor_formats::{
     read_gff_from_bytes, read_save_archive_from_bytes, read_tga_from_bytes, Erf, Gff,
     GffLocalizedSubstring, GffStruct, GffValue,
 };
-use kotor_fs::find_case_insensitive_file;
-use kotor_resource::ResourceType;
 
 use crate::model::{
     AvailableNpcModel, BooleanGlobalModel, CharacterModel, DoorModel, GlobalsModel,

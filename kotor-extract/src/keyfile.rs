@@ -10,11 +10,11 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 use kotor_core::ResRef;
+use kotor_core::ResourceTypeCode;
 use kotor_formats::{
     read_bif_from_bytes, read_key_from_bytes, Bif, BifBinaryError, Key, KeyBinaryError,
     KeyResourceEntry,
 };
-use kotor_resource::ResourceTypeCode;
 
 /// Read-only KEY/BIF lookup wrapper.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -294,8 +294,8 @@ mod tests {
 
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    use kotor_core::{ResourceId, ResourceType};
     use kotor_formats::{write_bif_to_vec, write_key_to_vec};
-    use kotor_resource::{ResourceId, ResourceType};
 
     fn unique_test_dir() -> PathBuf {
         let nanos = SystemTime::now()

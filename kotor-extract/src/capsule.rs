@@ -14,11 +14,11 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 use kotor_core::ResRef;
+use kotor_core::ResourceTypeCode;
 use kotor_formats::{
     read_erf_from_bytes, read_rim_from_bytes, read_save_archive_from_bytes, Erf, ErfBinaryError,
     ErfResource, Rim, RimBinaryError, RimResource,
 };
-use kotor_resource::ResourceTypeCode;
 
 /// Read-only capsule resource view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -163,8 +163,8 @@ pub enum CapsuleError {
 mod tests {
     use super::*;
 
+    use kotor_core::ResourceType;
     use kotor_formats::{write_erf_to_vec, write_rim_to_vec, ErfFileType};
-    use kotor_resource::ResourceType;
 
     #[test]
     fn reads_erf_capsule_and_queries_resource() {

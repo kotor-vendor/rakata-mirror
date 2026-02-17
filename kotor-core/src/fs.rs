@@ -1,9 +1,6 @@
-#![forbid(unsafe_code)]
-#![deny(missing_docs)]
-
 //! Filesystem helpers shared across KotOR crates.
 //!
-//! This crate currently provides deterministic case-insensitive file-name lookup
+//! This module provides deterministic case-insensitive file-name lookup
 //! utilities for cross-platform behavior.
 
 use std::io;
@@ -74,7 +71,7 @@ mod tests {
             .as_nanos();
         let sequence = COUNTER.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "kotor_fs_test_{}_{}_{}",
+            "kotor_core_fs_test_{}_{}_{}",
             std::process::id(),
             nanos,
             sequence

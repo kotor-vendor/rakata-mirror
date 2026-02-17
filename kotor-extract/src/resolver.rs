@@ -25,10 +25,10 @@
 use std::collections::HashMap;
 
 use kotor_core::{ResRef, ResRefError};
+use kotor_core::{ResourceId, ResourceType, ResourceTypeCode};
 use kotor_formats::{
     read_dds_from_bytes, read_tga_from_bytes, read_tpc_from_bytes, Bif, Key, Tpc, TpcBinaryError,
 };
-use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
 use thiserror::Error;
 
 use crate::composite_module::{CompositeModule, CompositeModuleSource};
@@ -636,8 +636,8 @@ fn classify_tpc_embedded_payload(payload: &[u8]) -> TpcEmbeddedPayloadHint {
 #[cfg(test)]
 mod tests {
     use kotor_core::ResRef;
+    use kotor_core::{ResourceId, ResourceType, ResourceTypeCode};
     use kotor_formats::ErfFileType;
-    use kotor_resource::{ResourceId, ResourceType, ResourceTypeCode};
 
     use crate::composite_module::{CompositeModule, CompositeModuleSource};
 

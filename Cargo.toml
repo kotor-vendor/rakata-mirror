@@ -1,8 +1,6 @@
 [workspace]
 members = [
     "kotor-core",
-    "kotor-fs",
-    "kotor-resource",
     "kotor-formats",
     "kotor-generics",
     "kotor-extract",
@@ -23,10 +21,8 @@ ddsfile = "0.5"
 encoding_rs = "0.8"
 kotor-core = { path = "kotor-core" }
 kotor-extract = { path = "kotor-extract" }
-kotor-fs = { path = "kotor-fs" }
 kotor-formats = { path = "kotor-formats" }
 kotor-generics = { path = "kotor-generics" }
-kotor-resource = { path = "kotor-resource" }
 kotor-save = { path = "kotor-save" }
 lzma-rust2 = { version = "0.13", default-features = false, features = ["std", "encoder"] }
 num_enum = "0.7"

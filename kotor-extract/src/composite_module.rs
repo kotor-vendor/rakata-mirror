@@ -27,12 +27,12 @@
 
 use std::path::{Path, PathBuf};
 
+use kotor_core::fs::find_case_insensitive_file;
+use kotor_core::ResourceTypeCode;
 use kotor_core::{ResRef, ResRefError};
 use kotor_formats::{
     read_erf_from_bytes, read_rim_from_bytes, Erf, ErfBinaryError, Rim, RimBinaryError,
 };
-use kotor_fs::find_case_insensitive_file;
-use kotor_resource::ResourceTypeCode;
 use thiserror::Error;
 
 #[cfg(feature = "tracing")]
@@ -578,8 +578,8 @@ mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use kotor_core::ResRef;
+    use kotor_core::{ResourceType, ResourceTypeCode};
     use kotor_formats::{write_erf_to_vec, write_rim_to_vec, ErfFileType};
-    use kotor_resource::{ResourceType, ResourceTypeCode};
 
     use super::{CompositeModule, CompositeModuleError, CompositeModuleSource};
 

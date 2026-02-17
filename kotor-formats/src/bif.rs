@@ -46,7 +46,7 @@
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
-use kotor_resource::{ResourceId, ResourceTypeCode};
+use kotor_core::{ResourceId, ResourceTypeCode};
 #[cfg(feature = "bzf")]
 use lzma_rust2::{LzmaOptions, LzmaReader, LzmaWriter};
 

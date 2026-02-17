@@ -14,7 +14,6 @@ tracing = ["dep:tracing"]
 [dependencies]
 ddsfile.workspace = true
 kotor-core.workspace = true
-kotor-resource.workspace = true
 lzma-rust2 = { workspace = true, optional = true }
 num_enum.workspace = true
 tinytga.workspace = true

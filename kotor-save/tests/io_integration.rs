@@ -7,12 +7,12 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use kotor_core::{ResourceType, ResourceTypeCode};
 use kotor_formats::{
     read_gff_from_bytes, read_save_archive_from_bytes, write_gff_to_vec, write_save_archive_to_vec,
     write_tga_to_vec, Erf, ErfFileType, Gff, GffField, GffLocalizedString, GffStruct, GffValue,
     Tga,
 };
-use kotor_resource::{ResourceType, ResourceTypeCode};
 
 use kotor_save::{
     open_save, save_in_place_with_backup, validate_k1_save, AvailableNpcModel, CharacterModel,

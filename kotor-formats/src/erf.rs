@@ -44,11 +44,11 @@
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
+use kotor_core::ResourceTypeCode;
 use kotor_core::{
     decode_text_strict, encode_text, DecodeTextError, EncodeTextError, LanguageId, StrRef,
     TextEncoding,
 };
-use kotor_resource::ResourceTypeCode;
 
 use crate::binary::{self, write_u16, write_u32, DecodeBinary, EncodeBinary};
 

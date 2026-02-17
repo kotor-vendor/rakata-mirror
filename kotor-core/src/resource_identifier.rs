@@ -2,7 +2,7 @@ use std::fmt::{Display, Formatter};
 use std::hash::{Hash, Hasher};
 use std::path::Path;
 
-use kotor_core::ResRef;
+use crate::ResRef;
 
 use crate::resource_type::ResourceType;
 
@@ -103,7 +103,7 @@ impl ResourceIdentifier {
     }
 
     /// Converts the resource name into a validated [`ResRef`].
-    pub fn resref(&self) -> Result<ResRef, kotor_core::ResRefError> {
+    pub fn resref(&self) -> Result<ResRef, crate::ResRefError> {
         ResRef::new(&self.resname)
     }
 

@@ -11,5 +11,3 @@ pub use kotor_extract as extract;
 pub use kotor_formats as formats;
 /// Re-export of `kotor-generics`.
 pub use kotor_generics as generics;
-/// Re-export of `kotor-resource`.
-pub use kotor_resource as resource;

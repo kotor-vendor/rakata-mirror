@@ -4,7 +4,7 @@ A Rust implementation of the Knights of the Old Republic (KotOR) file formats.
 
 ## Project Overview
 
-`kotor-rs` is a modular workspace designed to provide robust, type-safe, and canonical handling of KotOR game data. It targets the **canonical vanilla KotOR 1 (K1)** behavior as the primary source of truth (support for KOTOR2/TSL pending)
+`kotor-rs` is a modular workspace designed to provide robust, type-safe, and canonical handling of KotOR game data. It targets the **canonical vanilla KotOR 1 (K1)** behavior as the primary source of truth (support for KOTOR2/TSL pending).
 
 ## Workspace Structure
 
@@ -24,8 +24,13 @@ The workspace is organized into focused crates:
 
 ## Documentation
 
-TODO
+- **[Architecture](docs/ARCHITECTURE.md)**: Workspace boundaries and design principles.
+- **[Format Support](docs/FORMATS.md)**: Implementation status and provenance for K1 formats.
+- **[Roadmap](docs/ROADMAP.md)**: Implementation phases and future goals.
+- **[Contributing](docs/CONTRIBUTING.md)**: Licensing, clean-room policy, and testing standards.
+
+See also `TODO.md` for active tasks.
 
 ## License
 
-See `LICENSE`
+See `LICENSE` and `THIRD_PARTY_NOTICES.md`.

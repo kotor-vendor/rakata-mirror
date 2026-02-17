@@ -291,12 +291,14 @@ pub(super) fn read_module_git_gff(
     preferred_resref: &str,
 ) -> Option<(usize, Gff)> {
     // K1 runtime consumes module GIT by typed resource family + area/module
-    // resref. Keep save-domain behavior strict to that canonical path.
+    // resref. Save-domain archives frequently store module names with a
+    // planetary prefix (for example `lev_m40ac`) while nested typed resources
+    // use the area resref (`m40ac`), so we match both canonical forms.
     // TODO(scope): If a downstream compatibility workflow needs broader
     // fallbacks (typed-any or structural), add it as explicit opt-in behavior.
     for (index, resource) in module_archive.resources.iter().enumerate() {
         if resource.resource_type.known_type() != Some(ResourceType::Git)
-            || !resource.resref.eq_ignore_ascii_case(preferred_resref)
+            || !resource_matches_module_git_resref(&resource.resref, preferred_resref)
         {
             continue;
         }
@@ -308,6 +310,16 @@ pub(super) fn read_module_git_gff(
         }
     }
     None
+}
+
+fn resource_matches_module_git_resref(resource_resref: &str, module_resref: &str) -> bool {
+    if resource_resref.eq_ignore_ascii_case(module_resref) {
+        return true;
+    }
+
+    module_resref
+        .split_once('_')
+        .is_some_and(|(_, area_resref)| resource_resref.eq_ignore_ascii_case(area_resref))
 }
 
 pub(super) fn parse_globals(gff: &Gff) -> Result<GlobalsModel, SaveEditorError> {

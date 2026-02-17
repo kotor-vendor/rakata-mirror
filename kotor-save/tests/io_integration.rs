@@ -314,6 +314,43 @@ fn door_parsing_prefers_typed_git_matching_module_resref() {
 }
 
 #[test]
+fn door_parsing_accepts_area_resref_git_for_prefixed_module_name() {
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
+    let bytes = fs::read(&save_path).expect("save should be readable");
+    let mut archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
+
+    let fixture_dir =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../PyKotor/Libraries/PyKotor/tests/test_files");
+    let git_bytes =
+        fs::read(fixture_dir.join("k1_same_git_test.git")).expect("git fixture should be readable");
+
+    let mut module_archive = Erf::new(ErfFileType::Mod);
+    module_archive.push_resource_with_type(
+        "m03aa",
+        ResourceTypeCode::from(ResourceType::Git),
+        git_bytes,
+    );
+    let module_bytes =
+        write_save_archive_to_vec(&module_archive).expect("module archive should serialize");
+
+    archive.push_resource_with_type(
+        "tar_m03aa",
+        ResourceTypeCode::from(ResourceType::Mod),
+        module_bytes,
+    );
+
+    let save_bytes = write_save_archive_to_vec(&archive).expect("save archive should serialize");
+    fs::write(&save_path, save_bytes).expect("save file should write");
+
+    let opened = open_save(&save_path).expect("save should open");
+    assert_eq!(opened.model.nfo.last_module, "tar_m03aa");
+    assert!(!opened.model.doors.is_empty());
+    assert_eq!(opened.model.doors[0].tag, "ldr_static");
+
+    cleanup_file(&save_path);
+}
+
+#[test]
 fn parses_primary_module_leader_and_tracks_player_list_index() {
     let save_path = write_fixture_save(true, None).expect("fixture save should write");
     inject_module_with_player_list(

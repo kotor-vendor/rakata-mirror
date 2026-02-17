@@ -40,6 +40,9 @@ use thiserror::Error;
 
 use crate::binary::{self, DecodeBinary, EncodeBinary};
 
+pub mod adpcm;
+pub mod pcm;
+
 const RIFF_MAGIC: [u8; 4] = *b"RIFF";
 const WAVE_MAGIC: [u8; 4] = *b"WAVE";
 const FMT_CHUNK_ID: [u8; 4] = *b"fmt ";

@@ -34,8 +34,8 @@ This work enables interoperability with community tools and external editing pip
 - [x] **TLK Roundtrip Tests**: Verify JSON → binary roundtrip.
 
 #### Audio Helpers (Priority: Medium)
-- [ ] **WAV PCM Decode**: Optional PCM decode helpers for playback/analysis tooling.
-- [ ] **WAV ADPCM Decode**: Optional ADPCM decode helpers.
+- [x] **WAV PCM Decode**: Optional PCM decode helpers for playback/analysis tooling.
+- [x] **WAV ADPCM Decode**: Optional ADPCM decode helpers.
 
 #### Walkmesh & Model (Priority: Low)
 - [ ] **BWM ASCII I/O**: Optional BWM ASCII import/export for editor workflows.

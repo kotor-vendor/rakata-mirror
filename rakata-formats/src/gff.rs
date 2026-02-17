@@ -1352,6 +1352,321 @@ fn read_i32(bytes: &[u8], offset: usize) -> Result<i32, GffBinaryError> {
     Ok(i32::from_le_bytes(bits.to_le_bytes()))
 }
 
+//
+// Serde Support (JSON)
+//
+
+#[cfg(feature = "serde")]
+/// JSON serialization support for GFF.
+pub mod serde_json_fmt {
+    use super::*;
+    use serde::{Deserialize, Serialize};
+    use serde_json::{from_slice, from_str, to_string_pretty, to_vec};
+    use std::collections::BTreeMap;
+
+    /// Serializes a GFF to JSON.
+    pub fn write_gff_to_json(gff: &Gff) -> Result<String, GffBinaryError> {
+        let dto = GffDto::from(gff);
+        to_string_pretty(&dto).map_err(|e| GffBinaryError::InvalidData(e.to_string()))
+    }
+
+    /// Serializes a GFF to JSON bytes.
+    pub fn write_gff_to_json_vec(gff: &Gff) -> Result<Vec<u8>, GffBinaryError> {
+        let dto = GffDto::from(gff);
+        to_vec(&dto).map_err(|e| GffBinaryError::InvalidData(e.to_string()))
+    }
+
+    /// Deserializes a GFF from JSON.
+    pub fn read_gff_from_json(json: &str) -> Result<Gff, GffBinaryError> {
+        let dto: GffDto = from_str(json).map_err(|e| GffBinaryError::InvalidData(e.to_string()))?;
+        Gff::try_from(dto)
+    }
+
+    /// Deserializes a GFF from JSON bytes.
+    pub fn read_gff_from_json_bytes(bytes: &[u8]) -> Result<Gff, GffBinaryError> {
+        let dto: GffDto =
+            from_slice(bytes).map_err(|e| GffBinaryError::InvalidData(e.to_string()))?;
+        Gff::try_from(dto)
+    }
+
+    /// Serializable DTO for the root GFF file.
+    #[derive(Serialize, Deserialize)]
+    pub struct GffDto {
+        /// File type signature (e.g. "UTC ").
+        pub file_type: String,
+        /// Root struct data.
+        pub root: GffStructDto,
+    }
+
+    /// Serializable DTO for a GFF struct.
+    #[derive(Serialize, Deserialize)]
+    pub struct GffStructDto {
+        /// Struct ID (usually -1 for root, or specific ID for list items).
+        pub struct_id: i32,
+        /// Field map (sorted by label).
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        pub fields: BTreeMap<String, GffValueDto>,
+    }
+
+    /// Serializable DTO for a GFF field value.
+    ///
+    /// Uses an adjacently tagged representation: `{ "type": "...", "value": ... }`.
+    #[derive(Serialize, Deserialize)]
+    #[serde(tag = "type", content = "value")]
+    pub enum GffValueDto {
+        /// Unsigned 8-bit integer.
+        UInt8(u8),
+        /// Signed 8-bit integer.
+        Int8(i8),
+        /// Unsigned 16-bit integer.
+        UInt16(u16),
+        /// Signed 16-bit integer.
+        Int16(i16),
+        /// Unsigned 32-bit integer.
+        UInt32(u32),
+        /// Signed 32-bit integer.
+        Int32(i32),
+        /// Unsigned 64-bit integer.
+        UInt64(u64),
+        /// Signed 64-bit integer.
+        Int64(i64),
+        /// 32-bit float.
+        Single(f32),
+        /// 64-bit float.
+        Double(f64),
+        /// String value.
+        String(String),
+        /// Resource reference string.
+        ResRef(String),
+        /// Localized string object.
+        LocalizedString(GffLocalizedStringDto),
+        /// Binary blob (serialized as hex string).
+        #[serde(with = "base64_bytes")]
+        Binary(Vec<u8>),
+        /// Nested struct.
+        Struct(Box<GffStructDto>),
+        /// List of structs.
+        List(Vec<GffStructDto>),
+        /// 4-component vector.
+        Vector4([f32; 4]),
+        /// 3-component vector.
+        Vector3([f32; 3]),
+        /// String reference ID.
+        StrRef(i32),
+    }
+
+    /// Serializable DTO for a localized string.
+    #[derive(Serialize, Deserialize)]
+    pub struct GffLocalizedStringDto {
+        /// Reference into `dialog.tlk`.
+        pub str_ref: i32,
+        /// Map of language ID to localized text.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        pub substrings: BTreeMap<u32, String>,
+    }
+
+    impl From<&Gff> for GffDto {
+        fn from(gff: &Gff) -> Self {
+            let file_type = String::from_utf8_lossy(&gff.file_type).to_string();
+            Self {
+                file_type,
+                root: GffStructDto::from(&gff.root),
+            }
+        }
+    }
+
+    impl TryFrom<GffDto> for Gff {
+        type Error = GffBinaryError;
+
+        fn try_from(dto: GffDto) -> Result<Self, Self::Error> {
+            let mut file_type = [0u8; 4];
+            let bytes = dto.file_type.as_bytes();
+            if bytes.len() > 4 {
+                return Err(GffBinaryError::InvalidHeader("file_type too long".into()));
+            }
+            file_type[..bytes.len()].copy_from_slice(bytes);
+
+            Ok(Self {
+                file_type,
+                root: GffStruct::try_from(dto.root)?,
+            })
+        }
+    }
+
+    impl From<&GffStruct> for GffStructDto {
+        fn from(s: &GffStruct) -> Self {
+            let mut fields = BTreeMap::new();
+            for field in &s.fields {
+                fields.insert(field.label.clone(), GffValueDto::from(&field.value));
+            }
+            Self {
+                struct_id: s.struct_id,
+                fields,
+            }
+        }
+    }
+
+    impl TryFrom<GffStructDto> for GffStruct {
+        type Error = GffBinaryError;
+
+        fn try_from(dto: GffStructDto) -> Result<Self, Self::Error> {
+            let mut fields = Vec::with_capacity(dto.fields.len());
+            for (label, value_dto) in dto.fields {
+                fields.push(GffField {
+                    label,
+                    value: GffValue::try_from(value_dto)?,
+                });
+            }
+            Ok(Self {
+                struct_id: dto.struct_id,
+                fields,
+            })
+        }
+    }
+
+    impl From<&GffValue> for GffValueDto {
+        fn from(v: &GffValue) -> Self {
+            match v {
+                GffValue::UInt8(x) => Self::UInt8(*x),
+                GffValue::Int8(x) => Self::Int8(*x),
+                GffValue::UInt16(x) => Self::UInt16(*x),
+                GffValue::Int16(x) => Self::Int16(*x),
+                GffValue::UInt32(x) => Self::UInt32(*x),
+                GffValue::Int32(x) => Self::Int32(*x),
+                GffValue::UInt64(x) => Self::UInt64(*x),
+                GffValue::Int64(x) => Self::Int64(*x),
+                GffValue::Single(x) => Self::Single(*x),
+                GffValue::Double(x) => Self::Double(*x),
+                GffValue::String(x) => Self::String(x.clone()),
+                GffValue::ResRef(x) => Self::ResRef(x.clone()),
+                GffValue::LocalizedString(x) => {
+                    Self::LocalizedString(GffLocalizedStringDto::from(x))
+                }
+                GffValue::Binary(x) => Self::Binary(x.clone()),
+                GffValue::Struct(x) => Self::Struct(Box::new(GffStructDto::from(x.as_ref()))),
+                GffValue::List(x) => Self::List(x.iter().map(GffStructDto::from).collect()),
+                GffValue::Vector4(x) => Self::Vector4(*x),
+                GffValue::Vector3(x) => Self::Vector3(*x),
+                GffValue::StrRef(x) => Self::StrRef(x.raw()),
+            }
+        }
+    }
+
+    impl TryFrom<GffValueDto> for GffValue {
+        type Error = GffBinaryError;
+
+        fn try_from(dto: GffValueDto) -> Result<Self, Self::Error> {
+            Ok(match dto {
+                GffValueDto::UInt8(x) => Self::UInt8(x),
+                GffValueDto::Int8(x) => Self::Int8(x),
+                GffValueDto::UInt16(x) => Self::UInt16(x),
+                GffValueDto::Int16(x) => Self::Int16(x),
+                GffValueDto::UInt32(x) => Self::UInt32(x),
+                GffValueDto::Int32(x) => Self::Int32(x),
+                GffValueDto::UInt64(x) => Self::UInt64(x),
+                GffValueDto::Int64(x) => Self::Int64(x),
+                GffValueDto::Single(x) => Self::Single(x),
+                GffValueDto::Double(x) => Self::Double(x),
+                GffValueDto::String(x) => Self::String(x),
+                GffValueDto::ResRef(x) => Self::ResRef(x),
+                GffValueDto::LocalizedString(x) => {
+                    Self::LocalizedString(GffLocalizedString::from(x))
+                }
+                GffValueDto::Binary(x) => Self::Binary(x),
+                GffValueDto::Struct(x) => Self::Struct(Box::new(GffStruct::try_from(*x)?)),
+                GffValueDto::List(x) => {
+                    let mut list = Vec::with_capacity(x.len());
+                    for item in x {
+                        list.push(GffStruct::try_from(item)?);
+                    }
+                    Self::List(list)
+                }
+                GffValueDto::Vector4(x) => Self::Vector4(x),
+                GffValueDto::Vector3(x) => Self::Vector3(x),
+                GffValueDto::StrRef(x) => Self::StrRef(StrRef::from_raw(x)),
+            })
+        }
+    }
+
+    impl From<&GffLocalizedString> for GffLocalizedStringDto {
+        fn from(s: &GffLocalizedString) -> Self {
+            let mut substrings = BTreeMap::new();
+            for sub in &s.substrings {
+                substrings.insert(sub.string_id, sub.text.clone());
+            }
+            Self {
+                str_ref: s.string_ref.raw(),
+                substrings,
+            }
+        }
+    }
+
+    impl From<GffLocalizedStringDto> for GffLocalizedString {
+        fn from(dto: GffLocalizedStringDto) -> Self {
+            let mut substrings = Vec::with_capacity(dto.substrings.len());
+            for (string_id, text) in dto.substrings {
+                substrings.push(GffLocalizedSubstring { string_id, text });
+            }
+            Self {
+                string_ref: StrRef::from_raw(dto.str_ref),
+                substrings,
+            }
+        }
+    }
+
+    mod base64_bytes {
+        use serde::{Deserialize, Deserializer, Serializer};
+
+        pub fn serialize<S>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error>
+        where
+            S: Serializer,
+        {
+            // Simple hex encoding for binary blobs for now, or base64?
+            // Hex is easier to read/debug for small blobs.
+            // But serde_json doesn't have native byte array support.
+            // Let's use a simple hex string.
+            let hex = hex_encode(bytes);
+            serializer.serialize_str(&hex)
+        }
+
+        pub fn deserialize<'de, D>(deserializer: D) -> Result<Vec<u8>, D::Error>
+        where
+            D: Deserializer<'de>,
+        {
+            let s = String::deserialize(deserializer)?;
+            hex_decode(&s).map_err(serde::de::Error::custom)
+        }
+
+        fn hex_encode(bytes: &[u8]) -> String {
+            use std::fmt::Write;
+            let mut s = String::with_capacity(bytes.len() * 2);
+            for b in bytes {
+                write!(&mut s, "{:02X}", b).unwrap();
+            }
+            s
+        }
+
+        fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
+            if s.len() % 2 != 0 {
+                return Err("odd length hex string".into());
+            }
+            let mut bytes = Vec::with_capacity(s.len() / 2);
+            for i in (0..s.len()).step_by(2) {
+                let byte_str = &s[i..i + 2];
+                let byte = u8::from_str_radix(byte_str, 16)
+                    .map_err(|e| format!("invalid hex byte {}: {}", byte_str, e))?;
+                bytes.push(byte);
+            }
+            Ok(bytes)
+        }
+    }
+}
+
+#[cfg(feature = "serde")]
+pub use serde_json_fmt::{
+    read_gff_from_json, read_gff_from_json_bytes, write_gff_to_json, write_gff_to_json_vec,
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;

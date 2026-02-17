@@ -15,19 +15,19 @@ This work enables interoperability with community tools and external editing pip
 
 **Philosophy**: "Explicitly non-canonical convenience layer" — serde output is for tooling, not for canonical game data.
 
-- [ ] **Add Serde Feature Flags**: Add optional `serde` feature to `rakata-formats` with `serde_json` and `csv` dependencies.
+- [x] **Add Serde Feature Flags**: Add optional `serde` feature to `rakata-formats` with `serde_json` and `csv` dependencies.
 
 #### 2DA Serialization (Priority: High)
-- [ ] **2DA → CSV**: Implement CSV read/write with `serde` feature.
-- [ ] **2DA → JSON**: Implement JSON read/write with `serde` feature.
-- [ ] **2DA Autodetect**: Add format detection from file extension/header.
-- [ ] **2DA Roundtrip Tests**: Verify CSV/JSON → binary roundtrip fidelity.
+- [x] **2DA → CSV**: Implement CSV read/write with `serde` feature.
+- [x] **2DA → JSON**: Implement JSON read/write with `serde` feature.
+- [x] **2DA Autodetect**: Add format detection from file extension/header.
+- [x] **2DA Roundtrip Tests**: Verify CSV/JSON → binary roundtrip fidelity.
 
 #### GFF Serialization (Priority: High, Deferred to mid-v0.3.0)
-- [ ] **GFF → JSON**: Implement JSON serialization for `Gff`, `GffStruct`, `GffValue`.
-- [ ] **JSON → GFF**: Implement JSON deserialization back to binary.
-- [ ] **GFF Diff-Friendly Output**: Design JSON schema for clean diffs (sorted keys, consistent ordering).
-- [ ] **GFF Roundtrip Tests**: Verify JSON → binary roundtrip fidelity.
+- [x] **GFF → JSON**: Implement JSON serialization for `Gff`, `GffStruct`, `GffValue`.
+- [x] **JSON → GFF**: Implement JSON deserialization back to binary.
+- [x] **GFF Diff-Friendly Output**: Design JSON schema for clean diffs (sorted keys, consistent ordering).
+- [x] **GFF Roundtrip Tests**: Verify JSON → binary roundtrip fidelity.
 
 #### TLK Serialization (Priority: Low, Deferred to v0.4.0+)
 - [ ] **TLK → JSON**: Implement JSON serialization for `TalkTable`.

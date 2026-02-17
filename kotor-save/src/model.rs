@@ -116,6 +116,10 @@ pub struct JournalEntryModel {
 pub struct CharacterModel {
     /// Source resref label.
     pub source: String,
+    /// Selected player-list index for `leader:*` sources.
+    ///
+    /// For non-leader resources (`pc`, `availnpc*`), this is `None`.
+    pub leader_list_index: Option<usize>,
     /// Character tag.
     pub tag: String,
     /// Localized/plain first name projection.

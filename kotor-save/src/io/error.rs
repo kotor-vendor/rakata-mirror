@@ -98,6 +98,16 @@ pub enum SaveEditorError {
         /// Validation failure detail.
         detail: String,
     },
+    /// Leader player-list index exceeded available entries.
+    #[error("leader player-list index {index} is out of range for `{resource}` length {len}")]
+    LeaderListIndexOutOfRange {
+        /// Resource label.
+        resource: &'static str,
+        /// Requested player-list index.
+        index: usize,
+        /// Player-list length.
+        len: usize,
+    },
     /// Party member count exceeds serialized field capacity.
     #[error("party member count exceeds UInt8 capacity: {count}")]
     TooManyPartyMembers {

@@ -15,8 +15,8 @@ use kotor_formats::{
 use kotor_resource::{ResourceType, ResourceTypeCode};
 
 use kotor_save::{
-    open_save, save_in_place_with_backup, validate_k1_save, AvailableNpcModel, JournalEntryModel,
-    PartyMemberModel, SaveEditorError,
+    open_save, save_in_place_with_backup, validate_k1_save, AvailableNpcModel, CharacterModel,
+    JournalEntryModel, PartyMemberModel, SaveEditorError,
 };
 
 #[test]
@@ -311,6 +311,119 @@ fn door_parsing_prefers_typed_git_matching_module_resref() {
 }
 
 #[test]
+fn parses_primary_module_leader_and_tracks_player_list_index() {
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
+    inject_module_with_player_list(
+        &save_path,
+        "tar_m03aa",
+        &[
+            ("WrongLeader", "WrongName", false),
+            ("RealLeader", "RealName", true),
+        ],
+    );
+
+    let opened = open_save(&save_path).expect("save should open");
+    let leader = opened
+        .model
+        .characters
+        .first()
+        .expect("leader should exist");
+    assert_eq!(leader.source, "leader:tar_m03aa");
+    assert_eq!(leader.leader_list_index, Some(1));
+    assert_eq!(leader.tag, "RealLeader");
+    assert_eq!(leader.first_name, "RealName");
+
+    cleanup_file(&save_path);
+}
+
+#[test]
+fn save_updates_indexed_module_leader_entry() {
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
+    inject_module_with_player_list(
+        &save_path,
+        "tar_m03aa",
+        &[
+            ("WrongLeader", "WrongName", false),
+            ("RealLeader", "RealName", true),
+        ],
+    );
+
+    let mut opened = open_save(&save_path).expect("save should open");
+    let leader = opened
+        .model
+        .characters
+        .first_mut()
+        .expect("leader should exist");
+    assert_eq!(leader.leader_list_index, Some(1));
+    leader.tag = "EditedLeader".to_string();
+    leader.first_name = "EditedName".to_string();
+    save_in_place_with_backup(&mut opened).expect("save should succeed");
+
+    let module_ifo = parse_module_ifo_gff(&save_path, "tar_m03aa");
+    let list = match module_ifo.root.field("Mod_PlayerList") {
+        Some(GffValue::List(list)) => list,
+        _ => panic!("module.ifo missing Mod_PlayerList"),
+    };
+    assert_eq!(list.len(), 2);
+
+    assert!(matches!(
+        list[0].field("Tag"),
+        Some(GffValue::String(tag)) if tag == "WrongLeader"
+    ));
+    assert_eq!(
+        read_text_field(&list[0], "FirstName").as_deref(),
+        Some("WrongName")
+    );
+
+    assert!(matches!(
+        list[1].field("Tag"),
+        Some(GffValue::String(tag)) if tag == "EditedLeader"
+    ));
+    assert_eq!(
+        read_text_field(&list[1], "FirstName").as_deref(),
+        Some("EditedName")
+    );
+
+    cleanup_file(&save_path);
+}
+
+#[test]
+fn save_rejects_out_of_range_module_leader_index() {
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
+    inject_module_with_player_list(
+        &save_path,
+        "tar_m03aa",
+        &[("LeaderA", "NameA", true), ("LeaderB", "NameB", false)],
+    );
+
+    let mut opened = open_save(&save_path).expect("save should open");
+    if let Some(leader) = opened.model.characters.first_mut() {
+        leader.leader_list_index = Some(5);
+    } else {
+        opened.model.characters.push(CharacterModel {
+            source: "leader:tar_m03aa".to_string(),
+            leader_list_index: Some(5),
+            tag: "OnlyLeader".to_string(),
+            first_name: "OnlyName".to_string(),
+        });
+    }
+    let error = save_in_place_with_backup(&mut opened).expect_err("save should fail");
+    assert!(
+        matches!(
+            error,
+            SaveEditorError::LeaderListIndexOutOfRange {
+                resource: "module.ifo",
+                index: 5,
+                len: 2,
+            }
+        ),
+        "actual error: {error:?}"
+    );
+
+    cleanup_file(&save_path);
+}
+
+#[test]
 #[ignore = "TODO(scope): replace synthetic pifo fixture with a verified real save sample"]
 fn falls_back_to_pifo_leader_when_last_module_save_is_missing() {
     let save_path = write_fixture_save_with_pifo_fallback().expect("fixture should write");
@@ -329,6 +442,7 @@ fn falls_back_to_pifo_leader_when_last_module_save_is_missing() {
         .first()
         .expect("leader should exist");
     assert_eq!(leader.source, "leader:pifo");
+    assert_eq!(leader.leader_list_index, Some(0));
     assert_eq!(leader.tag, "PifoLeader");
     assert_eq!(leader.first_name, "PifoName");
 
@@ -468,6 +582,29 @@ fn parse_resource_gff(archive: &Erf, resref: &str) -> Gff {
     kotor_formats::read_gff_from_bytes(&bytes).expect("resource gff should parse")
 }
 
+fn parse_module_ifo_gff(savegame_path: &Path, module_resref: &str) -> Gff {
+    let save_bytes = fs::read(savegame_path).expect("savegame should be readable");
+    let archive = read_save_archive_from_bytes(&save_bytes).expect("save archive should parse");
+    let module_bytes = resource_bytes(&archive, module_resref);
+    let module_archive =
+        read_save_archive_from_bytes(&module_bytes).expect("module archive should parse");
+    let module_ifo = module_archive
+        .resources
+        .iter()
+        .find(|resource| {
+            resource.resource_type.known_type() == Some(ResourceType::Ifo)
+                && resource.resref.eq_ignore_ascii_case("module")
+        })
+        .or_else(|| {
+            module_archive
+                .resources
+                .iter()
+                .find(|resource| resource.resref.eq_ignore_ascii_case("module"))
+        })
+        .expect("module archive should contain module.ifo");
+    read_gff_from_bytes(&module_ifo.data).expect("module.ifo should parse")
+}
+
 fn parse_sidecar_gff(savegame_path: &Path, filename: &str) -> Gff {
     let save_dir = savegame_path
         .parent()
@@ -484,6 +621,48 @@ fn resource_bytes(archive: &Erf, resref: &str) -> Vec<u8> {
         .find(|resource| resource.resref.eq_ignore_ascii_case(resref))
         .map(|resource| resource.data.clone())
         .expect("resource should exist")
+}
+
+fn inject_module_with_player_list(
+    savegame_path: &Path,
+    module_resref: &str,
+    players: &[(&str, &str, bool)],
+) {
+    let save_bytes = fs::read(savegame_path).expect("save file should be readable");
+    let mut archive = read_save_archive_from_bytes(&save_bytes).expect("archive should parse");
+
+    let mut module_archive = Erf::new(ErfFileType::Mod);
+    let player_list = players
+        .iter()
+        .map(|(tag, first_name, is_primary)| {
+            GffStruct::with_fields(
+                -1,
+                vec![
+                    gff_field("Tag", GffValue::String((*tag).to_string())),
+                    gff_field("FirstName", GffValue::String((*first_name).to_string())),
+                    gff_field("Mod_IsPrimaryPlr", GffValue::UInt8(u8::from(*is_primary))),
+                ],
+            )
+        })
+        .collect::<Vec<_>>();
+    let module_ifo = Gff::generic(GffStruct::with_fields(
+        -1,
+        vec![gff_field("Mod_PlayerList", GffValue::List(player_list))],
+    ));
+    module_archive.push_resource_with_type(
+        "module",
+        ResourceTypeCode::from(ResourceType::Ifo),
+        write_gff_to_vec(&module_ifo).expect("module.ifo should serialize"),
+    );
+
+    archive.push_resource_with_type(
+        module_resref,
+        ResourceTypeCode::from(ResourceType::Mod),
+        write_save_archive_to_vec(&module_archive).expect("module archive should serialize"),
+    );
+
+    let patched_save = write_save_archive_to_vec(&archive).expect("save archive should serialize");
+    fs::write(savegame_path, patched_save).expect("patched savegame should be writable");
 }
 
 fn write_fixture_save(
@@ -665,7 +844,7 @@ fn write_fixture_save_with_pifo_fallback() -> Result<PathBuf, SaveEditorError> {
             gff_field(
                 "Mod_PlayerList",
                 GffValue::List(vec![GffStruct::with_fields(
-                    0,
+                    -1,
                     vec![
                         gff_field("Tag", GffValue::String("PifoLeader".to_string())),
                         gff_field("FirstName", GffValue::String("PifoName".to_string())),

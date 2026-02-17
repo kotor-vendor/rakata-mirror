@@ -147,6 +147,7 @@ pub(super) fn parse_characters(archive: &Erf, nfo: &SaveNfoModel) -> Vec<Charact
         }
         characters.push(CharacterModel {
             source: resource.resref.clone(),
+            leader_list_index: None,
             tag,
             first_name,
         });
@@ -175,7 +176,7 @@ fn parse_module_leader(archive: &Erf, module_resref: &str) -> Option<CharacterMo
                 .find(|resource| resource.resref.eq_ignore_ascii_case("module"))
         })?;
     let gff = read_gff_from_bytes(&module_ifo.data).ok()?;
-    let leader = read_leader_from_module_ifo_gff(&gff)?;
+    let (leader_index, leader) = read_leader_from_module_ifo_gff(&gff)?;
     let tag = read_optional_string(leader, "module.ifo", "Tag")
         .ok()
         .flatten()
@@ -183,6 +184,7 @@ fn parse_module_leader(archive: &Erf, module_resref: &str) -> Option<CharacterMo
     let first_name = read_text_field(leader, "FirstName").unwrap_or_default();
     Some(CharacterModel {
         source: format!("leader:{module_resref}"),
+        leader_list_index: Some(leader_index),
         tag,
         first_name,
     })
@@ -194,7 +196,7 @@ fn parse_pifo_leader(archive: &Erf) -> Option<CharacterModel> {
         .iter()
         .find(|resource| resource.resref.eq_ignore_ascii_case("pifo"))?;
     let gff = read_gff_from_bytes(&pifo.data).ok()?;
-    let leader = read_leader_from_module_ifo_gff(&gff)?;
+    let (leader_index, leader) = read_leader_from_module_ifo_gff(&gff)?;
     let tag = read_optional_string(leader, "pifo.ifo", "Tag")
         .ok()
         .flatten()
@@ -202,18 +204,19 @@ fn parse_pifo_leader(archive: &Erf) -> Option<CharacterModel> {
     let first_name = read_text_field(leader, "FirstName").unwrap_or_default();
     Some(CharacterModel {
         source: "leader:pifo".to_string(),
+        leader_list_index: Some(leader_index),
         tag,
         first_name,
     })
 }
 
-fn read_leader_from_module_ifo_gff(gff: &Gff) -> Option<&GffStruct> {
+fn read_leader_from_module_ifo_gff(gff: &Gff) -> Option<(usize, &GffStruct)> {
     let list = list_field_case_insensitive(&gff.root, &["Mod_PlayerList", "PlayerList"])?;
-    // TODO(scope): Confirm native index selection semantics for save editing.
-    // Runtime loader consumes Mod_PlayerList by an index parameter; current
-    // save-editor model uses first-entry leader semantics until that index is
-    // modeled explicitly.
-    list.first()
+    let index = list
+        .iter()
+        .position(|entry| matches!(entry.field("Mod_IsPrimaryPlr"), Some(GffValue::UInt8(value)) if *value != 0))
+        .unwrap_or(0);
+    list.get(index).map(|leader| (index, leader))
 }
 
 pub(super) fn parse_inventory(archive: &Erf) -> Result<Vec<InventoryItemModel>, SaveEditorError> {

@@ -211,15 +211,14 @@ fn update_module_leader(
         resource: "module.ifo",
         field: "Mod_PlayerList",
     })?;
-    let Some(leader) = list.first_mut() else {
-        return Err(SaveEditorError::MissingField {
+    let leader_index = character.leader_list_index.unwrap_or(0);
+    let Some(leader) = list.get_mut(leader_index) else {
+        return Err(SaveEditorError::LeaderListIndexOutOfRange {
             resource: "module.ifo",
-            field: "Mod_PlayerList[0]",
+            index: leader_index,
+            len: list.len(),
         });
     };
-    // TODO(scope): Confirm native player-list index selection semantics.
-    // Current save-editor model updates first entry only until indexed leader
-    // selection is modeled explicitly.
     set_field(leader, "Tag", GffValue::String(character.tag.clone()));
     set_text_field(leader, "FirstName", &character.first_name);
     module_archive.resources[module_ifo_index].data =
@@ -253,15 +252,14 @@ fn update_pifo_leader(
                 resource: "pifo.ifo",
                 field: "Mod_PlayerList",
             })?;
-    let Some(leader) = list.first_mut() else {
-        return Err(SaveEditorError::MissingField {
+    let leader_index = character.leader_list_index.unwrap_or(0);
+    let Some(leader) = list.get_mut(leader_index) else {
+        return Err(SaveEditorError::LeaderListIndexOutOfRange {
             resource: "pifo.ifo",
-            field: "Mod_PlayerList[0]",
+            index: leader_index,
+            len: list.len(),
         });
     };
-    // TODO(scope): Confirm native player-list index selection semantics.
-    // Current save-editor model updates first entry only until indexed leader
-    // selection is modeled explicitly.
     set_field(leader, "Tag", GffValue::String(character.tag.clone()));
     set_text_field(leader, "FirstName", &character.first_name);
     opened.archive.resources[pifo_index].data =

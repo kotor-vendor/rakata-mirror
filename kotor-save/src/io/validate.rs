@@ -217,10 +217,20 @@ fn validate_character_source(
     if module_name.eq_ignore_ascii_case("pifo") {
         match find_resource_index_opt(&opened.archive, "pifo") {
             Some(index) => {
-                if let Err(detail) =
-                    validate_player_list_exists(&opened.archive.resources[index].data, "pifo.ifo")
+                match validate_player_list_exists(&opened.archive.resources[index].data, "pifo.ifo")
                 {
-                    report.push_error("invalid_pifo_leader_source", path, detail);
+                    Ok(player_list_len) => {
+                        validate_leader_list_index(
+                            report,
+                            row,
+                            character,
+                            player_list_len,
+                            "pifo.ifo",
+                        );
+                    }
+                    Err(detail) => {
+                        report.push_error("invalid_pifo_leader_source", path, detail);
+                    }
                 }
             }
             None => report.push_error(
@@ -277,8 +287,13 @@ fn validate_character_source(
         return;
     };
 
-    if let Err(detail) = validate_player_list_exists(&module_ifo.data, "module.ifo") {
-        report.push_error("invalid_module_leader_source", path, detail);
+    match validate_player_list_exists(&module_ifo.data, "module.ifo") {
+        Ok(player_list_len) => {
+            validate_leader_list_index(report, row, character, player_list_len, "module.ifo");
+        }
+        Err(detail) => {
+            report.push_error("invalid_module_leader_source", path, detail);
+        }
     }
 }
 
@@ -348,7 +363,7 @@ fn module_door_count(opened: &OpenedSave, module_resref: &str) -> Option<usize> 
     }
 }
 
-fn validate_player_list_exists(bytes: &[u8], resource_label: &str) -> Result<(), String> {
+fn validate_player_list_exists(bytes: &[u8], resource_label: &str) -> Result<usize, String> {
     let gff = read_gff_from_bytes(bytes)
         .map_err(|error| format!("{resource_label} parse failed: {error}"))?;
     let Some(player_list) = leader_list_from_gff(&gff) else {
@@ -361,7 +376,7 @@ fn validate_player_list_exists(bytes: &[u8], resource_label: &str) -> Result<(),
             "{resource_label} has no leader entry in player list."
         ));
     }
-    Ok(())
+    Ok(player_list.len())
 }
 
 fn leader_list_from_gff(gff: &Gff) -> Option<&[GffStruct]> {
@@ -372,6 +387,36 @@ fn leader_list_from_gff(gff: &Gff) -> Option<&[GffStruct]> {
             Some(GffValue::List(list)) => Some(list.as_slice()),
             _ => None,
         },
+    }
+}
+
+fn validate_leader_list_index(
+    report: &mut SaveValidationReport,
+    row: usize,
+    character: &CharacterModel,
+    list_len: usize,
+    resource_label: &str,
+) {
+    let path = format!("model.characters[{row}].leader_list_index");
+    match character.leader_list_index {
+        Some(index) => {
+            if index >= list_len {
+                report.push_error(
+                    "leader_list_index_out_of_range",
+                    path,
+                    format!(
+                        "leader index {index} exceeds {resource_label} player list length {list_len}."
+                    ),
+                );
+            }
+        }
+        None => report.push_warning(
+            "leader_list_index_missing",
+            path,
+            format!(
+                "leader source defaults to player-list index 0 for `{resource_label}` because no explicit index is set."
+            ),
+        ),
     }
 }
 
@@ -527,6 +572,7 @@ mod tests {
                 },
                 characters: vec![CharacterModel {
                     source: "leader:module".to_string(),
+                    leader_list_index: Some(0),
                     tag: String::new(),
                     first_name: String::new(),
                 }],

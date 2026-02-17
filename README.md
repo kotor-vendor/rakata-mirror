@@ -33,8 +33,8 @@ The workspace is organized into focused crates:
 - **[Contributing](docs/CONTRIBUTING.md)**: Licensing, clean-room policy, and testing standards.
 - **[Legal & Compliance](docs/LEGAL.md)**: Interoperability statutes and project intent.
 
-See also `TODO.md` for active tasks.
+See also [TODO](TODO.md) for active tasks.
 
 ## License
 
-See `LICENSE` and `THIRD_PARTY_NOTICES.md`.
+See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).

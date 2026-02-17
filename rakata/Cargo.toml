@@ -1,0 +1,12 @@
+[package]
+name = "rakata"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rakata-core.workspace = true
+rakata-formats.workspace = true
+rakata-generics.workspace = true
+rakata-extract.workspace = true

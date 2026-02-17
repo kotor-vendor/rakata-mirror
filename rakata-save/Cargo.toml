@@ -1,0 +1,12 @@
+[package]
+name = "rakata-save"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono = "0.4"
+rakata-core = { workspace = true }
+rakata-formats = { workspace = true }
+thiserror = { workspace = true }

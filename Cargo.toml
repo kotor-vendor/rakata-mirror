@@ -1,17 +1,17 @@
 [workspace]
 members = [
-    "kotor-core",
-    "kotor-formats",
-    "kotor-generics",
-    "kotor-extract",
-    "kotor",
-    "kotor-save",
-    "kotor-saveeditor",
+    "rakata-core",
+    "rakata-formats",
+    "rakata-generics",
+    "rakata-extract",
+    "rakata",
+    "rakata-save",
+    "rakata-saveeditor",
 ]
 resolver = "2"
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false
@@ -19,11 +19,11 @@ publish = false
 [workspace.dependencies]
 ddsfile = "0.5"
 encoding_rs = "0.8"
-kotor-core = { path = "kotor-core" }
-kotor-extract = { path = "kotor-extract" }
-kotor-formats = { path = "kotor-formats" }
-kotor-generics = { path = "kotor-generics" }
-kotor-save = { path = "kotor-save" }
+rakata-core = { path = "rakata-core" }
+rakata-extract = { path = "rakata-extract" }
+rakata-formats = { path = "rakata-formats" }
+rakata-generics = { path = "rakata-generics" }
+rakata-save = { path = "rakata-save" }
 lzma-rust2 = { version = "0.13", default-features = false, features = ["std", "encoder"] }
 num_enum = "0.7"
 thiserror = "2"

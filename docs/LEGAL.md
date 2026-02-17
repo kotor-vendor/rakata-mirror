@@ -3,7 +3,7 @@
 **Disclaimer:** The maintainers of this project are not lawyers. The following information references specific legal statutes regarding interoperability and reverse engineering to demonstrate this project's commitment to lawful development.
 
 ## 1. Project Intent
-**kotor-rs** is an open-source research project and software library designed to facilitate **interoperability** with the data formats used by the game *Star Wars: Knights of the Old Republic* (KOTOR).
+**rakata-rs** is an open-source research project and software library designed to facilitate **interoperability** with the data formats used by the game *Star Wars: Knights of the Old Republic* (KOTOR).
 
 * **Goal:** To allow users to access, read, and modify their own legally purchased game files on modern operating systems (Linux/Windows) using open-source tools.
 * **No Pyramiding:** This project does **not** bypass, strip, or defeat any Digital Rights Management (DRM) or encryption intended to control access to the game's executable. It solely parses static data files (e.g., `.rim`, `.bif`, `.mdl`) for the purpose of compatibility.

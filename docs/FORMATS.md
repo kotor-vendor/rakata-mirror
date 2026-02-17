@@ -1,6 +1,8 @@
 # Format Implementation Reference
 
-This table tracks the implementation status of KotOR file formats in `kotor-formats`.
+This table tracks the implementation status of KotOR file formats in `rakata-formats`.
+
+This snapshot represents the `v0.2.0` baseline; new feature-surface expansion is planned for `v0.3.0`.
 
 **Status Legend**:
 *   `Full`: Binary reader/writer implemented with roundtrip tests.
@@ -30,7 +32,7 @@ This table tracks the implementation status of KotOR file formats in `kotor-form
 
 ## Missing / Deferred Formats
 
-These formats are currently unimplemented in `kotor-formats`.
+These formats are currently unimplemented in `rakata-formats`.
 
 | Format | Status | Notes |
 |---|---|---|

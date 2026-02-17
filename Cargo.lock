@@ -1749,81 +1749,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
-name = "kotor"
-version = "0.1.0"
-dependencies = [
- "kotor-core",
- "kotor-extract",
- "kotor-formats",
- "kotor-generics",
-]
-
-[[package]]
-name = "kotor-core"
-version = "0.1.0"
-dependencies = [
- "encoding_rs",
- "num_enum",
- "thiserror 2.0.18",
- "tracing",
-]
-
-[[package]]
-name = "kotor-extract"
-version = "0.1.0"
-dependencies = [
- "kotor-core",
- "kotor-formats",
- "thiserror 2.0.18",
- "tracing",
-]
-
-[[package]]
-name = "kotor-formats"
-version = "0.1.0"
-dependencies = [
- "ddsfile",
- "kotor-core",
- "lzma-rust2",
- "num_enum",
- "thiserror 2.0.18",
- "tinytga",
- "tracing",
-]
-
-[[package]]
-name = "kotor-generics"
-version = "0.1.0"
-dependencies = [
- "kotor-core",
- "kotor-formats",
- "thiserror 2.0.18",
-]
-
-[[package]]
-name = "kotor-save"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "kotor-core",
- "kotor-formats",
- "thiserror 2.0.18",
-]
-
-[[package]]
-name = "kotor-saveeditor"
-version = "0.1.0"
-dependencies = [
- "eframe",
- "egui",
- "egui-probe",
- "kotor-save",
- "rfd",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "lazy_static"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2671,6 +2596,81 @@ name = "r-efi"
 version = "5.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f"
+
+[[package]]
+name = "rakata"
+version = "0.2.0"
+dependencies = [
+ "rakata-core",
+ "rakata-extract",
+ "rakata-formats",
+ "rakata-generics",
+]
+
+[[package]]
+name = "rakata-core"
+version = "0.2.0"
+dependencies = [
+ "encoding_rs",
+ "num_enum",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
+name = "rakata-extract"
+version = "0.2.0"
+dependencies = [
+ "rakata-core",
+ "rakata-formats",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
+name = "rakata-formats"
+version = "0.2.0"
+dependencies = [
+ "ddsfile",
+ "lzma-rust2",
+ "num_enum",
+ "rakata-core",
+ "thiserror 2.0.18",
+ "tinytga",
+ "tracing",
+]
+
+[[package]]
+name = "rakata-generics"
+version = "0.2.0"
+dependencies = [
+ "rakata-core",
+ "rakata-formats",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rakata-save"
+version = "0.2.0"
+dependencies = [
+ "chrono",
+ "rakata-core",
+ "rakata-formats",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "rakata-saveeditor"
+version = "0.2.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "egui-probe",
+ "rakata-save",
+ "rfd",
+ "tracing",
+ "tracing-subscriber",
+]
 
 [[package]]
 name = "range-alloc"

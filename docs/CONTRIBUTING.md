@@ -1,6 +1,6 @@
 # Contributing Guide
 
-This document defines the compliance and contribution rules for the `kotor-rs` workspace.
+This document defines the compliance and contribution rules for the `rakata-rs` workspace.
 
 ## License Policy
 
@@ -30,6 +30,8 @@ Every new format implementation must include:
 *   **Module Documentation**: Clear rustdoc overview of the format layout.
 
 ## Release Process
+
+Current planning policy: `v0.2.0` is the stabilization baseline, and net-new feature work should target `v0.3.0` unless explicitly reprioritized.
 
 Before creating a release:
 

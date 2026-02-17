@@ -1,6 +1,6 @@
 # Architecture Guide
 
-This document defines the architectural contract for the `kotor-rs` workspace.
+This document defines the architectural contract for the `rakata-rs` workspace.
 
 ## Core Principles
 
@@ -15,7 +15,7 @@ This document defines the architectural contract for the `kotor-rs` workspace.
     *   Writers avoid dropping information that was present in source data.
 
 3.  **Strict Text Handling**
-    *   Use strict decode/encode paths in core format APIs via `kotor-core::text`.
+    *   Use strict decode/encode paths in core format APIs via `rakata-core::text`.
     *   Do not silently replace unrepresentable characters.
 
 4.  **Deterministic Behavior**
@@ -32,13 +32,13 @@ This document defines the architectural contract for the `kotor-rs` workspace.
 
 The workspace is organized into a one-way dependency chain:
 
-*   **`kotor-core`**: Foundational primitives (`ResRef`, `ResourceType`, `ResourceId`) and core utilities (`fs`, `text`).
-*   **`kotor-formats`**: Binary format parsers/writers (GFF, ERF, RIM, KEY/BIF, etc.). Implementation-focused.
-*   **`kotor-generics`**: Higher-level typed wrappers around GFF-backed resources (`ARE`, `UTC`, `UTI`, etc.).
-*   **`kotor-extract`**: Resource resolution logic, composite module handling (`.mod` + `_s.rim`), and file system abstraction.
-*   **`kotor-save`**: Save-domain read/write orchestration over canonical formats.
-*   **`kotor`**: Facade crate re-exporting the ecosystem.
-*   **`kotor-saveeditor`**: Application layer (GUI) consuming `kotor-save`.
+*   **`rakata-core`**: Foundational primitives (`ResRef`, `ResourceType`, `ResourceId`) and core utilities (`fs`, `text`).
+*   **`rakata-formats`**: Binary format parsers/writers (GFF, ERF, RIM, KEY/BIF, etc.). Implementation-focused.
+*   **`rakata-generics`**: Higher-level typed wrappers around GFF-backed resources (`ARE`, `UTC`, `UTI`, etc.).
+*   **`rakata-extract`**: Resource resolution logic, composite module handling (`.mod` + `_s.rim`), and file system abstraction.
+*   **`rakata-save`**: Save-domain read/write orchestration over canonical formats.
+*   **`rakata`**: Facade crate re-exporting the ecosystem.
+*   **`rakata-saveeditor`**: Application layer (GUI) consuming `rakata-save`.
 
 ## Format API Contract
 

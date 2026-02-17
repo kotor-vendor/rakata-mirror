@@ -28,6 +28,8 @@ pub enum ResRefError {
 /// KotOR resource references are case-insensitive identifiers with a maximum
 /// length of 16 characters. This type stores the lowercase canonical form.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(try_from = "String", into = "String"))]
 pub struct ResRef(String);
 
 impl ResRef {
@@ -66,10 +68,24 @@ impl ResRef {
     }
 }
 
+impl From<ResRef> for String {
+    fn from(val: ResRef) -> Self {
+        val.0
+    }
+}
+
 impl TryFrom<&str> for ResRef {
     type Error = ResRefError;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl TryFrom<String> for ResRef {
+    type Error = ResRefError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::new(value)
     }
 }

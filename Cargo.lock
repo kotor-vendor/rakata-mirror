@@ -2634,6 +2634,7 @@ version = "0.2.0"
 dependencies = [
  "encoding_rs",
  "num_enum",
+ "serde",
  "thiserror 2.0.18",
  "tracing",
 ]

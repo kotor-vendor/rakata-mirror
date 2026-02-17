@@ -8,9 +8,11 @@ publish.workspace = true
 [features]
 default = []
 tracing = ["dep:tracing"]
+serde = ["dep:serde"]
 
 [dependencies]
 encoding_rs.workspace = true
 num_enum.workspace = true
+serde = { workspace = true, optional = true, features = ["derive"] }
 thiserror.workspace = true
 tracing = { workspace = true, optional = true }

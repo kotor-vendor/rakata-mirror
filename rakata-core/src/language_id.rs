@@ -5,6 +5,8 @@ use std::fmt::{Display, Formatter};
 /// This wrapper preserves unknown/custom IDs losslessly while making language
 /// semantics explicit at API boundaries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
 pub struct LanguageId(u32);
 
 impl LanguageId {

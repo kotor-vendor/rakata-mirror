@@ -35,6 +35,9 @@
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Serialize};
+
 use rakata_core::{
     decode_text_strict, encode_text, text_encoding_for_language, DecodeTextError, EncodeTextError,
     LanguageId, ResRef, ResRefError, TextEncoding,
@@ -52,6 +55,7 @@ const FILE_HEADER_SIZE: usize = 20;
 const ENTRY_SIZE: usize = 40;
 /// In-memory representation of a TLK talk table.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Tlk {
     /// Language identifier stored in TLK header.
     pub language_id: LanguageId,
@@ -87,6 +91,7 @@ impl EncodeBinary for Tlk {
 
 /// One TLK string entry and its metadata flags.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct TlkEntry {
     /// Localized text payload.
     pub text: String,
@@ -390,6 +395,46 @@ fn write_resref_field<W: Write>(writer: &mut W, resref: &ResRef) -> Result<(), T
     writer.write_all(&field)?;
     Ok(())
 }
+
+//
+// Serde Support (JSON)
+//
+
+#[cfg(feature = "serde")]
+mod serde_impl {
+    use super::*;
+    use serde_json::{from_slice, from_str, to_string_pretty, to_vec_pretty};
+
+    /// Serializes a TLK to JSON string.
+    pub fn write_tlk_to_json(tlk: &Tlk) -> Result<String, TlkBinaryError> {
+        to_string_pretty(tlk)
+            .map_err(|e| TlkBinaryError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))
+    }
+
+    /// Serializes a TLK to JSON bytes.
+    pub fn write_tlk_to_json_vec(tlk: &Tlk) -> Result<Vec<u8>, TlkBinaryError> {
+        to_vec_pretty(tlk)
+            .map_err(|e| TlkBinaryError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))
+    }
+
+    /// Deserializes a TLK from JSON string.
+    pub fn read_tlk_from_json(json: &str) -> Result<Tlk, TlkBinaryError> {
+        from_str(json)
+            .map_err(|e| TlkBinaryError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))
+    }
+
+    /// Deserializes a TLK from JSON bytes.
+    pub fn read_tlk_from_json_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
+        from_slice(bytes)
+            .map_err(|e| TlkBinaryError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))
+    }
+}
+
+// Re-export serde functions for convenient access
+#[cfg(feature = "serde")]
+pub use serde_impl::{
+    read_tlk_from_json, read_tlk_from_json_bytes, write_tlk_to_json, write_tlk_to_json_vec,
+};
 
 #[cfg(test)]
 mod tests {

@@ -29,7 +29,32 @@ Current release positioning: `v0.2.0` is the baseline release; feature growth is
 
 ## Future Phases
 
-### Phase 7: Application Polish (`rakata-saveeditor`, target: v0.3.0)
+### Phase 7: Tooling & Interop (v0.3.0)
+**Goal**: Enable human-readable serialization for interoperability with community tools and external editing pipelines.
+
+This phase adds serde-based serialization (CSV/JSON) as an "explicitly non-canonical convenience layer" enabling diff-friendly editing, version control, and cross-tool compatibility without affecting canonical binary parity.
+
+1.  **2DA Serialization (Priority: High)**:
+    *   Add `serde` feature to `rakata-formats`.
+    *   Implement CSV read/write for `TwoDa`.
+    *   Implement JSON read/write for `TwoDa`.
+    *   Add format autodetection from extension/header.
+2.  **GFF Serialization (Priority: High, mid-v0.3.0)**:
+    *   Implement JSON serialization for `Gff`, `GffStruct`, `GffValue`.
+    *   Design diff-friendly JSON schema (sorted keys, consistent ordering).
+    *   This enables tools like KotorDiff-style comparison.
+3.  **TLK Serialization (Priority: Low, deferred to v0.4.0+)**:
+    *   JSON serialization for `TalkTable` if workflow demand justifies it.
+4.  **Audio Helpers**:
+    *   Optional WAV PCM/ADPCM decode helpers for playback/analysis tooling.
+
+**Interoperability Rationale**: Inspired by xoreos-tools (XML) and PyKotor (JSON/CSV), these formats enable:
+- Debugging other tools (spotting corruption in diffs)
+- Version control for mod source files
+- External editing in any text editor
+- Cross-tool compatibility pipelines
+
+### Phase 8: Application Polish (`rakata-saveeditor`, target: v0.3.0)
 **Goal**: Deliver a robust, usable desktop save editor for K1.
 
 1.  **UX Hardening**:

@@ -8,14 +8,18 @@ publish.workspace = true
 [features]
 default = []
 bzf = ["dep:lzma-rust2"]
+serde = ["dep:serde", "dep:serde_json", "dep:csv"]
 tga-source-preserving = []
 tracing = ["dep:tracing"]
 
 [dependencies]
+csv = { workspace = true, optional = true }
 ddsfile.workspace = true
 rakata-core.workspace = true
 lzma-rust2 = { workspace = true, optional = true }
 num_enum.workspace = true
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 tinytga.workspace = true
 thiserror.workspace = true
 tracing = { workspace = true, optional = true }

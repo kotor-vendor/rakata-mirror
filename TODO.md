@@ -9,11 +9,37 @@ For a high-level strategic view, see [docs/ROADMAP.md](docs/ROADMAP.md).
 - [ ] **LTR Parity**: Add fixture-driven parity tests once a distributable `.ltr` fixture is available.
 
 ### Tooling & Interop (Target: v0.3.0)
-- [ ] **Serde Support**: Implement serde-oriented tooling serialization surfaces where useful (explicitly non-canonical convenience layer).
-- [ ] **2DA Export**: Deliver first serde-backed tooling APIs for `2DA` (CSV/JSON read/write + explicit autodetect helpers).
-- [ ] **Audio Helpers**: Implement optional WAV PCM/ADPCM decode helpers for playback/analysis tooling.
-- [ ] **Walkmesh ASCII**: Implement optional BWM ASCII import/export APIs for editor workflows.
-- [ ] **Model Inspection**: Implement initial MDL support slice (read/inspect baseline with canonical evidence-driven behavior).
+
+#### Serde/Serialization Overview
+This work enables interoperability with community tools and external editing pipelines (inspired by xoreos-tools XML and PyKotor JSON/CSV conversions). The goal is to provide human-readable, diff-friendly formats for editing, debugging, and version control — without compromising canonical binary parity.
+
+**Philosophy**: "Explicitly non-canonical convenience layer" — serde output is for tooling, not for canonical game data.
+
+- [ ] **Add Serde Feature Flags**: Add optional `serde` feature to `rakata-formats` with `serde_json` and `csv` dependencies.
+
+#### 2DA Serialization (Priority: High)
+- [ ] **2DA → CSV**: Implement CSV read/write with `serde` feature.
+- [ ] **2DA → JSON**: Implement JSON read/write with `serde` feature.
+- [ ] **2DA Autodetect**: Add format detection from file extension/header.
+- [ ] **2DA Roundtrip Tests**: Verify CSV/JSON → binary roundtrip fidelity.
+
+#### GFF Serialization (Priority: High, Deferred to mid-v0.3.0)
+- [ ] **GFF → JSON**: Implement JSON serialization for `Gff`, `GffStruct`, `GffValue`.
+- [ ] **JSON → GFF**: Implement JSON deserialization back to binary.
+- [ ] **GFF Diff-Friendly Output**: Design JSON schema for clean diffs (sorted keys, consistent ordering).
+- [ ] **GFF Roundtrip Tests**: Verify JSON → binary roundtrip fidelity.
+
+#### TLK Serialization (Priority: Low, Deferred to v0.4.0+)
+- [ ] **TLK → JSON**: Implement JSON serialization for `TalkTable`.
+- [ ] **TLK Roundtrip Tests**: Verify JSON → binary roundtrip.
+
+#### Audio Helpers (Priority: Medium)
+- [ ] **WAV PCM Decode**: Optional PCM decode helpers for playback/analysis tooling.
+- [ ] **WAV ADPCM Decode**: Optional ADPCM decode helpers.
+
+#### Walkmesh & Model (Priority: Low)
+- [ ] **BWM ASCII I/O**: Optional BWM ASCII import/export for editor workflows.
+- [ ] **MDL Inspection**: Initial MDL read/inspect baseline (time-boxed spike, not mainline).
 
 ### Observability
 - [ ] **Tracing Expansion**: Expand `rakata-formats` instrumentation to remaining modules where diagnostics justify it (keep noise low and use structured fields).

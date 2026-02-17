@@ -32,7 +32,12 @@ use std::collections::HashMap;
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
-use rakata_core::{decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding};
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Serialize};
+
+use rakata_core::{
+    decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding,
+};
 
 use crate::binary::{self, DecodeBinary, EncodeBinary};
 
@@ -61,6 +66,7 @@ impl Default for TwoDaBinaryOptions {
 /// The structure keeps header order and row order stable so a write->read
 /// roundtrip remains deterministic.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct TwoDa {
     /// Ordered column headers.
     pub headers: Vec<String>,
@@ -146,6 +152,7 @@ impl EncodeBinary for TwoDa {
 
 /// One row in a 2DA table.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct TwoDaRow {
     /// Row label written in the row-label table.
     pub label: String,
@@ -527,6 +534,207 @@ fn split_tabbed(bytes: &[u8]) -> Vec<&[u8]> {
     }
     out.push(&bytes[start..]);
     out
+}
+
+//
+// Serde Support (CSV/JSON)
+//
+
+#[cfg(feature = "serde")]
+mod serde_impl {
+    use super::*;
+
+    pub mod csv_impl {
+        use super::*;
+        use csv::{ReaderBuilder, StringRecord, WriterBuilder};
+
+        /// Reads a 2DA from CSV format.
+        pub fn read_twoda_from_csv<R: Read>(reader: &mut R) -> Result<TwoDa, TwoDaBinaryError> {
+            let mut csv_reader = ReaderBuilder::new()
+                .has_headers(true)
+                .flexible(true)
+                .trim(::csv::Trim::All)
+                .from_reader(reader);
+
+            let headers: Vec<String> = csv_reader
+                .headers()
+                .map_err(|e| TwoDaBinaryError::InvalidTable(e.to_string()))?
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+
+            // Interoperability Convention:
+            // The first column in 2DA CSVs is reserved for the row label.
+            // Some tools explicitly name it "label", while others leave it implicit.
+            // We strip the first column from the header list to treat it as metadata.
+            let actual_headers = if headers.first().map(|s| s == "label").unwrap_or(false) {
+                headers[1..].to_vec()
+            } else if !headers.is_empty() {
+                // If the first header is not "label", we still assume the first column
+                // of data is the row label, matching standard 2DA-to-CSV tooling behavior.
+                headers[1..].to_vec()
+            } else {
+                Vec::new()
+            };
+
+            let mut twoda = TwoDa::new(actual_headers);
+
+            for result in csv_reader.records() {
+                let record = result.map_err(|e| TwoDaBinaryError::InvalidTable(e.to_string()))?;
+                if record.is_empty() {
+                    continue;
+                }
+
+                // First field is the row label
+                let label = record.get(0).unwrap_or_default().to_string();
+                // Remaining fields are cells
+                let cells: Vec<String> = record.iter().skip(1).map(|s| s.to_string()).collect();
+
+                // Ensure row width matches the header count.
+                if cells.len() != twoda.headers.len() {
+                    return Err(TwoDaBinaryError::InvalidTable(format!(
+                        "row width mismatch: expected {}, got {}",
+                        twoda.headers.len(),
+                        cells.len()
+                    )));
+                }
+
+                twoda.push_row(label, cells)?;
+            }
+
+            Ok(twoda)
+        }
+
+        /// Writes a 2DA to CSV format.
+        pub fn write_twoda_to_csv<W: Write>(
+            writer: &mut W,
+            twoda: &TwoDa,
+        ) -> Result<(), TwoDaBinaryError> {
+            validate_twoda(twoda)?;
+
+            let mut csv_writer = WriterBuilder::new().has_headers(true).from_writer(writer);
+
+            // Write header row: label column + actual column headers
+            let mut header_record = StringRecord::new();
+            header_record.push_field("label");
+            for header in &twoda.headers {
+                header_record.push_field(header);
+            }
+            csv_writer
+                .write_record(&header_record)
+                .map_err(|e| TwoDaBinaryError::InvalidTable(e.to_string()))?;
+
+            // Write data rows
+            for row in &twoda.rows {
+                let mut record = StringRecord::new();
+                record.push_field(&row.label);
+                for cell in &row.cells {
+                    record.push_field(cell);
+                }
+                csv_writer
+                    .write_record(&record)
+                    .map_err(|e| TwoDaBinaryError::InvalidTable(e.to_string()))?;
+            }
+
+            csv_writer
+                .flush()
+                .map_err(|e| TwoDaBinaryError::InvalidTable(e.to_string()))?;
+
+            Ok(())
+        }
+
+        /// Serializes a 2DA to a CSV byte vector.
+        pub fn write_twoda_to_csv_vec(twoda: &TwoDa) -> Result<Vec<u8>, TwoDaBinaryError> {
+            let mut cursor = Cursor::new(Vec::new());
+            write_twoda_to_csv(&mut cursor, twoda)?;
+            Ok(cursor.into_inner())
+        }
+
+        /// Parses a 2DA from CSV bytes.
+        pub fn read_twoda_from_csv_bytes(bytes: &[u8]) -> Result<TwoDa, TwoDaBinaryError> {
+            let mut cursor = Cursor::new(bytes);
+            read_twoda_from_csv(&mut cursor)
+        }
+    }
+
+    pub mod json_impl {
+        use super::*;
+        use serde_json::{from_slice, from_str, to_string_pretty, to_vec};
+
+        /// Serializes a 2DA to JSON.
+        pub fn write_twoda_to_json(twoda: &TwoDa) -> Result<String, TwoDaBinaryError> {
+            to_string_pretty(twoda).map_err(|e| TwoDaBinaryError::InvalidTable(e.to_string()))
+        }
+
+        /// Serializes a 2DA to JSON bytes.
+        pub fn write_twoda_to_json_vec(twoda: &TwoDa) -> Result<Vec<u8>, TwoDaBinaryError> {
+            to_vec(twoda).map_err(|e| TwoDaBinaryError::InvalidTable(e.to_string()))
+        }
+
+        /// Deserializes a 2DA from JSON.
+        pub fn read_twoda_from_json(json: &str) -> Result<TwoDa, TwoDaBinaryError> {
+            from_str(json).map_err(|e| TwoDaBinaryError::InvalidTable(e.to_string()))
+        }
+
+        /// Deserializes a 2DA from JSON bytes.
+        pub fn read_twoda_from_json_bytes(bytes: &[u8]) -> Result<TwoDa, TwoDaBinaryError> {
+            from_slice(bytes).map_err(|e| TwoDaBinaryError::InvalidTable(e.to_string()))
+        }
+    }
+}
+
+#[cfg(feature = "serde")]
+pub use serde_impl::csv_impl::{
+    read_twoda_from_csv, read_twoda_from_csv_bytes, write_twoda_to_csv, write_twoda_to_csv_vec,
+};
+
+#[cfg(feature = "serde")]
+pub use serde_impl::json_impl::{
+    read_twoda_from_json, read_twoda_from_json_bytes, write_twoda_to_json, write_twoda_to_json_vec,
+};
+
+/// Auto-detects the format from file extension and reads accordingly.
+///
+/// Supported extensions (case-insensitive):
+/// - `.2da`, `.bif`, `.mod`, `.erf`, `.rim` (or unknown) -> binary 2DA
+/// - `.csv` -> CSV format
+/// - `.json` -> JSON format
+pub fn read_twoda_auto<R: Read>(
+    reader: &mut R,
+    name_or_extension: &str,
+) -> Result<TwoDa, TwoDaBinaryError> {
+    let ext = if let Some(idx) = name_or_extension.rfind('.') {
+        &name_or_extension[idx + 1..]
+    } else {
+        name_or_extension
+    };
+
+    match ext.to_lowercase().as_str() {
+        "csv" => {
+            #[cfg(feature = "serde")]
+            {
+                read_twoda_from_csv(reader)
+            }
+            #[cfg(not(feature = "serde"))]
+            Err(TwoDaBinaryError::InvalidTable(
+                "CSV format requires serde feature".into(),
+            ))
+        }
+        "json" => {
+            #[cfg(feature = "serde")]
+            {
+                // JSON requires reading to end to parse
+                let mut bytes = Vec::new();
+                reader.read_to_end(&mut bytes)?;
+                read_twoda_from_json_bytes(&bytes)
+            }
+            #[cfg(not(feature = "serde"))]
+            Err(TwoDaBinaryError::InvalidTable(
+                "JSON format requires serde feature".into(),
+            ))
+        }
+        _ => read_twoda(reader),
+    }
 }
 
 #[cfg(test)]

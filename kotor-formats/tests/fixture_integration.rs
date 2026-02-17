@@ -11,23 +11,19 @@ use kotor_formats::{
     TpcHeader, Wav, WavEncoding, WavEncodingCode, WavType, WavWaveMetadata,
 };
 
-const TEST_TLK: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.tlk");
-const TEST_GFF: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.gff");
-const TEST_ERF: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.erf");
-const TEST_RIM: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.rim");
-const TEST_BIF: &[u8] =
-    include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/k1_player.bif");
-const TEST_LIP: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.lip");
-const TEST_SSF: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.ssf");
-const TEST_LYT: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.lyt");
-const TEST_VIS: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.vis");
-const TEST_TXI: &[u8] =
-    include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/textures/lbl_menudarr.txi",);
-const TEST_TGA: &[u8] =
-    include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/textures/cube/cm_506ond.tga",);
-const TEST_WAV: &[u8] =
-    include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test_wav_mono_22k_16bit.wav",);
-const TEST_WOK: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.wok");
+const TEST_TLK: &[u8] = include_bytes!("../../fixtures/test.tlk");
+const TEST_GFF: &[u8] = include_bytes!("../../fixtures/test.gff");
+const TEST_ERF: &[u8] = include_bytes!("../../fixtures/test.erf");
+const TEST_RIM: &[u8] = include_bytes!("../../fixtures/test.rim");
+const TEST_BIF: &[u8] = include_bytes!("../../fixtures/k1_player.bif");
+const TEST_LIP: &[u8] = include_bytes!("../../fixtures/test.lip");
+const TEST_SSF: &[u8] = include_bytes!("../../fixtures/test.ssf");
+const TEST_LYT: &[u8] = include_bytes!("../../fixtures/test.lyt");
+const TEST_VIS: &[u8] = include_bytes!("../../fixtures/test.vis");
+const TEST_TXI: &[u8] = include_bytes!("../../fixtures/textures/lbl_menudarr.txi",);
+const TEST_TGA: &[u8] = include_bytes!("../../fixtures/textures/cube/cm_506ond.tga",);
+const TEST_WAV: &[u8] = include_bytes!("../../fixtures/test_wav_mono_22k_16bit.wav",);
+const TEST_WOK: &[u8] = include_bytes!("../../fixtures/test.wok");
 
 #[test]
 fn synthetic_roundtrip_twoda() {

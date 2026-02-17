@@ -235,10 +235,8 @@ pub fn write_utw_to_vec(utw: &Utw) -> Result<Vec<u8>, UtwError> {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTW: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.utw");
-    const PYKOTOR_TAR05_UTW: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/tar05_sw05aa10.utw");
+    const PYKOTOR_TEST_UTW: &[u8] = include_bytes!("../../fixtures/test.utw");
+    const PYKOTOR_TAR05_UTW: &[u8] = include_bytes!("../../fixtures/tar05_sw05aa10.utw");
 
     #[test]
     fn reads_core_utw_fields_from_fixture() {

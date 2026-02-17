@@ -298,10 +298,8 @@ pub fn write_lip_to_vec(lip: &Lip) -> Result<Vec<u8>, LipBinaryError> {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_LIP: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.lip");
-    const PYKOTOR_CORRUPTED_LIP: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test_corrupted.lip");
+    const PYKOTOR_TEST_LIP: &[u8] = include_bytes!("../../fixtures/test.lip");
+    const PYKOTOR_CORRUPTED_LIP: &[u8] = include_bytes!("../../fixtures/test_corrupted.lip");
 
     #[test]
     fn parses_pykotor_lip_fixture() {

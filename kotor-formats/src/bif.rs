@@ -911,8 +911,7 @@ fn encode_bzf_payload(payload: &[u8]) -> Result<Vec<u8>, BifBinaryError> {
 mod tests {
     use super::*;
 
-    const PYKOTOR_K1_PLAYER_BIF: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/k1_player.bif");
+    const PYKOTOR_K1_PLAYER_BIF: &[u8] = include_bytes!("../../fixtures/k1_player.bif");
 
     #[test]
     fn parses_pykotor_bif_fixture() {

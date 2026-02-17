@@ -495,12 +495,8 @@ fn parse_coordinate_line(line: &str) -> Option<TxiCoordinate> {
 mod tests {
     use super::*;
 
-    const PYKOTOR_MENU_FONT_TXI: &[u8] = include_bytes!(
-        "../../PyKotor/Libraries/PyKotor/tests/test_files/textures/lbl_menudarr.txi"
-    );
-    const PYKOTOR_CUBE_TXI: &[u8] = include_bytes!(
-        "../../PyKotor/Libraries/PyKotor/tests/test_files/textures/cube/cm_506ond.txi"
-    );
+    const PYKOTOR_MENU_FONT_TXI: &[u8] = include_bytes!("../../fixtures/textures/lbl_menudarr.txi");
+    const PYKOTOR_CUBE_TXI: &[u8] = include_bytes!("../../fixtures/textures/cube/cm_506ond.txi");
 
     #[test]
     fn parses_pykotor_fixture_txi() {

@@ -1229,9 +1229,7 @@ fn validate_uncompressed_source_size(raw: &RawTga<'_>) -> Result<(), TgaBinaryEr
 mod tests {
     use super::*;
 
-    const PYKOTOR_CUBE_TGA: &[u8] = include_bytes!(
-        "../../PyKotor/Libraries/PyKotor/tests/test_files/textures/cube/cm_506ond.tga"
-    );
+    const PYKOTOR_CUBE_TGA: &[u8] = include_bytes!("../../fixtures/textures/cube/cm_506ond.tga");
 
     struct TestHeaderSpec {
         color_map_type: u8,

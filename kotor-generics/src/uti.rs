@@ -480,8 +480,7 @@ pub fn write_uti_to_vec(uti: &Uti) -> Result<Vec<u8>, UtiError> {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTI: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.uti");
+    const PYKOTOR_TEST_UTI: &[u8] = include_bytes!("../../fixtures/test.uti");
 
     #[test]
     fn reads_core_uti_fields_from_fixture() {

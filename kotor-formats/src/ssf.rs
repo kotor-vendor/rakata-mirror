@@ -377,12 +377,9 @@ fn write_u32<W: Write>(writer: &mut W, value: u32) -> Result<(), SsfBinaryError>
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_SSF: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.ssf");
-    const PYKOTOR_ITHORIAN_SSF: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/n_ithorian.ssf");
-    const PYKOTOR_CORRUPTED_SSF: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test_corrupted.ssf");
+    const PYKOTOR_TEST_SSF: &[u8] = include_bytes!("../../fixtures/test.ssf");
+    const PYKOTOR_ITHORIAN_SSF: &[u8] = include_bytes!("../../fixtures/n_ithorian.ssf");
+    const PYKOTOR_CORRUPTED_SSF: &[u8] = include_bytes!("../../fixtures/test_corrupted.ssf");
 
     #[test]
     fn parses_pykotor_ssf_fixture() {

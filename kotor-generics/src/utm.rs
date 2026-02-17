@@ -320,8 +320,7 @@ pub fn write_utm_to_vec(utm: &Utm) -> Result<Vec<u8>, UtmError> {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTM: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.utm");
+    const PYKOTOR_TEST_UTM: &[u8] = include_bytes!("../../fixtures/test.utm");
 
     #[test]
     fn reads_core_utm_fields_from_fixture() {

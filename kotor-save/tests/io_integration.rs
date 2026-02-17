@@ -260,8 +260,7 @@ fn door_parsing_prefers_typed_git_matching_module_resref() {
     let bytes = fs::read(&save_path).expect("save should be readable");
     let mut archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
 
-    let fixture_dir =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../PyKotor/Libraries/PyKotor/tests/test_files");
+    let fixture_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures");
     let wrong_git_bytes =
         fs::read(fixture_dir.join("test.git")).expect("wrong git fixture should be readable");
     let right_git_bytes = fs::read(fixture_dir.join("k1_same_git_test.git"))
@@ -319,8 +318,7 @@ fn door_parsing_accepts_area_resref_git_for_prefixed_module_name() {
     let bytes = fs::read(&save_path).expect("save should be readable");
     let mut archive = read_save_archive_from_bytes(&bytes).expect("archive should parse");
 
-    let fixture_dir =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../PyKotor/Libraries/PyKotor/tests/test_files");
+    let fixture_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures");
     let git_bytes =
         fs::read(fixture_dir.join("k1_same_git_test.git")).expect("git fixture should be readable");
 

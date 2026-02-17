@@ -383,10 +383,8 @@ pub fn write_uts_to_vec(uts: &Uts) -> Result<Vec<u8>, UtsError> {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTS: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.uts");
-    const PYKOTOR_TEST_K1_UTS: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test_k1.uts");
+    const PYKOTOR_TEST_UTS: &[u8] = include_bytes!("../../fixtures/test.uts");
+    const PYKOTOR_TEST_K1_UTS: &[u8] = include_bytes!("../../fixtures/test_k1.uts");
 
     #[test]
     fn reads_core_uts_fields_from_fixture() {

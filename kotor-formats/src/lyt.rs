@@ -496,10 +496,8 @@ fn write_cp1252<W: Write>(writer: &mut W, text: &str, context: String) -> Result
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_LYT: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.lyt");
-    const PYKOTOR_TEST_CORRUPTED_LYT: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test_corrupted.lyt");
+    const PYKOTOR_TEST_LYT: &[u8] = include_bytes!("../../fixtures/test.lyt");
+    const PYKOTOR_TEST_CORRUPTED_LYT: &[u8] = include_bytes!("../../fixtures/test_corrupted.lyt");
 
     #[test]
     fn parses_pykotor_lyt_fixture() {

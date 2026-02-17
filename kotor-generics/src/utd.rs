@@ -643,8 +643,7 @@ pub fn write_utd_to_vec(utd: &Utd) -> Result<Vec<u8>, UtdError> {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTD: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.utd");
+    const PYKOTOR_TEST_UTD: &[u8] = include_bytes!("../../fixtures/test.utd");
 
     #[test]
     fn reads_core_utd_fields_from_fixture() {

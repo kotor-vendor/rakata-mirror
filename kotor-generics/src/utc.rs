@@ -1196,8 +1196,7 @@ fn write_skill_rank(skill: &mut GffStruct, rank: u8) {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTC: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.utc");
+    const PYKOTOR_TEST_UTC: &[u8] = include_bytes!("../../fixtures/test.utc");
 
     #[test]
     fn reads_core_utc_fields_from_fixture() {

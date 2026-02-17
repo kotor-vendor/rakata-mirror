@@ -1356,10 +1356,8 @@ fn read_i32(bytes: &[u8], offset: usize) -> Result<i32, GffBinaryError> {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_GFF: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.gff");
-    const PYKOTOR_TEST_UTC: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.utc");
+    const PYKOTOR_TEST_GFF: &[u8] = include_bytes!("../../fixtures/test.gff");
+    const PYKOTOR_TEST_UTC: &[u8] = include_bytes!("../../fixtures/test.utc");
 
     #[test]
     fn roundtrip_gff_binary_with_all_core_field_variants() {

@@ -452,12 +452,9 @@ pub fn write_rim_to_vec(rim: &Rim) -> Result<Vec<u8>, RimBinaryError> {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_RIM: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.rim");
-    const PYKOTOR_CAPSULE_RIM: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/capsule.rim");
-    const PYKOTOR_CORRUPTED_RIM: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test_corrupted.rim");
+    const PYKOTOR_TEST_RIM: &[u8] = include_bytes!("../../fixtures/test.rim");
+    const PYKOTOR_CAPSULE_RIM: &[u8] = include_bytes!("../../fixtures/capsule.rim");
+    const PYKOTOR_CORRUPTED_RIM: &[u8] = include_bytes!("../../fixtures/test_corrupted.rim");
 
     #[test]
     fn parses_pykotor_rim_fixture() {

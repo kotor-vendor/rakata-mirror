@@ -12,10 +12,8 @@ use kotor_formats::{
     Erf, ErfFileType, Key, Rim, Tga, Tpc, TpcHeader,
 };
 
-const FIXTURE_TXI_CUBE: &[u8] =
-    include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/textures/cube/cm_506ond.txi");
-const FIXTURE_TXI_LABEL: &[u8] =
-    include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/textures/lbl_menudarr.txi");
+const FIXTURE_TXI_CUBE: &[u8] = include_bytes!("../../fixtures/textures/cube/cm_506ond.txi");
+const FIXTURE_TXI_LABEL: &[u8] = include_bytes!("../../fixtures/textures/lbl_menudarr.txi");
 
 #[derive(Debug, Clone, Copy)]
 struct QueryCase {

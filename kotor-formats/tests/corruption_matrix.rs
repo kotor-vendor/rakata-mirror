@@ -8,13 +8,12 @@ use kotor_formats::{
     Key, Tpc, TpcHeader,
 };
 
-const TEST_2DA: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.2da");
-const TEST_TLK: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.tlk");
-const TEST_GFF: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.gff");
-const TEST_ERF: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.erf");
-const TEST_RIM: &[u8] = include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.rim");
-const TEST_TGA: &[u8] =
-    include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/textures/cube/cm_506ond.tga",);
+const TEST_2DA: &[u8] = include_bytes!("../../fixtures/test.2da");
+const TEST_TLK: &[u8] = include_bytes!("../../fixtures/test.tlk");
+const TEST_GFF: &[u8] = include_bytes!("../../fixtures/test.gff");
+const TEST_ERF: &[u8] = include_bytes!("../../fixtures/test.erf");
+const TEST_RIM: &[u8] = include_bytes!("../../fixtures/test.rim");
+const TEST_TGA: &[u8] = include_bytes!("../../fixtures/textures/cube/cm_506ond.tga",);
 
 fn mutation_cases(seed: &[u8]) -> Vec<Vec<u8>> {
     let mut out = Vec::new();

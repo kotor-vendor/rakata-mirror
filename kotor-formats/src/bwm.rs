@@ -615,10 +615,8 @@ fn usize_to_u32(value: usize, field: &'static str) -> Result<u32, BwmBinaryError
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_WOK: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.wok");
-    const PYKOTOR_TOOLSET_WOK: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/zio006j.wok");
+    const PYKOTOR_TEST_WOK: &[u8] = include_bytes!("../../fixtures/test.wok");
+    const PYKOTOR_TOOLSET_WOK: &[u8] = include_bytes!("../../fixtures/zio006j.wok");
 
     fn synthetic_bwm() -> Bwm {
         Bwm {

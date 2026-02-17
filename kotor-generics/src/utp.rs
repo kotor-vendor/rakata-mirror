@@ -769,8 +769,7 @@ pub fn write_utp_to_vec(utp: &Utp) -> Result<Vec<u8>, UtpError> {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTP: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.utp");
+    const PYKOTOR_TEST_UTP: &[u8] = include_bytes!("../../fixtures/test.utp");
 
     #[test]
     fn reads_core_utp_fields_from_fixture() {

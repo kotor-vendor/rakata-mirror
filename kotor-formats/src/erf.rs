@@ -870,10 +870,8 @@ fn push_u32(bytes: &mut Vec<u8>, value: u32) {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_ERF: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.erf");
-    const PYKOTOR_CAPSULE_MOD: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/capsule.mod");
+    const PYKOTOR_TEST_ERF: &[u8] = include_bytes!("../../fixtures/test.erf");
+    const PYKOTOR_CAPSULE_MOD: &[u8] = include_bytes!("../../fixtures/capsule.mod");
 
     #[test]
     fn parses_pykotor_erf_fixture() {

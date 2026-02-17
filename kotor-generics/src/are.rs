@@ -1130,8 +1130,7 @@ fn get_map_point_f32(structure: &GffStruct, label: &str) -> Option<f32> {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_ARE: &[u8] =
-        include_bytes!("../../PyKotor/Libraries/PyKotor/tests/test_files/test.are");
+    const PYKOTOR_TEST_ARE: &[u8] = include_bytes!("../../fixtures/test.are");
 
     #[test]
     fn reads_core_are_fields_from_fixture() {

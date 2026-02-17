@@ -74,6 +74,108 @@ const BWM_MAGIC: [u8; 4] = *b"BWM ";
 /// BWM version used by KotOR.
 const BWM_VERSION_V10: [u8; 4] = *b"V1.0";
 
+/// ASCII reader.
+pub mod ascii_reader;
+/// ASCII writer.
+pub mod ascii_writer;
+
+/// Surface material IDs used in walkmeshes.
+///
+/// These correspond to row indices in `surfacemat.2DA`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive)]
+#[repr(u32)]
+pub enum SurfaceMaterial {
+    /// Undefined material.
+    Undefined = 0,
+    /// Dirt.
+    Dirt = 1,
+    /// Obscuring (Grass).
+    Obscuring = 2,
+    /// Stone.
+    Stone = 3,
+    /// Wood.
+    Wood = 4,
+    /// Water.
+    Water = 5,
+    /// Non-walkable.
+    NonWalk = 6,
+    /// Transparent.
+    Transparent = 7,
+    /// Carpet.
+    Carpet = 8,
+    /// Metal.
+    Metal = 9,
+    /// Puddles.
+    Puddles = 10,
+    /// Swamp.
+    Swamp = 11,
+    /// Mud.
+    Mud = 12,
+    /// Leaves.
+    Leaves = 13,
+    /// Lava.
+    Lava = 14,
+    /// Bottomless Pit.
+    BottomlessPit = 15,
+    /// Deep Water.
+    DeepWater = 16,
+    /// Door.
+    Door = 17,
+    /// Non-walkable (Grass).
+    NonWalkGrass = 18,
+    /// Non-walkable (Stone).
+    NonWalkStone = 19,
+    /// Non-walkable (Wood).
+    NonWalkWood = 20,
+    /// Non-walkable (Water).
+    NonWalkWater = 21,
+    /// Non-walkable (Glass).
+    NonWalkGlass = 22,
+    /// Non-walkable (Carpet).
+    NonWalkCarpet = 23,
+    /// Non-walkable (Metal).
+    NonWalkMetal = 24,
+    /// Non-walkable (Puddles).
+    NonWalkPuddles = 25,
+    /// Non-walkable (Swamp).
+    NonWalkSwamp = 26,
+    /// Non-walkable (Mud).
+    NonWalkMud = 27,
+    /// Non-walkable (Leaves).
+    NonWalkLeaves = 28,
+    /// Non-walkable (Lava).
+    NonWalkLava = 29,
+    /// Non-walkable (Bottomless Pit).
+    NonWalkBottomlessPit = 30,
+}
+
+impl SurfaceMaterial {
+    /// Returns true if this material is typically walkable.
+    ///
+    /// This mimics the `Walk` column in `surfacemat.2DA`.
+    pub fn is_walkable(self) -> bool {
+        match self {
+            Self::NonWalk
+            | Self::BottomlessPit
+            | Self::DeepWater
+            | Self::NonWalkGrass
+            | Self::NonWalkStone
+            | Self::NonWalkWood
+            | Self::NonWalkWater
+            | Self::NonWalkGlass
+            | Self::NonWalkCarpet
+            | Self::NonWalkMetal
+            | Self::NonWalkPuddles
+            | Self::NonWalkSwamp
+            | Self::NonWalkMud
+            | Self::NonWalkLeaves
+            | Self::NonWalkLava
+            | Self::NonWalkBottomlessPit => false,
+            _ => true,
+        }
+    }
+}
+
 /// Known walkmesh type values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive)]
 #[repr(u32)]

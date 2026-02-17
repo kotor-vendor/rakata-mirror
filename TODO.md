@@ -38,7 +38,7 @@ This work enables interoperability with community tools and external editing pip
 - [x] **WAV ADPCM Decode**: Optional ADPCM decode helpers.
 
 #### Walkmesh & Model (Priority: Low)
-- [ ] **BWM ASCII I/O**: Optional BWM ASCII import/export for editor workflows.
+- [x] **BWM ASCII I/O**: Optional BWM ASCII import/export for editor workflows.
 - [ ] **MDL Inspection**: Initial MDL read/inspect baseline (time-boxed spike, not mainline).
 
 ### Observability

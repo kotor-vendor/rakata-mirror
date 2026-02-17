@@ -28,6 +28,7 @@ The workspace is organized into focused crates:
 - **[Format Support](docs/FORMATS.md)**: Implementation status and provenance for K1 formats.
 - **[Roadmap](docs/ROADMAP.md)**: Implementation phases and future goals.
 - **[Contributing](docs/CONTRIBUTING.md)**: Licensing, clean-room policy, and testing standards.
+- **[Legal & Compliance](docs/LEGAL.md)**: Interoperability statutes and project intent.
 
 See also `TODO.md` for active tasks.
 

@@ -9,7 +9,7 @@ This document defines the compliance and contribution rules for the `kotor-rs` w
 
 ## Clean Room Implementation
 
-To minimize derivative risk and ensure long-term maintainability:
+To minimize derivative risk and ensure long-term maintainability (see [`docs/LEGAL.md`](LEGAL.md) for legal basis):
 
 1.  **Reference Policy**: Treat existing tools (like PyKotor) as behavioral references, not copy sources.
 2.  **No Copy-Paste**: Do not copy source code blocks, large comments, or docstrings from third-party sources into Rust files.

@@ -22,6 +22,8 @@ use crate::model::{
 
 use super::{SaveEditorError, SaveScreenshot};
 
+const K1_PARTY_AVAILABLE_NPC_COUNT: usize = 9;
+
 pub(super) fn find_resource_index_opt(archive: &Erf, name: &str) -> Option<usize> {
     archive
         .resources
@@ -207,6 +209,10 @@ fn parse_pifo_leader(archive: &Erf) -> Option<CharacterModel> {
 
 fn read_leader_from_module_ifo_gff(gff: &Gff) -> Option<&GffStruct> {
     let list = list_field_case_insensitive(&gff.root, &["Mod_PlayerList", "PlayerList"])?;
+    // TODO(scope): Confirm native index selection semantics for save editing.
+    // Runtime loader consumes Mod_PlayerList by an index parameter; current
+    // save-editor model uses first-entry leader semantics until that index is
+    // modeled explicitly.
     list.first()
 }
 
@@ -281,36 +287,16 @@ pub(super) fn read_module_git_gff(
     module_archive: &Erf,
     preferred_resref: &str,
 ) -> Option<(usize, Gff)> {
-    // K1 writes GIT resources using resource type GIT (2023) and area resref.
-    // Prefer the typed + matching-resref entry first, then fallback to typed
-    // GIT, then fallback to legacy heuristic for compatibility data.
+    // K1 runtime consumes module GIT by typed resource family + area/module
+    // resref. Keep save-domain behavior strict to that canonical path.
+    // TODO(scope): If a downstream compatibility workflow needs broader
+    // fallbacks (typed-any or structural), add it as explicit opt-in behavior.
     for (index, resource) in module_archive.resources.iter().enumerate() {
         if resource.resource_type.known_type() != Some(ResourceType::Git)
             || !resource.resref.eq_ignore_ascii_case(preferred_resref)
         {
             continue;
         }
-        let Ok(gff) = read_gff_from_bytes(&resource.data) else {
-            continue;
-        };
-        if matches!(gff.root.field("Door List"), Some(GffValue::List(_))) {
-            return Some((index, gff));
-        }
-    }
-
-    for (index, resource) in module_archive.resources.iter().enumerate() {
-        if resource.resource_type.known_type() != Some(ResourceType::Git) {
-            continue;
-        }
-        let Ok(gff) = read_gff_from_bytes(&resource.data) else {
-            continue;
-        };
-        if matches!(gff.root.field("Door List"), Some(GffValue::List(_))) {
-            return Some((index, gff));
-        }
-    }
-
-    for (index, resource) in module_archive.resources.iter().enumerate() {
         let Ok(gff) = read_gff_from_bytes(&resource.data) else {
             continue;
         };
@@ -372,7 +358,7 @@ pub(super) fn parse_globals(gff: &Gff) -> Result<GlobalsModel, SaveEditorError> 
 pub(super) fn parse_partytable(gff: &Gff) -> Result<PartyTableModel, SaveEditorError> {
     let root = &gff.root;
 
-    let members = read_optional_list(root, "partytable", "PT_MEMBERS")?
+    let mut members = read_optional_list(root, "partytable", "PT_MEMBERS")?
         .map(|entries| {
             entries
                 .iter()
@@ -381,8 +367,11 @@ pub(super) fn parse_partytable(gff: &Gff) -> Result<PartyTableModel, SaveEditorE
         })
         .transpose()?
         .unwrap_or_default();
+    if let Some(member_count) = read_optional_u8(root, "partytable", "PT_NUM_MEMBERS")? {
+        members.truncate(usize::from(member_count));
+    }
 
-    let available_npcs = read_optional_list(root, "partytable", "PT_AVAIL_NPCS")?
+    let mut available_npcs = read_optional_list(root, "partytable", "PT_AVAIL_NPCS")?
         .map(|entries| {
             entries
                 .iter()
@@ -391,6 +380,7 @@ pub(super) fn parse_partytable(gff: &Gff) -> Result<PartyTableModel, SaveEditorE
         })
         .transpose()?
         .unwrap_or_default();
+    available_npcs.truncate(K1_PARTY_AVAILABLE_NPC_COUNT);
 
     let journal_entries = read_optional_list(root, "partytable", "JNL_Entries")?
         .map(|entries| {
@@ -504,8 +494,14 @@ pub(super) fn write_partytable(
     set_field(root, "PT_NUM_MEMBERS", GffValue::UInt8(member_count));
     set_field(root, "PT_MEMBERS", GffValue::List(members));
 
-    let available_npcs = model
+    let mut available_npcs = model
         .available_npcs
+        .iter()
+        .take(K1_PARTY_AVAILABLE_NPC_COUNT)
+        .cloned()
+        .collect::<Vec<_>>();
+    available_npcs.resize_with(K1_PARTY_AVAILABLE_NPC_COUNT, AvailableNpcModel::default);
+    let available_npcs = available_npcs
         .iter()
         .map(|npc| {
             GffStruct::with_fields(

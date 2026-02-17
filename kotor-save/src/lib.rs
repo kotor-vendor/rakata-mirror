@@ -12,8 +12,10 @@ pub mod io;
 pub mod model;
 
 pub use io::{
-    discover_saves, open_save, reload, save_in_place_with_backup, OpenedSave, SaveDiscoveryEntry,
-    SaveEditorError, SaveLayout, SaveLayoutKind, SaveScreenshot,
+    discover_saves, open_save, reload, save_in_place_with_backup, validate_k1_save,
+    validate_opened_save, OpenedSave, SaveDiscoveryEntry, SaveEditorError, SaveLayout,
+    SaveLayoutKind, SaveScreenshot, SaveValidationDiagnostic, SaveValidationReport,
+    SaveValidationSeverity,
 };
 /// Available NPC row.
 pub use model::AvailableNpcModel;

@@ -27,6 +27,7 @@ mod error;
 mod map_gff;
 mod read;
 mod types;
+mod validate;
 mod write;
 
 /// Save discovery/index entrypoints and data types.
@@ -37,5 +38,10 @@ pub use error::SaveEditorError;
 pub use read::{open_save, reload};
 /// Public save layout and loaded-save data types.
 pub use types::{OpenedSave, SaveLayout, SaveScreenshot};
+/// Save validation entrypoints and diagnostics.
+pub use validate::{
+    validate_k1_save, validate_opened_save, SaveValidationDiagnostic, SaveValidationReport,
+    SaveValidationSeverity,
+};
 /// Save persistence entrypoint with backup creation.
 pub use write::save_in_place_with_backup;

@@ -217,6 +217,9 @@ fn update_module_leader(
             field: "Mod_PlayerList[0]",
         });
     };
+    // TODO(scope): Confirm native player-list index selection semantics.
+    // Current save-editor model updates first entry only until indexed leader
+    // selection is modeled explicitly.
     set_field(leader, "Tag", GffValue::String(character.tag.clone()));
     set_text_field(leader, "FirstName", &character.first_name);
     module_archive.resources[module_ifo_index].data =
@@ -256,6 +259,9 @@ fn update_pifo_leader(
             field: "Mod_PlayerList[0]",
         });
     };
+    // TODO(scope): Confirm native player-list index selection semantics.
+    // Current save-editor model updates first entry only until indexed leader
+    // selection is modeled explicitly.
     set_field(leader, "Tag", GffValue::String(character.tag.clone()));
     set_text_field(leader, "FirstName", &character.first_name);
     opened.archive.resources[pifo_index].data =

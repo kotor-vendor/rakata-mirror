@@ -15,8 +15,8 @@ use kotor_formats::{
 use kotor_resource::{ResourceType, ResourceTypeCode};
 
 use kotor_save::{
-    open_save, save_in_place_with_backup, AvailableNpcModel, JournalEntryModel, PartyMemberModel,
-    SaveEditorError,
+    open_save, save_in_place_with_backup, validate_k1_save, AvailableNpcModel, JournalEntryModel,
+    PartyMemberModel, SaveEditorError,
 };
 
 #[test]
@@ -27,6 +27,14 @@ fn gff_extraction_missing_optional_fields_is_supported() {
     assert_eq!(opened.model.nfo.pc_name, None);
     assert_eq!(opened.model.globals.numbers.len(), 2);
     assert_eq!(opened.model.globals.booleans.len(), 3);
+    cleanup_file(&save_path);
+}
+
+#[test]
+fn validate_k1_save_reports_clean_fixture_as_non_error() {
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
+    let report = validate_k1_save(&save_path).expect("validation should run");
+    assert!(!report.has_errors());
     cleanup_file(&save_path);
 }
 
@@ -423,12 +431,34 @@ fn partytable_roundtrip_syncs_member_count_and_lists() {
     ));
     assert!(matches!(
         party.root.field("PT_AVAIL_NPCS"),
-        Some(GffValue::List(values)) if values.len() == 3
+        Some(GffValue::List(values)) if values.len() == 9
     ));
     assert!(matches!(
         party.root.field("JNL_Entries"),
         Some(GffValue::List(values)) if values.len() == 2
     ));
+
+    cleanup_file(&save_path);
+}
+
+#[test]
+fn partytable_read_clamps_members_to_declared_member_count() {
+    let save_path = write_fixture_save(true, None).expect("fixture save should write");
+    let mut party = parse_sidecar_gff(&save_path, "partytable.res");
+    for field in &mut party.root.fields {
+        if field.label == "PT_NUM_MEMBERS" {
+            field.value = GffValue::UInt8(1);
+        }
+    }
+    let party_bytes = write_gff_to_vec(&party).expect("party gff serialization should succeed");
+    let save_dir = save_path
+        .parent()
+        .expect("savegame path should have a parent directory");
+    fs::write(save_dir.join("partytable.res"), party_bytes)
+        .expect("party sidecar should be writable");
+
+    let opened = open_save(&save_path).expect("save should open");
+    assert_eq!(opened.model.party.members.len(), 1);
 
     cleanup_file(&save_path);
 }

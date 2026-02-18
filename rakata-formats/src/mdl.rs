@@ -39,10 +39,12 @@
 //! +------------------------------+
 //! ```
 
-use std::io::{Cursor, Read, Seek, SeekFrom};
+use std::collections::HashMap;
+use std::io::{Cursor, Read, Seek, SeekFrom, Write};
 
 use crate::binary::{
-    check_slice_in_bounds, read_f32, read_u16, read_u32, read_u8, BinaryLayoutError, EncodeBinary,
+    check_slice_in_bounds, read_f32, read_u16, read_u32, read_u8, write_u16, write_u32,
+    BinaryLayoutError, EncodeBinary,
 };
 
 /// MDL file signature (wrapper).
@@ -335,14 +337,379 @@ impl EncodeBinary for Mdl {
     type Error = MdlError;
 
     fn encode_binary(&self) -> Result<Vec<u8>, Self::Error> {
-        // TODO: Implement full binary serialization.
-        // For now, this is a placeholder to satisfy potential trait bounds if needed,
-        // or just left unimplemented until Write support is required.
-        // Given this is a "read/inspect baseline", encoding is out of scope for now.
-        Err(MdlError::Encoding(
-            "Write support not yet implemented".to_string(),
-        ))
+        write_mdl_to_vec(self)
     }
+}
+
+/// Writes an MDL file structure to a writer.
+pub fn write_mdl<W: Write>(writer: &mut W, mdl: &Mdl) -> Result<(), MdlError> {
+    let bytes = write_mdl_to_vec(mdl)?;
+    writer.write_all(&bytes)?;
+    Ok(())
+}
+
+/// Writes an MDL file structure to a byte vector.
+pub fn write_mdl_to_vec(mdl: &Mdl) -> Result<Vec<u8>, MdlError> {
+    let writer = MdlWriter::new();
+    writer.write(mdl)
+}
+
+struct MdlWriter {
+    buffer: Cursor<Vec<u8>>,
+    names: Vec<String>,
+    name_map: HashMap<String, u16>,
+}
+
+impl MdlWriter {
+    fn new() -> Self {
+        MdlWriter {
+            buffer: Cursor::new(Vec::new()),
+            names: Vec::new(),
+            name_map: HashMap::new(),
+        }
+    }
+
+    fn write(mut self, mdl: &Mdl) -> Result<Vec<u8>, MdlError> {
+        // 1. Gather Names
+        self.collect_names(&mdl.root_node);
+
+        // 2. Write Wrapper (12 bytes zeros)
+        self.buffer.write_all(&[0u8; 12])?;
+
+        // 3. Reserve Header (172+ bytes, let's use 196 to be safe/align)
+        let header_start = self.buffer.position();
+        self.buffer.write_all(&[0u8; 196])?;
+
+        // 4. Write Name Table
+        // Names are stored as an array of offsets, followed by the strings.
+        let name_offsets_ptr = self.buffer.position() as u32 - 12;
+        let name_count = self.names.len() as u32;
+
+        // Reserve name offsets array
+        let name_offsets_start = self.buffer.position();
+        for _ in 0..name_count {
+            write_u32(&mut self.buffer, 0)?;
+        }
+
+        // Write strings and record offsets
+        let mut current_offset_pos = name_offsets_start;
+        for name in &self.names {
+            let str_start = self.buffer.position() as u32 - 12;
+
+            // Go back and write the offset for this string
+            let save_pos = self.buffer.position();
+            self.buffer.set_position(current_offset_pos);
+            write_u32(&mut self.buffer, str_start)?;
+            self.buffer.set_position(save_pos);
+            current_offset_pos += 4;
+
+            // Write string + null terminator
+            self.buffer.write_all(name.as_bytes())?;
+            self.buffer.write_all(&[0u8])?;
+        }
+
+        // 5. Write Nodes Recursively
+        let root_node_offset = self.write_node(&mdl.root_node)?;
+
+        // 6. Backpatch Header
+        self.buffer
+            .set_position(header_start + header_offsets::ROOT_NODE_PTR as u64);
+        write_u32(&mut self.buffer, root_node_offset)?;
+
+        self.buffer
+            .set_position(header_start + header_offsets::NODE_COUNT as u64);
+        write_u32(&mut self.buffer, mdl.node_count)?;
+
+        self.buffer
+            .set_position(header_start + header_offsets::NAME_OFFSETS_PTR as u64);
+        write_u32(&mut self.buffer, name_offsets_ptr)?;
+
+        self.buffer
+            .set_position(header_start + header_offsets::NAME_COUNT as u64);
+        write_u32(&mut self.buffer, name_count)?;
+
+        Ok(self.buffer.into_inner())
+    }
+
+    fn collect_names(&mut self, node: &MdlNode) {
+        if !self.name_map.contains_key(&node.name) {
+            let index = self.names.len() as u16;
+            self.name_map.insert(node.name.clone(), index);
+            self.names.push(node.name.clone());
+        }
+        for child in &node.children {
+            self.collect_names(child);
+        }
+    }
+
+    fn write_node(&mut self, node: &MdlNode) -> Result<u32, MdlError> {
+        // Current position relative to wrapper end (byte 12 is offset 0)
+        let node_start_offset = self.buffer.position() as u32 - 12;
+
+        // Reserve Node Header (64 bytes)
+        let header_pos = self.buffer.position();
+        self.buffer.write_all(&[0u8; 64])?;
+
+        // Write Specific Headers based on flags (order matters: Light -> Emitter -> Camera -> Reference)
+        if (node.flags & node_flags::LIGHT) != 0 {
+            // Light Header (96 bytes)
+            self.buffer.write_all(&[0u8; 96])?;
+        }
+        if (node.flags & node_flags::EMITTER) != 0 {
+            // Emitter Header (Variable? Treat as unknown/unsafe, or write zero if we must)
+            // read_node skips nothing for emitter, which implies it might be embedded differently or unsupported.
+            // We'll skip writing anything specific for Emitter to match read_node behavior (it does nothing).
+        }
+        if (node.flags & node_flags::CAMERA) != 0 {
+            // Camera Header (36 bytes)
+            self.buffer.write_all(&[0u8; 36])?;
+        }
+        if (node.flags & node_flags::REFERENCE) != 0 {
+            // Reference Header (24 bytes)
+            self.buffer.write_all(&[0u8; 24])?;
+        }
+
+        // Write Mesh Header if present
+        if (node.flags & node_flags::MESH) != 0 {
+            // Mesh Header is approx 190 bytes based on read_mesh_header checks
+            // We will write a basic header.
+            self.write_mesh_header(node)?;
+        }
+
+        // Write Controllers
+        let (key_ptr, key_count, data_ptr, data_count) =
+            self.write_controllers(&node.controllers)?;
+
+        // Write Children
+        let child_count = node.children.len() as u32;
+        let mut child_array_ptr = 0;
+
+        if child_count > 0 {
+            // Reserve Child Pointer Array
+            let array_start = self.buffer.position();
+            child_array_ptr = array_start as u32 - 12;
+            self.buffer
+                .write_all(&vec![0u8; (child_count * 4) as usize])?;
+
+            // Recurse for each child
+            for (i, child) in node.children.iter().enumerate() {
+                let child_offset = self.write_node(child)?;
+
+                // Backpatch pointer
+                let save = self.buffer.position();
+                self.buffer.set_position(array_start + (i as u64 * 4));
+                write_u32(&mut self.buffer, child_offset)?;
+                self.buffer.set_position(save);
+            }
+        }
+
+        // Backpatch Node Header
+        let save_end = self.buffer.position();
+        self.buffer.set_position(header_pos);
+
+        write_u16(&mut self.buffer, node.flags as u16)?; // 0x00
+                                                         // 0x02 Padding?
+        self.buffer.seek(SeekFrom::Current(2))?;
+
+        let node_id = *self.name_map.get(&node.name).unwrap_or(&0);
+        write_u16(&mut self.buffer, node_id)?; // 0x04 (Wait, node_id is at 0x04?)
+                                               // Let's check offsets:
+                                               // FLAGS: 0x00 (u16? read_u16 says yes)
+                                               // NODE_ID: 0x04 (u16)
+                                               // So 0x02 is padding.
+
+        self.buffer
+            .set_position(header_pos + node_offsets::POS_X as u64);
+        self.write_f32(node.position[0])?;
+        self.write_f32(node.position[1])?;
+        self.write_f32(node.position[2])?;
+
+        self.buffer
+            .set_position(header_pos + node_offsets::ROT_X as u64);
+        self.write_f32(node.rotation[0])?;
+        self.write_f32(node.rotation[1])?;
+        self.write_f32(node.rotation[2])?;
+        self.write_f32(node.rotation[3])?;
+
+        self.buffer
+            .set_position(header_pos + node_offsets::CHILD_ARRAY_PTR as u64);
+        write_u32(&mut self.buffer, child_array_ptr)?;
+        write_u32(&mut self.buffer, child_count)?;
+
+        self.buffer
+            .set_position(header_pos + node_offsets::CONTROLLER_KEY_PTR as u64);
+        write_u32(&mut self.buffer, key_ptr)?;
+        write_u32(&mut self.buffer, key_count)?;
+
+        self.buffer
+            .set_position(header_pos + node_offsets::CONTROLLER_DATA_PTR as u64);
+        write_u32(&mut self.buffer, data_ptr)?;
+        write_u32(&mut self.buffer, data_count)?;
+
+        self.buffer.set_position(save_end);
+        Ok(node_start_offset)
+    }
+
+    fn write_mesh_header(&mut self, node: &MdlNode) -> Result<(), MdlError> {
+        // Reserve Mesh Header (approx 190 bytes used in reader)
+        // We'll reserve 200 to be safe/aligned.
+        let header_pos = self.buffer.position();
+        self.buffer.write_all(&[0u8; 200])?;
+
+        let mut face_offset = 0;
+        let mut face_count = 0;
+        let mut vertex_count = 0;
+
+        if let Some(mesh) = &node.mesh {
+            vertex_count = mesh.vertex_count as u32;
+            face_count = mesh.faces.len() as u32;
+
+            if face_count > 0 {
+                // Write Faces
+                face_offset = self.buffer.position() as u32 - 12;
+                for face in &mesh.faces {
+                    write_u16(&mut self.buffer, face[0])?;
+                    write_u16(&mut self.buffer, face[1])?;
+                    write_u16(&mut self.buffer, face[2])?;
+                    write_u16(&mut self.buffer, 0)?; // Material (placeholder)
+                    write_u32(&mut self.buffer, 0)?; // Adjacency (placeholder)
+                }
+            }
+        }
+
+        // Backpatch Mesh Header
+        let save_end = self.buffer.position();
+        self.buffer.set_position(header_pos);
+
+        // Fill fields based on mesh_offsets
+        // FACE_ARRAY_OFFSET: 0x08
+        self.buffer
+            .set_position(header_pos + mesh_offsets::FACE_ARRAY_OFFSET as u64);
+        write_u32(&mut self.buffer, face_offset)?;
+        write_u32(&mut self.buffer, face_count)?;
+
+        // VERTEX_COUNT: 0x9E (u16)
+        self.buffer
+            .set_position(header_pos + mesh_offsets::VERTEX_COUNT as u64);
+        write_u16(&mut self.buffer, vertex_count as u16)?;
+
+        // MDX_OFFSET: 0xB8
+        // VERTEX_STRUCT_SIZE: 0xBC
+        // We leave MDX offset as 0 (embedded/none) for now.
+
+        self.buffer.set_position(save_end);
+        Ok(())
+    }
+
+    fn write_controllers(
+        &mut self,
+        controllers: &[MdlController],
+    ) -> Result<(u32, u32, u32, u32), MdlError> {
+        if controllers.is_empty() {
+            return Ok((0, 0, 0, 0));
+        }
+
+        // Calculate controller headers
+        // Each header: Type(4), pad(2), RowCount(2), TimeIndex(2), DataIndex(2), ColCount(1), pad(3)
+        // Total 16 bytes.
+
+        let key_ptr = self.buffer.position() as u32 - 12;
+        let key_count = controllers.len() as u32;
+
+        // Reserve headers
+        let headers_start = self.buffer.position();
+        self.buffer
+            .write_all(&vec![0u8; (key_count * 16) as usize])?;
+
+        // Write Data (Later)
+
+        self.buffer
+            .set_position(headers_start + (key_count as u64 * 16));
+        // Or better: clear the flat_data and do it right, then write.
+
+        // Correct Strategy:
+        // For each controller:
+        //   Allocate `times` block.
+        //   Allocate `values` block.
+        //   Record indices.
+
+        let mut master_float_data = Vec::new();
+        let mut controller_indices = Vec::new(); // (time_idx, data_idx)
+
+        for c in controllers {
+            let time_idx = master_float_data.len();
+            for key in &c.keys {
+                master_float_data.push(key.time);
+            }
+
+            let data_idx = master_float_data.len();
+            for key in &c.keys {
+                master_float_data.extend_from_slice(&key.values);
+            }
+
+            controller_indices.push((time_idx, data_idx));
+        }
+
+        // Write Float Data
+        // Truncate/overwrite previous bad data write attempt
+        // We were at `headers_start + size`.
+        let data_start_pos = headers_start + (key_count as u64 * 16);
+        self.buffer.set_position(data_start_pos);
+
+        // Recalculate data_ptr based on this new position
+        let real_data_ptr = data_start_pos as u32 - 12;
+
+        for val in &master_float_data {
+            self.write_f32(*val)?;
+        }
+        let real_data_count = master_float_data.len() as u32;
+
+        // Fill Headers
+        let final_end = self.buffer.position();
+        self.buffer.set_position(headers_start);
+
+        for (i, c) in controllers.iter().enumerate() {
+            let row_count = c.keys.len() as u16;
+            let col_count = if !c.keys.is_empty() {
+                c.keys[0].values.len() as u8
+            } else {
+                0
+            };
+            let (t_idx, d_idx) = controller_indices[i];
+
+            write_u32(&mut self.buffer, c.controller_type as u32)?; // 0x00
+
+            // 0x04: Padding(2) + RowCount(2)
+            self.buffer.write_all(&[0u8; 2])?;
+            write_u16(&mut self.buffer, row_count)?;
+
+            // 0x08: TimeIndex(2) + DataIndex(2)
+            write_u16(&mut self.buffer, t_idx as u16)?;
+            write_u16(&mut self.buffer, d_idx as u16)?;
+
+            // 0x0C: ColumnCount(1) + Padding(3)
+            self.buffer.write_all(&[col_count])?;
+            self.buffer.write_all(&[0u8; 3])?;
+        }
+
+        self.buffer.set_position(final_end);
+
+        Ok((key_ptr, key_count, real_data_ptr, real_data_count))
+    }
+
+    fn write_f32(&mut self, val: f32) -> Result<(), MdlError> {
+        self.buffer.write_all(&val.to_le_bytes())?;
+        Ok(())
+    }
+}
+
+/// Reads an MDL file from the given reader.
+///
+/// This buffers the entire stream to memory.
+pub fn read_mdl<R: Read>(reader: &mut R, mdx_bytes: Option<&[u8]>) -> Result<Mdl, MdlError> {
+    let mut buffer = Vec::new();
+    reader.read_to_end(&mut buffer)?;
+    read_mdl_from_bytes(&buffer, mdx_bytes)
 }
 
 /// Reads an MDL file from the given byte slice.
@@ -350,7 +717,7 @@ impl EncodeBinary for Mdl {
 /// Accepts an optional `mdx_bytes` slice for external geometry data.
 /// This currently supports reading the node hierarchy, names, transforms,
 /// and basic mesh headers (vertex counts).
-pub fn read_mdl(bytes: &[u8], mdx_bytes: Option<&[u8]>) -> Result<Mdl, MdlError> {
+pub fn read_mdl_from_bytes(bytes: &[u8], mdx_bytes: Option<&[u8]>) -> Result<Mdl, MdlError> {
     read_mdl_from_cursor(&mut Cursor::new(bytes), mdx_bytes)
 }
 

@@ -269,12 +269,26 @@ pub use lyt::LytTrack;
 pub use lyt::Quaternion;
 /// Three-dimensional vector type used by LYT entries.
 pub use lyt::Vec3;
-/// Reads MDL binary data from bytes.
+/// Reads MDL binary data from a reader.
 pub use mdl::read_mdl;
+/// Reads MDL binary data from bytes.
+pub use mdl::read_mdl_from_bytes;
+/// Writes MDL binary data to a writer.
+pub use mdl::write_mdl;
+/// Writes MDL binary data to a byte vector.
+pub use mdl::write_mdl_to_vec;
 /// In-memory MDL container type.
 pub use mdl::Mdl;
+/// In-memory MDL controller type.
+pub use mdl::MdlController;
+/// MDL controller type enum.
+pub use mdl::MdlControllerType;
 /// MDL parsing error type.
 pub use mdl::MdlError;
+/// In-memory MDL keyframe type.
+pub use mdl::MdlKey;
+/// In-memory MDL mesh type.
+pub use mdl::MdlMesh;
 /// In-memory MDL node type.
 pub use mdl::MdlNode;
 /// Reads RIM binary data from a reader at the current stream position.

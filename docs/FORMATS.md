@@ -36,7 +36,7 @@ These formats are currently unimplemented in `rakata-formats`.
 
 | Format | Status | Notes |
 |---|---|---|
-| **MDL/MDX** | Deferred | 3D geometry and animations. High complexity. Planned for Phase 8. |
+| **MDL/MDX** | Partial | Inspection | Writer implemented for hierarchy/controllers/mesh-headers. Full geometry/MDX deferred. |
 | **NCS** | Deferred | Compiled NWScript bytecode. Planned for Phase 8. |
 
 ## Provenance Policy

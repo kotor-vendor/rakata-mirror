@@ -11,7 +11,7 @@ Modules in this crate are implementation-focused and designed to support determi
 - **Archives**: `BIF`, `KEY`, `RIM`, `ERF`, `MOD`, `SAV`
 - **Text/Localization**: `TLK`, `GFF`, `LIP`
 - **Textures**: `TPC`, `DDS`, `TGA`, `TXI`
-- **Models/Layout**: `LYT`, `VIS`, `BWM`, `WOK`
+- **Models/Layout**: `MDL`, `LYT`, `VIS`, `BWM`, `WOK`
 - **Audio**: `WAV` (PCM/ADPCM wrapper handling)
 - **Data Tables**: `2DA`
 

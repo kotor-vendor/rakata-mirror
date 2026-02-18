@@ -111,6 +111,11 @@ pub fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, BinaryLayoutError> {
     Ok(u16::from_le_bytes(read_array::<2>(bytes, offset, "u16")?))
 }
 
+/// Reads a single byte at `offset`.
+pub fn read_u8(bytes: &[u8], offset: usize) -> Result<u8, BinaryLayoutError> {
+    read_array::<1>(bytes, offset, "u8").map(|[b]| b)
+}
+
 /// Reads little-endian `u32` at `offset`.
 pub fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, BinaryLayoutError> {
     Ok(u32::from_le_bytes(read_array::<4>(bytes, offset, "u32")?))

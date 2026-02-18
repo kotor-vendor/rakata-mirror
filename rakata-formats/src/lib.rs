@@ -40,6 +40,8 @@ pub mod lip;
 pub mod ltr;
 /// LYT ASCII layout support.
 pub mod lyt;
+/// MDL binary model support.
+pub mod mdl;
 /// RIM archive support.
 pub mod rim;
 /// SSF binary sound-set support.
@@ -267,6 +269,14 @@ pub use lyt::LytTrack;
 pub use lyt::Quaternion;
 /// Three-dimensional vector type used by LYT entries.
 pub use lyt::Vec3;
+/// Reads MDL binary data from bytes.
+pub use mdl::read_mdl;
+/// In-memory MDL container type.
+pub use mdl::Mdl;
+/// MDL parsing error type.
+pub use mdl::MdlError;
+/// In-memory MDL node type.
+pub use mdl::MdlNode;
 /// Reads RIM binary data from a reader at the current stream position.
 pub use rim::read_rim;
 /// Reads RIM binary data directly from bytes.

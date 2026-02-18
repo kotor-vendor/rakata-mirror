@@ -39,7 +39,7 @@ This work enables interoperability with community tools and external editing pip
 
 #### Walkmesh & Model (Priority: Low)
 - [x] **BWM ASCII I/O**: Optional BWM ASCII import/export for editor workflows.
-- [ ] **MDL Inspection**: Initial MDL read/inspect baseline (time-boxed spike, not mainline).
+- [x] **MDL Inspection**: Initial MDL read/inspect baseline (time-boxed spike, not mainline).
 
 ### Observability
 - [ ] **Tracing Expansion**: Expand `rakata-formats` instrumentation to remaining modules where diagnostics justify it (keep noise low and use structured fields).

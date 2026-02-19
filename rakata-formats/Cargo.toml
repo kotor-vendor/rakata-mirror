@@ -9,7 +9,6 @@ publish.workspace = true
 default = []
 bzf = ["dep:lzma-rust2"]
 serde = ["dep:serde", "dep:serde_json", "dep:csv", "rakata-core/serde"]
-tga-source-preserving = []
 tracing = ["dep:tracing"]
 
 [dependencies]

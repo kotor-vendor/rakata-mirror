@@ -331,10 +331,6 @@ pub use tga::read_tga_with_options;
 pub use tga::write_tga;
 /// Serializes TGA data into a byte vector.
 pub use tga::write_tga_to_vec;
-/// Serializes TGA data into a byte vector with explicit options.
-pub use tga::write_tga_to_vec_with_options;
-/// Writes TGA data to an output writer with explicit options.
-pub use tga::write_tga_with_options;
 /// In-memory TGA image type.
 pub use tga::Tga;
 /// TGA parsing/serialization error type.
@@ -353,10 +349,6 @@ pub use tga::TgaOrigin;
 pub use tga::TgaReadMode;
 /// TGA reader option set.
 pub use tga::TgaReadOptions;
-/// TGA writer output policy.
-pub use tga::TgaWriteMode;
-/// TGA writer option set.
-pub use tga::TgaWriteOptions;
 /// Reads TLK binary data from a reader at the current stream position.
 pub use tlk::read_tlk;
 /// Reads TLK binary data directly from bytes.

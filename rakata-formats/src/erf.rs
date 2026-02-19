@@ -27,6 +27,22 @@
 //! resource tables. This implementation supports both tight and blank-block
 //! variants for compatibility.
 //!
+//! ## Header (160 bytes)
+//! ```text
+//! 0x00..0x04  file_type                (fourcc: "ERF ", "MOD ", "HAK ", "SAV ")
+//! 0x04..0x08  version                  (fourcc: "V1.0" or "V1.1")
+//! 0x08..0x0C  localized_string_count   (u32)
+//! 0x0C..0x10  localized_string_size    (u32, total byte length of string block)
+//! 0x10..0x14  entry_count              (u32)
+//! 0x14..0x18  localized_strings_offset (u32)
+//! 0x18..0x1C  keys_offset              (u32)
+//! 0x1C..0x20  resources_offset         (u32)
+//! 0x20..0x24  build_year               (u32, years since 1900)
+//! 0x24..0x28  build_day                (u32, day of year)
+//! 0x28..0x2C  description_strref       (i32)
+//! 0x2C..0xA0  reserved                 (116 bytes, preserved verbatim)
+//! ```
+//!
 //! ## Key Entry (24 bytes)
 //! ```text
 //! 0x00..0x10  resref[16]  (null padded)
@@ -220,6 +236,13 @@ pub struct Erf {
     pub build_day: u32,
     /// Description TLK string reference (`StrRef::invalid()` when absent).
     pub description_strref: StrRef,
+    /// Reserved 116-byte block at header offset 0x2C–0x9F.
+    ///
+    /// Confirmed engine-dead by Ghidra analysis of `AddEncapsulatedContents`
+    /// (0x0040f3c0): the full 160-byte header is read into a stack buffer but
+    /// only offsets 0x00, 0x04, 0x10, and 0x18 are subsequently accessed.
+    /// Preserved verbatim for lossless roundtrip; new files initialize to zero.
+    pub reserved: [u8; 116],
     /// Localized description entries.
     pub localized_strings: Vec<ErfLocalizedString>,
     /// Ordered archive resources.
@@ -234,6 +257,7 @@ impl Erf {
             build_year: 0,
             build_day: 0,
             description_strref: StrRef::invalid(),
+            reserved: [0u8; 116],
             localized_strings: Vec::new(),
             resources: Vec::new(),
         }
@@ -456,6 +480,10 @@ pub fn read_erf_from_bytes_with_options(
     let description_strref = StrRef::from_raw(i32::from_le_bytes(
         binary::read_u32(bytes, 40)?.to_le_bytes(),
     ));
+    let mut reserved = [0u8; 116];
+    if let Some(slice) = bytes.get(44..44 + 116) {
+        reserved.copy_from_slice(slice);
+    }
 
     // Some files use implicit offsets when these values are zero.
     if keys_offset == 0 {
@@ -605,6 +633,7 @@ pub fn read_erf_from_bytes_with_options(
         build_year,
         build_day,
         description_strref,
+        reserved,
         localized_strings,
         resources,
     };
@@ -739,7 +768,7 @@ pub fn write_erf_with_options<W: Write>(
         writer,
         u32::from_le_bytes(erf.description_strref.raw().to_le_bytes()),
     )?;
-    writer.write_all(&[0_u8; 116])?;
+    writer.write_all(&erf.reserved)?;
 
     writer.write_all(&localized_bytes)?;
 
@@ -936,6 +965,32 @@ mod tests {
         let bytes = write_erf_to_vec(&parsed).expect("write should succeed");
         let reparsed = read_erf_from_bytes(&bytes).expect("re-read should succeed");
         assert_eq!(reparsed, parsed);
+    }
+
+    #[test]
+    fn byte_exact_roundtrip_pykotor_erf_fixture() {
+        let parsed = read_erf_from_bytes(PYKOTOR_TEST_ERF).expect("fixture should parse");
+        let bytes = write_erf_to_vec(&parsed).expect("write should succeed");
+        assert_eq!(
+            bytes.as_slice(),
+            PYKOTOR_TEST_ERF,
+            "ERF roundtrip is not byte-exact"
+        );
+    }
+
+    #[test]
+    fn reserved_bytes_survive_roundtrip() {
+        let mut erf = Erf::new(ErfFileType::Erf);
+        erf.reserved[0] = 0xAB;
+        erf.reserved[57] = 0xCD;
+        erf.reserved[115] = 0xEF;
+        erf.push_resource("a", 10, b"test".to_vec());
+
+        let bytes = write_erf_to_vec(&erf).expect("write should succeed");
+        let parsed = read_erf_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed.reserved[0], 0xAB);
+        assert_eq!(parsed.reserved[57], 0xCD);
+        assert_eq!(parsed.reserved[115], 0xEF);
     }
 
     #[test]

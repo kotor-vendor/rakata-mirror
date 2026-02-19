@@ -5,6 +5,40 @@ For a high-level strategic view, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Active Tasks
 
+### Roundtrip Parity (Target: v0.3.0)
+
+The goal is byte-exact roundtrip fidelity for all formats: `read(original) → write → bytes == original`.
+
+#### Step 1: Add byte-exact assertions to existing fixture tests (low effort, high confidence)
+These formats are believed to already be byte-exact — the assertions just need to be added to `fixture_integration.rs`.
+
+- [ ] **GFF**: Add `bytes == original` assertion to `fixture_roundtrip_gff`.
+- [ ] **BIF**: Add `bytes == original` assertion to `fixture_roundtrip_bif`.
+- [ ] **LIP**: Add `bytes == original` assertion to `fixture_roundtrip_lip`.
+- [ ] **SSF**: Add `bytes == original` assertion to `fixture_roundtrip_ssf`.
+- [ ] **WAV**: Add `bytes == original` assertion to `fixture_roundtrip_wav`.
+- [ ] **BWM/WOK**: Add `bytes == original` assertion to `fixture_roundtrip_bwm`.
+
+#### Step 2: Fix dropped reserved/padding fields (required for byte-exact)
+These formats drop on-disk fields that must be preserved and re-emitted for byte-exact output.
+
+- [x] **TLK**: Preserve `volume_var: u32` and `pitch_var: u32` (entry offsets 0x14–0x1B) in `TlkEntry`; read and write them back. Add byte-exact assertion.
+- [x] **ERF**: Preserve the 116-byte reserved header block in `Erf`; write it back verbatim. Add byte-exact assertion.
+- [x] **RIM**: Preserve the two reserved `u32` header fields (offsets 0x08, 0x14) and the 96-byte header padding in `Rim`; write them back verbatim. Add byte-exact assertion.
+- [x] **KEY**: Preserve the 32-byte reserved header block in `Key`; write it back verbatim. Add byte-exact assertion.
+
+#### Step 3: Add missing fixtures and fixture tests
+- [ ] **KEY**: Add a real `.key` fixture (e.g. a minimal extracted `chitin.key`). Add `fixture_roundtrip_key`.
+- [ ] **LTR**: Obtain or generate a distributable `.ltr` fixture. Add `fixture_roundtrip_ltr` with byte-exact assertion.
+- [ ] **TPC**: Add a real `.tpc` fixture. Add `fixture_roundtrip_tpc` with byte-exact assertion.
+- [ ] **2DA**: Add `fixture_roundtrip_twoda` using the existing `test.2da` fixture. Verify whether the original was written with string-table deduplication before asserting byte-exact.
+
+#### Step 4: Semantic gaps requiring design decisions
+- [ ] **LYT**: Audit `f32` Display formatting against vanilla output. Determine whether a fixed-precision format string (e.g. `{:.6}`) is needed for byte-exact output. Add byte-exact assertion once resolved.
+- [ ] **TXI**: Audit real TXI files for unrecognized keys. If any exist, add an `unknown_lines: Vec<String>` passthrough field to `Txi` and re-emit them verbatim. Add byte-exact assertion.
+- [ ] **DDS**: Implement `write_dds_cresdds` to emit the 20-byte `CResDDS` prefix format when `source_flavor == CResDds`. Add a real `CResDDS` fixture. Add byte-exact assertion.
+- [x] **TGA**: Replaced `tga-source-preserving` feature with automatic lossless passthrough (re-emits source bytes when pixels unmodified; canonical output otherwise). Byte-exact for unmodified files; divergence for edited/new files is intentional.
+
 ### Testing & Validation
 - [ ] **LTR Parity**: Add fixture-driven parity tests once a distributable `.ltr` fixture is available.
 
@@ -63,6 +97,13 @@ This work enables interoperability with community tools and external editing pip
 ## Out of Scope
 - K2/TSL-specific semantics (unless explicitly opted-in via feature flags or compatibility modes).
 - Strict 1:1 API parity with PyKotor (we target canonical behavior over API mirroring).
+
+## Recently Completed (v0.3.0 Roundtrip Parity Audit)
+- [x] **ERF**: Preserve 116-byte reserved header block (`reserved: [u8; 116]`) verbatim.
+- [x] **RIM**: Preserve `reserved_0x08`, `reserved_0x14`, and `reserved_0x18` verbatim.
+- [x] **TLK**: Preserve `volume_var` and `pitch_var` entry fields verbatim.
+- [x] **KEY**: Preserve 32-byte reserved header block (`reserved: [u8; 32]`) verbatim.
+- [x] **TGA**: Replace `tga-source-preserving` feature with automatic lossless passthrough.
 
 ## Recently Completed (Phase 6 / v0.2.0 Baseline)
 - [x] Internalize PyKotor fixtures to `fixtures/`.

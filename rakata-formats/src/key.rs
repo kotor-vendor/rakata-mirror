@@ -36,6 +36,19 @@
 //! 0x12..0x16  resource_id     (u32)
 //! ```
 //!
+//! ## Header (64 bytes)
+//! ```text
+//! 0x00..0x04  magic             ("KEY ")
+//! 0x04..0x08  version           ("V1  " or "V1.1")
+//! 0x08..0x0C  bif_count         (u32)
+//! 0x0C..0x10  key_count         (u32)
+//! 0x10..0x14  file_table_offset (u32)
+//! 0x14..0x18  key_table_offset  (u32)
+//! 0x18..0x1C  build_year        (u32, years since 1900)
+//! 0x1C..0x20  build_day         (u32, day of year)
+//! 0x20..0x40  reserved          (32 bytes, preserved verbatim)
+//! ```
+//!
 //! `resource_id` bit layout:
 //! - bits 31..20: BIF index
 //! - bits 19..0: resource index within that BIF
@@ -161,6 +174,12 @@ pub struct Key {
     pub bif_entries: Vec<KeyBifEntry>,
     /// Ordered resource key entries.
     pub resources: Vec<KeyResourceEntry>,
+    /// Header bytes 0x20..0x40 (32-byte reserved block).
+    ///
+    /// Not accessed by the K1 engine loader (`CExoKeyTable::AddKeyTableContents`
+    /// confirmed by Ghidra — see `docs/notes/evidence_log.md`).
+    /// New files should write zeros; roundtrips preserve whatever was read.
+    pub reserved: [u8; 32],
 }
 
 impl Key {
@@ -424,6 +443,10 @@ pub fn read_key_from_bytes_with_options(
         binary::checked_to_usize(binary::read_u32(bytes, 20)?, "key_table_offset")?;
     let build_year = binary::read_u32(bytes, 24)?;
     let build_day = binary::read_u32(bytes, 28)?;
+    let mut reserved = [0u8; 32];
+    if let Some(slice) = bytes.get(32..64) {
+        reserved.copy_from_slice(slice);
+    }
 
     let file_table_size = bif_count
         .checked_mul(FILE_ENTRY_SIZE)
@@ -504,6 +527,7 @@ pub fn read_key_from_bytes_with_options(
         build_day,
         bif_entries,
         resources,
+        reserved,
     };
     crate::trace_debug!(
         bif_count = key.bif_entries.len(),
@@ -580,7 +604,7 @@ pub fn write_key<W: Write>(writer: &mut W, key: &Key) -> Result<(), KeyBinaryErr
     write_u32(writer, key_table_offset)?;
     write_u32(writer, key.build_year)?;
     write_u32(writer, key.build_day)?;
-    writer.write_all(&[0_u8; 32])?;
+    writer.write_all(&key.reserved)?;
 
     let mut next_filename_offset = file_table_offset
         .checked_add(
@@ -864,5 +888,20 @@ mod tests {
                 .expect("duplicate key should resolve"),
             &parsed.resources[0]
         );
+    }
+
+    #[test]
+    fn reserved_bytes_survive_roundtrip() {
+        let mut key = Key::new();
+        key.reserved[0] = 0xAB;
+        key.reserved[15] = 0xCD;
+        key.reserved[31] = 0xEF;
+
+        let bytes = write_key_to_vec(&key).expect("write should succeed");
+        let parsed = read_key_from_bytes(&bytes).expect("read should succeed");
+
+        assert_eq!(parsed.reserved[0], 0xAB);
+        assert_eq!(parsed.reserved[15], 0xCD);
+        assert_eq!(parsed.reserved[31], 0xEF);
     }
 }

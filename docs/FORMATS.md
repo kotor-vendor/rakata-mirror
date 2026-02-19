@@ -2,8 +2,6 @@
 
 This table tracks the implementation status of KotOR file formats in `rakata-formats`.
 
-This snapshot represents the `v0.2.0` baseline; new feature-surface expansion is planned for `v0.3.0`.
-
 **Status Legend**:
 *   `Full`: Binary reader/writer implemented with roundtrip tests.
 *   `Partial`: Basic parsing support, advanced features deferred.
@@ -25,7 +23,7 @@ This snapshot represents the `v0.2.0` baseline; new feature-surface expansion is
 | **LTR** | Full | Canonical | `V1.0` headers. 28-char probability tables. |
 | **TXI** | Full | Canonical | ASCII format. Case-insensitive command tokens (native verified). Coordinate block support. |
 | **TPC** | Full | Canonical | Container header/payload/footer. Canonical pixel-type mapping (DXT5 for type 4). Mip payload sizing matches native right-shift. |
-| **TGA** | Full | Canonical | Reader normalizes to RGBA8888. Canonical mode rejects grayscale RLE. Feature-gated source-preserving writer available. |
+| **TGA** | Full | Canonical | Reader normalizes to RGBA8888. Canonical mode rejects grayscale RLE. Lossless passthrough when source pixels are unmodified. |
 | **DDS** | Full | Canonical | Supports standard D3D headers and K1-specific `CResDDS` prefix (20-byte metadata). |
 | **WAV** | Full | Canonical | Standard RIFF + KotOR SFX/VO obfuscation wrappers. MP3-in-WAV unwrapping support. |
 | **BWM/WOK**| Full | Canonical | `V1.0` binary tables (vertices, faces, materials, etc.). Strict bounds validation. |
@@ -36,7 +34,7 @@ These formats are currently unimplemented in `rakata-formats`.
 
 | Format | Status | Notes |
 |---|---|---|
-| **MDL/MDX** | Partial | Inspection | Writer implemented for hierarchy/controllers/mesh-headers. Full geometry/MDX deferred. |
+| **MDL/MDX** | Partial | Writer implemented for hierarchy/controllers/mesh-headers. Full geometry/MDX deferred. |
 | **NCS** | Deferred | Compiled NWScript bytecode. Planned for Phase 8. |
 
 ## Provenance Policy

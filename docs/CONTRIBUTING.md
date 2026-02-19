@@ -17,7 +17,7 @@ To minimize derivative risk and ensure long-term maintainability (see [`docs/LEG
 4.  **Reverse Engineering**:
     *   Behavior verification via disassembly tools (e.g., Ghidra) is allowed for interoperability analysis.
     *   Do not copy decompiled code.
-    *   Record findings as paraphrased behavior notes in evidence logs.
+    *   Record findings as paraphrased behavior notes in (see [`docs/notes/evidence_log.md`](docs/notes/evidence_log.md).
 
 ## Testing & Quality
 
@@ -25,9 +25,19 @@ We employ a **Gray Box** testing strategy: using white-box knowledge of the engi
 
 Every new format implementation must include:
 
-*   **Fixture-Backed Tests**: Roundtrip coverage using real game assets (stored in `fixtures/`).
+*   **Fixture-Backed Tests**: Roundtrip coverage using real game assets (stored in `fixtures/`). Byte-exact roundtrip assertions are required for any format where the engine is confirmed to consume bytes exactly as written.
 *   **Mutation Tests**: Verification that parsers do not panic on malformed input (using `corruption_matrix.rs`).
 *   **Module Documentation**: Clear rustdoc overview of the format layout.
+
+### Reserved Field Rule
+
+Every struct field that corresponds to a reserved or padding region in the on-disk format must be:
+
+*   Stored as a named field (e.g. `reserved: [u8; N]`) in the format struct.
+*   Read from the source bytes verbatim.
+*   Written back verbatim on roundtrip.
+
+A writer that zeroes or drops a reserved field is a lossless bug, regardless of whether the engine uses those bytes. New-file construction may write zeroes for reserved regions, but must store them in the struct so a subsequent roundtrip preserves whatever the reader found.
 
 ## Release Process
 

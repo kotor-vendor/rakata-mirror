@@ -11,7 +11,9 @@ This document defines the architectural contract for the `rakata-rs` workspace.
     *   Scope gate: new parser/writer behavior requires canonical evidence or is rejected.
 
 2.  **Lossless by Default**
-    *   Readers preserve unknown/raw on-disk values whenever feasible.
+    *   Every byte present in a source file must survive a read→write roundtrip unchanged.
+    *   Reserved and padding fields are stored in structs and re-emitted verbatim. This is not an optional mode — it is the baseline correctness requirement.
+    *   Intentional semantic normalization (e.g. writing a canonical header value for a new file) is permitted where evidence-backed, and must be documented per-format.
     *   Writers avoid dropping information that was present in source data.
 
 3.  **Strict Text Handling**
@@ -44,12 +46,7 @@ The workspace is organized into a one-way dependency chain:
 
 *   **Explicit I/O**: `read_*`, `read_*_from_bytes`, `write_*`, `write_*_to_vec`.
 *   **Separation of Concerns**: Keep container parsing separate from higher-level resolution logic.
-*   **Preservation**: Preserve unknown numeric IDs where possible to avoid truth drift.
-
-## Fidelity Modes
-
-1.  **Canonical Mode** (Default): Deterministic, stable output; semantically equivalent and game-safe.
-2.  **Source-Faithful Mode** (Optional): Preserve source layout details when parity requires it (e.g., TGA source-preserving).
+*   **Preservation**: Every struct field corresponding to a reserved or padding region must be stored and re-emitted. Writers that drop such fields have a bug, not a design choice.
 
 ## Resolver Contract
 

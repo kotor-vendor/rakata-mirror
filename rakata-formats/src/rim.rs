@@ -16,6 +16,17 @@
 //! +------------------------------+
 //! ```
 //!
+//! ## Header (120 bytes)
+//! ```text
+//! 0x00..0x04  magic          ("RIM ")
+//! 0x04..0x08  version        ("V1.0")
+//! 0x08..0x0C  reserved_0x08  (u32, preserved verbatim)
+//! 0x0C..0x10  entry_count    (u32)
+//! 0x10..0x14  keys_offset    (u32)
+//! 0x14..0x18  reserved_0x14  (u32, preserved verbatim)
+//! 0x18..0x78  reserved_0x18  (96 bytes, preserved verbatim)
+//! ```
+//!
 //! ## Key Entry (32 bytes)
 //! ```text
 //! 0x00..0x10  resref[16]   (null padded)
@@ -88,10 +99,38 @@ pub struct RimResource {
 }
 
 /// In-memory RIM archive.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rim {
+    /// Reserved u32 at header offset 0x08.
+    ///
+    /// Confirmed structurally inert by Ghidra analysis of `AddResourceImageContents`
+    /// (0x0040f990): the field is not accessed by the K1 key-table loading path.
+    /// Preserved verbatim for lossless roundtrip; new files initialize to zero.
+    pub reserved_0x08: u32,
+    /// Reserved u32 at header offset 0x14.
+    ///
+    /// Vanilla tools write 0 here (implicit resources offset). Not accessed by the
+    /// K1 key-table loader. Preserved verbatim for lossless roundtrip; new files
+    /// initialize to zero.
+    pub reserved_0x14: u32,
+    /// Reserved 96-byte block at header offsets 0x18–0x77.
+    ///
+    /// Never accessed by the engine. Preserved verbatim for lossless roundtrip;
+    /// new files initialize to zero.
+    pub reserved_0x18: [u8; 96],
     /// Ordered archive resources.
     pub resources: Vec<RimResource>,
+}
+
+impl Default for Rim {
+    fn default() -> Self {
+        Self {
+            reserved_0x08: 0,
+            reserved_0x14: 0,
+            reserved_0x18: [0u8; 96],
+            resources: Vec::new(),
+        }
+    }
 }
 
 impl Rim {
@@ -295,8 +334,14 @@ pub fn read_rim_from_bytes_with_options(
         return Err(RimBinaryError::InvalidVersion(version));
     }
 
+    let reserved_0x08 = binary::read_u32(bytes, 8)?;
     let entry_count = binary::checked_to_usize(binary::read_u32(bytes, 12)?, "entry_count")?;
     let mut keys_offset = binary::checked_to_usize(binary::read_u32(bytes, 16)?, "keys_offset")?;
+    let reserved_0x14 = binary::read_u32(bytes, 20)?;
+    let mut reserved_0x18 = [0u8; 96];
+    if let Some(slice) = bytes.get(24..24 + 96) {
+        reserved_0x18.copy_from_slice(slice);
+    }
     if keys_offset == 0 {
         keys_offset = match options.input {
             RimReadMode::StrictExplicitOffsets => {
@@ -361,7 +406,12 @@ pub fn read_rim_from_bytes_with_options(
         });
     }
 
-    let rim = Rim { resources };
+    let rim = Rim {
+        reserved_0x08,
+        reserved_0x14,
+        reserved_0x18,
+        resources,
+    };
     crate::trace_debug!(
         resource_count = rim.resources.len(),
         "parsed rim from bytes"
@@ -389,11 +439,11 @@ pub fn write_rim<W: Write>(writer: &mut W, rim: &Rim) -> Result<(), RimBinaryErr
 
     writer.write_all(&RIM_MAGIC)?;
     writer.write_all(&RIM_VERSION_V10)?;
-    write_u32(writer, 0)?; // unused/reserved
+    write_u32(writer, rim.reserved_0x08)?;
     write_u32(writer, entry_count)?;
     write_u32(writer, keys_offset)?;
-    write_u32(writer, 0)?; // unused/reserved
-    writer.write_all(&[0_u8; 96])?;
+    write_u32(writer, rim.reserved_0x14)?;
+    writer.write_all(&rim.reserved_0x18)?;
 
     for (index, resource) in rim.resources.iter().enumerate() {
         let encoded_resref =
@@ -589,5 +639,24 @@ mod tests {
         rim.push_resource("this_name_is_too_long", 2017, b"abc".to_vec());
         let err = write_rim_to_vec(&rim).expect_err("must fail");
         assert!(matches!(err, RimBinaryError::ResRefTooLong { .. }));
+    }
+
+    #[test]
+    fn reserved_fields_survive_roundtrip() {
+        let mut rim = Rim::new();
+        rim.reserved_0x08 = 0xDEADBEEF;
+        rim.reserved_0x14 = 0x12345678;
+        rim.reserved_0x18[0] = 0xAB;
+        rim.reserved_0x18[47] = 0xCD;
+        rim.reserved_0x18[95] = 0xEF;
+        rim.push_resource("a", 10, b"test".to_vec());
+
+        let bytes = write_rim_to_vec(&rim).expect("write should succeed");
+        let parsed = read_rim_from_bytes(&bytes).expect("read should succeed");
+        assert_eq!(parsed.reserved_0x08, 0xDEADBEEF);
+        assert_eq!(parsed.reserved_0x14, 0x12345678);
+        assert_eq!(parsed.reserved_0x18[0], 0xAB);
+        assert_eq!(parsed.reserved_0x18[47], 0xCD);
+        assert_eq!(parsed.reserved_0x18[95], 0xEF);
     }
 }

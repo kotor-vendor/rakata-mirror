@@ -18,6 +18,15 @@
 //! +------------------------------+
 //! ```
 //!
+//! ## Header (20 bytes)
+//! ```text
+//! 0x00..0x04  magic          ("TLK ")
+//! 0x04..0x08  version        ("V3.0")
+//! 0x08..0x0C  language_id    (u32)
+//! 0x0C..0x10  entry_count    (u32)
+//! 0x10..0x14  entries_offset (u32, text blob start)
+//! ```
+//!
 //! ## Entry Record (40 bytes)
 //! ```text
 //! 0x00..0x04  flags        (u32)
@@ -105,6 +114,10 @@ pub struct TlkEntry {
     pub sound_length_present: bool,
     /// Voice-over length in seconds.
     pub sound_length: f32,
+    /// Entry offset 0x14: volume variance (u32, reserved — written by engine, not semantically used).
+    pub volume_var: u32,
+    /// Entry offset 0x18: pitch variance (u32, reserved — written by engine, not semantically used).
+    pub pitch_var: u32,
 }
 
 impl TlkEntry {
@@ -116,6 +129,8 @@ impl TlkEntry {
             sound_present: !voiceover.is_blank(),
             sound_length_present: false,
             sound_length: 0.0,
+            volume_var: 0,
+            pitch_var: 0,
             text,
             voiceover,
         }
@@ -271,6 +286,8 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
                 source,
             })?;
 
+        let volume_var = binary::read_u32(bytes, base + 20)?;
+        let pitch_var = binary::read_u32(bytes, base + 24)?;
         let text_offset = usize::try_from(binary::read_u32(bytes, base + 28)?)
             .map_err(|_| TlkBinaryError::InvalidHeader("text offset does not fit usize".into()))?;
         let text_length = usize::try_from(binary::read_u32(bytes, base + 32)?)
@@ -305,6 +322,8 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
             sound_present: (flags & 0x0002) != 0,
             sound_length_present: (flags & 0x0004) != 0,
             sound_length,
+            volume_var,
+            pitch_var,
         });
     }
 
@@ -364,8 +383,8 @@ pub fn write_tlk<W: Write>(writer: &mut W, tlk: &Tlk) -> Result<(), TlkBinaryErr
 
         writer.write_all(&flags.to_le_bytes())?;
         write_resref_field(writer, &normalized.voiceover)?;
-        writer.write_all(&0_u32.to_le_bytes())?;
-        writer.write_all(&0_u32.to_le_bytes())?;
+        writer.write_all(&normalized.volume_var.to_le_bytes())?;
+        writer.write_all(&normalized.pitch_var.to_le_bytes())?;
         writer.write_all(&text_offset.to_le_bytes())?;
         writer.write_all(&text_length.to_le_bytes())?;
         writer.write_all(&normalized.sound_length.to_le_bytes())?;
@@ -626,5 +645,20 @@ mod tests {
             err,
             TlkBinaryError::InvalidSoundResRef { entry_index: 0, .. }
         ));
+    }
+
+    #[test]
+    fn volume_var_and_pitch_var_survive_roundtrip() {
+        let mut tlk = Tlk::new(0);
+        let mut entry = TlkEntry::new("test", ResRef::blank());
+        entry.volume_var = 0xDEADBEEF;
+        entry.pitch_var = 0x12345678;
+        tlk.entries.push(entry);
+
+        let bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
+        let parsed = read_tlk_from_bytes(&bytes).expect("read should succeed");
+
+        assert_eq!(parsed.entries[0].volume_var, 0xDEADBEEF);
+        assert_eq!(parsed.entries[0].pitch_var, 0x12345678);
     }
 }

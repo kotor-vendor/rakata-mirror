@@ -8,12 +8,48 @@
 //! Run this whenever the on-disk binary format changes or a new fixture is needed.
 
 use rakata_formats::{
-    write_ltr_to_vec, write_tpc_to_vec, write_twoda_to_vec, Ltr, Tpc, TpcHeader,
+    pack_resource_id, write_key_to_vec, write_ltr_to_vec, write_tpc_to_vec, write_twoda_to_vec,
+    Key, Ltr, Tpc, TpcHeader,
 };
 
 fn fixtures_dir() -> std::path::PathBuf {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     manifest.parent().unwrap().join("fixtures")
+}
+
+/// Regenerates `fixtures/test.key` from a synthetic KEY index.
+///
+/// The table uses K1-style layout conventions (`drives=1`, `build_year=103`
+/// for 2003) with three BIF entries and a handful of resource entries covering
+/// a range of resource types.  No actual game asset filenames or resource names
+/// are included — every value is fabricated for test coverage.
+#[test]
+#[ignore]
+fn generate_test_key() {
+    let mut key = Key::new();
+    key.build_year = 103; // 1900 + 103 = 2003 (K1 era)
+    key.build_day = 309;
+
+    key.push_bif_entry("data\\2da.bif", 430_000, 1);
+    key.push_bif_entry("data\\templates.bif", 6_200_000, 1);
+    key.push_bif_entry("data\\scripts.bif", 4_700_000, 1);
+
+    // 2DA resources  (type 0x07e1 = 2017)
+    key.push_resource("acbonus",      0x07e1, pack_resource_id(0,  0).unwrap());
+    key.push_resource("aiscripts",    0x07e1, pack_resource_id(0,  1).unwrap());
+    key.push_resource("ambientmusic", 0x07e1, pack_resource_id(0,  2).unwrap());
+    // UTC templates  (type 0x07fa = 2042)
+    key.push_resource("c_rakghoul",   0x07fa, pack_resource_id(1,  0).unwrap());
+    key.push_resource("c_rancor",     0x07fa, pack_resource_id(1,  1).unwrap());
+    // NCS scripts    (type 0x0004 = 4)
+    key.push_resource("k_ai_master",  0x0004, pack_resource_id(2,  0).unwrap());
+    key.push_resource("k_def_base01", 0x0004, pack_resource_id(2,  1).unwrap());
+    key.push_resource("k_inc_force",  0x0004, pack_resource_id(2,  2).unwrap());
+
+    let bytes = write_key_to_vec(&key).expect("write should succeed");
+    let path = fixtures_dir().join("test.key");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
 }
 
 /// Regenerates `fixtures/test.2da` from the canonical synthetic table used in

@@ -24,6 +24,7 @@ const TEST_TXI: &[u8] = include_bytes!("../../fixtures/textures/lbl_menudarr.txi
 const TEST_TGA: &[u8] = include_bytes!("../../fixtures/textures/cube/cm_506ond.tga",);
 const TEST_WAV: &[u8] = include_bytes!("../../fixtures/test_wav_mono_22k_16bit.wav",);
 const TEST_WOK: &[u8] = include_bytes!("../../fixtures/test.wok");
+const TEST_KEY: &[u8] = include_bytes!("../../fixtures/test.key");
 const TEST_2DA: &[u8] = include_bytes!("../../fixtures/test.2da");
 const TEST_LTR: &[u8] = include_bytes!("../../fixtures/test.ltr");
 const TEST_TPC: &[u8] = include_bytes!("../../fixtures/test.tpc");
@@ -132,6 +133,15 @@ fn synthetic_roundtrip_key() {
     let bytes = write_key_to_vec(&key).expect("write should succeed");
     let reparsed = read_key_from_bytes(&bytes).expect("read should succeed");
     assert_eq!(reparsed, key);
+}
+
+#[test]
+fn fixture_roundtrip_key() {
+    let parsed = read_key_from_bytes(TEST_KEY).expect("fixture should parse");
+    let bytes = write_key_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_KEY, "KEY write must be byte-exact");
+    let reparsed = read_key_from_bytes(&bytes).expect("re-read should succeed");
+    assert_eq!(reparsed, parsed);
 }
 
 #[test]

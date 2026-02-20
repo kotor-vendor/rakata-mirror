@@ -28,7 +28,7 @@ These formats drop on-disk fields that must be preserved and re-emitted for byte
 - [x] **KEY**: Preserve the 32-byte reserved header block in `Key`; write it back verbatim. Add byte-exact assertion.
 
 #### Step 3: Add missing fixtures and fixture tests
-- [ ] **KEY**: Add a real `.key` fixture (e.g. a minimal extracted `chitin.key`). Add `fixture_roundtrip_key`.
+- [x] **KEY**: Generated synthetic `fixtures/test.key` via our writer (3 BIFs, 8 resources, K1-style `drives=1`). Added `fixture_roundtrip_key` with byte-exact assertion. Regenerate with `cargo test --test gen_fixtures -- --ignored`.
 - [x] **LTR**: Generated synthetic `fixtures/test.ltr` via our writer. Added `fixture_roundtrip_ltr` with byte-exact assertion. Regenerate with `cargo test --test gen_fixtures -- --ignored`.
 - [x] **TPC**: Generated synthetic `fixtures/test.tpc` via our writer. Added `fixture_roundtrip_tpc` with byte-exact assertion. Regenerate with `cargo test --test gen_fixtures -- --ignored`.
 - [x] **2DA**: Replaced `fixtures/test.2da` with our writer's output (same logical table). Added `fixture_roundtrip_twoda` with byte-exact assertion. Regenerate with `cargo test --test gen_fixtures -- --ignored`.

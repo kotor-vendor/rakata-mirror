@@ -72,9 +72,11 @@ pub enum WavWrapperKind {
 /// KotOR-facing wrapper type used when writing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WavType {
-    /// Voice-over style wrapper.
+    /// No KotOR wrapper — plain RIFF/WAVE payload written and read as-is.
+    Standard,
+    /// Voice-over style wrapper (20-byte prefix starting with `RIFF`).
     Vo,
-    /// Sound-effect style wrapper.
+    /// Sound-effect style wrapper (470-byte prefix starting with `FF F3 60 C4`).
     Sfx,
 }
 
@@ -269,10 +271,10 @@ pub fn read_wav_from_bytes(bytes: &[u8]) -> Result<Wav, WavError> {
     }
 
     let payload = &bytes[skip_size..];
-    let wav_type = if kind == WavWrapperKind::SfxHeader {
-        WavType::Sfx
-    } else {
-        WavType::Vo
+    let wav_type = match kind {
+        WavWrapperKind::SfxHeader => WavType::Sfx,
+        WavWrapperKind::Standard => WavType::Standard,
+        _ => WavType::Vo, // VoHeader and Mp3InWav both use the Vo wrapper on write
     };
 
     if kind == WavWrapperKind::Mp3InWav {
@@ -512,6 +514,7 @@ fn obfuscate_for_game(clean_payload: &[u8], wav_type: WavType) -> Vec<u8> {
     // TODO(wav-decode): Keep codec-level decode/resample helpers out of this container module;
     // add optional PCM/ADPCM decoding in higher-level playback/tooling APIs.
     match wav_type {
+        WavType::Standard => clean_payload.to_vec(),
         WavType::Sfx => {
             let mut out = Vec::with_capacity(SFX_HEADER_SIZE + clean_payload.len());
             out.resize(SFX_HEADER_SIZE, 0);
@@ -565,7 +568,8 @@ mod tests {
         assert_eq!(parsed.channels, 1);
         assert_eq!(parsed.sample_rate, 22_050);
         assert_eq!(parsed.data, wav.data);
-        assert_eq!(parsed.wav_type, WavType::Vo);
+        // Clean-mode write produces a plain RIFF file; reading it back gives WavType::Standard.
+        assert_eq!(parsed.wav_type, WavType::Standard);
     }
 
     #[test]

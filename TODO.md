@@ -12,12 +12,12 @@ The goal is byte-exact roundtrip fidelity for all formats: `read(original) → w
 #### Step 1: Add byte-exact assertions to existing fixture tests (low effort, high confidence)
 These formats are believed to already be byte-exact — the assertions just need to be added to `fixture_integration.rs`.
 
-- [ ] **GFF**: Add `bytes == original` assertion to `fixture_roundtrip_gff`.
-- [ ] **BIF**: Add `bytes == original` assertion to `fixture_roundtrip_bif`.
-- [ ] **LIP**: Add `bytes == original` assertion to `fixture_roundtrip_lip`.
-- [ ] **SSF**: Add `bytes == original` assertion to `fixture_roundtrip_ssf`.
-- [ ] **WAV**: Add `bytes == original` assertion to `fixture_roundtrip_wav`.
-- [ ] **BWM/WOK**: Add `bytes == original` assertion to `fixture_roundtrip_bwm`.
+- [x] **GFF**: Byte-exact assertion confirmed green. Engine write path (`WriteGFFData`) matches our layout.
+- [x] **LIP**: Byte-exact assertion confirmed green. Zero-copy format; Ghidra confirms layout.
+- [x] **SSF**: Byte-exact assertion confirmed green. Fixed-size table; Ghidra confirms layout.
+- [x] **BWM/WOK**: Byte-exact assertion confirmed green. Gap bytes at `+0x24..+0x3C` and `+0x64..+0x6C` preserved verbatim.
+- [x] **BIF**: Added `source_data_offset: Option<u32>` to `BifResource` (excluded from `PartialEq`). Reader stores original file offsets; writer honors them, falling back to 4-byte-aligned layout for programmatically-constructed resources.
+- [x] **WAV**: Added `WavType::Standard` (no KotOR wrapper). Plain RIFF input now reads as `Standard` and writes back as plain RIFF — byte-exact roundtrip confirmed.
 
 #### Step 2: Fix dropped reserved/padding fields (required for byte-exact)
 These formats drop on-disk fields that must be preserved and re-emitted for byte-exact output.

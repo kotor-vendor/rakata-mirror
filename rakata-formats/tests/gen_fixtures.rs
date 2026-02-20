@@ -8,9 +8,9 @@
 //! Run this whenever the on-disk binary format changes or a new fixture is needed.
 
 use rakata_formats::{
-    pack_resource_id, write_key_to_vec, write_ltr_to_vec, write_lyt_to_vec, write_tpc_to_vec,
-    write_twoda_to_vec, Key, Ltr, Lyt, LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion,
-    Tpc, TpcHeader, Vec3,
+    pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_key_to_vec, write_ltr_to_vec,
+    write_lyt_to_vec, write_tpc_to_vec, write_twoda_to_vec, Key, Ltr, Lyt, LytDoorHook,
+    LytObstacle, LytRoom, LytTrack, Quaternion, Tpc, TpcHeader, Vec3,
 };
 
 fn fixtures_dir() -> std::path::PathBuf {
@@ -165,4 +165,41 @@ fn generate_test_lyt() {
     let path = fixtures_dir().join("test.lyt");
     std::fs::write(&path, &bytes).expect("write fixture to disk");
     println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/test.dds` from a synthetic CResDDS-prefix container.
+///
+/// The file is a 4×4 DXT1 texture (single mip level, 8-byte payload) with a
+/// non-zero `alpha_mean` and zero reserved gap bytes.  The CResDDS prefix path
+/// is the one that needed a writer; the standard `DDS ` path was already tested
+/// by `synthetic_roundtrip_dds`.
+///
+/// Layout of the generated file (28 bytes total):
+/// - `+0x00..+0x03` `u32 LE` = 4 (width)
+/// - `+0x04..+0x07` `u32 LE` = 4 (height)
+/// - `+0x08` `u8` = 3 (DXT1 code)
+/// - `+0x09..+0x0B` = `[0, 0, 0]` (reserved gap)
+/// - `+0x0C..+0x0F` `u32 LE` = 8 (base-level size for 4×4 DXT1)
+/// - `+0x10..+0x13` `f32 LE` = 0.5 (alpha_mean)
+/// - `+0x14..+0x1B` = `[0x42; 8]` (DXT1 mip payload)
+#[test]
+#[ignore]
+fn generate_test_dds() {
+    // Construct a raw CResDDS byte sequence for a 4×4 DXT1 texture.
+    let mut raw = Vec::with_capacity(28);
+    raw.extend_from_slice(&4u32.to_le_bytes()); // width
+    raw.extend_from_slice(&4u32.to_le_bytes()); // height
+    raw.push(3u8); // bytes_per_pixel_code: DXT1
+    raw.extend_from_slice(&[0u8; 3]); // reserved gap
+    raw.extend_from_slice(&8u32.to_le_bytes()); // base_level_data_size
+    raw.extend_from_slice(&0.5f32.to_le_bytes()); // alpha_mean
+    raw.extend_from_slice(&[0x42u8; 8]); // 4×4 DXT1 payload
+
+    let dds = read_dds_from_bytes(&raw).expect("construct CResDDS fixture");
+    let out = write_dds_to_vec(&dds).expect("write should succeed");
+    assert_eq!(out, raw, "CResDDS write must be byte-exact");
+
+    let path = fixtures_dir().join("test.dds");
+    std::fs::write(&path, &out).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", out.len(), path.display());
 }

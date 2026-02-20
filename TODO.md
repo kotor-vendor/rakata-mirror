@@ -36,7 +36,7 @@ These formats drop on-disk fields that must be preserved and re-emitted for byte
 #### Step 4: Semantic gaps requiring design decisions
 - [x] **LYT**: Audited `f32` Display formatting. Vanilla KotOR uses "shortest with at least 1 decimal" (not `{:.6}`). Added `fmt_f32` helper to writer; generates `"0.0"` / `"100.0"` for whole numbers. Replaced PyKotor fixture with synthetic writer output (`test_lyt_vanilla.lyt` kept for parser tests). Byte-exact assertion added.
 - [x] **TXI**: Audited fixtures (`mipmap`, `filter`, `cube`) — all keys recognized. Unknown-key passthrough is already correct (`TxiDirective` handles unknowns; no `unknown_lines` field needed). Fixed writer: changed `lines.join("\n")` to per-line `\n` termination so output matches vanilla LF-terminated files. Byte-exact assertion added.
-- [ ] **DDS**: Implement `write_dds_cresdds` to emit the 20-byte `CResDDS` prefix format when `source_flavor == CResDds`. Add a real `CResDDS` fixture. Add byte-exact assertion.
+- [x] **DDS**: Added `write_cresdds_prefix` helper; `write_dds` now dispatches on `source_flavor` — emits 20-byte CResDDS prefix when `CResDds`, standard `DDS ` otherwise. Generated synthetic `fixtures/test.dds` (4×4 DXT1, single mip). Byte-exact assertion added.
 - [x] **TGA**: Replaced `tga-source-preserving` feature with automatic lossless passthrough (re-emits source bytes when pixels unmodified; canonical output otherwise). Byte-exact for unmodified files; divergence for edited/new files is intentional.
 
 ### Testing & Validation

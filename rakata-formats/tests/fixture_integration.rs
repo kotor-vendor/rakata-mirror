@@ -28,6 +28,7 @@ const TEST_KEY: &[u8] = include_bytes!("../../fixtures/test.key");
 const TEST_2DA: &[u8] = include_bytes!("../../fixtures/test.2da");
 const TEST_LTR: &[u8] = include_bytes!("../../fixtures/test.ltr");
 const TEST_TPC: &[u8] = include_bytes!("../../fixtures/test.tpc");
+const TEST_DDS: &[u8] = include_bytes!("../../fixtures/test.dds");
 
 #[test]
 fn synthetic_roundtrip_twoda() {
@@ -216,6 +217,20 @@ fn synthetic_roundtrip_tpc() {
     let bytes = write_tpc_to_vec(&tpc).expect("write should succeed");
     let reparsed = read_tpc_from_bytes(&bytes).expect("read should succeed");
     assert_eq!(reparsed, tpc);
+}
+
+#[test]
+fn fixture_roundtrip_dds() {
+    // TEST_DDS is a synthetic CResDDS-prefix file (20-byte header + 8-byte DXT1 payload).
+    // The byte-exact assertion exercises the CResDDS write path added alongside this test.
+    let parsed = read_dds_from_bytes(TEST_DDS).expect("fixture should parse");
+    let bytes = write_dds_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_DDS, "CResDDS write must be byte-exact");
+    let reparsed = read_dds_from_bytes(&bytes).expect("re-read should succeed");
+    assert_eq!(reparsed.width(), parsed.width());
+    assert_eq!(reparsed.height(), parsed.height());
+    assert_eq!(reparsed.d3d_format(), parsed.d3d_format());
+    assert_eq!(reparsed.data, parsed.data);
 }
 
 #[test]

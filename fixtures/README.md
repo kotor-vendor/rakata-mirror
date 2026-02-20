@@ -59,6 +59,7 @@ This directory contains test data used by workspace test code. Fixtures are eith
 | `textures/cube/cm_506ond.txi` | PyKotor | `rakata-formats/src/txi.rs` | TXI parser fixture coverage (`cube`) |
 | `test.tpc` | Synthetic | `rakata-formats/tests/fixture_integration.rs` | TPC byte-exact roundtrip |
 | `test.ltr` | Synthetic | `rakata-formats/tests/fixture_integration.rs` | LTR byte-exact roundtrip |
+| `test.dds` | Synthetic | `rakata-formats/tests/fixture_integration.rs` | CResDDS prefix byte-exact roundtrip (4×4 DXT1, single mip) |
 
 ### Model formats (rakata-formats)
 

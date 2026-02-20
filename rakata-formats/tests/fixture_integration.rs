@@ -166,6 +166,7 @@ fn fixture_roundtrip_ssf() {
 fn fixture_roundtrip_lyt() {
     let parsed = read_lyt_from_bytes(TEST_LYT).expect("fixture should parse");
     let bytes = write_lyt_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_LYT, "LYT write must be byte-exact");
     let reparsed = read_lyt_from_bytes(&bytes).expect("re-read should succeed");
     assert_eq!(reparsed, parsed);
 }

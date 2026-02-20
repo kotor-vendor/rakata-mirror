@@ -278,7 +278,10 @@ pub fn write_lyt<W: Write>(writer: &mut W, lyt: &Lyt) -> Result<(), LytError> {
             writer,
             &format!(
                 "{LYT_INDENT}{LYT_INDENT}{} {} {} {}{LYT_LINE_SEP}",
-                room.model, room.position.x, room.position.y, room.position.z
+                room.model,
+                fmt_f32(room.position.x),
+                fmt_f32(room.position.y),
+                fmt_f32(room.position.z)
             ),
             format!("room `{}`", room.model),
         )?;
@@ -295,7 +298,10 @@ pub fn write_lyt<W: Write>(writer: &mut W, lyt: &Lyt) -> Result<(), LytError> {
             writer,
             &format!(
                 "{LYT_INDENT}{LYT_INDENT}{} {} {} {}{LYT_LINE_SEP}",
-                track.model, track.position.x, track.position.y, track.position.z
+                track.model,
+                fmt_f32(track.position.x),
+                fmt_f32(track.position.y),
+                fmt_f32(track.position.z)
             ),
             format!("track `{}`", track.model),
         )?;
@@ -315,7 +321,10 @@ pub fn write_lyt<W: Write>(writer: &mut W, lyt: &Lyt) -> Result<(), LytError> {
             writer,
             &format!(
                 "{LYT_INDENT}{LYT_INDENT}{} {} {} {}{LYT_LINE_SEP}",
-                obstacle.model, obstacle.position.x, obstacle.position.y, obstacle.position.z
+                obstacle.model,
+                fmt_f32(obstacle.position.x),
+                fmt_f32(obstacle.position.y),
+                fmt_f32(obstacle.position.z)
             ),
             format!("obstacle `{}`", obstacle.model),
         )?;
@@ -338,13 +347,13 @@ pub fn write_lyt<W: Write>(writer: &mut W, lyt: &Lyt) -> Result<(), LytError> {
                 "{LYT_INDENT}{LYT_INDENT}{} {} 0 {} {} {} {} {} {} {}{LYT_LINE_SEP}",
                 doorhook.room,
                 doorhook.door,
-                doorhook.position.x,
-                doorhook.position.y,
-                doorhook.position.z,
-                doorhook.orientation.x,
-                doorhook.orientation.y,
-                doorhook.orientation.z,
-                doorhook.orientation.w
+                fmt_f32(doorhook.position.x),
+                fmt_f32(doorhook.position.y),
+                fmt_f32(doorhook.position.z),
+                fmt_f32(doorhook.orientation.x),
+                fmt_f32(doorhook.orientation.y),
+                fmt_f32(doorhook.orientation.z),
+                fmt_f32(doorhook.orientation.w)
             ),
             format!("doorhook `{}`/`{}`", doorhook.room, doorhook.door),
         )?;
@@ -486,6 +495,25 @@ fn validate_name_token(field: &'static str, value: &str) -> Result<(), LytError>
     Ok(())
 }
 
+/// Formats an f32 for LYT output, ensuring at least one decimal place.
+///
+/// Rust's `Display` for f32 uses the shortest round-trip representation, which
+/// drops the decimal for whole numbers (`0.0` → `"0"`).
+///
+/// Ghidra evidence (`CLYT::LoadLayout` `0x005de900`): the engine parses floats with
+/// plain `%f` (C sscanf), which accepts any valid decimal representation including
+/// `"0"` and `"100"`. The `.0` suffix is therefore **not required for engine
+/// compatibility**. We append it anyway to match vanilla Aurora Toolset output
+/// conventions (`"0.0"`, `"100.0"`, `"3688.0"` observed in game LYT files).
+fn fmt_f32(v: f32) -> String {
+    let s = format!("{v}");
+    if s.contains('.') || s.contains('e') || s.contains('E') {
+        s
+    } else {
+        format!("{s}.0")
+    }
+}
+
 fn write_cp1252<W: Write>(writer: &mut W, text: &str, context: String) -> Result<(), LytError> {
     binary::write_cp1252(writer, text, context, |context, source| {
         LytError::TextEncoding { context, source }
@@ -496,21 +524,24 @@ fn write_cp1252<W: Write>(writer: &mut W, text: &str, context: String) -> Result
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_LYT: &[u8] = include_bytes!("../../fixtures/test.lyt");
-    const PYKOTOR_TEST_CORRUPTED_LYT: &[u8] = include_bytes!("../../fixtures/test_corrupted.lyt");
+    // Synthetic game-format fixture: mimics NWNmax exporter output (preamble lines,
+    // irregular whitespace) but uses invented resrefs — no real game data.
+    const GAME_FORMAT_LYT: &[u8] = include_bytes!("../../fixtures/test_lyt_vanilla.lyt");
+    // Synthetic corrupted fixture: roomcount declares 5 rooms but only 2 are present.
+    const CORRUPTED_LYT: &[u8] = include_bytes!("../../fixtures/test_corrupted.lyt");
 
     #[test]
-    fn parses_pykotor_lyt_fixture() {
-        let lyt = read_lyt_from_bytes(PYKOTOR_TEST_LYT).expect("fixture should parse");
+    fn parses_game_format_lyt_fixture() {
+        let lyt = read_lyt_from_bytes(GAME_FORMAT_LYT).expect("fixture should parse");
         assert_eq!(lyt.rooms.len(), 2);
-        assert_eq!(lyt.rooms[0].model, "M17mg_01a");
+        assert_eq!(lyt.rooms[0].model, "syn_room_01a");
         assert_eq!(lyt.rooms[0].position, Vec3::new(100.0, 100.0, 0.0));
         assert_eq!(lyt.tracks.len(), 2);
-        assert_eq!(lyt.tracks[1].model, "M17mg_MGT02");
+        assert_eq!(lyt.tracks[1].model, "syn_mgt02");
         assert_eq!(lyt.obstacles.len(), 2);
         assert_eq!(lyt.obstacles[0].position, Vec3::new(103.309, 3691.61, 0.0));
         assert_eq!(lyt.doorhooks.len(), 2);
-        assert_eq!(lyt.doorhooks[0].room, "M02ac_02h");
+        assert_eq!(lyt.doorhooks[0].room, "syn_room_01a");
         assert_eq!(lyt.doorhooks[0].door, "door_01");
         let approx_sqrt_half: f32 = "0.707107".parse().expect("valid float");
         assert_eq!(
@@ -567,7 +598,7 @@ mod tests {
 
     #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
-        let parsed = read_lyt_from_bytes(PYKOTOR_TEST_LYT).expect("read should succeed");
+        let parsed = read_lyt_from_bytes(GAME_FORMAT_LYT).expect("read should succeed");
         let bytes = write_lyt_to_vec(&parsed).expect("write should succeed");
         let reparsed = read_lyt_from_bytes(&bytes).expect("re-read should succeed");
         assert_eq!(reparsed, parsed);
@@ -575,7 +606,7 @@ mod tests {
 
     #[test]
     fn rejects_corrupted_lyt_fixture() {
-        let err = read_lyt_from_bytes(PYKOTOR_TEST_CORRUPTED_LYT).expect_err("must fail");
+        let err = read_lyt_from_bytes(CORRUPTED_LYT).expect_err("must fail");
         assert!(matches!(err, LytError::InvalidData(_)));
     }
 

@@ -8,8 +8,9 @@
 //! Run this whenever the on-disk binary format changes or a new fixture is needed.
 
 use rakata_formats::{
-    pack_resource_id, write_key_to_vec, write_ltr_to_vec, write_tpc_to_vec, write_twoda_to_vec,
-    Key, Ltr, Tpc, TpcHeader,
+    pack_resource_id, write_key_to_vec, write_ltr_to_vec, write_lyt_to_vec, write_tpc_to_vec,
+    write_twoda_to_vec, Key, Ltr, Lyt, LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion,
+    Tpc, TpcHeader, Vec3,
 };
 
 fn fixtures_dir() -> std::path::PathBuf {
@@ -112,6 +113,56 @@ fn generate_test_tpc() {
 
     let bytes = write_tpc_to_vec(&tpc).expect("write should succeed");
     let path = fixtures_dir().join("test.tpc");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/test.lyt` from a synthetic LYT layout.
+///
+/// The layout exercises all four section types (rooms, tracks, obstacles,
+/// doorhooks) with a mix of integer-valued and fractional coordinates.
+/// Integer-valued coordinates (e.g. `0.0`, `100.0`) verify that the writer
+/// emits `"0.0"` / `"100.0"` rather than `"0"` / `"100"` (vanilla KotOR
+/// always includes at least one decimal place).
+#[test]
+#[ignore]
+fn generate_test_lyt() {
+    let mut lyt = Lyt::new();
+
+    lyt.rooms.push(LytRoom {
+        model: "test_room_01".into(),
+        position: Vec3::new(0.0, 0.0, 0.0),
+    });
+    lyt.rooms.push(LytRoom {
+        model: "test_room_02".into(),
+        position: Vec3::new(100.5, 200.25, 0.0),
+    });
+
+    lyt.tracks.push(LytTrack {
+        model: "test_track_01".into(),
+        position: Vec3::new(50.0, 0.0, 0.0),
+    });
+
+    lyt.obstacles.push(LytObstacle {
+        model: "test_obs_01".into(),
+        position: Vec3::new(25.5, 25.5, 0.0),
+    });
+
+    lyt.doorhooks.push(LytDoorHook {
+        room: "test_room_01".into(),
+        door: "door_00".into(),
+        position: Vec3::new(10.0, 0.0, 0.0),
+        orientation: Quaternion::new(0.0, 0.0, 0.0, 1.0),
+    });
+    lyt.doorhooks.push(LytDoorHook {
+        room: "test_room_02".into(),
+        door: "door_01".into(),
+        position: Vec3::new(75.25, 150.5, 0.0),
+        orientation: Quaternion::new(0.707107, 0.0, 0.0, 0.707107),
+    });
+
+    let bytes = write_lyt_to_vec(&lyt).expect("write should succeed");
+    let path = fixtures_dir().join("test.lyt");
     std::fs::write(&path, &bytes).expect("write fixture to disk");
     println!("wrote {} bytes to {}", bytes.len(), path.display());
 }

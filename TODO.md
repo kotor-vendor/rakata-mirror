@@ -34,7 +34,7 @@ These formats drop on-disk fields that must be preserved and re-emitted for byte
 - [x] **2DA**: Replaced `fixtures/test.2da` with our writer's output (same logical table). Added `fixture_roundtrip_twoda` with byte-exact assertion. Regenerate with `cargo test --test gen_fixtures -- --ignored`.
 
 #### Step 4: Semantic gaps requiring design decisions
-- [ ] **LYT**: Audit `f32` Display formatting against vanilla output. Determine whether a fixed-precision format string (e.g. `{:.6}`) is needed for byte-exact output. Add byte-exact assertion once resolved.
+- [x] **LYT**: Audited `f32` Display formatting. Vanilla KotOR uses "shortest with at least 1 decimal" (not `{:.6}`). Added `fmt_f32` helper to writer; generates `"0.0"` / `"100.0"` for whole numbers. Replaced PyKotor fixture with synthetic writer output (`test_lyt_vanilla.lyt` kept for parser tests). Byte-exact assertion added.
 - [ ] **TXI**: Audit real TXI files for unrecognized keys. If any exist, add an `unknown_lines: Vec<String>` passthrough field to `Txi` and re-emit them verbatim. Add byte-exact assertion.
 - [ ] **DDS**: Implement `write_dds_cresdds` to emit the 20-byte `CResDDS` prefix format when `source_flavor == CResDds`. Add a real `CResDDS` fixture. Add byte-exact assertion.
 - [x] **TGA**: Replaced `tga-source-preserving` feature with automatic lossless passthrough (re-emits source bytes when pixels unmodified; canonical output otherwise). Byte-exact for unmodified files; divergence for edited/new files is intentional.

@@ -78,7 +78,7 @@ pub enum BifContainer {
 }
 
 /// One resource entry stored in a BIF archive.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Eq)]
 pub struct BifResource {
     /// Resource ID used by KEY table lookup.
     pub resource_id: ResourceId,
@@ -90,6 +90,23 @@ pub struct BifResource {
     pub storage: BifResourceStorage,
     /// Resource payload bytes.
     pub data: Vec<u8>,
+    /// Original byte offset of this resource in its source file.
+    ///
+    /// `Some` when read from a file; the writer uses this offset verbatim (filling any
+    /// preceding gap with zero bytes) to preserve the exact on-disk layout.
+    /// `None` for programmatically-constructed resources; the writer then uses its
+    /// default 4-byte-aligned offset calculation.
+    pub source_data_offset: Option<u32>,
+}
+
+impl PartialEq for BifResource {
+    fn eq(&self, other: &Self) -> bool {
+        self.resource_id == other.resource_id
+            && self.resource_type == other.resource_type
+            && self.storage == other.storage
+            && self.data == other.data
+        // source_data_offset is layout metadata, not semantic content; excluded from equality.
+    }
 }
 
 /// Storage table kind for a [`BifResource`].
@@ -176,6 +193,7 @@ impl Bif {
             resource_type,
             storage: BifResourceStorage::Variable,
             data,
+            source_data_offset: None,
         });
     }
 
@@ -208,6 +226,7 @@ impl Bif {
             resource_type,
             storage: BifResourceStorage::Fixed { part_count },
             data,
+            source_data_offset: None,
         });
     }
 
@@ -386,8 +405,9 @@ pub fn read_bif_from_bytes_with_options(
     for resource_index in 0..variable_count {
         let base = variable_table_offset + resource_index * VARIABLE_ENTRY_SIZE;
         let resource_id = binary::read_u32(bytes, base)?;
+        let data_offset_u32 = binary::read_u32(bytes, base + 4)?;
         let data_offset =
-            binary::checked_to_usize(binary::read_u32(bytes, base + 4)?, "resource_data_offset")?;
+            binary::checked_to_usize(data_offset_u32, "resource_data_offset")?;
         let data_size =
             binary::checked_to_usize(binary::read_u32(bytes, base + 8)?, "resource_data_size")?;
         let resource_type_u32 = binary::read_u32(bytes, base + 12)?;
@@ -403,6 +423,7 @@ pub fn read_bif_from_bytes_with_options(
             data_offset,
             data_size,
             BifResourceStorage::Variable,
+            data_offset_u32,
         ));
     }
 
@@ -410,8 +431,9 @@ pub fn read_bif_from_bytes_with_options(
         for fixed_index in 0..fixed_count {
             let base = fixed_table_offset + fixed_index * FIXED_ENTRY_SIZE;
             let resource_id = binary::read_u32(bytes, base)?;
+            let data_offset_u32 = binary::read_u32(bytes, base + 4)?;
             let data_offset = binary::checked_to_usize(
-                binary::read_u32(bytes, base + 4)?,
+                data_offset_u32,
                 "fixed_resource_data_offset",
             )?;
             let part_count = binary::read_u32(bytes, base + 8)?;
@@ -432,6 +454,7 @@ pub fn read_bif_from_bytes_with_options(
                 data_offset,
                 data_size,
                 BifResourceStorage::Fixed { part_count },
+                data_offset_u32,
             ));
         }
     }
@@ -443,7 +466,7 @@ pub fn read_bif_from_bytes_with_options(
     };
 
     let mut resources = Vec::with_capacity(resource_entries.len());
-    for (resource_index, (resource_id, resource_type, data_offset, data_size, storage)) in
+    for (resource_index, (resource_id, resource_type, data_offset, data_size, storage, data_offset_u32)) in
         resource_entries.into_iter().enumerate()
     {
         let data = if let Some(packed_sizes) = &packed_sizes {
@@ -492,6 +515,7 @@ pub fn read_bif_from_bytes_with_options(
             resource_type,
             storage,
             data,
+            source_data_offset: Some(data_offset_u32),
         });
     }
 
@@ -596,48 +620,64 @@ fn write_bif_impl<W: Write>(writer: &mut W, bif: &Bif, as_bzf: bool) -> Result<(
 
     #[cfg(feature = "bzf")]
     for (index, resource) in variable_resources.iter().enumerate() {
-        next_data_offset = align_to_four(next_data_offset)
-            .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?;
-        variable_offsets.push(next_data_offset);
+        let target = if let Some(source) = resource.source_data_offset {
+            source as usize
+        } else {
+            align_to_four(next_data_offset)
+                .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?
+        };
+        variable_offsets.push(target);
         let payload_len = if as_bzf {
             variable_payloads[index].len()
         } else {
             resource.data.len()
         };
-        next_data_offset = next_data_offset
+        next_data_offset = target
             .checked_add(payload_len)
             .ok_or(BifBinaryError::ValueOverflow("data_offset"))?;
     }
     #[cfg(not(feature = "bzf"))]
     for resource in &variable_resources {
-        next_data_offset = align_to_four(next_data_offset)
-            .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?;
-        variable_offsets.push(next_data_offset);
-        next_data_offset = next_data_offset
+        let target = if let Some(source) = resource.source_data_offset {
+            source as usize
+        } else {
+            align_to_four(next_data_offset)
+                .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?
+        };
+        variable_offsets.push(target);
+        next_data_offset = target
             .checked_add(resource.data.len())
             .ok_or(BifBinaryError::ValueOverflow("data_offset"))?;
     }
 
     #[cfg(feature = "bzf")]
     for (index, resource) in fixed_resources.iter().enumerate() {
-        next_data_offset = align_to_four(next_data_offset)
-            .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?;
-        fixed_offsets.push(next_data_offset);
+        let target = if let Some(source) = resource.source_data_offset {
+            source as usize
+        } else {
+            align_to_four(next_data_offset)
+                .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?
+        };
+        fixed_offsets.push(target);
         let payload_len = if as_bzf {
             fixed_payloads[index].len()
         } else {
             resource.data.len()
         };
-        next_data_offset = next_data_offset
+        next_data_offset = target
             .checked_add(payload_len)
             .ok_or(BifBinaryError::ValueOverflow("data_offset"))?;
     }
     #[cfg(not(feature = "bzf"))]
     for resource in &fixed_resources {
-        next_data_offset = align_to_four(next_data_offset)
-            .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?;
-        fixed_offsets.push(next_data_offset);
-        next_data_offset = next_data_offset
+        let target = if let Some(source) = resource.source_data_offset {
+            source as usize
+        } else {
+            align_to_four(next_data_offset)
+                .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?
+        };
+        fixed_offsets.push(target);
+        next_data_offset = target
             .checked_add(resource.data.len())
             .ok_or(BifBinaryError::ValueOverflow("data_offset"))?;
     }
@@ -810,13 +850,13 @@ fn check_data_slice_in_bounds(
 }
 
 fn compute_bzf_packed_sizes(
-    entries: &[(u32, ResourceTypeCode, usize, usize, BifResourceStorage)],
+    entries: &[(u32, ResourceTypeCode, usize, usize, BifResourceStorage, u32)],
     file_len: usize,
 ) -> Result<Vec<usize>, BifBinaryError> {
     let mut by_offset: Vec<(usize, usize)> = entries
         .iter()
         .enumerate()
-        .map(|(index, (_, _, offset, _, _))| (index, *offset))
+        .map(|(index, (_, _, offset, _, _, _))| (index, *offset))
         .collect();
     by_offset.sort_by_key(|(_, offset)| *offset);
 

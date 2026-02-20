@@ -4,9 +4,9 @@ This project incorporates third-party software components and data.
 
 ## Test Fixtures
 
-The contents of the `fixtures/` directory are derived from the [PyKotor](https://github.com/NickHugi/PyKotor) project.
+The contents of the `fixtures/` directory are derived from the [PyKotor](https://github.com/OldRepublicDevs/PyKotor) project.
 
-*   **Source**: https://github.com/NickHugi/PyKotor
+*   **Source**: https://github.com/OldRepublicDevs/PyKotor
 *   **License**: LGPL-3.0-or-later
 *   **Usage**: These files are used solely as test data for validation purposes and are not linked into the compiled library artifacts.
 

@@ -47,6 +47,9 @@ fn synthetic_roundtrip_twoda() {
 fn fixture_roundtrip_tlk() {
     let parsed = read_tlk_from_bytes(TEST_TLK).expect("fixture should parse");
     let bytes_once = write_tlk_to_vec(&parsed).expect("first write should succeed");
+    // TLK writer normalizes inconsistent flags (sound_present without resref), so raw
+    // byte equality against the original fixture is not expected. Idempotency below is
+    // the correct invariant: two sequential writes must agree.
     let reparsed_once = read_tlk_from_bytes(&bytes_once).expect("first re-read should succeed");
     let bytes_twice = write_tlk_to_vec(&reparsed_once).expect("second write should succeed");
     let reparsed_twice = read_tlk_from_bytes(&bytes_twice).expect("second re-read should succeed");
@@ -57,6 +60,7 @@ fn fixture_roundtrip_tlk() {
 fn fixture_roundtrip_gff() {
     let parsed = read_gff_from_bytes(TEST_GFF).expect("fixture should parse");
     let bytes = write_gff_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_GFF, "GFF write must be byte-exact");
     let reparsed = read_gff_from_bytes(&bytes).expect("re-read should succeed");
     assert_eq!(reparsed, parsed);
 }
@@ -65,6 +69,7 @@ fn fixture_roundtrip_gff() {
 fn fixture_roundtrip_erf() {
     let parsed = read_erf_from_bytes(TEST_ERF).expect("fixture should parse");
     let bytes = write_erf_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_ERF, "ERF write must be byte-exact");
     let reparsed = read_erf_from_bytes(&bytes).expect("re-read should succeed");
     assert_eq!(reparsed, parsed);
 }
@@ -73,6 +78,7 @@ fn fixture_roundtrip_erf() {
 fn fixture_roundtrip_rim() {
     let parsed = read_rim_from_bytes(TEST_RIM).expect("fixture should parse");
     let bytes = write_rim_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_RIM, "RIM write must be byte-exact");
     let reparsed = read_rim_from_bytes(&bytes).expect("re-read should succeed");
     assert_eq!(reparsed, parsed);
 }
@@ -81,6 +87,7 @@ fn fixture_roundtrip_rim() {
 fn fixture_roundtrip_bif() {
     let parsed = read_bif_from_bytes(TEST_BIF).expect("fixture should parse");
     let bytes = write_bif_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_BIF, "BIF write must be byte-exact");
     let reparsed = read_bif_from_bytes(&bytes).expect("re-read should succeed");
     assert_eq!(reparsed, parsed);
 }
@@ -101,6 +108,7 @@ fn synthetic_roundtrip_key() {
 fn fixture_roundtrip_lip() {
     let parsed = read_lip_from_bytes(TEST_LIP).expect("fixture should parse");
     let bytes = write_lip_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_LIP, "LIP write must be byte-exact");
     let reparsed = read_lip_from_bytes(&bytes).expect("re-read should succeed");
     assert_eq!(reparsed, parsed);
 }
@@ -109,6 +117,7 @@ fn fixture_roundtrip_lip() {
 fn fixture_roundtrip_ssf() {
     let parsed = read_ssf_from_bytes(TEST_SSF).expect("fixture should parse");
     let bytes = write_ssf_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_SSF, "SSF write must be byte-exact");
     let reparsed = read_ssf_from_bytes(&bytes).expect("re-read should succeed");
     assert_eq!(reparsed, parsed);
 }
@@ -206,6 +215,7 @@ fn fixture_roundtrip_tga() {
 fn fixture_roundtrip_wav() {
     let parsed = read_wav_from_bytes(TEST_WAV).expect("fixture should parse");
     let bytes = write_wav_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_WAV, "WAV write must be byte-exact");
     let reparsed = read_wav_from_bytes(&bytes).expect("re-read should succeed");
     assert_eq!(reparsed, parsed);
 }
@@ -234,6 +244,7 @@ fn synthetic_roundtrip_wav_mp3_wrapper_modes() {
 fn fixture_roundtrip_bwm() {
     let parsed = read_bwm_from_bytes(TEST_WOK).expect("fixture should parse");
     let bytes = write_bwm_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_WOK, "BWM write must be byte-exact");
     let reparsed = read_bwm_from_bytes(&bytes).expect("re-read should succeed");
     assert_eq!(reparsed, parsed);
 }

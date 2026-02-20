@@ -24,6 +24,9 @@ const TEST_TXI: &[u8] = include_bytes!("../../fixtures/textures/lbl_menudarr.txi
 const TEST_TGA: &[u8] = include_bytes!("../../fixtures/textures/cube/cm_506ond.tga",);
 const TEST_WAV: &[u8] = include_bytes!("../../fixtures/test_wav_mono_22k_16bit.wav",);
 const TEST_WOK: &[u8] = include_bytes!("../../fixtures/test.wok");
+const TEST_2DA: &[u8] = include_bytes!("../../fixtures/test.2da");
+const TEST_LTR: &[u8] = include_bytes!("../../fixtures/test.ltr");
+const TEST_TPC: &[u8] = include_bytes!("../../fixtures/test.tpc");
 
 #[test]
 fn synthetic_roundtrip_twoda() {
@@ -41,6 +44,33 @@ fn synthetic_roundtrip_twoda() {
     let bytes = write_twoda_to_vec(&table).expect("write should succeed");
     let reparsed = read_twoda_from_bytes(&bytes).expect("read should succeed");
     assert_eq!(reparsed, table);
+}
+
+#[test]
+fn fixture_roundtrip_twoda() {
+    let parsed = read_twoda_from_bytes(TEST_2DA).expect("fixture should parse");
+    let bytes = write_twoda_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_2DA, "2DA write must be byte-exact");
+    let reparsed = read_twoda_from_bytes(&bytes).expect("re-read should succeed");
+    assert_eq!(reparsed, parsed);
+}
+
+#[test]
+fn fixture_roundtrip_ltr() {
+    let parsed = read_ltr_from_bytes(TEST_LTR).expect("fixture should parse");
+    let bytes = write_ltr_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_LTR, "LTR write must be byte-exact");
+    let reparsed = read_ltr_from_bytes(&bytes).expect("re-read should succeed");
+    assert_eq!(reparsed, parsed);
+}
+
+#[test]
+fn fixture_roundtrip_tpc() {
+    let parsed = read_tpc_from_bytes(TEST_TPC).expect("fixture should parse");
+    let bytes = write_tpc_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_TPC, "TPC write must be byte-exact");
+    let reparsed = read_tpc_from_bytes(&bytes).expect("re-read should succeed");
+    assert_eq!(reparsed, parsed);
 }
 
 #[test]

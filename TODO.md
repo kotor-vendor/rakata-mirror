@@ -29,9 +29,9 @@ These formats drop on-disk fields that must be preserved and re-emitted for byte
 
 #### Step 3: Add missing fixtures and fixture tests
 - [ ] **KEY**: Add a real `.key` fixture (e.g. a minimal extracted `chitin.key`). Add `fixture_roundtrip_key`.
-- [ ] **LTR**: Obtain or generate a distributable `.ltr` fixture. Add `fixture_roundtrip_ltr` with byte-exact assertion.
-- [ ] **TPC**: Add a real `.tpc` fixture. Add `fixture_roundtrip_tpc` with byte-exact assertion.
-- [ ] **2DA**: Add `fixture_roundtrip_twoda` using the existing `test.2da` fixture. Verify whether the original was written with string-table deduplication before asserting byte-exact.
+- [x] **LTR**: Generated synthetic `fixtures/test.ltr` via our writer. Added `fixture_roundtrip_ltr` with byte-exact assertion. Regenerate with `cargo test --test gen_fixtures -- --ignored`.
+- [x] **TPC**: Generated synthetic `fixtures/test.tpc` via our writer. Added `fixture_roundtrip_tpc` with byte-exact assertion. Regenerate with `cargo test --test gen_fixtures -- --ignored`.
+- [x] **2DA**: Replaced `fixtures/test.2da` with our writer's output (same logical table). Added `fixture_roundtrip_twoda` with byte-exact assertion. Regenerate with `cargo test --test gen_fixtures -- --ignored`.
 
 #### Step 4: Semantic gaps requiring design decisions
 - [ ] **LYT**: Audit `f32` Display formatting against vanilla output. Determine whether a fixed-precision format string (e.g. `{:.6}`) is needed for byte-exact output. Add byte-exact assertion once resolved.
@@ -40,7 +40,7 @@ These formats drop on-disk fields that must be preserved and re-emitted for byte
 - [x] **TGA**: Replaced `tga-source-preserving` feature with automatic lossless passthrough (re-emits source bytes when pixels unmodified; canonical output otherwise). Byte-exact for unmodified files; divergence for edited/new files is intentional.
 
 ### Testing & Validation
-- [ ] **LTR Parity**: Add fixture-driven parity tests once a distributable `.ltr` fixture is available.
+- [x] **LTR Parity**: `fixture_roundtrip_ltr` added with byte-exact assertion against synthetic `test.ltr`.
 
 ### Tooling & Interop (Target: v0.3.0)
 

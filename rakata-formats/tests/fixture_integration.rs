@@ -195,6 +195,7 @@ fn synthetic_roundtrip_ltr() {
 fn fixture_roundtrip_txi() {
     let parsed = read_txi_from_bytes(TEST_TXI).expect("fixture should parse");
     let bytes = write_txi_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_TXI, "TXI write must be byte-exact");
     let reparsed = read_txi_from_bytes(&bytes).expect("re-read should succeed");
     assert_eq!(reparsed, parsed);
 }

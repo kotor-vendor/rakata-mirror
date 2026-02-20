@@ -315,6 +315,14 @@ pub fn read_txi_from_bytes_with_options(
             continue;
         }
 
+        if !is_known_command(&normalized) {
+            crate::trace_warn!(
+                command = normalized.as_str(),
+                line = line_index + 1,
+                "TXI: unrecognized command `{normalized}` (line {}); storing verbatim",
+                line_index + 1
+            );
+        }
         entries.push(TxiEntry::Directive(TxiDirective { command, arguments }));
         line_index += 1;
     }
@@ -359,7 +367,13 @@ pub fn write_txi_with_options<W: Write>(
         }
     }
 
-    let text = lines.join("\n");
+    // Each line is LF-terminated (not just LF-separated) to match vanilla TXI output.
+    //
+    // Ghidra evidence (`CAurTextureBasic::Init` `0x00422af0`, `getnextline_res` `0x0044be70`,
+    // `getnextline_file` `0x0044be20`): both resource and file paths scan for `'\n'` as the
+    // line boundary. `firstword` (`0x00463530`) also terminates on `'\r'`, so CRLF files are
+    // tolerated, but LF is the canonical choice here (vanilla TXI files use LF).
+    let text = lines.iter().map(|l| format!("{l}\n")).collect::<String>();
     binary::write_cp1252(writer, &text, "TXI payload".into(), |context, source| {
         TxiError::TextEncoding { context, source }
     })
@@ -690,6 +704,24 @@ mod tests {
         txi.push_directive("controllerscript", "emoji_😀");
         let err = write_txi_to_vec(&txi).expect_err("must fail");
         assert!(matches!(err, TxiError::TextEncoding { .. }));
+    }
+
+    #[test]
+    fn unknown_command_is_preserved_verbatim() {
+        // The engine silently ignores unknown commands (Ghidra: `CAurTextureBasic::ParseField`
+        // `0x00422390` — no match → silent return). Our parser stores them as `TxiDirective`
+        // and the writer re-emits them unchanged for fidelity. A `trace_warn!` is emitted when
+        // the `tracing` feature is enabled, but that does not affect parsing or roundtrip.
+        let bytes = b"mipmap 0\nunknown_cmd foo bar\n";
+        let txi = read_txi_from_bytes(bytes).expect("must parse");
+        assert_eq!(txi.entries.len(), 2);
+        assert!(matches!(
+            &txi.entries[1],
+            TxiEntry::Directive(TxiDirective { command, arguments })
+                if command == "unknown_cmd" && arguments == "foo bar"
+        ));
+        let out = write_txi_to_vec(&txi).expect("must write");
+        assert_eq!(out, bytes);
     }
 
     #[test]

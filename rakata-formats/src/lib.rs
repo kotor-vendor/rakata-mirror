@@ -18,7 +18,20 @@ macro_rules! trace_debug {
     ($($arg:tt)*) => {};
 }
 
+#[cfg(feature = "tracing")]
+macro_rules! trace_warn {
+    ($($arg:tt)*) => {
+        tracing::warn!($($arg)*);
+    };
+}
+
+#[cfg(not(feature = "tracing"))]
+macro_rules! trace_warn {
+    ($($arg:tt)*) => {};
+}
+
 pub(crate) use trace_debug;
+pub(crate) use trace_warn;
 
 /// BIF archive support.
 pub mod bif;

@@ -88,6 +88,11 @@ This work enables interoperability with community tools and external editing pip
 - [ ] **UTC Templates**: Add typed `TemplateList` compatibility surface only if concrete fixture evidence justifies it.
 - [ ] **UTI Fields**: Expand typed coverage beyond canonical K1 baseline only if justified by workflow needs.
 
+### Audio (`rakata-audio`)
+
+- [ ] **Phase 1 — Tools**: New workspace crate depending on `rakata-formats` + `symphonia`. Replaces the `adpcm.rs`/`pcm.rs` decode helpers with battle-tested codec support (MS ADPCM including custom coefficients, IMA ADPCM, MP3, PCM). Primary API: `decode_wav(wav: &Wav) -> Result<AudioBuffer, AudioError>` for use by tools and CLI exporters. Resolves the `fmt` extra-bytes limitation in the current helpers.
+- [ ] **Phase 2 — Engine**: Extend Phase 1 with a streaming playback API on top of `cpal` (direct) or `rodio` (higher-level). Stream `Wav::data` bytes through `symphonia`'s `MediaSource` trait without full upfront decode. Required by any future KotOR engine implementation.
+
 ### Future Modules
 - [ ] **Scripting**: `ncs` module (bytecode analysis/decompilation).
 

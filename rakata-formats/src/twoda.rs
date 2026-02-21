@@ -566,15 +566,11 @@ mod serde_impl {
             // Interoperability Convention:
             // The first column in 2DA CSVs is reserved for the row label.
             // Some tools explicitly name it "label", while others leave it implicit.
-            // We strip the first column from the header list to treat it as metadata.
-            let actual_headers = if headers.first().map(|s| s == "label").unwrap_or(false) {
-                headers[1..].to_vec()
-            } else if !headers.is_empty() {
-                // If the first header is not "label", we still assume the first column
-                // of data is the row label, matching standard 2DA-to-CSV tooling behavior.
-                headers[1..].to_vec()
-            } else {
+            // We always strip the first column from the header list to treat it as metadata.
+            let actual_headers = if headers.is_empty() {
                 Vec::new()
+            } else {
+                headers[1..].to_vec()
             };
 
             let mut twoda = TwoDa::new(actual_headers);

@@ -2676,6 +2676,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rakata-lint"
+version = "0.3.0"
+dependencies = [
+ "rakata-formats",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
 name = "rakata-save"
 version = "0.3.0"
 dependencies = [

@@ -5,6 +5,20 @@
 //! [`Gff`](rakata_formats::gff::Gff) data — not typed generics — so it sees
 //! every field in the binary, including unmodeled ones.
 //!
+//! # Usage
+//!
+//! ```no_run
+//! use rakata_formats::read_gff_from_bytes;
+//! use rakata_lint::lint;
+//!
+//! let gff = read_gff_from_bytes(include_bytes!("../../../fixtures/test.utw"))
+//!     .expect("valid GFF");
+//! let diagnostics = lint(&gff);
+//! for d in &diagnostics {
+//!     println!("{d}");
+//! }
+//! ```
+//!
 //! # Phases
 //!
 //! - **Phase 1** (current): Schema validation — field type checks, required
@@ -23,3 +37,29 @@ mod schemas;
 
 pub use diagnostic::{LintDiagnostic, Severity};
 pub use schema::{FieldSchema, GffType};
+
+use rakata_formats::gff::Gff;
+use schema::validate_schema;
+
+/// Lint a parsed GFF resource, returning all diagnostics.
+///
+/// Dispatches to the appropriate per-type schema based on `gff.file_type`.
+/// Returns an empty `Vec` for unrecognized file types (no schema available).
+pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
+    let schema = match &gff.file_type {
+        b"ARE " => schemas::are::SCHEMA,
+        b"UTC " => schemas::utc::SCHEMA,
+        b"UTD " => schemas::utd::SCHEMA,
+        b"UTI " => schemas::uti::SCHEMA,
+        b"UTM " => schemas::utm::SCHEMA,
+        b"UTP " => schemas::utp::SCHEMA,
+        b"UTS " => schemas::uts::SCHEMA,
+        b"UTT " => schemas::utt::SCHEMA,
+        b"UTW " => schemas::utw::SCHEMA,
+        _ => return Vec::new(),
+    };
+
+    let type_str = std::str::from_utf8(&gff.file_type).unwrap_or("????").trim();
+
+    validate_schema(&gff.root, schema, type_str)
+}

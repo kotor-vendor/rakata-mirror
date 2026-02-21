@@ -16,8 +16,21 @@ To minimize derivative risk and ensure long-term maintainability (see [`docs/LEG
 3.  **Re-Derivation**: Derive implementation logic from format documentation, observed behavior (hex dumps), and black-box fixture analysis.
 4.  **Reverse Engineering**:
     *   Behavior verification via disassembly tools (e.g., Ghidra) is allowed for interoperability analysis.
-    *   Do not copy decompiled code.
-    *   Record findings as paraphrased behavior notes in (see [`docs/notes/evidence_log.md`](docs/notes/evidence_log.md).
+    *   Do not copy decompiled code into source files.
+    *   Record findings as paraphrased behavior notes in [`docs/notes/evidence_log.md`](notes/evidence_log.md).
+
+### What belongs in the evidence log
+
+The evidence log serves as the **specification layer** between reverse engineering and implementation. All code is written from the evidence log, not from decompilation output.
+
+*   **Record**: Field names, data types, default values, error conditions, and observable behavioral rules (e.g., "field X is clamped to range 0–100", "list is sorted ascending by field Y").
+*   **Do not record**: Step-by-step algorithmic sequences, control flow structure, or implementation details that go beyond what is needed for interoperability. The test is: *could someone implement correct behavior from this note without it dictating a specific code structure?*
+
+### Format work vs engine reimplementation
+
+This workspace covers **format parsing and modding tools** — reading, writing, and validating the game's data files. This is interoperability work: field names, types, and layout constraints are format facts necessary for compatibility, not creative expression.
+
+**Engine reimplementation** (game logic, AI, rendering) carries a different risk profile and should live in a separate repository when that work begins. The evidence log remains the shared specification: engine implementors work from behavioral notes, never from decompilation output directly.
 
 ## Code Style & Linting
 

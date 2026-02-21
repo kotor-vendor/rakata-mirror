@@ -1,13 +1,5 @@
 [workspace]
-members = [
-    "rakata-core",
-    "rakata-formats",
-    "rakata-generics",
-    "rakata-extract",
-    "rakata",
-    "rakata-save",
-    "rakata-saveeditor",
-]
+members = ["crates/*", "tools/*"]
 resolver = "2"
 
 [workspace.package]
@@ -20,11 +12,11 @@ publish = false
 csv = "1.3"
 ddsfile = "0.5"
 encoding_rs = "0.8"
-rakata-core = { path = "rakata-core" }
-rakata-extract = { path = "rakata-extract" }
-rakata-formats = { path = "rakata-formats" }
-rakata-generics = { path = "rakata-generics" }
-rakata-save = { path = "rakata-save" }
+rakata-core = { path = "crates/rakata-core" }
+rakata-extract = { path = "crates/rakata-extract" }
+rakata-formats = { path = "crates/rakata-formats" }
+rakata-generics = { path = "crates/rakata-generics" }
+rakata-save = { path = "crates/rakata-save" }
 lzma-rust2 = { version = "0.13", default-features = false, features = ["std", "encoder"] }
 num_enum = "0.7"
 serde = { version = "1.0", features = ["derive"] }

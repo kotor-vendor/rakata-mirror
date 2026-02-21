@@ -1,0 +1,538 @@
+//! UTT (`.utt`) typed generic wrapper.
+//!
+//! UTT resources are GFF-backed trigger templates.
+//!
+//! ## Scope of this slice
+//! - Typed access for high-value trigger identity/trap/script fields.
+//! - Typed access for transition-facing fields present in shipped fixtures.
+//! - Loss-aware conversion by preserving unmodeled fields through source templates.
+//!
+//! ## Field Layout (simplified)
+//! ```text
+//! UTT root struct
+//! +-- TemplateResRef / Tag / LocalizedName / Comment
+//! +-- Cursor / Type / Faction / HighlightHeight
+//! +-- AutoRemoveKey / KeyName
+//! +-- TrapDetectable / TrapDetectDC / TrapDisarmable / DisarmDC / TrapFlag / TrapOneShot / TrapType
+//! +-- Script hooks (OnDisarm/OnTrapTriggered/OnClick/ScriptHeartbeat/ScriptOnEnter/ScriptOnExit/ScriptUserDefine)
+//! +-- LinkedTo / LinkedToFlags / PartyRequired
+//! +-- PortraitId / Portrait / LoadScreenID / PaletteID
+//! `-- additional fields preserved via source template
+//! ```
+
+use std::io::{Cursor, Read, Write};
+
+use crate::gff_helpers::{
+    get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
+    upsert_field,
+};
+use crate::shared::TrapSettings;
+use rakata_core::StrRef;
+use rakata_formats::{
+    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
+    GffValue,
+};
+use thiserror::Error;
+
+/// Typed UTT model built from/to [`Gff`] data.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Utt {
+    /// Trigger template resref (`TemplateResRef`).
+    pub template_resref: String,
+    /// Trigger tag (`Tag`).
+    pub tag: String,
+    /// Localized trigger name (`LocalizedName`).
+    pub name: GffLocalizedString,
+    /// Toolset comment (`Comment`).
+    pub comment: String,
+    /// Auto-remove-key flag (`AutoRemoveKey`).
+    pub auto_remove_key: bool,
+    /// Faction identifier (`Faction`).
+    pub faction_id: u32,
+    /// Cursor identifier (`Cursor`).
+    pub cursor_id: u8,
+    /// Highlight height (`HighlightHeight`).
+    pub highlight_height: f32,
+    /// Key name (`KeyName`).
+    pub key_name: String,
+    /// Trigger type id (`Type`).
+    pub type_id: i32,
+    /// Trap-detectable flag (`TrapDetectable`).
+    pub trap_detectable: bool,
+    /// Trap detect DC (`TrapDetectDC`).
+    pub trap_detect_dc: u8,
+    /// Trap-disarmable flag (`TrapDisarmable`).
+    pub trap_disarmable: bool,
+    /// Trap disarm DC (`DisarmDC`).
+    pub trap_disarm_dc: u8,
+    /// Trap enabled flag (`TrapFlag`).
+    pub is_trap: bool,
+    /// Trap one-shot flag (`TrapOneShot`).
+    pub trap_one_shot: bool,
+    /// Trap type (`TrapType`).
+    pub trap_type: u8,
+    /// On-disarm script (`OnDisarm`).
+    pub on_disarm: String,
+    /// On-trap-triggered script (`OnTrapTriggered`).
+    pub on_trap_triggered: String,
+    /// On-click script (`OnClick`).
+    pub on_click: String,
+    /// On-heartbeat script (`ScriptHeartbeat`).
+    pub on_heartbeat: String,
+    /// On-enter script (`ScriptOnEnter`).
+    pub on_enter: String,
+    /// On-exit script (`ScriptOnExit`).
+    pub on_exit: String,
+    /// On-user-defined script (`ScriptUserDefine`).
+    pub on_user_defined: String,
+    /// Linked target tag (`LinkedTo`).
+    pub linked_to: String,
+    /// Linked target flags (`LinkedToFlags`).
+    pub linked_to_flags: u8,
+    /// Party-required flag (`PartyRequired`).
+    pub party_required: bool,
+    /// Portrait ID (`PortraitId`).
+    pub portrait_id: u16,
+    /// Portrait resref (`Portrait`).
+    pub portrait: String,
+    /// Loadscreen ID (`LoadScreenID`).
+    pub loadscreen_id: u16,
+    /// Palette ID (`PaletteID`).
+    pub palette_id: u8,
+    source_root: Option<GffStruct>,
+}
+
+impl Default for Utt {
+    fn default() -> Self {
+        Self {
+            template_resref: String::new(),
+            tag: String::new(),
+            name: GffLocalizedString::new(StrRef::invalid()),
+            comment: String::new(),
+            auto_remove_key: false,
+            faction_id: 0,
+            cursor_id: 0,
+            highlight_height: 0.0,
+            key_name: String::new(),
+            type_id: 0,
+            trap_detectable: false,
+            trap_detect_dc: 0,
+            trap_disarmable: false,
+            trap_disarm_dc: 0,
+            is_trap: false,
+            trap_one_shot: false,
+            trap_type: 0,
+            on_disarm: String::new(),
+            on_trap_triggered: String::new(),
+            on_click: String::new(),
+            on_heartbeat: String::new(),
+            on_enter: String::new(),
+            on_exit: String::new(),
+            on_user_defined: String::new(),
+            linked_to: String::new(),
+            linked_to_flags: 0,
+            party_required: false,
+            portrait_id: 0,
+            portrait: String::new(),
+            loadscreen_id: 0,
+            palette_id: 0,
+            source_root: None,
+        }
+    }
+}
+
+impl Utt {
+    /// Creates an empty UTT value.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Returns trap-related settings as a shared typed block.
+    pub fn trap_settings(&self) -> TrapSettings {
+        TrapSettings {
+            detectable: self.trap_detectable,
+            detect_dc: self.trap_detect_dc,
+            disarmable: self.trap_disarmable,
+            disarm_dc: self.trap_disarm_dc,
+            flag: u8::from(self.is_trap),
+            one_shot: self.trap_one_shot,
+            trap_type: self.trap_type,
+        }
+    }
+
+    /// Applies trap-related settings from a shared typed block.
+    pub fn set_trap_settings(&mut self, trap: TrapSettings) {
+        self.trap_detectable = trap.detectable;
+        self.trap_detect_dc = trap.detect_dc;
+        self.trap_disarmable = trap.disarmable;
+        self.trap_disarm_dc = trap.disarm_dc;
+        self.is_trap = trap.flag != 0;
+        self.trap_one_shot = trap.one_shot;
+        self.trap_type = trap.trap_type;
+    }
+
+    /// Builds typed UTT data from a parsed GFF container.
+    pub fn from_gff(gff: &Gff) -> Result<Self, UttError> {
+        if gff.file_type != *b"UTT " && gff.file_type != *b"GFF " {
+            return Err(UttError::UnsupportedFileType(gff.file_type));
+        }
+
+        let root = &gff.root;
+        let trap = TrapSettings::read(|label| get_bool(root, label), |label| get_u8(root, label));
+
+        if matches!(root.field("LocalizedName"), Some(value) if !matches!(value, GffValue::LocalizedString(_)))
+        {
+            return Err(UttError::TypeMismatch {
+                field: "LocalizedName",
+                expected: "LocalizedString",
+            });
+        }
+
+        Ok(Self {
+            template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
+            tag: get_string(root, "Tag").unwrap_or_default(),
+            name: get_locstring(root, "LocalizedName")
+                .cloned()
+                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
+            comment: get_string(root, "Comment").unwrap_or_default(),
+            auto_remove_key: get_bool(root, "AutoRemoveKey").unwrap_or(false),
+            faction_id: get_u32(root, "Faction").unwrap_or(0),
+            cursor_id: get_u8(root, "Cursor").unwrap_or(0),
+            highlight_height: get_f32(root, "HighlightHeight").unwrap_or(0.0),
+            key_name: get_string(root, "KeyName").unwrap_or_default(),
+            type_id: get_i32(root, "Type").unwrap_or(0),
+            trap_detectable: trap.detectable,
+            trap_detect_dc: trap.detect_dc,
+            trap_disarmable: trap.disarmable,
+            trap_disarm_dc: trap.disarm_dc,
+            is_trap: trap.flag != 0,
+            trap_one_shot: trap.one_shot,
+            trap_type: trap.trap_type,
+            on_disarm: get_resref(root, "OnDisarm").unwrap_or_default(),
+            on_trap_triggered: get_resref(root, "OnTrapTriggered").unwrap_or_default(),
+            on_click: get_resref(root, "OnClick").unwrap_or_default(),
+            on_heartbeat: get_resref(root, "ScriptHeartbeat").unwrap_or_default(),
+            on_enter: get_resref(root, "ScriptOnEnter").unwrap_or_default(),
+            on_exit: get_resref(root, "ScriptOnExit").unwrap_or_default(),
+            on_user_defined: get_resref(root, "ScriptUserDefine").unwrap_or_default(),
+            linked_to: get_string(root, "LinkedTo").unwrap_or_default(),
+            linked_to_flags: get_u8(root, "LinkedToFlags").unwrap_or(0),
+            party_required: get_bool(root, "PartyRequired").unwrap_or(false),
+            portrait_id: get_u16(root, "PortraitId").unwrap_or(0),
+            portrait: get_resref(root, "Portrait").unwrap_or_default(),
+            loadscreen_id: get_u16(root, "LoadScreenID").unwrap_or(0),
+            palette_id: get_u8(root, "PaletteID").unwrap_or(0),
+            source_root: Some(root.clone()),
+        })
+    }
+
+    /// Converts this typed UTT value into a GFF container.
+    ///
+    /// If this value originated from [`Self::from_gff`], unmodeled fields are
+    /// preserved by mutating a cloned source template.
+    pub fn to_gff(&self) -> Gff {
+        let mut root = self
+            .source_root
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(-1));
+
+        upsert_field(
+            &mut root,
+            "TemplateResRef",
+            GffValue::ResRef(self.template_resref.clone()),
+        );
+        upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
+        upsert_field(
+            &mut root,
+            "LocalizedName",
+            GffValue::LocalizedString(self.name.clone()),
+        );
+        upsert_field(&mut root, "Comment", GffValue::String(self.comment.clone()));
+        upsert_field(
+            &mut root,
+            "AutoRemoveKey",
+            GffValue::UInt8(u8::from(self.auto_remove_key)),
+        );
+        upsert_field(&mut root, "Faction", GffValue::UInt32(self.faction_id));
+        upsert_field(&mut root, "Cursor", GffValue::UInt8(self.cursor_id));
+        upsert_field(
+            &mut root,
+            "HighlightHeight",
+            GffValue::Single(self.highlight_height),
+        );
+        upsert_field(
+            &mut root,
+            "KeyName",
+            GffValue::String(self.key_name.clone()),
+        );
+        upsert_field(&mut root, "Type", GffValue::Int32(self.type_id));
+
+        self.trap_settings()
+            .write(|label, value| upsert_field(&mut root, label, value));
+        upsert_field(
+            &mut root,
+            "OnDisarm",
+            GffValue::ResRef(self.on_disarm.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "OnTrapTriggered",
+            GffValue::ResRef(self.on_trap_triggered.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "OnClick",
+            GffValue::ResRef(self.on_click.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptHeartbeat",
+            GffValue::ResRef(self.on_heartbeat.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptOnEnter",
+            GffValue::ResRef(self.on_enter.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptOnExit",
+            GffValue::ResRef(self.on_exit.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptUserDefine",
+            GffValue::ResRef(self.on_user_defined.clone()),
+        );
+
+        upsert_field(
+            &mut root,
+            "LinkedTo",
+            GffValue::String(self.linked_to.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "LinkedToFlags",
+            GffValue::UInt8(self.linked_to_flags),
+        );
+        upsert_field(
+            &mut root,
+            "PartyRequired",
+            GffValue::UInt8(u8::from(self.party_required)),
+        );
+        upsert_field(&mut root, "PortraitId", GffValue::UInt16(self.portrait_id));
+        upsert_field(
+            &mut root,
+            "Portrait",
+            GffValue::ResRef(self.portrait.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "LoadScreenID",
+            GffValue::UInt16(self.loadscreen_id),
+        );
+        upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
+
+        Gff::new(*b"UTT ", root)
+    }
+}
+
+/// Errors produced while reading or writing typed UTT data.
+#[derive(Debug, Error)]
+pub enum UttError {
+    /// Source file type is not supported by this parser.
+    #[error("unsupported UTT file type: {0:?}")]
+    UnsupportedFileType([u8; 4]),
+    /// A required container field had an unexpected runtime type.
+    #[error("UTT field `{field}` has incompatible type (expected {expected})")]
+    TypeMismatch {
+        /// Field label where mismatch occurred.
+        field: &'static str,
+        /// Expected runtime value kind.
+        expected: &'static str,
+    },
+    /// Underlying GFF parser/writer error.
+    #[error(transparent)]
+    Gff(#[from] GffBinaryError),
+}
+
+/// Reads typed UTT data from a reader at the current stream position.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
+pub fn read_utt<R: Read>(reader: &mut R) -> Result<Utt, UttError> {
+    let gff = read_gff(reader)?;
+    Utt::from_gff(&gff)
+}
+
+/// Reads typed UTT data directly from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
+pub fn read_utt_from_bytes(bytes: &[u8]) -> Result<Utt, UttError> {
+    let gff = read_gff_from_bytes(bytes)?;
+    Utt::from_gff(&gff)
+}
+
+/// Writes typed UTT data to an output writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, utt))
+)]
+pub fn write_utt<W: Write>(writer: &mut W, utt: &Utt) -> Result<(), UttError> {
+    let gff = utt.to_gff();
+    write_gff(writer, &gff)?;
+    Ok(())
+}
+
+/// Serializes typed UTT data into a byte vector.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(utt)))]
+pub fn write_utt_to_vec(utt: &Utt) -> Result<Vec<u8>, UttError> {
+    let mut cursor = Cursor::new(Vec::new());
+    write_utt(&mut cursor, utt)?;
+    Ok(cursor.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PYKOTOR_TEST_UTT: &[u8] = include_bytes!("../../../fixtures/test.utt");
+    const PYKOTOR_NEWTRANSITION_UTT: &[u8] = include_bytes!("../../../fixtures/newtransition9.utt");
+
+    #[test]
+    fn reads_core_utt_fields_from_fixture() {
+        let utt = read_utt_from_bytes(PYKOTOR_TEST_UTT).expect("fixture must parse");
+
+        assert_eq!(utt.tag, "GenericTrigger001");
+        assert_eq!(utt.template_resref, "generictrigge001");
+        assert_eq!(utt.name.string_ref.raw(), 42_968);
+        assert_eq!(utt.comment, "comment");
+        assert!(utt.auto_remove_key);
+        assert_eq!(utt.faction_id, 1);
+        assert_eq!(utt.cursor_id, 1);
+        assert_eq!(utt.highlight_height, 3.0);
+        assert_eq!(utt.key_name, "somekey");
+        assert_eq!(utt.type_id, 1);
+        assert!(utt.trap_detectable);
+        assert_eq!(utt.trap_detect_dc, 10);
+        assert!(utt.trap_disarmable);
+        assert_eq!(utt.trap_disarm_dc, 10);
+        assert!(utt.is_trap);
+        assert!(utt.trap_one_shot);
+        assert_eq!(utt.trap_type, 1);
+        assert_eq!(utt.on_disarm, "ondisarm");
+        assert_eq!(utt.on_trap_triggered, "ontraptriggered");
+        assert_eq!(utt.on_click, "onclick");
+        assert_eq!(utt.on_heartbeat, "onheartbeat");
+        assert_eq!(utt.on_enter, "onenter");
+        assert_eq!(utt.on_exit, "onexit");
+        assert_eq!(utt.on_user_defined, "onuserdefined");
+        assert_eq!(utt.palette_id, 6);
+        assert_eq!(utt.portrait_id, 0);
+        assert_eq!(utt.loadscreen_id, 0);
+    }
+
+    #[test]
+    fn reads_transition_fixture_variant() {
+        let utt = read_utt_from_bytes(PYKOTOR_NEWTRANSITION_UTT).expect("fixture must parse");
+
+        assert_eq!(utt.tag, "AreaTransition");
+        assert_eq!(utt.template_resref, "newtransition9");
+        assert_eq!(utt.name.string_ref.raw(), -1);
+        assert_eq!(utt.cursor_id, 1);
+        assert_eq!(utt.faction_id, 1);
+        assert_eq!(utt.type_id, 1);
+        assert!(!utt.auto_remove_key);
+        assert!(!utt.is_trap);
+        assert_eq!(utt.on_enter, "ebon_11");
+        assert_eq!(utt.palette_id, 5);
+        assert_eq!(utt.linked_to, "");
+        assert_eq!(utt.linked_to_flags, 0);
+        assert!(!utt.party_required);
+    }
+
+    #[test]
+    fn preserves_unmodeled_fields_when_rebuilding_gff() {
+        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTT).expect("fixture must parse");
+        gff.root
+            .push_field("RustUnmodeledField", GffValue::UInt32(111_222));
+
+        let utt = Utt::from_gff(&gff).expect("typed parse");
+        let rebuilt = utt.to_gff();
+
+        let extra = rebuilt
+            .root
+            .field("RustUnmodeledField")
+            .expect("unmodeled field must remain");
+        assert_eq!(extra, &GffValue::UInt32(111_222));
+    }
+
+    #[test]
+    fn typed_edits_roundtrip_through_gff_writer() {
+        let mut utt = read_utt_from_bytes(PYKOTOR_TEST_UTT).expect("fixture must parse");
+        utt.tag = "GenericTrigger001_Rust".to_string();
+        utt.on_enter = "rust_on_enter".to_string();
+        utt.is_trap = false;
+
+        let bytes = write_utt_to_vec(&utt).expect("write succeeds");
+        let reparsed = read_utt_from_bytes(&bytes).expect("reparse succeeds");
+
+        assert_eq!(reparsed.tag, "GenericTrigger001_Rust");
+        assert_eq!(reparsed.on_enter, "rust_on_enter");
+        assert!(!reparsed.is_trap);
+    }
+
+    #[test]
+    fn read_utt_from_reader_matches_bytes_path() {
+        let mut cursor = Cursor::new(PYKOTOR_TEST_UTT);
+        let via_reader = read_utt(&mut cursor).expect("reader parse succeeds");
+        let via_bytes = read_utt_from_bytes(PYKOTOR_TEST_UTT).expect("bytes parse succeeds");
+
+        assert_eq!(via_reader, via_bytes);
+    }
+
+    #[test]
+    fn rejects_non_utt_file_type() {
+        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTT).expect("fixture must parse");
+        gff.file_type = *b"UTD ";
+
+        let err = Utt::from_gff(&gff).expect_err("UTD must be rejected as UTT input");
+        assert!(matches!(
+            err,
+            UttError::UnsupportedFileType(file_type) if file_type == *b"UTD "
+        ));
+    }
+
+    #[test]
+    fn type_mismatch_on_localized_name_is_error() {
+        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTT).expect("fixture must parse");
+        gff.root
+            .fields
+            .retain(|field| field.label != "LocalizedName");
+        gff.root.push_field("LocalizedName", GffValue::UInt32(5));
+
+        let err = Utt::from_gff(&gff).expect_err("type mismatch must be rejected");
+        assert!(matches!(
+            err,
+            UttError::TypeMismatch {
+                field: "LocalizedName",
+                expected: "LocalizedString",
+            }
+        ));
+    }
+
+    #[test]
+    fn write_utt_matches_direct_gff_writer() {
+        let utt = read_utt_from_bytes(PYKOTOR_TEST_UTT).expect("fixture must parse");
+
+        let via_typed = write_utt_to_vec(&utt).expect("typed write succeeds");
+
+        let mut direct = Cursor::new(Vec::new());
+        write_gff(&mut direct, &utt.to_gff()).expect("direct write succeeds");
+
+        assert_eq!(via_typed, direct.into_inner());
+    }
+}

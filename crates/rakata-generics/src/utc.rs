@@ -1,0 +1,1548 @@
+//! UTC (`.utc`) typed generic wrapper.
+//!
+//! UTC resources are GFF-backed creature templates.
+//!
+//! ## Scope of this first slice
+//! - Typed access for high-value creature fields (identity, scripts, core stats).
+//! - Typed handling for `SkillList` and `ClassList` / canonical `KnownList0` spell data.
+//! - Typed handling for `SpecAbilityList` (`Spell`, `SpellFlags`, `SpellCasterLevel`).
+//! - Typed handling for `FeatList`, `Equip_ItemList`, and `ItemList`.
+//! - Loss-aware conversion by preserving unmodeled fields through source templates.
+//!
+//! ## Field Layout (simplified)
+//! ```text
+//! UTC root struct
+//! +-- TemplateResRef / Tag / Comment / Conversation
+//! +-- FirstName / LastName               (CExoLocString)
+//! +-- Appearance_Type / Gender / Race / FactionID / WalkRate
+//! +-- Character stats / saves / HP / FP
+//! +-- Script* hooks                      (CResRef)
+//! +-- SkillList                          (List<Struct Rank>)
+//! +-- ClassList                          (List<Struct>)
+//! |   +-- Class / ClassLevel
+//! |   `-- KnownList0                     (List<Struct Spell>)
+//! +-- SpecAbilityList                    (List<Struct Spell/SpellFlags/SpellCasterLevel>)
+//! +-- FeatList                           (List<Struct Feat>)
+//! +-- Equip_ItemList                     (List<Struct EquippedRes/Dropable>)
+//! +-- ItemList                           (List<Struct InventoryRes/...>)
+//! `-- additional fields preserved via source template
+//! ```
+
+use std::io::{Cursor, Read, Write};
+
+use crate::gff_helpers::{
+    get_bool, get_f32, get_i16, get_i32, get_locstring, get_resref, get_string, get_u16, get_u8,
+    remove_field, upsert_field,
+};
+use rakata_core::StrRef;
+use rakata_formats::{
+    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
+    GffValue,
+};
+use thiserror::Error;
+
+/// Typed UTC model built from/to [`Gff`] data.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Utc {
+    /// Creature template resref (`TemplateResRef`).
+    pub template_resref: String,
+    /// Creature tag (`Tag`).
+    pub tag: String,
+    /// Toolset/comment field (`Comment`).
+    pub comment: String,
+    /// Conversation resref (`Conversation`).
+    pub conversation: String,
+    /// Localized first name (`FirstName`).
+    pub first_name: GffLocalizedString,
+    /// Localized last name (`LastName`).
+    pub last_name: GffLocalizedString,
+    /// Subrace ID (`SubraceIndex`).
+    pub subrace_id: u8,
+    /// Perception range ID (`PerceptionRange`).
+    pub perception_id: u8,
+    /// Race ID (`Race`).
+    pub race_id: u8,
+    /// Appearance ID (`Appearance_Type`).
+    pub appearance_id: u16,
+    /// Gender ID (`Gender`).
+    pub gender_id: u8,
+    /// Faction ID (`FactionID`).
+    pub faction_id: u16,
+    /// Walk-rate ID (`WalkRate`).
+    pub walkrate_id: i32,
+    /// Sound-set ID (`SoundSetFile`).
+    pub soundset_id: u16,
+    /// Portrait ID (`PortraitId`).
+    pub portrait_id: u16,
+    /// Portrait resref override (`Portrait`).
+    pub portrait_resref: String,
+    /// Will save (`SaveWill`).
+    pub save_will: u8,
+    /// Fortitude save (`SaveFortitude`).
+    pub save_fortitude: u8,
+    /// Morale (`Morale`).
+    pub morale: u8,
+    /// Morale recovery (`MoraleRecovery`).
+    pub morale_recovery: u8,
+    /// Morale breakpoint (`MoraleBreakpoint`).
+    pub morale_breakpoint: u8,
+    /// Palette ID (`PaletteID`).
+    pub palette_id: u8,
+    /// Body-bag ID (`BodyBag`).
+    pub bodybag_id: u8,
+    /// Body variation (`BodyVariation`).
+    pub body_variation: u8,
+    /// Texture variation (`TextureVar`).
+    pub texture_variation: u8,
+    /// Good/Evil alignment (`GoodEvil`).
+    pub alignment: u8,
+    /// Challenge rating (`ChallengeRating`).
+    pub challenge_rating: f32,
+    /// Blind-spot value (`BlindSpot`).
+    pub blindspot: f32,
+    /// Multiplier-set ID (`MultiplierSet`).
+    pub multiplier_set: u8,
+    /// Natural armor class (`NaturalAC`).
+    pub natural_ac: u8,
+    /// Reflex save bonus (`refbonus`).
+    pub reflex_bonus: i16,
+    /// Will save bonus (`willbonus`).
+    pub willpower_bonus: i16,
+    /// Fortitude save bonus (`fortbonus`).
+    pub fortitude_bonus: i16,
+    /// Strength (`Str`).
+    pub strength: u8,
+    /// Dexterity (`Dex`).
+    pub dexterity: u8,
+    /// Constitution (`Con`).
+    pub constitution: u8,
+    /// Intelligence (`Int`).
+    pub intelligence: u8,
+    /// Wisdom (`Wis`).
+    pub wisdom: u8,
+    /// Charisma (`Cha`).
+    pub charisma: u8,
+    /// Current hit points (`CurrentHitPoints`).
+    pub current_hp: i16,
+    /// Maximum hit points (`MaxHitPoints`).
+    pub max_hp: i16,
+    /// Base hit points (`HitPoints`).
+    pub hp: i16,
+    /// Current force points (`CurrentForce`).
+    pub fp: i16,
+    /// Maximum force points (`ForcePoints`).
+    pub max_fp: i16,
+    /// Non-reorienting flag (`NotReorienting`).
+    pub not_reorienting: bool,
+    /// Party-interact flag (`PartyInteract`).
+    pub party_interact: bool,
+    /// Permanent-death disabled flag (`NoPermDeath`).
+    pub no_perm_death: bool,
+    /// Min-1HP flag (`Min1HP`).
+    pub min1_hp: bool,
+    /// Plot flag (`Plot`).
+    pub plot: bool,
+    /// Interruptable flag (`Interruptable`).
+    pub interruptable: bool,
+    /// Player-character flag (`IsPC`).
+    pub is_pc: bool,
+    /// Disarmable flag (`Disarmable`).
+    pub disarmable: bool,
+    /// Ignore creature pathing (`IgnoreCrePath`).
+    pub ignore_cre_path: bool,
+    /// Hologram flag (`Hologram`).
+    pub hologram: bool,
+    /// Will-not-render flag (`WillNotRender`).
+    pub will_not_render: bool,
+    /// Deprecated deity field (`Deity`).
+    pub deity: String,
+    /// Deprecated localized description (`Description`).
+    pub description: GffLocalizedString,
+    /// Deprecated lawfulness alignment (`LawfulChaotic`).
+    pub lawfulness: u8,
+    /// Deprecated phenotype (`Phenotype`).
+    pub phenotype_id: i32,
+    /// Deprecated textual subrace (`Subrace`).
+    pub subrace_name: String,
+    /// On-end-dialog script (`ScriptEndDialogu`).
+    pub on_end_dialog: String,
+    /// On-blocked script (`ScriptOnBlocked`).
+    pub on_blocked: String,
+    /// On-heartbeat script (`ScriptHeartbeat`).
+    pub on_heartbeat: String,
+    /// On-notice script (`ScriptOnNotice`).
+    pub on_notice: String,
+    /// On-spell-at script (`ScriptSpellAt`).
+    pub on_spell: String,
+    /// On-attacked script (`ScriptAttacked`).
+    pub on_attacked: String,
+    /// On-damaged script (`ScriptDamaged`).
+    pub on_damaged: String,
+    /// On-disturbed script (`ScriptDisturbed`).
+    pub on_disturbed: String,
+    /// On-end-round script (`ScriptEndRound`).
+    pub on_end_round: String,
+    /// On-dialogue script (`ScriptDialogue`).
+    pub on_dialog: String,
+    /// On-spawn script (`ScriptSpawn`).
+    pub on_spawn: String,
+    /// On-rested script (`ScriptRested`).
+    pub on_rested: String,
+    /// On-death script (`ScriptDeath`).
+    pub on_death: String,
+    /// On-user-defined script (`ScriptUserDefine`).
+    pub on_user_defined: String,
+    /// Skill ranks from `SkillList`.
+    pub skills: UtcSkills,
+    /// Class entries from `ClassList`.
+    pub classes: Vec<UtcClass>,
+    /// Special abilities from `SpecAbilityList`.
+    pub special_abilities: Vec<UtcSpecialAbility>,
+    /// Feat identifiers from `FeatList` (`Feat`).
+    pub feats: Vec<u16>,
+    /// Equipped-item entries from `Equip_ItemList`.
+    pub equipment: Vec<UtcEquipmentItem>,
+    /// Inventory entries from `ItemList`.
+    pub inventory: Vec<UtcInventoryItem>,
+    source_root: Option<GffStruct>,
+}
+
+impl Default for Utc {
+    fn default() -> Self {
+        Self {
+            template_resref: String::new(),
+            tag: String::new(),
+            comment: String::new(),
+            conversation: String::new(),
+            first_name: GffLocalizedString::new(StrRef::invalid()),
+            last_name: GffLocalizedString::new(StrRef::invalid()),
+            subrace_id: 0,
+            perception_id: 0,
+            race_id: 0,
+            appearance_id: 0,
+            gender_id: 0,
+            faction_id: 0,
+            walkrate_id: 0,
+            soundset_id: 0,
+            portrait_id: 0,
+            portrait_resref: String::new(),
+            save_will: 0,
+            save_fortitude: 0,
+            morale: 0,
+            morale_recovery: 0,
+            morale_breakpoint: 0,
+            palette_id: 0,
+            bodybag_id: 0,
+            body_variation: 0,
+            texture_variation: 0,
+            alignment: 0,
+            challenge_rating: 0.0,
+            blindspot: 0.0,
+            multiplier_set: 0,
+            natural_ac: 0,
+            reflex_bonus: 0,
+            willpower_bonus: 0,
+            fortitude_bonus: 0,
+            strength: 0,
+            dexterity: 0,
+            constitution: 0,
+            intelligence: 0,
+            wisdom: 0,
+            charisma: 0,
+            current_hp: 0,
+            max_hp: 0,
+            hp: 0,
+            fp: 0,
+            max_fp: 0,
+            not_reorienting: false,
+            party_interact: false,
+            no_perm_death: false,
+            min1_hp: false,
+            plot: false,
+            interruptable: false,
+            is_pc: false,
+            disarmable: false,
+            ignore_cre_path: false,
+            hologram: false,
+            will_not_render: false,
+            deity: String::new(),
+            description: GffLocalizedString::new(StrRef::invalid()),
+            lawfulness: 0,
+            phenotype_id: 0,
+            subrace_name: String::new(),
+            on_end_dialog: String::new(),
+            on_blocked: String::new(),
+            on_heartbeat: String::new(),
+            on_notice: String::new(),
+            on_spell: String::new(),
+            on_attacked: String::new(),
+            on_damaged: String::new(),
+            on_disturbed: String::new(),
+            on_end_round: String::new(),
+            on_dialog: String::new(),
+            on_spawn: String::new(),
+            on_rested: String::new(),
+            on_death: String::new(),
+            on_user_defined: String::new(),
+            skills: UtcSkills::default(),
+            classes: Vec::new(),
+            special_abilities: Vec::new(),
+            feats: Vec::new(),
+            equipment: Vec::new(),
+            inventory: Vec::new(),
+            source_root: None,
+        }
+    }
+}
+
+impl Utc {
+    /// Creates an empty UTC value.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Builds typed UTC data from a parsed GFF container.
+    pub fn from_gff(gff: &Gff) -> Result<Self, UtcError> {
+        if gff.file_type != *b"UTC " && gff.file_type != *b"GFF " {
+            return Err(UtcError::UnsupportedFileType(gff.file_type));
+        }
+
+        let root = &gff.root;
+
+        let skills = match root.field("SkillList") {
+            Some(GffValue::List(skill_structs)) => UtcSkills::from_list(skill_structs),
+            Some(_) => {
+                return Err(UtcError::TypeMismatch {
+                    field: "SkillList",
+                    expected: "List",
+                });
+            }
+            None => UtcSkills::default(),
+        };
+
+        let classes = match root.field("ClassList") {
+            Some(GffValue::List(class_structs)) => class_structs
+                .iter()
+                .map(UtcClass::from_struct)
+                .collect::<Result<Vec<_>, _>>()?,
+            Some(_) => {
+                return Err(UtcError::TypeMismatch {
+                    field: "ClassList",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        let special_abilities = match root.field("SpecAbilityList") {
+            Some(GffValue::List(ability_structs)) => ability_structs
+                .iter()
+                .map(UtcSpecialAbility::from_struct)
+                .collect::<Vec<_>>(),
+            Some(_) => {
+                return Err(UtcError::TypeMismatch {
+                    field: "SpecAbilityList",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        let feats = match root.field("FeatList") {
+            Some(GffValue::List(feat_structs)) => feat_structs
+                .iter()
+                .map(|feat_struct| get_u16(feat_struct, "Feat").unwrap_or(0))
+                .collect::<Vec<_>>(),
+            Some(_) => {
+                return Err(UtcError::TypeMismatch {
+                    field: "FeatList",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        let equipment = match root.field("Equip_ItemList") {
+            Some(GffValue::List(equipment_structs)) => equipment_structs
+                .iter()
+                .map(UtcEquipmentItem::from_struct)
+                .collect::<Vec<_>>(),
+            Some(_) => {
+                return Err(UtcError::TypeMismatch {
+                    field: "Equip_ItemList",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        let inventory = match root.field("ItemList") {
+            Some(GffValue::List(inventory_structs)) => inventory_structs
+                .iter()
+                .map(UtcInventoryItem::from_struct)
+                .collect::<Vec<_>>(),
+            Some(_) => {
+                return Err(UtcError::TypeMismatch {
+                    field: "ItemList",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        // TODO(rakata-generics/utc): Extend typed UTC coverage to remaining
+        // advanced gameplay/toolset fields (for example `TemplateList` and
+        // >8 skill entries)
+        // after baseline parity for ARE/UTC/UTI is complete.
+        Ok(Self {
+            template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
+            tag: get_string(root, "Tag").unwrap_or_default(),
+            comment: get_string(root, "Comment").unwrap_or_default(),
+            conversation: get_resref(root, "Conversation").unwrap_or_default(),
+            first_name: get_locstring(root, "FirstName")
+                .cloned()
+                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
+            last_name: get_locstring(root, "LastName")
+                .cloned()
+                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
+            subrace_id: get_u8(root, "SubraceIndex").unwrap_or(0),
+            perception_id: get_u8(root, "PerceptionRange").unwrap_or(0),
+            race_id: get_u8(root, "Race").unwrap_or(0),
+            appearance_id: get_u16(root, "Appearance_Type").unwrap_or(0),
+            gender_id: get_u8(root, "Gender").unwrap_or(0),
+            faction_id: get_u16(root, "FactionID").unwrap_or(0),
+            walkrate_id: get_i32(root, "WalkRate").unwrap_or(0),
+            soundset_id: get_u16(root, "SoundSetFile").unwrap_or(0),
+            portrait_id: get_u16(root, "PortraitId").unwrap_or(0),
+            portrait_resref: get_resref(root, "Portrait").unwrap_or_default(),
+            save_will: get_u8(root, "SaveWill").unwrap_or(0),
+            save_fortitude: get_u8(root, "SaveFortitude").unwrap_or(0),
+            morale: get_u8(root, "Morale").unwrap_or(0),
+            morale_recovery: get_u8(root, "MoraleRecovery").unwrap_or(0),
+            morale_breakpoint: get_u8(root, "MoraleBreakpoint").unwrap_or(0),
+            palette_id: get_u8(root, "PaletteID").unwrap_or(0),
+            bodybag_id: get_u8(root, "BodyBag").unwrap_or(0),
+            body_variation: get_u8(root, "BodyVariation").unwrap_or(0),
+            texture_variation: get_u8(root, "TextureVar").unwrap_or(0),
+            alignment: get_u8(root, "GoodEvil").unwrap_or(0),
+            challenge_rating: get_f32(root, "ChallengeRating").unwrap_or(0.0),
+            blindspot: get_f32(root, "BlindSpot").unwrap_or(0.0),
+            multiplier_set: get_u8(root, "MultiplierSet").unwrap_or(0),
+            natural_ac: get_u8(root, "NaturalAC").unwrap_or(0),
+            reflex_bonus: get_i16(root, "refbonus").unwrap_or(0),
+            willpower_bonus: get_i16(root, "willbonus").unwrap_or(0),
+            fortitude_bonus: get_i16(root, "fortbonus").unwrap_or(0),
+            strength: get_u8(root, "Str").unwrap_or(0),
+            dexterity: get_u8(root, "Dex").unwrap_or(0),
+            constitution: get_u8(root, "Con").unwrap_or(0),
+            intelligence: get_u8(root, "Int").unwrap_or(0),
+            wisdom: get_u8(root, "Wis").unwrap_or(0),
+            charisma: get_u8(root, "Cha").unwrap_or(0),
+            current_hp: get_i16(root, "CurrentHitPoints").unwrap_or(0),
+            max_hp: get_i16(root, "MaxHitPoints").unwrap_or(0),
+            hp: get_i16(root, "HitPoints").unwrap_or(0),
+            fp: get_i16(root, "CurrentForce").unwrap_or(0),
+            max_fp: get_i16(root, "ForcePoints").unwrap_or(0),
+            not_reorienting: get_bool(root, "NotReorienting").unwrap_or(false),
+            party_interact: get_bool(root, "PartyInteract").unwrap_or(false),
+            no_perm_death: get_bool(root, "NoPermDeath").unwrap_or(false),
+            min1_hp: get_bool(root, "Min1HP").unwrap_or(false),
+            plot: get_bool(root, "Plot").unwrap_or(false),
+            interruptable: get_bool(root, "Interruptable").unwrap_or(false),
+            is_pc: get_bool(root, "IsPC").unwrap_or(false),
+            disarmable: get_bool(root, "Disarmable").unwrap_or(false),
+            ignore_cre_path: get_bool(root, "IgnoreCrePath").unwrap_or(false),
+            hologram: get_bool(root, "Hologram").unwrap_or(false),
+            will_not_render: get_bool(root, "WillNotRender").unwrap_or(false),
+            deity: get_string(root, "Deity").unwrap_or_default(),
+            description: get_locstring(root, "Description")
+                .cloned()
+                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
+            lawfulness: get_u8(root, "LawfulChaotic").unwrap_or(0),
+            phenotype_id: get_i32(root, "Phenotype").unwrap_or(0),
+            subrace_name: get_string(root, "Subrace").unwrap_or_default(),
+            on_end_dialog: get_resref(root, "ScriptEndDialogu").unwrap_or_default(),
+            on_blocked: get_resref(root, "ScriptOnBlocked").unwrap_or_default(),
+            on_heartbeat: get_resref(root, "ScriptHeartbeat").unwrap_or_default(),
+            on_notice: get_resref(root, "ScriptOnNotice").unwrap_or_default(),
+            on_spell: get_resref(root, "ScriptSpellAt").unwrap_or_default(),
+            on_attacked: get_resref(root, "ScriptAttacked").unwrap_or_default(),
+            on_damaged: get_resref(root, "ScriptDamaged").unwrap_or_default(),
+            on_disturbed: get_resref(root, "ScriptDisturbed").unwrap_or_default(),
+            on_end_round: get_resref(root, "ScriptEndRound").unwrap_or_default(),
+            on_dialog: get_resref(root, "ScriptDialogue").unwrap_or_default(),
+            on_spawn: get_resref(root, "ScriptSpawn").unwrap_or_default(),
+            on_rested: get_resref(root, "ScriptRested").unwrap_or_default(),
+            on_death: get_resref(root, "ScriptDeath").unwrap_or_default(),
+            on_user_defined: get_resref(root, "ScriptUserDefine").unwrap_or_default(),
+            skills,
+            classes,
+            special_abilities,
+            feats,
+            equipment,
+            inventory,
+            source_root: Some(root.clone()),
+        })
+    }
+
+    /// Converts this typed UTC value into a GFF container.
+    ///
+    /// If this value originated from [`Self::from_gff`], unmodeled fields are
+    /// preserved by mutating a cloned source template.
+    pub fn to_gff(&self) -> Gff {
+        let mut root = self
+            .source_root
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(-1));
+
+        upsert_field(
+            &mut root,
+            "TemplateResRef",
+            GffValue::ResRef(self.template_resref.clone()),
+        );
+        upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
+        upsert_field(&mut root, "Comment", GffValue::String(self.comment.clone()));
+        upsert_field(
+            &mut root,
+            "Conversation",
+            GffValue::ResRef(self.conversation.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "FirstName",
+            GffValue::LocalizedString(self.first_name.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "LastName",
+            GffValue::LocalizedString(self.last_name.clone()),
+        );
+
+        upsert_field(&mut root, "SubraceIndex", GffValue::UInt8(self.subrace_id));
+        upsert_field(
+            &mut root,
+            "PerceptionRange",
+            GffValue::UInt8(self.perception_id),
+        );
+        upsert_field(&mut root, "Race", GffValue::UInt8(self.race_id));
+        upsert_field(
+            &mut root,
+            "Appearance_Type",
+            GffValue::UInt16(self.appearance_id),
+        );
+        upsert_field(&mut root, "Gender", GffValue::UInt8(self.gender_id));
+        upsert_field(&mut root, "FactionID", GffValue::UInt16(self.faction_id));
+        upsert_field(&mut root, "WalkRate", GffValue::Int32(self.walkrate_id));
+        upsert_field(
+            &mut root,
+            "SoundSetFile",
+            GffValue::UInt16(self.soundset_id),
+        );
+        upsert_field(&mut root, "PortraitId", GffValue::UInt16(self.portrait_id));
+        upsert_field(
+            &mut root,
+            "Portrait",
+            GffValue::ResRef(self.portrait_resref.clone()),
+        );
+        upsert_field(&mut root, "SaveWill", GffValue::UInt8(self.save_will));
+        upsert_field(
+            &mut root,
+            "SaveFortitude",
+            GffValue::UInt8(self.save_fortitude),
+        );
+        upsert_field(&mut root, "Morale", GffValue::UInt8(self.morale));
+        upsert_field(
+            &mut root,
+            "MoraleRecovery",
+            GffValue::UInt8(self.morale_recovery),
+        );
+        upsert_field(
+            &mut root,
+            "MoraleBreakpoint",
+            GffValue::UInt8(self.morale_breakpoint),
+        );
+        upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
+        upsert_field(&mut root, "BodyBag", GffValue::UInt8(self.bodybag_id));
+        upsert_field(
+            &mut root,
+            "BodyVariation",
+            GffValue::UInt8(self.body_variation),
+        );
+        upsert_field(
+            &mut root,
+            "TextureVar",
+            GffValue::UInt8(self.texture_variation),
+        );
+
+        upsert_field(&mut root, "GoodEvil", GffValue::UInt8(self.alignment));
+        upsert_field(
+            &mut root,
+            "ChallengeRating",
+            GffValue::Single(self.challenge_rating),
+        );
+        upsert_field(&mut root, "BlindSpot", GffValue::Single(self.blindspot));
+        upsert_field(
+            &mut root,
+            "MultiplierSet",
+            GffValue::UInt8(self.multiplier_set),
+        );
+        upsert_field(&mut root, "NaturalAC", GffValue::UInt8(self.natural_ac));
+        upsert_field(&mut root, "refbonus", GffValue::Int16(self.reflex_bonus));
+        upsert_field(
+            &mut root,
+            "willbonus",
+            GffValue::Int16(self.willpower_bonus),
+        );
+        upsert_field(
+            &mut root,
+            "fortbonus",
+            GffValue::Int16(self.fortitude_bonus),
+        );
+
+        upsert_field(&mut root, "Str", GffValue::UInt8(self.strength));
+        upsert_field(&mut root, "Dex", GffValue::UInt8(self.dexterity));
+        upsert_field(&mut root, "Con", GffValue::UInt8(self.constitution));
+        upsert_field(&mut root, "Int", GffValue::UInt8(self.intelligence));
+        upsert_field(&mut root, "Wis", GffValue::UInt8(self.wisdom));
+        upsert_field(&mut root, "Cha", GffValue::UInt8(self.charisma));
+
+        upsert_field(
+            &mut root,
+            "CurrentHitPoints",
+            GffValue::Int16(self.current_hp),
+        );
+        upsert_field(&mut root, "MaxHitPoints", GffValue::Int16(self.max_hp));
+        upsert_field(&mut root, "HitPoints", GffValue::Int16(self.hp));
+        upsert_field(&mut root, "CurrentForce", GffValue::Int16(self.fp));
+        upsert_field(&mut root, "ForcePoints", GffValue::Int16(self.max_fp));
+
+        upsert_field(
+            &mut root,
+            "NotReorienting",
+            GffValue::UInt8(u8::from(self.not_reorienting)),
+        );
+        upsert_field(
+            &mut root,
+            "PartyInteract",
+            GffValue::UInt8(u8::from(self.party_interact)),
+        );
+        upsert_field(
+            &mut root,
+            "NoPermDeath",
+            GffValue::UInt8(u8::from(self.no_perm_death)),
+        );
+        upsert_field(&mut root, "Min1HP", GffValue::UInt8(u8::from(self.min1_hp)));
+        upsert_field(&mut root, "Plot", GffValue::UInt8(u8::from(self.plot)));
+        upsert_field(
+            &mut root,
+            "Interruptable",
+            GffValue::UInt8(u8::from(self.interruptable)),
+        );
+        upsert_field(&mut root, "IsPC", GffValue::UInt8(u8::from(self.is_pc)));
+        upsert_field(
+            &mut root,
+            "Disarmable",
+            GffValue::UInt8(u8::from(self.disarmable)),
+        );
+        upsert_field(
+            &mut root,
+            "IgnoreCrePath",
+            GffValue::UInt8(u8::from(self.ignore_cre_path)),
+        );
+        upsert_field(
+            &mut root,
+            "Hologram",
+            GffValue::UInt8(u8::from(self.hologram)),
+        );
+        upsert_field(
+            &mut root,
+            "WillNotRender",
+            GffValue::UInt8(u8::from(self.will_not_render)),
+        );
+        upsert_field(&mut root, "Deity", GffValue::String(self.deity.clone()));
+        upsert_field(
+            &mut root,
+            "Description",
+            GffValue::LocalizedString(self.description.clone()),
+        );
+        upsert_field(&mut root, "LawfulChaotic", GffValue::UInt8(self.lawfulness));
+        upsert_field(&mut root, "Phenotype", GffValue::Int32(self.phenotype_id));
+        upsert_field(
+            &mut root,
+            "Subrace",
+            GffValue::String(self.subrace_name.clone()),
+        );
+
+        upsert_field(
+            &mut root,
+            "ScriptEndDialogu",
+            GffValue::ResRef(self.on_end_dialog.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptOnBlocked",
+            GffValue::ResRef(self.on_blocked.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptHeartbeat",
+            GffValue::ResRef(self.on_heartbeat.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptOnNotice",
+            GffValue::ResRef(self.on_notice.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptSpellAt",
+            GffValue::ResRef(self.on_spell.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptAttacked",
+            GffValue::ResRef(self.on_attacked.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptDamaged",
+            GffValue::ResRef(self.on_damaged.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptDisturbed",
+            GffValue::ResRef(self.on_disturbed.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptEndRound",
+            GffValue::ResRef(self.on_end_round.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptDialogue",
+            GffValue::ResRef(self.on_dialog.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptSpawn",
+            GffValue::ResRef(self.on_spawn.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptRested",
+            GffValue::ResRef(self.on_rested.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptDeath",
+            GffValue::ResRef(self.on_death.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "ScriptUserDefine",
+            GffValue::ResRef(self.on_user_defined.clone()),
+        );
+
+        upsert_field(
+            &mut root,
+            "SkillList",
+            GffValue::List(self.skills.to_list()),
+        );
+
+        let class_structs = self
+            .classes
+            .iter()
+            .map(UtcClass::to_struct)
+            .collect::<Vec<GffStruct>>();
+        upsert_field(&mut root, "ClassList", GffValue::List(class_structs));
+
+        let special_ability_structs = self
+            .special_abilities
+            .iter()
+            .map(UtcSpecialAbility::to_struct)
+            .collect::<Vec<GffStruct>>();
+        upsert_field(
+            &mut root,
+            "SpecAbilityList",
+            GffValue::List(special_ability_structs),
+        );
+
+        let existing_feat_structs = match root.field("FeatList") {
+            Some(GffValue::List(list)) => Some(list.clone()),
+            _ => None,
+        };
+        upsert_field(
+            &mut root,
+            "FeatList",
+            GffValue::List(write_feat_structs(
+                &self.feats,
+                existing_feat_structs.as_deref(),
+            )),
+        );
+
+        let equipment_structs = self
+            .equipment
+            .iter()
+            .map(UtcEquipmentItem::to_struct)
+            .collect::<Vec<GffStruct>>();
+        upsert_field(
+            &mut root,
+            "Equip_ItemList",
+            GffValue::List(equipment_structs),
+        );
+
+        let inventory_structs = self
+            .inventory
+            .iter()
+            .map(UtcInventoryItem::to_struct)
+            .collect::<Vec<GffStruct>>();
+        upsert_field(&mut root, "ItemList", GffValue::List(inventory_structs));
+
+        Gff::new(*b"UTC ", root)
+    }
+}
+
+/// Skill ranks mirrored from UTC `SkillList` index ordering.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct UtcSkills {
+    /// Skill index `0` (`Computer Use`).
+    pub computer_use: u8,
+    /// Skill index `1` (`Demolitions`).
+    pub demolitions: u8,
+    /// Skill index `2` (`Stealth`).
+    pub stealth: u8,
+    /// Skill index `3` (`Awareness`).
+    pub awareness: u8,
+    /// Skill index `4` (`Persuade`).
+    pub persuade: u8,
+    /// Skill index `5` (`Repair`).
+    pub repair: u8,
+    /// Skill index `6` (`Security`).
+    pub security: u8,
+    /// Skill index `7` (`Treat Injury`).
+    pub treat_injury: u8,
+    source_list: Option<Vec<GffStruct>>,
+}
+
+impl UtcSkills {
+    fn from_list(list: &[GffStruct]) -> Self {
+        Self {
+            computer_use: read_skill_rank(list, 0),
+            demolitions: read_skill_rank(list, 1),
+            stealth: read_skill_rank(list, 2),
+            awareness: read_skill_rank(list, 3),
+            persuade: read_skill_rank(list, 4),
+            repair: read_skill_rank(list, 5),
+            security: read_skill_rank(list, 6),
+            treat_injury: read_skill_rank(list, 7),
+            source_list: Some(list.to_vec()),
+        }
+    }
+
+    fn to_list(&self) -> Vec<GffStruct> {
+        let mut list = self
+            .source_list
+            .clone()
+            .unwrap_or_else(default_skill_structs);
+
+        while list.len() < 8 {
+            list.push(GffStruct::new(0));
+        }
+
+        write_skill_rank(&mut list[0], self.computer_use);
+        write_skill_rank(&mut list[1], self.demolitions);
+        write_skill_rank(&mut list[2], self.stealth);
+        write_skill_rank(&mut list[3], self.awareness);
+        write_skill_rank(&mut list[4], self.persuade);
+        write_skill_rank(&mut list[5], self.repair);
+        write_skill_rank(&mut list[6], self.security);
+        write_skill_rank(&mut list[7], self.treat_injury);
+
+        list
+    }
+}
+
+/// One UTC class entry in `ClassList`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UtcClass {
+    /// Class identifier (`Class`).
+    pub class_id: i32,
+    /// Class level (`ClassLevel`).
+    pub class_level: i16,
+    /// Spell/power identifiers from `KnownList0` (`Spell`).
+    pub powers: Vec<u16>,
+    source_struct: Option<GffStruct>,
+}
+
+impl UtcClass {
+    fn from_struct(structure: &GffStruct) -> Result<Self, UtcError> {
+        let powers = parse_known_list(structure, "KnownList0")?;
+
+        Ok(Self {
+            class_id: get_i32(structure, "Class").unwrap_or(0),
+            class_level: get_i16(structure, "ClassLevel").unwrap_or(0),
+            powers,
+            source_struct: Some(structure.clone()),
+        })
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut structure = self
+            .source_struct
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(2));
+
+        upsert_field(&mut structure, "Class", GffValue::Int32(self.class_id));
+        upsert_field(
+            &mut structure,
+            "ClassLevel",
+            GffValue::Int16(self.class_level),
+        );
+        write_known_list(&mut structure, "KnownList0", &self.powers);
+        structure
+    }
+}
+
+/// One UTC special-ability entry from `SpecAbilityList`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UtcSpecialAbility {
+    /// Ability spell identifier (`Spell`).
+    pub spell_id: u16,
+    /// Ability behavior flags (`SpellFlags`).
+    pub spell_flags: u8,
+    /// Ability caster level (`SpellCasterLevel`).
+    pub spell_caster_level: u8,
+    source_struct: Option<GffStruct>,
+}
+
+impl UtcSpecialAbility {
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            spell_id: get_u16(structure, "Spell").unwrap_or(0),
+            spell_flags: get_u8(structure, "SpellFlags").unwrap_or(0),
+            spell_caster_level: get_u8(structure, "SpellCasterLevel").unwrap_or(0),
+            source_struct: Some(structure.clone()),
+        }
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut structure = self
+            .source_struct
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(4));
+
+        upsert_field(&mut structure, "Spell", GffValue::UInt16(self.spell_id));
+        upsert_field(
+            &mut structure,
+            "SpellFlags",
+            GffValue::UInt8(self.spell_flags),
+        );
+        upsert_field(
+            &mut structure,
+            "SpellCasterLevel",
+            GffValue::UInt8(self.spell_caster_level),
+        );
+        structure
+    }
+}
+
+fn parse_known_list(structure: &GffStruct, label: &'static str) -> Result<Vec<u16>, UtcError> {
+    match structure.field(label) {
+        Some(GffValue::List(power_structs)) => Ok(power_structs
+            .iter()
+            .map(|power_struct| get_u16(power_struct, "Spell").unwrap_or(0))
+            .collect::<Vec<_>>()),
+        Some(_) => Err(UtcError::TypeMismatch {
+            field: label,
+            expected: "List",
+        }),
+        None => Ok(Vec::new()),
+    }
+}
+
+fn write_known_list(structure: &mut GffStruct, label: &'static str, powers: &[u16]) {
+    let existing_powers = match structure.field(label) {
+        Some(GffValue::List(list)) => Some(list.clone()),
+        _ => None,
+    };
+    let mut power_structs = existing_powers.unwrap_or_default();
+    while power_structs.len() < powers.len() {
+        power_structs.push(GffStruct::new(3));
+    }
+    if power_structs.len() > powers.len() {
+        power_structs.truncate(powers.len());
+    }
+
+    for (idx, spell) in powers.iter().copied().enumerate() {
+        let power_struct = &mut power_structs[idx];
+        upsert_field(power_struct, "Spell", GffValue::UInt16(spell));
+        upsert_field(power_struct, "SpellFlags", GffValue::UInt8(1));
+        upsert_field(power_struct, "SpellMetaMagic", GffValue::UInt8(0));
+    }
+
+    upsert_field(structure, label, GffValue::List(power_structs));
+}
+
+/// One equipped item entry from `Equip_ItemList`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UtcEquipmentItem {
+    /// Equipment slot identifier from list struct id.
+    pub slot_id: i32,
+    /// Equipped item resref (`EquippedRes`).
+    pub resref: String,
+    /// Drop flag (`Dropable`).
+    pub droppable: bool,
+    source_struct: Option<GffStruct>,
+}
+
+impl UtcEquipmentItem {
+    /// Creates a new equipped-item entry.
+    pub fn new(slot_id: i32, resref: impl Into<String>) -> Self {
+        Self {
+            slot_id,
+            resref: resref.into(),
+            droppable: false,
+            source_struct: None,
+        }
+    }
+
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            slot_id: structure.struct_id,
+            resref: get_resref(structure, "EquippedRes").unwrap_or_default(),
+            droppable: get_bool(structure, "Dropable").unwrap_or(false),
+            source_struct: Some(structure.clone()),
+        }
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut structure = self
+            .source_struct
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(self.slot_id));
+        structure.struct_id = self.slot_id;
+
+        upsert_field(
+            &mut structure,
+            "EquippedRes",
+            GffValue::ResRef(self.resref.clone()),
+        );
+        if self.droppable {
+            upsert_field(&mut structure, "Dropable", GffValue::UInt8(1));
+        } else {
+            remove_field(&mut structure, "Dropable");
+        }
+
+        structure
+    }
+}
+
+/// One inventory item entry from `ItemList`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UtcInventoryItem {
+    /// Inventory entry identifier from list struct id.
+    pub entry_id: i32,
+    /// Inventory item resref (`InventoryRes`).
+    pub resref: String,
+    /// Drop flag (`Dropable`).
+    pub droppable: bool,
+    /// Optional inventory grid X (`Repos_PosX`).
+    pub repos_pos_x: Option<u16>,
+    /// Optional inventory grid Y (`Repos_Posy`).
+    pub repos_pos_y: Option<u16>,
+    source_struct: Option<GffStruct>,
+}
+
+impl UtcInventoryItem {
+    /// Creates a new inventory-item entry.
+    pub fn new(entry_id: i32, resref: impl Into<String>) -> Self {
+        Self {
+            entry_id,
+            resref: resref.into(),
+            droppable: false,
+            repos_pos_x: None,
+            repos_pos_y: None,
+            source_struct: None,
+        }
+    }
+
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            entry_id: structure.struct_id,
+            resref: get_resref(structure, "InventoryRes").unwrap_or_default(),
+            droppable: get_bool(structure, "Dropable").unwrap_or(false),
+            repos_pos_x: get_u16(structure, "Repos_PosX"),
+            repos_pos_y: get_u16(structure, "Repos_Posy"),
+            source_struct: Some(structure.clone()),
+        }
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut structure = self
+            .source_struct
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(self.entry_id));
+        structure.struct_id = self.entry_id;
+
+        upsert_field(
+            &mut structure,
+            "InventoryRes",
+            GffValue::ResRef(self.resref.clone()),
+        );
+        if self.droppable {
+            upsert_field(&mut structure, "Dropable", GffValue::UInt8(1));
+        } else {
+            remove_field(&mut structure, "Dropable");
+        }
+
+        match self.repos_pos_x {
+            Some(value) => upsert_field(&mut structure, "Repos_PosX", GffValue::UInt16(value)),
+            None => remove_field(&mut structure, "Repos_PosX"),
+        }
+        match self.repos_pos_y {
+            Some(value) => upsert_field(&mut structure, "Repos_Posy", GffValue::UInt16(value)),
+            None => remove_field(&mut structure, "Repos_Posy"),
+        }
+
+        structure
+    }
+}
+
+/// Errors produced while reading or writing typed UTC data.
+#[derive(Debug, Error)]
+pub enum UtcError {
+    /// Source file type is not supported by this parser.
+    #[error("unsupported UTC file type: {0:?}")]
+    UnsupportedFileType([u8; 4]),
+    /// A required container field had an unexpected runtime type.
+    #[error("UTC field `{field}` has incompatible type (expected {expected})")]
+    TypeMismatch {
+        /// Field label where mismatch occurred.
+        field: &'static str,
+        /// Expected runtime value kind.
+        expected: &'static str,
+    },
+    /// Underlying GFF parser/writer error.
+    #[error(transparent)]
+    Gff(#[from] GffBinaryError),
+}
+
+/// Reads typed UTC data from a reader at the current stream position.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
+pub fn read_utc<R: Read>(reader: &mut R) -> Result<Utc, UtcError> {
+    let gff = read_gff(reader)?;
+    Utc::from_gff(&gff)
+}
+
+/// Reads typed UTC data directly from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
+pub fn read_utc_from_bytes(bytes: &[u8]) -> Result<Utc, UtcError> {
+    let gff = read_gff_from_bytes(bytes)?;
+    Utc::from_gff(&gff)
+}
+
+/// Writes typed UTC data to an output writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, utc))
+)]
+pub fn write_utc<W: Write>(writer: &mut W, utc: &Utc) -> Result<(), UtcError> {
+    let gff = utc.to_gff();
+    write_gff(writer, &gff)?;
+    Ok(())
+}
+
+/// Serializes typed UTC data into a byte vector.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(utc)))]
+pub fn write_utc_to_vec(utc: &Utc) -> Result<Vec<u8>, UtcError> {
+    let mut cursor = Cursor::new(Vec::new());
+    write_utc(&mut cursor, utc)?;
+    Ok(cursor.into_inner())
+}
+
+fn write_feat_structs(feats: &[u16], existing: Option<&[GffStruct]>) -> Vec<GffStruct> {
+    let mut feat_structs = existing.map_or_else(Vec::new, <[GffStruct]>::to_vec);
+
+    while feat_structs.len() < feats.len() {
+        feat_structs.push(GffStruct::new(1));
+    }
+    if feat_structs.len() > feats.len() {
+        feat_structs.truncate(feats.len());
+    }
+
+    for (idx, feat_id) in feats.iter().copied().enumerate() {
+        let feat_struct = &mut feat_structs[idx];
+        upsert_field(feat_struct, "Feat", GffValue::UInt16(feat_id));
+    }
+
+    feat_structs
+}
+
+fn default_skill_structs() -> Vec<GffStruct> {
+    let mut list = Vec::with_capacity(8);
+    for _ in 0..8 {
+        let mut skill = GffStruct::new(0);
+        upsert_field(&mut skill, "Rank", GffValue::UInt8(0));
+        list.push(skill);
+    }
+    list
+}
+
+fn read_skill_rank(list: &[GffStruct], index: usize) -> u8 {
+    list.get(index)
+        .and_then(|skill| get_u8(skill, "Rank"))
+        .unwrap_or(0)
+}
+
+fn write_skill_rank(skill: &mut GffStruct, rank: u8) {
+    upsert_field(skill, "Rank", GffValue::UInt8(rank));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PYKOTOR_TEST_UTC: &[u8] = include_bytes!("../../../fixtures/test.utc");
+
+    #[test]
+    fn reads_core_utc_fields_from_fixture() {
+        let utc = read_utc_from_bytes(PYKOTOR_TEST_UTC).expect("fixture must parse");
+
+        assert_eq!(utc.template_resref, "n_minecoorta");
+        assert_eq!(utc.tag, "Coorta");
+        assert_eq!(utc.comment, "comment");
+        assert_eq!(utc.conversation, "coorta");
+
+        assert_eq!(utc.first_name.string_ref.raw(), 76_046);
+        assert_eq!(utc.last_name.string_ref.raw(), 123);
+
+        assert_eq!(utc.appearance_id, 636);
+        assert_eq!(utc.gender_id, 2);
+        assert_eq!(utc.race_id, 6);
+        assert_eq!(utc.faction_id, 5);
+        assert_eq!(utc.perception_id, 11);
+        assert_eq!(utc.walkrate_id, 7);
+        assert_eq!(utc.soundset_id, 46);
+        assert_eq!(utc.portrait_id, 1);
+        assert!(utc.portrait_resref.is_empty());
+        assert_eq!(utc.save_will, 0);
+        assert_eq!(utc.save_fortitude, 0);
+        assert_eq!(utc.morale, 0);
+        assert_eq!(utc.morale_recovery, 0);
+        assert_eq!(utc.morale_breakpoint, 0);
+        assert_eq!(utc.description.string_ref.raw(), 123);
+        assert_eq!(utc.lawfulness, 0);
+        assert_eq!(utc.phenotype_id, 0);
+        assert!(utc.deity.is_empty());
+        assert!(utc.subrace_name.is_empty());
+
+        assert_eq!(utc.alignment, 50);
+        assert!((utc.challenge_rating - 1.0).abs() < f32::EPSILON);
+        assert!((utc.blindspot - 120.0).abs() < f32::EPSILON);
+        assert_eq!(utc.natural_ac, 1);
+        assert_eq!(utc.reflex_bonus, 1);
+        assert_eq!(utc.willpower_bonus, 1);
+        assert_eq!(utc.fortitude_bonus, 1);
+
+        assert_eq!(utc.strength, 10);
+        assert_eq!(utc.dexterity, 10);
+        assert_eq!(utc.constitution, 10);
+        assert_eq!(utc.intelligence, 10);
+        assert_eq!(utc.wisdom, 10);
+        assert_eq!(utc.charisma, 10);
+
+        assert_eq!(utc.current_hp, 8);
+        assert_eq!(utc.max_hp, 8);
+        assert_eq!(utc.hp, 8);
+        assert_eq!(utc.fp, 1);
+        assert_eq!(utc.max_fp, 1);
+
+        assert!(utc.not_reorienting);
+        assert!(utc.party_interact);
+        assert!(utc.no_perm_death);
+        assert!(utc.min1_hp);
+        assert!(utc.plot);
+        assert!(utc.interruptable);
+        assert!(utc.is_pc);
+        assert!(utc.disarmable);
+        assert!(utc.ignore_cre_path);
+        assert!(utc.hologram);
+
+        assert_eq!(utc.on_attacked, "k_def_attacked01");
+        assert_eq!(utc.on_damaged, "k_def_damage01");
+        assert_eq!(utc.on_death, "k_def_death01");
+        assert_eq!(utc.on_dialog, "k_def_dialogue01");
+        assert_eq!(utc.on_disturbed, "k_def_disturb01");
+        assert_eq!(utc.on_end_dialog, "k_def_endconv");
+        assert_eq!(utc.on_end_round, "k_def_combend01");
+        assert_eq!(utc.on_heartbeat, "k_def_heartbt01");
+        assert_eq!(utc.on_blocked, "k_def_blocked01");
+        assert_eq!(utc.on_notice, "k_def_percept01");
+        assert_eq!(utc.on_spawn, "k_def_spawn01");
+        assert_eq!(utc.on_spell, "k_def_spellat01");
+        assert_eq!(utc.on_user_defined, "k_def_userdef01");
+
+        assert_eq!(utc.skills.computer_use, 1);
+        assert_eq!(utc.skills.demolitions, 2);
+        assert_eq!(utc.skills.stealth, 3);
+        assert_eq!(utc.skills.awareness, 4);
+        assert_eq!(utc.skills.persuade, 5);
+        assert_eq!(utc.skills.repair, 6);
+        assert_eq!(utc.skills.security, 7);
+        assert_eq!(utc.skills.treat_injury, 8);
+
+        assert_eq!(utc.classes.len(), 2);
+        let scout_class = utc
+            .classes
+            .iter()
+            .find(|class| class.class_id == 1 && class.class_level == 3)
+            .expect("fixture should contain class_id=1 level=3");
+        assert_eq!(scout_class.powers, vec![9, 11]);
+        assert!(utc.special_abilities.is_empty());
+
+        assert_eq!(utc.feats, vec![93, 94]);
+
+        assert_eq!(utc.equipment.len(), 2);
+        assert_eq!(utc.equipment[0].slot_id, 2);
+        assert_eq!(utc.equipment[0].resref, "mineruniform");
+        assert!(utc.equipment[0].droppable);
+        assert_eq!(utc.equipment[1].slot_id, 131_072);
+        assert_eq!(utc.equipment[1].resref, "g_i_crhide008");
+        assert!(!utc.equipment[1].droppable);
+
+        assert_eq!(utc.inventory.len(), 4);
+        assert_eq!(utc.inventory[0].entry_id, 0);
+        assert_eq!(utc.inventory[0].resref, "g_w_thermldet01");
+        assert!(utc.inventory[0].droppable);
+        assert_eq!(utc.inventory[1].entry_id, 1);
+        assert_eq!(utc.inventory[1].resref, "g_w_thermldet01");
+        assert!(!utc.inventory[1].droppable);
+        assert_eq!(utc.inventory[3].resref, "g_w_thermldet02");
+        assert_eq!(utc.inventory[3].repos_pos_x, Some(3));
+        assert_eq!(utc.inventory[3].repos_pos_y, Some(0));
+    }
+
+    #[test]
+    fn preserves_unmodeled_fields_when_rebuilding_gff() {
+        let utc = read_utc_from_bytes(PYKOTOR_TEST_UTC).expect("fixture must parse");
+        let rebuilt = utc.to_gff();
+
+        // Not currently modeled in `Utc`, should be preserved via source template.
+        let template_list = rebuilt
+            .root
+            .field("TemplateList")
+            .expect("unmodeled field must remain");
+        match template_list {
+            GffValue::List(values) => assert!(values.is_empty()),
+            _ => panic!("TemplateList must remain a list"),
+        }
+    }
+
+    #[test]
+    fn typed_edits_roundtrip_through_gff_writer() {
+        let mut utc = read_utc_from_bytes(PYKOTOR_TEST_UTC).expect("fixture must parse");
+        utc.tag = "Coorta_Mod".to_string();
+        utc.on_spawn = "k_new_spawn".to_string();
+        utc.skills.persuade = 12;
+        utc.portrait_resref = "po_pfha01".to_string();
+        utc.save_will = 11;
+        utc.save_fortitude = 9;
+        utc.morale = 8;
+        utc.morale_recovery = 7;
+        utc.morale_breakpoint = 6;
+        utc.description = GffLocalizedString::new(StrRef::from_raw(42_424));
+        utc.lawfulness = 35;
+        utc.phenotype_id = 2;
+        utc.deity = "The Force".to_string();
+        utc.subrace_name = "Miner".to_string();
+        utc.feats = vec![94, 93, 120];
+        utc.classes[0].powers = vec![9, 12, 15];
+        utc.special_abilities = vec![UtcSpecialAbility {
+            spell_id: 321,
+            spell_flags: 0b11,
+            spell_caster_level: 7,
+            source_struct: None,
+        }];
+        utc.equipment[0].resref = "g_a_class4001".to_string();
+        utc.equipment[0].droppable = false;
+        utc.inventory[0].resref = "g_w_blstrrfl01".to_string();
+        utc.inventory.push(UtcInventoryItem {
+            entry_id: 4,
+            resref: "g_i_progspike01".to_string(),
+            droppable: true,
+            repos_pos_x: Some(4),
+            repos_pos_y: Some(0),
+            source_struct: None,
+        });
+
+        let encoded = write_utc_to_vec(&utc).expect("encode");
+        let reparsed = read_utc_from_bytes(&encoded).expect("decode");
+
+        assert_eq!(reparsed.tag, "Coorta_Mod");
+        assert_eq!(reparsed.on_spawn, "k_new_spawn");
+        assert_eq!(reparsed.skills.persuade, 12);
+        assert_eq!(reparsed.portrait_resref, "po_pfha01");
+        assert_eq!(reparsed.save_will, 11);
+        assert_eq!(reparsed.save_fortitude, 9);
+        assert_eq!(reparsed.morale, 8);
+        assert_eq!(reparsed.morale_recovery, 7);
+        assert_eq!(reparsed.morale_breakpoint, 6);
+        assert_eq!(reparsed.description.string_ref.raw(), 42_424);
+        assert_eq!(reparsed.lawfulness, 35);
+        assert_eq!(reparsed.phenotype_id, 2);
+        assert_eq!(reparsed.deity, "The Force");
+        assert_eq!(reparsed.subrace_name, "Miner");
+        assert_eq!(reparsed.feats, vec![94, 93, 120]);
+        assert_eq!(reparsed.classes[0].powers, vec![9, 12, 15]);
+        assert_eq!(reparsed.special_abilities.len(), 1);
+        assert_eq!(reparsed.special_abilities[0].spell_id, 321);
+        assert_eq!(reparsed.special_abilities[0].spell_flags, 0b11);
+        assert_eq!(reparsed.special_abilities[0].spell_caster_level, 7);
+        assert_eq!(reparsed.equipment[0].resref, "g_a_class4001");
+        assert!(!reparsed.equipment[0].droppable);
+        assert_eq!(reparsed.inventory[0].resref, "g_w_blstrrfl01");
+        assert_eq!(reparsed.inventory.len(), 5);
+        assert_eq!(reparsed.inventory[4].entry_id, 4);
+        assert_eq!(reparsed.inventory[4].resref, "g_i_progspike01");
+        assert!(reparsed.inventory[4].droppable);
+    }
+
+    #[test]
+    fn no_op_rebuild_preserves_list_order_and_struct_ids() {
+        let utc = read_utc_from_bytes(PYKOTOR_TEST_UTC).expect("fixture must parse");
+        let rebuilt = utc.to_gff();
+
+        assert_eq!(
+            list_struct_ids(find_list(&rebuilt.root, "FeatList")),
+            vec![1, 1]
+        );
+        assert_eq!(
+            list_struct_ids(find_list(&rebuilt.root, "Equip_ItemList")),
+            vec![2, 131_072]
+        );
+        assert_eq!(
+            list_struct_ids(find_list(&rebuilt.root, "ItemList")),
+            vec![0, 1, 2, 3]
+        );
+        assert_eq!(
+            list_u16_field(find_list(&rebuilt.root, "FeatList"), "Feat"),
+            vec![93, 94]
+        );
+    }
+
+    #[test]
+    fn rejects_non_utc_file_type() {
+        let gff = Gff::new(*b"UTI ", GffStruct::new(-1));
+        let err = Utc::from_gff(&gff).expect_err("must fail");
+        assert!(matches!(err, UtcError::UnsupportedFileType(file_type) if file_type == *b"UTI "));
+    }
+
+    #[test]
+    fn read_utc_from_reader_matches_bytes_path() {
+        let mut cursor = Cursor::new(PYKOTOR_TEST_UTC);
+        let via_reader = read_utc(&mut cursor).expect("reader parse");
+        let via_bytes = read_utc_from_bytes(PYKOTOR_TEST_UTC).expect("bytes parse");
+        assert_eq!(via_reader.template_resref, via_bytes.template_resref);
+        assert_eq!(via_reader.classes.len(), via_bytes.classes.len());
+    }
+
+    #[test]
+    fn type_mismatch_on_class_list_is_error() {
+        let mut root = GffStruct::new(-1);
+        root.push_field("ClassList", GffValue::UInt32(7));
+        let gff = Gff::new(*b"UTC ", root);
+        let err = Utc::from_gff(&gff).expect_err("must fail");
+        assert!(matches!(
+            err,
+            UtcError::TypeMismatch {
+                field: "ClassList",
+                expected: "List"
+            }
+        ));
+    }
+
+    #[test]
+    fn type_mismatch_on_spec_ability_list_is_error() {
+        let mut root = GffStruct::new(-1);
+        root.push_field("SpecAbilityList", GffValue::UInt32(7));
+        let gff = Gff::new(*b"UTC ", root);
+        let err = Utc::from_gff(&gff).expect_err("must fail");
+        assert!(matches!(
+            err,
+            UtcError::TypeMismatch {
+                field: "SpecAbilityList",
+                expected: "List"
+            }
+        ));
+    }
+
+    #[test]
+    fn preserves_unmodeled_noncanonical_known_lists() {
+        let mut class_struct = GffStruct::new(2);
+        class_struct.push_field("Class", GffValue::Int32(1));
+        class_struct.push_field("ClassLevel", GffValue::Int16(3));
+        class_struct.push_field(
+            "KnownList1",
+            GffValue::List(vec![{
+                let mut spell = GffStruct::new(3);
+                spell.push_field("Spell", GffValue::UInt16(42));
+                spell
+            }]),
+        );
+
+        let mut root = GffStruct::new(-1);
+        root.push_field("ClassList", GffValue::List(vec![class_struct]));
+        let gff = Gff::new(*b"UTC ", root);
+
+        let utc = Utc::from_gff(&gff).expect("must parse");
+        let rebuilt = utc.to_gff();
+
+        let class_list = find_list(&rebuilt.root, "ClassList");
+        let known_list_1 = match class_list[0].field("KnownList1") {
+            Some(GffValue::List(values)) => values,
+            Some(other) => panic!("KnownList1 must remain list, got {other:?}"),
+            None => panic!("KnownList1 should be preserved"),
+        };
+        assert_eq!(known_list_1.len(), 1);
+        assert_eq!(get_u16(&known_list_1[0], "Spell"), Some(42));
+    }
+
+    #[test]
+    fn write_utc_matches_direct_gff_writer() {
+        let utc = read_utc_from_bytes(PYKOTOR_TEST_UTC).expect("fixture parse");
+        let from_utc = write_utc_to_vec(&utc).expect("utc encode");
+
+        let gff = utc.to_gff();
+        let from_gff = rakata_formats::write_gff_to_vec(&gff).expect("gff encode");
+        assert_eq!(from_utc, from_gff);
+    }
+
+    fn find_list<'a>(structure: &'a GffStruct, label: &str) -> &'a [GffStruct] {
+        match structure.field(label) {
+            Some(GffValue::List(values)) => values.as_slice(),
+            Some(other) => panic!("field {label} is not a list: {other:?}"),
+            None => panic!("missing list field {label}"),
+        }
+    }
+
+    fn list_struct_ids(list: &[GffStruct]) -> Vec<i32> {
+        list.iter().map(|entry| entry.struct_id).collect::<Vec<_>>()
+    }
+
+    fn list_u16_field(list: &[GffStruct], label: &str) -> Vec<u16> {
+        list.iter()
+            .map(|entry| match entry.field(label) {
+                Some(GffValue::UInt16(value)) => *value,
+                Some(other) => panic!("field {label} is not UInt16: {other:?}"),
+                None => panic!("missing field {label}"),
+            })
+            .collect::<Vec<_>>()
+    }
+}

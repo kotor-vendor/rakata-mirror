@@ -2,7 +2,7 @@
 
 This document outlines the high-level execution plan for `rakata-rs`.
 
-Current release positioning: `v0.2.0` is the baseline release; feature growth is planned for `v0.3.0`.
+Current release positioning: `v0.2.0` is the baseline release. Active work is moving toward tools.
 
 ## Completed Milestones
 
@@ -27,59 +27,47 @@ Current release positioning: `v0.2.0` is the baseline release; feature growth is
     *   Consolidated `rakata-fs` and `rakata-resource` into `rakata-core`.
     *   Decoupled PyKotor dependency by internalizing test fixtures to `fixtures/`.
 
-## Future Phases
+### Phase 7: Tooling & Interop
+*   **Serde/serialization layer**: Optional `serde` feature with CSV and JSON read/write for 2DA and GFF; JSON for TLK. Enables diff-friendly editing and cross-tool compatibility without affecting canonical binary parity.
+*   **Audio helpers**: WAV PCM and ADPCM decode helpers (`adpcm.rs`, `pcm.rs`) added to `rakata-formats` for tooling use.
+*   **BWM ASCII I/O**: Optional ASCII import/export for walkmesh editor workflows.
+*   **MDL inspection spike**: Initial binary MDL reader/inspector
 
-### Phase 7: Tooling & Interop (v0.3.0)
-**Goal**: Enable human-readable serialization for interoperability with community tools and external editing pipelines.
+### Phase 8: Observability & Backend Hardening
+*   **Roundtrip parity audit**: Byte-exact roundtrip assertions for all 17 format modules. Reserved fields preserved verbatim across ERF, RIM, TLK, KEY, TGA, and others. Engine behavior cross-referenced via Ghidra evidence log (`docs/notes/evidence_log.md`).
+*   **Tracing instrumentation**: All `rakata-formats` public APIs instrumented with `tracing::instrument` spans behind the optional `tracing` feature gate. Structured `bytes_len` field on every `from_bytes` entry point. Zero cost when feature is disabled.
 
-This phase adds serde-based serialization (CSV/JSON) as an "explicitly non-canonical convenience layer" enabling diff-friendly editing, version control, and cross-tool compatibility without affecting canonical binary parity.
+## Active Development
 
-1.  **2DA Serialization (Priority: High)**:
-    *   Add `serde` feature to `rakata-formats`.
-    *   Implement CSV read/write for `TwoDa`.
-    *   Implement JSON read/write for `TwoDa`.
-    *   Add format autodetection from extension/header.
-2.  **GFF Serialization (Priority: High, mid-v0.3.0)**:
-    *   Implement JSON serialization for `Gff`, `GffStruct`, `GffValue`.
-    *   Design diff-friendly JSON schema (sorted keys, consistent ordering).
-    *   This enables tools like KotorDiff-style comparison.
-3.  **TLK Serialization (Priority: Low, deferred to v0.4.0+)**:
-    *   JSON serialization for `TalkTable` if workflow demand justifies it.
-4.  **Audio Helpers**:
-    *   Optional WAV PCM/ADPCM decode helpers for playback/analysis tooling.
+### Phase 9: Tools (Current Focus)
+**Goal**: Deliver practical command-line and library tools backed by the now-solid `rakata-formats` + `rakata-save` backend.
 
-**Interoperability Rationale**: Inspired by xoreos-tools (XML) and PyKotor (JSON/CSV), these formats enable:
-- Debugging other tools (spotting corruption in diffs)
-- Version control for mod source files
-- External editing in any text editor
-- Cross-tool compatibility pipelines
+1.  **`rakata-audio` crate (Priority: High)**:
+    *   New workspace crate. Phase 1 (tools): symphonia-backed decode replacing the `adpcm.rs`/`pcm.rs` helpers. Primary API: `decode_wav(wav: &Wav) -> Result<AudioBuffer, AudioError>`. Resolves the `fmt` extra-bytes / custom coefficient limitation in the current helpers.
+    *   Phase 2 (engine): streaming playback via `cpal` or `rodio`; stream `Wav::data` through `symphonia`'s `MediaSource` without full upfront decode.
+2.  **CLI tools / extractors**:
+    *   Archive inspection and extraction (ERF, BIF/KEY, RIM).
+    *   Format conversion (2DA CSV/JSON round-trips, TGA/DDS export, TLK JSON dump).
+3.  **Save editor polish (`rakata-saveeditor`)**:
+    *   UX hardening: error visibility, save/backup path confirmation, unsaved-changes warnings.
+    *   Validation integration: expose backend validation in UI with actionable feedback.
+    *   Distribution: standalone binary builds and license compliance in release artifacts.
 
-### Phase 8: Application Polish (`rakata-saveeditor`, target: v0.3.0)
-**Goal**: Deliver a robust, usable desktop save editor for K1.
+## Deferred / Future
 
-1.  **UX Hardening**:
-    *   Improve error visibility (non-blocking diagnostics).
-    *   Add save/backup path confirmation in footer.
-    *   Wire up unsaved changes warnings.
-2.  **Validation Integration**:
-    *   Expose backend validation logic in the UI.
-    *   Provide clear actionable feedback for save corruption.
-3.  **Distribution**:
-    *   Verify standalone binary builds.
-    *   Ensure license compliance in release artifacts.
+### Phase 10: Engine
+**Goal**: First-class engine integration once the tools layer validates the backend APIs.
 
-### Phase 8: Advanced Format Features (Deferred, post-v0.3.0)
-**Goal**: Expand format support to complex assets (models, scripts) once core parity is locked.
+1.  **Audio streaming** (`rakata-audio` Phase 2): streaming playback via `cpal`/`rodio`.
+2.  **Models (MDL/MDX)**: Full binary reader/writer graduating from the Phase 7 inspection spike.
+3.  **Rendering pipeline**: Asset loading pipeline integrating formats, audio, and model data.
 
-1.  **Models (MDL/MDX)**:
-    *   Implement binary reader/writer for MDL models.
-    *   Validate against vanilla geometry behavior.
-2.  **Scripting (NCS)**:
-    *   Implement bytecode analysis tools.
-    *   (Optional) Decompilation support.
+### Advanced Format Features
+*   **Scripting (`ncs`)**: Bytecode analysis tools; optional decompilation support.
 
 ### Future Enhancements
-*   **Patching**: Design TSLPatcher-style logic for mod installation support.
+*   **Patching**: `tslpatcher`-style mod installation logic
+*   **Install Detection**: Optional `rakata-install` adapter crate for game path discovery (must remain out of core workspace crates).
 
 ## Strategy
-We prioritize depth (canonical correctness) over breadth. We do not move to new formats until the current set is rigorously validated.
+We prioritize depth (canonical correctness) over breadth. We aim to get each layer as complete as practical before building on top of it, not to block forward progress, but to minimize costly rewrites later. APIs are expected to grow iteratively; the goal is a solid, well-understood foundation rather than a frozen one. We do not move to new formats until the current set is rigorously validated.

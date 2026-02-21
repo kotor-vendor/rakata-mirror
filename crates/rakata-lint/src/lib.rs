@@ -55,6 +55,7 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
         b"UTP " => schemas::utp::SCHEMA,
         b"UTS " => schemas::uts::SCHEMA,
         b"UTT " => schemas::utt::SCHEMA,
+        b"UTE " => schemas::ute::SCHEMA,
         b"UTW " => schemas::utw::SCHEMA,
         _ => return Vec::new(),
     };

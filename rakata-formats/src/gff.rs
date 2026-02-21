@@ -1441,7 +1441,7 @@ pub mod serde_json_fmt {
         /// Localized string object.
         LocalizedString(GffLocalizedStringDto),
         /// Binary blob (serialized as hex string).
-        #[serde(with = "base64_bytes")]
+        #[serde(with = "hex_bytes")]
         Binary(Vec<u8>),
         /// Nested struct.
         Struct(Box<GffStructDto>),
@@ -1614,17 +1614,14 @@ pub mod serde_json_fmt {
         }
     }
 
-    mod base64_bytes {
+    mod hex_bytes {
         use serde::{Deserialize, Deserializer, Serializer};
 
         pub fn serialize<S>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error>
         where
             S: Serializer,
         {
-            // Simple hex encoding for binary blobs for now, or base64?
-            // Hex is easier to read/debug for small blobs.
-            // But serde_json doesn't have native byte array support.
-            // Let's use a simple hex string.
+            // Hex encoding for binary blobs. More readable than base64 for debugging.
             let hex = hex_encode(bytes);
             serializer.serialize_str(&hex)
         }

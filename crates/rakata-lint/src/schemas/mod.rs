@@ -3,6 +3,10 @@
 //! Each submodule exports a `SCHEMA` constant: a static slice of [`FieldSchema`]
 //! entries describing every field the K1 engine reads for that GFF type.
 
+/// ARE (Area) field schema.
+pub mod are;
+/// UTC (Creature) field schema.
+pub mod utc;
 /// UTD (Door) field schema.
 pub mod utd;
 /// UTI (Item) field schema.

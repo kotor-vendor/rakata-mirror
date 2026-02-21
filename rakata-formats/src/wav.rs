@@ -254,6 +254,7 @@ pub enum WavError {
 }
 
 /// Reads WAV data from a reader.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
 pub fn read_wav<R: Read>(reader: &mut R) -> Result<Wav, WavError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -261,6 +262,10 @@ pub fn read_wav<R: Read>(reader: &mut R) -> Result<Wav, WavError> {
 }
 
 /// Reads WAV data from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_wav_from_bytes(bytes: &[u8]) -> Result<Wav, WavError> {
     let (kind, skip_size) = detect_wrapper(bytes);
     if skip_size > bytes.len() {
@@ -285,11 +290,13 @@ pub fn read_wav_from_bytes(bytes: &[u8]) -> Result<Wav, WavError> {
 }
 
 /// Writes WAV data to a writer using [`WavWriteMode::Game`].
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, wav)))]
 pub fn write_wav<W: Write>(writer: &mut W, wav: &Wav) -> Result<(), WavError> {
     write_wav_with_options(writer, wav, WavWriteOptions::default())
 }
 
 /// Writes WAV data to a writer with explicit options.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, wav, options)))]
 pub fn write_wav_with_options<W: Write>(
     writer: &mut W,
     wav: &Wav,
@@ -309,11 +316,13 @@ pub fn write_wav_with_options<W: Write>(
 }
 
 /// Serializes WAV data to a byte vector using [`WavWriteMode::Game`].
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(wav)))]
 pub fn write_wav_to_vec(wav: &Wav) -> Result<Vec<u8>, WavError> {
     write_wav_to_vec_with_options(wav, WavWriteOptions::default())
 }
 
 /// Serializes WAV data to a byte vector with explicit options.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(wav, options)))]
 pub fn write_wav_to_vec_with_options(
     wav: &Wav,
     options: WavWriteOptions,

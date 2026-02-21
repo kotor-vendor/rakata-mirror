@@ -213,6 +213,7 @@ impl From<binary::BinaryLayoutError> for TlkBinaryError {
 /// Reads a TLK from a reader.
 ///
 /// The stream is consumed from its current position.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
 pub fn read_tlk<R: Read>(reader: &mut R) -> Result<Tlk, TlkBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -220,6 +221,10 @@ pub fn read_tlk<R: Read>(reader: &mut R) -> Result<Tlk, TlkBinaryError> {
 }
 
 /// Reads a TLK from in-memory bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(TlkBinaryError::InvalidHeader(
@@ -331,6 +336,7 @@ pub fn read_tlk_from_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
 }
 
 /// Writes a TLK to a writer in KotOR TLK V3.0 binary format.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, tlk)))]
 pub fn write_tlk<W: Write>(writer: &mut W, tlk: &Tlk) -> Result<(), TlkBinaryError> {
     let text_encoding = text_encoding_for_language(tlk.language_id)
         // Optional enhancement track: language IDs 70..=72 remain unsupported
@@ -397,6 +403,7 @@ pub fn write_tlk<W: Write>(writer: &mut W, tlk: &Tlk) -> Result<(), TlkBinaryErr
 }
 
 /// Serializes a TLK to a byte vector in KotOR TLK V3.0 format.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(tlk)))]
 pub fn write_tlk_to_vec(tlk: &Tlk) -> Result<Vec<u8>, TlkBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_tlk(&mut cursor, tlk)?;

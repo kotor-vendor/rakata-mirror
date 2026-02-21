@@ -215,11 +215,13 @@ pub enum TxiError {
 }
 
 /// Reads TXI data from a reader.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
 pub fn read_txi<R: Read>(reader: &mut R) -> Result<Txi, TxiError> {
     read_txi_with_options(reader, TxiReadOptions::default())
 }
 
 /// Reads TXI data from a reader with explicit parse options.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader, options)))]
 pub fn read_txi_with_options<R: Read>(
     reader: &mut R,
     options: TxiReadOptions,
@@ -230,11 +232,19 @@ pub fn read_txi_with_options<R: Read>(
 }
 
 /// Reads TXI data from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_txi_from_bytes(bytes: &[u8]) -> Result<Txi, TxiError> {
     read_txi_from_bytes_with_options(bytes, TxiReadOptions::default())
 }
 
 /// Reads TXI data from bytes with explicit parse options.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes, options), fields(bytes_len = bytes.len()))
+)]
 pub fn read_txi_from_bytes_with_options(
     bytes: &[u8],
     options: TxiReadOptions,
@@ -331,11 +341,13 @@ pub fn read_txi_from_bytes_with_options(
 }
 
 /// Writes TXI data to a writer.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, txi)))]
 pub fn write_txi<W: Write>(writer: &mut W, txi: &Txi) -> Result<(), TxiError> {
     write_txi_with_options(writer, txi, TxiWriteOptions::default())
 }
 
 /// Writes TXI data to a writer with explicit serialization options.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, txi, options)))]
 pub fn write_txi_with_options<W: Write>(
     writer: &mut W,
     txi: &Txi,
@@ -380,11 +392,13 @@ pub fn write_txi_with_options<W: Write>(
 }
 
 /// Serializes TXI data to bytes.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(txi)))]
 pub fn write_txi_to_vec(txi: &Txi) -> Result<Vec<u8>, TxiError> {
     write_txi_to_vec_with_options(txi, TxiWriteOptions::default())
 }
 
 /// Serializes TXI data to bytes with explicit serialization options.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(txi, options)))]
 pub fn write_txi_to_vec_with_options(
     txi: &Txi,
     options: TxiWriteOptions,

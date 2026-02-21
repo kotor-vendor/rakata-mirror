@@ -386,6 +386,7 @@ impl From<binary::BinaryLayoutError> for BwmBinaryError {
 }
 
 /// Reads BWM data from a reader.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
 pub fn read_bwm<R: Read>(reader: &mut R) -> Result<Bwm, BwmBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -393,6 +394,10 @@ pub fn read_bwm<R: Read>(reader: &mut R) -> Result<Bwm, BwmBinaryError> {
 }
 
 /// Reads BWM data from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_bwm_from_bytes(bytes: &[u8]) -> Result<Bwm, BwmBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(BwmBinaryError::InvalidHeader(
@@ -561,6 +566,7 @@ pub fn read_bwm_from_bytes(bytes: &[u8]) -> Result<Bwm, BwmBinaryError> {
 }
 
 /// Writes BWM data to a writer.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, bwm)))]
 pub fn write_bwm<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBinaryError> {
     let vertex_count = bwm.vertices.len();
     let face_count = bwm.faces.len();
@@ -676,6 +682,7 @@ pub fn write_bwm<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBinaryErr
 }
 
 /// Serializes BWM data to a byte vector.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(bwm)))]
 pub fn write_bwm_to_vec(bwm: &Bwm) -> Result<Vec<u8>, BwmBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_bwm(&mut cursor, bwm)?;

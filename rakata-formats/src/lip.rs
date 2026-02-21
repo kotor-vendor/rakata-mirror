@@ -216,6 +216,7 @@ impl From<binary::BinaryLayoutError> for LipBinaryError {
 /// Reads a LIP file from a reader.
 ///
 /// The stream is consumed from its current position.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
 pub fn read_lip<R: Read>(reader: &mut R) -> Result<Lip, LipBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -223,6 +224,10 @@ pub fn read_lip<R: Read>(reader: &mut R) -> Result<Lip, LipBinaryError> {
 }
 
 /// Reads a LIP file directly from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_lip_from_bytes(bytes: &[u8]) -> Result<Lip, LipBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(LipBinaryError::InvalidHeader(
@@ -270,6 +275,7 @@ pub fn read_lip_from_bytes(bytes: &[u8]) -> Result<Lip, LipBinaryError> {
 }
 
 /// Writes a LIP file to a writer.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, lip)))]
 pub fn write_lip<W: Write>(writer: &mut W, lip: &Lip) -> Result<(), LipBinaryError> {
     let entry_count = u32::try_from(lip.keyframes.len())
         .map_err(|_| LipBinaryError::ValueOverflow("entry_count"))?;
@@ -288,6 +294,7 @@ pub fn write_lip<W: Write>(writer: &mut W, lip: &Lip) -> Result<(), LipBinaryErr
 }
 
 /// Serializes a LIP file into bytes.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(lip)))]
 pub fn write_lip_to_vec(lip: &Lip) -> Result<Vec<u8>, LipBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_lip(&mut cursor, lip)?;

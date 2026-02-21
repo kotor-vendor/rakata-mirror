@@ -183,6 +183,7 @@ pub enum LytError {
 }
 
 /// Reads a LYT layout from a reader.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
 pub fn read_lyt<R: Read>(reader: &mut R) -> Result<Lyt, LytError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -190,6 +191,10 @@ pub fn read_lyt<R: Read>(reader: &mut R) -> Result<Lyt, LytError> {
 }
 
 /// Reads a LYT layout from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_lyt_from_bytes(bytes: &[u8]) -> Result<Lyt, LytError> {
     let text = decode_text_strict(bytes, TextEncoding::Windows1252).map_err(|source| {
         LytError::TextDecoding {
@@ -260,6 +265,7 @@ pub fn read_lyt_from_bytes(bytes: &[u8]) -> Result<Lyt, LytError> {
 }
 
 /// Writes a LYT layout to a writer.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, lyt)))]
 pub fn write_lyt<W: Write>(writer: &mut W, lyt: &Lyt) -> Result<(), LytError> {
     write_cp1252(
         writer,
@@ -364,6 +370,7 @@ pub fn write_lyt<W: Write>(writer: &mut W, lyt: &Lyt) -> Result<(), LytError> {
 }
 
 /// Serializes a LYT layout to bytes.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(lyt)))]
 pub fn write_lyt_to_vec(lyt: &Lyt) -> Result<Vec<u8>, LytError> {
     let mut cursor = Cursor::new(Vec::new());
     write_lyt(&mut cursor, lyt)?;

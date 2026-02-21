@@ -154,6 +154,7 @@ pub enum LtrBinaryError {
 /// Reads an LTR file from a reader.
 ///
 /// The stream is consumed from its current position.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
 pub fn read_ltr<R: Read>(reader: &mut R) -> Result<Ltr, LtrBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -161,6 +162,10 @@ pub fn read_ltr<R: Read>(reader: &mut R) -> Result<Ltr, LtrBinaryError> {
 }
 
 /// Reads an LTR file directly from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_ltr_from_bytes(bytes: &[u8]) -> Result<Ltr, LtrBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(LtrBinaryError::InvalidHeader(
@@ -207,6 +212,7 @@ pub fn read_ltr_from_bytes(bytes: &[u8]) -> Result<Ltr, LtrBinaryError> {
 }
 
 /// Writes an LTR file to a writer.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, ltr)))]
 pub fn write_ltr<W: Write>(writer: &mut W, ltr: &Ltr) -> Result<(), LtrBinaryError> {
     writer.write_all(&LTR_MAGIC)?;
     writer.write_all(&LTR_VERSION_V10)?;
@@ -226,6 +232,7 @@ pub fn write_ltr<W: Write>(writer: &mut W, ltr: &Ltr) -> Result<(), LtrBinaryErr
 }
 
 /// Serializes an LTR file into a byte vector.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(ltr)))]
 pub fn write_ltr_to_vec(ltr: &Ltr) -> Result<Vec<u8>, LtrBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_ltr(&mut cursor, ltr)?;

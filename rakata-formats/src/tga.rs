@@ -280,11 +280,13 @@ pub enum TgaReadMode {
 }
 
 /// Reads TGA data from a reader.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
 pub fn read_tga<R: Read>(reader: &mut R) -> Result<Tga, TgaBinaryError> {
     read_tga_with_options(reader, TgaReadOptions::default())
 }
 
 /// Reads TGA data from a reader with explicit options.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader, options)))]
 pub fn read_tga_with_options<R: Read>(
     reader: &mut R,
     options: TgaReadOptions,
@@ -295,11 +297,19 @@ pub fn read_tga_with_options<R: Read>(
 }
 
 /// Reads TGA data from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_tga_from_bytes(bytes: &[u8]) -> Result<Tga, TgaBinaryError> {
     read_tga_from_bytes_with_options(bytes, TgaReadOptions::default())
 }
 
 /// Reads TGA data from bytes with explicit options.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes, options), fields(bytes_len = bytes.len()))
+)]
 pub fn read_tga_from_bytes_with_options(
     bytes: &[u8],
     options: TgaReadOptions,
@@ -420,6 +430,7 @@ fn validate_read_header_mode(
 /// the 18-byte header and all raw image sections are re-emitted verbatim
 /// (lossless passthrough). Otherwise output is canonicalized to uncompressed
 /// true-color 32-bit BGRA with top-left origin and 8-bit alpha.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, tga)))]
 pub fn write_tga<W: Write>(writer: &mut W, tga: &Tga) -> Result<(), TgaBinaryError> {
     validate_rgba_len(tga.header.width, tga.header.height, &tga.rgba_pixels)?;
 
@@ -438,6 +449,7 @@ pub fn write_tga<W: Write>(writer: &mut W, tga: &Tga) -> Result<(), TgaBinaryErr
 }
 
 /// Serializes TGA data into a byte vector.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(tga)))]
 pub fn write_tga_to_vec(tga: &Tga) -> Result<Vec<u8>, TgaBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_tga(&mut cursor, tga)?;

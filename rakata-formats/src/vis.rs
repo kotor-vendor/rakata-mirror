@@ -195,6 +195,7 @@ pub enum VisError {
 }
 
 /// Reads a VIS graph from a reader.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
 pub fn read_vis<R: Read>(reader: &mut R) -> Result<Vis, VisError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -202,6 +203,10 @@ pub fn read_vis<R: Read>(reader: &mut R) -> Result<Vis, VisError> {
 }
 
 /// Reads a VIS graph from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_vis_from_bytes(bytes: &[u8]) -> Result<Vis, VisError> {
     let text = decode_text_strict(bytes, TextEncoding::Windows1252).map_err(|source| {
         VisError::TextDecoding {
@@ -275,6 +280,7 @@ pub fn read_vis_from_bytes(bytes: &[u8]) -> Result<Vis, VisError> {
 }
 
 /// Writes a VIS graph to a writer.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, vis)))]
 pub fn write_vis<W: Write>(writer: &mut W, vis: &Vis) -> Result<(), VisError> {
     for (observer, observed) in &vis.visibility {
         validate_room_token(observer)?;
@@ -298,6 +304,7 @@ pub fn write_vis<W: Write>(writer: &mut W, vis: &Vis) -> Result<(), VisError> {
 }
 
 /// Serializes a VIS graph to bytes.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(vis)))]
 pub fn write_vis_to_vec(vis: &Vis) -> Result<Vec<u8>, VisError> {
     let mut cursor = Cursor::new(Vec::new());
     write_vis(&mut cursor, vis)?;

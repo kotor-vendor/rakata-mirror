@@ -422,7 +422,7 @@ fn write_resref_field<W: Write>(writer: &mut W, resref: &ResRef) -> Result<(), T
 #[cfg(feature = "serde")]
 mod serde_impl {
     use super::*;
-    use serde_json::{from_slice, from_str, to_string_pretty, to_vec_pretty};
+    use serde_json::{from_slice, from_str, to_string_pretty, to_vec};
 
     /// Serializes a TLK to JSON string.
     pub fn write_tlk_to_json(tlk: &Tlk) -> Result<String, TlkBinaryError> {
@@ -432,7 +432,7 @@ mod serde_impl {
 
     /// Serializes a TLK to JSON bytes.
     pub fn write_tlk_to_json_vec(tlk: &Tlk) -> Result<Vec<u8>, TlkBinaryError> {
-        to_vec_pretty(tlk)
+        to_vec(tlk)
             .map_err(|e| TlkBinaryError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))
     }
 

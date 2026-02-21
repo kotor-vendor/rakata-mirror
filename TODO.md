@@ -103,21 +103,38 @@ For each generic type, reverse-engineer the engine's `LoadFromGFF` / `LoadObject
 
 Each manifest captures: field label, expected GFF type, required vs optional, default value when missing, valid range if applicable.
 
+#### Phase 0 — Additional Type Audits (Planned)
+- [ ] **GIT field manifest** (Game Instance Template — places UTC/UTD/UTP/UTW/UTS/UTT/UTE instances in areas; `LoadGIT` + 8 list loaders)
+- [ ] **DLG field manifest** (Dialogue — conversation trees; `LoadDialog` + `LoadDialogBase` + `LoadDialogLinkedNode` + `LoadDialogCamera`)
+- [ ] **UTE field manifest** (Encounter — creature spawn zones; `LoadEncounter` + spawn points + geometry)
+- [ ] **IFO field manifest** (Module Info — module metadata, area lists, scripts; `LoadModuleStart`)
+
 #### Phase 1 — Schema Validation
-- [ ] Per-type field schema definitions (derived from Phase 0 manifests)
-- [ ] GFF type checking (field present with correct GFF type)
-- [ ] Required vs optional field enforcement
-- [ ] Lint report output (warnings vs errors)
+- [x] Per-type field schema definitions for 9 types (UTW, UTS, UTT, UTM, UTI, UTD, UTP, UTC, ARE)
+- [x] GFF type checking (field present with correct GFF type)
+- [x] Required vs optional field enforcement
+- [x] Lint report output (warnings vs errors)
+- [ ] Schema definitions for GIT, DLG, UTE, IFO (after Phase 0 audits)
 
 #### Phase 2 — Range & Reference Validation
-- [ ] Value range checking (appearance IDs index into 2DA, skill ranks bounded, etc.)
-- [ ] ResRef resolution (referenced resources exist in the resource set)
-- [ ] StrRef resolution (TLK indices are valid)
+- [ ] Sub-list schema wiring (validate nested List/Struct fields against sub-schemas)
+- [ ] ResRef format validation (length ≤16, valid characters via `rakata-core::ResRef`)
+- [ ] Numeric range checking (engine-clamped values, truncation warnings)
+- [ ] Dead data detection (engine-ignored fields)
+- [ ] Multi-field context rules (Static→Plot, interior→weather, etc.)
 
 #### Phase 3 — Cross-Resource Consistency
 - [ ] Door/trigger `LinkedTo` tags resolve to actual waypoints
 - [ ] Inventory item ResRefs exist as UTI files
 - [ ] Conversation ResRef points to a valid DLG
+- [ ] 2DA index validation (TrapType, BaseItem, Race, etc.)
+- [ ] StrRef resolution (TLK indices are valid)
+
+### Typed Generics Expansion (`rakata-generics`)
+- [ ] **GIT generic model** — typed read/write for Game Instance Template (depends on GIT Phase 0 audit)
+- [ ] **DLG generic model** — typed read/write for Dialogue (depends on DLG Phase 0 audit)
+- [ ] **UTE generic model** — typed read/write for Encounter (depends on UTE Phase 0 audit)
+- [ ] **IFO generic model** — typed read/write for Module Info (depends on IFO Phase 0 audit)
 
 ## Deferred / Backlog
 

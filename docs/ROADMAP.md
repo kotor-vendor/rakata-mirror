@@ -51,13 +51,19 @@ Current release positioning: `v0.2.0` is the baseline release. Active work is mo
 3.  **Resource linter (Priority: High)**:
     *   Validate mod GFF files against engine-derived field schemas. Goal: catch crash-causing errors in mods before they hit the engine.
     *   Phase 0: Ghidra audit of each `LoadFromGFF` function to build per-type field manifests (label, GFF type, required/optional, defaults, valid ranges).
-    *   Phase 1: Schema validation (field types, required fields).
-    *   Phase 2: Range and reference validation (2DA lookups, ResRef/StrRef resolution).
-    *   Phase 3: Cross-resource consistency (linked tags, inventory items, conversations).
-4.  **CLI tools / extractors**:
+        *   **Complete**: UTW, UTS, UTT, UTM, UTI, UTD, UTP, UTC, ARE (9 types).
+        *   **Planned**: GIT, DLG, UTE, IFO (4 additional types).
+    *   Phase 1: Schema validation (field types, required fields). **Complete** for 9 types.
+    *   Phase 2: Range and reference validation (ResRef format, numeric range, dead data, context rules). Sub-list schema wiring. Covers all 13 types after Phase 0 audits complete.
+    *   Phase 3: Cross-resource consistency (linked tags, inventory items, conversations, 2DA index validation).
+4.  **Typed generics expansion (`rakata-generics`)**:
+    *   Add typed read/write models for GIT, DLG, UTE, IFO — matching the existing 9-type coverage (UTW through ARE).
+    *   Depends on Phase 0 audit findings for field manifests.
+    *   `rakata-formats` GFF reader/writer is already type-agnostic; no format-level changes needed.
+5.  **CLI tools / extractors**:
     *   Archive inspection and extraction (ERF, BIF/KEY, RIM).
     *   Format conversion (2DA CSV/JSON round-trips, TGA/DDS export, TLK JSON dump).
-5.  **Save editor polish (`rakata-saveeditor`)**:
+6.  **Save editor polish (`rakata-saveeditor`)**:
     *   UX hardening: error visibility, save/backup path confirmation, unsaved-changes warnings.
     *   Validation integration: expose backend validation in UI with actionable feedback.
     *   Distribution: standalone binary builds and license compliance in release artifacts.

@@ -76,7 +76,7 @@ This work enables interoperability with community tools and external editing pip
 - [x] **MDL Inspection**: Initial MDL read/inspect baseline (time-boxed spike, not mainline).
 
 ### Observability
-- [ ] **Tracing Expansion**: Expand `rakata-formats` instrumentation to remaining modules where diagnostics justify it (keep noise low and use structured fields).
+- [x] **Tracing Expansion**: All 17 format modules now instrumented. `#[cfg_attr(feature = "tracing", tracing::instrument(...))]` applied to every public read/write function. `bytes_len` field captured on `from_bytes` entry points; heavy args (readers, writers, structs) skipped.
 
 ## Deferred / Backlog
 
@@ -102,6 +102,9 @@ This work enables interoperability with community tools and external editing pip
 ## Out of Scope
 - K2/TSL-specific semantics (unless explicitly opted-in via feature flags or compatibility modes).
 - Strict 1:1 API parity with PyKotor (we target canonical behavior over API mirroring).
+
+## Recently Completed (Observability Pass)
+- [x] **Tracing Expansion**: `rakata-formats` fully instrumented. All public read/write functions across TLK, 2DA, WAV, TGA, DDS, LYT, VIS, TXI, BWM, LIP, LTR (plus previously completed GFF, BIF, RIM, ERF, KEY, TPC) now carry `tracing::instrument` spans behind the optional `tracing` feature gate. `bytes_len` structured field captured on all `from_bytes` entry points.
 
 ## Recently Completed (v0.3.0 Roundtrip Parity Audit)
 - [x] **ERF**: Preserve 116-byte reserved header block (`reserved: [u8; 116]`) verbatim.

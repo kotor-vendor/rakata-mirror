@@ -3,54 +3,764 @@
 This log tracks engine-native evidence required to close parity decisions without guessing behavior.
 
 **Policy**: Findings here are used to lock canonical vanilla KotOR (K1) default behavior.
+All evidence is from `swkotor.exe` (K1 GOG build) via Ghidra decompilation.
 
-## Evidence Entries
+---
 
-| Date | Binary | Function / Address | Observation | Rust Impact |
-| --- | --- | --- | --- | --- |
-| 2026-02-15 | swkotor.exe | `CAurTextureBasic::Init` (`0x00422af0`) | TXI sidecar lookup is performed via `AurResGet(param_1, ".txi", ..., true)` after texture-name based init path. | Supports independent sidecar lookup model keyed by resref+type, not archive-instance coupling. |
-| 2026-02-15 | swkotor.exe | `Gob::EnableRenderBumpedOut` (`0x00448130`) | Bump/texture attribute path also calls `AurResGet(texture_name, ".txi", ..., true)` and parses lines. | Confirms TXI retrieval is resource-manager lookup by name/extension in this path as well. |
-| 2026-02-15 | swkotor.exe | `Material::Init` (`0x0047b110`) | Material init path resolves `.txi` through the same `AurResGet` API and falls back cleanly when absent. | Reinforces same TXI retrieval mechanism across texture/material consumers. |
-| 2026-02-15 | swkotor.exe | `AurResGet` (`0x0044c740`) + `internal_AurResGet` (`0x0044c680`) | `AurResGet` forwards `(filename, extension)` into global callback `aurGetResource`; no selected texture-source handle is passed through the API. | Strong K1 evidence for fixed independent-global TXI lookup behavior in resolver parity. |
-| 2026-02-15 | swkotor.exe | `CAuroraProcessedTexture::ReadProcessedTextureHeader` (`0x0070f590`) | TPC header parsing maps flag byte bits to code values `1`/`3`/`4` (bit0/bit1/bit2). Width/height/mipmap come from the same 128-byte header read. | Confirms current Rust `pixel_type` signaling matrix shape (`compressed=false/true` with code branch mapping). |
-| 2026-02-15 | swkotor.exe | `CResTPC::GetTPCAttrib` (`0x00712ef0`) + `CAuroraProcessedTexture::Load` (`0x0070f440`) | Runtime attribute path returns only `1`, `3`, or `4`; compressed branch uses code `3 -> 8-byte blocks` and `4 -> 16-byte blocks` for mip size accumulation. Mip dimensions are right-shifted each level without clamping, so later levels can contribute zero bytes after collapse. | Confirms Rust compressed size model (`DXT1`=8-byte blocks, 16-byte family branch for code `4`) and native-style unclamped mip accumulation semantics. |
-| 2026-02-15 | swkotor.exe | `GL_RGBA` upload enum table (`0x0073f36c`) read from `CreateProcessedTexture` (`0x00424dd0`) | Compressed upload path indexes GL enum table containing `0x83F0` (S3TC DXT1) and `0x83F3` (S3TC DXT5); no `0x83F2` entry appears in this table. | Locks canonical K1 16-byte branch policy to DXT5 for the modeled container mapping. |
-| 2026-02-15 | swkotor.exe | `CExoResMan::GetKeyEntryFromTable` (`0x004071a0`) + `CExoResMan::GetKeyEntry` (`0x00407230`) | Key lookup iterates tables in fixed precedence and returns immediately on first successful `FindKey` result. | Confirms canonical first-match KEY/BIF resolution behavior. |
-| 2026-02-15 | swkotor.exe | `CExoKeyTable::FindKey` (`0x0040ec50`) + `CExoKeyTable::AddKey` (`0x0040e990`) | `AddKey` explicitly checks duplicates and logs duplicate ignore behavior; existing entry remains authoritative. | Confirms duplicate-key ignore semantics used by Rust KEY/BIF parity tests and resolver behavior. |
-| 2026-02-15 | swkotor.exe | `CExoResMan::GetKeyEntry` (`0x00407230`) | Canonical table-family order is `resource_directory -> erf(pass=1) -> rim -> erf(pass=2) -> fixed`, first match wins. | Supports current high-level resolver family mapping (`override > composite > key/bif`) while keeping finer ERF/RIM layering evidence-backed. |
-| 2026-02-15 | swkotor.exe | `CExoResMan::AsyncLoad` (`0x004094a0`) | Module load path checks `MODULES:<root>.mod` (`MOD`) and falls back to `<root>_s.rim` when MOD is absent; `_a.rim`/`_adx.rim` probes also appear in this flow. | Implemented in `CompositeModule`: `_a.rim` replaces `.rim`, `_adx.rim` is fallback when `_a.rim` is absent, plus `.mod`/`_s.rim` fallback policy. |
-| 2026-02-16 | swkotor.exe | `CExoResFile::LoadHeader` (`0x0040d910`) + `CExoResFile::ReadResource` (`0x0040da20`) | BIF path checks `BIFF` magic and exact `V1  ` version. Runtime allocates/reads only `variable_count * 16` table entries from `variable_table_offset`; `fixed_count` is not part of this read path. Resource fetch indexes are resolved through the loaded 16-byte variable table. | Canonical BIF read mode must enforce `V1  `. Files with nonzero `fixed_count` should not be rejected solely on that field; fixed-table semantics remain non-runtime in the canonical K1 path. |
-| 2026-02-16 | swkotor.exe | `CExoKeyTable::AddKeyTableContents` (`0x0040fb80`) | KEY path checks `KEY ` magic and exact `V1  ` version before table processing. No `V1.1` acceptance branch is present in the observed K1 path. | Canonical KEY read mode must enforce `V1  `; any `V1.1` support must remain explicit compatibility behavior. |
-| 2026-02-16 | swkotor.exe | `CExoEncapsulatedFile::LoadHeader` (`0x0040e1f0`) + `CExoKeyTable::AddEncapsulatedContents` (`0x0040f3c0`) | Encapsulated archive path checks `ERF ` / `MOD ` / `HAK ` signatures and exact `V1.0` version. No `SAV ` magic check is present in this K1 path. | Canonical ERF-family read mode should enforce `V1.0` and canonical K1 signatures (`ERF `, `MOD `, `HAK `). `SAV ` (and `V1.1`) support must stay explicit compatibility behavior. |
-| 2026-02-16 | swkotor.exe | `CExoKeyTable::AddResourceImageContents` (`0x0040f990`) | RIM key-entry parsing computes key pointer as `base + header.key_offset` directly (`*(base+0x10)`), then iterates `entry_count` (`*(base+0x0C)`). | Runtime uses the header offset directly; Rust keeps tolerant `keys_offset == 0 -> 120` fallback on canonical path for file-compat safety, with strict explicit-offset mode available for validation workflows. |
-| 2026-02-16 | swkotor.exe | `CAurFontInfo::ParseField` (`0x00422210`), `CAurTextureBasic::ParseField` (`0x00422390`), `Material::ParseField` (`0x0047abd0`) | TXI field matching flows through `firstword(...)` + `__stricmp(...)` command checks (for example `upperleftcoords`, `lowerrightcoords`, `mipmap`, `decal`), confirming case-insensitive token matching. | TXI parser should treat commands case-insensitively by default; lowercasing in-memory remains representational policy, not required runtime behavior. |
-| 2026-02-16 | swkotor.exe | string scan (`decal` at `0x00743070`; no `decal1` token found), plus `Material::ParseField` (`0x0047abd0`) | Native parse path checks `decal` explicitly and no `decal1` token is present in observed command-string tables. | `decal1 -> decal 1` should not be treated as canonical by default; keep it as explicit compatibility behavior only. |
-| 2026-02-16 | swkotor.exe | `CResDDS::GetDDSAttrib` (`0x00710ee0`), `CResDDS::OnResourceServiced` (`0x00710f30`), `CAuroraCompressedTexture::ReadTextureHeader` (`0x00710430`), `CAuroraInterface::GetCompressedRaster` (`0x0070d380`), `CAurTextureBasic::LoadImageA` (`0x0041f6a0`), `CAurTextureBasic::ParseField` (`0x00422390`) | Native DDS prefix path treats the header as 20 bytes and reads width (`+0x00`), height (`+0x04`), byte code (`+0x08`), base-size (`+0x0C`), and float metadata (`+0x10`). The `+0x09..+0x0B` gap is not consumed in the observed attribute-read paths. The `+0x10` float is propagated through compressed-raster APIs into texture `alphamean` handling, and TXI parsing also exposes `alphamean`. | Canonical Rust DDS handling keeps the 20-byte `CResDDS` header model, preserves the reserved gap bytes for loss-aware inspection, and models `+0x10` as `alpha_mean`. |
-| 2026-02-20 | swkotor.exe | `GLRender::CreateProcessedTexture` (`0x00424dd0`), `CAuroraCompressedTexture::GetCompressedTextureAttrib` (`0x007103c0`) | `GetCompressedTextureAttrib` is a thin guard wrapper that delegates directly to `CResDDS::GetDDSAttrib` when the resource is loaded and has demand > 0. `CreateProcessedTexture` computes block size as `(pixel_type == 4) * 8 + 8` — code `3` → 8 bytes/block (DXT1), code `4` → 16 bytes/block (DXT5-family). The GL format is selected via `(&GL_RGBA)[attrib_result]` which indexes the same table cited in the TPC evidence entry (`0x83F0` = DXT1, `0x83F3` = DXT5). No CResDDS write path was found anywhere in the runtime — CResDDS is read-only tooling-side output. | Confirms `CResDdsHeader::bytes_per_pixel_code` values: `3` = DXT1 (8-byte blocks), `4` = DXT5 (16-byte blocks). The Rust reader's documented mapping is correct. The engine block-size formula and GL enum dispatch are identical for both TPC and CResDDS inputs — they converge in the same `CreateProcessedTexture` path. |
-| 2026-02-16 | swkotor.exe | `DoPCAutosave` (`0x004b8300`), `StallEventSaveGame` (`0x004b3110`), `CSWPartyTable::SaveTableInfo` (`0x005648c0`), `CSWPartyTable::LoadTableInfo` (`0x00565d20`) | Save paths write `savenfo.CHEATUSED` from party-table cheat state and persist party-table state through `PT_CHEAT_USED`. | Canonical save writes should synchronize `savenfo.CHEATUSED` from `partytable.PT_CHEAT_USED`. |
-| 2026-02-16 | swkotor.exe | `CSWSPlayer::LoadCharacterFromIFO` (`0x00561e30`) | Runtime has explicit split paths: module IFO player list for normal flow and `pifo` only for the fallback path (`param_1 == 0xffffffff`). | Save parsing should prefer module leader data and only fall back to `pifo` when module leader data is unavailable. |
-| 2026-02-16 | swkotor.exe | `CSWSArea::SaveGIT` (`0x0050ba00`), `CSWSArea::LoadGIT` (`0x0050dd80`) | Runtime writes/loads area GIT using GIT type id (`0x7e7`) and area/module resref, not generic "first GFF with door list" scanning. | Save-module door mapping should prefer typed `Git` resources matching the module resref, then use compatibility fallback only when needed. |
-| 2026-02-16 | swkotor.exe | global string-table scan (`PT_ITEM_COMPONEN`, `PT_ITEM_CHEMICAL`, `PT_INFLUENCE`, `UpgradeSlot*`) | No K1 runtime string evidence found for K2 crafting/influence save fields; core K1 save labels (`CHEATUSED`, `PT_CHEAT_USED`, `Mod_PlayerList`) are present. | K1 save API should keep K2-only party-table fields out of the typed model by default. |
-| 2026-02-17 | swkotor.exe | `CExoSoundInternal::LoadSoundProvider` (`0x005d9140`) | `SoundProvider` loaded from `soundprovider.2da`, handled by `CExoSoundSourceInternal`. | Confirms `soundprovider` lookup for audio capabilities. |
-| 2026-02-17 | swkotor.exe | `InitializeSource` (`0x005dbd30`) | Audio stream detection: Checks offset `0` for `RIFF`. If missing, checks offset `0x1d6` (470 bytes) for `RIFF`. Supports format 8 (`.mp3`) and 4 (`.wav`). | Validates `SfxHeader` skipping logic (470 bytes) and format support in `wav.rs`. |
-| 2026-02-17 | swkotor.exe | `CSWRoomSurfaceMesh::LoadMeshText` (`0x00582d70`) | ASCII BWM parser: Checks `node`, `verts`, `faces`, `aabb` using `_strncmp`. Parses `node aabb` hierarchy. Reorders faces based on walkability (splitting into two internal arrays). AABB nodes are parsed with `_sscanf("%f %f %f %f %f %f %d")`. | Confirms ASCII format structure, hierarchical node block, face reordering logic, and AABB tree parsing. |
-| 2026-02-17 | swkotor.exe | `CSWCollisionMesh::LoadMeshString` (`0x005968a0`) | Reads lines with 256-byte buffer limit (`param_4 = 0x100`). Splits on newline (`0x0A`). | Confirms strict 256-byte line limit for ASCII reading. |
-| 2026-02-17 | swkotor.exe | `LoadMeshText` (lines 266-288) | Face reordering logic: Iterates faces, calls `C2DA::GetINTEntry` on `surfacemat` (offset `local_88` from `Rules->internal.all_2DAs`) with column "Walk". If `local_a8 == 0` (unwalkable), face goes to `_Memory_01` (second list). Else `local_a8 != 0` (walkable), face goes to `_Memory_00` (first list). | Confirms face splitting based on `surfacemat.2da` "Walk" column. Walkable faces are stored first, followed by unwalkable. `adjacency_count` is set to the count of walkable faces. |
-| 2026-02-18 | swkotor.exe | `CExoKeyTable::AddEncapsulatedContents` (`0x0040f3c0`) | Header loading path calls `CExoFile::Read(file, &local_b8, 0xa0, 1)` — reads exactly 160 bytes (the full ERF header) into a stack buffer. Subsequent code only references `local_b8` (+0x00, magic), `local_b4` (+0x04, version), `local_a8` (+0x10, entry_count), and `local_a0` (+0x18, keys_offset via `CExoFile::Seek`). No code in this function references any offset ≥ 0x2C within the buffer. The 116-byte block at header offsets 0x2C–0x9F is loaded into the stack frame and immediately discarded with no semantic use. | ERF 116-byte reserved block is definitively dead to the engine. Safe to write as zeros for new files. Still worth preserving verbatim for lossless library roundtrip (non-destructive passthrough), but no semantic meaning should be assigned to these bytes. |
-| 2026-02-18 | swkotor.exe | `CExoKeyTable::AddEncapsulatedContents` (`0x0040f3c0`) | Header fields at +0x08 (language_count), +0x0C (localized_string_size), +0x14 (localized_strings_offset), +0x1C (resources_offset), +0x20 (build_year), +0x24 (build_day), +0x28 (description_strref) are all present in the 160-byte stack buffer but not accessed by this key-table-population function. These fields are likely read by other engine paths (e.g. module-info display), but key table loading only needs magic, version, entry_count, and keys_offset. | ERF build_year/build_day/description_strref are real semantic fields (already stored/written by Rust), but their absence from this function confirms their use is restricted to other engine paths — not key loading. |
-| 2026-02-18 | swkotor.exe | `CExoKeyTable::AddResourceImageContents` (`0x0040f990`) | RIM parsing is fully delegated to a `CExoResourceImageFile` object via vtable call at vtable offset 0x2c. The outer function accesses only the already-parsed struct fields: entry_count at struct+0x0c and keys_offset area at struct+0x10. Raw header byte fields 0x08 (u32) and 0x14 (u32) are not observable in this function. The 96-byte padding block (header 0x18–0x77) is never accessed — the engine seeks directly to the keys_offset position to begin reading key entries. | RIM header fields at 0x08 and 0x14, and padding 0x18–0x77, are not referenced by the RIM key-table loading path. Combined with PyKotor independently skipping 0x08 and writing 0 at 0x14 (as implicit resources_offset), these bytes are confirmed structurally inert in vanilla K1. Write zeros for new files; preserve verbatim for roundtrip. |
-| 2026-02-18 | swkotor.exe | `ImageReadTGAHeader` (`0x0045e2e0`), `CResTGA::GetTGAAttrib` (`0x007129f0`), `CAuroraTexture::Load` (`0x0070ebf0`) | TGA `image_type` byte (+0x02) is **never read or validated** in any observed K1 path — both the screenshot utility (`ImageReadTGAHeader`) and the resource-manager path (`CResTGA::GetTGAAttrib`) read only width (+0x0C), height (+0x0E), and pixel_depth (+0x10). `image_descriptor` (+0x11, origin bit) is likewise never read. `id_len` (+0x00) is read into the header struct but never used to skip the id field before pixel data. `CAuroraTexture::Load` validates `pixel_depth` against `{8, 0x18, 0x20}` (8, 24, 32 bits) and returns 0 on mismatch; this is the only format-level gate. `ImageReadTGA` (screenshot path) reads raw sequential bytes with no RLE dispatch, meaning non-type-2 TGAs would produce garbage. `ImageWriteTGA` always writes `image_type = 2`, `id_len = 0`, `image_descriptor = 0` (bottom-left origin), and calls `ImageFlipY` before writing, confirming the engine's in-memory representation is top-left and on-disk canonical form is bottom-left. | For lossless roundtrip, preserve all 18 header bytes verbatim. For new-file writes, canonical form is: `image_type = 2`, `id_len = 0`, `image_descriptor = 0`, `pixel_depth ∈ {8, 24, 32}`. No SourceFaithful mode is needed: lossless passthrough is the correct default; normalization only applies when constructing new files. `tga-source-preserving` feature flag is dead code and should be removed. |
-| 2026-02-18 | swkotor.exe | `CResGFF::WriteGFFFile` (`0x00413030`) + `CResGFF::WriteGFFData` (`0x004113d0`) | GFF write path allocates output in-memory and serializes exactly 7 contiguous sections in order: (1) 56-byte header (`0x38` bytes), (2) struct table (`12B × struct_count`), (3) field table (`12B × field_count`), (4) label table (`16B × label_count`), (5) raw field-data blob, (6) field-indices blob, (7) list-indices blob. No inter-section padding or reserved bytes are inserted. Each section's byte-offset is stored in the header at the corresponding slot. The engine write path is canonical (used for saves and area templates), so the Rust writer must produce byte-identical layout to satisfy downstream readers. | Confirms the Rust GFF writer's 7-section layout and header offset fields are correct. Byte-exact assertion `assert_eq!(bytes, TEST_GFF)` is valid: write(read(original)) must reproduce the original without any padding divergence. |
-| 2026-02-18 | swkotor.exe | `CLIP::LoadLip` (`0x0070c590`) | LIP is a zero-copy format. Reader validates the 8-byte magic `"LIP V1.0"` at offset 0. `anim_length` (f32) is read from `data + 0x08`; `entry_count` (u32) from `data + 0x0C`; the keyframe array begins at `data + 0x10` with each entry being 5 bytes (f32 time + u8 shape). No write path found in K1 runtime — LIP files are tooling-generated, not runtime-authored. | Confirms the Rust LIP reader field order and sizes. Byte-exact assertion `assert_eq!(bytes, TEST_LIP)` is valid: the format has no optional or reordered fields. |
-| 2026-02-18 | swkotor.exe | `CSoundSet::GetStrres` (`0x00678820`) | SSF reader reads a u32 at `data + 0x08` as the byte offset to the StrRef table. From that offset it reads 28 × u32 slots. Slots are 1-indexed in the engine (the loop starts at index 1 and reads `slot - 1` from the array), with `0xFFFFFFFF` used as the absent-sound sentinel. No write path found in K1 runtime — SSF files are tooling-generated. | Confirms the Rust SSF reader's 28-slot layout, 1-indexed mapping, and sentinel value. Byte-exact assertion `assert_eq!(bytes, TEST_SSF)` is valid: the format is fully determined by these fixed-size fields. |
-| 2026-02-18 | swkotor.exe | `InitializeSource` (`0x005dbd30`) (supplement) | MP3-in-WAV embedded offset calculation: after the outer RIFF header check fails (magic not at offset 0), the function reads the u32 RIFF chunk size at bytes 4–7 (`riff_size`) and probes `riff_size + 8` for the embedded MP3 RIFF header. This is the SFX/VO obfuscation skip — the 8 extra bytes account for the outer RIFF "RIFF" + size fields themselves. All internal WAV/RIFF chunk parsing for valid RIFF files is delegated entirely to Miles Sound System via `_AIL_open_stream_12`; no chunk-walking code exists in `swkotor.exe` for the standard path. No write path in the runtime. | Supplements the earlier WAV evidence entry. Confirms the Rust `SfxHeader` skip formula (`riff_size + 8`) and the absence of any engine RIFF chunk writer. Byte-exact assertion `assert_eq!(bytes, TEST_WAV)` is valid for standard RIFF WAV files written by the Rust writer. |
-| 2026-02-20 | swkotor.exe | `CExoStreamingSoundSourceInternal::InitializeSource` (`0x005dbd30`) (full trace) | Three-way WAV detection confirmed. **Non-MP3 path** (`field16_0x44 != 8`): reads 4 bytes at offset 0; if `"RIFF"` → `_Offset=0`, passes whole file to Miles (Standard); else seeks to `0x1d6`, reads 4 bytes; if `"RIFF"` → `_Offset=0x1d6`, `lVar4=file_size-0x1d6` (SFX); neither → file rejected. **MP3 path** (`field16_0x44 == 8`): constructs `.wav` sidecar name; if sidecar starts with `"RIFF"` and `riff_size+8 < file_size` → seeks to `riff_size+8`, `lVar4=file_size-(riff_size+8)`, passes as `.mp3` stream (Vo); if `riff_size+8 == file_size` (plain WAV sidecar, no embedded MP3) → falls back to `.mp3` file directly. | Confirms all three `WavType` variants: `Standard` (plain RIFF at offset 0, read as-is), `Sfx` (RIFF at offset 470/0x1d6), `Vo` (VO-wrapper `.wav` sidecar with embedded MP3 at `riff_size+8`). `WavType::Standard` is unambiguously engine-backed. Supersedes/supplements the partial descriptions in the 2026-02-17 entries. |
-| 2026-02-20 | swkotor.exe | `CExoResFile::ReadResource` (`0x0040da20`) (supplement) | Resource read path: `entry_index = (resource_id & 0x3fff) * 0x10`; then `CExoFile::Seek(file, *(int *)(field2_0x34 + 4 + entry_index), SEEK_SET)`. The seek target is the raw `data_offset` u32 at byte `+4` of the 16-byte variable table entry — loaded verbatim from the BIF file by `LoadHeader`. No alignment or normalization is applied. `elementSize` is taken from `+8` of the same entry. | The engine uses `data_offset` as a direct `fseek(SEEK_SET)` argument with no recomputation. A rewritten BIF must reproduce the original `data_offset` values exactly or the engine will seek to the wrong position. This directly justifies `BifResource::source_data_offset: Option<u32>` — `Some(offset)` for files read from disk (writer honors verbatim); `None` for programmatically-constructed resources (writer uses 4-byte-aligned computation). |
-| 2026-02-18 | swkotor.exe | `CSWCollisionMesh::LoadMeshBinary` (`0x00597120`) + `CSWRoomSurfaceMesh::LoadMeshBinary` (`0x005807c0`) | BWM is a memory-mapped format; both load functions work via direct pointer arithmetic into `CResBWM::data` (header region) and `CResBWM::data_pointer` (payload region). Header offsets accessed by the load functions: `+0x08` (vertex_count), `+0x0C`–`+0x18` (face/material/walk-edge counts), `+0x18`–`+0x24` (additional adjacency counts), `+0x3C`–`+0x48` (section byte-offsets into payload), `+0x48`–`+0x6C` (per-table offsets), `+0x6C` and `+0x70`–`+0x84` (AABB/peripheral offsets). Header regions **not accessed** by these two functions: `+0x00`–`+0x08` (magic/version — consumed by a separate validation step), `+0x24`–`+0x3C` (24 bytes), `+0x64`–`+0x6C` (8 bytes). No write path found in K1 runtime — BWM files are tooling-generated. | Confirms the Rust BWM binary reader's header field layout. The two unaccessed gap regions (`+0x24..+0x3C`, `+0x64..+0x6C`) should be stored verbatim and re-emitted unchanged for byte-exact roundtrip. Byte-exact assertion `assert_eq!(bytes, TEST_WOK)` is valid provided the gap bytes are preserved. |
-| 2026-02-20 | swkotor.exe | `CAurTextureBasic::Init` (`0x00422af0`), `CAurTextureBasic::ParseField` (`0x00422390`), `CAurFontInfo::ParseField` (`0x00422210`), `firstword` (`0x00463530`), `Parse_float` (`0x004635c0`), `Parse_bool` (`0x00463680`), `getnextline_res` (`0x0044be70`), `getnextline_file` (`0x0044be20`) | **Full TXI loader audit.** `Init` has two paths: (a) embedded TXI (from TPC `GetTxiData`): reads bytes until `'\n'`, null-terminates, strips leading `' '`/`'\t'`, calls `ParseField`; (b) standalone `.txi` file: `AurResGet(..., ".txi", ...)` → `AurResGetNextLine()` loop, strips leading `' '`/`'\t'`, calls `ParseField`. **Unknown commands**: `ParseField` is a chain of `firstword(line) + __stricmp(known_key, ...) == 0` checks — if no branch matches, the function returns silently. Unknown commands have no effect on the engine; they are not errors. **Line endings**: `getnextline_res` scans for `'\n'`; `getnextline_file` uses `fgets(buf, 4000, file)` (4000-byte line limit; Windows text-mode `fgets` converts CRLF→LF automatically); embedded-TXI path also scans for `'\n'`. `firstword` terminates on `' '`, `'\t'`, `'\n'`, **and `'\r'`** — so `\r` from CRLF files is consumed naturally. **Conclusion**: LF (`\n`) is the canonical terminator; CRLF is tolerated but not required (unlike LYT's `+2` CRLF advance). **f32 format**: `Parse_float` = `_sscanf(param_1, "%f", param_2)` — accepts any valid C decimal float (`"0"`, `"0.0"`, `"1e-3"`, etc.). **bool format**: `Parse_bool` = `_sscanf "%s"` + `__stricmp` against `"true"`, `"false"`, `"1"`, `"0"` (case-insensitive). **Arguments**: passed as `param_1 + strlen(command)` — the raw bytes starting right after the command name; `sscanf` skips any leading whitespace. **No TXI write path** in `swkotor.exe` — TXI is tooling-generated. **`is_known_command` completeness**: `maptexelstopixels` and `gamma` appear in `ParseField` but are missing from our list; this has no correctness impact because `is_known_command` is only consulted to detect coordinate-block termination, not for filtering. | **Line endings**: LF-only (`\n`) output is correct and matches vanilla TXI files. No CRLF required. **Unknown commands**: silently ignored by engine; our `TxiDirective` passthrough is a rakata-rs fidelity feature, not engine-required. **f32 format**: `%f` accepts any decimal — Rust `{}` Display is fine for argument values (no `fmt_f32` needed). **Trailing newline**: not strictly required (the byte-count path in `getnextline_res` handles EOF cleanly), but vanilla files have it; our writer adds it for consistency. **`Parse_bool`**: we emit `"0"`/`"1"` for boolean arguments, which matches the `"0"`/`"1"` branch in `Parse_bool`. |
-| 2026-02-20 | swkotor.exe | `CTlkFile::ReadHeader` (`0x0041d890`), `CTlkTable::AddFile` (`0x0041d920`), `CTlkTable::FetchInternal` (`0x0041e1a0`) | **Full TLK loader audit.** `ReadHeader` seeks to file start, reads exactly **20 bytes** (`0x14`) in one bulk read into consecutive CTlkFile struct fields: `+0x04` magic (char[4]), `+0x08` version (u32), `+0x0C` language_id (u32), `+0x10` entry_count (u32), `+0x14` entries_offset (u32). Validates only magic: `*(int *)fileType == 0x204b4c54` (`"TLK "` as LE u32). **Version is not validated** — any version is accepted and the file opens. Version is used in `FetchInternal` to select entry size: `(field2_0x8 == *TLKVersion) * 4 + 0x24` → V3.0 → 40 bytes (`0x28`), any other version → 36 bytes (`0x24`). Entry seek in `FetchInternal`: `entry_size * strref + 0x14` (header_size = 20). Flag dispatch: `flags & 0x01` → text_present (reads text), `flags & 0x02` → sound_present (copies CResRef), `flags & 0x04` → sound_length_present. Text read: seek to `entries_offset + text_offset`, `CExoFile::Read(text_length)`, construct CExoString. **No write path** — TLK is tooling-generated. **Feminine variant**: `AddFile` appends `"F"` to the basename and attempts to load `<basename>F.tlk` as a secondary file for feminine dialogue — this is a separate on-disk file, not part of the binary format itself. | **20-byte header layout confirmed** — our reader's `FILE_HEADER_SIZE = 20` is correct. **Flag bits** 0x01/0x02/0x04 match `text_present`/`sound_present`/`sound_length_present` exactly. **V3.0 = 40-byte entries** — `volume_var` + `pitch_var` fields are V3.0-only additions; older format has 36-byte entries. Our strict `InvalidVersion` error on non-V3.0 is more conservative than the engine (which tolerates older files), but canonical K1 TLKs are always V3.0 so no parity impact. `volume_var` and `pitch_var` fields survive roundtrip correctly. **No byte-exact assertion** against the PyKotor fixture is expected: the fixture has flag inconsistencies that the writer normalizes; idempotency (write→read→write) is the correct invariant. |
-| 2026-02-20 | swkotor.exe | `CRes2DA::OnResourceServiced` (`0x0041d790`), `CRes2DA::OnResourceFreed` (`0x0041d770`), `C2DA::Load2DArray` (`0x004143b0`), `C2DA::GetColumnIndex` (`0x00413100`), `C2DA::GetINTEntry` (`0x00413660`), `C2DA::SkipNewLines` (`0x00413940`), `C2DA::GetNextToken` (`0x004137e0`) | **Full 2DA loader audit.** `OnResourceServiced` is the magic+version gate: validates `"2DA "` (LE u32 `0x20414432`); `"V2.b"` (LE u32 `0x622e3256`) → binary format (`field5_0x38 = 1`); `"V2.0"` (LE u32 `0x302e3256`) → text format (`field5_0x38 = 0`); any other version → error, resource fails to load. **Critically: `data_ptr = raw_data_ptr + 2` (int\* arithmetic) = raw bytes skipped by 8**, so `data_ptr[0]` is the `\n` at offset 8 in the file (right after "2DA V2.b"). `size = raw_size - 8`. **Binary path** (`field5_0x38 = 1`): `Load2DArray` calls `SkipNewLines` first, which skips the leading `\n` at `data_ptr[0]`. Column headers start at byte 9 in the file — tab-separated, NUL-terminated block. After headers: row_count u32 LE. Row labels follow, each tab-terminated (no block-level NUL). Cell offsets: `u16 × (rows × cols)`, row-major. Then a 2-byte `cell_data_size` u16 (the `+2` in `field9_0x40 = field10_0x44 + 2 + cols*rows*2`): the engine computes `field9_0x40` (string blob base) by skipping past both the cell offsets and this u16 — it does NOT read or validate `cell_data_size`. String blob: NUL-terminated strings. `GetINTEntry`: `u16 offset = field10_0x44[(cols*row + col)*2]`; `sscanf(field9_0x40 + offset, "%i", out)`. **Text path** (`field5_0x38 = 0`): `SkipNewLines` skips `\r\n\r\n` (version line + empty line) and leading whitespace; first token is checked against `"DEFAULT:"` / `"DEFAULT"` to extract default cell value; column headers on next line are lowercased (`_strlwr`); cells read per-line via `GetNextToken`; `"****"` → empty string (DEFAULT value). `GetNextToken` stops at `\0`, `' '`, `\t`, `\n`, `\r`; quoted strings delimited by `"`. **No write path** in swkotor.exe — 2DA is tooling-generated. | **Magic/version gate confirmed**: our `InvalidMagic` / `InvalidVersion` errors are correct. Our reader accepts only `"V2.b"` (binary); the engine also accepts `"V2.0"` (text), but canonical K1 2DAs are all `"V2.b"` binary — no parity gap. **8-byte skip confirmed**: our reader starts parsing at byte 9 (after "2DA V2.b\n") — exactly matches `data_ptr` after the +2 int\* advance. **Column header block** tab-separated + NUL-terminated: our writer emits `header\t...\0`, reader splits at `\t` and finds NUL — correct. **Row labels** tab-terminated: our writer emits `label\t`, reader reads to `\t` — correct. **Cell offsets** row-major u16: our cell indexing `cell_index / headers.len()` (row) and `% headers.len()` (col) is row-major — matches engine `cols*row + col`. **`cell_data_size` u16**: present in our format (written and read); engine skips it silently with `+2` — no semantic impact. **`"****"` sentinel** is text-path only; binary path uses u16 offset 0 into the string blob for empty strings — our writer deduplicates empty string at offset 0. **Byte-exact assertion** `assert_eq!(bytes, TEST_2DA)` is valid: our synthetic fixture is generated by the writer and read back byte-exactly. |
-| 2026-02-20 | swkotor.exe | `Scene::LoadVisibility` (`0x004568d0`), `Scene::SetVisibility` (`0x00454940`), `Scene::SaveVisibility` (`0x00452b70`) | **Full VIS loader/writer audit.** `LoadVisibility` calls `AurResGet(name, ".vis", NULL, true)` then loops `AurResGetNextLine()` until NULL. Each line parsed via `_sscanf(line, "%s%d", room_buf[64], &child_count)`. Observer room lookup via `FindRoom(room_buf)` — room must already be registered in the scene from LYT/ARE. **Version header skip**: if `_sscanf` fails to parse `child_count` as `%d` (e.g., "room V3.28" → `child_count` stays 0 from init), the child loop is skipped and the line is silently ignored — no explicit 'V' check, just fallout from failed `%d` conversion. **Empty/unrecognized lines**: `_sscanf` on blank → `child_count = 0` → child loop skipped. Unknown observer rooms: `FindRoom` returns NULL → condition fails → child loop skipped. Unknown child rooms: `FindRoom` returns NULL → `SetVisibility` not called → silently skipped. **Child loop** (when `child_count > 0`): reads `child_count` lines via `AurResGetNextLine()` + `_sscanf(line, "%s", child_buf[64])`, calls `SetVisibility(observer, child, 1)`. **`SetVisibility(a, b, 1)`**: adds `b` to `a`'s list AND `a` to `b`'s list (bidirectional) with dedup check. **`SaveVisibility`**: `fopen(path, "w")` (text mode → CRLF on Windows); `__fwprintf(file, L"%s %d\n", room->name, visible_count)` + `__fwprintf(file, L"  %s\n", child->name)` — two-space indent, `\n` (→ CRLF on Windows). Room/child order: scene insertion order. **No magic/version header** in written output. Room name buffer is 64 bytes. | **No magic/version validation**: our reader has none either — correct. **`%s` tokenizer**: consumes any leading whitespace including `\r` from CRLF files — both LF and CRLF input files work. **LF output**: Rust writer emits LF (`\n`); engine on Windows emits CRLF, but both are valid inputs. **Two-space indent confirmed**: `"  %s\n"` matches Rust `format!("  {room}\n")`. **Header line format**: `"%s %d\n"` matches Rust `format!("{observer} {}\n", len)`. **Child count 0**: engine writes `room 0\n`; Rust writer emits same. **Bidirectional edges**: engine's `SetVisibility` adds reverse edge automatically; canonical VIS files list both directions explicitly. **No version header in output**: confirmed by `SaveVisibility`. **Byte-exact assertion**: valid against a Rust-generated synthetic fixture (consistent 2-space indent, LF, alphabetical BTreeMap order). Not appropriate against arbitrary engine-saved files (room insertion order differs). `test.vis` replaced with writer-generated fixture; `fixture_roundtrip_vis` upgraded to byte-exact assertion. |
-| 2026-02-20 | swkotor.exe | `CResLTR::OnResourceServiced` (`0x00712410`), `CResLTR::OnResourceFreed` (`0x00712200`), `CResLTR::CResLTR` (`0x007121b0`) | **Full LTR loader audit.** `OnResourceServiced` is the magic+version gate: validates `"LTR "` (LE u32 `0x2052544c`) at `*piVar1`; checks `piVar1[1] == 0x302e3156` (LE: `"V1.0"`) — any other version → error, resource fails to load. `field12_0x54 = res.size - 9`, confirming the 9-byte header. `letter_count` is read from byte 8 (`*(byte *)(piVar1 + 2)`, int\* arithmetic → +8 bytes). Payload pointer: `puVar8 = (undefined4 *)((int)(this->res).data + 9)` — exact byte offset 9 from file start. **Block layout in file**: for each context level, the engine reads three consecutive arrays of `letter_count` f32s: start (at `puVar8 + offset`), middle (`+ letter_count` units), end (`+ 2*letter_count` units). This layout is applied sequentially: singles block first (3 × N f32s), then all doubles blocks [0..N-1] (each 3 × N f32s), then all triples blocks [0..N-1][0..N-1] (each 3 × N f32s). **No padding or reserved fields** exist between sections. The engine's in-memory representation scatters start/middle/end into separate pointer arrays, but the on-disk serialization is the per-block (start | middle | end) layout, exactly as Rust reads it. **Success gate** (line 274): `uVar4 <= (uint)field12_0x54` — consumed byte offset must not exceed payload size; only then sets `field13_0x58 = 1` and returns 1. No write path in swkotor.exe — LTR files are tooling-generated. | **Magic/version validation**: our `InvalidMagic` / `InvalidVersion` errors are correct; `"LTR "` + `"V1.0"` are the only accepted values. **9-byte header confirmed**: `FILE_HEADER_SIZE = 9` is correct. **letter_count at byte 8**: `bytes[8]` in Rust matches `*(byte *)(piVar1 + 2)`. **Payload at byte 9**: Rust reader `offset = FILE_HEADER_SIZE = 9` is correct. **Block read order**: Rust `read_block` reads start[28] | middle[28] | end[28] consecutively for each block; singles first, then doubles[0..27], then triples[0..27][0..27] (outer row, inner col) — all confirmed identical to engine loading loops. **No reserved fields**: no gaps to preserve. **Byte-exact assertion** `assert_eq!(bytes, TEST_LTR)` is valid: the format is fully determined by the layout above with no ambiguity. |
-| 2026-02-20 | swkotor.exe | `CLYT::LoadLayout` (`0x005de900`) | **LYT is read-only in swkotor.exe — no write path exists.** The file format was authored by the Aurora Toolset (NWNmax exporter); the engine only reads. Reader structure: (1) scans lines via `_sscanf("%[^\r\n]", ...)` + `+2` pointer advance (expects **CRLF** line endings); (2) loops until `beginlayout` is found via memcmp; (3) reads `roomcount N` via `"%*s%d"` (skips keyword, reads int); (4) reads each room entry via `"%s%f%f%f"` (model name + 3 position floats); (5) after all rooms, checks for `donelayout` — if found, stops; otherwise continues to `trackcount`, `obstaclecount`, `doorhookcount` in order; (6) doorhook entries parsed via `"%s%s%d%f%f%f%f%f%f%f"` (room_name, door_name, reserved_int, 3 position floats, 4 orientation floats — stored as w,x,y,z in engine's internal Quaternion struct). All floats parsed with plain `%f` — any valid decimal float representation (with or without `.0`) is accepted. `donelayout` is checked after each section; the engine does NOT verify `donelayout` at the end of the doorhook section — it exits after all doorhooks are consumed. Lines before `beginlayout` (e.g. `#MAXLAYOUT ASCII`, `filedependancy`) are skipped. | **Float format**: `%f` accepts `"0"`, `"0.0"`, `"100"`, `"100.0"` equally — no `.0` is required for engine compatibility. The `fmt_f32` helper (appends `.0` to whole numbers) matches vanilla toolset conventions but is not required for correctness. **CRLF**: `LYT_LINE_SEP = "\r\n"` is correct — engine's `+2` advance assumes CRLF. **Section order**: roomcount → trackcount → obstaclecount → doorhookcount → donelayout; our writer emits all four sections even with count 0, which is fully compatible. **Doorhook reserved `int`**: field17_0x5c stores the `%d` value (always `0` in vanilla); hardcoding `0` in our writer is correct. |
-| 2026-02-20 | swkotor.exe | `CSWRoomSurfaceMesh::LoadMeshText` (`0x00582d70`) (supplement) | **Full BWM ASCII audit — details supplementing the 2026-02-17 partial entries.** **Face line format**: `_sscanf("%d %d %d %d %d %d %d %d", &v1, &v2, &v3, &adj1, &adj2, &adj3, &adj4, &mat)` — exactly 8 `%d` (integer) fields; adjacency fields are parsed but immediately discarded and recomputed post-load. **Normal computation**: `LoadMeshText` does NOT compute face normals or planar distances. Face normals are populated by a separate `ComputeTriangleAdjacency` call in the calling function after ASCII load completes. The Rust ASCII reader therefore must compute normals itself (cross product + normalize + planar distance against vertex A). **AABB epsilon**: `FLOAT_0073dfec` at `0x0073dfec` = bit pattern `0x3C23D70A` ≈ `0.0099999998` ≈ `0.01`. AABB min is expanded by `−0.01` per axis; max by `+0.01` per axis — applied during ASCII parsing, before the node is stored. **AABB face index remapping**: After face reordering (walkable-first), `LoadMeshText` builds a `local_118` remap table mapping input face index → sorted face index. AABB leaf face indices are written to the node array using this remapped index. Consequence: if a binary BWM is exported to ASCII and re-imported, AABB face indices will be correct. However, if an ASCII BWM is round-tripped through Rust (binary → ASCII → game), the AABB face indices in the Rust-generated ASCII file reflect already-sorted faces — the game's remap will misapply. This is a design-level authoring-tool limitation; the ASCII format is intended as an input to tooling, not binary interchange. | **8 `%d` face fields confirmed**: Rust writer `"    {} {} {} -1 -1 -1 -1 {}"` is correct format. **Normal computation**: `face_normal_and_distance` helper in the Rust ASCII reader is required and correct; the engine's ASCII path has no equivalent (it defers to post-load `ComputeTriangleAdjacency`). **AABB epsilon 0.01**: pre-existing constant in `parse_aabb_node` is confirmed correct; `0x3C23D70A` bit pattern ≈ `0.01` — our clean `0.01` literal matches. Not a copyrightable constant. **AABB remapping design limitation**: binary→ASCII→game AABB face indices will be wrong if faces are reordered. This affects only the re-import path; the ASCII format is designed for authoring-tool output, not binary round-trip. Noted in code comments as a known limitation. |
+## Resource System & Resolution
+
+### TXI Sidecar Lookup (2026-02-15)
+
+**Functions**: `CAurTextureBasic::Init` (`0x00422af0`), `Gob::EnableRenderBumpedOut` (`0x00448130`), `Material::Init` (`0x0047b110`), `AurResGet` (`0x0044c740`), `internal_AurResGet` (`0x0044c680`)
+
+TXI sidecar lookup is performed via `AurResGet(name, ".txi", ..., true)` across all three consumer paths (texture init, bump/texture attribute, material init). `AurResGet` forwards `(filename, extension)` into the global `aurGetResource` callback; no selected texture-source handle is passed through the API.
+
+**Rust Impact**: Supports independent sidecar lookup model keyed by resref+type, not archive-instance coupling. Fixed independent-global TXI lookup behavior confirmed for resolver parity.
+
+### Key/BIF Resolution Order (2026-02-15)
+
+**Functions**: `CExoResMan::GetKeyEntryFromTable` (`0x004071a0`), `CExoResMan::GetKeyEntry` (`0x00407230`), `CExoKeyTable::FindKey` (`0x0040ec50`), `CExoKeyTable::AddKey` (`0x0040e990`)
+
+- Key lookup iterates tables in fixed precedence and returns on first `FindKey` match.
+- `AddKey` checks for duplicates and logs ignore behavior; existing entry remains authoritative.
+- Canonical table-family order: `resource_directory -> erf(pass=1) -> rim -> erf(pass=2) -> fixed`, first match wins.
+
+**Rust Impact**: Supports `override > composite > key/bif` resolver mapping. Duplicate-key ignore semantics confirmed for KEY/BIF parity tests.
+
+### Module Loading (2026-02-15)
+
+**Function**: `CExoResMan::AsyncLoad` (`0x004094a0`)
+
+Module load path checks `MODULES:<root>.mod` (MOD) and falls back to `<root>_s.rim` when MOD is absent; `_a.rim`/`_adx.rim` probes also appear in this flow.
+
+**Rust Impact**: Implemented in `CompositeModule`: `_a.rim` replaces `.rim`, `_adx.rim` is fallback when `_a.rim` is absent, plus `.mod`/`_s.rim` fallback policy.
+
+---
+
+## Texture Formats
+
+### TPC Header & Attributes (2026-02-15)
+
+**Functions**: `CAuroraProcessedTexture::ReadProcessedTextureHeader` (`0x0070f590`), `CResTPC::GetTPCAttrib` (`0x00712ef0`), `CAuroraProcessedTexture::Load` (`0x0070f440`), `GLRender::CreateProcessedTexture` (`0x00424dd0`)
+
+- TPC header flag byte bits map to code values `1`/`3`/`4` (bit0/bit1/bit2).
+- Runtime attribute path returns only `1`, `3`, or `4`.
+- Compressed branch: code `3` = 8-byte blocks (DXT1), code `4` = 16-byte blocks (DXT5).
+- Mip dimensions right-shifted each level without clamping (later levels can contribute zero bytes).
+- GL upload enum table at `0x0073f36c`: `0x83F0` (S3TC DXT1) and `0x83F3` (S3TC DXT5); no `0x83F2` (DXT3) present.
+
+**Rust Impact**: Confirms `pixel_type` signaling matrix, DXT1/DXT5 block sizes, unclamped mip accumulation, and canonical 16-byte branch = DXT5.
+
+### DDS / CResDDS (2026-02-16, 2026-02-20)
+
+**Functions**: `CResDDS::GetDDSAttrib` (`0x00710ee0`), `CResDDS::OnResourceServiced` (`0x00710f30`), `CAuroraCompressedTexture::ReadTextureHeader` (`0x00710430`), `CAuroraCompressedTexture::GetCompressedTextureAttrib` (`0x007103c0`), `CAuroraInterface::GetCompressedRaster` (`0x0070d380`)
+
+- Native DDS prefix is 20 bytes: width (`+0x00`), height (`+0x04`), byte code (`+0x08`), base-size (`+0x0C`), alpha_mean float (`+0x10`).
+- Gap bytes at `+0x09..+0x0B` not consumed by attribute-read paths.
+- `GetCompressedTextureAttrib` delegates to `CResDDS::GetDDSAttrib` when resource loaded.
+- Block size formula: `(pixel_type == 4) * 8 + 8` — code `3` = 8B/block (DXT1), code `4` = 16B/block (DXT5).
+- No CResDDS write path found — read-only tooling-side output.
+
+**Rust Impact**: Confirms `CResDdsHeader` field layout, `bytes_per_pixel_code` mapping, and convergent TPC/CResDDS path in `CreateProcessedTexture`. Preserves reserved gap bytes for roundtrip.
+
+### TGA (2026-02-18)
+
+**Functions**: `ImageReadTGAHeader` (`0x0045e2e0`), `CResTGA::GetTGAAttrib` (`0x007129f0`), `CAuroraTexture::Load` (`0x0070ebf0`)
+
+- `image_type` (+0x02) is **never read or validated** in any K1 path.
+- `image_descriptor` (+0x11, origin bit) is never read.
+- `id_len` (+0x00) is read into struct but never used to skip the id field.
+- Only validation gate: `pixel_depth ∈ {8, 24, 32}` (returns 0 on mismatch).
+- `ImageWriteTGA` always writes `image_type=2`, `id_len=0`, `image_descriptor=0` (bottom-left origin) and calls `ImageFlipY` before writing.
+- Engine in-memory representation is top-left; canonical on-disk form is bottom-left.
+
+**Rust Impact**: Preserve all 18 header bytes verbatim for roundtrip. Canonical new-file writes: `image_type=2`, `id_len=0`, `image_descriptor=0`, `pixel_depth ∈ {8,24,32}`. Lossless passthrough is the correct default; `tga-source-preserving` feature removed.
+
+### TXI Parsing (2026-02-16, 2026-02-20)
+
+**Functions**: `CAurTextureBasic::ParseField` (`0x00422390`), `CAurFontInfo::ParseField` (`0x00422210`), `firstword` (`0x00463530`), `Parse_float` (`0x004635c0`), `Parse_bool` (`0x00463680`), `getnextline_res` (`0x0044be70`), `getnextline_file` (`0x0044be20`)
+
+- Field matching: `firstword(line)` + `__stricmp(known_key, ...)` — **case-insensitive** token matching.
+- Unknown commands: `ParseField` returns silently if no branch matches. No error raised.
+- `decal` is explicit; no `decal1` token found. `decal1 -> decal 1` is not canonical.
+- Line endings: `getnextline_res` scans for `'\n'`; `getnextline_file` uses `fgets(buf, 4000, file)` (Windows text-mode converts CRLF→LF). `firstword` terminates on `' '`, `'\t'`, `'\n'`, and `'\r'`. LF is canonical; CRLF tolerated.
+- `Parse_float` = `_sscanf("%f")` — accepts any valid C decimal float.
+- `Parse_bool` = `_sscanf "%s"` + case-insensitive compare against `"true"`, `"false"`, `"1"`, `"0"`.
+- Arguments: `param_1 + strlen(command)` — raw bytes after command; `sscanf` skips leading whitespace.
+- No TXI write path in swkotor.exe.
+
+**Rust Impact**: LF output correct. Unknown commands silently ignored (our `TxiDirective` passthrough is a fidelity feature). `{}` Display fine for float args. We emit `"0"`/`"1"` for bools, matching `Parse_bool`.
+
+---
+
+## Archive Formats
+
+### BIF (2026-02-16, 2026-02-20)
+
+**Functions**: `CExoResFile::LoadHeader` (`0x0040d910`), `CExoResFile::ReadResource` (`0x0040da20`)
+
+- Validates `BIFF` magic and exact `V1  ` version.
+- Reads `variable_count * 16` table entries from `variable_table_offset`.
+- `fixed_count` is not part of the runtime read path (files with nonzero values accepted).
+- Resource read: `entry_index = (resource_id & 0x3fff) * 0x10`; seeks to the raw `data_offset` u32 at byte `+4` of the 16-byte variable table entry. No alignment or normalization applied.
+
+**Rust Impact**: Enforce `V1  `. `data_offset` is a direct `fseek(SEEK_SET)` argument — rewritten BIFs must reproduce original offsets exactly. Justifies `BifResource::source_data_offset: Option<u32>`.
+
+### KEY (2026-02-16)
+
+**Function**: `CExoKeyTable::AddKeyTableContents` (`0x0040fb80`)
+
+Validates `KEY ` magic and exact `V1  ` version. No `V1.1` acceptance branch present.
+
+**Rust Impact**: Enforce `V1  `; `V1.1` support remains explicit compatibility behavior.
+
+### ERF (2026-02-16, 2026-02-18)
+
+**Functions**: `CExoEncapsulatedFile::LoadHeader` (`0x0040e1f0`), `CExoKeyTable::AddEncapsulatedContents` (`0x0040f3c0`)
+
+- Validates `ERF ` / `MOD ` / `HAK ` signatures and exact `V1.0` version. No `SAV ` magic check.
+- Reads full 160-byte header. Only references: magic (+0x00), version (+0x04), entry_count (+0x10), keys_offset (+0x18).
+- **116-byte reserved block** (offsets 0x2C–0x9F): loaded into stack and immediately discarded. Definitively dead to engine.
+- Fields at +0x08 (language_count), +0x0C (localized_string_size), +0x14, +0x1C, +0x20 (build_year), +0x24 (build_day), +0x28 (description_strref): not accessed by key-table function, but likely read by other engine paths.
+
+**Rust Impact**: Enforce `V1.0` and K1 signatures. Safe to write zeros for reserved block in new files; preserve verbatim for roundtrip.
+
+### RIM (2026-02-16, 2026-02-18)
+
+**Functions**: `CExoKeyTable::AddResourceImageContents` (`0x0040f990`)
+
+- Parsing delegated to `CExoResourceImageFile` via vtable.
+- Accesses: entry_count (struct+0x0c), keys_offset area (struct+0x10).
+- Header fields at 0x08, 0x14: not referenced by key-table path.
+- **96-byte padding** (0x18–0x77): never accessed; engine seeks directly to keys_offset.
+- Uses header offset directly; Rust keeps tolerant `keys_offset == 0 -> 120` fallback.
+
+**Rust Impact**: Header 0x08, 0x14, and padding 0x18–0x77 are structurally inert in vanilla K1. Write zeros for new; preserve verbatim for roundtrip.
+
+---
+
+## GFF
+
+### GFF Write Path (2026-02-18)
+
+**Functions**: `CResGFF::WriteGFFFile` (`0x00413030`), `CResGFF::WriteGFFData` (`0x004113d0`)
+
+Allocates output in-memory and serializes exactly 7 contiguous sections in order:
+1. 56-byte header (`0x38` bytes)
+2. Struct table (`12B × struct_count`)
+3. Field table (`12B × field_count`)
+4. Label table (`16B × label_count`)
+5. Raw field-data blob
+6. Field-indices blob
+7. List-indices blob
+
+No inter-section padding or reserved bytes inserted. Each section's byte-offset stored in header. This is the canonical write path (saves, area templates).
+
+**Rust Impact**: Confirms 7-section layout and header offset fields. Byte-exact assertion valid.
+
+---
+
+## Text & Data Formats
+
+### 2DA (2026-02-20)
+
+**Functions**: `CRes2DA::OnResourceServiced` (`0x0041d790`), `C2DA::Load2DArray` (`0x004143b0`), `C2DA::GetColumnIndex` (`0x00413100`), `C2DA::GetINTEntry` (`0x00413660`), `C2DA::SkipNewLines` (`0x00413940`), `C2DA::GetNextToken` (`0x004137e0`)
+
+**Magic/Version gate**: `"2DA "` (LE `0x20414432`); `"V2.b"` → binary, `"V2.0"` → text; other → error.
+
+**Binary path** (`V2.b`):
+- 8-byte header skip (`data_ptr = raw_data_ptr + 8`); first parsed byte is `\n` at offset 8.
+- Column headers: tab-separated, NUL-terminated block.
+- Row count: u32 LE after headers.
+- Row labels: tab-terminated (no block-level NUL).
+- Cell offsets: `u16 × (rows × cols)`, row-major.
+- 2-byte `cell_data_size` u16: engine skips with `+2`, does not read or validate.
+- String blob: NUL-terminated strings. `GetINTEntry`: `sscanf(blob + offset, "%i", out)`.
+
+**Text path** (`V2.0`):
+- Skips `\r\n\r\n` + whitespace; checks for `"DEFAULT:"` / `"DEFAULT"` to extract default.
+- Column headers lowercased via `_strlwr`.
+- `"****"` → empty string (DEFAULT value).
+- `GetNextToken` stops at `\0`, `' '`, `\t`, `\n`, `\r`; quoted strings delimited by `"`.
+
+No write path in swkotor.exe.
+
+**Rust Impact**: Magic/version gate correct. 8-byte skip confirmed. Row-major cell indexing matches. `cell_data_size` has no semantic impact. Byte-exact assertion valid against synthetic fixture.
+
+### TLK (2026-02-20)
+
+**Functions**: `CTlkFile::ReadHeader` (`0x0041d890`), `CTlkTable::AddFile` (`0x0041d920`), `CTlkTable::FetchInternal` (`0x0041e1a0`)
+
+- 20-byte header: magic (char[4]), version (u32), language_id (u32), entry_count (u32), entries_offset (u32).
+- Validates only magic `"TLK "` (LE `0x204b4c54`). **Version is not validated** — any version accepted.
+- Version selects entry size: V3.0 → 40 bytes (`0x28`), other → 36 bytes (`0x24`).
+- Entry seek: `entry_size * strref + 0x14` (header_size = 20).
+- Flag dispatch: bit 0 → text_present, bit 1 → sound_present, bit 2 → sound_length_present.
+- Feminine variant: `AddFile` loads `<basename>F.tlk` as secondary file (separate on-disk file).
+- No write path.
+
+**Rust Impact**: 20-byte header (`FILE_HEADER_SIZE = 20`) confirmed. Flag bits match exactly. Our strict `InvalidVersion` error on non-V3.0 is more conservative than engine (which tolerates older), but canonical K1 TLKs are always V3.0. `volume_var`/`pitch_var` roundtrip correctly.
+
+### VIS (2026-02-20)
+
+**Functions**: `Scene::LoadVisibility` (`0x004568d0`), `Scene::SetVisibility` (`0x00454940`), `Scene::SaveVisibility` (`0x00452b70`)
+
+- Loads via `AurResGet(name, ".vis", NULL, true)` + `AurResGetNextLine()` loop.
+- Each line: `_sscanf(line, "%s%d", room_buf[64], &child_count)`.
+- Version header skip: if `%d` parse fails (e.g. `"room V3.28"`), `child_count` stays 0, child loop skipped.
+- Unknown observer/child rooms: `FindRoom` returns NULL → silently skipped.
+- `SetVisibility(a, b, 1)`: **bidirectional** — adds `b` to `a`'s list AND `a` to `b`'s list, with dedup.
+- Save: `fopen(path, "w")` (text mode → CRLF on Windows); `"%s %d\n"` header + `"  %s\n"` children (two-space indent). Room order = scene insertion order.
+- No magic/version header in output. Room name buffer is 64 bytes.
+
+**Rust Impact**: No version validation needed. LF output valid (CRLF on Windows, both accepted on read). Two-space indent confirmed. Byte-exact assertion valid against writer-generated fixture.
+
+### LYT (2026-02-20)
+
+**Function**: `CLYT::LoadLayout` (`0x005de900`)
+
+LYT is **read-only** in swkotor.exe — no write path. Authored by the Aurora Toolset.
+
+- Scans lines via `_sscanf("%[^\r\n]", ...)` + `+2` pointer advance (**expects CRLF**).
+- Loops until `beginlayout` found via memcmp.
+- Section order: `roomcount` → `trackcount` → `obstaclecount` → `doorhookcount` → `donelayout`.
+- Room entry: `"%s%f%f%f"` (model + 3 position floats).
+- Doorhook entry: `"%s%s%d%f%f%f%f%f%f%f"` (room, door, reserved_int, 3 pos, 4 orient as w,x,y,z).
+- `donelayout` checked after each section; NOT verified after doorhook section.
+- Lines before `beginlayout` (e.g. `#MAXLAYOUT ASCII`, `filedependancy`) skipped.
+- All floats parsed with `%f` — `"0"`, `"0.0"`, `"100.0"` all valid.
+
+**Rust Impact**: `LYT_LINE_SEP = "\r\n"` correct (engine's `+2` advance assumes CRLF). `fmt_f32` helper matches toolset conventions but not required. All four sections emitted even at count 0. Doorhook reserved int always `0`.
+
+### LTR (2026-02-20)
+
+**Functions**: `CResLTR::OnResourceServiced` (`0x00712410`), `CResLTR::OnResourceFreed` (`0x00712200`)
+
+- Validates `"LTR "` + `"V1.0"`. 9-byte header.
+- `letter_count` at byte 8. Payload starts at byte 9.
+- Block layout: for each context level, 3 consecutive arrays of `letter_count` f32s (start, middle, end). Sequentially: singles → doubles[0..N-1] → triples[0..N-1][0..N-1].
+- No padding or reserved fields between sections.
+- Success gate: consumed offset must not exceed payload size.
+- No write path.
+
+**Rust Impact**: `FILE_HEADER_SIZE = 9` confirmed. Block read order matches engine loops exactly. Byte-exact assertion valid.
+
+---
+
+## Audio
+
+### WAV / Streaming Audio (2026-02-17, 2026-02-20)
+
+**Functions**: `CExoStreamingSoundSourceInternal::InitializeSource` (`0x005dbd30`), `CExoSoundInternal::LoadSoundProvider` (`0x005d9140`)
+
+Three-way detection confirmed:
+
+1. **Standard**: Non-MP3 path; 4 bytes at offset 0 = `"RIFF"` → `_Offset=0`, passes whole file to Miles.
+2. **SFX**: Non-MP3 path; no RIFF at 0, but RIFF at `0x1d6` (470 bytes) → `_Offset=0x1d6`, `size=file_size-0x1d6`.
+3. **VO**: MP3 path; `.wav` sidecar starts with `"RIFF"` and `riff_size+8 < file_size` → seeks to `riff_size+8`, passes as `.mp3` stream.
+
+All internal WAV/RIFF chunk parsing delegated to Miles Sound System. No write path.
+
+**Rust Impact**: Confirms all three `WavType` variants. `SfxHeader` skip formula (`riff_size + 8`) correct. Byte-exact assertion valid for standard RIFF WAV.
+
+### LIP (2026-02-18)
+
+**Function**: `CLIP::LoadLip` (`0x0070c590`)
+
+Zero-copy format. Validates 8-byte magic `"LIP V1.0"` at offset 0. `anim_length` (f32) at +0x08; `entry_count` (u32) at +0x0C; keyframe array at +0x10, each entry 5 bytes (f32 time + u8 shape). No write path.
+
+**Rust Impact**: Field order and sizes confirmed. Byte-exact assertion valid (no optional/reordered fields).
+
+### SSF (2026-02-18)
+
+**Function**: `CSoundSet::GetStrres` (`0x00678820`)
+
+Reads u32 at +0x08 as byte offset to StrRef table. From that offset, reads 28 × u32 slots. Slots are 1-indexed; `0xFFFFFFFF` = absent-sound sentinel. No write path.
+
+**Rust Impact**: 28-slot layout, 1-indexed mapping, sentinel value confirmed. Byte-exact assertion valid.
+
+---
+
+## Walkmesh (BWM)
+
+### BWM Binary (2026-02-18)
+
+**Functions**: `CSWCollisionMesh::LoadMeshBinary` (`0x00597120`), `CSWRoomSurfaceMesh::LoadMeshBinary` (`0x005807c0`)
+
+Memory-mapped format using direct pointer arithmetic into header + payload regions.
+
+- Header offsets accessed: `+0x08` (vertex_count), `+0x0C`–`+0x18` (face/material/walk-edge counts), `+0x18`–`+0x24` (adjacency counts), `+0x3C`–`+0x48` (payload offsets), `+0x48`–`+0x6C`, `+0x6C`–`+0x84` (AABB/peripheral offsets).
+- **Unaccessed gaps**: `+0x24..+0x3C` (24 bytes), `+0x64..+0x6C` (8 bytes).
+- Magic/version consumed by separate validation step, not these functions.
+- No write path.
+
+**Rust Impact**: Gap regions stored verbatim for byte-exact roundtrip.
+
+### BWM ASCII (2026-02-17, 2026-02-20)
+
+**Functions**: `CSWRoomSurfaceMesh::LoadMeshText` (`0x00582d70`), `CSWCollisionMesh::LoadMeshString` (`0x005968a0`)
+
+- Checks `node`, `verts`, `faces`, `aabb` via `_strncmp`.
+- Face format: `_sscanf("%d %d %d %d %d %d %d %d")` — 8 integer fields; adjacency parsed then discarded (recomputed post-load).
+- Normal computation: `LoadMeshText` does NOT compute normals; deferred to `ComputeTriangleAdjacency`.
+- AABB epsilon: bit pattern `0x3C23D70A` ≈ `0.01`. Min expanded by −0.01, max by +0.01 per axis.
+- AABB face index remapping: after walkable-first reorder, builds remap table for AABB leaf indices.
+- Face reordering: `surfacemat.2da` "Walk" column determines walkable vs unwalkable split.
+- Line buffer: 256-byte limit (`param_4 = 0x100`).
+
+**Rust Impact**: 8-field face format correct. Rust ASCII reader must compute normals (engine defers). AABB epsilon `0.01` confirmed. Remapping limitation documented for binary→ASCII→game path.
+
+---
+
+## Save Game
+
+### Save Paths & Party Table (2026-02-16)
+
+**Functions**: `DoPCAutosave` (`0x004b8300`), `StallEventSaveGame` (`0x004b3110`), `CSWPartyTable::SaveTableInfo` (`0x005648c0`), `CSWPartyTable::LoadTableInfo` (`0x00565d20`), `CSWSPlayer::LoadCharacterFromIFO` (`0x00561e30`), `CSWSArea::SaveGIT` (`0x0050ba00`), `CSWSArea::LoadGIT` (`0x0050dd80`)
+
+- `savenfo.CHEATUSED` synchronized from `partytable.PT_CHEAT_USED`.
+- Player loading: module IFO player list for normal flow; `pifo` only as fallback (`param_1 == 0xffffffff`).
+- Area GIT: written/loaded using GIT type id (`0x7e7`) and area/module resref.
+- No K1 runtime string evidence for K2 crafting/influence fields (`PT_ITEM_COMPONEN`, `PT_INFLUENCE`, `UpgradeSlot*`).
+
+**Rust Impact**: Synchronize cheatused from party table. Prefer module leader data, fallback to pifo. Use typed Git resources matching module resref. K2-only party-table fields excluded from K1 typed model.
+
+---
+
+## GFF Generic Type Audits (Phase 0)
+
+Each entry documents the engine's `Load*FromGFF` function for a specific GFF generic type. Fields, defaults, behavioral quirks, and Rust model assessment are captured.
+
+### UTW — Waypoint (2026-02-21)
+
+**Functions**: `CSWSWaypoint::LoadWaypoint` (`0x005c7f30`), `SaveWaypoint` (`0x005c8230`), `LoadFromTemplate` (`0x005c83b0`), `CSWSArea::LoadWaypoints` (`0x00505360`)
+
+#### Engine Fields (11)
+
+| Field | GFF Type | Default |
+|-------|----------|---------|
+| Tag | CExoString | `""` |
+| LocalizedName | CExoLocString | empty |
+| XPosition, YPosition, ZPosition | FLOAT | `0.0` |
+| XOrientation, YOrientation, ZOrientation | FLOAT | `0.0` |
+| HasMapNote | BYTE | `0` |
+| MapNoteEnabled | BYTE | `0` |
+| MapNote | CExoLocString | empty |
+
+#### Behavioral Findings
+
+- **Map note two-gate pattern**: If `HasMapNote` missing or 0, engine never reads `MapNoteEnabled`/`MapNote`. If `HasMapNote == 1`, reads both, but a second gate checks `MapNote` existence — if absent, entire map note block discarded.
+- **Orientation normalization**: Squared magnitude computed; if not exactly `1.0`, `Vector::Normalize` called. Non-unit vectors tolerated.
+- **Position override**: `LoadWaypoints` re-reads X/Y/Z from GIT and overrides Z with terrain height via `ComputeHeight`.
+- **ObjectId**: Read from GIT list element (default `0x7f000000`), not from UTW template.
+
+#### Rust Model Assessment
+
+**Superset-correct.** All 11 engine-read fields plus 6 toolset-only fields (`TemplateResRef`, `Appearance`, `PaletteID`, `Comment`, `LinkedTo`, `Description`). Position/orientation pass through via `source_root`.
+
+#### Linter Rules
+
+1. `Tag` should be non-empty for script targets
+2. `HasMapNote` must be BYTE (wrong GFF type → default 0)
+3. Orientation magnitude should be ~1.0 (warn; engine normalizes)
+4. `MapNote`/`MapNoteEnabled` without `HasMapNote == 1` → dead data warning
+
+---
+
+### UTM — Store / Merchant (2026-02-21)
+
+**Functions**: `CSWSStore::LoadStore` (`0x005c7180`), `SaveStore` (`0x005c6cd0`), `LoadFromTemplate` (`0x005c7760`)
+
+#### Engine Fields (6 scalar + ItemList)
+
+| Field | GFF Type | Default |
+|-------|----------|---------|
+| Tag | CExoString | `""` |
+| LocName | CExoLocString | empty |
+| MarkDown | INT | `0` |
+| MarkUp | INT | `0` |
+| OnOpenStore | CResRef | `""` |
+| BuySellFlag | BYTE | current member |
+
+**ItemList**: Two paths per entry — save-game: `ObjectId` (DWORD) + `LoadItem` from sub-struct; template: `InventoryRes` (CResRef) + `LoadFromTemplate`. Both read `Infinite` (BYTE).
+
+**BuySellFlag bit semantics**: bit 0 = can buy from player, bit 1 = can sell to player.
+
+#### Rust Model Assessment
+
+**Superset-correct, no gaps.** All 6 engine scalars + ItemList fields typed. `BuySellFlag` correctly decomposed into `can_buy`/`can_sell` with unknown-bit preservation. Toolset-only: `ResRef`, `Comment`, `ID`, `Dropable`, `Repos_PosX`/`Repos_PosY`.
+
+Simplest GFF generic audited — only 6 scalar fields matter at runtime.
+
+#### Linter Rules
+
+1. `MarkUp`/`MarkDown` should be INT type
+2. `BuySellFlag` should be BYTE
+3. `OnOpenStore` ResRef should resolve if non-empty
+4. ItemList `InventoryRes` should resolve to valid UTI
+5. `Infinite` should be BYTE (0 or 1)
+
+---
+
+### UTS — Sound Object (2026-02-21)
+
+**Functions**: `CSWSSoundObject::Load` (`0x005c9040`), `Save` (`0x005c86d0`), `LoadFromTemplate` (`0x005c94e0`), `CSWSArea::LoadSounds` (`0x00505560`)
+
+#### Engine Fields (24 scalar + Sounds list)
+
+| Field | GFF Type | Default |
+|-------|----------|---------|
+| Tag | CExoString | current |
+| Active, Positional, Looping | BYTE | current |
+| Volume, VolumeVrtn, Times | BYTE | current |
+| PitchVariation | FLOAT | current |
+| Hours | DWORD | current |
+| GeneratedType | DWORD (→ byte truncation) | current |
+| Interval, IntervalVrtn | DWORD | current |
+| MinDistance, MaxDistance | FLOAT | current |
+| Continuous, Random | BYTE | current |
+| FixedVariance | FLOAT | current |
+| RandomPosition | BYTE | current |
+| RandomRangeX, RandomRangeY | FLOAT | current |
+| XPosition, YPosition, ZPosition | FLOAT | `0.0` |
+
+**Sounds list**: Each element reads `Sound` (CResRef); only added if field actually existed (success flag check).
+
+#### Behavioral Findings
+
+- **Defaults**: Uses constructor-initialized member values, not hardcoded literals (unlike UTW).
+- **GeneratedType truncation**: Read as DWORD, stored as `*(char*)&generated_type` — only low byte meaningful. Save writes back as `(uint)(byte)`.
+- **All fields unconditional** (no gating patterns like UTW's map notes).
+- **Area-level LoadSounds**: Template path reads `TemplateResRef` + `GeneratedType` + X/Y/Z from GIT.
+
+#### Rust Model Assessment
+
+**Mostly superset-correct, 1 gap.** `FixedVariance` (FLOAT) is engine-read but not typed — passes through via `source_root`. `GeneratedType` is GIT-context, also passes through.
+
+**Not read by engine**: `TemplateResRef`, `LocName`, `Comment`, `Elevation`, `Priority`, `PaletteID`.
+
+#### Linter Rules
+
+1. `FixedVariance` should be validated as FLOAT
+2. `Volume` BYTE range 0–127
+3. `Sounds` list should have ≥1 entry for functional emitter
+4. Each `Sound` ResRef should resolve to valid audio resource
+5. `GeneratedType` DWORD only uses low byte — values >255 silently truncated
+
+---
+
+### UTT — Trigger (2026-02-21)
+
+**Functions**: `CSWSTrigger::LoadTrigger` (`0x0058da80`), `SaveTrigger` (`0x0058e660`), `LoadFromTemplate` (`0x0058ee06`), `CSWSArea::LoadTriggers` (`0x0050a600`), `LoadTriggerGeometry` (`0x0058d060`)
+
+#### Engine Fields (28 scalar + Geometry list + 6 pos/orient)
+
+**Identity/Interaction**: `Tag` (CExoString), `LocalizedName` (CExoLocString), `Faction` (DWORD, 0), `Cursor` (BYTE, 0), `KeyName` (CExoString), `PortraitId` (WORD, 0xFFFF — dual-path), `Portrait` (CResRef, if PortraitId ≥ 0xFFFE).
+
+**Scripts (7)**: ScriptHeartbeat, ScriptOnEnter, ScriptOnExit, ScriptUserDefine, OnTrapTriggered, OnDisarm, OnClick — all CResRef.
+
+**Trap**: `TrapType` (BYTE), `TrapOneShot` (BYTE), `TrapDisarmable` (BYTE, 0), `TrapDetectable` (BYTE, 0). `DisarmDCMod`/`DetectDCMod` are 2DA-derived, NOT from GFF.
+
+**Transition**: `LinkedTo` (CExoString), `LinkedToFlags` (BYTE, 0), `LinkedToModule` (CResRef), `AutoRemoveKey` (BYTE, 0), `TransitionDestination` (CExoLocString).
+
+**Other**: `Type` (INT, 0), `HighlightHeight` (FLOAT, 0.1), `LoadScreenID` (WORD, 0), `SetByPlayerParty` (BYTE), `CreatorId` (DWORD, 0x7f000000).
+
+**Geometry list**: `PointX`/`PointY`/`PointZ` (FLOAT) as position-relative offsets. Rotation applied when orientation loaded from template.
+
+#### Behavioral Findings
+
+- **OnClick default quirk**: Default initialized from `scripts[1]` (OnEnter slot), not `scripts[6]`. Likely engine copy-paste bug — OnClick defaults to OnEnter value.
+- **OnTrapTriggered 2DA fallback**: If null/empty/`"default"`, engine looks up `traps.2da[TrapType].TrapScript`.
+- **Type affects runtime**: Type==1 → transition flag + cursor=1; Type==2 → is_trap + cursor=0.
+- **HighlightHeight**: Only applied if >0.0 (default 0.1).
+- **Geometry rotation**: On template load, vertices rotated from old to new orientation via quaternion math.
+- **Context-conditional fields**: `LinkedTo`, `LinkedToModule`, `AutoRemoveKey`, `Tag`, `Faction` only assigned when loading from GIT.
+
+#### Rust Model Assessment
+
+**3 gaps**: `LinkedToModule` (CResRef), `TransitionDestination` (CExoLocString), `SetByPlayerParty` (BYTE) — all engine-read but not typed. Pass through via `source_root`.
+
+**Toolset-only fields in model**: `TrapDetectDC`/`DisarmDC` (engine derives from 2DA), `TrapFlag` (engine derives from Type), `PartyRequired` (never read).
+
+**Not read by engine**: `TemplateResRef`, `Comment`, `PaletteID`.
+
+#### Linter Rules
+
+1. `TrapType` should index into traps.2da
+2. OnTrapTriggered empty/"default" → auto-resolves from 2DA (info)
+3. `TrapDetectDC`/`DisarmDC` in GFF are ignored — dead data warning
+4. `TrapFlag==1` but `Type!=2` → engine won't treat as trap (warn)
+5. `Type==1` (transition) should have meaningful `LinkedTo`/`LinkedToModule`/`TransitionDestination`
+6. `HighlightHeight` should be >0.0 (engine ignores ≤0.0, uses 0.1)
+7. `PartyRequired` is dead data
+8. Geometry should have ≥3 vertices
+9. Portrait vs PortraitId dual-path — if PortraitId <0xFFFE, Portrait is ignored
+
+---
+
+### UTI — Item (2026-02-21)
+
+**Functions**: `CSWSItem::LoadDataFromGff` (`0x0055fcd0`), `LoadItem` (`0x00560970`), `SaveItem` (`0x0055ccd0`), `SaveItemProperties` (`0x00555790`), `LoadFromTemplate` (`0x005608b0`)
+
+#### Engine Fields (20 scalar + PropertiesList)
+
+| Field | GFF Type | Default | Notes |
+|-------|----------|---------|-------|
+| BaseItem | INT | current | |
+| Tag | CExoString | current | |
+| Identified | BYTE | `1` | |
+| Description | CExoLocString | cross-swapped from DescIdentified | |
+| DescIdentified | CExoLocString | cross-swapped from Description | |
+| LocalizedName | CExoLocString | current | |
+| StackSize | WORD | current | |
+| Stolen | BYTE | bit 5 | |
+| Upgrades | DWORD | | |
+| Dropable | BYTE | `0`, bit 3 | |
+| Pickpocketable | BYTE | `0`, bit 4 | |
+| NonEquippable | BYTE | bit 6 | |
+| ModelVariation | BYTE | fallback → `ModelPart1` | forced 0→1 |
+| TextureVar | BYTE | `1` | conditional on baseitems model_type==1 |
+| Charges | BYTE | `0x32` (50) | |
+| MaxCharges | BYTE | =Charges | |
+| NewItem | BYTE | bit 7 | |
+| DELETING | BYTE | bit 8 | |
+| AddCost | DWORD | | |
+| Plot | BYTE | | |
+
+**2DA-derived (NOT from GFF)**: `BodyVariation` from `baseitems.2da[BaseItem].body_var`; `Cost` computed via `GetCost()`.
+
+**PropertiesList**: Two-pass active/passive split — PropertyName ∈ {10,37,46,53} = active.
+Per property: `PropertyName` (WORD), `Subtype` (WORD), `CostTable` (BYTE), `CostValue` (WORD), `Param1` (BYTE), `Param1Value` (BYTE), `ChanceAppear` (BYTE, 0), `Useable` (BYTE, 1 active/0 passive), `UsesPerDay` (BYTE, 0xFF), `UpgradeType` (BYTE, 0xFF).
+
+#### Behavioral Findings
+
+- **LoadItem dispatcher**: EquippedRes → LoadFromTemplate; else InventoryRes → LoadFromTemplate; else LoadDataFromGff. Resref paths override Dropable/Pickpocketable.
+- **SaveItem quirks**: Identified hardcoded to 1; BodyVariation/TextureVar conditional on model_type==1.
+- **Description cross-swap**: Each defaults to the other if absent.
+
+#### Rust Model Assessment
+
+- `Cost` never loaded from GFF — engine computes; model stores toolset/save value.
+- `BodyVariation` never loaded from GFF — engine uses 2DA.
+- `UpgradeLevel` not engine-read; toolset-only.
+- `ChanceAppear` default 0 vs model 100.
+- **Not read**: `TemplateResRef`, `Comment`, `PaletteID`, `UpgradeLevel`, `Cost`, `BodyVariation` (from GFF).
+
+#### Linter Rules
+
+1. `BaseItem` indexes baseitems.2da
+2. `ModelVariation` > 0
+3. `TextureVar` only for model_type==1
+4. `Cost` is informational (engine computes)
+5. `BodyVariation` is informational (engine uses 2DA)
+6. `PropertyName` valid index
+7. `UpgradeType` 0xFF = no upgrade
+8. `UsesPerDay` 0xFF = unlimited
+9. `Dropable`/`Pickpocketable` per-instance overridable
+10. `Identified` always 1 in saves
+
+---
+
+### UTD — Door (2026-02-21)
+
+**Functions**: `CSWSDoor::LoadDoor` (`0x0058a1f0`), `SaveDoor` (`0x00588ad0`), `LoadDoorExternal` (`0x0058c5f0`), `CSWSArea::LoadDoors` (`0x0050a0e0`)
+
+#### Engine Fields (56 total: 42 scalar + 15 scripts + 7 trap + 2 lock + 4 transition + 1 other)
+
+**Core scalars**: `Appearance` (DWORD → byte truncation!), `GenericType` (BYTE), `OpenState` (BYTE, forced to 3 if uninitialized), `AutoRemoveKey` (BYTE), `Bearing` (FLOAT), `Faction` (DWORD), `Fort`/`Will`/`Ref` (BYTE), `HP`/`CurrentHP` (SHORT), `Invulnerable` (BYTE, default=plot), `Plot` (BYTE, conditional), `Static` (BYTE, if !=0 forces plot=1), `Min1HP` (BYTE), `KeyName` (CExoString), `KeyRequired` (BYTE), `OpenLockDC`/`CloseLockDC`/`SecretDoorDC` (BYTE), `Tag` (CExoString), `Conversation` (CResRef), `PortraitId` (WORD, 0xFFFF — dual-path), `Portrait` (CResRef, if PortraitId ≥ 0xFFFE), `Hardness` (BYTE, 0), `LocName` (CExoLocString), `Description` (CExoLocString).
+
+**Scripts (15)**: OnClosed, OnDamaged, OnDeath, OnDisarm, OnHeartbeat, OnLock, OnMeleeAttacked, OnOpen, OnSpellCastAt, OnTrapTriggered, OnUnlock, OnUserDefined, OnClick, OnFailToOpen, OnDialog.
+
+**Trap (7)**: TrapType, TrapDisarmable, TrapDetectable, DisarmDC, TrapDetectDC, TrapFlag, TrapOneShot.
+
+**Lock (2)**: Locked, Lockable.
+
+**Transition (4)**: LinkedToFlags (BYTE, 0), LinkedTo (CExoString), TransitionDestination (CExoLocString), LinkedToModule (CResRef, conditional store).
+
+**Other**: LoadScreenID (WORD, 0).
+
+**2DA-derived**: Model from `genericdoors.2da[GenericType]` (if Appearance==0) or `doortypes.2da[Appearance]`.
+
+#### Behavioral Findings
+
+- **Appearance DWORD→byte truncation**: Values >255 wrap silently.
+- **Static→Plot chain**: `Static=1` forces `plot=1`.
+- **Invulnerable defaults to Plot** when absent.
+- **OnTrapTriggered 2DA fallback**: If empty/null/"default", reads `traps.2da[TrapType].MineScript`.
+- **PortraitId dual-path**: 0 → maps to 0x22E; ≥0xFFFE → fallback to Portrait ResRef.
+- **CurrentHP clamped to HP** on template load.
+- **LoadDoorExternal**: Reads TemplateResRef → LoadFromTemplate, then overrides transition fields from GIT.
+
+#### Rust Model Assessment
+
+**Superset-correct, no gaps.** All 56 engine-read fields covered. 7 extra fields are toolset/K2/computed: `Comment`, `AnimationState` (derived from OpenState), `OpenLockDiff`, `OpenLockDiffMod`, `NotBlastable`, `Interruptable`, `PaletteID`.
+
+#### Linter Rules
+
+1. `Appearance` ≤ 255
+2. `Static=1` implies `Plot=1`
+3. `PortraitId` 0 → maps to 0x22E
+4. OnTrapTriggered empty → `traps.2da[TrapType].MineScript`
+5. `GenericType`/`Appearance` must index valid 2DA row
+6. `CurrentHP` ≤ `HP`
+7. `AnimationState` is toolset-only, derived from `OpenState`
+8. `OpenLockDiff`/`Mod` are K2-only
+
+---
+
+### UTP — Placeable (2026-02-21)
+
+**Functions**: `CSWSPlaceable::LoadPlaceable` (`0x00585670`), `SavePlaceable` (`0x00586a70`), `CSWSArea::LoadPlaceables` (`0x0050a7b0`)
+
+#### Engine Fields (62 total: 46 scalar + 16 scripts + 7 trap + 2 lock + LoadScreenID)
+
+**Core scalars**: `Appearance` (DWORD → byte truncation!), `AutoRemoveKey` (BYTE), `BodyBag` (BYTE), `CloseLockDC` (BYTE), `Conversation` (CResRef), `CurrentHP` (SHORT, clamped to HP), `Description` (CExoLocString), `Faction` (DWORD), `Fort` (BYTE), `Hardness` (BYTE, 0), `HasInventory` (BYTE), `HP` (SHORT), `Invulnerable` (BYTE, default=plot), `KeyName` (CExoString), `KeyRequired` (BYTE), `LocName` (CExoLocString), `Locked`/`Lockable` (BYTE), `Min1HP` (BYTE), `OpenLockDC` (BYTE), `Plot` (BYTE), `PortraitId` (WORD, 0xFFFF), `Portrait` (CResRef, if PortraitId ≥ 0xFFFE), `Ref` (BYTE), `Static` (BYTE, defaults to !Useable), `Tag` (CExoString), `Useable` (BYTE), `Will` (BYTE), `AnimationState` (BYTE, conditional), `GroundPile` (BYTE, forced to 1).
+
+**Scripts (16)**: OnClosed, OnDamaged, OnDeath, OnDisarm, OnHeartbeat, OnInvDisturbed, OnLock, OnMeleeAttacked, OnOpen, OnSpellCastAt, OnTrapTriggered, OnUnlock, OnUsed, OnUserDefined, OnDialog, OnEndDialogue.
+
+**Trap (7)**: TrapType, TrapDisarmable, TrapDetectable, DisarmDC, TrapDetectDC, TrapFlag, TrapOneShot.
+
+#### Behavioral Findings
+
+- **Appearance DWORD→byte truncation** (same as UTD).
+- **Static→Plot chain** (same as UTD).
+- **Static defaults to !Useable** when missing from GFF.
+- **GroundPile forced to 1**: Engine reads value then immediately overwrites with 1.
+- **AnimationState IS read** (unlike UTD where it's derived from OpenState).
+- **No OnFailToOpen** — that is door-specific (UTD), NOT read by placeable engine.
+- **OnTrapTriggered 2DA fallback**: If empty/null/"default", reads `traps.2da[TrapType].TrapScript`.
+
+#### Rust Model Assessment
+
+**Superset-correct, no gaps.** All 62 engine-read fields covered. 8 extra fields: `Comment`, `OnFailToOpen` (door-specific), `OpenLockDiff`, `OpenLockDiffMod`, `NotBlastable`, `Interruptable`, `Type`, `PaletteID`.
+
+#### Linter Rules
+
+1. `Appearance` ≤ 255
+2. `Static=1` implies `Plot=1`
+3. `GroundPile` always forced to 1 (info)
+4. `OnFailToOpen` is dead data for placeables
+5. OnTrapTriggered empty → `traps.2da` fallback
+6. `CurrentHP` ≤ `HP`
+7. `AnimationState` conditional on `Open==0`
+
+---
+
+### UTC — Creature (2026-02-21)
+
+**Functions**: `CSWSCreatureStats::ReadStatsFromGff` (`0x005afce0`, 7835 bytes), `CSWSCreature::LoadCreature` (`0x00500350`), `ReadScriptsFromGff` (`0x004ebf20`), `ReadItemsFromGff` (`0x004ffda0`), `CSWSCreatureStats::ReadSpellsFromGff` (`0x005aeb30`), `SaveStats` (`0x005b1b90`), `SaveCreature` (`0x00500610`)
+
+Most complex generic type — split across 5 load functions.
+
+#### Engine Fields
+
+**ReadStatsFromGff scalars (57)**: `FirstName`/`LastName`/`Description` (LocString), `IsPC` (BYTE), `Tag` (CExoString), `Conversation` (CResRef), `Interruptable` (BYTE), `Age` (INT), `Gender` (BYTE, clamped max 4), `StartingPackage` (BYTE), `Race` (BYTE, validated against row count — fatal error 0x5f4 if invalid), `Subrace` (CExoString), `SubraceIndex` (BYTE), `Deity` (CExoString), `Str`/`Dex`/`Int`/`Wis`/`Con`/`Cha` (BYTE, mod computed immediately), `NaturalAC` (BYTE), `SoundSetFile` (WORD), `Gold` (DWORD, conditional), `Invulnerable` (BYTE, default=plot), `Plot` (BYTE, only if Invulnerable not found), `Min1HP` (BYTE), `PartyInteract` (BYTE), `NotReorienting` (BYTE, inverted logic), `Disarmable` (BYTE), `Experience` (DWORD), `PortraitId` (WORD, 0xFFFF — dual-path), `Portrait` (CResRef), `GoodEvil` (BYTE, clamped max 100), `Color_Skin`/`Color_Hair`/`Color_Tattoo1`/`Color_Tattoo2` (BYTE), `Phenotype` (INT → byte), `Appearance_Type` (WORD), `Appearance_Head` (BYTE, forced to 1 if 0), `DuplicatingHead`/`UseBackupHead` (BYTE), `FactionID` (WORD), `ChallengeRating` (FLOAT), `AIState` (INT → ushort), `BodyBag` (BYTE), `PerceptionRange` (BYTE, 0xb, NPC-only 2DA chain), `willbonus`/`fortbonus`/`refbonus` (SHORT), `HitPoints`/`ForcePoints`/`CurrentHitPoints`/`CurrentForce` (SHORT), `SkillPoints` (WORD), `MovementRate` (BYTE, fallback to `WalkRate` INT).
+
+**Tail/Wings**: Zeroed (set to 0), NOT read from GFF.
+
+**LoadCreature fields (13)**: `AreaId`, `DetectMode`, `StealthMode`, `CreatureSize` (INT, 3), `IsDestroyable`/`IsRaiseable`/`DeadSelectable` (BYTE, 1), `AmbientAnimState` (BYTE, special remap), `Animation` (INT, 10000), `CreatnScrptFird`, `PM_IsDisguised`, `PM_Appearance` (conditional), `Listening`.
+
+**Scripts (14)**: ScriptHeartbeat, ScriptOnNotice, ScriptSpellAt, ScriptAttacked, ScriptDamaged, ScriptDisturbed, ScriptEndRound, ScriptDialogue, ScriptSpawn, ScriptRested, ScriptDeath, ScriptUserDefine, ScriptOnBlocked, ScriptEndDialogue.
+
+**Lists**: `ClassList` (Class INT + ClassLevel SHORT + SpellsPerDayList; capped at 2 classes; duplicate class_ids → fatal error 0x5f7), `LvlStatList` (PC only), `FeatList` (Feat WORD), `SkillList` (Rank BYTE ×8), `SpecAbilityList` (Spell WORD + SpellFlags BYTE + SpellCasterLevel BYTE), `Equip_ItemList`/`ItemList`.
+
+#### Behavioral Findings
+
+- **Invulnerable→Plot fallback**: Same chain as UTD/UTP.
+- **Gender clamped max 4**.
+- **Race validated** against race_row_count — fatal error if invalid.
+- **GoodEvil clamped max 100**.
+- **Appearance_Head** forced to 1 if 0.
+- **Class count capped at 2**; duplicate class_ids → fatal error.
+- **MovementRate→WalkRate fallback**: If MovementRate absent, reads `WalkRate` (INT) instead.
+- **PerceptionRange**: NPC-only 2DA lookup chain (appearance→PERCEPTIONDIST→ranges); failure → fatal error 0x5f5.
+- **SaveWill/SaveFortitude are COMPUTED** — engine reads `willbonus`/`fortbonus`, not these.
+- **AmbientAnimState remap**: Values 3/4 forced to 0xe for specific animation IDs.
+
+#### Rust Model Assessment
+
+**17 toolset/K2 superset fields**: `Comment`, `TemplateResRef`, `SaveWill`/`SaveFortitude` (computed), `Morale`/`MoraleRecovery`/`MoraleBreakpoint` (K2), `PaletteID`, `BodyVariation`/`TextureVar`, `BlindSpot`/`MultiplierSet`, `NoPermDeath`/`IgnoreCrePath`/`Hologram`/`WillNotRender`, `LawfulChaotic` (NWN).
+
+**15 engine-read fields missing from typed model**: `Age`, `StartingPackage`, `Gold`, `Invulnerable`, `Experience`, `Color_Skin`/`Color_Hair`/`Color_Tattoo1`/`Color_Tattoo2`, `Appearance_Head`, `DuplicatingHead`, `UseBackupHead`, `AIState`, `SkillPoints`, `MovementRate`. All pass through via `source_root`.
+
+**Type mismatch**: `SaveWill`/`SaveFortitude` in model read GFF fields the engine NEVER reads (engine reads `willbonus`/`fortbonus` instead).
+
+#### Linter Rules
+
+1. `Race` ≥ race_row_count → fatal
+2. Duplicate class_ids in ClassList → fatal
+3. `Gender` > 4 → clamped (warn)
+4. `GoodEvil` > 100 → clamped (warn)
+5. `Appearance_Head` == 0 → forced to 1 (warn)
+6. Class count > 2 → third ignored (warn)
+7. Invulnerable fallback (info)
+8. MovementRate fallback (info)
+9. PerceptionRange lookup failure → fatal 0x5f5
+10. 17 toolset fields never read by K1 (info)
+11. `SaveWill`/`SaveFortitude` ignored by engine — dead data
+
+---
+
+### ARE — Area (2026-02-21)
+
+**Functions**: `CSWSArea::LoadArea` (`0x0050e190`, dispatcher), `LoadAreaHeader` (`0x00508c50`, 5246 bytes), `LoadRoomInfo` (`0x005073d0`, LYT), `LoadPathPoints` (`0x00508400`, PTH), `SaveAreaEffects` (`0x00507d60`)
+
+`LoadArea` dispatcher calls `LoadAreaHeader` (ARE GFF), `LoadRoomInfo` (LYT file), `LoadGIT` (GIT file), `LoadPathPoints` (PTH file). **Only `LoadAreaHeader` reads from the ARE GFF.**
+
+#### Engine Fields (61 scalar + 4 scripts + 3 lists + 1 struct)
+
+**Identity**: `ID` (INT, 0), `Creator_ID` (INT, 0), `Version` (DWORD, 0), `Comments` (CExoString, ""), `Name` (CExoLocString), `Tag` (CExoString, "" — **lowercased on load**).
+
+**Scripts (4)**: `OnHeartbeat`, `OnUserDefined`, `OnEnter`, `OnExit` — all CResRef.
+
+**Flags & Mode**: `Flags` (DWORD, 0 — bit 0 = interior), `CameraStyle` (INT, 0), `DefaultEnvMap` (CResRef), `Unescapable` (BYTE), `RestrictMode` (BYTE — **triggers UnstealthParty on non-zero change**).
+
+**Weather**: `ChanceRain`/`ChanceSnow`/`ChanceLightning`/`WindPower` (INT → byte truncation, 0), `ChanceFog` (INT, 0 — **NOT truncated**, unique among weather fields).
+
+**Lighting**: `MoonAmbientColor`/`MoonDiffuseColor`/`MoonFogColor`/`SunAmbientColor`/`SunDiffuseColor`/`SunFogColor`/`DynAmbientColor` (DWORD, 0), `MoonFogNear`/`MoonFogFar`/`SunFogNear`/`SunFogFar` (FLOAT, **default 10000.0**, clamped ≥0), `MoonFogOn`/`SunFogOn`/`MoonShadows`/`SunShadows` (BYTE, 0), `DayNightCycle`/`IsNight` (BYTE, 0), `ShadowOpacity` (BYTE), `LightingScheme` (BYTE, 0), `NoRest` (BYTE).
+
+**Skill modifiers**: `ModSpotCheck`/`ModListenCheck` (INT, 0).
+
+**Grass**: `Grass_Diffuse`/`Grass_Ambient` (DWORD, 0), `Grass_Density`/`Grass_QuadSize` (FLOAT, 0.0), `Grass_TexName` (CResRef, "" — **defaults to "grass" if empty**), `Grass_Prob_LL`/`Grass_Prob_LR`/`Grass_Prob_UL`/`Grass_Prob_UR` (FLOAT, 0.0), `AlphaTest` (FLOAT, **default 0.2** not 0.0).
+
+**Stealth/Transition (save-state)**: `StealthXPMax` (DWORD, clamps current), `StealthXPCurrent` (DWORD, default=max), `StealthXPLoss` (DWORD), `StealthXPEnabled` (BYTE), `TransPending`/`TransPendNextID`/`TransPendCurrID` (BYTE).
+
+**Other**: `LoadScreenID` (WORD, 0), `MiniGame` (GetStructFromStruct, not ReadField).
+
+**Rooms list**: Per room: `RoomName` (CExoString), `EnvAudio` (INT, 0), `AmbientScale` (FLOAT, 0.0); nested `PartSounds`: `Looping` (BYTE, 0), `ModelPart` (CExoString), `OmenEvent` (CExoString), `Sound` (CResRef).
+
+**Map struct** (conditional on minimap TGA/TPC existence): `MapResX` (INT, must be nonzero), `NorthAxis` (INT, 0), `MapZoom` (INT, **default 1**), `MapPt1X`/`1Y`/`2X`/`2Y` (dual-path: FLOAT or INT), `WorldPt1X`/`1Y`/`2X`/`2Y` (FLOAT, 0.0).
+
+**Expansion_List**: Per entry: `Expansion_Name` (CExoLocString), `Expansion_ID` (INT, 0).
+
+#### Behavioral Findings
+
+- **Tag lowercased on load** via `CExoString::LowerCase` — unique among all audited types.
+- **Interior weather zeroing**: If `Flags` bit 0 set, all weather values forced to 0.
+- **Weather INT→byte truncation**: ChanceRain/Snow/Lightning/WindPower stored as byte. ChanceFog is the exception (stays INT).
+- **Fog distance defaults 10000.0**, not 0.0; clamped ≥0.
+- **AlphaTest default 0.2**, not 0.0.
+- **Grass_TexName fallback**: Empty/invalid resref → "grass".
+- **Map struct conditional**: Only read when minimap TGA/TPC resource exists.
+- **MapPt dual-path**: Engine checks field type — reads as FLOAT if type==FLOAT, otherwise as INT.
+- **MapZoom default 1**, not 0.
+- **RestrictMode behavioral**: Non-zero change triggers `CSWPartyTable::UnstealthParty`.
+
+#### Rust Model Assessment
+
+**19 fields NOT read by K1 engine**: `DisableTransit`, `NoHangBack`, `PlayerOnly`, `PlayerVsPlayer` (NWN/K2 flags), `Grass_Emissive` (rendering), 12 `Dirty*` fields (toolset rendering), room `ForceRating` (K2), room `DisableWeather` (K2).
+
+**7 engine-read fields missing from typed model**: `RestrictMode` (BYTE, behavioral), `ChanceFog` (INT), `MiniGame` (struct), `StealthXPCurrent`/`TransPending`/`TransPendNextID`/`TransPendCurrID` (save-state). All pass through via `source_root`.
+
+**Default mismatches**: fog near/far 0.0 vs engine 10000.0; AlphaTest 0.0 vs engine 0.2; MapZoom 0 vs engine 1.
+
+#### Linter Rules
+
+1. `Flags` bit 0 → interior → weather zeroed (warn)
+2. ChanceRain/Snow/Lightning/WindPower > 255 → truncated (warn)
+3. Fog near/far < 0 → clamped to 0 (warn)
+4. `Grass_TexName` empty → "grass" fallback (info)
+5. 19 toolset/K2 fields never read by K1 (info)
+6. `Tag` lowercased on load (warn)
+7. `RestrictMode` non-zero change → unstealth (warn)
+8. Map struct only read when minimap texture exists (info)

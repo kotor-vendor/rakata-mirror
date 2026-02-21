@@ -91,15 +91,15 @@ This work enables interoperability with community tools and external editing pip
 
 #### Phase 0 — Engine Field Audit (Ghidra Investigation)
 For each generic type, reverse-engineer the engine's `LoadFromGFF` / `LoadObject` function to extract:
-- [ ] **UTW field manifest** (proof of concept — simplest type)
-- [ ] **UTS field manifest**
-- [ ] **UTT field manifest**
-- [ ] **UTM field manifest**
-- [ ] **UTI field manifest**
-- [ ] **UTD field manifest**
-- [ ] **UTP field manifest**
-- [ ] **UTC field manifest**
-- [ ] **ARE field manifest**
+- [x] **UTW field manifest** (proof of concept — simplest type, 11 engine fields confirmed)
+- [x] **UTS field manifest** (24 engine fields + Sounds list, FixedVariance gap found)
+- [x] **UTT field manifest** (28 scalar + Geometry list + 6 pos/orient, 3 gaps: LinkedToModule/TransitionDestination/SetByPlayerParty, 3 toolset-only trap fields derived from 2DA)
+- [x] **UTM field manifest** (6 scalar + ItemList, no gaps — simplest type, BuySellFlag bit decomposition confirmed)
+- [x] **UTI field manifest** (20 scalar + PropertiesList + ContainerItems, no gaps; Cost/BodyVariation 2DA-derived not loaded; ModelPart1 fallback; active/passive property split)
+- [x] **UTD field manifest** (42 scalar + 15 scripts + 7 trap + 2 lock + 4 transition + LoadScreenID, no gaps; Appearance DWORD→byte truncation; Static→Plot chain; OnTrapTriggered 2DA fallback; model from 2DA; 7 toolset/K2 superset fields)
+- [x] **UTP field manifest** (46 scalar + 16 scripts + 7 trap + ItemList, no gaps; Appearance DWORD→byte truncation; Static→Plot chain; Static defaults to !Useable; GroundPile forced to 1; AnimationState IS read (unlike UTD); OnFailToOpen is door-specific; 8 toolset/K2 superset fields)
+- [x] **UTC field manifest** (57 ReadStatsFromGff scalars + 13 LoadCreature fields + 14 scripts + ClassList/FeatList/SkillList/SpecAbilityList/Equip_ItemList/ItemList; Invulnerable→Plot chain; Gender clamped ≤4; Race validated; GoodEvil clamped ≤100; Appearance_Head forced to 1 if 0; class count capped at 2; duplicate classes → error; MovementRate→WalkRate fallback; PerceptionRange NPC-only 2DA chain; 17 toolset/K2 superset fields; 15 engine-read fields missing from typed model; SaveWill/SaveFortitude are COMPUTED not loaded)
+- [x] **ARE field manifest** (61 scalar + 4 scripts + 3 lists + 1 struct in LoadAreaHeader; Tag lowercased on load; interior flag zeroes weather; weather INT→byte truncation except ChanceFog; fog defaults 10000.0 not 0.0; AlphaTest default 0.2; Grass_TexName defaults to "grass"; MapZoom default 1; Map struct conditional on TGA/TPC; RestrictMode triggers unstealth; 19 toolset/K2 superset fields; 7 engine-read fields missing from typed model; 6 default value mismatches in Rust model)
 
 Each manifest captures: field label, expected GFF type, required vs optional, default value when missing, valid range if applicable.
 

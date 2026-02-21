@@ -4,13 +4,12 @@ use rakata_formats::{read_mdl_from_bytes, MdlNode};
 fn test_read_c_dewback_mdl() -> Result<(), Box<dyn std::error::Error>> {
     // 1. Load the fixture
     let path = std::path::Path::new("../fixtures/c_dewback.mdl");
-    let bytes = std::fs::read(path).map_err(|e| {
+    let bytes = std::fs::read(path).inspect_err(|_| {
         eprintln!(
             "Failed to read fixture at {:?}. CWD: {:?}",
             path,
             std::env::current_dir()
         );
-        e
     })?;
 
     // 2. Parse (without MDX for now, as we verify geometry headers first)

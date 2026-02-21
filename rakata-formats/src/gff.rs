@@ -1644,7 +1644,7 @@ pub mod serde_json_fmt {
         }
 
         fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
-            if s.len() % 2 != 0 {
+            if !s.len().is_multiple_of(2) {
                 return Err("odd length hex string".into());
             }
             let mut bytes = Vec::with_capacity(s.len() / 2);

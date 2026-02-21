@@ -157,25 +157,25 @@ impl SurfaceMaterial {
     ///
     /// This mimics the `Walk` column in `surfacemat.2DA`.
     pub fn is_walkable(self) -> bool {
-        match self {
+        !matches!(
+            self,
             Self::NonWalk
-            | Self::BottomlessPit
-            | Self::DeepWater
-            | Self::NonWalkGrass
-            | Self::NonWalkStone
-            | Self::NonWalkWood
-            | Self::NonWalkWater
-            | Self::NonWalkGlass
-            | Self::NonWalkCarpet
-            | Self::NonWalkMetal
-            | Self::NonWalkPuddles
-            | Self::NonWalkSwamp
-            | Self::NonWalkMud
-            | Self::NonWalkLeaves
-            | Self::NonWalkLava
-            | Self::NonWalkBottomlessPit => false,
-            _ => true,
-        }
+                | Self::BottomlessPit
+                | Self::DeepWater
+                | Self::NonWalkGrass
+                | Self::NonWalkStone
+                | Self::NonWalkWood
+                | Self::NonWalkWater
+                | Self::NonWalkGlass
+                | Self::NonWalkCarpet
+                | Self::NonWalkMetal
+                | Self::NonWalkPuddles
+                | Self::NonWalkSwamp
+                | Self::NonWalkMud
+                | Self::NonWalkLeaves
+                | Self::NonWalkLava
+                | Self::NonWalkBottomlessPit
+        )
     }
 }
 

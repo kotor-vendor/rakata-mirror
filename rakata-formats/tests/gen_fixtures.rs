@@ -157,7 +157,12 @@ fn generate_test_lyt() {
         room: "test_room_02".into(),
         door: "door_01".into(),
         position: Vec3::new(75.25, 150.5, 0.0),
-        orientation: Quaternion::new(0.707107, 0.0, 0.0, 0.707107),
+        orientation: Quaternion::new(
+            std::f32::consts::FRAC_1_SQRT_2,
+            0.0,
+            0.0,
+            std::f32::consts::FRAC_1_SQRT_2,
+        ),
     });
 
     let bytes = write_lyt_to_vec(&lyt).expect("write should succeed");

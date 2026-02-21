@@ -42,7 +42,7 @@ pub fn decode_pcm_as_float(wav: &Wav) -> Result<Vec<f32>, PcmError> {
     let bytes_per_sample = (bits / 8) as usize;
     let block_align = channels * bytes_per_sample;
 
-    if wav.data.len() % block_align != 0 {
+    if !wav.data.len().is_multiple_of(block_align) {
         return Err(PcmError::MisalignedData(wav.data.len(), block_align));
     }
 

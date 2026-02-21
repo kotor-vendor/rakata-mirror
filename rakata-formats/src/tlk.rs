@@ -440,25 +440,25 @@ mod serde_impl {
     /// Serializes a TLK to JSON string.
     pub fn write_tlk_to_json(tlk: &Tlk) -> Result<String, TlkBinaryError> {
         to_string_pretty(tlk)
-            .map_err(|e| TlkBinaryError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))
+            .map_err(|e| TlkBinaryError::Io(std::io::Error::other(e)))
     }
 
     /// Serializes a TLK to JSON bytes.
     pub fn write_tlk_to_json_vec(tlk: &Tlk) -> Result<Vec<u8>, TlkBinaryError> {
         to_vec(tlk)
-            .map_err(|e| TlkBinaryError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))
+            .map_err(|e| TlkBinaryError::Io(std::io::Error::other(e)))
     }
 
     /// Deserializes a TLK from JSON string.
     pub fn read_tlk_from_json(json: &str) -> Result<Tlk, TlkBinaryError> {
         from_str(json)
-            .map_err(|e| TlkBinaryError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))
+            .map_err(|e| TlkBinaryError::Io(std::io::Error::other(e)))
     }
 
     /// Deserializes a TLK from JSON bytes.
     pub fn read_tlk_from_json_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
         from_slice(bytes)
-            .map_err(|e| TlkBinaryError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))
+            .map_err(|e| TlkBinaryError::Io(std::io::Error::other(e)))
     }
 }
 

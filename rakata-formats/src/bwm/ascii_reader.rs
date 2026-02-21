@@ -132,9 +132,9 @@ pub fn read_bwm_ascii<R: Read>(reader: &mut R) -> Result<Bwm, BwmAsciiError> {
                     }
                 }
             }
-        } else if trimmed.starts_with("aabb") {
+        } else if let Some(stripped) = trimmed.strip_prefix("aabb") {
             // Check if the `aabb` keyword line also contains the first data entry.
-            let remainder = trimmed[4..].trim();
+            let remainder = stripped.trim();
             if !remainder.is_empty() {
                 if let Ok(node) = parse_aabb_node(remainder) {
                     aabb_nodes.push(node);

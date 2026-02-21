@@ -1,6 +1,6 @@
 #[cfg(feature = "serde")]
 mod tests {
-    use rakata_core::{LanguageId, ResRef};
+    use rakata_core::ResRef;
     use rakata_formats::tlk::{
         read_tlk_from_json, read_tlk_from_json_bytes, write_tlk_to_json, write_tlk_to_json_vec,
         Tlk, TlkEntry,

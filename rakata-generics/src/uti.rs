@@ -451,18 +451,30 @@ pub enum UtiError {
 }
 
 /// Reads typed UTI data from a reader at the current stream position.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_uti<R: Read>(reader: &mut R) -> Result<Uti, UtiError> {
     let gff = read_gff(reader)?;
     Uti::from_gff(&gff)
 }
 
 /// Reads typed UTI data directly from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_uti_from_bytes(bytes: &[u8]) -> Result<Uti, UtiError> {
     let gff = read_gff_from_bytes(bytes)?;
     Uti::from_gff(&gff)
 }
 
 /// Writes typed UTI data to an output writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, uti))
+)]
 pub fn write_uti<W: Write>(writer: &mut W, uti: &Uti) -> Result<(), UtiError> {
     let gff = uti.to_gff();
     write_gff(writer, &gff)?;
@@ -470,6 +482,7 @@ pub fn write_uti<W: Write>(writer: &mut W, uti: &Uti) -> Result<(), UtiError> {
 }
 
 /// Serializes typed UTI data into a byte vector.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(uti)))]
 pub fn write_uti_to_vec(uti: &Uti) -> Result<Vec<u8>, UtiError> {
     let mut cursor = Cursor::new(Vec::new());
     write_uti(&mut cursor, uti)?;

@@ -1087,18 +1087,30 @@ pub enum AreError {
 }
 
 /// Reads typed ARE data from a reader at the current stream position.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_are<R: Read>(reader: &mut R) -> Result<Are, AreError> {
     let gff = read_gff(reader)?;
     Are::from_gff(&gff)
 }
 
 /// Reads typed ARE data directly from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_are_from_bytes(bytes: &[u8]) -> Result<Are, AreError> {
     let gff = read_gff_from_bytes(bytes)?;
     Are::from_gff(&gff)
 }
 
 /// Writes typed ARE data to an output writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, are))
+)]
 pub fn write_are<W: Write>(writer: &mut W, are: &Are) -> Result<(), AreError> {
     let gff = are.to_gff();
     write_gff(writer, &gff)?;
@@ -1106,6 +1118,7 @@ pub fn write_are<W: Write>(writer: &mut W, are: &Are) -> Result<(), AreError> {
 }
 
 /// Serializes typed ARE data into a byte vector.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(are)))]
 pub fn write_are_to_vec(are: &Are) -> Result<Vec<u8>, AreError> {
     let mut cursor = Cursor::new(Vec::new());
     write_are(&mut cursor, are)?;

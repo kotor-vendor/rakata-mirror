@@ -1129,18 +1129,30 @@ pub enum UtcError {
 }
 
 /// Reads typed UTC data from a reader at the current stream position.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_utc<R: Read>(reader: &mut R) -> Result<Utc, UtcError> {
     let gff = read_gff(reader)?;
     Utc::from_gff(&gff)
 }
 
 /// Reads typed UTC data directly from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_utc_from_bytes(bytes: &[u8]) -> Result<Utc, UtcError> {
     let gff = read_gff_from_bytes(bytes)?;
     Utc::from_gff(&gff)
 }
 
 /// Writes typed UTC data to an output writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, utc))
+)]
 pub fn write_utc<W: Write>(writer: &mut W, utc: &Utc) -> Result<(), UtcError> {
     let gff = utc.to_gff();
     write_gff(writer, &gff)?;
@@ -1148,6 +1160,7 @@ pub fn write_utc<W: Write>(writer: &mut W, utc: &Utc) -> Result<(), UtcError> {
 }
 
 /// Serializes typed UTC data into a byte vector.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(utc)))]
 pub fn write_utc_to_vec(utc: &Utc) -> Result<Vec<u8>, UtcError> {
     let mut cursor = Cursor::new(Vec::new());
     write_utc(&mut cursor, utc)?;

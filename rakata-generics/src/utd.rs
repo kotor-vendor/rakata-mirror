@@ -614,18 +614,30 @@ pub enum UtdError {
 }
 
 /// Reads typed UTD data from a reader at the current stream position.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_utd<R: Read>(reader: &mut R) -> Result<Utd, UtdError> {
     let gff = read_gff(reader)?;
     Utd::from_gff(&gff)
 }
 
 /// Reads typed UTD data directly from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_utd_from_bytes(bytes: &[u8]) -> Result<Utd, UtdError> {
     let gff = read_gff_from_bytes(bytes)?;
     Utd::from_gff(&gff)
 }
 
 /// Writes typed UTD data to an output writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, utd))
+)]
 pub fn write_utd<W: Write>(writer: &mut W, utd: &Utd) -> Result<(), UtdError> {
     let gff = utd.to_gff();
     write_gff(writer, &gff)?;
@@ -633,6 +645,7 @@ pub fn write_utd<W: Write>(writer: &mut W, utd: &Utd) -> Result<(), UtdError> {
 }
 
 /// Serializes typed UTD data into a byte vector.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(utd)))]
 pub fn write_utd_to_vec(utd: &Utd) -> Result<Vec<u8>, UtdError> {
     let mut cursor = Cursor::new(Vec::new());
     write_utd(&mut cursor, utd)?;

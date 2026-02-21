@@ -740,18 +740,30 @@ pub enum UtpError {
 }
 
 /// Reads typed UTP data from a reader at the current stream position.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_utp<R: Read>(reader: &mut R) -> Result<Utp, UtpError> {
     let gff = read_gff(reader)?;
     Utp::from_gff(&gff)
 }
 
 /// Reads typed UTP data directly from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_utp_from_bytes(bytes: &[u8]) -> Result<Utp, UtpError> {
     let gff = read_gff_from_bytes(bytes)?;
     Utp::from_gff(&gff)
 }
 
 /// Writes typed UTP data to an output writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, utp))
+)]
 pub fn write_utp<W: Write>(writer: &mut W, utp: &Utp) -> Result<(), UtpError> {
     let gff = utp.to_gff();
     write_gff(writer, &gff)?;
@@ -759,6 +771,7 @@ pub fn write_utp<W: Write>(writer: &mut W, utp: &Utp) -> Result<(), UtpError> {
 }
 
 /// Serializes typed UTP data into a byte vector.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(utp)))]
 pub fn write_utp_to_vec(utp: &Utp) -> Result<Vec<u8>, UtpError> {
     let mut cursor = Cursor::new(Vec::new());
     write_utp(&mut cursor, utp)?;

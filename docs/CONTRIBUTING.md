@@ -26,9 +26,10 @@ Before submitting changes, run the following from the workspace root:
 ```sh
 cargo fmt --all
 cargo clippy --workspace --all-targets --all-features
+cargo test --workspace --all-features
 ```
 
-`cargo fmt` must produce no diff. `cargo clippy` must produce no errors (warnings are also expected to be clean for code in the workspace crates). The `--all-features` flag is required to cover feature-gated code paths (e.g. `serde`, `tracing`).
+`cargo fmt` must produce no diff. `cargo clippy` must produce no errors (warnings are also expected to be clean for code in the workspace crates). The `--all-features` flag is required to cover feature-gated code paths (e.g. `serde`, `tracing`). All tests must pass before submitting.
 
 ## Testing & Quality
 

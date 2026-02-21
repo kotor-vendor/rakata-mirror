@@ -1,8 +1,7 @@
 //! PCM decoding helpers for WAV data.
 //!
 //! This module provides utilities to decode raw PCM sample data from
-//! [`super::Wav`] payloads into normalized floating-point samples or
-//! other usable formats.
+//! [`super::Wav`] payloads into normalized floating-point samples.
 
 use super::{Wav, WavEncoding};
 use thiserror::Error;

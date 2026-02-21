@@ -5,16 +5,17 @@
 
 use std::io::Write;
 
-use super::{Bwm, BwmBinaryError, BwmType};
+use super::{Bwm, BwmType};
+use super::ascii_reader::BwmAsciiError;
 
 /// Writes a BWM to an ASCII writer.
-pub fn write_bwm_ascii<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBinaryError> {
+pub fn write_bwm_ascii<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmAsciiError> {
     writeln!(writer, "node aabb")?;
 
     // Position
     writeln!(
         writer,
-        "  position {:?} {:?} {:?}",
+        "  position {} {} {}",
         bwm.position.x, bwm.position.y, bwm.position.z
     )?;
 
@@ -24,7 +25,7 @@ pub fn write_bwm_ascii<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBin
     // Vertices
     writeln!(writer, "  verts {}", bwm.vertices.len())?;
     for v in &bwm.vertices {
-        writeln!(writer, "    {:?} {:?} {:?}", v.x, v.y, v.z)?;
+        writeln!(writer, "    {} {} {}", v.x, v.y, v.z)?;
     }
 
     // Faces
@@ -55,7 +56,7 @@ pub fn write_bwm_ascii<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBin
                 // Write raw bounding box values. The game applies epsilon expansion on load.
                 writeln!(
                     writer,
-                    "    {:?} {:?} {:?} {:?} {:?} {:?} {}",
+                    "    {} {} {} {} {} {} {}",
                     node.bb_min.x,
                     node.bb_min.y,
                     node.bb_min.z,

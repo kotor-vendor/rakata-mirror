@@ -96,6 +96,12 @@ pub use bif::BifResourceStorage;
 pub use binary::DecodeBinary;
 /// Trait for encoding format values into byte vectors.
 pub use binary::EncodeBinary;
+/// BWM ASCII parsing error type.
+pub use bwm::BwmAsciiError;
+/// Reads an ASCII BWM from a reader.
+pub use bwm::read_bwm_ascii;
+/// Writes a BWM to an ASCII writer.
+pub use bwm::write_bwm_ascii;
 /// Reads BWM data from a reader at the current stream position.
 pub use bwm::read_bwm;
 /// Reads BWM data directly from bytes.

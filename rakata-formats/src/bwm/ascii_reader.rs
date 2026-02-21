@@ -3,7 +3,7 @@
 //! This module provides a line-based parser for the KotOR ASCII walkmesh format,
 //! mirroring the logic of the game's `LoadMeshText` function.
 
-use std::io::{BufRead, Cursor, Read, Seek};
+use std::io::{BufRead, Cursor, Read};
 use std::str::FromStr;
 
 use super::{Bwm, BwmAabbNode, BwmFace, BwmType, BwmTypeCode, BwmVec3, SurfaceMaterial};
@@ -26,7 +26,7 @@ pub enum BwmAsciiError {
 }
 
 /// Reads an ASCII BWM from a reader.
-pub fn read_bwm_ascii<R: Read + Seek>(reader: &mut R) -> Result<Bwm, BwmAsciiError> {
+pub fn read_bwm_ascii<R: Read>(reader: &mut R) -> Result<Bwm, BwmAsciiError> {
     let mut buffer = Vec::new();
     reader.read_to_end(&mut buffer)?;
     let cursor = Cursor::new(buffer);
@@ -187,12 +187,19 @@ pub fn read_bwm_ascii<R: Read + Seek>(reader: &mut R) -> Result<Bwm, BwmAsciiErr
     let mut unwalkable = Vec::new();
 
     for (v1, v2, v3, mat_id) in faces_raw {
-        let normal = BwmVec3::new(0.0, 0.0, 1.0); // Placeholder
+        let (normal, planar_distance) = match (
+            bwm.vertices.get(v1 as usize).copied(),
+            bwm.vertices.get(v2 as usize).copied(),
+            bwm.vertices.get(v3 as usize).copied(),
+        ) {
+            (Some(a), Some(b), Some(c)) => face_normal_and_distance(a, b, c),
+            _ => (BwmVec3::new(0.0, 0.0, 1.0), 0.0),
+        };
         let face = BwmFace {
             vertex_indices: [v1, v2, v3],
             material_id: mat_id,
             normal,
-            planar_distance: 0.0,
+            planar_distance,
         };
 
         let is_walkable = SurfaceMaterial::try_from(mat_id)
@@ -237,6 +244,25 @@ pub fn read_bwm_ascii<R: Read + Seek>(reader: &mut R) -> Result<Bwm, BwmAsciiErr
     }
 
     Ok(bwm)
+}
+
+/// Computes the unit normal and planar distance for a triangle, matching the
+/// values the binary BWM format stores for each face.
+fn face_normal_and_distance(a: BwmVec3, b: BwmVec3, c: BwmVec3) -> (BwmVec3, f32) {
+    let ab = BwmVec3::new(b.x - a.x, b.y - a.y, b.z - a.z);
+    let ac = BwmVec3::new(c.x - a.x, c.y - a.y, c.z - a.z);
+    let nx = ab.y * ac.z - ab.z * ac.y;
+    let ny = ab.z * ac.x - ab.x * ac.z;
+    let nz = ab.x * ac.y - ab.y * ac.x;
+    let len = (nx * nx + ny * ny + nz * nz).sqrt();
+    if len > 0.0 {
+        let n = BwmVec3::new(nx / len, ny / len, nz / len);
+        let d = n.x * a.x + n.y * a.y + n.z * a.z;
+        (n, d)
+    } else {
+        // Degenerate triangle: fall back to up-facing normal.
+        (BwmVec3::new(0.0, 0.0, 1.0), 0.0)
+    }
 }
 
 fn parse_vec3(parts: &[&str]) -> Result<BwmVec3, BwmAsciiError> {

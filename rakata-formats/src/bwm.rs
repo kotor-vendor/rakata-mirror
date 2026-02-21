@@ -79,6 +79,9 @@ pub mod ascii_reader;
 /// ASCII writer.
 pub mod ascii_writer;
 
+pub use ascii_reader::{read_bwm_ascii, BwmAsciiError};
+pub use ascii_writer::write_bwm_ascii;
+
 /// Surface material IDs used in walkmeshes.
 ///
 /// These correspond to row indices in `surfacemat.2DA`.

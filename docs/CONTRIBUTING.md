@@ -19,6 +19,17 @@ To minimize derivative risk and ensure long-term maintainability (see [`docs/LEG
     *   Do not copy decompiled code.
     *   Record findings as paraphrased behavior notes in (see [`docs/notes/evidence_log.md`](docs/notes/evidence_log.md).
 
+## Code Style & Linting
+
+Before submitting changes, run the following from the workspace root:
+
+```sh
+cargo fmt --all
+cargo clippy --workspace --all-targets --all-features
+```
+
+`cargo fmt` must produce no diff. `cargo clippy` must produce no errors (warnings are also expected to be clean for code in the workspace crates). The `--all-features` flag is required to cover feature-gated code paths (e.g. `serde`, `tracing`).
+
 ## Testing & Quality
 
 We employ a **Gray Box** testing strategy: using white-box knowledge of the engine internals (derived from reverse engineering) to design high-value black-box test cases. We validate against the observed behavior of the real game engine and its data files, rather than relying solely on internal mocks.

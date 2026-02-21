@@ -3,10 +3,17 @@
 //! Each submodule exports a `SCHEMA` constant: a static slice of [`FieldSchema`]
 //! entries describing every field the K1 engine reads for that GFF type.
 
+/// UTD (Door) field schema.
 pub mod utd;
+/// UTI (Item) field schema.
 pub mod uti;
+/// UTM (Store / Merchant) field schema.
 pub mod utm;
+/// UTP (Placeable) field schema.
 pub mod utp;
+/// UTS (Sound Object) field schema.
 pub mod uts;
+/// UTT (Trigger) field schema.
 pub mod utt;
+/// UTW (Waypoint) field schema.
 pub mod utw;

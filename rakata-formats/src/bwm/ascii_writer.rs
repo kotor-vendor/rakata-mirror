@@ -5,8 +5,8 @@
 
 use std::io::Write;
 
-use super::{Bwm, BwmType};
 use super::ascii_reader::BwmAsciiError;
+use super::{Bwm, BwmType};
 
 /// Writes a BWM to an ASCII writer.
 pub fn write_bwm_ascii<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmAsciiError> {

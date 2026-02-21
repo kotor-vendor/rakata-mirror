@@ -192,7 +192,11 @@ fn decode_ms_adpcm_block_stereo(
 
         // Left channel.
         let pred = (samp1_l * c1_l + samp2_l * c2_l) / 256;
-        let signed_nibble = if nibble_l >= 8 { nibble_l - 16 } else { nibble_l };
+        let signed_nibble = if nibble_l >= 8 {
+            nibble_l - 16
+        } else {
+            nibble_l
+        };
         let clamped_l = (pred + signed_nibble * delta_l).clamp(-32768, 32767);
         delta_l = (delta_l * MS_ADAPTATION_TABLE[nibble_l as usize] / 256).max(16);
         samp2_l = samp1_l;
@@ -200,7 +204,11 @@ fn decode_ms_adpcm_block_stereo(
 
         // Right channel.
         let pred = (samp1_r * c1_r + samp2_r * c2_r) / 256;
-        let signed_nibble = if nibble_r >= 8 { nibble_r - 16 } else { nibble_r };
+        let signed_nibble = if nibble_r >= 8 {
+            nibble_r - 16
+        } else {
+            nibble_r
+        };
         let clamped_r = (pred + signed_nibble * delta_r).clamp(-32768, 32767);
         delta_r = (delta_r * MS_ADAPTATION_TABLE[nibble_r as usize] / 256).max(16);
         samp2_r = samp1_r;
@@ -276,9 +284,15 @@ fn decode_ima_adpcm_block_mono(block: &[u8], output: &mut Vec<f32>) -> Result<()
         for nibble in [(byte & 0x0F) as i32, (byte >> 4) as i32] {
             let step = IMA_STEP_TABLE[step_index as usize];
             let mut diff = step >> 3;
-            if (nibble & 4) != 0 { diff += step; }
-            if (nibble & 2) != 0 { diff += step >> 1; }
-            if (nibble & 1) != 0 { diff += step >> 2; }
+            if (nibble & 4) != 0 {
+                diff += step;
+            }
+            if (nibble & 2) != 0 {
+                diff += step >> 1;
+            }
+            if (nibble & 1) != 0 {
+                diff += step >> 2;
+            }
 
             if (nibble & 8) != 0 {
                 predictor -= diff;
@@ -321,29 +335,57 @@ fn decode_ima_adpcm_block_stereo(block: &[u8], output: &mut Vec<f32>) -> Result<
         let mut r_samples = [0f32; 8];
 
         for (i, &byte) in left_chunk.iter().enumerate() {
-            for (j, nibble) in [(byte & 0x0F) as i32, (byte >> 4) as i32].into_iter().enumerate() {
+            for (j, nibble) in [(byte & 0x0F) as i32, (byte >> 4) as i32]
+                .into_iter()
+                .enumerate()
+            {
                 let step = IMA_STEP_TABLE[left_step_idx as usize];
                 let mut diff = step >> 3;
-                if (nibble & 4) != 0 { diff += step; }
-                if (nibble & 2) != 0 { diff += step >> 1; }
-                if (nibble & 1) != 0 { diff += step >> 2; }
-                if (nibble & 8) != 0 { left_pred -= diff; } else { left_pred += diff; }
+                if (nibble & 4) != 0 {
+                    diff += step;
+                }
+                if (nibble & 2) != 0 {
+                    diff += step >> 1;
+                }
+                if (nibble & 1) != 0 {
+                    diff += step >> 2;
+                }
+                if (nibble & 8) != 0 {
+                    left_pred -= diff;
+                } else {
+                    left_pred += diff;
+                }
                 left_pred = left_pred.clamp(-32768, 32767);
-                left_step_idx = (left_step_idx + IMA_INDEX_TABLE[nibble as usize] as i32).clamp(0, 88);
+                left_step_idx =
+                    (left_step_idx + IMA_INDEX_TABLE[nibble as usize] as i32).clamp(0, 88);
                 l_samples[i * 2 + j] = left_pred as f32 / 32768.0;
             }
         }
 
         for (i, &byte) in right_chunk.iter().enumerate() {
-            for (j, nibble) in [(byte & 0x0F) as i32, (byte >> 4) as i32].into_iter().enumerate() {
+            for (j, nibble) in [(byte & 0x0F) as i32, (byte >> 4) as i32]
+                .into_iter()
+                .enumerate()
+            {
                 let step = IMA_STEP_TABLE[right_step_idx as usize];
                 let mut diff = step >> 3;
-                if (nibble & 4) != 0 { diff += step; }
-                if (nibble & 2) != 0 { diff += step >> 1; }
-                if (nibble & 1) != 0 { diff += step >> 2; }
-                if (nibble & 8) != 0 { right_pred -= diff; } else { right_pred += diff; }
+                if (nibble & 4) != 0 {
+                    diff += step;
+                }
+                if (nibble & 2) != 0 {
+                    diff += step >> 1;
+                }
+                if (nibble & 1) != 0 {
+                    diff += step >> 2;
+                }
+                if (nibble & 8) != 0 {
+                    right_pred -= diff;
+                } else {
+                    right_pred += diff;
+                }
                 right_pred = right_pred.clamp(-32768, 32767);
-                right_step_idx = (right_step_idx + IMA_INDEX_TABLE[nibble as usize] as i32).clamp(0, 88);
+                right_step_idx =
+                    (right_step_idx + IMA_INDEX_TABLE[nibble as usize] as i32).clamp(0, 88);
                 r_samples[i * 2 + j] = right_pred as f32 / 32768.0;
             }
         }
@@ -381,7 +423,7 @@ mod tests {
     fn test_ms_adpcm_mono_header() {
         // Minimal MS ADPCM block: 7 bytes, predictor 0, delta 16, both history samples 0.
         let data = vec![
-            0x00,       // predictor index 0
+            0x00, // predictor index 0
             0x10, 0x00, // iDelta = 16
             0x00, 0x00, // iSamp1 = 0
             0x00, 0x00, // iSamp2 = 0

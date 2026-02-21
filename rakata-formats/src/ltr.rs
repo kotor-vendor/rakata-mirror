@@ -154,7 +154,10 @@ pub enum LtrBinaryError {
 /// Reads an LTR file from a reader.
 ///
 /// The stream is consumed from its current position.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_ltr<R: Read>(reader: &mut R) -> Result<Ltr, LtrBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -212,7 +215,10 @@ pub fn read_ltr_from_bytes(bytes: &[u8]) -> Result<Ltr, LtrBinaryError> {
 }
 
 /// Writes an LTR file to a writer.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, ltr)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, ltr))
+)]
 pub fn write_ltr<W: Write>(writer: &mut W, ltr: &Ltr) -> Result<(), LtrBinaryError> {
     writer.write_all(&LTR_MAGIC)?;
     writer.write_all(&LTR_VERSION_V10)?;

@@ -36,16 +36,16 @@ fn generate_test_key() {
     key.push_bif_entry("data\\scripts.bif", 4_700_000, 1);
 
     // 2DA resources  (type 0x07e1 = 2017)
-    key.push_resource("acbonus",      0x07e1, pack_resource_id(0,  0).unwrap());
-    key.push_resource("aiscripts",    0x07e1, pack_resource_id(0,  1).unwrap());
-    key.push_resource("ambientmusic", 0x07e1, pack_resource_id(0,  2).unwrap());
+    key.push_resource("acbonus", 0x07e1, pack_resource_id(0, 0).unwrap());
+    key.push_resource("aiscripts", 0x07e1, pack_resource_id(0, 1).unwrap());
+    key.push_resource("ambientmusic", 0x07e1, pack_resource_id(0, 2).unwrap());
     // UTC templates  (type 0x07fa = 2042)
-    key.push_resource("c_rakghoul",   0x07fa, pack_resource_id(1,  0).unwrap());
-    key.push_resource("c_rancor",     0x07fa, pack_resource_id(1,  1).unwrap());
+    key.push_resource("c_rakghoul", 0x07fa, pack_resource_id(1, 0).unwrap());
+    key.push_resource("c_rancor", 0x07fa, pack_resource_id(1, 1).unwrap());
     // NCS scripts    (type 0x0004 = 4)
-    key.push_resource("k_ai_master",  0x0004, pack_resource_id(2,  0).unwrap());
-    key.push_resource("k_def_base01", 0x0004, pack_resource_id(2,  1).unwrap());
-    key.push_resource("k_inc_force",  0x0004, pack_resource_id(2,  2).unwrap());
+    key.push_resource("k_ai_master", 0x0004, pack_resource_id(2, 0).unwrap());
+    key.push_resource("k_def_base01", 0x0004, pack_resource_id(2, 1).unwrap());
+    key.push_resource("k_inc_force", 0x0004, pack_resource_id(2, 2).unwrap());
 
     let bytes = write_key_to_vec(&key).expect("write should succeed");
     let path = fixtures_dir().join("test.key");
@@ -59,8 +59,7 @@ fn generate_test_key() {
 #[test]
 #[ignore]
 fn generate_test_2da() {
-    let mut table =
-        rakata_formats::TwoDa::new(vec!["col3".into(), "col2".into(), "col1".into()]);
+    let mut table = rakata_formats::TwoDa::new(vec!["col3".into(), "col2".into(), "col1".into()]);
     table
         .push_row("10", vec!["ghi".into(), "def".into(), "abc".into()])
         .expect("valid row");
@@ -185,14 +184,22 @@ fn generate_test_vis() {
     vis.add_room("room_02");
     vis.add_room("room_03");
     vis.add_room("room_04");
-    vis.set_visible("room_01", "room_02", true).expect("rooms exist");
-    vis.set_visible("room_01", "room_03", true).expect("rooms exist");
-    vis.set_visible("room_01", "room_04", true).expect("rooms exist");
-    vis.set_visible("room_02", "room_01", true).expect("rooms exist");
-    vis.set_visible("room_03", "room_01", true).expect("rooms exist");
-    vis.set_visible("room_03", "room_04", true).expect("rooms exist");
-    vis.set_visible("room_04", "room_01", true).expect("rooms exist");
-    vis.set_visible("room_04", "room_03", true).expect("rooms exist");
+    vis.set_visible("room_01", "room_02", true)
+        .expect("rooms exist");
+    vis.set_visible("room_01", "room_03", true)
+        .expect("rooms exist");
+    vis.set_visible("room_01", "room_04", true)
+        .expect("rooms exist");
+    vis.set_visible("room_02", "room_01", true)
+        .expect("rooms exist");
+    vis.set_visible("room_03", "room_01", true)
+        .expect("rooms exist");
+    vis.set_visible("room_03", "room_04", true)
+        .expect("rooms exist");
+    vis.set_visible("room_04", "room_01", true)
+        .expect("rooms exist");
+    vis.set_visible("room_04", "room_03", true)
+        .expect("rooms exist");
 
     let bytes = write_vis_to_vec(&vis).expect("write should succeed");
     let path = fixtures_dir().join("test.vis");

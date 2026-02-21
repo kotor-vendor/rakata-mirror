@@ -386,7 +386,10 @@ impl From<binary::BinaryLayoutError> for BwmBinaryError {
 }
 
 /// Reads BWM data from a reader.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_bwm<R: Read>(reader: &mut R) -> Result<Bwm, BwmBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -566,7 +569,10 @@ pub fn read_bwm_from_bytes(bytes: &[u8]) -> Result<Bwm, BwmBinaryError> {
 }
 
 /// Writes BWM data to a writer.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, bwm)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, bwm))
+)]
 pub fn write_bwm<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBinaryError> {
     let vertex_count = bwm.vertices.len();
     let face_count = bwm.faces.len();

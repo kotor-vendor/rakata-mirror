@@ -406,8 +406,7 @@ pub fn read_bif_from_bytes_with_options(
         let base = variable_table_offset + resource_index * VARIABLE_ENTRY_SIZE;
         let resource_id = binary::read_u32(bytes, base)?;
         let data_offset_u32 = binary::read_u32(bytes, base + 4)?;
-        let data_offset =
-            binary::checked_to_usize(data_offset_u32, "resource_data_offset")?;
+        let data_offset = binary::checked_to_usize(data_offset_u32, "resource_data_offset")?;
         let data_size =
             binary::checked_to_usize(binary::read_u32(bytes, base + 8)?, "resource_data_size")?;
         let resource_type_u32 = binary::read_u32(bytes, base + 12)?;
@@ -432,10 +431,8 @@ pub fn read_bif_from_bytes_with_options(
             let base = fixed_table_offset + fixed_index * FIXED_ENTRY_SIZE;
             let resource_id = binary::read_u32(bytes, base)?;
             let data_offset_u32 = binary::read_u32(bytes, base + 4)?;
-            let data_offset = binary::checked_to_usize(
-                data_offset_u32,
-                "fixed_resource_data_offset",
-            )?;
+            let data_offset =
+                binary::checked_to_usize(data_offset_u32, "fixed_resource_data_offset")?;
             let part_count = binary::read_u32(bytes, base + 8)?;
             let data_size = binary::checked_to_usize(
                 binary::read_u32(bytes, base + 12)?,
@@ -466,8 +463,10 @@ pub fn read_bif_from_bytes_with_options(
     };
 
     let mut resources = Vec::with_capacity(resource_entries.len());
-    for (resource_index, (resource_id, resource_type, data_offset, data_size, storage, data_offset_u32)) in
-        resource_entries.into_iter().enumerate()
+    for (
+        resource_index,
+        (resource_id, resource_type, data_offset, data_size, storage, data_offset_u32),
+    ) in resource_entries.into_iter().enumerate()
     {
         let data = if let Some(packed_sizes) = &packed_sizes {
             let packed_size = packed_sizes[resource_index];

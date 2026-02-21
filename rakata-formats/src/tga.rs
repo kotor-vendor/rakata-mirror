@@ -280,13 +280,19 @@ pub enum TgaReadMode {
 }
 
 /// Reads TGA data from a reader.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_tga<R: Read>(reader: &mut R) -> Result<Tga, TgaBinaryError> {
     read_tga_with_options(reader, TgaReadOptions::default())
 }
 
 /// Reads TGA data from a reader with explicit options.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader, options)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader, options))
+)]
 pub fn read_tga_with_options<R: Read>(
     reader: &mut R,
     options: TgaReadOptions,
@@ -430,7 +436,10 @@ fn validate_read_header_mode(
 /// the 18-byte header and all raw image sections are re-emitted verbatim
 /// (lossless passthrough). Otherwise output is canonicalized to uncompressed
 /// true-color 32-bit BGRA with top-left origin and 8-bit alpha.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, tga)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, tga))
+)]
 pub fn write_tga<W: Write>(writer: &mut W, tga: &Tga) -> Result<(), TgaBinaryError> {
     validate_rgba_len(tga.header.width, tga.header.height, &tga.rgba_pixels)?;
 
@@ -517,7 +526,6 @@ fn source_color_map_len_from_tinytga(header: &tinytga::TgaHeader) -> Result<usiz
         .ok_or(TgaBinaryError::ValueOverflow("color map byte length"))
 }
 
-
 fn extract_source_sections(
     bytes: &[u8],
     source_header: &tinytga::TgaHeader,
@@ -584,7 +592,6 @@ fn write_tga_canonical<W: Write>(writer: &mut W, tga: &Tga) -> Result<(), TgaBin
     Ok(())
 }
 
-
 fn write_truecolor_uncompressed<W: Write>(
     writer: &mut W,
     rgba_pixels: &[u8],
@@ -599,7 +606,6 @@ fn write_truecolor_uncompressed<W: Write>(
     }
     Ok(())
 }
-
 
 fn resolve_raw_pixel_color(
     raw: &RawTga<'_>,
@@ -999,8 +1005,14 @@ mod tests {
         // Canonical: image_type=2, pixel_depth=32, descriptor=0x28 (top-left, 8-bit alpha).
         assert_eq!(written[2], 2, "canonical output must use image_type 2");
         assert_eq!(written[16], 32, "canonical output must use 32bpp");
-        assert_eq!(written[17], 0x28, "canonical output must be top-left with 8-bit alpha");
-        assert_ne!(written, src_bytes, "edited output must not equal source bytes");
+        assert_eq!(
+            written[17], 0x28,
+            "canonical output must be top-left with 8-bit alpha"
+        );
+        assert_ne!(
+            written, src_bytes,
+            "edited output must not equal source bytes"
+        );
     }
 
     #[test]
@@ -1115,5 +1127,4 @@ mod tests {
         .expect("compat parse must succeed");
         assert_eq!(parsed.rgba_pixels.len(), 4);
     }
-
 }

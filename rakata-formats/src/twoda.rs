@@ -210,7 +210,10 @@ impl From<binary::BinaryLayoutError> for TwoDaBinaryError {
 /// Reads a binary 2DA from a reader.
 ///
 /// The stream is consumed from its current position.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_twoda<R: Read>(reader: &mut R) -> Result<TwoDa, TwoDaBinaryError> {
     read_twoda_with_options(reader, TwoDaBinaryOptions::default())
 }
@@ -218,7 +221,10 @@ pub fn read_twoda<R: Read>(reader: &mut R) -> Result<TwoDa, TwoDaBinaryError> {
 /// Reads a binary 2DA from a reader with explicit text options.
 ///
 /// The stream is consumed from its current position.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader, options)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader, options))
+)]
 pub fn read_twoda_with_options<R: Read>(
     reader: &mut R,
     options: TwoDaBinaryOptions,
@@ -382,13 +388,19 @@ pub fn read_twoda_from_bytes_with_options(
 }
 
 /// Writes a binary 2DA (`2DA V2.b`) to a writer.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, twoda)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, twoda))
+)]
 pub fn write_twoda<W: Write>(writer: &mut W, twoda: &TwoDa) -> Result<(), TwoDaBinaryError> {
     write_twoda_with_options(writer, twoda, TwoDaBinaryOptions::default())
 }
 
 /// Writes a binary 2DA (`2DA V2.b`) to a writer with explicit text options.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, twoda, options)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, twoda, options))
+)]
 pub fn write_twoda_with_options<W: Write>(
     writer: &mut W,
     twoda: &TwoDa,
@@ -475,7 +487,10 @@ pub fn write_twoda_to_vec(twoda: &TwoDa) -> Result<Vec<u8>, TwoDaBinaryError> {
 }
 
 /// Serializes a binary 2DA to a byte vector with explicit text options.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(twoda, options)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(twoda, options))
+)]
 pub fn write_twoda_to_vec_with_options(
     twoda: &TwoDa,
     options: TwoDaBinaryOptions,
@@ -709,7 +724,10 @@ pub use serde_impl::json_impl::{
 /// - `.2da`, `.bif`, `.mod`, `.erf`, `.rim` (or unknown) -> binary 2DA
 /// - `.csv` -> CSV format
 /// - `.json` -> JSON format
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_twoda_auto<R: Read>(
     reader: &mut R,
     name_or_extension: &str,

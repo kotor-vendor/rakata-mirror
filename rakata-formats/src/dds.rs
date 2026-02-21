@@ -208,7 +208,10 @@ impl From<Error> for DdsBinaryError {
 }
 
 /// Reads DDS data from a reader.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_dds<R: Read>(reader: &mut R) -> Result<Dds, DdsBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -250,7 +253,10 @@ pub fn read_dds_from_bytes(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
 /// `CResDDS` prefix header, the output is re-emitted in that format
 /// (20-byte prefix + raw payload).  Otherwise the standard `DDS `
 /// container is written.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, dds)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, dds))
+)]
 pub fn write_dds<W: Write>(writer: &mut W, dds: &Dds) -> Result<(), DdsBinaryError> {
     match &dds.source_flavor {
         DdsSourceFlavor::CResDds(cresdds) => write_cresdds_prefix(writer, dds, cresdds),

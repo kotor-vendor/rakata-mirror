@@ -226,7 +226,11 @@ fn fixture_roundtrip_dds() {
     // The byte-exact assertion exercises the CResDDS write path added alongside this test.
     let parsed = read_dds_from_bytes(TEST_DDS).expect("fixture should parse");
     let bytes = write_dds_to_vec(&parsed).expect("write should succeed");
-    assert_eq!(bytes.as_slice(), TEST_DDS, "CResDDS write must be byte-exact");
+    assert_eq!(
+        bytes.as_slice(),
+        TEST_DDS,
+        "CResDDS write must be byte-exact"
+    );
     let reparsed = read_dds_from_bytes(&bytes).expect("re-read should succeed");
     assert_eq!(reparsed.width(), parsed.width());
     assert_eq!(reparsed.height(), parsed.height());

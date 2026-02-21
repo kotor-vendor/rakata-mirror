@@ -96,18 +96,16 @@ pub use bif::BifResourceStorage;
 pub use binary::DecodeBinary;
 /// Trait for encoding format values into byte vectors.
 pub use binary::EncodeBinary;
-/// BWM ASCII parsing error type.
-pub use bwm::BwmAsciiError;
-/// Reads an ASCII BWM from a reader.
-pub use bwm::read_bwm_ascii;
-/// Writes a BWM to an ASCII writer.
-pub use bwm::write_bwm_ascii;
 /// Reads BWM data from a reader at the current stream position.
 pub use bwm::read_bwm;
+/// Reads an ASCII BWM from a reader.
+pub use bwm::read_bwm_ascii;
 /// Reads BWM data directly from bytes.
 pub use bwm::read_bwm_from_bytes;
 /// Writes BWM data to an output writer.
 pub use bwm::write_bwm;
+/// Writes a BWM to an ASCII writer.
+pub use bwm::write_bwm_ascii;
 /// Serializes BWM data into a byte vector.
 pub use bwm::write_bwm_to_vec;
 /// In-memory BWM container type.
@@ -116,6 +114,8 @@ pub use bwm::Bwm;
 pub use bwm::BwmAabbNode;
 /// One adjacency row.
 pub use bwm::BwmAdjacency;
+/// BWM ASCII parsing error type.
+pub use bwm::BwmAsciiError;
 /// BWM binary parsing/serialization error type.
 pub use bwm::BwmBinaryError;
 /// One edge-transition row.

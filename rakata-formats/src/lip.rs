@@ -216,7 +216,10 @@ impl From<binary::BinaryLayoutError> for LipBinaryError {
 /// Reads a LIP file from a reader.
 ///
 /// The stream is consumed from its current position.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_lip<R: Read>(reader: &mut R) -> Result<Lip, LipBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -275,7 +278,10 @@ pub fn read_lip_from_bytes(bytes: &[u8]) -> Result<Lip, LipBinaryError> {
 }
 
 /// Writes a LIP file to a writer.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, lip)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, lip))
+)]
 pub fn write_lip<W: Write>(writer: &mut W, lip: &Lip) -> Result<(), LipBinaryError> {
     let entry_count = u32::try_from(lip.keyframes.len())
         .map_err(|_| LipBinaryError::ValueOverflow("entry_count"))?;

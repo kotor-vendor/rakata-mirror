@@ -183,7 +183,10 @@ pub enum LytError {
 }
 
 /// Reads a LYT layout from a reader.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_lyt<R: Read>(reader: &mut R) -> Result<Lyt, LytError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -265,7 +268,10 @@ pub fn read_lyt_from_bytes(bytes: &[u8]) -> Result<Lyt, LytError> {
 }
 
 /// Writes a LYT layout to a writer.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, lyt)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, lyt))
+)]
 pub fn write_lyt<W: Write>(writer: &mut W, lyt: &Lyt) -> Result<(), LytError> {
     write_cp1252(
         writer,

@@ -195,7 +195,10 @@ pub enum VisError {
 }
 
 /// Reads a VIS graph from a reader.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(reader)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_vis<R: Read>(reader: &mut R) -> Result<Vis, VisError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -280,7 +283,10 @@ pub fn read_vis_from_bytes(bytes: &[u8]) -> Result<Vis, VisError> {
 }
 
 /// Writes a VIS graph to a writer.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(writer, vis)))]
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, vis))
+)]
 pub fn write_vis<W: Write>(writer: &mut W, vis: &Vis) -> Result<(), VisError> {
     for (observer, observed) in &vis.visibility {
         validate_room_token(observer)?;

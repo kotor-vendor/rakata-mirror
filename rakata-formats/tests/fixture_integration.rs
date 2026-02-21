@@ -176,6 +176,7 @@ fn fixture_roundtrip_lyt() {
 fn fixture_roundtrip_vis() {
     let parsed = read_vis_from_bytes(TEST_VIS).expect("fixture should parse");
     let bytes = write_vis_to_vec(&parsed).expect("write should succeed");
+    assert_eq!(bytes.as_slice(), TEST_VIS, "VIS write must be byte-exact");
     let reparsed = read_vis_from_bytes(&bytes).expect("re-read should succeed");
     assert_eq!(reparsed, parsed);
 }

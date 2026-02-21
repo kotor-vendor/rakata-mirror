@@ -9,8 +9,8 @@
 
 use rakata_formats::{
     pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_key_to_vec, write_ltr_to_vec,
-    write_lyt_to_vec, write_tpc_to_vec, write_twoda_to_vec, Key, Ltr, Lyt, LytDoorHook,
-    LytObstacle, LytRoom, LytTrack, Quaternion, Tpc, TpcHeader, Vec3,
+    write_lyt_to_vec, write_tpc_to_vec, write_twoda_to_vec, write_vis_to_vec, Key, Ltr, Lyt,
+    LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion, Tpc, TpcHeader, Vec3, Vis,
 };
 
 fn fixtures_dir() -> std::path::PathBuf {
@@ -163,6 +163,39 @@ fn generate_test_lyt() {
 
     let bytes = write_lyt_to_vec(&lyt).expect("write should succeed");
     let path = fixtures_dir().join("test.lyt");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/test.vis` from the canonical synthetic VIS graph used
+/// in `fixture_roundtrip_vis`.  The file is written with our writer (LF line
+/// endings, two-space indent, rooms and children in alphabetical order), so
+/// `fixture_roundtrip_vis` can assert byte-exact parity.
+///
+/// The graph encodes the same logical visibility as the original PyKotor fixture:
+/// - room_01 sees room_02, room_03, room_04
+/// - room_02 sees room_01
+/// - room_03 sees room_01, room_04
+/// - room_04 sees room_01, room_03
+#[test]
+#[ignore]
+fn generate_test_vis() {
+    let mut vis = Vis::new();
+    vis.add_room("room_01");
+    vis.add_room("room_02");
+    vis.add_room("room_03");
+    vis.add_room("room_04");
+    vis.set_visible("room_01", "room_02", true).expect("rooms exist");
+    vis.set_visible("room_01", "room_03", true).expect("rooms exist");
+    vis.set_visible("room_01", "room_04", true).expect("rooms exist");
+    vis.set_visible("room_02", "room_01", true).expect("rooms exist");
+    vis.set_visible("room_03", "room_01", true).expect("rooms exist");
+    vis.set_visible("room_03", "room_04", true).expect("rooms exist");
+    vis.set_visible("room_04", "room_01", true).expect("rooms exist");
+    vis.set_visible("room_04", "room_03", true).expect("rooms exist");
+
+    let bytes = write_vis_to_vec(&vis).expect("write should succeed");
+    let path = fixtures_dir().join("test.vis");
     std::fs::write(&path, &bytes).expect("write fixture to disk");
     println!("wrote {} bytes to {}", bytes.len(), path.display());
 }

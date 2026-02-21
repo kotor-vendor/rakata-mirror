@@ -71,9 +71,15 @@ This work enables interoperability with community tools and external editing pip
 - [x] **WAV PCM Decode**: Optional PCM decode helpers for playback/analysis tooling.
 - [x] **WAV ADPCM Decode**: Optional ADPCM decode helpers.
 
-#### Walkmesh & Model (Priority: Low)
+#### Walkmesh & Model
 - [x] **BWM ASCII I/O**: Optional BWM ASCII import/export for editor workflows.
 - [x] **MDL Inspection**: Initial MDL read/inspect baseline (time-boxed spike, not mainline).
+
+#### MDL/MDX Full Implementation (Priority: High)
+- [ ] **MDL binary reader**: Full node hierarchy, geometry, controllers, and animation data.
+- [ ] **MDX vertex data**: Read/write MDX alongside MDL (positions, normals, UVs, tangents).
+- [ ] **MDL binary writer**: Round-trip writer matching engine layout; byte-exact where feasible.
+- [ ] **Fixture tests**: Roundtrip and semantic coverage against real game MDL/MDX assets.
 
 ### Observability
 - [x] **Tracing Expansion**: All 17 format modules now instrumented. `#[cfg_attr(feature = "tracing", tracing::instrument(...))]` applied to every public read/write function. `bytes_len` field captured on `from_bytes` entry points; heavy args (readers, writers, structs) skipped.

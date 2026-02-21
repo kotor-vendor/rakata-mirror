@@ -45,10 +45,13 @@ Current release positioning: `v0.2.0` is the baseline release. Active work is mo
 1.  **`rakata-audio` crate (Priority: High)**:
     *   New workspace crate. Phase 1 (tools): symphonia-backed decode replacing the `adpcm.rs`/`pcm.rs` helpers. Primary API: `decode_wav(wav: &Wav) -> Result<AudioBuffer, AudioError>`. Resolves the `fmt` extra-bytes / custom coefficient limitation in the current helpers.
     *   Phase 2 (engine): streaming playback via `cpal` or `rodio`; stream `Wav::data` through `symphonia`'s `MediaSource` without full upfront decode.
-2.  **CLI tools / extractors**:
+2.  **Models (MDL/MDX) (Priority: High)**:
+    *   Full binary reader/writer graduating from the Phase 7 inspection spike.
+    *   Covers geometry, node hierarchy, controllers, and MDX vertex data.
+3.  **CLI tools / extractors**:
     *   Archive inspection and extraction (ERF, BIF/KEY, RIM).
     *   Format conversion (2DA CSV/JSON round-trips, TGA/DDS export, TLK JSON dump).
-3.  **Save editor polish (`rakata-saveeditor`)**:
+4.  **Save editor polish (`rakata-saveeditor`)**:
     *   UX hardening: error visibility, save/backup path confirmation, unsaved-changes warnings.
     *   Validation integration: expose backend validation in UI with actionable feedback.
     *   Distribution: standalone binary builds and license compliance in release artifacts.
@@ -59,8 +62,7 @@ Current release positioning: `v0.2.0` is the baseline release. Active work is mo
 **Goal**: First-class engine integration once the tools layer validates the backend APIs.
 
 1.  **Audio streaming** (`rakata-audio` Phase 2): streaming playback via `cpal`/`rodio`.
-2.  **Models (MDL/MDX)**: Full binary reader/writer graduating from the Phase 7 inspection spike.
-3.  **Rendering pipeline**: Asset loading pipeline integrating formats, audio, and model data.
+2.  **Rendering pipeline**: Asset loading pipeline integrating formats, audio, and model data.
 
 ### Advanced Format Features
 *   **Scripting (`ncs`)**: Bytecode analysis tools; optional decompilation support.

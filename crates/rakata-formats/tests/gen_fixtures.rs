@@ -15,7 +15,12 @@ use rakata_formats::{
 
 fn fixtures_dir() -> std::path::PathBuf {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    manifest.parent().unwrap().parent().unwrap().join("fixtures")
+    manifest
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("fixtures")
 }
 
 /// Regenerates `fixtures/test.key` from a synthetic KEY index.

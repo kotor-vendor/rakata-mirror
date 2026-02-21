@@ -134,10 +134,7 @@ pub fn validate_schema(
                 rule_id: "SCHEMA-002",
                 field: entry.label.to_string(),
                 severity: Severity::Warning,
-                message: format!(
-                    "required {} field missing",
-                    entry.expected_type.name(),
-                ),
+                message: format!("required {} field missing", entry.expected_type.name(),),
             });
         }
     }

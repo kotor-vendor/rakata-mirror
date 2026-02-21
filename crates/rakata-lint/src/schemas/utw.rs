@@ -117,10 +117,7 @@ mod tests {
     #[test]
     fn test_utw_no_type_errors() {
         let (_, diags) = lint_utw_fixture(TEST_UTW);
-        let type_errors: Vec<_> = diags
-            .iter()
-            .filter(|d| d.rule_id == "SCHEMA-001")
-            .collect();
+        let type_errors: Vec<_> = diags.iter().filter(|d| d.rule_id == "SCHEMA-001").collect();
         assert!(
             type_errors.is_empty(),
             "test.utw should have no type mismatches: {type_errors:?}"
@@ -130,10 +127,7 @@ mod tests {
     #[test]
     fn tar05_utw_no_type_errors() {
         let (_, diags) = lint_utw_fixture(TAR05_UTW);
-        let type_errors: Vec<_> = diags
-            .iter()
-            .filter(|d| d.rule_id == "SCHEMA-001")
-            .collect();
+        let type_errors: Vec<_> = diags.iter().filter(|d| d.rule_id == "SCHEMA-001").collect();
         assert!(
             type_errors.is_empty(),
             "tar05 UTW should have no type mismatches: {type_errors:?}"

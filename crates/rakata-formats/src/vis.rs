@@ -333,7 +333,8 @@ mod tests {
     use super::*;
 
     const PYKOTOR_TEST_VIS: &[u8] = include_bytes!("../../../fixtures/test.vis");
-    const PYKOTOR_TEST_CORRUPTED_VIS: &[u8] = include_bytes!("../../../fixtures/test_corrupted.vis");
+    const PYKOTOR_TEST_CORRUPTED_VIS: &[u8] =
+        include_bytes!("../../../fixtures/test_corrupted.vis");
 
     #[test]
     fn parses_pykotor_vis_fixture() {

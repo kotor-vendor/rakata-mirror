@@ -184,10 +184,7 @@ mod tests {
     fn test_uts_no_type_errors() {
         let gff = read_gff_from_bytes(TEST_UTS).expect("fixture should parse");
         let diags = validate_schema(&gff.root, SCHEMA, "UTS");
-        let type_errors: Vec<_> = diags
-            .iter()
-            .filter(|d| d.rule_id == "SCHEMA-001")
-            .collect();
+        let type_errors: Vec<_> = diags.iter().filter(|d| d.rule_id == "SCHEMA-001").collect();
         assert!(
             type_errors.is_empty(),
             "test.uts should have no type mismatches: {type_errors:?}"
@@ -198,10 +195,7 @@ mod tests {
     fn test_k1_uts_no_type_errors() {
         let gff = read_gff_from_bytes(TEST_K1_UTS).expect("fixture should parse");
         let diags = validate_schema(&gff.root, SCHEMA, "UTS");
-        let type_errors: Vec<_> = diags
-            .iter()
-            .filter(|d| d.rule_id == "SCHEMA-001")
-            .collect();
+        let type_errors: Vec<_> = diags.iter().filter(|d| d.rule_id == "SCHEMA-001").collect();
         assert!(
             type_errors.is_empty(),
             "test_k1.uts should have no type mismatches: {type_errors:?}"

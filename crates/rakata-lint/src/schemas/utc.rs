@@ -723,10 +723,7 @@ mod tests {
     fn test_utc_no_type_errors() {
         let gff = read_gff_from_bytes(TEST_UTC).expect("fixture should parse");
         let diags = validate_schema(&gff.root, SCHEMA, "UTC");
-        let type_errors: Vec<_> = diags
-            .iter()
-            .filter(|d| d.rule_id == "SCHEMA-001")
-            .collect();
+        let type_errors: Vec<_> = diags.iter().filter(|d| d.rule_id == "SCHEMA-001").collect();
         assert!(
             type_errors.is_empty(),
             "test.utc should have no type mismatches: {type_errors:?}"

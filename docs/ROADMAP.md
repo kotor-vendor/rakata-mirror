@@ -48,10 +48,16 @@ Current release positioning: `v0.2.0` is the baseline release. Active work is mo
 2.  **Models (MDL/MDX) (Priority: High)**:
     *   Full binary reader/writer graduating from the Phase 7 inspection spike.
     *   Covers geometry, node hierarchy, controllers, and MDX vertex data.
-3.  **CLI tools / extractors**:
+3.  **Resource linter (Priority: High)**:
+    *   Validate mod GFF files against engine-derived field schemas. Goal: catch crash-causing errors in mods before they hit the engine.
+    *   Phase 0: Ghidra audit of each `LoadFromGFF` function to build per-type field manifests (label, GFF type, required/optional, defaults, valid ranges).
+    *   Phase 1: Schema validation (field types, required fields).
+    *   Phase 2: Range and reference validation (2DA lookups, ResRef/StrRef resolution).
+    *   Phase 3: Cross-resource consistency (linked tags, inventory items, conversations).
+4.  **CLI tools / extractors**:
     *   Archive inspection and extraction (ERF, BIF/KEY, RIM).
     *   Format conversion (2DA CSV/JSON round-trips, TGA/DDS export, TLK JSON dump).
-4.  **Save editor polish (`rakata-saveeditor`)**:
+5.  **Save editor polish (`rakata-saveeditor`)**:
     *   UX hardening: error visibility, save/backup path confirmation, unsaved-changes warnings.
     *   Validation integration: expose backend validation in UI with actionable feedback.
     *   Distribution: standalone binary builds and license compliance in release artifacts.

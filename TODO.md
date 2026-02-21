@@ -83,6 +83,41 @@ This work enables interoperability with community tools and external editing pip
 
 ### Observability
 - [x] **Tracing Expansion**: All 17 format modules now instrumented. `#[cfg_attr(feature = "tracing", tracing::instrument(...))]` applied to every public read/write function. `bytes_len` field captured on `from_bytes` entry points; heavy args (readers, writers, structs) skipped.
+- [x] **Generics Tracing**: All 9 rakata-generics modules (ARE, UTC, UTI, UTD, UTP, UTM, UTS, UTT, UTW) instrumented with `tracing::instrument` behind optional `tracing` feature gate. 36 public functions covered.
+
+### Resource Linter (`rakata-lint`) (Priority: High)
+
+**Goal**: Validate mod files against engine expectations to help track down crash bugs.
+
+#### Phase 0 — Engine Field Audit (Ghidra Investigation)
+For each generic type, reverse-engineer the engine's `LoadFromGFF` / `LoadObject` function to extract:
+- [ ] **UTW field manifest** (proof of concept — simplest type)
+- [ ] **UTS field manifest**
+- [ ] **UTT field manifest**
+- [ ] **UTM field manifest**
+- [ ] **UTI field manifest**
+- [ ] **UTD field manifest**
+- [ ] **UTP field manifest**
+- [ ] **UTC field manifest**
+- [ ] **ARE field manifest**
+
+Each manifest captures: field label, expected GFF type, required vs optional, default value when missing, valid range if applicable.
+
+#### Phase 1 — Schema Validation
+- [ ] Per-type field schema definitions (derived from Phase 0 manifests)
+- [ ] GFF type checking (field present with correct GFF type)
+- [ ] Required vs optional field enforcement
+- [ ] Lint report output (warnings vs errors)
+
+#### Phase 2 — Range & Reference Validation
+- [ ] Value range checking (appearance IDs index into 2DA, skill ranks bounded, etc.)
+- [ ] ResRef resolution (referenced resources exist in the resource set)
+- [ ] StrRef resolution (TLK indices are valid)
+
+#### Phase 3 — Cross-Resource Consistency
+- [ ] Door/trigger `LinkedTo` tags resolve to actual waypoints
+- [ ] Inventory item ResRefs exist as UTI files
+- [ ] Conversation ResRef points to a valid DLG
 
 ## Deferred / Backlog
 

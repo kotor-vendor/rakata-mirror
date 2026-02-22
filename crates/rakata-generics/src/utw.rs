@@ -22,6 +22,7 @@ use std::io::{Cursor, Read, Write};
 use crate::gff_helpers::{get_bool, get_locstring, get_resref, get_string, get_u8, upsert_field};
 use rakata_core::StrRef;
 use rakata_formats::{
+    gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -244,6 +245,118 @@ pub fn write_utw_to_vec(utw: &Utw) -> Result<Vec<u8>, UtwError> {
     Ok(cursor.into_inner())
 }
 
+impl GffSchema for Utw {
+    fn schema() -> &'static [FieldSchema] {
+        static SCHEMA: &[FieldSchema] = &[
+            // --- Engine-read fields (11) ---
+            FieldSchema {
+                label: "Tag",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "LocalizedName",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "HasMapNote",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MapNoteEnabled",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MapNote",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "XPosition",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "YPosition",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ZPosition",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "XOrientation",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "YOrientation",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ZOrientation",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            // --- Toolset-only fields (6) ---
+            FieldSchema {
+                label: "TemplateResRef",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Appearance",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "PaletteID",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Comment",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "LinkedTo",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Description",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+        ];
+        SCHEMA
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -363,5 +476,20 @@ mod tests {
         write_gff(&mut direct, &utw.to_gff()).expect("direct write succeeds");
 
         assert_eq!(via_typed, direct.into_inner());
+    }
+
+    #[test]
+    fn schema_field_count() {
+        assert_eq!(Utw::schema().len(), 17); // 11 engine + 6 toolset
+    }
+
+    #[test]
+    fn schema_no_duplicate_labels() {
+        let schema = Utw::schema();
+        let mut labels: Vec<&str> = schema.iter().map(|f| f.label).collect();
+        labels.sort();
+        let before = labels.len();
+        labels.dedup();
+        assert_eq!(before, labels.len(), "duplicate labels in UTW schema");
     }
 }

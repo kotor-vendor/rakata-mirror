@@ -27,6 +27,7 @@ use crate::gff_helpers::{
 use crate::shared::InventoryGridPosition;
 use rakata_core::StrRef;
 use rakata_formats::{
+    gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -329,6 +330,123 @@ pub fn write_utm_to_vec(utm: &Utm) -> Result<Vec<u8>, UtmError> {
     Ok(cursor.into_inner())
 }
 
+/// UTM `ItemList` entry child schema.
+static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "InventoryRes",
+        expected_type: GffType::ResRef,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Infinite",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "ObjectId",
+        expected_type: GffType::UInt32,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Dropable",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Repos_PosX",
+        expected_type: GffType::UInt16,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Repos_PosY",
+        expected_type: GffType::UInt16,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Repos_Posy",
+        expected_type: GffType::UInt16,
+        required: false,
+        children: None,
+    },
+];
+
+impl GffSchema for Utm {
+    fn schema() -> &'static [FieldSchema] {
+        static SCHEMA: &[FieldSchema] = &[
+            // --- Engine-read scalars (6) ---
+            FieldSchema {
+                label: "Tag",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "LocName",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MarkDown",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MarkUp",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnOpenStore",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "BuySellFlag",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // --- Engine-read list ---
+            FieldSchema {
+                label: "ItemList",
+                expected_type: GffType::List,
+                required: false,
+                children: Some(ITEM_LIST_CHILDREN),
+            },
+            // --- Toolset-only fields (3) ---
+            FieldSchema {
+                label: "ResRef",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Comment",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ID",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+        ];
+        SCHEMA
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -462,5 +580,30 @@ mod tests {
         write_gff(&mut direct, &utm.to_gff()).expect("direct write succeeds");
 
         assert_eq!(via_typed, direct.into_inner());
+    }
+
+    #[test]
+    fn schema_field_count() {
+        assert_eq!(Utm::schema().len(), 10); // 6 engine + 1 list + 3 toolset
+    }
+
+    #[test]
+    fn schema_no_duplicate_labels() {
+        let schema = Utm::schema();
+        let mut labels: Vec<&str> = schema.iter().map(|f| f.label).collect();
+        labels.sort();
+        let before = labels.len();
+        labels.dedup();
+        assert_eq!(before, labels.len(), "duplicate labels in UTM schema");
+    }
+
+    #[test]
+    fn schema_item_list_has_children() {
+        let item_list = Utm::schema()
+            .iter()
+            .find(|f| f.label == "ItemList")
+            .unwrap();
+        assert!(item_list.children.is_some());
+        assert_eq!(item_list.children.unwrap().len(), 7);
     }
 }

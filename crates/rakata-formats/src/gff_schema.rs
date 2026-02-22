@@ -1,0 +1,227 @@
+//! Schema types for GFF field validation.
+//!
+//! Defines [`GffType`], [`FieldSchema`], and the [`GffSchema`] trait used to
+//! associate engine-derived field schemas with typed GFF resource wrappers.
+//!
+//! These types live in `rakata-formats` (next to [`GffValue`](crate::gff::GffValue))
+//! so both `rakata-generics` (schema provider) and `rakata-lint` (schema consumer)
+//! can depend on them without circular imports.
+
+use crate::gff::GffValue;
+
+/// Expected GFF field type, mirroring the variants of [`GffValue`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GffType {
+    /// `BYTE` — unsigned 8-bit integer.
+    UInt8,
+    /// `CHAR` — signed 8-bit integer.
+    Int8,
+    /// `WORD` — unsigned 16-bit integer.
+    UInt16,
+    /// `SHORT` — signed 16-bit integer.
+    Int16,
+    /// `DWORD` — unsigned 32-bit integer.
+    UInt32,
+    /// `INT` — signed 32-bit integer.
+    Int32,
+    /// `DWORD64` — unsigned 64-bit integer.
+    UInt64,
+    /// `INT64` — signed 64-bit integer.
+    Int64,
+    /// `FLOAT` — 32-bit float.
+    Single,
+    /// `DOUBLE` — 64-bit float.
+    Double,
+    /// `CExoString` — variable-length string.
+    String,
+    /// `CResRef` — resource reference (max 16 chars).
+    ResRef,
+    /// `CExoLocString` — localized string with optional StrRef.
+    LocalizedString,
+    /// `VOID` — raw binary data.
+    Binary,
+    /// Nested struct.
+    Struct,
+    /// List of structs.
+    List,
+}
+
+impl GffType {
+    /// Human-readable name matching the KotOR GFF wire-format type names.
+    pub fn name(self) -> &'static str {
+        match self {
+            GffType::UInt8 => "BYTE",
+            GffType::Int8 => "CHAR",
+            GffType::UInt16 => "WORD",
+            GffType::Int16 => "SHORT",
+            GffType::UInt32 => "DWORD",
+            GffType::Int32 => "INT",
+            GffType::UInt64 => "DWORD64",
+            GffType::Int64 => "INT64",
+            GffType::Single => "FLOAT",
+            GffType::Double => "DOUBLE",
+            GffType::String => "CExoString",
+            GffType::ResRef => "CResRef",
+            GffType::LocalizedString => "CExoLocString",
+            GffType::Binary => "VOID",
+            GffType::Struct => "Struct",
+            GffType::List => "List",
+        }
+    }
+}
+
+/// Schema definition for a single GFF field.
+///
+/// Describes a field the K1 engine reads for a particular GFF resource type,
+/// as determined by Phase 0 Ghidra audits.
+#[derive(Debug, Clone)]
+pub struct FieldSchema {
+    /// GFF field label (e.g., `"Tag"`, `"Appearance_Type"`).
+    pub label: &'static str,
+    /// Expected GFF value type.
+    pub expected_type: GffType,
+    /// Whether the field is required for the engine to function correctly.
+    ///
+    /// Missing required fields produce warnings (the engine typically falls
+    /// back to a default, but the modder likely intended to set the field).
+    pub required: bool,
+    /// Sub-schema for List elements or Struct children. `None` for leaf fields.
+    ///
+    /// When present, validation recurses into each list element or the inner
+    /// struct, checking fields against this child schema.
+    pub children: Option<&'static [FieldSchema]>,
+}
+
+/// Trait providing the engine-derived field schema for a GFF resource type.
+///
+/// Implemented by typed generics (e.g., `Utw`, `Utc`) to expose the full
+/// engine schema — including fields not modeled as struct fields. The schema
+/// is the single source of truth for GFF field validation.
+///
+/// # Example
+///
+/// ```
+/// use rakata_formats::gff_schema::{FieldSchema, GffSchema, GffType};
+///
+/// struct MyType;
+///
+/// impl GffSchema for MyType {
+///     fn schema() -> &'static [FieldSchema] {
+///         &[
+///             FieldSchema {
+///                 label: "Tag",
+///                 expected_type: GffType::String,
+///                 required: false,
+///                 children: None,
+///             },
+///         ]
+///     }
+/// }
+///
+/// assert_eq!(MyType::schema().len(), 1);
+/// ```
+pub trait GffSchema {
+    /// Returns the root field schema for this GFF resource type.
+    fn schema() -> &'static [FieldSchema];
+}
+
+/// Map a [`GffValue`] variant to its corresponding [`GffType`].
+///
+/// Extension variants not part of the standard GFF V3.2 type set are mapped
+/// to their logical equivalents:
+/// - [`GffValue::Vector3`] / [`GffValue::Vector4`] → [`GffType::Binary`]
+/// - [`GffValue::StrRef`] → [`GffType::UInt32`]
+pub fn gff_value_type(value: &GffValue) -> GffType {
+    match value {
+        GffValue::UInt8(_) => GffType::UInt8,
+        GffValue::Int8(_) => GffType::Int8,
+        GffValue::UInt16(_) => GffType::UInt16,
+        GffValue::Int16(_) => GffType::Int16,
+        GffValue::UInt32(_) => GffType::UInt32,
+        GffValue::Int32(_) => GffType::Int32,
+        GffValue::UInt64(_) => GffType::UInt64,
+        GffValue::Int64(_) => GffType::Int64,
+        GffValue::Single(_) => GffType::Single,
+        GffValue::Double(_) => GffType::Double,
+        GffValue::String(_) => GffType::String,
+        GffValue::ResRef(_) => GffType::ResRef,
+        GffValue::LocalizedString(_) => GffType::LocalizedString,
+        GffValue::Binary(_) => GffType::Binary,
+        GffValue::Struct(_) => GffType::Struct,
+        GffValue::List(_) => GffType::List,
+        GffValue::Vector4(_) => GffType::Binary,
+        GffValue::Vector3(_) => GffType::Binary,
+        GffValue::StrRef(_) => GffType::UInt32,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gff::GffLocalizedString;
+    use rakata_core::StrRef;
+
+    #[test]
+    fn gff_type_name_roundtrip() {
+        assert_eq!(GffType::UInt8.name(), "BYTE");
+        assert_eq!(GffType::String.name(), "CExoString");
+        assert_eq!(GffType::ResRef.name(), "CResRef");
+        assert_eq!(GffType::LocalizedString.name(), "CExoLocString");
+        assert_eq!(GffType::Binary.name(), "VOID");
+        assert_eq!(GffType::List.name(), "List");
+    }
+
+    #[test]
+    fn gff_value_type_maps_standard_types() {
+        assert_eq!(gff_value_type(&GffValue::UInt8(0)), GffType::UInt8);
+        assert_eq!(gff_value_type(&GffValue::Int32(0)), GffType::Int32);
+        assert_eq!(
+            gff_value_type(&GffValue::String("x".into())),
+            GffType::String
+        );
+        assert_eq!(
+            gff_value_type(&GffValue::ResRef("x".into())),
+            GffType::ResRef
+        );
+        assert_eq!(
+            gff_value_type(&GffValue::LocalizedString(GffLocalizedString::new(
+                StrRef::invalid()
+            ))),
+            GffType::LocalizedString
+        );
+        assert_eq!(gff_value_type(&GffValue::Binary(vec![])), GffType::Binary);
+    }
+
+    #[test]
+    fn gff_value_type_maps_extension_types() {
+        assert_eq!(
+            gff_value_type(&GffValue::Vector3([0.0; 3])),
+            GffType::Binary
+        );
+        assert_eq!(
+            gff_value_type(&GffValue::Vector4([0.0; 4])),
+            GffType::Binary
+        );
+        assert_eq!(
+            gff_value_type(&GffValue::StrRef(StrRef::invalid())),
+            GffType::UInt32
+        );
+    }
+
+    #[test]
+    fn gff_schema_trait_is_implementable() {
+        struct TestType;
+        impl GffSchema for TestType {
+            fn schema() -> &'static [FieldSchema] {
+                &[FieldSchema {
+                    label: "Tag",
+                    expected_type: GffType::String,
+                    required: false,
+                    children: None,
+                }]
+            }
+        }
+        assert_eq!(TestType::schema().len(), 1);
+        assert_eq!(TestType::schema()[0].label, "Tag");
+    }
+}

@@ -33,6 +33,7 @@ use crate::gff_helpers::{
 };
 use rakata_core::StrRef;
 use rakata_formats::{
+    gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -489,6 +490,249 @@ pub fn write_uti_to_vec(uti: &Uti) -> Result<Vec<u8>, UtiError> {
     Ok(cursor.into_inner())
 }
 
+/// UTI `PropertiesList` entry child schema.
+static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "PropertyName",
+        expected_type: GffType::UInt16,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Subtype",
+        expected_type: GffType::UInt16,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "CostTable",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "CostValue",
+        expected_type: GffType::UInt16,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Param1",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Param1Value",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "ChanceAppear",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Useable",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "UsesPerDay",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "UpgradeType",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+];
+
+impl GffSchema for Uti {
+    fn schema() -> &'static [FieldSchema] {
+        static SCHEMA: &[FieldSchema] = &[
+            // --- Engine-read scalars (20) ---
+            FieldSchema {
+                label: "BaseItem",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Tag",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Identified",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Description",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DescIdentified",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "LocalizedName",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "StackSize",
+                expected_type: GffType::UInt16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Stolen",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Upgrades",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Dropable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Pickpocketable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "NonEquippable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ModelVariation",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "TextureVar",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Charges",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MaxCharges",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "NewItem",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DELETING",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "AddCost",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Plot",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // --- Engine-read list ---
+            FieldSchema {
+                label: "PropertiesList",
+                expected_type: GffType::List,
+                required: false,
+                children: Some(PROPERTIES_LIST_CHILDREN),
+            },
+            // --- Toolset-only fields (7) ---
+            FieldSchema {
+                label: "TemplateResRef",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Comment",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "PaletteID",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Cost",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "BodyVariation",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "UpgradeLevel",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ModelPart1",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+        ];
+        SCHEMA
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -714,5 +958,30 @@ mod tests {
         assert!(is_armor_base_item(103));
         assert!(!is_armor_base_item(1));
         assert!(!is_armor_base_item(-1));
+    }
+
+    #[test]
+    fn schema_field_count() {
+        assert_eq!(Uti::schema().len(), 28); // 20 engine + 1 list + 7 toolset
+    }
+
+    #[test]
+    fn schema_no_duplicate_labels() {
+        let schema = Uti::schema();
+        let mut labels: Vec<&str> = schema.iter().map(|f| f.label).collect();
+        labels.sort();
+        let before = labels.len();
+        labels.dedup();
+        assert_eq!(before, labels.len(), "duplicate labels in UTI schema");
+    }
+
+    #[test]
+    fn schema_properties_list_has_children() {
+        let props = Uti::schema()
+            .iter()
+            .find(|f| f.label == "PropertiesList")
+            .unwrap();
+        assert!(props.children.is_some());
+        assert_eq!(props.children.unwrap().len(), 10);
     }
 }

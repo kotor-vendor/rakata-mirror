@@ -41,6 +41,7 @@ use crate::gff_helpers::{
 };
 use rakata_core::StrRef;
 use rakata_formats::{
+    gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -1139,6 +1140,559 @@ fn get_map_point_f32(structure: &GffStruct, label: &str) -> Option<f32> {
     }
 }
 
+/// ARE `Rooms` list entry child schema.
+static ROOMS_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "RoomName",
+        expected_type: GffType::String,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "EnvAudio",
+        expected_type: GffType::Int32,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "AmbientScale",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "ForceRating",
+        expected_type: GffType::Int32,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "DisableWeather",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+];
+
+/// ARE `Map` struct child schema.
+static MAP_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "MapResX",
+        expected_type: GffType::Int32,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "NorthAxis",
+        expected_type: GffType::Int32,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "MapZoom",
+        expected_type: GffType::Int32,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "MapPt1X",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "MapPt1Y",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "MapPt2X",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "MapPt2Y",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "WorldPt1X",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "WorldPt1Y",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "WorldPt2X",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "WorldPt2Y",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+];
+
+/// ARE `Expansion_List` entry child schema.
+static EXPANSION_LIST_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Expansion_Name",
+        expected_type: GffType::LocalizedString,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Expansion_ID",
+        expected_type: GffType::Int32,
+        required: false,
+        children: None,
+    },
+];
+
+impl GffSchema for Are {
+    fn schema() -> &'static [FieldSchema] {
+        static SCHEMA: &[FieldSchema] = &[
+            // ===== Identity =====
+            FieldSchema {
+                label: "ID",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Creator_ID",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Version",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Comments",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Name",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Tag",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            // ===== Scripts (4) =====
+            FieldSchema {
+                label: "OnHeartbeat",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnUserDefined",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnEnter",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnExit",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            // ===== Flags & mode =====
+            FieldSchema {
+                label: "Flags",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "CameraStyle",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DefaultEnvMap",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Unescapable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "RestrictMode",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // ===== Weather (5) =====
+            FieldSchema {
+                label: "ChanceRain",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ChanceSnow",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ChanceLightning",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "WindPower",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ChanceFog",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            // ===== Lighting (20) =====
+            FieldSchema {
+                label: "MoonAmbientColor",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MoonDiffuseColor",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MoonFogColor",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "SunAmbientColor",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "SunDiffuseColor",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "SunFogColor",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DynAmbientColor",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MoonFogNear",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MoonFogFar",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "SunFogNear",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "SunFogFar",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MoonFogOn",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "SunFogOn",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MoonShadows",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "SunShadows",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DayNightCycle",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "IsNight",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ShadowOpacity",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "LightingScheme",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "NoRest",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // ===== Skill modifiers (2) =====
+            FieldSchema {
+                label: "ModSpotCheck",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ModListenCheck",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            // ===== Grass (10) =====
+            FieldSchema {
+                label: "Grass_Diffuse",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Grass_Ambient",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Grass_Density",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Grass_QuadSize",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Grass_TexName",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Grass_Prob_LL",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Grass_Prob_LR",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Grass_Prob_UL",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Grass_Prob_UR",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "AlphaTest",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            // ===== Stealth / transition (save-state) (7) =====
+            FieldSchema {
+                label: "StealthXPMax",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "StealthXPCurrent",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "StealthXPLoss",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "StealthXPEnabled",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "TransPending",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "TransPendNextID",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "TransPendCurrID",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // ===== Other =====
+            FieldSchema {
+                label: "LoadScreenID",
+                expected_type: GffType::UInt16,
+                required: false,
+                children: None,
+            },
+            // ===== Lists (2) + Structs (2) =====
+            FieldSchema {
+                label: "Rooms",
+                expected_type: GffType::List,
+                required: false,
+                children: Some(ROOMS_CHILDREN),
+            },
+            FieldSchema {
+                label: "Expansion_List",
+                expected_type: GffType::List,
+                required: false,
+                children: Some(EXPANSION_LIST_CHILDREN),
+            },
+            FieldSchema {
+                label: "Map",
+                expected_type: GffType::Struct,
+                required: false,
+                children: Some(MAP_CHILDREN),
+            },
+            FieldSchema {
+                label: "MiniGame",
+                expected_type: GffType::Struct,
+                required: false,
+                children: None,
+            },
+            // ===== Toolset / K2 / NWN fields =====
+            FieldSchema {
+                label: "DisableTransit",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "NoHangBack",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "PlayerOnly",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "PlayerVsPlayer",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Grass_Emissive",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+        ];
+        SCHEMA
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1404,5 +1958,34 @@ mod tests {
         let gff = are.to_gff();
         let from_gff = rakata_formats::write_gff_to_vec(&gff).expect("gff encode");
         assert_eq!(from_are, from_gff);
+    }
+
+    #[test]
+    fn schema_field_count() {
+        assert_eq!(Are::schema().len(), 69);
+    }
+
+    #[test]
+    fn schema_no_duplicate_labels() {
+        let schema = Are::schema();
+        let mut labels: Vec<&str> = schema.iter().map(|f| f.label).collect();
+        labels.sort();
+        let before = labels.len();
+        labels.dedup();
+        assert_eq!(before, labels.len(), "duplicate labels in ARE schema");
+    }
+
+    #[test]
+    fn schema_rooms_has_children() {
+        let rooms = Are::schema().iter().find(|f| f.label == "Rooms").unwrap();
+        assert!(rooms.children.is_some());
+        assert_eq!(rooms.children.unwrap().len(), 5);
+    }
+
+    #[test]
+    fn schema_map_has_children() {
+        let map = Are::schema().iter().find(|f| f.label == "Map").unwrap();
+        assert!(map.children.is_some());
+        assert_eq!(map.children.unwrap().len(), 11);
     }
 }

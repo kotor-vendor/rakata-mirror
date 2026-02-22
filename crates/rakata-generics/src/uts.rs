@@ -30,6 +30,7 @@ use crate::gff_helpers::{
 };
 use rakata_core::StrRef;
 use rakata_formats::{
+    gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -392,6 +393,205 @@ pub fn write_uts_to_vec(uts: &Uts) -> Result<Vec<u8>, UtsError> {
     Ok(cursor.into_inner())
 }
 
+/// UTS `Sounds` list entry child schema.
+static SOUNDS_CHILDREN: &[FieldSchema] = &[FieldSchema {
+    label: "Sound",
+    expected_type: GffType::ResRef,
+    required: false,
+    children: None,
+}];
+
+impl GffSchema for Uts {
+    fn schema() -> &'static [FieldSchema] {
+        static SCHEMA: &[FieldSchema] = &[
+            // --- Engine-read scalars (23) ---
+            FieldSchema {
+                label: "Tag",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Active",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Positional",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Looping",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Volume",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "VolumeVrtn",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Times",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "PitchVariation",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Hours",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "GeneratedType",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Interval",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "IntervalVrtn",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MinDistance",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MaxDistance",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Continuous",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Random",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "FixedVariance",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "RandomPosition",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "RandomRangeX",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "RandomRangeY",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "XPosition",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "YPosition",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ZPosition",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            // --- Engine-read list ---
+            FieldSchema {
+                label: "Sounds",
+                expected_type: GffType::List,
+                required: false,
+                children: Some(SOUNDS_CHILDREN),
+            },
+            // --- Toolset-only fields (6) ---
+            FieldSchema {
+                label: "TemplateResRef",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "LocName",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Comment",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Elevation",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Priority",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "PaletteID",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+        ];
+        SCHEMA
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -571,5 +771,27 @@ mod tests {
         write_gff(&mut direct, &uts.to_gff()).expect("direct write succeeds");
 
         assert_eq!(via_typed, direct.into_inner());
+    }
+
+    #[test]
+    fn schema_field_count() {
+        assert_eq!(Uts::schema().len(), 30); // 23 engine + 1 list + 6 toolset
+    }
+
+    #[test]
+    fn schema_no_duplicate_labels() {
+        let schema = Uts::schema();
+        let mut labels: Vec<&str> = schema.iter().map(|f| f.label).collect();
+        labels.sort();
+        let before = labels.len();
+        labels.dedup();
+        assert_eq!(before, labels.len(), "duplicate labels in UTS schema");
+    }
+
+    #[test]
+    fn schema_sounds_has_children() {
+        let sounds = Uts::schema().iter().find(|f| f.label == "Sounds").unwrap();
+        assert!(sounds.children.is_some());
+        assert_eq!(sounds.children.unwrap().len(), 1);
     }
 }

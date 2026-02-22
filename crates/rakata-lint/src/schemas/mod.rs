@@ -15,6 +15,8 @@ pub mod ifo;
 pub mod utc;
 /// UTD (Door) field schema.
 pub mod utd;
+/// UTE (Encounter) field schema.
+pub mod ute;
 /// UTI (Item) field schema.
 pub mod uti;
 /// UTM (Store / Merchant) field schema.
@@ -25,7 +27,5 @@ pub mod utp;
 pub mod uts;
 /// UTT (Trigger) field schema.
 pub mod utt;
-/// UTE (Encounter) field schema.
-pub mod ute;
 /// UTW (Waypoint) field schema.
 pub mod utw;

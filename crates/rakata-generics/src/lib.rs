@@ -13,12 +13,20 @@ pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-uts-utt-utw-bootstrap";
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
+/// DLG (`.dlg`) schema-only stub — full typed model deferred.
+pub mod dlg;
+/// GIT (`.git`) schema-only stub — full typed model deferred.
+pub mod git;
+/// IFO (`.ifo`) schema-only stub — full typed model deferred.
+pub mod ifo;
 /// Shared typed components reused across generic wrappers.
 pub mod shared;
 /// Typed UTC (`.utc`) model and conversion helpers.
 pub mod utc;
 /// Typed UTD (`.utd`) model and conversion helpers.
 pub mod utd;
+/// UTE (`.ute`) schema-only stub — full typed model deferred.
+pub mod ute;
 /// Typed UTI (`.uti`) model and conversion helpers.
 pub mod uti;
 /// Typed UTM (`.utm`) model and conversion helpers.
@@ -48,6 +56,12 @@ pub use are::AreError;
 pub use are::AreMap;
 /// Typed nested room model for ARE resources.
 pub use are::AreRoom;
+/// Stub DLG type — schema only.
+pub use dlg::Dlg;
+/// Stub GIT type — schema only.
+pub use git::Git;
+/// Stub IFO type — schema only.
+pub use ifo::Ifo;
 /// Shared script hook bundle for door/placeable trap-related scripts.
 pub use shared::CommonTrapScripts;
 /// Shared inventory grid/repository position.
@@ -82,6 +96,8 @@ pub use utd::write_utd_to_vec;
 pub use utd::Utd;
 /// Errors produced while reading/writing typed UTD data.
 pub use utd::UtdError;
+/// Stub UTE type — schema only.
+pub use ute::Ute;
 /// Reads typed UTI data from a reader.
 pub use uti::read_uti;
 /// Reads typed UTI data from bytes.

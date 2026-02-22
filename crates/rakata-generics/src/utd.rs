@@ -27,6 +27,7 @@ use crate::gff_helpers::{
 use crate::shared::{CommonTrapScripts, TrapSettings};
 use rakata_core::StrRef;
 use rakata_formats::{
+    gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -652,6 +653,409 @@ pub fn write_utd_to_vec(utd: &Utd) -> Result<Vec<u8>, UtdError> {
     Ok(cursor.into_inner())
 }
 
+impl GffSchema for Utd {
+    fn schema() -> &'static [FieldSchema] {
+        static SCHEMA: &[FieldSchema] = &[
+            // --- Identity ---
+            FieldSchema {
+                label: "Tag",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "LocName",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Description",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Conversation",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Faction",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            // --- Appearance ---
+            FieldSchema {
+                label: "Appearance",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "GenericType",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OpenState",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // --- Combat / durability ---
+            FieldSchema {
+                label: "HP",
+                expected_type: GffType::Int16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "CurrentHP",
+                expected_type: GffType::Int16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Hardness",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Fort",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Ref",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Will",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // --- Flags ---
+            FieldSchema {
+                label: "Plot",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Static",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Invulnerable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Min1HP",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // --- Lock / key ---
+            FieldSchema {
+                label: "Locked",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Lockable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OpenLockDC",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "CloseLockDC",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "SecretDoorDC",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "KeyName",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "KeyRequired",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "AutoRemoveKey",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // --- Bearing ---
+            FieldSchema {
+                label: "Bearing",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            // --- Portrait ---
+            FieldSchema {
+                label: "PortraitId",
+                expected_type: GffType::UInt16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Portrait",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            // --- Transition ---
+            FieldSchema {
+                label: "LinkedToFlags",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "LinkedTo",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "LinkedToModule",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "TransitionDestination",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "LoadScreenID",
+                expected_type: GffType::UInt16,
+                required: false,
+                children: None,
+            },
+            // --- Trap fields (7) ---
+            FieldSchema {
+                label: "TrapType",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "TrapDisarmable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "TrapDetectable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DisarmDC",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "TrapDetectDC",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "TrapFlag",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "TrapOneShot",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // --- Scripts (15) ---
+            FieldSchema {
+                label: "OnClosed",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnDamaged",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnDeath",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnDisarm",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnHeartbeat",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnLock",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnMeleeAttacked",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnOpen",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnSpellCastAt",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnTrapTriggered",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnUnlock",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnUserDefined",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnClick",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnFailToOpen",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OnDialog",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            // --- Toolset-only fields ---
+            FieldSchema {
+                label: "TemplateResRef",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Comment",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "PaletteID",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "AnimationState",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OpenLockDiff",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "OpenLockDiffMod",
+                expected_type: GffType::Int8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "NotBlastable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Interruptable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+        ];
+        SCHEMA
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -796,5 +1200,20 @@ mod tests {
         write_gff(&mut direct, &utd.to_gff()).expect("direct write succeeds");
 
         assert_eq!(via_typed, direct.into_inner());
+    }
+
+    #[test]
+    fn schema_field_count() {
+        assert_eq!(Utd::schema().len(), 64); // 34 core + 7 trap + 15 scripts + 8 toolset
+    }
+
+    #[test]
+    fn schema_no_duplicate_labels() {
+        let schema = Utd::schema();
+        let mut labels: Vec<&str> = schema.iter().map(|f| f.label).collect();
+        labels.sort();
+        let before = labels.len();
+        labels.dedup();
+        assert_eq!(before, labels.len(), "duplicate labels in UTD schema");
     }
 }

@@ -45,6 +45,8 @@ pub mod dds;
 pub mod erf;
 /// GFF binary container support.
 pub mod gff;
+/// GFF schema types for field validation.
+pub mod gff_schema;
 /// KEY index support.
 pub mod key;
 /// LIP binary lip-sync support.
@@ -212,6 +214,14 @@ pub use gff::GffLocalizedSubstring;
 pub use gff::GffStruct;
 /// In-memory GFF value type.
 pub use gff::GffValue;
+/// Map a [`GffValue`] variant to its corresponding [`GffType`].
+pub use gff_schema::gff_value_type;
+/// Schema definition for a single GFF field.
+pub use gff_schema::FieldSchema;
+/// Trait providing the engine-derived field schema for a GFF resource type.
+pub use gff_schema::GffSchema;
+/// Expected GFF field type, mirroring [`GffValue`] variants.
+pub use gff_schema::GffType;
 /// Packs KEY `(bif_index, resource_index)` parts into `resource_id`.
 pub use key::pack_resource_id;
 /// Reads KEY binary data from a reader at the current stream position.

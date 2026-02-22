@@ -36,6 +36,7 @@ use crate::gff_helpers::{
 };
 use rakata_core::StrRef;
 use rakata_formats::{
+    gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -1205,6 +1206,809 @@ fn write_skill_rank(skill: &mut GffStruct, rank: u8) {
     upsert_field(skill, "Rank", GffValue::UInt8(rank));
 }
 
+/// UTC `ClassList` entry child schema.
+static CLASS_LIST_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Class",
+        expected_type: GffType::Int32,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "ClassLevel",
+        expected_type: GffType::Int16,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "SpellsPerDayList",
+        expected_type: GffType::List,
+        required: false,
+        children: None,
+    },
+];
+
+/// UTC `FeatList` entry child schema.
+static FEAT_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
+    label: "Feat",
+    expected_type: GffType::UInt16,
+    required: false,
+    children: None,
+}];
+
+/// UTC `SkillList` entry child schema.
+static SKILL_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
+    label: "Rank",
+    expected_type: GffType::UInt8,
+    required: false,
+    children: None,
+}];
+
+/// UTC `SpecAbilityList` entry child schema.
+static SPEC_ABILITY_LIST_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Spell",
+        expected_type: GffType::UInt16,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "SpellFlags",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "SpellCasterLevel",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+];
+
+/// UTC `ItemList` entry child schema.
+static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "InventoryRes",
+        expected_type: GffType::ResRef,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Infinite",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "ObjectId",
+        expected_type: GffType::UInt32,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Dropable",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Repos_PosX",
+        expected_type: GffType::UInt16,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Repos_PosY",
+        expected_type: GffType::UInt16,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Repos_Posy",
+        expected_type: GffType::UInt16,
+        required: false,
+        children: None,
+    },
+];
+
+/// UTC `Equip_ItemList` entry child schema.
+static EQUIP_ITEM_LIST_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "EquippedRes",
+        expected_type: GffType::ResRef,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "ObjectId",
+        expected_type: GffType::UInt32,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Dropable",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+];
+
+impl GffSchema for Utc {
+    fn schema() -> &'static [FieldSchema] {
+        static SCHEMA: &[FieldSchema] = &[
+            // ===== ReadStatsFromGff scalars (57) =====
+            // --- Names / identity ---
+            FieldSchema {
+                label: "FirstName",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "LastName",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Description",
+                expected_type: GffType::LocalizedString,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "IsPC",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Tag",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Conversation",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Interruptable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // --- Demographics ---
+            FieldSchema {
+                label: "Age",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Gender",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "StartingPackage",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Race",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Subrace",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "SubraceIndex",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Deity",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            // --- Ability scores ---
+            FieldSchema {
+                label: "Str",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Dex",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Int",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Wis",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Con",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Cha",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "NaturalAC",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // --- Audio / gold ---
+            FieldSchema {
+                label: "SoundSetFile",
+                expected_type: GffType::UInt16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Gold",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            // --- Flags ---
+            FieldSchema {
+                label: "Invulnerable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Plot",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Min1HP",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "PartyInteract",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "NotReorienting",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Disarmable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // --- Combat / experience ---
+            FieldSchema {
+                label: "Experience",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            // --- Portrait ---
+            FieldSchema {
+                label: "PortraitId",
+                expected_type: GffType::UInt16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Portrait",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            // --- Alignment ---
+            FieldSchema {
+                label: "GoodEvil",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // --- Appearance ---
+            FieldSchema {
+                label: "Color_Skin",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Color_Hair",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Color_Tattoo1",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Color_Tattoo2",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Phenotype",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Appearance_Type",
+                expected_type: GffType::UInt16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Appearance_Head",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DuplicatingHead",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "UseBackupHead",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // --- Faction ---
+            FieldSchema {
+                label: "FactionID",
+                expected_type: GffType::UInt16,
+                required: false,
+                children: None,
+            },
+            // --- CR / AI ---
+            FieldSchema {
+                label: "ChallengeRating",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "AIState",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "BodyBag",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "PerceptionRange",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // --- Saves (engine reads bonus, NOT SaveWill/SaveFortitude) ---
+            FieldSchema {
+                label: "willbonus",
+                expected_type: GffType::Int16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "fortbonus",
+                expected_type: GffType::Int16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "refbonus",
+                expected_type: GffType::Int16,
+                required: false,
+                children: None,
+            },
+            // --- Hit points / force ---
+            FieldSchema {
+                label: "HitPoints",
+                expected_type: GffType::Int16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ForcePoints",
+                expected_type: GffType::Int16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "CurrentHitPoints",
+                expected_type: GffType::Int16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "CurrentForce",
+                expected_type: GffType::Int16,
+                required: false,
+                children: None,
+            },
+            // --- Skill points / movement ---
+            FieldSchema {
+                label: "SkillPoints",
+                expected_type: GffType::UInt16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MovementRate",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "WalkRate",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            // ===== LoadCreature scalars (13) =====
+            FieldSchema {
+                label: "CreatureSize",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "IsDestroyable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "IsRaiseable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DeadSelectable",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "AmbientAnimState",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Animation",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "CreatnScrptFird",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "PM_IsDisguised",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "PM_Appearance",
+                expected_type: GffType::UInt16,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Listening",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "AreaId",
+                expected_type: GffType::UInt32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DetectMode",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "StealthMode",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            // ===== Scripts (14) =====
+            FieldSchema {
+                label: "ScriptHeartbeat",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ScriptOnNotice",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ScriptSpellAt",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ScriptAttacked",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ScriptDamaged",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ScriptDisturbed",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ScriptEndRound",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ScriptDialogue",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ScriptSpawn",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ScriptRested",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ScriptDeath",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ScriptUserDefine",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ScriptOnBlocked",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "ScriptEndDialogue",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            // ===== Lists (7) =====
+            FieldSchema {
+                label: "ClassList",
+                expected_type: GffType::List,
+                required: false,
+                children: Some(CLASS_LIST_CHILDREN),
+            },
+            FieldSchema {
+                label: "FeatList",
+                expected_type: GffType::List,
+                required: false,
+                children: Some(FEAT_LIST_CHILDREN),
+            },
+            FieldSchema {
+                label: "SkillList",
+                expected_type: GffType::List,
+                required: false,
+                children: Some(SKILL_LIST_CHILDREN),
+            },
+            FieldSchema {
+                label: "Equip_ItemList",
+                expected_type: GffType::List,
+                required: false,
+                children: Some(EQUIP_ITEM_LIST_CHILDREN),
+            },
+            FieldSchema {
+                label: "ItemList",
+                expected_type: GffType::List,
+                required: false,
+                children: Some(ITEM_LIST_CHILDREN),
+            },
+            FieldSchema {
+                label: "SpecAbilityList",
+                expected_type: GffType::List,
+                required: false,
+                children: Some(SPEC_ABILITY_LIST_CHILDREN),
+            },
+            FieldSchema {
+                label: "LvlStatList",
+                expected_type: GffType::List,
+                required: false,
+                children: None,
+            },
+            // ===== Toolset-only / K2 / computed (17) =====
+            FieldSchema {
+                label: "TemplateResRef",
+                expected_type: GffType::ResRef,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Comment",
+                expected_type: GffType::String,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "PaletteID",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "SaveWill",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "SaveFortitude",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "BodyVariation",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "TextureVar",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Morale",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MoraleRecovery",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MoraleBreakpoint",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "BlindSpot",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "MultiplierSet",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "NoPermDeath",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "IgnoreCrePath",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "Hologram",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "WillNotRender",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "LawfulChaotic",
+                expected_type: GffType::UInt8,
+                required: false,
+                children: None,
+            },
+        ];
+        SCHEMA
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1544,5 +2348,47 @@ mod tests {
                 None => panic!("missing field {label}"),
             })
             .collect::<Vec<_>>()
+    }
+
+    #[test]
+    fn schema_field_count() {
+        assert_eq!(Utc::schema().len(), 108);
+    }
+
+    #[test]
+    fn schema_no_duplicate_labels() {
+        let schema = Utc::schema();
+        let mut labels: Vec<&str> = schema.iter().map(|f| f.label).collect();
+        labels.sort();
+        let before = labels.len();
+        labels.dedup();
+        assert_eq!(before, labels.len(), "duplicate labels in UTC schema");
+    }
+
+    #[test]
+    fn schema_has_expected_list_children() {
+        let schema = Utc::schema();
+        let expected: &[(&str, usize)] = &[
+            ("ClassList", 3),
+            ("FeatList", 1),
+            ("SkillList", 1),
+            ("SpecAbilityList", 3),
+            ("ItemList", 7),
+            ("Equip_ItemList", 3),
+        ];
+        for (label, child_count) in expected {
+            let field = schema
+                .iter()
+                .find(|f| f.label == *label)
+                .unwrap_or_else(|| panic!("missing list field {label}"));
+            let children = field
+                .children
+                .unwrap_or_else(|| panic!("{label} should have children"));
+            assert_eq!(
+                children.len(),
+                *child_count,
+                "{label} children count mismatch"
+            );
+        }
     }
 }

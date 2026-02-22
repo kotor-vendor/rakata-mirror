@@ -5,11 +5,12 @@
 
 use std::collections::HashMap;
 use std::fs;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
-use rakata_core::ResRef;
+use rakata_core::{ResRef, ResourceId};
 use rakata_core::ResourceTypeCode;
 use rakata_formats::{
     read_bif_from_bytes, read_key_from_bytes, Bif, BifBinaryError, Key, KeyBinaryError,
@@ -141,6 +142,10 @@ impl KeyFile {
     /// Resolves one payload by `(resref, type)`.
     ///
     /// Returns `Ok(None)` when the KEY has no matching entry.
+    ///
+    /// This uses seek-based I/O to read only the requested resource from the
+    /// BIF file, avoiding loading the entire (often hundreds of MB) BIF into
+    /// memory.
     pub fn resource(
         &self,
         resref: &ResRef,
@@ -151,14 +156,95 @@ impl KeyFile {
         };
 
         let bif_index = entry.resource_id.bif_index();
-        let bif = self.read_bif_by_index(bif_index)?;
-        let Some(data) = bif.resource_by_id(entry.resource_id) else {
-            return Err(KeyFileError::MissingBifResource {
-                bif_index,
-                resource_id: entry.resource_id.raw(),
+        let data = self.read_resource_by_seek(bif_index, entry.resource_id)?;
+        Ok(Some(data))
+    }
+
+    /// Reads a single resource from a BIF file using seek-based I/O.
+    ///
+    /// Instead of loading the entire BIF into memory, this reads only the BIF
+    /// variable table header (a few KB) and then seeks directly to the
+    /// requested resource's data. This is dramatically more memory-efficient
+    /// for large BIF files.
+    pub fn read_resource_by_seek(
+        &self,
+        bif_index: u32,
+        resource_id: ResourceId,
+    ) -> Result<Vec<u8>, KeyFileError> {
+        let path = self
+            .bif_path_by_index(bif_index)
+            .ok_or(KeyFileError::MissingBifIndex { bif_index })?;
+
+        let mut file = fs::File::open(&path).map_err(|source| KeyFileError::Io {
+            path: path.clone(),
+            source,
+        })?;
+
+        // Read BIF header: signature (8) + var_count (4) + fixed_count (4) + var_table_offset (4)
+        let mut header = [0u8; 20];
+        file.read_exact(&mut header).map_err(|source| KeyFileError::Io {
+            path: path.clone(),
+            source,
+        })?;
+
+        if &header[0..4] != b"BIFF" {
+            return Err(KeyFileError::Io {
+                path: path.clone(),
+                source: std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "BIF signature mismatch",
+                ),
             });
-        };
-        Ok(Some(data.to_vec()))
+        }
+
+        let var_count = u32::from_le_bytes(header[8..12].try_into().unwrap()) as usize;
+        let var_table_offset = u32::from_le_bytes(header[16..20].try_into().unwrap());
+
+        // Seek to variable table and scan for matching resource_id
+        file.seek(SeekFrom::Start(var_table_offset as u64))
+            .map_err(|source| KeyFileError::Io {
+                path: path.clone(),
+                source,
+            })?;
+
+        let target_id = resource_id.raw();
+        let mut entry_buf = [0u8; 16];
+        let mut found: Option<(u32, u32)> = None;
+
+        for _ in 0..var_count {
+            file.read_exact(&mut entry_buf).map_err(|source| KeyFileError::Io {
+                path: path.clone(),
+                source,
+            })?;
+
+            let entry_id = u32::from_le_bytes(entry_buf[0..4].try_into().unwrap());
+            if entry_id == target_id {
+                let data_offset = u32::from_le_bytes(entry_buf[4..8].try_into().unwrap());
+                let data_size = u32::from_le_bytes(entry_buf[8..12].try_into().unwrap());
+                found = Some((data_offset, data_size));
+                break;
+            }
+        }
+
+        let (data_offset, data_size) = found.ok_or(KeyFileError::MissingBifResource {
+            bif_index,
+            resource_id: target_id,
+        })?;
+
+        // Seek to data and read
+        file.seek(SeekFrom::Start(data_offset as u64))
+            .map_err(|source| KeyFileError::Io {
+                path: path.clone(),
+                source,
+            })?;
+
+        let mut data = vec![0u8; data_size as usize];
+        file.read_exact(&mut data).map_err(|source| KeyFileError::Io {
+            path: path.clone(),
+            source,
+        })?;
+
+        Ok(data)
     }
 }
 

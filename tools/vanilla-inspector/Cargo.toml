@@ -1,0 +1,11 @@
+[package]
+name = "vanilla-inspector"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rakata-core.workspace = true
+rakata-extract.workspace = true
+rakata-formats.workspace = true

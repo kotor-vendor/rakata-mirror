@@ -22,6 +22,7 @@
 //!   - tie-break: keep first entry after deterministic source-label sorting
 //!   - later duplicates are retained in collision metadata and ignored for lookup
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use rakata_core::{ResRef, ResRefError};
@@ -32,6 +33,7 @@ use rakata_formats::{
 use thiserror::Error;
 
 use crate::composite_module::{CompositeModule, CompositeModuleSource};
+use crate::keyfile::KeyFile;
 
 #[cfg(feature = "tracing")]
 macro_rules! trace_debug {
@@ -92,8 +94,8 @@ pub struct ResolverResult<'a> {
     pub resref: ResRef,
     /// Raw on-disk resource type code.
     pub resource_type: ResourceTypeCode,
-    /// Borrowed payload bytes.
-    pub data: &'a [u8],
+    /// Payload bytes (borrowed from in-memory sources, owned for seek-based).
+    pub data: Cow<'a, [u8]>,
 }
 
 /// Resolver output for a texture resource and optional TXI sidecar.
@@ -381,8 +383,11 @@ pub enum ResolverSourceRef<'a> {
     Override(&'a OverrideSource),
     /// Composite module source reference.
     CompositeModule(&'a CompositeModule),
-    /// KEY/BIF source reference.
+    /// KEY/BIF in-memory source reference (requires all BIFs loaded in memory).
     KeyBif(&'a KeyBifSource<'a>),
+    /// KEY/BIF seek-based source reference (reads individual resources from
+    /// disk on demand, without loading entire BIF files into memory).
+    KeyFile(&'a KeyFile),
 }
 
 /// Shared ordered resolver.
@@ -428,7 +433,7 @@ impl<'a> Resolver<'a> {
                     provenance: ResolutionProvenance::Override,
                     resref: resref.clone(),
                     resource_type,
-                    data,
+                    data: Cow::Borrowed(data),
                 })
             }
             ResolverSourceRef::CompositeModule(composite) => {
@@ -442,7 +447,7 @@ impl<'a> Resolver<'a> {
                     provenance: ResolutionProvenance::Composite(found.source),
                     resref: found.resref,
                     resource_type: found.resource_type,
-                    data: found.data,
+                    data: Cow::Borrowed(found.data),
                 })
             }
             ResolverSourceRef::KeyBif(key_bif) => {
@@ -461,8 +466,42 @@ impl<'a> Resolver<'a> {
                     },
                     resref: resref.clone(),
                     resource_type,
-                    data,
+                    data: Cow::Borrowed(data),
                 })
+            }
+            ResolverSourceRef::KeyFile(key_file) => {
+                let entry = key_file.resource_entry(resref, resource_type)?;
+                let bif_index = entry.resource_id.bif_index();
+                let resource_id = entry.resource_id;
+                match key_file.read_resource_by_seek(bif_index, resource_id) {
+                    Ok(data) => {
+                        trace_debug!(
+                            source = "key_file",
+                            bif_index,
+                            resource_id = resource_id.raw(),
+                            data_len = data.len(),
+                            "resolver hit"
+                        );
+                        Some(ResolverResult {
+                            provenance: ResolutionProvenance::KeyBif {
+                                bif_index,
+                                resource_id,
+                            },
+                            resref: resref.clone(),
+                            resource_type,
+                            data: Cow::Owned(data),
+                        })
+                    }
+                    Err(err) => {
+                        #[cfg(feature = "tracing")]
+                        tracing::debug!(
+                            error = %err,
+                            "key_file BIF seek read failed, treating as miss"
+                        );
+                        let _ = err;
+                        None
+                    }
+                }
             }
         }
     }
@@ -563,7 +602,7 @@ impl<'a> Resolver<'a> {
                 return Ok(None);
             }
         };
-        let tpc = read_tpc_from_bytes(resolved.texture.data)
+        let tpc = read_tpc_from_bytes(&resolved.texture.data)
             .map_err(|source| TpcHandoffError::ParseTpc { source })?;
         trace_debug!(
             payload_len = tpc.payload.len(),
@@ -746,7 +785,7 @@ mod tests {
             .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
             .expect("must resolve");
         assert_eq!(resolved.provenance, ResolutionProvenance::Override);
-        assert_eq!(resolved.data, b"override");
+        assert_eq!(&*resolved.data, b"override");
     }
 
     #[test]
@@ -785,7 +824,7 @@ mod tests {
                 resource_id,
             }
         );
-        assert_eq!(resolved.data, b"keybif");
+        assert_eq!(&*resolved.data, b"keybif");
 
         let missing_resref = ResRef::new("only_in_key").expect("resref");
         assert!(resolver
@@ -810,7 +849,7 @@ mod tests {
             resolved.provenance,
             ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
         );
-        assert_eq!(resolved.data, b"composite");
+        assert_eq!(&*resolved.data, b"composite");
     }
 
     #[test]
@@ -830,7 +869,7 @@ mod tests {
                 resource_id: ResourceId::from_parts(0, 1).expect("resource id"),
             }
         );
-        assert_eq!(resolved.data, b"keybif");
+        assert_eq!(&*resolved.data, b"keybif");
     }
 
     #[test]
@@ -900,7 +939,7 @@ mod tests {
                 resource_id: first_id,
             }
         );
-        assert_eq!(resolved.data, b"first");
+        assert_eq!(&*resolved.data, b"first");
     }
 
     #[test]
@@ -924,7 +963,7 @@ mod tests {
         let resolved = resolver
             .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
             .expect("must resolve");
-        assert_eq!(resolved.data, b"override");
+        assert_eq!(&*resolved.data, b"override");
         assert_eq!(resolved.provenance, ResolutionProvenance::Override);
 
         let resolver_without_override = Resolver::new()
@@ -933,7 +972,7 @@ mod tests {
         let resolved = resolver_without_override
             .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
             .expect("must resolve");
-        assert_eq!(resolved.data, b"composite");
+        assert_eq!(&*resolved.data, b"composite");
         assert_eq!(
             resolved.provenance,
             ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
@@ -943,7 +982,7 @@ mod tests {
         let resolved = resolver_key_only
             .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
             .expect("must resolve");
-        assert_eq!(resolved.data, b"keybif");
+        assert_eq!(&*resolved.data, b"keybif");
         assert_eq!(
             resolved.provenance,
             ResolutionProvenance::KeyBif {
@@ -977,7 +1016,7 @@ mod tests {
         let resolved = resolver
             .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
             .expect("must resolve");
-        assert_eq!(resolved.data, b"override");
+        assert_eq!(&*resolved.data, b"override");
     }
 
     #[test]
@@ -1005,7 +1044,7 @@ mod tests {
         let resolved = resolver
             .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
             .expect("must resolve");
-        assert_eq!(resolved.data, b"early");
+        assert_eq!(&*resolved.data, b"early");
     }
 
     #[test]
@@ -1048,8 +1087,8 @@ mod tests {
         let resolved = resolver
             .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Tpc))
             .expect("must resolve");
-        assert_eq!(resolved.texture.data, b"texture");
-        assert_eq!(resolved.txi.expect("txi").data, b"mipmap 0");
+        assert_eq!(&*resolved.texture.data, b"texture");
+        assert_eq!(&*resolved.txi.expect("txi").data, b"mipmap 0");
     }
 
     #[test]
@@ -1083,13 +1122,13 @@ mod tests {
             .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Tpc))
             .expect("must resolve");
         assert_eq!(resolved.texture.provenance, ResolutionProvenance::Override);
-        assert_eq!(resolved.texture.data, b"override-texture");
+        assert_eq!(&*resolved.texture.data, b"override-texture");
         let txi = resolved.txi.expect("txi");
         assert_eq!(
             txi.provenance,
             ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
         );
-        assert_eq!(txi.data, b"composite-txi");
+        assert_eq!(&*txi.data, b"composite-txi");
     }
 
     #[test]
@@ -1121,20 +1160,20 @@ mod tests {
         let resolved_tpc = resolver
             .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Tpc))
             .expect("tpc");
-        assert_eq!(resolved_tpc.texture.data, b"tpc");
-        assert_eq!(resolved_tpc.txi.expect("txi").data, b"mipmap 0");
+        assert_eq!(&*resolved_tpc.texture.data, b"tpc");
+        assert_eq!(&*resolved_tpc.txi.expect("txi").data, b"mipmap 0");
 
         let resolved_tga = resolver
             .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Tga))
             .expect("tga");
-        assert_eq!(resolved_tga.texture.data, b"tga");
-        assert_eq!(resolved_tga.txi.expect("txi").data, b"mipmap 0");
+        assert_eq!(&*resolved_tga.texture.data, b"tga");
+        assert_eq!(&*resolved_tga.txi.expect("txi").data, b"mipmap 0");
 
         let resolved_dds = resolver
             .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Dds))
             .expect("dds");
-        assert_eq!(resolved_dds.texture.data, b"dds");
-        assert_eq!(resolved_dds.txi.expect("txi").data, b"mipmap 0");
+        assert_eq!(&*resolved_dds.texture.data, b"dds");
+        assert_eq!(&*resolved_dds.txi.expect("txi").data, b"mipmap 0");
     }
 
     #[test]
@@ -1165,10 +1204,10 @@ mod tests {
             .resolve_tpc_with_txi_handoff(&resref)
             .expect("handoff parse")
             .expect("resolved");
-        assert_eq!(handoff.resolved.texture.data, tpc_bytes);
+        assert_eq!(&*handoff.resolved.texture.data, &*tpc_bytes);
         assert_eq!(handoff.tpc.payload, payload);
         assert_eq!(handoff.tpc.txi_footer, embedded_txi);
-        assert_eq!(handoff.resolved.txi.expect("txi").data, b"external 1");
+        assert_eq!(&*handoff.resolved.txi.expect("txi").data, b"external 1");
     }
 
     #[test]

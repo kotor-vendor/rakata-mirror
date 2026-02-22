@@ -1,15 +1,18 @@
 use std::error::Error;
+use std::fs;
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use rakata_core::ResRef;
 use rakata_core::{ResourceId, ResourceType, ResourceTypeCode};
 use rakata_extract::resolver::OverrideInput;
 use rakata_extract::{
-    CompositeModule, CompositeModuleSource, KeyBifSource, OverrideSource, ResolutionProvenance,
-    Resolver, ResolverSourceRef, TpcEmbeddedPayloadHint,
+    CompositeModule, CompositeModuleSource, KeyBifSource, KeyFile, OverrideSource,
+    ResolutionProvenance, Resolver, ResolverSourceRef, TpcEmbeddedPayloadHint,
 };
 use rakata_formats::{
-    write_dds_to_vec, write_tga_to_vec, write_tpc_to_vec, Bif, Dds, DdsD3dFormat, DdsNewD3dParams,
-    Erf, ErfFileType, Key, Rim, Tga, Tpc, TpcHeader,
+    write_bif_to_vec, write_dds_to_vec, write_key_to_vec, write_tga_to_vec, write_tpc_to_vec, Bif,
+    Dds, DdsD3dFormat, DdsNewD3dParams, Erf, ErfFileType, Key, Rim, Tga, Tpc, TpcHeader,
 };
 
 const FIXTURE_TXI_CUBE: &[u8] = include_bytes!("../../../fixtures/textures/cube/cm_506ond.txi");
@@ -160,7 +163,7 @@ fn resolver_feature_parity_for_ordered_source_families() -> Result<(), Box<dyn E
             (None, None, None) => {}
             (Some(found), Some(expected_provenance), Some(expected_data)) => {
                 assert_eq!(provenance(found.provenance), expected_provenance);
-                assert_eq!(found.data, expected_data);
+                assert_eq!(&*found.data, expected_data);
             }
             _ => panic!("unexpected resolver result for case {:?}", case),
         }
@@ -209,13 +212,13 @@ fn resolver_texture_txi_sidecar_parity_for_ordered_sources() -> Result<(), Box<d
         .resolve_texture_with_txi(&query, tpc_type)
         .expect("texture should resolve");
     assert_eq!(resolved.texture.provenance, ResolutionProvenance::Override);
-    assert_eq!(resolved.texture.data, b"override-texture");
+    assert_eq!(&*resolved.texture.data, b"override-texture");
     let txi = resolved.txi.expect("txi should resolve");
     assert_eq!(
         txi.provenance,
         ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
     );
-    assert_eq!(txi.data, b"dialog-txi");
+    assert_eq!(&*txi.data, b"dialog-txi");
 
     Ok(())
 }
@@ -255,10 +258,10 @@ fn resolver_texture_txi_parity_uses_global_source_precedence_for_txi() -> Result
         resolved.texture.provenance,
         ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
     );
-    assert_eq!(resolved.texture.data, b"dialog-texture");
+    assert_eq!(&*resolved.texture.data, b"dialog-texture");
     let txi = resolved.txi.expect("txi should resolve");
     assert_eq!(txi.provenance, ResolutionProvenance::Override);
-    assert_eq!(txi.data, FIXTURE_TXI_CUBE);
+    assert_eq!(&*txi.data, FIXTURE_TXI_CUBE);
 
     Ok(())
 }
@@ -341,7 +344,7 @@ fn resolver_tpc_handoff_parity_for_ordered_sources() -> Result<(), Box<dyn Error
         handoff.resolved.texture.provenance,
         ResolutionProvenance::Override
     );
-    assert_eq!(handoff.resolved.texture.data, tpc_bytes);
+    assert_eq!(&*handoff.resolved.texture.data, &*tpc_bytes);
     assert_eq!(handoff.tpc.payload, embedded_payload);
     assert_eq!(handoff.tpc.txi_footer, embedded_txi);
     assert_eq!(
@@ -384,5 +387,105 @@ fn resolver_tpc_handoff_parity_embedded_payload_hints() -> Result<(), Box<dyn Er
         assert_eq!(handoff.embedded_payload_hint(), *expected_hint);
     }
 
+    Ok(())
+}
+
+fn unique_test_dir() -> PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("system clock should be after unix epoch")
+        .as_nanos();
+    std::env::temp_dir().join(format!(
+        "rakata_extract_resolver_parity_{}_{}",
+        std::process::id(),
+        nanos
+    ))
+}
+
+#[test]
+fn resolver_key_file_seek_source_resolves_from_disk() -> Result<(), Box<dyn Error>> {
+    let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
+    let resource_id = ResourceId::from_parts(0, 0)?;
+
+    let mut bif = Bif::new();
+    bif.push_resource_with_type(resource_id, dlg_type, b"seek-data".to_vec());
+    let bif_bytes = write_bif_to_vec(&bif)?;
+
+    let mut key = Key::new();
+    key.push_bif_entry("data\\test.bif", bif_bytes.len() as u32, 0);
+    key.push_resource_with_type("module", dlg_type, resource_id);
+    let key_bytes = write_key_to_vec(&key)?;
+
+    let root = unique_test_dir();
+    let data_dir = root.join("data");
+    fs::create_dir_all(&data_dir)?;
+    fs::write(data_dir.join("test.bif"), bif_bytes)?;
+    fs::write(root.join("chitin.key"), key_bytes)?;
+
+    let key_file = KeyFile::read_from_file_with_base(root.join("chitin.key"), &root)?;
+
+    // KeyFile source resolves via seek-based I/O (no BIF loaded in memory).
+    let resolver = Resolver::new().with_source(ResolverSourceRef::KeyFile(&key_file));
+    let resref = ResRef::new("module")?;
+    let resolved = resolver
+        .resolve(&resref, dlg_type)
+        .expect("must resolve from key_file");
+
+    assert_eq!(
+        resolved.provenance,
+        ResolutionProvenance::KeyBif {
+            bif_index: 0,
+            resource_id,
+        }
+    );
+    assert_eq!(&*resolved.data, b"seek-data");
+
+    // Missing resource returns None.
+    let missing = ResRef::new("missing")?;
+    assert!(resolver.resolve(&missing, dlg_type).is_none());
+
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
+fn resolver_key_file_respects_source_precedence_with_override() -> Result<(), Box<dyn Error>> {
+    let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
+    let resource_id = ResourceId::from_parts(0, 0)?;
+
+    let mut bif = Bif::new();
+    bif.push_resource_with_type(resource_id, dlg_type, b"bif-data".to_vec());
+    let bif_bytes = write_bif_to_vec(&bif)?;
+
+    let mut key = Key::new();
+    key.push_bif_entry("data\\test.bif", bif_bytes.len() as u32, 0);
+    key.push_resource_with_type("module", dlg_type, resource_id);
+    let key_bytes = write_key_to_vec(&key)?;
+
+    let root = unique_test_dir();
+    let data_dir = root.join("data");
+    fs::create_dir_all(&data_dir)?;
+    fs::write(data_dir.join("test.bif"), bif_bytes)?;
+    fs::write(root.join("chitin.key"), key_bytes)?;
+
+    let key_file = KeyFile::read_from_file_with_base(root.join("chitin.key"), &root)?;
+    let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+        resref: "module".to_string(),
+        resource_type: dlg_type,
+        data: b"override-data".to_vec(),
+        source_label: "override/module.dlg".to_string(),
+    }])?;
+
+    // Override takes precedence over KeyFile.
+    let resolver = Resolver::new()
+        .with_source(ResolverSourceRef::Override(&override_source))
+        .with_source(ResolverSourceRef::KeyFile(&key_file));
+
+    let resref = ResRef::new("module")?;
+    let resolved = resolver.resolve(&resref, dlg_type).expect("must resolve");
+    assert_eq!(resolved.provenance, ResolutionProvenance::Override);
+    assert_eq!(&*resolved.data, b"override-data");
+
+    fs::remove_dir_all(root)?;
     Ok(())
 }

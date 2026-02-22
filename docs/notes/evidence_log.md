@@ -1303,3 +1303,171 @@ Animation footprint calculation: `0x8C + event_count * 0x24` per animation. This
 - Node tree is recursive via children array at +0x2C/+0x30
 - Node type dispatch at +0x00 determines which additional fields to read
 - MDX data referenced by offsets in the MDL blob (e.g., +0xAC in model header, +0x10C in trimesh nodes)
+
+### Node Type Allocation Sizes (2026-02-22)
+
+**Functions**: `ParseNode` (`0x004680e0`), various constructors
+
+In-memory allocation sizes per node type (from constructor calls in `ParseNode`).
+These represent the full in-memory struct size, not binary header sizes on disk.
+
+| Type Flag | Class | In-Memory Size | Constructor |
+|-----------|-------|----------------|-------------|
+| 0x001 | MdlNode (base) | 0x50 (80 bytes) | `0x00445210` |
+| 0x003 | MdlNodeLight | 0xAC (172 bytes) | `0x0044a3f0` |
+| 0x005 | MdlNodeEmitter | 0x130 (304 bytes) | `0x0044a300` |
+| 0x009 | MdlNodeCamera | 0x50 (80 bytes) | `0x0044a280` |
+| 0x011 | MdlNodeReference | 0x74 (116 bytes) | `0x0044a5c0` |
+| 0x021 | MdlNodeTriMesh | 0x19C (412 bytes) | `0x0044a640` |
+| 0x061 | MdlNodeSkin | 0x200 (512 bytes) | `0x0044ac70` |
+| 0x0A1 | MdlNodeAnimMesh | 0x1D4 (468 bytes) | `0x0044abc0` |
+| 0x121 | MdlNodeDanglyMesh | 0x1B8 (440 bytes) | `0x0044ae00` |
+| 0x221 | MdlNodeAABB | 0x1A0 (416 bytes) | `0x0044a8b0` |
+| 0x401 | (Trigger/unused) | — (void return) | — |
+| 0x821 | MdlNodeLightsaber | 0x1B0 (432 bytes) | `0x0044ad80` |
+
+Type-specific extra data sizes (in-memory, subtracting base MdlNode 0x50 or TriMesh 0x19C):
+- Camera: +0 extra beyond base (same size as MdlNode, 0x50)
+- Light: +0x5C (92 bytes) beyond base
+- Reference: +0x24 (36 bytes) beyond base
+- Emitter: +0xE0 (224 bytes) beyond base
+- TriMesh: +0x14C (332 bytes) beyond base
+- Skin: +0x64 (100 bytes) beyond TriMesh
+- AnimMesh: +0x38 (56 bytes) beyond TriMesh
+- DanglyMesh: +0x1C (28 bytes) beyond TriMesh
+- AABB: +0x04 (4 bytes) beyond TriMesh
+- Lightsaber: +0x14 (20 bytes) beyond TriMesh
+
+**Rust Impact**: These sizes guide how many bytes to read/skip per node type in the binary reader. The binary format uses the same struct layout as in-memory (load-and-fixup pattern), so these sizes directly correspond to the on-disk node data regions.
+
+### ASCII MDL Parsing Pipeline (2026-02-22)
+
+**Functions**: `ParseNode` (`0x004680e0`), `ParseFieldDispatch` (`0x0043fa10`), type-specific `InternalParseField` functions
+
+The engine also has an ASCII MDL parser (text line-oriented). Although our reader targets binary MDL, documenting the ASCII field parsers provides authoritative field name/type mappings.
+
+#### ParseFieldDispatch Targets
+
+`ParseFieldDispatch` routes to `InternalParseField` based on node type bitmask:
+
+| Type Flag | Dispatch Target | Address | Size |
+|-----------|----------------|---------|------|
+| 0x001 | `InternalParseField` (base MdlNode) | `0x00465560` | 840 bytes |
+| 0x003 | `MdlNodeLight::InternalParseField` | `0x00468070` | ~110 bytes |
+| 0x005 | `MdlNodeEmitter::InternalParseField` | `0x00469700` | 2,632 bytes |
+| 0x009 | `InternalParseField` (camera, uses base) | `0x00465560` | — |
+| 0x011 | `MdlNodeReference::InternalParseField` | `0x004688a0` | ~200 bytes |
+| 0x021 | `MdlNodeTriMesh::InternalParseField` | `0x004658b0` | 10,149 bytes |
+| 0x061 | `MdlNodeSkin::InternalParseField` | `0x00469150` | 1,455 bytes |
+| 0x0A1 | `MdlNodeAnimMesh::InternalParseField` | `0x0046a160` | ~221 bytes |
+| 0x121 | `MdlNodeDanglyMesh::InternalParseField` | `0x0046a240` | ~168 bytes |
+| 0x221 | `MdlNodeAABB::InternalParseField` | `0x0046a2f0` | ~206 bytes |
+| 0x401 | void return (no fields) | — | — |
+| 0x821 | `MdlNodeTriMesh::InternalParseField` | `0x004658b0` | — |
+
+Lightsaber (0x821) reuses the TriMesh parser — no lightsaber-specific ASCII fields exist.
+Camera (0x009) reuses the base MdlNode parser — no camera-specific ASCII fields exist.
+
+#### Parse Helper Functions
+
+Type-specific field parsers used within `InternalParseField` implementations:
+
+| Function | Address | Type Parsed | Callers |
+|----------|---------|-------------|---------|
+| `Parse_float` | `0x004635c0` | single f32 | 16 |
+| `Parse_int` | `0x004635e0` | single i32 | 16 |
+| `Parse_bool` | `0x00463680` | bool (text) | 4 |
+| `Parse_short` | `0x00463650` | i16 | 1 |
+| `Parse_uint` | `0x00463850` | u32 | 1 |
+| `Parse_Vector` | `0x00463570` | 3 × f32 | 5 |
+| `Parse_cStr` | `0x00463590` | char* string | 6 |
+| `Parse_Quaternion` | `0x00463a30` | 4 × f32 (w,x,y,z) | 2 |
+| `Parse_AurGenericKey` | `0x00463b30` | animation key | 2 |
+| `Parse_AABB` | `0x00463c20` | AABB tree entry | 2 (859 bytes) |
+| `Parse_SkinVertexWeight` | `0x004637a0` | bone weight | 1 |
+| `Parse_MaxFace_PostProcess` | `0x00463710` | face data | 1 |
+
+Array variants exist for each scalar type (e.g., `Parse<float>` at `0x004628c0`, `Parse<Vector>` at `0x00421ff0`, `Parse<int>` at `0x00464630`).
+
+**Rust Impact**: These helper signatures reveal the canonical data type of each field. The TriMesh `InternalParseField` (10,149 bytes) is the primary target for deriving the complete mesh field map. The caller counts indicate which fields are shared across node types.
+
+### MaxTree / Model / Animation Hierarchy (2026-02-22)
+
+**Functions**: `MaxTree` constructor (`0x0044a900`, dtor `0x0043f730`), `Model` constructor (`0x0044aa70`, dtor `0x0043f790`), `Animation` constructor (`0x004851e0`)
+
+The class hierarchy for model containers:
+
+```
+MaxTree (base)
+├── type byte at +0x4C: 0=MaxTree, 1=Animation, 2=Model
+├── root_node at +0x28: MdlNode*
+├── destructor callback at +0x00
+├── field_parser callback at +0x04
+│
+├── Model : MaxTree
+│   ├── animations: CExoArrayList<Animation*> at +0x58/+0x5C
+│   ├── bmin/bmax: bounding box vectors at +0x68..+0x80
+│   ├── radius: f32 at +0x80 (default 7.0)
+│   ├── ref_count: at +0x54
+│   ├── supermodel_name: char[36] at +0x88
+│   ├── type = 2, destructor = ModelDestructor, parser = ModelParseField
+│   └── Inserted into global modelsList on construction
+│
+└── Animation : MaxTree
+    ├── type = 1
+    ├── events: CExoArrayList at +0x78/+0x7C (event_size = 0x24)
+    ├── base data pointer at +0x84
+    └── Header size: 0x8C (140 bytes), each event: 0x24 (36 bytes)
+```
+
+**Global state**:
+- `CurrentModel`: global Model* set during parsing
+- `modelsList`: global CExoArrayList of all loaded Models (sorted, binary-searched by name via `BinarySearchModel` at `0x00464090`)
+
+**Rust Impact**: Model header at +0x88 holds supermodel name as char[36] (not char[32] — the 36-byte allocation provides null-termination padding). The bounding box/radius at +0x68..+0x84 and animation array at +0x58..+0x5C are fields we'll need for Slice 5 (model header fields).
+
+### LOD Naming Convention (2026-02-22)
+
+**Function**: `NewCAurObject` (`0x00449cc0`, 42 callers)
+
+When `cullWithLOD` is set, the engine searches for LOD variants by appending suffixes to the model name:
+- `<name>_x` — medium LOD
+- `<name>_z` — far LOD
+
+These are loaded via `FindModel(name + "_x")` and `FindModel(name + "_z")` as additional Model instances linked to the primary model.
+
+**Rust Impact**: MDL tools should be aware that LOD models follow this naming convention. Not relevant to format parsing, but useful for model validation and lint rules.
+
+### Resource Type IDs (2026-02-22)
+
+**Classes**: `CResMDL` (`0x005cea50`), `CResMDX` (`0x00710e10`), `CAuroraModel` (`0x00710300`, wraps `CResHelper<CResMDL, 2002>`), `CAuroraModelX` (`0x0070ffe0`, wraps `CResHelper<CResMDX, 3008>`)
+
+- MDL resource type: **2002** (0x7D2)
+- MDX resource type: **3008** (0xBC0)
+
+These map to the KEY/BIF resource type system. `CAuroraInterface::RequestModel` at `0x0070d8d0` resolves models through the sorted `requestedModelList`.
+
+**Rust Impact**: Confirms resource type IDs for KEY/BIF lookup when extracting MDL/MDX from game archives.
+
+### Dynamic Type Cast Functions (2026-02-22)
+
+**Functions**: `AsModel` (`0x0043e1c0`), `AsMdlNodeTriMesh` (`0x0043e400`), `AsMdlNodeEmitter` (`0x0043e3c0`), and others
+
+The engine provides `As*` functions for dynamic type checks on nodes. Caller counts indicate usage frequency:
+
+| Function | Address | Callers |
+|----------|---------|---------|
+| `AsModel` | `0x0043e1c0` | 34 |
+| `AsMdlNodeTriMesh` | `0x0043e400` | 14 |
+| `AsMdlNodeEmitter` | `0x0043e3c0` | 11 |
+| `AsAnimation` | `0x0043e1d0` | 7 |
+| `AsMdlNodeLightsaber` | `0x0043e3a0` | 5 |
+| `AsMdlNodeSkin` | `0x0043e3f0` | 4 |
+| `AsMdlNodeAABB` | `0x0043e340` | 3 |
+| `AsMdlNodeDanglyMesh` | `0x0043e380` | 3 |
+| `AsMdlNodeLight` | `0x0043e3d0` | 3 |
+| `AsMdlNodeAnimMesh` | `0x0043e360` | 2 |
+| `AsMdlNodeCamera` | `0x0043e370` | 2 |
+| `AsMdlNodeReference` | `0x0043e3e0` | 2 |
+
+**Rust Impact**: Caller counts indicate runtime usage frequency — TriMesh (14) and Emitter (11) are the most queried node types after the Model itself (34). Lightsaber (5) is accessed more than expected, likely for the specialized rendering path. This informs priority for implementation completeness.

@@ -20,12 +20,18 @@ mod tests {
 
     #[test]
     fn equal_strings() {
-        assert_eq!(cmp_ascii_case_insensitive("hello", "hello"), Ordering::Equal);
+        assert_eq!(
+            cmp_ascii_case_insensitive("hello", "hello"),
+            Ordering::Equal
+        );
     }
 
     #[test]
     fn case_insensitive_equal() {
-        assert_eq!(cmp_ascii_case_insensitive("Hello", "hELLO"), Ordering::Equal);
+        assert_eq!(
+            cmp_ascii_case_insensitive("Hello", "hELLO"),
+            Ordering::Equal
+        );
     }
 
     #[test]

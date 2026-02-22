@@ -34,7 +34,10 @@ pub struct KeyFile {
 
 impl KeyFile {
     /// Reads a KEY file and binds BIF lookups to the KEY parent directory.
-    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(key_path)))]
+    #[cfg_attr(
+        feature = "tracing",
+        tracing::instrument(level = "debug", skip(key_path))
+    )]
     pub fn read_from_file(key_path: impl AsRef<Path>) -> Result<Self, KeyFileError> {
         let key_path = key_path.as_ref();
         let bif_base_path = key_path
@@ -44,7 +47,10 @@ impl KeyFile {
     }
 
     /// Reads a KEY file and binds BIF lookups to an explicit base directory.
-    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(key_path, bif_base_path)))]
+    #[cfg_attr(
+        feature = "tracing",
+        tracing::instrument(level = "debug", skip(key_path, bif_base_path))
+    )]
     pub fn read_from_file_with_base(
         key_path: impl AsRef<Path>,
         bif_base_path: impl AsRef<Path>,

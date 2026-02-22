@@ -34,6 +34,7 @@ pub struct KeyFile {
 
 impl KeyFile {
     /// Reads a KEY file and binds BIF lookups to the KEY parent directory.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(key_path)))]
     pub fn read_from_file(key_path: impl AsRef<Path>) -> Result<Self, KeyFileError> {
         let key_path = key_path.as_ref();
         let bif_base_path = key_path
@@ -43,6 +44,7 @@ impl KeyFile {
     }
 
     /// Reads a KEY file and binds BIF lookups to an explicit base directory.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(key_path, bif_base_path)))]
     pub fn read_from_file_with_base(
         key_path: impl AsRef<Path>,
         bif_base_path: impl AsRef<Path>,
@@ -80,6 +82,7 @@ impl KeyFile {
     }
 
     /// Returns the first matching KEY entry for `(resref, type)`.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), resource_type = resource_type.raw_id())))]
     pub fn resource_entry(
         &self,
         resref: &ResRef,
@@ -96,6 +99,7 @@ impl KeyFile {
     /// 2. `<base>/data/<key-relative-path>`
     /// 3. case-insensitive indexed relative path match
     /// 4. case-insensitive indexed basename match
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self)))]
     pub fn bif_path_by_index(&self, bif_index: u32) -> Option<PathBuf> {
         let index = usize::try_from(bif_index).ok()?;
         let filename = self.key.bif_entries.get(index)?.filename.as_str();
@@ -138,6 +142,7 @@ impl KeyFile {
     }
 
     /// Reads one BIF archive by KEY BIF index.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self)))]
     pub fn read_bif_by_index(&self, bif_index: u32) -> Result<Bif, KeyFileError> {
         let path = self
             .bif_path_by_index(bif_index)
@@ -156,6 +161,7 @@ impl KeyFile {
     /// This uses seek-based I/O to read only the requested resource from the
     /// BIF file, avoiding loading the entire (often hundreds of MB) BIF into
     /// memory.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), resource_type = resource_type.raw_id())))]
     pub fn resource(
         &self,
         resref: &ResRef,
@@ -176,6 +182,7 @@ impl KeyFile {
     /// variable table header (a few KB) and then seeks directly to the
     /// requested resource's data. This is dramatically more memory-efficient
     /// for large BIF files.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resource_id = resource_id.raw())))]
     pub fn read_resource_by_seek(
         &self,
         bif_index: u32,

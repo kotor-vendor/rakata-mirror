@@ -1096,3 +1096,181 @@ Note: `Mod_OnEquipItem` is read in LoadModuleStart but NOT written by SaveModule
 3. `Mod_DawnHour` == `Mod_DuskHour` -> always daytime (info)
 4. `Mod_Area_list` empty -> no area to load (error)
 5. `Mod_IsNWMFile` == 1 but `Mod_NWMResName` missing -> conditional field expected (warn)
+
+---
+
+## Model Formats (MDL/MDX)
+
+### Binary MDL Loading Pipeline (2026-02-22)
+
+**Functions**: `Input::Read` (`0x004a14b0`), `InputBinary::Read` (`0x004a1260`), `InputBinary::Reset` (`0x004a1030`), `InputBinary::ResetMdlNode` (`0x004a0900`), `InputBinary::ResetMdlNodeParts` (`0x004a0b60`), `InputBinary::ResetTriMeshParts` (`0x004a0c00`), `InputBinary::ResetLight` (`0x004a05e0`), `InputBinary::ResetSkin` (`0x004a01b0`), `InputBinary::ResetDangly` (`0x004a0100`), `InputBinary::ResetAnim` (`0x004a0060`), `InputBinary::ResetTriMesh` (`0x004a0240`), `InputBinary::ResetAABBTree` (`0x004a0260`), `InputBinary::ResetLightsaber` (`0x004a0460`), `InputBinary::ResetAnimation` (`0x004a0fb0`), `InputBinary::ResetLite` (`0x004a11b0`)
+
+#### Full Call Chain (Binary Path)
+
+```
+NewCAurObject (0x00449cc0)
+  -> FindModel (0x00464110)     [by name, checks cache first via BinarySearchModel]
+  -> LoadModel (0x00464200)     [by FILE handles for MDL+MDX]
+       -> IODispatcher::ReadSync (0x004a15d0)
+            -> Input::Read (0x004a14b0)       *** FORMAT DISPATCHER ***
+                 if first_byte == 0x00:  -> InputBinary::Read (0x004a1260)  [BINARY MDL]
+                 else:                   -> FuncInterp loop                  [ASCII MDL]
+  -> CreateInstanceTreeR (0x00449200)  [builds runtime Part tree from MdlNode tree]
+```
+
+#### Binary/ASCII Detection
+
+`Input::Read` reads the first 4 bytes of the MDL resource. If the first byte is `\0` (null), the file is **binary format** and dispatches to `InputBinary::Read`. Otherwise, it's **ASCII format** and processes lines via `FuncInterp`.
+
+This matches the binary MDL wrapper format: the first u32 is always 0 (a field that would be non-zero in ASCII since ASCII starts with text like `"filedependancy"` or `"newmodel"`).
+
+#### InputBinary::Read — Wrapper Parsing
+
+`InputBinary::Read` (`0x004a1260`) parses the 12-byte wrapper and loads both MDL and MDX data into memory:
+
+1. Reads first u32 → stores as `this[0]` = **MDL content size** (wrapper +0x04, since +0x00 was already consumed by format detection)
+2. Reads second u32 → stores as `this[4]` = **MDX file size** (wrapper +0x08)
+3. Reads `this[0]` bytes from MDL resource → allocates heap buffer, memcpy (this is the entire model data blob)
+4. If `this[4]` != 0: reads `this[4]` bytes from MDX resource → allocates heap buffer, memcpy (vertex data)
+5. Calls `Reset(mdl_data, mdx_data, resource)` or `ResetLite(mdl_data, mdx_data, resource)` depending on `param_3`
+
+**Key insight**: The binary MDL format is a **memory-mapped** format. All internal offsets are relative to the start of the MDL content blob (byte 12 of the on-disk file, byte 0 of the in-memory buffer). The `Reset` functions convert these relative offsets to absolute pointers by adding the buffer base address.
+
+#### InputBinary::Reset — Model Header Processing
+
+`InputBinary::Reset` (`0x004a1030`) processes the model header structure (the in-memory buffer, `param_1`). `param_2` is the MDX data buffer. Operations on the header:
+
+| Offset | Operation | Meaning |
+|--------|-----------|---------|
+| +0x48 | Store resource pointer | MDL resource handle |
+| +0x4C | `GetType() \| 0x80` | Model type with binary flag (bit 7) |
+| +0x88 | `FindModel((char*)(buf+0x88))` | **Supermodel name** — loads supermodel by name |
+| +0x64 | Store supermodel pointer | Reference to loaded supermodel |
+| +0xAC | Read old value (MDX offset), then `RequestPool(size=buf[0xB0])` | **MDX vertex pool**: old value is offset into MDX data, size at +0xB0 |
+| +0xB0 | Copy MDX data `(mdx_buf + old_0xAC)` of size `buf[0xB0]` into GL pool | **MDX data size**: bytes to copy from MDX buffer |
+| +0xB8 | If `buf[0xBC]` != 0: relocate `buf[0xB8] += base` | **Name offsets pointer** (relative → absolute) |
+| +0xBC | Count for name offsets loop | **Name count** |
+| +0xB8[i] | Each entry: relocate `*entry += base` | Individual name string pointers |
+| +0x58 | If `buf[0x5C]` != 0: relocate `buf[0x58] += base` | **Animation array pointer** |
+| +0x5C | Count for animation loop | **Animation count** |
+| +0x58[i] | Relocate each, then `ResetAnimation(anim, base, mdx)` | Per-animation processing |
+| +0xA8 | If != 0: relocate `buf[0xA8] += base` | **Node array pointer** (secondary) |
+| +0x28 | Relocate `buf[0x28] += base`, then `ResetMdlNode(node, base, mdx)` | **Root node offset → pointer**, recursive node processing |
+| +0x00 | Store `ModelDestructor` | Vtable destructor slot |
+| +0x04 | Store `ModelParseField` | Vtable field parser slot |
+| Final | `InsertModel(model)` | Add to global model list |
+
+This confirms and extends the hex dump analysis:
+- **+0x88**: supermodel name (char[32]) — engine calls `FindModel` on it
+- **+0xB8/+0xBC**: name offsets array pointer / count — array of relative offsets to name strings
+- **+0x58/+0x5C**: animation array pointer / count
+- **+0xA8**: secondary node array pointer
+- **+0x28**: root node offset
+- **+0xAC/+0xB0**: MDX offset / MDX data size — copied into GL rendering pool
+- **+0x4C**: type byte with bit 7 set for binary-loaded models
+
+#### ResetMdlNode — Node Type Dispatcher
+
+`InputBinary::ResetMdlNode` (`0x004a0900`) reads `node->node_type` (u16 at node offset +0x00) and dispatches to type-specific reset functions:
+
+| node_type | Handler | Node Type |
+|-----------|---------|-----------|
+| 0x0001 | `ResetMdlNodeParts` | Dummy/base node |
+| 0x0003 | `ResetLight` | Light |
+| 0x0005 | `ResetMdlNodeParts` | Emitter (base parts only) |
+| 0x0009 | `ResetMdlNodeParts` | Camera (base parts only) |
+| 0x0011 | `ResetMdlNodeParts` | Reference |
+| 0x0021 | `ResetTriMesh` | TriMesh |
+| 0x0061 | `ResetSkin` | Skin mesh |
+| 0x00A1 | `ResetAnim` | AnimMesh |
+| 0x0121 | `ResetDangly` | Dangly mesh |
+| 0x0221 | `ResetAABBTree` + `ResetTriMeshParts` | AABB walkmesh |
+| 0x0401 | void (no-op) | Unknown/unused |
+| 0x0821 | `ResetTriMesh` | Saber mesh |
+
+Node type constants live at `0x00740a18` (12 consecutive u32 values: `0x01, 0x03, 0x05, 0x09, 0x11, 0x21, 0x61, 0xA1, 0x121, 0x221, 0x401, 0x821`).
+
+Note: The node type is a **bitmask** — bit 0 = base node, bit 1 = light, bit 2 = emitter, bit 5 = trimesh, bit 6 = skin, etc. The dispatch uses the full value, not individual bits.
+
+#### ResetMdlNodeParts — Base Node Structure
+
+`InputBinary::ResetMdlNodeParts` (`0x004a0b60`) processes the common base node fields. All offsets are relocations (relative offset → absolute pointer by adding buffer base):
+
+| Node Offset | Field | Type | Notes |
+|-------------|-------|------|-------|
+| +0x08 | Name pointer | char* | Relocated: `node[0x08] += base` |
+| +0x0C | Parent pointer | MdlNode* | Relocated if non-zero |
+| +0x2C | Children array pointer | MdlNode** | Relocated if child_count > 0 |
+| +0x30 | Child count | u32 | Loop count for child recursion |
+| +0x2C[i] | Each child pointer | MdlNode* | Relocated, then `ResetMdlNode(child)` recursively |
+| +0x38 | Controller array (data ptr) | void* | Array of `NewController` structs |
+| +0x3C | Controller array (size) | u32 | If 0, data ptr set to NULL |
+| +0x44 | Controller data array (data ptr) | float* | Controller key data |
+| +0x48 | Controller data array (size) | u32 | If 0, data ptr set to NULL |
+
+The node tree is walked recursively: for each child in the children array, the child pointer is relocated and `ResetMdlNode` is called on it.
+
+**Fields NOT relocated** (read directly from the in-place buffer):
+- +0x00: `node_type` (u16) — read by dispatcher
+- +0x02: `node_id` (u16) — read by `CreateInstanceTreeR` as `(short)node->field1_0x2`
+- +0x10..+0x1B: position (3 x f32) — inferred from node struct layout
+- +0x1C..+0x2B: rotation (4 x f32) — inferred from node struct layout
+
+#### ResetTriMeshParts — Mesh Node Structure
+
+`InputBinary::ResetTriMeshParts` (`0x004a0c00`) processes mesh-specific fields after calling `ResetMdlNodeParts`. Key relocations:
+
+| TriMesh Offset | Field | Notes |
+|----------------|-------|-------|
+| +0x58 | Faces array | `MaxFace` array, relocated |
+| +0x180 | Vertex count | u16, checked for > 0 |
+| +0x198 | Vertex data pointer | Relocated if vertex_count > 0 |
+| +0x64..+0x70 | Vertex indices arrays | Double-indirect: array of pointers, each relocated |
+| +0x70..+0x7C | Vertex indices counts | Array of counts |
+| +0xE8..+0xF4 | Left-over faces | Relocated |
+| +0x10C | MDX offset array | Relocated per-submesh |
+| +0x110 | MDX offset count | Controls index buffer creation |
+| +0x118 | Index buffer pool IDs | Relocated, then GL pools created |
+| +0x11C | Index buffer count | |
+| +0x124 | Shared index buffer offset | If != -1, creates shared GL pool |
+| +0x128 | Shared index buffer pool | |
+| +0x12C | Shared index buffer size | Shifted left by 1 (x2 for u16 indices) |
+| +0x14C | Vertex stride | Used in total vertex size calculation |
+
+Global counters: `ryanTotalLevelVerticies` and `ryanTotalLevelVertSize` are accumulated during loading (debugging counters left in the binary).
+
+#### ResetAnimation — Animation Header
+
+`InputBinary::ResetAnimation` (`0x004a0fb0`) processes each animation:
+
+| Anim Offset | Field | Notes |
+|-------------|-------|-------|
+| +0x84 | Base data pointer | Set to MDL buffer base |
+| +0x78 | Event array pointer | Relocated if event_count > 0 |
+| +0x7C | Event count | |
+| +0x28 | Root node offset | Relocated, then `ResetMdlNode` called recursively |
+
+Animation footprint calculation: `0x8C + event_count * 0x24` per animation. This gives the animation header as 0x8C bytes (140 bytes) and each event as 0x24 bytes (36 bytes).
+
+#### Key Architectural Insights
+
+1. **No parsing, only relocation**: The binary MDL format is designed as a direct memory dump. The engine does NOT parse individual fields from a byte stream. Instead, it copies the entire blob into memory and then walks the structure converting relative offsets to absolute pointers. This is a classic "load-and-fixup" pattern.
+
+2. **Three pointer spaces**: The binary MDL contains three kinds of references:
+   - Relative offsets within the MDL blob (converted to absolute pointers by `Reset*` functions)
+   - Offsets into the MDX blob (used for GL pool creation — vertex/index data)
+   - String pointers (within the MDL blob, pointed to by the name offsets array at +0xB8)
+
+3. **The wrapper is separate from the model data**: The 12-byte wrapper (`[0, mdl_size, mdx_size]`) is stripped by `InputBinary::Read` before the model data is processed. The model data blob starts at what would be byte 12 of the on-disk file.
+
+4. **Model type byte**: Offset +0x4C gets the type ORed with 0x80 to mark it as binary-loaded. `MaxTree::GetType` masks with 0x7F to strip this flag.
+
+5. **Supermodel loading is recursive**: At +0x88, the supermodel name (char[32]) is passed to `FindModel`, which may trigger another full `InputBinary::Read` cycle. The loaded supermodel is stored at +0x64 with refcount increment.
+
+**Rust Impact**: Binary MDL reader should:
+- Read 12-byte wrapper, then bulk-read MDL and MDX blobs
+- Walk the MDL blob interpreting it as a struct overlay, reading fields at known offsets
+- Convert all relative offsets to absolute file positions for the reader
+- Node tree is recursive via children array at +0x2C/+0x30
+- Node type dispatch at +0x00 determines which additional fields to read
+- MDX data referenced by offsets in the MDL blob (e.g., +0xAC in model header, +0x10C in trimesh nodes)

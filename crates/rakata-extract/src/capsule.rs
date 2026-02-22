@@ -107,18 +107,22 @@ impl Capsule {
     }
 
     /// Enumerates all resources in container order.
-    pub fn resources(&self) -> Vec<CapsuleResourceRef<'_>> {
+    pub fn resources(&self) -> impl Iterator<Item = CapsuleResourceRef<'_>> {
+        let (erf_iter, rim_iter) = match &self.archive {
+            CapsuleArchive::Erf(erf) => (Some(erf.resources.iter().map(erf_resource_ref)), None),
+            CapsuleArchive::Rim(rim) => (None, Some(rim.resources.iter().map(rim_resource_ref))),
+        };
+        erf_iter
+            .into_iter()
+            .flatten()
+            .chain(rim_iter.into_iter().flatten())
+    }
+
+    /// Returns the number of resources in the capsule.
+    pub fn resource_count(&self) -> usize {
         match &self.archive {
-            CapsuleArchive::Erf(erf) => erf
-                .resources
-                .iter()
-                .map(erf_resource_ref)
-                .collect::<Vec<_>>(),
-            CapsuleArchive::Rim(rim) => rim
-                .resources
-                .iter()
-                .map(rim_resource_ref)
-                .collect::<Vec<_>>(),
+            CapsuleArchive::Erf(erf) => erf.resources.len(),
+            CapsuleArchive::Rim(rim) => rim.resources.len(),
         }
     }
 }
@@ -206,7 +210,7 @@ mod tests {
         let capsule = Capsule::read_from_bytes(&bytes).expect("read capsule");
         let resref = ResRef::new("module").expect("valid resref");
         assert_eq!(capsule.resource(&resref, dlg_type), Some(&b"dialog"[..]));
-        assert_eq!(capsule.resources().len(), 1);
+        assert_eq!(capsule.resource_count(), 1);
     }
 
     #[test]
@@ -219,7 +223,7 @@ mod tests {
         let capsule = Capsule::read_from_bytes(&bytes).expect("read capsule");
         let resref = ResRef::new("module").expect("valid resref");
         assert_eq!(capsule.resource(&resref, git_type), Some(&b"git"[..]));
-        assert_eq!(capsule.resources().len(), 1);
+        assert_eq!(capsule.resource_count(), 1);
     }
 
     #[test]

@@ -9,11 +9,13 @@ Modules in this crate are implementation-focused and designed to support determi
 ## Supported Formats
 
 - **Archives**: `BIF`, `KEY`, `RIM`, `ERF`, `MOD`, `SAV`
-- **Text/Localization**: `TLK`, `GFF`, `LIP`
+- **Text/Localization**: `TLK`, `GFF`, `LIP`, `SSF`
 - **Textures**: `TPC`, `DDS`, `TGA`, `TXI`
 - **Models/Layout**: `MDL`, `LYT`, `VIS`, `BWM`, `WOK`
 - **Audio**: `WAV` (PCM/ADPCM wrapper handling)
 - **Data Tables**: `2DA`
+- **Misc**: `LTR` (letter combo probabilities)
+- **Schema**: `GffSchema` trait and `FieldSchema` types for engine-derived GFF validation metadata
 
 ## Usage
 

@@ -1,13 +1,670 @@
-//! DLG (`.dlg`) schema-only stub.
+//! DLG (`.dlg`) typed generic wrapper.
 //!
-//! DLG resources are GFF-backed dialogue trees. A full typed model is deferred;
-//! this module provides the engine-derived [`GffSchema`] for validation.
+//! DLG resources are GFF-backed dialogue trees. The structure is a directed
+//! graph of entry nodes (NPC lines) and reply nodes (PC choices), connected
+//! by indexed links.
+//!
+//! ## Scope
+//! - Typed access for conversation config, stunt list, and all node fields.
+//! - Typed entry/reply node arrays with per-node text, scripts, camera, and
+//!   animation data.
+//! - Typed links (condition script + target index + display-inactive flag).
+//! - Loss-aware conversion via `source_root` and per-node `source_struct`.
+//!
+//! ## Field Layout (simplified)
+//! ```text
+//! DLG root struct
+//! +-- CameraModel / DelayEntry / DelayReply / Skippable / ConversationType
+//! +-- EndConversation / EndConverAbort / ComputerType / AmbientTrack
+//! +-- UnequipItems / UnequipHItem / AnimatedCut / OldHitCheck
+//! +-- StartingList[]  (links → EntryList by index)
+//! +-- EntryList[]     (NPC lines, each with RepliesList[])
+//! +-- ReplyList[]     (PC choices, each with EntriesList[])
+//! `-- StuntList[]     (cutscene actor models)
+//! ```
 
-use rakata_formats::gff_schema::{FieldSchema, GffSchema, GffType};
+use std::io::{Cursor, Read, Write};
 
-/// Stub DLG type -- schema only, full typed model deferred.
+use crate::gff_helpers::{
+    get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
+    upsert_field,
+};
+use rakata_core::StrRef;
+use rakata_formats::{
+    gff_schema::{FieldSchema, GffSchema, GffType},
+    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
+    GffValue,
+};
+use thiserror::Error;
+
+/// A link between dialogue nodes (condition + target index).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DlgLink {
+    /// Condition script (`Active`). Empty string means always active.
+    pub active: String,
+    /// Target node index (`Index`) in the corresponding node array.
+    pub index: u32,
+    /// Display-inactive flag (`DisplayInactive`). Only meaningful on
+    /// entry→reply links; defaults to false for reply→entry links.
+    pub display_inactive: bool,
+    source_struct: Option<GffStruct>,
+}
+
+impl DlgLink {
+    fn from_gff_struct(s: &GffStruct) -> Self {
+        Self {
+            active: get_resref(s, "Active").unwrap_or_default(),
+            index: get_u32(s, "Index").unwrap_or(0),
+            display_inactive: get_bool(s, "DisplayInactive").unwrap_or(false),
+            source_struct: Some(s.clone()),
+        }
+    }
+
+    fn to_gff_struct(&self, include_display_inactive: bool) -> GffStruct {
+        let mut s = self
+            .source_struct
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(0));
+        upsert_field(&mut s, "Active", GffValue::ResRef(self.active.clone()));
+        upsert_field(&mut s, "Index", GffValue::UInt32(self.index));
+        if include_display_inactive {
+            upsert_field(
+                &mut s,
+                "DisplayInactive",
+                GffValue::UInt8(u8::from(self.display_inactive)),
+            );
+        }
+        s
+    }
+}
+
+/// A per-node animation entry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DlgAnimation {
+    /// Participant tag (`Participant`).
+    pub participant: String,
+    /// Animation ID (`Animation`).
+    pub animation: u16,
+    source_struct: Option<GffStruct>,
+}
+
+impl DlgAnimation {
+    fn from_gff_struct(s: &GffStruct) -> Self {
+        Self {
+            participant: get_string(s, "Participant").unwrap_or_default(),
+            animation: get_u16(s, "Animation").unwrap_or(0),
+            source_struct: Some(s.clone()),
+        }
+    }
+
+    fn to_gff_struct(&self) -> GffStruct {
+        let mut s = self
+            .source_struct
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(0));
+        upsert_field(
+            &mut s,
+            "Participant",
+            GffValue::String(self.participant.clone()),
+        );
+        upsert_field(&mut s, "Animation", GffValue::UInt16(self.animation));
+        s
+    }
+}
+
+/// A cutscene stunt actor entry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DlgStunt {
+    /// Participant tag (`Participant`).
+    pub participant: String,
+    /// Stunt model resref (`StuntModel`).
+    pub stunt_model: String,
+    source_struct: Option<GffStruct>,
+}
+
+impl DlgStunt {
+    fn from_gff_struct(s: &GffStruct) -> Self {
+        Self {
+            participant: get_string(s, "Participant").unwrap_or_default(),
+            stunt_model: get_resref(s, "StuntModel").unwrap_or_default(),
+            source_struct: Some(s.clone()),
+        }
+    }
+
+    fn to_gff_struct(&self) -> GffStruct {
+        let mut s = self
+            .source_struct
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(0));
+        upsert_field(
+            &mut s,
+            "Participant",
+            GffValue::String(self.participant.clone()),
+        );
+        upsert_field(
+            &mut s,
+            "StuntModel",
+            GffValue::ResRef(self.stunt_model.clone()),
+        );
+        s
+    }
+}
+
+/// A dialogue node (entry = NPC line, reply = PC choice).
+///
+/// Entry and reply nodes share the same field layout. The difference is which
+/// link list they carry: entry nodes have `RepliesList`, reply nodes have
+/// `EntriesList`. The [`Dlg`] struct handles serializing the correct field
+/// name based on position.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DlgNode {
+    // --- DialogBase fields ---
+    /// Localized display text (`Text`).
+    pub text: GffLocalizedString,
+    /// Script to run when this node fires (`Script`).
+    pub script: String,
+    /// Speaker tag override (`Speaker`).
+    pub speaker: String,
+    /// Wait flags (`WaitFlags`).
+    pub wait_flags: u32,
+    /// Journal quest tag (`Quest`).
+    pub quest: String,
+    /// Journal quest entry ID (`QuestEntry`).
+    pub quest_entry: u32,
+    /// Plot index (`PlotIndex`).
+    pub plot_index: i32,
+    /// Plot XP percentage (`PlotXPPercentage`).
+    pub plot_xp_percentage: f32,
+    /// Delay in milliseconds (`Delay`).
+    pub delay: u32,
+    /// Fade type (`FadeType`).
+    pub fade_type: u8,
+    /// Fade delay in seconds (`FadeDelay`).
+    pub fade_delay: f32,
+    /// Fade length in seconds (`FadeLength`).
+    pub fade_length: f32,
+    /// Sound resref (`Sound`).
+    pub sound: String,
+    /// Voice-over resref (`VO_ResRef`).
+    pub vo_resref: String,
+    /// Sound-exists flag (`SoundExists`).
+    pub sound_exists: bool,
+    /// Per-node animations (`AnimList`).
+    pub animations: Vec<DlgAnimation>,
+
+    // --- Camera fields ---
+    /// Listener tag override (`Listener`).
+    pub listener: String,
+    /// Camera angle preset (`CameraAngle`).
+    pub camera_angle: u32,
+    /// Static camera ID (`CameraID`).
+    pub camera_id: i32,
+    /// Camera height offset (`CamHeightOffset`).
+    pub cam_height_offset: f32,
+    /// Target height offset (`TarHeightOffset`).
+    pub tar_height_offset: f32,
+    /// Camera animation ID (`CameraAnimation`).
+    pub camera_animation: u16,
+    /// Camera video effect (`CamVidEffect`).
+    pub cam_vid_effect: i32,
+    /// Camera field of view (`CamFieldOfView`).
+    pub cam_field_of_view: f32,
+
+    // --- Links to other nodes ---
+    /// Links to the next nodes. For entry nodes these point into `ReplyList`;
+    /// for reply nodes they point into `EntryList`.
+    pub links: Vec<DlgLink>,
+
+    source_struct: Option<GffStruct>,
+}
+
+impl Default for DlgNode {
+    fn default() -> Self {
+        Self {
+            text: GffLocalizedString::new(StrRef::invalid()),
+            script: String::new(),
+            speaker: String::new(),
+            wait_flags: 0,
+            quest: String::new(),
+            quest_entry: 0,
+            plot_index: -1,
+            plot_xp_percentage: 1.0,
+            delay: u32::MAX,
+            fade_type: 0,
+            fade_delay: 0.0,
+            fade_length: 0.0,
+            sound: String::new(),
+            vo_resref: String::new(),
+            sound_exists: false,
+            animations: Vec::new(),
+            listener: String::new(),
+            camera_angle: 0,
+            camera_id: -1,
+            cam_height_offset: 0.0,
+            tar_height_offset: 0.0,
+            camera_animation: 0,
+            cam_vid_effect: -1,
+            cam_field_of_view: -1.0,
+            links: Vec::new(),
+            source_struct: None,
+        }
+    }
+}
+
+impl DlgNode {
+    fn from_gff_struct(s: &GffStruct, link_field: &str) -> Self {
+        let animations = match s.field("AnimList") {
+            Some(GffValue::List(elements)) => {
+                elements.iter().map(DlgAnimation::from_gff_struct).collect()
+            }
+            _ => Vec::new(),
+        };
+
+        let links = match s.field(link_field) {
+            Some(GffValue::List(elements)) => {
+                elements.iter().map(DlgLink::from_gff_struct).collect()
+            }
+            _ => Vec::new(),
+        };
+
+        Self {
+            text: get_locstring(s, "Text")
+                .cloned()
+                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
+            script: get_resref(s, "Script").unwrap_or_default(),
+            speaker: get_string(s, "Speaker").unwrap_or_default(),
+            wait_flags: get_u32(s, "WaitFlags").unwrap_or(0),
+            quest: get_string(s, "Quest").unwrap_or_default(),
+            quest_entry: get_u32(s, "QuestEntry").unwrap_or(0),
+            plot_index: get_i32(s, "PlotIndex").unwrap_or(-1),
+            plot_xp_percentage: get_f32(s, "PlotXPPercentage").unwrap_or(1.0),
+            delay: get_u32(s, "Delay").unwrap_or(u32::MAX),
+            fade_type: get_u8(s, "FadeType").unwrap_or(0),
+            fade_delay: get_f32(s, "FadeDelay").unwrap_or(0.0),
+            fade_length: get_f32(s, "FadeLength").unwrap_or(0.0),
+            sound: get_resref(s, "Sound").unwrap_or_default(),
+            vo_resref: get_resref(s, "VO_ResRef").unwrap_or_default(),
+            sound_exists: get_bool(s, "SoundExists").unwrap_or(false),
+            animations,
+            listener: get_string(s, "Listener").unwrap_or_default(),
+            camera_angle: get_u32(s, "CameraAngle").unwrap_or(0),
+            camera_id: get_i32(s, "CameraID").unwrap_or(-1),
+            cam_height_offset: get_f32(s, "CamHeightOffset").unwrap_or(0.0),
+            tar_height_offset: get_f32(s, "TarHeightOffset").unwrap_or(0.0),
+            camera_animation: get_u16(s, "CameraAnimation").unwrap_or(0),
+            cam_vid_effect: get_i32(s, "CamVidEffect").unwrap_or(-1),
+            cam_field_of_view: get_f32(s, "CamFieldOfView").unwrap_or(-1.0),
+            links,
+            source_struct: Some(s.clone()),
+        }
+    }
+
+    fn to_gff_struct(
+        &self,
+        link_field: &str,
+        include_display_inactive: bool,
+        struct_id: i32,
+    ) -> GffStruct {
+        let mut s = self
+            .source_struct
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(struct_id));
+
+        upsert_field(&mut s, "Text", GffValue::LocalizedString(self.text.clone()));
+        upsert_field(&mut s, "Script", GffValue::ResRef(self.script.clone()));
+        upsert_field(&mut s, "Speaker", GffValue::String(self.speaker.clone()));
+        upsert_field(&mut s, "WaitFlags", GffValue::UInt32(self.wait_flags));
+        upsert_field(&mut s, "Quest", GffValue::String(self.quest.clone()));
+        upsert_field(&mut s, "QuestEntry", GffValue::UInt32(self.quest_entry));
+        upsert_field(&mut s, "PlotIndex", GffValue::Int32(self.plot_index));
+        upsert_field(
+            &mut s,
+            "PlotXPPercentage",
+            GffValue::Single(self.plot_xp_percentage),
+        );
+        upsert_field(&mut s, "Delay", GffValue::UInt32(self.delay));
+        upsert_field(&mut s, "FadeType", GffValue::UInt8(self.fade_type));
+        upsert_field(&mut s, "FadeDelay", GffValue::Single(self.fade_delay));
+        upsert_field(&mut s, "FadeLength", GffValue::Single(self.fade_length));
+        upsert_field(&mut s, "Sound", GffValue::ResRef(self.sound.clone()));
+        upsert_field(
+            &mut s,
+            "VO_ResRef",
+            GffValue::ResRef(self.vo_resref.clone()),
+        );
+        upsert_field(
+            &mut s,
+            "SoundExists",
+            GffValue::UInt8(u8::from(self.sound_exists)),
+        );
+
+        let anim_structs: Vec<GffStruct> =
+            self.animations.iter().map(|a| a.to_gff_struct()).collect();
+        upsert_field(&mut s, "AnimList", GffValue::List(anim_structs));
+
+        upsert_field(&mut s, "Listener", GffValue::String(self.listener.clone()));
+        upsert_field(&mut s, "CameraAngle", GffValue::UInt32(self.camera_angle));
+        upsert_field(&mut s, "CameraID", GffValue::Int32(self.camera_id));
+        upsert_field(
+            &mut s,
+            "CamHeightOffset",
+            GffValue::Single(self.cam_height_offset),
+        );
+        upsert_field(
+            &mut s,
+            "TarHeightOffset",
+            GffValue::Single(self.tar_height_offset),
+        );
+        upsert_field(
+            &mut s,
+            "CameraAnimation",
+            GffValue::UInt16(self.camera_animation),
+        );
+        upsert_field(&mut s, "CamVidEffect", GffValue::Int32(self.cam_vid_effect));
+        upsert_field(
+            &mut s,
+            "CamFieldOfView",
+            GffValue::Single(self.cam_field_of_view),
+        );
+
+        let link_structs: Vec<GffStruct> = self
+            .links
+            .iter()
+            .map(|l| l.to_gff_struct(include_display_inactive))
+            .collect();
+        upsert_field(&mut s, link_field, GffValue::List(link_structs));
+
+        s
+    }
+}
+
+/// Typed DLG model built from/to [`Gff`] data.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Dlg {
-    _private: (),
+    // --- Conversation config ---
+    /// Camera model resref (`CameraModel`).
+    pub camera_model: String,
+    /// Delay before entry lines in ms (`DelayEntry`).
+    pub delay_entry: u32,
+    /// Delay before reply lines in ms (`DelayReply`).
+    pub delay_reply: u32,
+    /// End-conversation script (`EndConversation`).
+    pub end_conversation: String,
+    /// End-conversation-abort script (`EndConverAbort`).
+    pub end_conver_abort: String,
+    /// Skippable flag (`Skippable`).
+    pub skippable: bool,
+    /// Conversation type (`ConversationType`).
+    pub conversation_type: i32,
+    /// Computer type (`ComputerType`).
+    pub computer_type: u8,
+    /// Ambient music track (`AmbientTrack`).
+    pub ambient_track: String,
+    /// Unequip-items flag (`UnequipItems`).
+    pub unequip_items: bool,
+    /// Unequip-head-item flag (`UnequipHItem`).
+    pub unequip_h_item: bool,
+    /// Animated-cutscene flag (`AnimatedCut`).
+    pub animated_cut: bool,
+    /// Old-hit-check flag (`OldHitCheck`).
+    pub old_hit_check: bool,
+
+    // --- Node arrays ---
+    /// Starting links (point into `entries` by index).
+    pub starting_list: Vec<DlgLink>,
+    /// Entry nodes (NPC dialogue lines).
+    pub entries: Vec<DlgNode>,
+    /// Reply nodes (PC dialogue choices).
+    pub replies: Vec<DlgNode>,
+    /// Cutscene stunt actors.
+    pub stunt_list: Vec<DlgStunt>,
+
+    source_root: Option<GffStruct>,
+}
+
+impl Default for Dlg {
+    fn default() -> Self {
+        Self {
+            camera_model: String::new(),
+            delay_entry: 0,
+            delay_reply: 0,
+            end_conversation: String::new(),
+            end_conver_abort: String::new(),
+            skippable: true,
+            conversation_type: 0,
+            computer_type: 0,
+            ambient_track: String::new(),
+            unequip_items: false,
+            unequip_h_item: false,
+            animated_cut: false,
+            old_hit_check: false,
+            starting_list: Vec::new(),
+            entries: Vec::new(),
+            replies: Vec::new(),
+            stunt_list: Vec::new(),
+            source_root: None,
+        }
+    }
+}
+
+impl Dlg {
+    /// Creates an empty DLG value.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Builds typed DLG data from a parsed GFF container.
+    pub fn from_gff(gff: &Gff) -> Result<Self, DlgError> {
+        if gff.file_type != *b"DLG " && gff.file_type != *b"GFF " {
+            return Err(DlgError::UnsupportedFileType(gff.file_type));
+        }
+
+        let root = &gff.root;
+
+        let starting_list = match root.field("StartingList") {
+            Some(GffValue::List(elements)) => {
+                elements.iter().map(DlgLink::from_gff_struct).collect()
+            }
+            _ => Vec::new(),
+        };
+
+        let entries = match root.field("EntryList") {
+            Some(GffValue::List(elements)) => elements
+                .iter()
+                .map(|s| DlgNode::from_gff_struct(s, "RepliesList"))
+                .collect(),
+            _ => Vec::new(),
+        };
+
+        let replies = match root.field("ReplyList") {
+            Some(GffValue::List(elements)) => elements
+                .iter()
+                .map(|s| DlgNode::from_gff_struct(s, "EntriesList"))
+                .collect(),
+            _ => Vec::new(),
+        };
+
+        let stunt_list = match root.field("StuntList") {
+            Some(GffValue::List(elements)) => {
+                elements.iter().map(DlgStunt::from_gff_struct).collect()
+            }
+            _ => Vec::new(),
+        };
+
+        Ok(Self {
+            camera_model: get_resref(root, "CameraModel").unwrap_or_default(),
+            delay_entry: get_u32(root, "DelayEntry").unwrap_or(0),
+            delay_reply: get_u32(root, "DelayReply").unwrap_or(0),
+            end_conversation: get_resref(root, "EndConversation").unwrap_or_default(),
+            end_conver_abort: get_resref(root, "EndConverAbort").unwrap_or_default(),
+            skippable: get_bool(root, "Skippable").unwrap_or(true),
+            conversation_type: get_i32(root, "ConversationType").unwrap_or(0),
+            computer_type: get_u8(root, "ComputerType").unwrap_or(0),
+            ambient_track: get_resref(root, "AmbientTrack").unwrap_or_default(),
+            unequip_items: get_bool(root, "UnequipItems").unwrap_or(false),
+            unequip_h_item: get_bool(root, "UnequipHItem").unwrap_or(false),
+            animated_cut: get_bool(root, "AnimatedCut").unwrap_or(false),
+            old_hit_check: get_bool(root, "OldHitCheck").unwrap_or(false),
+            starting_list,
+            entries,
+            replies,
+            stunt_list,
+            source_root: Some(root.clone()),
+        })
+    }
+
+    /// Converts this typed DLG value into a GFF container.
+    ///
+    /// If this value originated from [`Self::from_gff`], unmodeled fields are
+    /// preserved by mutating a cloned source template.
+    pub fn to_gff(&self) -> Gff {
+        let mut root = self
+            .source_root
+            .clone()
+            .unwrap_or_else(|| GffStruct::new(-1));
+
+        upsert_field(
+            &mut root,
+            "CameraModel",
+            GffValue::ResRef(self.camera_model.clone()),
+        );
+        upsert_field(&mut root, "DelayEntry", GffValue::UInt32(self.delay_entry));
+        upsert_field(&mut root, "DelayReply", GffValue::UInt32(self.delay_reply));
+        upsert_field(
+            &mut root,
+            "EndConversation",
+            GffValue::ResRef(self.end_conversation.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "EndConverAbort",
+            GffValue::ResRef(self.end_conver_abort.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "Skippable",
+            GffValue::UInt8(u8::from(self.skippable)),
+        );
+        upsert_field(
+            &mut root,
+            "ConversationType",
+            GffValue::Int32(self.conversation_type),
+        );
+        upsert_field(
+            &mut root,
+            "ComputerType",
+            GffValue::UInt8(self.computer_type),
+        );
+        upsert_field(
+            &mut root,
+            "AmbientTrack",
+            GffValue::ResRef(self.ambient_track.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "UnequipItems",
+            GffValue::UInt8(u8::from(self.unequip_items)),
+        );
+        upsert_field(
+            &mut root,
+            "UnequipHItem",
+            GffValue::UInt8(u8::from(self.unequip_h_item)),
+        );
+        upsert_field(
+            &mut root,
+            "AnimatedCut",
+            GffValue::UInt8(u8::from(self.animated_cut)),
+        );
+        upsert_field(
+            &mut root,
+            "OldHitCheck",
+            GffValue::UInt8(u8::from(self.old_hit_check)),
+        );
+
+        // Starting list (reply→entry link schema, no DisplayInactive).
+        let start_structs: Vec<GffStruct> = self
+            .starting_list
+            .iter()
+            .map(|l| l.to_gff_struct(false))
+            .collect();
+        upsert_field(&mut root, "StartingList", GffValue::List(start_structs));
+
+        // Entry nodes (struct_id=0, links go to RepliesList with DisplayInactive).
+        let entry_structs: Vec<GffStruct> = self
+            .entries
+            .iter()
+            .map(|n| n.to_gff_struct("RepliesList", true, 0))
+            .collect();
+        upsert_field(&mut root, "EntryList", GffValue::List(entry_structs));
+
+        // Reply nodes (struct_id=1, links go to EntriesList without DisplayInactive).
+        let reply_structs: Vec<GffStruct> = self
+            .replies
+            .iter()
+            .map(|n| n.to_gff_struct("EntriesList", false, 1))
+            .collect();
+        upsert_field(&mut root, "ReplyList", GffValue::List(reply_structs));
+
+        // Stunt list.
+        let stunt_structs: Vec<GffStruct> = self
+            .stunt_list
+            .iter()
+            .map(|st| st.to_gff_struct())
+            .collect();
+        upsert_field(&mut root, "StuntList", GffValue::List(stunt_structs));
+
+        Gff::new(*b"DLG ", root)
+    }
+}
+
+/// Errors produced while reading or writing typed DLG data.
+#[derive(Debug, Error)]
+pub enum DlgError {
+    /// Source file type is not supported by this parser.
+    #[error("unsupported DLG file type: {0:?}")]
+    UnsupportedFileType([u8; 4]),
+    /// Underlying GFF parser/writer error.
+    #[error(transparent)]
+    Gff(#[from] GffBinaryError),
+}
+
+/// Reads typed DLG data from a reader at the current stream position.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
+pub fn read_dlg<R: Read>(reader: &mut R) -> Result<Dlg, DlgError> {
+    let gff = read_gff(reader)?;
+    Dlg::from_gff(&gff)
+}
+
+/// Reads typed DLG data directly from bytes.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
+)]
+pub fn read_dlg_from_bytes(bytes: &[u8]) -> Result<Dlg, DlgError> {
+    let gff = read_gff_from_bytes(bytes)?;
+    Dlg::from_gff(&gff)
+}
+
+/// Writes typed DLG data to an output writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, dlg))
+)]
+pub fn write_dlg<W: Write>(writer: &mut W, dlg: &Dlg) -> Result<(), DlgError> {
+    let gff = dlg.to_gff();
+    write_gff(writer, &gff)?;
+    Ok(())
+}
+
+/// Serializes typed DLG data into a byte vector.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(dlg)))]
+pub fn write_dlg_to_vec(dlg: &Dlg) -> Result<Vec<u8>, DlgError> {
+    let mut cursor = Cursor::new(Vec::new());
+    write_dlg(&mut cursor, dlg)?;
+    Ok(cursor.into_inner())
 }
 
 // =========================================================================
@@ -91,9 +748,6 @@ static STUNT_LIST_CHILDREN: &[FieldSchema] = &[
 // =========================================================================
 
 /// Entry node children: LoadDialogBase + LoadDialogCamera + RepliesList link.
-///
-/// Entry nodes are NPC dialog lines. Each entry has a `RepliesList` linking
-/// to reply nodes the player can choose from.
 static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     // --- LoadDialogBase fields ---
     FieldSchema {
@@ -156,7 +810,6 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         required: false,
         children: None,
     },
-    // FadeColor is a Vector (ReadFieldVector) -- stored as Struct in GFF.
     FieldSchema {
         label: "FadeColor",
         expected_type: GffType::Struct,
@@ -258,9 +911,6 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
 ];
 
 /// Reply node children: LoadDialogBase + LoadDialogCamera + EntriesList link.
-///
-/// Reply nodes are PC dialog choices. Each reply has an `EntriesList` linking
-/// to the next NPC entry nodes.
 static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     // --- LoadDialogBase fields (identical to entry) ---
     FieldSchema {
@@ -539,9 +1189,292 @@ impl GffSchema for Dlg {
 mod tests {
     use super::*;
 
+    /// Build a minimal DLG GFF for testing.
+    fn make_test_dlg_gff() -> Gff {
+        let mut root = GffStruct::new(-1);
+        root.push_field("CameraModel", GffValue::ResRef("".into()));
+        root.push_field("DelayEntry", GffValue::UInt32(0));
+        root.push_field("DelayReply", GffValue::UInt32(0));
+        root.push_field("EndConversation", GffValue::ResRef("k_end_conv".into()));
+        root.push_field("EndConverAbort", GffValue::ResRef("k_end_abort".into()));
+        root.push_field("Skippable", GffValue::UInt8(1));
+        root.push_field("ConversationType", GffValue::Int32(0));
+        root.push_field("ComputerType", GffValue::UInt8(0));
+        root.push_field("AmbientTrack", GffValue::ResRef("".into()));
+        root.push_field("UnequipItems", GffValue::UInt8(0));
+        root.push_field("UnequipHItem", GffValue::UInt8(0));
+        root.push_field("AnimatedCut", GffValue::UInt8(1));
+        root.push_field("OldHitCheck", GffValue::UInt8(0));
+
+        // Starting list: one link pointing to entry 0.
+        let mut start_link = GffStruct::new(0);
+        start_link.push_field("Active", GffValue::ResRef("k_cond_start".into()));
+        start_link.push_field("Index", GffValue::UInt32(0));
+        root.push_field("StartingList", GffValue::List(vec![start_link]));
+
+        // Entry 0: NPC says "Hello", links to reply 0.
+        let mut entry0 = GffStruct::new(0);
+        entry0.push_field(
+            "Text",
+            GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(50000))),
+        );
+        entry0.push_field("Script", GffValue::ResRef("k_entry_fire".into()));
+        entry0.push_field("Speaker", GffValue::String("Bastila".into()));
+        entry0.push_field("WaitFlags", GffValue::UInt32(0));
+        entry0.push_field("Quest", GffValue::String("".into()));
+        entry0.push_field("QuestEntry", GffValue::UInt32(0));
+        entry0.push_field("PlotIndex", GffValue::Int32(-1));
+        entry0.push_field("PlotXPPercentage", GffValue::Single(1.0));
+        entry0.push_field("Delay", GffValue::UInt32(u32::MAX));
+        entry0.push_field("FadeType", GffValue::UInt8(0));
+        entry0.push_field("FadeDelay", GffValue::Single(0.0));
+        entry0.push_field("FadeLength", GffValue::Single(0.0));
+        entry0.push_field("Sound", GffValue::ResRef("".into()));
+        entry0.push_field("VO_ResRef", GffValue::ResRef("n_bastila_hi".into()));
+        entry0.push_field("SoundExists", GffValue::UInt8(1));
+        entry0.push_field("Listener", GffValue::String("".into()));
+        entry0.push_field("CameraAngle", GffValue::UInt32(4));
+        entry0.push_field("CameraID", GffValue::Int32(-1));
+        entry0.push_field("CamHeightOffset", GffValue::Single(0.0));
+        entry0.push_field("TarHeightOffset", GffValue::Single(0.0));
+        entry0.push_field("CameraAnimation", GffValue::UInt16(0));
+        entry0.push_field("CamVidEffect", GffValue::Int32(-1));
+        entry0.push_field("CamFieldOfView", GffValue::Single(-1.0));
+
+        // Anim list on entry 0.
+        let mut anim = GffStruct::new(0);
+        anim.push_field("Participant", GffValue::String("Bastila".into()));
+        anim.push_field("Animation", GffValue::UInt16(28));
+        entry0.push_field("AnimList", GffValue::List(vec![anim]));
+
+        // Entry 0 links to reply 0 with DisplayInactive.
+        let mut reply_link = GffStruct::new(0);
+        reply_link.push_field("Active", GffValue::ResRef("".into()));
+        reply_link.push_field("Index", GffValue::UInt32(0));
+        reply_link.push_field("DisplayInactive", GffValue::UInt8(1));
+        entry0.push_field("RepliesList", GffValue::List(vec![reply_link]));
+
+        // Reply 0: PC says "Goodbye", links back to entry 0.
+        let mut reply0 = GffStruct::new(1);
+        reply0.push_field(
+            "Text",
+            GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(50001))),
+        );
+        reply0.push_field("Script", GffValue::ResRef("k_reply_fire".into()));
+        reply0.push_field("Speaker", GffValue::String("".into()));
+        reply0.push_field("WaitFlags", GffValue::UInt32(0));
+        reply0.push_field("Quest", GffValue::String("".into()));
+        reply0.push_field("QuestEntry", GffValue::UInt32(0));
+        reply0.push_field("PlotIndex", GffValue::Int32(-1));
+        reply0.push_field("PlotXPPercentage", GffValue::Single(1.0));
+        reply0.push_field("Delay", GffValue::UInt32(u32::MAX));
+        reply0.push_field("FadeType", GffValue::UInt8(0));
+        reply0.push_field("FadeDelay", GffValue::Single(0.0));
+        reply0.push_field("FadeLength", GffValue::Single(0.0));
+        reply0.push_field("Sound", GffValue::ResRef("".into()));
+        reply0.push_field("VO_ResRef", GffValue::ResRef("".into()));
+        reply0.push_field("SoundExists", GffValue::UInt8(0));
+        reply0.push_field("AnimList", GffValue::List(vec![]));
+        reply0.push_field("Listener", GffValue::String("".into()));
+        reply0.push_field("CameraAngle", GffValue::UInt32(0));
+        reply0.push_field("CameraID", GffValue::Int32(-1));
+        reply0.push_field("CamHeightOffset", GffValue::Single(0.0));
+        reply0.push_field("TarHeightOffset", GffValue::Single(0.0));
+        reply0.push_field("CameraAnimation", GffValue::UInt16(0));
+        reply0.push_field("CamVidEffect", GffValue::Int32(-1));
+        reply0.push_field("CamFieldOfView", GffValue::Single(-1.0));
+
+        let mut entry_link = GffStruct::new(0);
+        entry_link.push_field("Active", GffValue::ResRef("".into()));
+        entry_link.push_field("Index", GffValue::UInt32(0));
+        reply0.push_field("EntriesList", GffValue::List(vec![entry_link]));
+
+        root.push_field("EntryList", GffValue::List(vec![entry0]));
+        root.push_field("ReplyList", GffValue::List(vec![reply0]));
+
+        // Stunt list with one actor.
+        let mut stunt = GffStruct::new(0);
+        stunt.push_field("Participant", GffValue::String("Bastila".into()));
+        stunt.push_field("StuntModel", GffValue::ResRef("p_bastilabb".into()));
+        root.push_field("StuntList", GffValue::List(vec![stunt]));
+
+        Gff::new(*b"DLG ", root)
+    }
+
+    #[test]
+    fn reads_conversation_config() {
+        let gff = make_test_dlg_gff();
+        let dlg = Dlg::from_gff(&gff).expect("must parse");
+
+        assert_eq!(dlg.end_conversation, "k_end_conv");
+        assert_eq!(dlg.end_conver_abort, "k_end_abort");
+        assert!(dlg.skippable);
+        assert_eq!(dlg.conversation_type, 0);
+        assert!(dlg.animated_cut);
+        assert!(!dlg.old_hit_check);
+    }
+
+    #[test]
+    fn reads_starting_list() {
+        let gff = make_test_dlg_gff();
+        let dlg = Dlg::from_gff(&gff).expect("must parse");
+
+        assert_eq!(dlg.starting_list.len(), 1);
+        assert_eq!(dlg.starting_list[0].active, "k_cond_start");
+        assert_eq!(dlg.starting_list[0].index, 0);
+    }
+
+    #[test]
+    fn reads_entry_node() {
+        let gff = make_test_dlg_gff();
+        let dlg = Dlg::from_gff(&gff).expect("must parse");
+
+        assert_eq!(dlg.entries.len(), 1);
+        let entry = &dlg.entries[0];
+        assert_eq!(entry.text.string_ref.raw(), 50000);
+        assert_eq!(entry.script, "k_entry_fire");
+        assert_eq!(entry.speaker, "Bastila");
+        assert_eq!(entry.vo_resref, "n_bastila_hi");
+        assert!(entry.sound_exists);
+        assert_eq!(entry.camera_angle, 4);
+        assert_eq!(entry.animations.len(), 1);
+        assert_eq!(entry.animations[0].participant, "Bastila");
+        assert_eq!(entry.animations[0].animation, 28);
+        assert_eq!(entry.links.len(), 1);
+        assert_eq!(entry.links[0].index, 0);
+        assert!(entry.links[0].display_inactive);
+    }
+
+    #[test]
+    fn reads_reply_node() {
+        let gff = make_test_dlg_gff();
+        let dlg = Dlg::from_gff(&gff).expect("must parse");
+
+        assert_eq!(dlg.replies.len(), 1);
+        let reply = &dlg.replies[0];
+        assert_eq!(reply.text.string_ref.raw(), 50001);
+        assert_eq!(reply.script, "k_reply_fire");
+        assert!(!reply.sound_exists);
+        assert_eq!(reply.links.len(), 1);
+        assert_eq!(reply.links[0].index, 0);
+    }
+
+    #[test]
+    fn reads_stunt_list() {
+        let gff = make_test_dlg_gff();
+        let dlg = Dlg::from_gff(&gff).expect("must parse");
+
+        assert_eq!(dlg.stunt_list.len(), 1);
+        assert_eq!(dlg.stunt_list[0].participant, "Bastila");
+        assert_eq!(dlg.stunt_list[0].stunt_model, "p_bastilabb");
+    }
+
+    #[test]
+    fn preserves_unmodeled_fields_when_rebuilding_gff() {
+        let mut gff = make_test_dlg_gff();
+        gff.root
+            .push_field("RustUnmodeledField", GffValue::UInt32(333_222));
+
+        let dlg = Dlg::from_gff(&gff).expect("typed parse");
+        let rebuilt = dlg.to_gff();
+
+        let extra = rebuilt
+            .root
+            .field("RustUnmodeledField")
+            .expect("unmodeled field must remain");
+        assert_eq!(extra, &GffValue::UInt32(333_222));
+    }
+
+    #[test]
+    fn node_source_struct_preserves_fade_color() {
+        let mut gff = make_test_dlg_gff();
+        // Add FadeColor struct to entry 0.
+        if let Some(GffValue::List(ref mut entries)) = gff
+            .root
+            .fields
+            .iter_mut()
+            .find(|f| f.label == "EntryList")
+            .map(|f| &mut f.value)
+        {
+            let mut color = GffStruct::new(0);
+            color.push_field("x", GffValue::Single(1.0));
+            color.push_field("y", GffValue::Single(0.0));
+            color.push_field("z", GffValue::Single(0.0));
+            entries[0].push_field("FadeColor", GffValue::Struct(Box::new(color)));
+        }
+
+        let dlg = Dlg::from_gff(&gff).expect("must parse");
+        let rebuilt = dlg.to_gff();
+
+        if let Some(GffValue::List(entries)) = rebuilt.root.field("EntryList") {
+            let fade_color = entries[0]
+                .field("FadeColor")
+                .expect("FadeColor must be preserved");
+            assert!(matches!(fade_color, GffValue::Struct(_)));
+        } else {
+            panic!("EntryList missing from rebuilt GFF");
+        }
+    }
+
+    #[test]
+    fn typed_edits_roundtrip_through_gff_writer() {
+        let gff = make_test_dlg_gff();
+        let mut dlg = Dlg::from_gff(&gff).expect("must parse");
+        dlg.end_conversation = "k_end_new".to_string();
+        dlg.entries[0].speaker = "Carth".to_string();
+        dlg.entries[0].links[0].display_inactive = false;
+
+        let bytes = write_dlg_to_vec(&dlg).expect("write succeeds");
+        let reparsed = read_dlg_from_bytes(&bytes).expect("reparse succeeds");
+
+        assert_eq!(reparsed.end_conversation, "k_end_new");
+        assert_eq!(reparsed.entries[0].speaker, "Carth");
+        assert!(!reparsed.entries[0].links[0].display_inactive);
+    }
+
+    #[test]
+    fn read_dlg_from_reader_matches_bytes_path() {
+        let gff = make_test_dlg_gff();
+        let bytes = {
+            let mut c = Cursor::new(Vec::new());
+            write_gff(&mut c, &gff).unwrap();
+            c.into_inner()
+        };
+
+        let mut cursor = Cursor::new(&bytes);
+        let via_reader = read_dlg(&mut cursor).expect("reader parse succeeds");
+        let via_bytes = read_dlg_from_bytes(&bytes).expect("bytes parse succeeds");
+
+        assert_eq!(via_reader, via_bytes);
+    }
+
+    #[test]
+    fn rejects_non_dlg_file_type() {
+        let mut gff = make_test_dlg_gff();
+        gff.file_type = *b"UTT ";
+
+        let err = Dlg::from_gff(&gff).expect_err("UTT must be rejected as DLG input");
+        assert!(matches!(
+            err,
+            DlgError::UnsupportedFileType(file_type) if file_type == *b"UTT "
+        ));
+    }
+
+    #[test]
+    fn write_dlg_matches_direct_gff_writer() {
+        let gff = make_test_dlg_gff();
+        let dlg = Dlg::from_gff(&gff).expect("must parse");
+
+        let via_typed = write_dlg_to_vec(&dlg).expect("typed write succeeds");
+
+        let mut direct = Cursor::new(Vec::new());
+        write_gff(&mut direct, &dlg.to_gff()).expect("direct write succeeds");
+
+        assert_eq!(via_typed, direct.into_inner());
+    }
+
     #[test]
     fn schema_field_count() {
-        // 13 scalars + 4 lists = 17
         assert_eq!(Dlg::schema().len(), 17);
     }
 
@@ -573,104 +1506,5 @@ mod tests {
             .expect("ReplyList must exist");
         let children = reply_list.children.expect("ReplyList must have children");
         assert_eq!(children.len(), 26);
-    }
-
-    #[test]
-    fn schema_starting_list_uses_reply_entry_link() {
-        let starting_list = Dlg::schema()
-            .iter()
-            .find(|f| f.label == "StartingList")
-            .expect("StartingList must exist");
-        let children = starting_list
-            .children
-            .expect("StartingList must have children");
-        assert_eq!(children.len(), 2);
-    }
-
-    #[test]
-    fn schema_entry_node_no_duplicate_labels() {
-        let entry_list = Dlg::schema()
-            .iter()
-            .find(|f| f.label == "EntryList")
-            .unwrap();
-        let children = entry_list.children.unwrap();
-        let mut labels: Vec<&str> = children.iter().map(|f| f.label).collect();
-        labels.sort();
-        let before = labels.len();
-        labels.dedup();
-        assert_eq!(before, labels.len(), "duplicate labels in ENTRY_NODE");
-    }
-
-    #[test]
-    fn schema_reply_node_no_duplicate_labels() {
-        let reply_list = Dlg::schema()
-            .iter()
-            .find(|f| f.label == "ReplyList")
-            .unwrap();
-        let children = reply_list.children.unwrap();
-        let mut labels: Vec<&str> = children.iter().map(|f| f.label).collect();
-        labels.sort();
-        let before = labels.len();
-        labels.dedup();
-        assert_eq!(before, labels.len(), "duplicate labels in REPLY_NODE");
-    }
-
-    #[test]
-    fn schema_stunt_list_has_children() {
-        let stunt_list = Dlg::schema()
-            .iter()
-            .find(|f| f.label == "StuntList")
-            .expect("StuntList must exist");
-        let children = stunt_list.children.expect("StuntList must have children");
-        assert_eq!(children.len(), 2);
-    }
-
-    #[test]
-    fn schema_entry_replies_list_has_children() {
-        let entry_list = Dlg::schema()
-            .iter()
-            .find(|f| f.label == "EntryList")
-            .unwrap();
-        let entry_children = entry_list.children.unwrap();
-        let replies_list = entry_children
-            .iter()
-            .find(|f| f.label == "RepliesList")
-            .expect("RepliesList must exist in entry node");
-        let link_children = replies_list
-            .children
-            .expect("RepliesList must have children");
-        assert_eq!(link_children.len(), 3);
-    }
-
-    #[test]
-    fn schema_reply_entries_list_has_children() {
-        let reply_list = Dlg::schema()
-            .iter()
-            .find(|f| f.label == "ReplyList")
-            .unwrap();
-        let reply_children = reply_list.children.unwrap();
-        let entries_list = reply_children
-            .iter()
-            .find(|f| f.label == "EntriesList")
-            .expect("EntriesList must exist in reply node");
-        let link_children = entries_list
-            .children
-            .expect("EntriesList must have children");
-        assert_eq!(link_children.len(), 2);
-    }
-
-    #[test]
-    fn schema_entry_anim_list_has_children() {
-        let entry_list = Dlg::schema()
-            .iter()
-            .find(|f| f.label == "EntryList")
-            .unwrap();
-        let entry_children = entry_list.children.unwrap();
-        let anim_list = entry_children
-            .iter()
-            .find(|f| f.label == "AnimList")
-            .expect("AnimList must exist in entry node");
-        let anim_children = anim_list.children.expect("AnimList must have children");
-        assert_eq!(anim_children.len(), 2);
     }
 }

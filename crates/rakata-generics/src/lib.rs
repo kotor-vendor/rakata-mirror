@@ -13,11 +13,11 @@ pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-uts-utt-utw-bootstrap";
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
-/// DLG (`.dlg`) schema-only stub — full typed model deferred.
+/// Typed DLG (`.dlg`) model and conversion helpers.
 pub mod dlg;
-/// GIT (`.git`) schema-only stub — full typed model deferred.
+/// Typed GIT (`.git`) model and conversion helpers.
 pub mod git;
-/// IFO (`.ifo`) schema-only stub — full typed model deferred.
+/// Typed IFO (`.ifo`) model and conversion helpers.
 pub mod ifo;
 /// Shared typed components reused across generic wrappers.
 pub mod shared;
@@ -25,7 +25,7 @@ pub mod shared;
 pub mod utc;
 /// Typed UTD (`.utd`) model and conversion helpers.
 pub mod utd;
-/// UTE (`.ute`) schema-only stub — full typed model deferred.
+/// Typed UTE (`.ute`) model and conversion helpers.
 pub mod ute;
 /// Typed UTI (`.uti`) model and conversion helpers.
 pub mod uti;
@@ -56,12 +56,80 @@ pub use are::AreError;
 pub use are::AreMap;
 /// Typed nested room model for ARE resources.
 pub use are::AreRoom;
-/// Stub DLG type — schema only.
+/// Reads typed DLG data from a reader.
+pub use dlg::read_dlg;
+/// Reads typed DLG data from bytes.
+pub use dlg::read_dlg_from_bytes;
+/// Writes typed DLG data to a writer.
+pub use dlg::write_dlg;
+/// Writes typed DLG data to bytes.
+pub use dlg::write_dlg_to_vec;
+/// Typed DLG model.
 pub use dlg::Dlg;
-/// Stub GIT type — schema only.
+/// Typed DLG animation entry model.
+pub use dlg::DlgAnimation;
+/// Errors produced while reading/writing typed DLG data.
+pub use dlg::DlgError;
+/// Typed DLG link model.
+pub use dlg::DlgLink;
+/// Typed DLG dialogue node model.
+pub use dlg::DlgNode;
+/// Typed DLG cutscene stunt model.
+pub use dlg::DlgStunt;
+/// Reads typed GIT data from a reader.
+pub use git::read_git;
+/// Reads typed GIT data from bytes.
+pub use git::read_git_from_bytes;
+/// Writes typed GIT data to a writer.
+pub use git::write_git;
+/// Writes typed GIT data to bytes.
+pub use git::write_git_to_vec;
+/// Typed GIT model.
 pub use git::Git;
-/// Stub IFO type — schema only.
+/// Typed GIT area-of-effect instance model.
+pub use git::GitAreaEffect;
+/// Typed GIT area properties model.
+pub use git::GitAreaProperties;
+/// Typed GIT camera model.
+pub use git::GitCamera;
+/// Typed GIT creature instance model.
+pub use git::GitCreature;
+/// Typed GIT door instance model.
+pub use git::GitDoor;
+/// Typed GIT encounter instance model.
+pub use git::GitEncounter;
+/// Typed GIT encounter geometry point model.
+pub use git::GitEncounterPoint;
+/// Errors produced while reading/writing typed GIT data.
+pub use git::GitError;
+/// Typed GIT item instance model.
+pub use git::GitItem;
+/// Typed GIT placeable instance model.
+pub use git::GitPlaceable;
+/// Typed GIT sound instance model.
+pub use git::GitSound;
+/// Typed GIT spawn point model.
+pub use git::GitSpawnPoint;
+/// Typed GIT store instance model.
+pub use git::GitStore;
+/// Typed GIT trigger instance model.
+pub use git::GitTrigger;
+/// Typed GIT trigger geometry point model.
+pub use git::GitTriggerPoint;
+/// Typed GIT waypoint instance model.
+pub use git::GitWaypoint;
+/// Reads typed IFO data from a reader.
+pub use ifo::read_ifo;
+/// Reads typed IFO data from bytes.
+pub use ifo::read_ifo_from_bytes;
+/// Writes typed IFO data to a writer.
+pub use ifo::write_ifo;
+/// Writes typed IFO data to bytes.
+pub use ifo::write_ifo_to_vec;
+/// Typed IFO model.
 pub use ifo::Ifo;
+/// Errors produced while reading/writing typed IFO data.
+pub use ifo::IfoError;
 /// Shared script hook bundle for door/placeable trap-related scripts.
 pub use shared::CommonTrapScripts;
 /// Shared inventory grid/repository position.
@@ -96,8 +164,20 @@ pub use utd::write_utd_to_vec;
 pub use utd::Utd;
 /// Errors produced while reading/writing typed UTD data.
 pub use utd::UtdError;
-/// Stub UTE type — schema only.
+/// Reads typed UTE data from a reader.
+pub use ute::read_ute;
+/// Reads typed UTE data from bytes.
+pub use ute::read_ute_from_bytes;
+/// Writes typed UTE data to a writer.
+pub use ute::write_ute;
+/// Writes typed UTE data to bytes.
+pub use ute::write_ute_to_vec;
+/// Typed UTE model.
 pub use ute::Ute;
+/// Typed UTE creature entry model.
+pub use ute::UteCreature;
+/// Errors produced while reading/writing typed UTE data.
+pub use ute::UteError;
 /// Reads typed UTI data from a reader.
 pub use uti::read_uti;
 /// Reads typed UTI data from bytes.

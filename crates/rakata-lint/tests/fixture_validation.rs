@@ -152,6 +152,26 @@ fn are_test_no_type_errors() {
     assert!(errors.is_empty(), "test.are type mismatches: {errors:?}");
 }
 
+// ---- GIT ----
+
+const TEST_GIT: &[u8] = include_bytes!("../../../fixtures/test.git");
+const K1_GIT: &[u8] = include_bytes!("../../../fixtures/k1_same_git_test.git");
+
+#[test]
+fn git_test_no_type_errors() {
+    let errors = type_errors(TEST_GIT);
+    assert!(errors.is_empty(), "test.git type mismatches: {errors:?}");
+}
+
+#[test]
+fn git_k1_no_type_errors() {
+    let errors = type_errors(K1_GIT);
+    assert!(
+        errors.is_empty(),
+        "k1_same_git_test.git type mismatches: {errors:?}"
+    );
+}
+
 // ---- Cross-cutting ----
 
 #[test]

@@ -63,9 +63,9 @@ This directory contains test data used by workspace test code. Fixtures are eith
 
 ### Model formats (rakata-formats)
 
-| Fixture Path | Provenance | Rust Consumer(s) | Purpose |
-|---|---|---|---|
-| `c_dewback.mdl` | PyKotor | `rakata-formats/tests/mdl_integration.rs` | MDL parser/hierarchy/roundtrip validation (real K1 creature model) |
+MDL integration tests use synthetic in-memory fixtures constructed by `create_test_model()` in
+`rakata-formats/tests/mdl_integration.rs`. No on-disk model fixtures are committed to avoid
+distributing copyrighted game assets.
 
 ### Generic GFF object fixtures (rakata-generics)
 

@@ -6,7 +6,8 @@ use std::io::{Cursor, Seek, SeekFrom, Write};
 use crate::binary::{write_u16, write_u32};
 
 use super::controllers::MdlController;
-use super::{header_offsets, mesh_offsets, node_flags, node_offsets, Mdl, MdlError, MdlNode};
+use super::types::MdlNodeData;
+use super::{header_offsets, mesh_offsets, node_offsets, Mdl, MdlError, MdlNode};
 
 /// Writes an MDL file structure to a writer.
 pub fn write_mdl<W: Write>(writer: &mut W, mdl: &Mdl) -> Result<(), MdlError> {
@@ -116,26 +117,31 @@ impl MdlWriter {
         let header_pos = self.buffer.position();
         self.buffer.write_all(&[0u8; 64])?;
 
-        // Write Specific Headers based on flags
-        if (node.flags & node_flags::LIGHT) != 0 {
-            // Light Header (96 bytes)
-            self.buffer.write_all(&[0u8; 96])?;
-        }
-        if (node.flags & node_flags::EMITTER) != 0 {
-            // Emitter: no extra header written (matches read_node behavior)
-        }
-        if (node.flags & node_flags::CAMERA) != 0 {
-            // Camera Header (36 bytes)
-            self.buffer.write_all(&[0u8; 36])?;
-        }
-        if (node.flags & node_flags::REFERENCE) != 0 {
-            // Reference Header (24 bytes)
-            self.buffer.write_all(&[0u8; 24])?;
+        // Write type-specific headers based on node_data variant.
+        // Non-mesh types with stub headers come first (matching binary packing order),
+        // then mesh header if this is a mesh-derived variant.
+        match &node.node_data {
+            MdlNodeData::Light(_) => {
+                // Light Header (96 bytes)
+                self.buffer.write_all(&[0u8; 96])?;
+            }
+            MdlNodeData::Emitter(_) => {
+                // Emitter: no extra header written (matches read_node behavior)
+            }
+            MdlNodeData::Camera(_) => {
+                // Camera Header (36 bytes)
+                self.buffer.write_all(&[0u8; 36])?;
+            }
+            MdlNodeData::Reference(_) => {
+                // Reference Header (24 bytes)
+                self.buffer.write_all(&[0u8; 24])?;
+            }
+            _ => {}
         }
 
-        // Write Mesh Header if present
-        if (node.flags & node_flags::MESH) != 0 {
-            self.write_mesh_header(node)?;
+        // Write Mesh Header if this is a mesh-derived variant
+        if let Some(mesh) = node.node_data.mesh() {
+            self.write_mesh_header(mesh)?;
         }
 
         // Write Controllers
@@ -207,35 +213,29 @@ impl MdlWriter {
         Ok(node_start_offset)
     }
 
-    fn write_mesh_header(&mut self, node: &MdlNode) -> Result<(), MdlError> {
+    fn write_mesh_header(&mut self, mesh: &super::MdlMesh) -> Result<(), MdlError> {
         // Reserve Mesh Header (200 bytes)
         let header_pos = self.buffer.position();
         self.buffer.write_all(&[0u8; 200])?;
 
+        let vertex_count = mesh.vertex_count as u32;
+        let face_count = mesh.faces.len() as u32;
         let mut face_offset = 0;
-        let mut face_count = 0;
-        let mut vertex_count = 0;
 
-        if let Some(mesh) = &node.mesh {
-            vertex_count = mesh.vertex_count as u32;
-            face_count = mesh.faces.len() as u32;
-
-            if face_count > 0 {
-                // Write Faces
-                face_offset = self.buffer.position() as u32 - 12;
-                for face in &mesh.faces {
-                    write_u16(&mut self.buffer, face[0])?;
-                    write_u16(&mut self.buffer, face[1])?;
-                    write_u16(&mut self.buffer, face[2])?;
-                    write_u16(&mut self.buffer, 0)?; // Material (placeholder)
-                    write_u32(&mut self.buffer, 0)?; // Adjacency (placeholder)
-                }
+        if face_count > 0 {
+            // Write Faces
+            face_offset = self.buffer.position() as u32 - 12;
+            for face in &mesh.faces {
+                write_u16(&mut self.buffer, face[0])?;
+                write_u16(&mut self.buffer, face[1])?;
+                write_u16(&mut self.buffer, face[2])?;
+                write_u16(&mut self.buffer, 0)?; // Material (placeholder)
+                write_u32(&mut self.buffer, 0)?; // Adjacency (placeholder)
             }
         }
 
         // Backpatch Mesh Header
         let save_end = self.buffer.position();
-        self.buffer.set_position(header_pos);
 
         self.buffer
             .set_position(header_pos + mesh_offsets::FACE_ARRAY_OFFSET as u64);

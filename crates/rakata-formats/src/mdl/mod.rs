@@ -40,11 +40,17 @@
 pub mod controllers;
 /// MDL binary reader.
 pub mod reader;
+/// Node-specific data types.
+pub mod types;
 /// MDL binary writer.
 pub mod writer;
 
 pub use controllers::{MdlController, MdlControllerType, MdlKey};
 pub use reader::{read_mdl, read_mdl_from_bytes};
+pub use types::{
+    MdlAabb, MdlAnimMesh, MdlCamera, MdlDangly, MdlEmitter, MdlLight, MdlMesh, MdlNodeData,
+    MdlReference, MdlSaber, MdlSkin,
+};
 pub use writer::{write_mdl, write_mdl_to_vec};
 
 use crate::binary::EncodeBinary;
@@ -159,21 +165,6 @@ pub enum MdlError {
     Encoding(String),
 }
 
-/// A triangle mesh contained within a node.
-#[derive(Debug, Clone)]
-pub struct MdlMesh {
-    /// Vertices (Positions).
-    pub vertices: Vec<[f32; 3]>,
-    /// Triangular faces (indices into the vertex array).
-    pub faces: Vec<[u16; 3]>,
-    /// Number of vertices.
-    pub vertex_count: u16,
-    /// Is this mesh renderable?
-    pub render: bool,
-    /// Does this mesh cast shadows?
-    pub shadow: bool,
-}
-
 /// A node in the MDL hierarchy.
 #[derive(Debug, Clone)]
 pub struct MdlNode {
@@ -191,8 +182,8 @@ pub struct MdlNode {
     ///
     /// See [`node_flags`] for available flags.
     pub flags: u32,
-    /// Optional mesh data (if `flags & MESH`).
-    pub mesh: Option<MdlMesh>,
+    /// Type-specific node data determined by [`flags`](MdlNode::flags).
+    pub node_data: MdlNodeData,
     /// Controllers attached to this node.
     pub controllers: Vec<MdlController>,
 }
@@ -200,42 +191,52 @@ pub struct MdlNode {
 impl MdlNode {
     /// Checks if this node contains mesh geometry (Flag 0x0020).
     pub fn is_mesh(&self) -> bool {
-        (self.flags & node_flags::MESH) != 0
+        self.node_data.mesh().is_some()
     }
 
     /// Checks if this node contains light data (Flag 0x0002).
     pub fn is_light(&self) -> bool {
-        (self.flags & node_flags::LIGHT) != 0
+        matches!(self.node_data, MdlNodeData::Light(_))
     }
 
     /// Checks if this node contains emitter data (Flag 0x0004).
     pub fn is_emitter(&self) -> bool {
-        (self.flags & node_flags::EMITTER) != 0
+        matches!(self.node_data, MdlNodeData::Emitter(_))
     }
 
     /// Checks if this node is a reference to another model (Flag 0x0010).
     pub fn is_reference(&self) -> bool {
-        (self.flags & node_flags::REFERENCE) != 0
+        matches!(self.node_data, MdlNodeData::Reference(_))
     }
 
     /// Checks if this node contains skinning weights (Flag 0x0040).
     pub fn is_skin(&self) -> bool {
-        (self.flags & node_flags::SKIN) != 0
+        matches!(self.node_data, MdlNodeData::Skin(_))
     }
 
     /// Checks if this node contains animation data (Flag 0x0080).
     pub fn is_anim(&self) -> bool {
-        (self.flags & node_flags::ANIM) != 0
+        matches!(self.node_data, MdlNodeData::AnimMesh(_))
     }
 
     /// Checks if this node contains dangly mesh physics (Flag 0x0100).
     pub fn is_dangly(&self) -> bool {
-        (self.flags & node_flags::DANGLY) != 0
+        matches!(self.node_data, MdlNodeData::Dangly(_))
     }
 
     /// Checks if this node contains an AABB walkmesh tree (Flag 0x0200).
     pub fn is_aabb(&self) -> bool {
-        (self.flags & node_flags::AABB) != 0
+        matches!(self.node_data, MdlNodeData::Aabb(_))
+    }
+
+    /// Checks if this node contains camera data (Flag 0x0008).
+    pub fn is_camera(&self) -> bool {
+        matches!(self.node_data, MdlNodeData::Camera(_))
+    }
+
+    /// Checks if this node contains saber blade data (Flag 0x0800).
+    pub fn is_saber(&self) -> bool {
+        matches!(self.node_data, MdlNodeData::Saber(_))
     }
 }
 

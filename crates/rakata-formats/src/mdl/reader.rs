@@ -5,8 +5,12 @@ use std::io::{Cursor, Read, Seek, SeekFrom};
 use crate::binary::{check_slice_in_bounds, read_f32, read_u16, read_u32, read_u8};
 
 use super::controllers::{MdlController, MdlControllerType, MdlKey};
+use super::types::{
+    MdlAabb, MdlAnimMesh, MdlCamera, MdlDangly, MdlEmitter, MdlLight, MdlMesh, MdlNodeData,
+    MdlReference, MdlSaber, MdlSkin,
+};
 use super::{
-    header_offsets, mesh_offsets, node_flags, node_offsets, Mdl, MdlError, MdlMesh, MdlNode,
+    header_offsets, mesh_offsets, node_flags, node_offsets, Mdl, MdlError, MdlNode,
     MDL_WRAPPER_SIZE,
 };
 
@@ -226,18 +230,41 @@ fn read_node(
         current_offset += 24;
     }
 
-    let mesh = if (flags & node_flags::MESH) != 0 {
-        Some(
-            read_mesh_header(bytes, current_offset, mdx_bytes).unwrap_or(MdlMesh {
-                vertices: vec![],
-                faces: vec![],
-                vertex_count: 0,
-                render: false,
-                shadow: false,
-            }),
-        )
+    // Determine node_data variant from flags.
+    // Priority: check mesh subtypes first (most specific), then non-mesh types,
+    // then plain mesh, then base.
+    let node_data = if (flags & node_flags::MESH) != 0 {
+        let mesh = read_mesh_header(bytes, current_offset, mdx_bytes).unwrap_or(MdlMesh {
+            vertices: vec![],
+            faces: vec![],
+            vertex_count: 0,
+            render: false,
+            shadow: false,
+        });
+
+        if (flags & node_flags::SABER) != 0 {
+            MdlNodeData::Saber(MdlSaber { mesh })
+        } else if (flags & node_flags::AABB) != 0 {
+            MdlNodeData::Aabb(MdlAabb { mesh })
+        } else if (flags & node_flags::DANGLY) != 0 {
+            MdlNodeData::Dangly(MdlDangly { mesh })
+        } else if (flags & node_flags::ANIM) != 0 {
+            MdlNodeData::AnimMesh(MdlAnimMesh { mesh })
+        } else if (flags & node_flags::SKIN) != 0 {
+            MdlNodeData::Skin(MdlSkin { mesh })
+        } else {
+            MdlNodeData::Mesh(mesh)
+        }
+    } else if (flags & node_flags::LIGHT) != 0 {
+        MdlNodeData::Light(MdlLight::stub())
+    } else if (flags & node_flags::EMITTER) != 0 {
+        MdlNodeData::Emitter(MdlEmitter::stub())
+    } else if (flags & node_flags::CAMERA) != 0 {
+        MdlNodeData::Camera(MdlCamera::stub())
+    } else if (flags & node_flags::REFERENCE) != 0 {
+        MdlNodeData::Reference(MdlReference::stub())
     } else {
-        None
+        MdlNodeData::Base
     };
 
     let mut children = Vec::with_capacity(child_count);
@@ -258,7 +285,7 @@ fn read_node(
         position: [px, py, pz],
         rotation: [rx, ry, rz, rw],
         flags,
-        mesh,
+        node_data,
         controllers,
     })
 }

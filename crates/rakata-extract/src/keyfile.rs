@@ -199,12 +199,11 @@ impl KeyFile {
             })?;
 
         if &header[0..4] != b"BIFF" {
-            return Err(KeyFileError::Io {
+            let mut signature = [0u8; 4];
+            signature.copy_from_slice(&header[0..4]);
+            return Err(KeyFileError::BifSignatureMismatch {
                 path: path.clone(),
-                source: std::io::Error::new(
-                    std::io::ErrorKind::InvalidData,
-                    "BIF signature mismatch",
-                ),
+                signature,
             });
         }
 
@@ -391,6 +390,14 @@ pub enum KeyFileError {
         bif_index: u32,
         /// Packed KEY resource ID.
         resource_id: u32,
+    },
+    /// BIF file has an invalid signature (expected `BIFF`).
+    #[error("BIF signature mismatch in `{path}`: expected BIFF, got {signature:?}")]
+    BifSignatureMismatch {
+        /// Path to the BIF file.
+        path: PathBuf,
+        /// Actual first four bytes.
+        signature: [u8; 4],
     },
 }
 

@@ -73,9 +73,19 @@ pub(crate) mod header_offsets {
     pub const NAME_COUNT: usize = 0xBC;
 }
 
-/// Offsets within a Node Header (64 bytes).
+/// Size of the base node header in the binary format (bytes 0x00–0x4F).
 ///
-/// Verified against `InputBinary::ResetMdlNodeParts` (`0x004a0b60`).
+/// The binary format uses 3-field arrays (ptr, count_used, count_allocated)
+/// for children, controller keys, and controller data — verified empirically
+/// against `c_dewback.mdl` extracted from vanilla K1 via `vanilla-inspector`.
+pub(crate) const NODE_HEADER_SIZE: usize = 0x50;
+
+/// Offsets within a Node Header (0x50 = 80 bytes).
+///
+/// Array fields use 3 × u32 (ptr, count_used, count_allocated) — the allocated
+/// count mirrors used count on disk and is ignored during reading.
+///
+/// Empirically verified against `c_dewback.mdl` (102 nodes, vanilla K1).
 /// See `docs/notes/evidence_log.md` §ResetMdlNodeParts.
 pub(crate) mod node_offsets {
     /// Node type flags (u16).
@@ -88,16 +98,19 @@ pub(crate) mod node_offsets {
     pub const ROT_X: usize = 0x1C;
     /// Offset to the array of child node pointers.
     pub const CHILD_ARRAY_PTR: usize = 0x2C;
-    /// Number of child nodes.
+    /// Number of child nodes (used count).
     pub const CHILD_COUNT: usize = 0x30;
+    // 0x34: child array allocated count (ignored)
     /// Offset to the array of controller key headers.
-    pub const CONTROLLER_KEY_PTR: usize = 0x34;
-    /// Number of controller keys.
-    pub const CONTROLLER_KEY_COUNT: usize = 0x38;
+    pub const CONTROLLER_KEY_PTR: usize = 0x38;
+    /// Number of controller keys (used count).
+    pub const CONTROLLER_KEY_COUNT: usize = 0x3C;
+    // 0x40: controller key array allocated count (ignored)
     /// Offset to the array of controller data (floats).
-    pub const CONTROLLER_DATA_PTR: usize = 0x3C;
-    /// Number of controller data elements (floats).
-    pub const CONTROLLER_DATA_COUNT: usize = 0x40;
+    pub const CONTROLLER_DATA_PTR: usize = 0x44;
+    /// Number of controller data elements (floats, used count).
+    pub const CONTROLLER_DATA_COUNT: usize = 0x48;
+    // 0x4C: controller data array allocated count (ignored)
 }
 
 /// Offsets within a TriMesh Header (after the 64-byte Node Header).
@@ -119,7 +132,7 @@ pub(crate) mod mesh_offsets {
     pub const VERTEX_STRUCT_SIZE: usize = 0xBC;
 }
 
-/// Bitflags for [`MdlNode::flags`] identifying the node type and contents.
+/// Bitflags for node type identification in the on-disk binary format.
 ///
 /// Node type constants verified at `0x00740a18` in `swkotor.exe`:
 /// `0x01, 0x03, 0x05, 0x09, 0x11, 0x21, 0x61, 0xA1, 0x121, 0x221, 0x401, 0x821`.
@@ -163,6 +176,22 @@ pub enum MdlError {
     /// A specific string encoding error.
     #[error("string encoding error: {0}")]
     Encoding(String),
+
+    /// The MDL header is structurally invalid.
+    #[error("invalid MDL header: {0}")]
+    InvalidHeader(String),
+
+    /// The MDL data is structurally invalid.
+    #[error("invalid MDL data: {0}")]
+    InvalidData(String),
+
+    /// A value exceeds the on-disk field width during writing.
+    #[error("value overflow while writing field `{0}`")]
+    ValueOverflow(&'static str),
+
+    /// An unknown controller type code was encountered.
+    #[error("unknown controller type: {0:#06x}")]
+    UnknownControllerType(u32),
 }
 
 /// A node in the MDL hierarchy.
@@ -178,11 +207,9 @@ pub struct MdlNode {
     pub position: [f32; 3],
     /// Local rotation (x, y, z, w quaternion).
     pub rotation: [f32; 4],
-    /// Node flags identifying the type and content (e.g. Mesh, Light).
+    /// Type-specific node data (determines node type and carries type-specific fields).
     ///
-    /// See [`node_flags`] for available flags.
-    pub flags: u32,
-    /// Type-specific node data determined by [`flags`](MdlNode::flags).
+    /// Use [`MdlNodeData::flags()`] to get the binary flags for serialization.
     pub node_data: MdlNodeData,
     /// Controllers attached to this node.
     pub controllers: Vec<MdlController>,

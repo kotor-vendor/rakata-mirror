@@ -322,6 +322,8 @@ pub use mdl::MdlMesh;
 pub use mdl::MdlNode;
 /// MDL node type-specific data enum.
 pub use mdl::MdlNodeData;
+/// In-memory MDL skinned mesh type.
+pub use mdl::MdlSkin;
 /// Reads RIM binary data from a reader at the current stream position.
 pub use rim::read_rim;
 /// Reads RIM binary data directly from bytes.

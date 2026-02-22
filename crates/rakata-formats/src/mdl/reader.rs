@@ -11,15 +11,20 @@ use super::types::{
 };
 use super::{
     header_offsets, mesh_offsets, node_flags, node_offsets, Mdl, MdlError, MdlNode,
-    MDL_WRAPPER_SIZE,
+    MDL_WRAPPER_SIZE, NODE_HEADER_SIZE,
 };
 
 /// Reads an MDL file from the given reader.
 ///
 /// This buffers the entire stream to memory.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader, mdx_bytes))
+)]
 pub fn read_mdl<R: Read>(reader: &mut R, mdx_bytes: Option<&[u8]>) -> Result<Mdl, MdlError> {
     let mut buffer = Vec::new();
     reader.read_to_end(&mut buffer)?;
+    crate::trace_debug!(bytes_len = buffer.len(), "read mdl bytes from reader");
     read_mdl_from_bytes(&buffer, mdx_bytes)
 }
 
@@ -28,6 +33,10 @@ pub fn read_mdl<R: Read>(reader: &mut R, mdx_bytes: Option<&[u8]>) -> Result<Mdl
 /// Accepts an optional `mdx_bytes` slice for external geometry data.
 /// This currently supports reading the node hierarchy, names, transforms,
 /// and basic mesh headers (vertex counts).
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(bytes, mdx_bytes), fields(bytes_len = bytes.len()))
+)]
 pub fn read_mdl_from_bytes(bytes: &[u8], mdx_bytes: Option<&[u8]>) -> Result<Mdl, MdlError> {
     read_mdl_from_cursor(&mut Cursor::new(bytes), mdx_bytes)
 }
@@ -70,6 +79,12 @@ fn read_mdl_from_cursor<R: Read + Seek>(
         for i in 0..name_count {
             let ptr_offset = name_offsets_ptr + (i as usize * 4);
             if ptr_offset + 4 > bytes.len() {
+                crate::trace_warn!(
+                    index = i,
+                    ptr_offset,
+                    bytes_len = bytes.len(),
+                    "name offset array truncated"
+                );
                 break;
             }
 
@@ -89,6 +104,12 @@ fn read_mdl_from_cursor<R: Read + Seek>(
                 }
                 names.push(String::from_utf8_lossy(&name_bytes).to_string());
             } else {
+                crate::trace_warn!(
+                    index = i,
+                    name_offset,
+                    bytes_len = bytes.len(),
+                    "name string offset out of bounds, using synthetic name"
+                );
                 names.push(format!("Node_{}", i));
             }
         }
@@ -111,8 +132,8 @@ fn read_node(
     names: &[String],
     mdx_bytes: Option<&[u8]>,
 ) -> Result<MdlNode, MdlError> {
-    // Basic Node Header check (64 bytes min for fields we access)
-    check_slice_in_bounds(bytes, offset, 64, "node_header")?;
+    // Basic Node Header check (0x44 = 68 bytes)
+    check_slice_in_bounds(bytes, offset, NODE_HEADER_SIZE, "node_header")?;
 
     let flags = read_u16(bytes, offset + node_offsets::FLAGS)? as u32;
     let node_id = read_u16(bytes, offset + node_offsets::NODE_ID)? as usize;
@@ -175,12 +196,18 @@ fn read_node(
         for i in 0..controller_key_count {
             let key_offset = controller_key_ptr + (i * 16);
             if key_offset + 16 > bytes.len() {
+                crate::trace_warn!(
+                    index = i,
+                    key_offset,
+                    bytes_len = bytes.len(),
+                    "controller key header truncated"
+                );
                 break;
             }
 
             let type_code = read_u32(bytes, key_offset)?;
-            let controller_type =
-                MdlControllerType::try_from(type_code).unwrap_or(MdlControllerType::Position);
+            let controller_type = MdlControllerType::try_from(type_code)
+                .map_err(|_| MdlError::UnknownControllerType(type_code))?;
 
             let row_count = read_u16(bytes, key_offset + 6)? as usize;
             let time_index = read_u16(bytes, key_offset + 8)? as usize;
@@ -200,9 +227,26 @@ fn read_node(
                         for c in 0..column_count {
                             values.push(controller_data[data_start + c]);
                         }
+                    } else {
+                        crate::trace_warn!(
+                            controller = ?controller_type,
+                            row = r,
+                            data_start,
+                            column_count,
+                            data_len = controller_data.len(),
+                            "controller keyframe data out of bounds"
+                        );
                     }
                     keys.push(MdlKey { time, values });
                 }
+            } else {
+                crate::trace_warn!(
+                    controller = ?controller_type,
+                    time_index,
+                    row_count,
+                    data_len = controller_data.len(),
+                    "controller time indices out of bounds"
+                );
             }
 
             controllers.push(MdlController {
@@ -215,7 +259,7 @@ fn read_node(
     // Sequential Header Parsing
     // Standard packing order: Light -> Emitter -> Camera -> Reference -> Mesh -> Skin
     // WARNING: This assumes fixed sizes which is brittle. Real parser needs exact struct sizes.
-    let mut current_offset = offset + 64; // End of Node Header
+    let mut current_offset = offset + NODE_HEADER_SIZE; // End of Node Header
 
     if (flags & node_flags::LIGHT) != 0 {
         current_offset += 96; // Approximate Light Header size
@@ -234,13 +278,7 @@ fn read_node(
     // Priority: check mesh subtypes first (most specific), then non-mesh types,
     // then plain mesh, then base.
     let node_data = if (flags & node_flags::MESH) != 0 {
-        let mesh = read_mesh_header(bytes, current_offset, mdx_bytes).unwrap_or(MdlMesh {
-            vertices: vec![],
-            faces: vec![],
-            vertex_count: 0,
-            render: false,
-            shadow: false,
-        });
+        let mesh = read_mesh_header(bytes, current_offset, mdx_bytes)?;
 
         if (flags & node_flags::SABER) != 0 {
             MdlNodeData::Saber(MdlSaber { mesh })
@@ -284,7 +322,6 @@ fn read_node(
         children,
         position: [px, py, pz],
         rotation: [rx, ry, rz, rw],
-        flags,
         node_data,
         controllers,
     })
@@ -324,6 +361,13 @@ fn read_mesh_header(
                 // Skip material (2) and adjacency (4)
                 faces.push([v1, v2, v3]);
             }
+        } else {
+            crate::trace_warn!(
+                face_offset,
+                face_count,
+                bytes_len = bytes.len(),
+                "face array extends beyond buffer, skipping faces"
+            );
         }
     }
 
@@ -340,6 +384,12 @@ fn read_mesh_header(
             for i in 0..vertex_count {
                 let v_offset = mdx_data_offset + (i * stride);
                 if v_offset + 12 > mdx.len() {
+                    crate::trace_warn!(
+                        vertex_index = i,
+                        v_offset,
+                        mdx_len = mdx.len(),
+                        "MDX vertex data truncated"
+                    );
                     break;
                 }
                 let x = read_f32(mdx, v_offset)?;

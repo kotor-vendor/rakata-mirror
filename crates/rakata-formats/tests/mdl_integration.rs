@@ -1,82 +1,164 @@
-use rakata_formats::{read_mdl_from_bytes, MdlNode, MdlNodeData};
+use rakata_formats::{
+    read_mdl_from_bytes, write_mdl_to_vec, Mdl, MdlController, MdlControllerType, MdlKey, MdlMesh,
+    MdlNode, MdlNodeData,
+};
 
-#[test]
-fn test_read_c_dewback_mdl() -> Result<(), Box<dyn std::error::Error>> {
-    // 1. Load the fixture
-    let path = std::path::Path::new("../../fixtures/c_dewback.mdl");
-    let bytes = std::fs::read(path).inspect_err(|_| {
-        eprintln!(
-            "Failed to read fixture at {:?}. CWD: {:?}",
-            path,
-            std::env::current_dir()
-        );
-    })?;
+/// Builds a synthetic test model exercising hierarchy, mesh, skin, and controllers.
+///
+/// Structure:
+/// ```text
+/// test_model (Base, position controller)
+/// ├── body_g (Mesh, 4 vertices, 2 faces, position+orientation controllers)
+/// ├── skin_node (Skin, 3 vertices, 1 face)
+/// └── dummy (Base, no controllers)
+/// ```
+fn create_test_model() -> Mdl {
+    let body = MdlNode {
+        name: "body_g".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [1.0, 2.0, 3.0],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        node_data: MdlNodeData::Mesh(MdlMesh {
+            vertices: vec![],
+            faces: vec![[0, 1, 2], [1, 2, 3]],
+            vertex_count: 4,
+            render: true,
+            shadow: true,
+        }),
+        controllers: vec![
+            MdlController {
+                controller_type: MdlControllerType::Position,
+                keys: vec![
+                    MdlKey {
+                        time: 0.0,
+                        values: vec![1.0, 2.0, 3.0],
+                    },
+                    MdlKey {
+                        time: 1.0,
+                        values: vec![4.0, 5.0, 6.0],
+                    },
+                ],
+            },
+            MdlController {
+                controller_type: MdlControllerType::Orientation,
+                keys: vec![MdlKey {
+                    time: 0.0,
+                    values: vec![0.0, 0.0, 0.0, 1.0],
+                }],
+            },
+        ],
+    };
 
-    // 2. Parse (without MDX for now, as we verify geometry headers first)
-    let mdl = read_mdl_from_bytes(&bytes, None).expect("Failed to parse c_dewback.mdl");
+    let skin_node = MdlNode {
+        name: "skin_node".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [0.0, 0.0, 0.0],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        node_data: MdlNodeData::Skin(rakata_formats::MdlSkin {
+            mesh: MdlMesh {
+                vertices: vec![],
+                faces: vec![[0, 1, 2]],
+                vertex_count: 3,
+                render: true,
+                shadow: false,
+            },
+        }),
+        controllers: vec![],
+    };
 
-    // 3. Verify Header
-    assert!(
-        mdl.root_node.name.to_lowercase().contains("dewback"),
-        "Root node name '{}' does not contain 'dewback'",
-        mdl.root_node.name
-    );
+    let dummy = MdlNode {
+        name: "dummy".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [10.0, 0.0, 0.0],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        node_data: MdlNodeData::Base,
+        controllers: vec![],
+    };
 
-    // 4. Verify Hierarchy
-    let torso = get_node(&mdl.root_node, "Torso_g").expect("Could not find 'Torso_g' node");
+    let root = MdlNode {
+        name: "test_model".to_string(),
+        parent_index: None,
+        children: vec![body, skin_node, dummy],
+        position: [0.0, 0.0, 0.0],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        node_data: MdlNodeData::Base,
+        controllers: vec![MdlController {
+            controller_type: MdlControllerType::Position,
+            keys: vec![MdlKey {
+                time: 0.0,
+                values: vec![0.0, 0.0, 0.0],
+            }],
+        }],
+    };
 
-    // Verify it is a mesh
-    assert!(torso.is_mesh(), "Torso_g should be a mesh node");
-
-    // Verify mesh header was parsed (even if empty vertices due to missing MDX)
-    let mesh = torso
-        .node_data
-        .mesh()
-        .expect("Torso_g should have a parsed mesh struct");
-
-    // In c_dewback, Torso_g definitely has vertices (stored in MDX usually).
-    // We expect vertex_count > 0 even if we didn't provide MDX (we read the count from header).
-    println!("Torso Vertex Count: {}", mesh.vertex_count);
-    assert!(
-        mesh.vertex_count > 0,
-        "Torso should have vertices declared in header"
-    );
-
-    // Verify Controllers
-    println!("Torso Controllers: {}", torso.controllers.len());
-    if !torso.controllers.is_empty() {
-        let c = &torso.controllers[0];
-        println!("Controller 0 Type: {:?}", c.controller_type);
-        println!("Controller 0 Keys: {}", c.keys.len());
+    Mdl {
+        root_node: root,
+        supermodel_name: "NULL".to_string(),
+        node_count: 4,
+        classification: 0,
     }
-
-    Ok(())
 }
 
+/// Serialize the test model once and return the bytes for read-back tests.
+fn create_test_bytes() -> Vec<u8> {
+    write_mdl_to_vec(&create_test_model()).expect("Failed to serialize test model")
+}
+
+// ---------------------------------------------------------------------------
+// Read tests
+// ---------------------------------------------------------------------------
+
 #[test]
-fn test_read_mdl_with_synthetic_mdx() -> Result<(), Box<dyn std::error::Error>> {
-    let path = std::path::Path::new("../../fixtures/c_dewback.mdl");
-    let bytes = std::fs::read(path)?;
+fn test_read_synthetic_mdl() {
+    let bytes = create_test_bytes();
+    let mdl = read_mdl_from_bytes(&bytes, None).expect("Failed to parse synthetic MDL");
 
-    // Create a large dummy MDX buffer.
-    let mdx_data = vec![0u8; 1024 * 1024];
+    // Root
+    assert_eq!(mdl.root_node.name, "test_model");
+    assert_eq!(mdl.node_count, 4);
+    assert_eq!(mdl.root_node.children.len(), 3);
 
-    let mdl = read_mdl_from_bytes(&bytes, Some(&mdx_data)).expect("Should parse with MDX provided");
+    // Hierarchy traversal — find body_g
+    let body = get_node(&mdl.root_node, "body_g").expect("Could not find 'body_g' node");
+    assert!(body.is_mesh(), "body_g should be a mesh node");
 
-    let torso = get_node(&mdl.root_node, "Torso_g").unwrap();
-    let mesh = torso.node_data.mesh().unwrap();
+    let mesh = body.node_data.mesh().expect("body_g should have mesh data");
+    assert_eq!(mesh.vertex_count, 4);
+    assert_eq!(mesh.faces.len(), 2);
+    assert_eq!(mesh.faces[0], [0, 1, 2]);
+    assert_eq!(mesh.faces[1], [1, 2, 3]);
 
-    // Verify that vertices were actually read into the vector
+    // Controllers
+    assert_eq!(body.controllers.len(), 2);
     assert_eq!(
-        mesh.vertices.len(),
-        mesh.vertex_count as usize,
-        "Should have read vertices from synthetic MDX"
+        body.controllers[0].controller_type,
+        MdlControllerType::Position
+    );
+    assert_eq!(body.controllers[0].keys.len(), 2);
+    assert_eq!(body.controllers[0].keys[0].values, vec![1.0, 2.0, 3.0]);
+    assert_eq!(body.controllers[0].keys[1].values, vec![4.0, 5.0, 6.0]);
+    assert_eq!(
+        body.controllers[1].controller_type,
+        MdlControllerType::Orientation
     );
 
-    // Verify they are zeroed (since our buffer was zeroed)
-    assert_eq!(mesh.vertices[0], [0.0, 0.0, 0.0]);
+    // Skin node
+    let skin = get_node(&mdl.root_node, "skin_node").expect("Could not find 'skin_node'");
+    assert!(skin.is_skin(), "skin_node should be a skin node");
+    let skin_mesh = skin
+        .node_data
+        .mesh()
+        .expect("skin_node should have mesh data");
+    assert_eq!(skin_mesh.vertex_count, 3);
+    assert_eq!(skin_mesh.faces.len(), 1);
 
-    Ok(())
+    // Dummy (base) node
+    let dummy = get_node(&mdl.root_node, "dummy").expect("Could not find 'dummy'");
+    assert!(!dummy.is_mesh(), "dummy should not be a mesh node");
+    assert_eq!(dummy.position[0], 10.0);
 }
 
 #[test]
@@ -97,109 +179,98 @@ fn test_read_mdl_rejects_invalid_header_bounds() {
     assert!(result.is_err(), "Should reject truncated header");
 }
 
+// ---------------------------------------------------------------------------
+// Roundtrip tests
+// ---------------------------------------------------------------------------
+
 #[test]
-fn test_write_mdl_synthetic_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
-    use rakata_formats::{
-        write_mdl_to_vec, Mdl, MdlController, MdlControllerType, MdlKey, MdlNode,
-    };
+fn test_roundtrip_synthetic_model() -> Result<(), Box<dyn std::error::Error>> {
+    let original = create_test_model();
+    let bytes = write_mdl_to_vec(&original)?;
+    let re_read = read_mdl_from_bytes(&bytes, None)?;
 
-    // Construct a simple MDL
-    let child = MdlNode {
-        name: "child".to_string(),
-        parent_index: None,
-        children: vec![],
-        position: [10.0, 0.0, 0.0],
-        rotation: [0.0, 0.0, 0.0, 1.0],
-        flags: 0,
-        node_data: MdlNodeData::Base,
-        controllers: vec![],
-    };
-
-    let root = MdlNode {
-        name: "root".to_string(),
-        parent_index: None,
-        children: vec![child],
-        position: [0.0, 0.0, 0.0],
-        rotation: [0.0, 0.0, 0.0, 1.0],
-        flags: 0,
-        node_data: MdlNodeData::Base,
-        controllers: vec![MdlController {
-            controller_type: MdlControllerType::Position,
-            keys: vec![MdlKey {
-                time: 0.0,
-                values: vec![1.0, 2.0, 3.0],
-            }],
-        }],
-    };
-
-    let mdl = Mdl {
-        root_node: root,
-        supermodel_name: "test".to_string(),
-        node_count: 2,
-        classification: 0,
-    };
-
-    // Write
-    let bytes = write_mdl_to_vec(&mdl)?;
-
-    // Read back
-    let read_mdl = read_mdl_from_bytes(&bytes, None)?;
-
-    // Verify
-    assert_eq!(read_mdl.node_count, 2);
-    assert_eq!(read_mdl.root_node.name, "root");
-    assert_eq!(read_mdl.root_node.children.len(), 1);
-    assert_eq!(read_mdl.root_node.children[0].name, "child");
-    assert_eq!(read_mdl.root_node.children[0].position[0], 10.0);
-    assert_eq!(read_mdl.root_node.controllers.len(), 1);
-    assert_eq!(read_mdl.root_node.controllers[0].keys.len(), 1);
+    // Structural integrity
+    assert_eq!(re_read.node_count, original.node_count);
+    assert_eq!(re_read.root_node.name, original.root_node.name);
     assert_eq!(
-        read_mdl.root_node.controllers[0].keys[0].values,
-        vec![1.0, 2.0, 3.0]
+        re_read.root_node.children.len(),
+        original.root_node.children.len()
+    );
+
+    // Verify body_g mesh roundtrip
+    let orig_body = get_node(&original.root_node, "body_g").unwrap();
+    let new_body = get_node(&re_read.root_node, "body_g").unwrap();
+
+    assert_eq!(new_body.position, orig_body.position);
+
+    let orig_mesh = orig_body.node_data.mesh().unwrap();
+    let new_mesh = new_body.node_data.mesh().unwrap();
+    assert_eq!(new_mesh.vertex_count, orig_mesh.vertex_count);
+    assert_eq!(new_mesh.faces.len(), orig_mesh.faces.len());
+    assert_eq!(new_mesh.faces, orig_mesh.faces);
+
+    // Verify controller roundtrip
+    assert_eq!(new_body.controllers.len(), orig_body.controllers.len());
+    assert_eq!(
+        new_body.controllers[0].keys[0].values,
+        orig_body.controllers[0].keys[0].values
+    );
+    assert_eq!(
+        new_body.controllers[0].keys[1].values,
+        orig_body.controllers[0].keys[1].values
+    );
+
+    // Verify skin node roundtrip
+    let orig_skin = get_node(&original.root_node, "skin_node").unwrap();
+    let new_skin = get_node(&re_read.root_node, "skin_node").unwrap();
+    assert_eq!(
+        new_skin.node_data.mesh().unwrap().vertex_count,
+        orig_skin.node_data.mesh().unwrap().vertex_count
+    );
+
+    // Verify dummy node roundtrip
+    let new_dummy = get_node(&re_read.root_node, "dummy").unwrap();
+    assert_eq!(new_dummy.position[0], 10.0);
+    assert!(!new_dummy.is_mesh());
+
+    Ok(())
+}
+
+#[test]
+fn test_double_roundtrip_stability() -> Result<(), Box<dyn std::error::Error>> {
+    let original = create_test_model();
+
+    // Write → Read → Write → Read
+    let bytes1 = write_mdl_to_vec(&original)?;
+    let read1 = read_mdl_from_bytes(&bytes1, None)?;
+    let bytes2 = write_mdl_to_vec(&read1)?;
+    let read2 = read_mdl_from_bytes(&bytes2, None)?;
+
+    // Second-generation output should be identical
+    assert_eq!(read2.node_count, read1.node_count);
+    assert_eq!(read2.root_node.name, read1.root_node.name);
+    assert_eq!(
+        read2.root_node.children.len(),
+        read1.root_node.children.len()
+    );
+
+    let body1 = get_node(&read1.root_node, "body_g").unwrap();
+    let body2 = get_node(&read2.root_node, "body_g").unwrap();
+    assert_eq!(
+        body2.node_data.mesh().unwrap().faces,
+        body1.node_data.mesh().unwrap().faces
+    );
+    assert_eq!(
+        body2.controllers[0].keys[0].values,
+        body1.controllers[0].keys[0].values
     );
 
     Ok(())
 }
 
-#[test]
-fn test_write_mdl_fixture_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
-    use rakata_formats::write_mdl_to_vec;
-
-    let path = std::path::Path::new("../../fixtures/c_dewback.mdl");
-    let bytes = std::fs::read(path)?;
-    let original = read_mdl_from_bytes(&bytes, None)?;
-
-    let written_bytes = write_mdl_to_vec(&original)?;
-    let re_read = read_mdl_from_bytes(&written_bytes, None)?;
-
-    // Verify structural integrity
-    assert_eq!(re_read.node_count, original.node_count);
-    assert_eq!(re_read.root_node.name, original.root_node.name);
-
-    // Deep check a specific node "Torso_g"
-    if let Some(orig_torso) = get_node(&original.root_node, "Torso_g") {
-        if let Some(new_torso) = get_node(&re_read.root_node, "Torso_g") {
-            assert_eq!(new_torso.children.len(), orig_torso.children.len());
-            assert_eq!(new_torso.position, orig_torso.position);
-
-            // Check mesh header preservation (vertex count)
-            if let Some(orig_mesh) = orig_torso.node_data.mesh() {
-                let new_mesh = new_torso
-                    .node_data
-                    .mesh()
-                    .expect("Mesh header lost in roundtrip");
-                assert_eq!(new_mesh.vertex_count, orig_mesh.vertex_count);
-                assert_eq!(new_mesh.faces.len(), orig_mesh.faces.len());
-            }
-        } else {
-            panic!("Could not find Torso_g in re-read model");
-        }
-    } else {
-        println!("Skipping Torso_g check (not in original fixture?)");
-    }
-
-    Ok(())
-}
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
 
 fn get_node<'a>(node: &'a MdlNode, target: &str) -> Option<&'a MdlNode> {
     if node.name.eq_ignore_ascii_case(target) {

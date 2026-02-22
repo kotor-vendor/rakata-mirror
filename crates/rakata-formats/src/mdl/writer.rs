@@ -7,19 +7,27 @@ use crate::binary::{write_u16, write_u32};
 
 use super::controllers::MdlController;
 use super::types::MdlNodeData;
-use super::{header_offsets, mesh_offsets, node_offsets, Mdl, MdlError, MdlNode};
+use super::{header_offsets, mesh_offsets, node_offsets, Mdl, MdlError, MdlNode, NODE_HEADER_SIZE};
 
 /// Writes an MDL file structure to a writer.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(writer, mdl))
+)]
 pub fn write_mdl<W: Write>(writer: &mut W, mdl: &Mdl) -> Result<(), MdlError> {
     let bytes = write_mdl_to_vec(mdl)?;
+    crate::trace_debug!(bytes_len = bytes.len(), "wrote mdl to writer");
     writer.write_all(&bytes)?;
     Ok(())
 }
 
 /// Writes an MDL file structure to a byte vector.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(mdl)))]
 pub fn write_mdl_to_vec(mdl: &Mdl) -> Result<Vec<u8>, MdlError> {
     let writer = MdlWriter::new();
-    writer.write(mdl)
+    let bytes = writer.write(mdl)?;
+    crate::trace_debug!(bytes_len = bytes.len(), "serialized mdl to vec");
+    Ok(bytes)
 }
 
 struct MdlWriter {
@@ -113,9 +121,9 @@ impl MdlWriter {
         // Current position relative to wrapper end (byte 12 is offset 0)
         let node_start_offset = self.buffer.position() as u32 - 12;
 
-        // Reserve Node Header (64 bytes)
+        // Reserve Node Header (0x44 = 68 bytes)
         let header_pos = self.buffer.position();
-        self.buffer.write_all(&[0u8; 64])?;
+        self.buffer.write_all(&[0u8; NODE_HEADER_SIZE])?;
 
         // Write type-specific headers based on node_data variant.
         // Non-mesh types with stub headers come first (matching binary packing order),
@@ -175,7 +183,7 @@ impl MdlWriter {
         let save_end = self.buffer.position();
         self.buffer.set_position(header_pos);
 
-        write_u16(&mut self.buffer, node.flags as u16)?; // 0x00
+        write_u16(&mut self.buffer, node.node_data.flags() as u16)?; // 0x00
         self.buffer.seek(SeekFrom::Current(2))?; // 0x02 padding
 
         let node_id = *self.name_map.get(&node.name).unwrap_or(&0);
@@ -194,20 +202,24 @@ impl MdlWriter {
         self.write_f32(node.rotation[2])?;
         self.write_f32(node.rotation[3])?;
 
+        // 3-field arrays: ptr, count_used, count_allocated (alloc = used on disk)
         self.buffer
             .set_position(header_pos + node_offsets::CHILD_ARRAY_PTR as u64);
         write_u32(&mut self.buffer, child_array_ptr)?;
-        write_u32(&mut self.buffer, child_count)?;
+        write_u32(&mut self.buffer, child_count)?; // used
+        write_u32(&mut self.buffer, child_count)?; // allocated
 
         self.buffer
             .set_position(header_pos + node_offsets::CONTROLLER_KEY_PTR as u64);
         write_u32(&mut self.buffer, key_ptr)?;
-        write_u32(&mut self.buffer, key_count)?;
+        write_u32(&mut self.buffer, key_count)?; // used
+        write_u32(&mut self.buffer, key_count)?; // allocated
 
         self.buffer
             .set_position(header_pos + node_offsets::CONTROLLER_DATA_PTR as u64);
         write_u32(&mut self.buffer, data_ptr)?;
-        write_u32(&mut self.buffer, data_count)?;
+        write_u32(&mut self.buffer, data_count)?; // used
+        write_u32(&mut self.buffer, data_count)?; // allocated
 
         self.buffer.set_position(save_end);
         Ok(node_start_offset)

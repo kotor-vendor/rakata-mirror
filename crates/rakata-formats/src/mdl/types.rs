@@ -55,6 +55,30 @@ pub enum MdlNodeData {
 }
 
 impl MdlNodeData {
+    /// Returns the binary flags for this node type.
+    ///
+    /// These are the on-disk bitflags written at node offset `0x00`.
+    /// Derived from the variant rather than stored independently, ensuring
+    /// the type system and binary representation stay in sync.
+    ///
+    /// See [`super::node_flags`] for the individual flag constants.
+    pub fn flags(&self) -> u32 {
+        use super::node_flags;
+        match self {
+            MdlNodeData::Base => node_flags::HEADER,
+            MdlNodeData::Light(_) => node_flags::HEADER | node_flags::LIGHT,
+            MdlNodeData::Emitter(_) => node_flags::HEADER | node_flags::EMITTER,
+            MdlNodeData::Camera(_) => node_flags::HEADER | node_flags::CAMERA,
+            MdlNodeData::Reference(_) => node_flags::HEADER | node_flags::REFERENCE,
+            MdlNodeData::Mesh(_) => node_flags::HEADER | node_flags::MESH,
+            MdlNodeData::Skin(_) => node_flags::HEADER | node_flags::MESH | node_flags::SKIN,
+            MdlNodeData::AnimMesh(_) => node_flags::HEADER | node_flags::MESH | node_flags::ANIM,
+            MdlNodeData::Dangly(_) => node_flags::HEADER | node_flags::MESH | node_flags::DANGLY,
+            MdlNodeData::Aabb(_) => node_flags::HEADER | node_flags::MESH | node_flags::AABB,
+            MdlNodeData::Saber(_) => node_flags::HEADER | node_flags::MESH | node_flags::SABER,
+        }
+    }
+
     /// Returns a reference to the contained mesh, if this is a mesh-derived variant.
     pub fn mesh(&self) -> Option<&MdlMesh> {
         match self {

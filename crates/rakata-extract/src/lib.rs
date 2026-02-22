@@ -23,6 +23,8 @@ pub mod keyfile;
 pub mod resolver;
 /// Talktable (`TLK`) extraction primitives.
 pub mod talktable;
+/// Crate-internal shared utilities.
+mod util;
 
 /// In-memory capsule representation.
 pub use capsule::Capsule;

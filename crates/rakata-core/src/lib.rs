@@ -9,6 +9,8 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+/// ASCII string utilities shared across KotOR crates.
+pub mod ascii;
 /// Binary signature and extension-based resource type detection.
 pub mod detect;
 /// Filesystem helpers shared across KotOR crates.
@@ -28,6 +30,8 @@ pub mod strref;
 /// Shared text encoding helpers for binary format parsers/writers.
 pub mod text;
 
+/// Zero-allocation ASCII case-insensitive string ordering.
+pub use ascii::cmp_ascii_case_insensitive;
 /// Detects the most likely resource type for byte data.
 pub use detect::detect_resource_type;
 /// Language ID wrapper used for TLK and localized-string metadata.

@@ -16,6 +16,8 @@ use rakata_formats::{
     KeyResourceEntry,
 };
 
+use crate::util::cmp_ascii_case_insensitive;
+
 /// Read-only KEY/BIF lookup wrapper.
 #[derive(Debug, Clone)]
 pub struct KeyFile {
@@ -304,17 +306,9 @@ impl BifPathIndex {
         collect_bif_files_recursive(base_path, &mut files);
 
         files.sort_by(|a, b| {
-            let a_key = a
-                .strip_prefix(base_path)
-                .unwrap_or(a)
-                .to_string_lossy()
-                .to_ascii_lowercase();
-            let b_key = b
-                .strip_prefix(base_path)
-                .unwrap_or(b)
-                .to_string_lossy()
-                .to_ascii_lowercase();
-            a_key.cmp(&b_key).then(a.cmp(b))
+            let a_rel = a.strip_prefix(base_path).unwrap_or(a).to_string_lossy();
+            let b_rel = b.strip_prefix(base_path).unwrap_or(b).to_string_lossy();
+            cmp_ascii_case_insensitive(&a_rel, &b_rel).then(a.cmp(b))
         });
 
         let mut index = Self::default();

@@ -6,6 +6,8 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::ascii::cmp_ascii_case_insensitive;
+
 /// Finds one file in `directory` with ASCII case-insensitive name matching.
 ///
 /// When multiple entries differ only by case, this function returns a
@@ -45,10 +47,7 @@ pub fn find_case_insensitive_file(
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or_default();
-        a_name
-            .to_ascii_lowercase()
-            .cmp(&b_name.to_ascii_lowercase())
-            .then(a_name.cmp(b_name))
+        cmp_ascii_case_insensitive(a_name, b_name).then(a_name.cmp(b_name))
     });
 
     Ok(matches.into_iter().next())

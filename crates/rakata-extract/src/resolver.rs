@@ -35,17 +35,7 @@ use thiserror::Error;
 use crate::composite_module::{CompositeModule, CompositeModuleSource};
 use crate::keyfile::KeyFile;
 
-#[cfg(feature = "tracing")]
-macro_rules! trace_debug {
-    ($($arg:tt)*) => {
-        tracing::debug!($($arg)*);
-    };
-}
-
-#[cfg(not(feature = "tracing"))]
-macro_rules! trace_debug {
-    ($($arg:tt)*) => {};
-}
+use crate::util::{cmp_ascii_case_insensitive, trace_debug};
 
 /// High-level source family used by the shared resolver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -200,9 +190,7 @@ impl OverrideSource {
     pub fn from_inputs(mut inputs: Vec<OverrideInput>) -> Result<Self, ResolverError> {
         trace_debug!(input_count = inputs.len(), "building override source");
         inputs.sort_by(|a, b| {
-            a.source_label
-                .to_ascii_lowercase()
-                .cmp(&b.source_label.to_ascii_lowercase())
+            cmp_ascii_case_insensitive(&a.source_label, &b.source_label)
                 .then(a.source_label.cmp(&b.source_label))
         });
 

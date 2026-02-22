@@ -314,14 +314,21 @@ pub struct KeyBifBinding<'a> {
 pub struct KeyBifSource<'a> {
     key: &'a Key,
     bifs: Vec<KeyBifBinding<'a>>,
+    /// O(1) KEY resource index: `(lowercase_resref, type) → Vec index`.
+    key_resource_index: HashMap<(ResRef, ResourceTypeCode), usize>,
+    /// O(1) BIF binding index: `bif_index → Vec index` in `self.bifs`.
+    bif_binding_index: HashMap<u32, usize>,
 }
 
 impl<'a> KeyBifSource<'a> {
     /// Creates a KEY/BIF source bound to one KEY index.
     pub fn new(key: &'a Key) -> Self {
+        let key_resource_index = build_key_resource_index_from_key(key);
         Self {
             key,
             bifs: Vec::new(),
+            key_resource_index,
+            bif_binding_index: HashMap::new(),
         }
     }
 
@@ -337,7 +344,9 @@ impl<'a> KeyBifSource<'a> {
 
     /// Appends one BIF binding.
     pub fn push_bif(&mut self, bif_index: u32, bif: &'a Bif) {
+        let vec_index = self.bifs.len();
         self.bifs.push(KeyBifBinding { bif_index, bif });
+        self.bif_binding_index.entry(bif_index).or_insert(vec_index);
     }
 
     /// Appends one BIF binding and returns `self`.
@@ -347,10 +356,8 @@ impl<'a> KeyBifSource<'a> {
     }
 
     fn bif_for_index(&self, bif_index: u32) -> Option<&'a Bif> {
-        self.bifs
-            .iter()
-            .find(|binding| binding.bif_index == bif_index)
-            .map(|binding| binding.bif)
+        let &vec_index = self.bif_binding_index.get(&bif_index)?;
+        self.bifs.get(vec_index).map(|binding| binding.bif)
     }
 
     /// Resolves one resource using KEY/BIF metadata.
@@ -360,9 +367,10 @@ impl<'a> KeyBifSource<'a> {
         resref: &ResRef,
         resource_type: ResourceTypeCode,
     ) -> Option<(u32, ResourceId, &'a [u8])> {
-        let key_entry = self
-            .key
-            .resource_with_type(resref.as_str(), resource_type)?;
+        let &key_index = self
+            .key_resource_index
+            .get(&(resref.clone(), resource_type))?;
+        let key_entry = self.key.resources.get(key_index)?;
         let bif_index = key_entry.bif_index();
         let bif = self.bif_for_index(bif_index)?;
         let data = bif.resource_by_id(key_entry.resource_id)?;
@@ -660,6 +668,19 @@ pub enum TpcHandoffError {
         #[source]
         source: TpcBinaryError,
     },
+}
+
+/// Builds a `(ResRef, ResourceTypeCode) → index` HashMap from KEY resources.
+///
+/// First-match wins for duplicate keys, matching engine linear-scan semantics.
+fn build_key_resource_index_from_key(key: &Key) -> HashMap<(ResRef, ResourceTypeCode), usize> {
+    let mut index = HashMap::with_capacity(key.resources.len());
+    for (i, entry) in key.resources.iter().enumerate() {
+        if let Ok(resref) = ResRef::new(&entry.resref) {
+            index.entry((resref, entry.resource_type)).or_insert(i);
+        }
+    }
+    index
 }
 
 fn classify_tpc_embedded_payload(payload: &[u8]) -> TpcEmbeddedPayloadHint {

@@ -25,6 +25,7 @@
 //! This matches the project's current canonical precedence candidate and keeps
 //! conflict behavior explicit and testable.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use rakata_core::fs::find_case_insensitive_file;
@@ -90,15 +91,22 @@ pub struct ResolvedResource<'a> {
     pub data: &'a [u8],
 }
 
+/// Per-archive resource index for O(1) `(resref, type)` lookups.
+type ArchiveIndex = HashMap<(ResRef, ResourceTypeCode), usize>;
+
 /// In-memory composite module made of optional RIM/ERF parts.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct CompositeModule {
     module_root: String,
     dialog_erf: Option<Erf>,
+    dialog_erf_index: ArchiveIndex,
     supplemental_rim: Option<Rim>,
+    supplemental_rim_index: ArchiveIndex,
     main_rim: Option<Rim>,
+    main_rim_index: ArchiveIndex,
     main_rim_source: Option<CompositeModuleSource>,
     module_mod: Option<Erf>,
+    module_mod_index: ArchiveIndex,
 }
 
 impl CompositeModule {
@@ -161,13 +169,21 @@ impl CompositeModule {
         } else {
             None
         };
+        let dialog_erf_index = build_erf_index(dialog_erf.as_ref());
+        let supplemental_rim_index = build_rim_index(supplemental_rim.as_ref());
+        let main_rim_index = build_rim_index(main_rim.as_ref());
+        let module_mod_index = build_erf_index(module_mod.as_ref());
         Ok(Self {
             module_root,
             dialog_erf,
+            dialog_erf_index,
             supplemental_rim,
+            supplemental_rim_index,
             main_rim,
+            main_rim_index,
             main_rim_source,
             module_mod,
+            module_mod_index,
         })
     }
 
@@ -336,13 +352,21 @@ impl CompositeModule {
             return Err(CompositeModuleError::MissingAllSources { module_root });
         }
 
+        let dialog_erf_index = build_erf_index(dialog_erf.as_ref());
+        let supplemental_rim_index = build_rim_index(supplemental_rim.as_ref());
+        let main_rim_index = build_rim_index(main_rim.as_ref());
+        let module_mod_index = build_erf_index(module_mod.as_ref());
         Ok(Self {
             module_root,
             dialog_erf,
+            dialog_erf_index,
             supplemental_rim,
+            supplemental_rim_index,
             main_rim,
+            main_rim_index,
             main_rim_source,
             module_mod,
+            module_mod_index,
         })
     }
 
@@ -376,11 +400,11 @@ impl CompositeModule {
         resref: &ResRef,
         resource_type: ResourceTypeCode,
     ) -> Option<ResolvedResource<'_>> {
+        let key = (resref.clone(), resource_type);
+
         if let Some(dialog_erf) = &self.dialog_erf {
-            if let Some(resource) = dialog_erf.resources.iter().find(|resource| {
-                resource.resource_type == resource_type
-                    && resource.resref.eq_ignore_ascii_case(resref.as_str())
-            }) {
+            if let Some(&i) = self.dialog_erf_index.get(&key) {
+                let resource = &dialog_erf.resources[i];
                 trace_debug!(source = ?CompositeModuleSource::DialogErf, data_len = resource.data.len(), "composite module hit");
                 return Some(ResolvedResource {
                     source: CompositeModuleSource::DialogErf,
@@ -392,10 +416,8 @@ impl CompositeModule {
         }
 
         if let Some(supplemental_rim) = &self.supplemental_rim {
-            if let Some(resource) = supplemental_rim.resources.iter().find(|resource| {
-                resource.resource_type == resource_type
-                    && resource.resref.eq_ignore_ascii_case(resref.as_str())
-            }) {
+            if let Some(&i) = self.supplemental_rim_index.get(&key) {
+                let resource = &supplemental_rim.resources[i];
                 trace_debug!(source = ?CompositeModuleSource::SupplementalRim, data_len = resource.data.len(), "composite module hit");
                 return Some(ResolvedResource {
                     source: CompositeModuleSource::SupplementalRim,
@@ -407,10 +429,8 @@ impl CompositeModule {
         }
 
         if let Some(main_rim) = &self.main_rim {
-            if let Some(resource) = main_rim.resources.iter().find(|resource| {
-                resource.resource_type == resource_type
-                    && resource.resref.eq_ignore_ascii_case(resref.as_str())
-            }) {
+            if let Some(&i) = self.main_rim_index.get(&key) {
+                let resource = &main_rim.resources[i];
                 let source = self
                     .main_rim_source
                     .unwrap_or(CompositeModuleSource::MainRim);
@@ -425,10 +445,8 @@ impl CompositeModule {
         }
 
         if let Some(module_mod) = &self.module_mod {
-            if let Some(resource) = module_mod.resources.iter().find(|resource| {
-                resource.resource_type == resource_type
-                    && resource.resref.eq_ignore_ascii_case(resref.as_str())
-            }) {
+            if let Some(&i) = self.module_mod_index.get(&key) {
+                let resource = &module_mod.resources[i];
                 trace_debug!(source = ?CompositeModuleSource::ModuleMod, data_len = resource.data.len(), "composite module hit");
                 return Some(ResolvedResource {
                     source: CompositeModuleSource::ModuleMod,
@@ -507,6 +525,34 @@ pub enum CompositeModuleError {
         /// Module root that was requested.
         module_root: String,
     },
+}
+
+/// Builds an `(ResRef, ResourceTypeCode) → index` lookup for ERF resources.
+fn build_erf_index(erf: Option<&Erf>) -> ArchiveIndex {
+    let Some(erf) = erf else {
+        return HashMap::new();
+    };
+    let mut index = HashMap::with_capacity(erf.resources.len());
+    for (i, resource) in erf.resources.iter().enumerate() {
+        if let Ok(resref) = ResRef::new(&resource.resref) {
+            index.entry((resref, resource.resource_type)).or_insert(i);
+        }
+    }
+    index
+}
+
+/// Builds an `(ResRef, ResourceTypeCode) → index` lookup for RIM resources.
+fn build_rim_index(rim: Option<&Rim>) -> ArchiveIndex {
+    let Some(rim) = rim else {
+        return HashMap::new();
+    };
+    let mut index = HashMap::with_capacity(rim.resources.len());
+    for (i, resource) in rim.resources.iter().enumerate() {
+        if let Ok(resref) = ResRef::new(&resource.resref) {
+            index.entry((resref, resource.resource_type)).or_insert(i);
+        }
+    }
+    index
 }
 
 fn load_optional_rim(

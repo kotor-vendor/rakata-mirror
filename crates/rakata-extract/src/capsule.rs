@@ -5,9 +5,10 @@
 //!
 //! ## Scope
 //! - Read one capsule from bytes or disk.
-//! - Query `(resref, type)` payloads case-insensitively through format-layer APIs.
+//! - Query `(resref, type)` payloads case-insensitively through indexed lookups.
 //! - Enumerate contained resources with lightweight metadata views.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -32,10 +33,12 @@ pub struct CapsuleResourceRef<'a> {
 }
 
 /// In-memory capsule representation.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Capsule {
     path: Option<PathBuf>,
     archive: CapsuleArchive,
+    /// O(1) lookup index: `(lowercase_resref, type) → Vec index`.
+    resource_index: HashMap<(ResRef, ResourceTypeCode), usize>,
 }
 
 /// Supported capsule archive families.
@@ -64,9 +67,11 @@ impl Capsule {
             b"SAV " => CapsuleArchive::Erf(read_save_archive_from_bytes(bytes)?),
             _ => return Err(CapsuleError::InvalidMagic { magic }),
         };
+        let resource_index = build_capsule_index(&archive);
         Ok(Self {
             path: None,
             archive,
+            resource_index,
         })
     }
 
@@ -94,9 +99,10 @@ impl Capsule {
 
     /// Returns the first matching payload for `(resref, type)`.
     pub fn resource(&self, resref: &ResRef, resource_type: ResourceTypeCode) -> Option<&[u8]> {
+        let &i = self.resource_index.get(&(resref.clone(), resource_type))?;
         match &self.archive {
-            CapsuleArchive::Erf(erf) => erf.resource_with_type(resref.as_str(), resource_type),
-            CapsuleArchive::Rim(rim) => rim.resource_with_type(resref.as_str(), resource_type),
+            CapsuleArchive::Erf(erf) => Some(erf.resources.get(i)?.data.as_slice()),
+            CapsuleArchive::Rim(rim) => Some(rim.resources.get(i)?.data.as_slice()),
         }
     }
 
@@ -113,6 +119,30 @@ impl Capsule {
                 .iter()
                 .map(rim_resource_ref)
                 .collect::<Vec<_>>(),
+        }
+    }
+}
+
+/// Builds an `(ResRef, ResourceTypeCode) → index` lookup for a capsule archive.
+fn build_capsule_index(archive: &CapsuleArchive) -> HashMap<(ResRef, ResourceTypeCode), usize> {
+    match archive {
+        CapsuleArchive::Erf(erf) => {
+            let mut index = HashMap::with_capacity(erf.resources.len());
+            for (i, resource) in erf.resources.iter().enumerate() {
+                if let Ok(resref) = ResRef::new(&resource.resref) {
+                    index.entry((resref, resource.resource_type)).or_insert(i);
+                }
+            }
+            index
+        }
+        CapsuleArchive::Rim(rim) => {
+            let mut index = HashMap::with_capacity(rim.resources.len());
+            for (i, resource) in rim.resources.iter().enumerate() {
+                if let Ok(resref) = ResRef::new(&resource.resref) {
+                    index.entry((resref, resource.resource_type)).or_insert(i);
+                }
+            }
+            index
         }
     }
 }

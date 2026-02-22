@@ -10,20 +10,24 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
-use rakata_core::{ResRef, ResourceId};
-use rakata_core::ResourceTypeCode;
+use rakata_core::{ResRef, ResourceId, ResourceTypeCode};
 use rakata_formats::{
     read_bif_from_bytes, read_key_from_bytes, Bif, BifBinaryError, Key, KeyBinaryError,
     KeyResourceEntry,
 };
 
 /// Read-only KEY/BIF lookup wrapper.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct KeyFile {
     key_path: PathBuf,
     bif_base_path: PathBuf,
     bif_path_index: BifPathIndex,
     key: Key,
+    /// O(1) lookup index: `(lowercase_resref, type) → Vec index`.
+    ///
+    /// Keeps the first entry for each key, matching the engine's first-match
+    /// semantics for duplicate KEY entries.
+    resource_index: HashMap<(ResRef, ResourceTypeCode), usize>,
 }
 
 impl KeyFile {
@@ -47,11 +51,14 @@ impl KeyFile {
             path: key_path.to_path_buf(),
             source,
         })?;
+        let key = read_key_from_bytes(&bytes)?;
+        let resource_index = build_key_resource_index(&key);
         Ok(Self {
             key_path: key_path.to_path_buf(),
             bif_base_path: bif_base_path.to_path_buf(),
             bif_path_index: BifPathIndex::build(bif_base_path),
-            key: read_key_from_bytes(&bytes)?,
+            key,
+            resource_index,
         })
     }
 
@@ -76,7 +83,8 @@ impl KeyFile {
         resref: &ResRef,
         resource_type: ResourceTypeCode,
     ) -> Option<&KeyResourceEntry> {
-        self.key.resource_with_type(resref.as_str(), resource_type)
+        let &index = self.resource_index.get(&(resref.clone(), resource_type))?;
+        self.key.resources.get(index)
     }
 
     /// Resolves one BIF path by KEY BIF index.
@@ -182,10 +190,11 @@ impl KeyFile {
 
         // Read BIF header: signature (8) + var_count (4) + fixed_count (4) + var_table_offset (4)
         let mut header = [0u8; 20];
-        file.read_exact(&mut header).map_err(|source| KeyFileError::Io {
-            path: path.clone(),
-            source,
-        })?;
+        file.read_exact(&mut header)
+            .map_err(|source| KeyFileError::Io {
+                path: path.clone(),
+                source,
+            })?;
 
         if &header[0..4] != b"BIFF" {
             return Err(KeyFileError::Io {
@@ -212,10 +221,11 @@ impl KeyFile {
         let mut found: Option<(u32, u32)> = None;
 
         for _ in 0..var_count {
-            file.read_exact(&mut entry_buf).map_err(|source| KeyFileError::Io {
-                path: path.clone(),
-                source,
-            })?;
+            file.read_exact(&mut entry_buf)
+                .map_err(|source| KeyFileError::Io {
+                    path: path.clone(),
+                    source,
+                })?;
 
             let entry_id = u32::from_le_bytes(entry_buf[0..4].try_into().unwrap());
             if entry_id == target_id {
@@ -239,10 +249,11 @@ impl KeyFile {
             })?;
 
         let mut data = vec![0u8; data_size as usize];
-        file.read_exact(&mut data).map_err(|source| KeyFileError::Io {
-            path: path.clone(),
-            source,
-        })?;
+        file.read_exact(&mut data)
+            .map_err(|source| KeyFileError::Io {
+                path: path.clone(),
+                source,
+            })?;
 
         Ok(data)
     }
@@ -264,6 +275,21 @@ fn normalize_key_bif_name(filename: &str) -> String {
         .trim_start_matches('/')
         .trim_start_matches("./")
         .to_string()
+}
+
+/// Builds a `(ResRef, ResourceTypeCode) → index` HashMap from KEY resources.
+///
+/// Entries whose resref fails `ResRef::new()` validation are skipped (they
+/// would never match a valid `ResRef` query anyway). First-match wins when
+/// duplicate keys exist, matching the engine's linear-scan semantics.
+fn build_key_resource_index(key: &Key) -> HashMap<(ResRef, ResourceTypeCode), usize> {
+    let mut index = HashMap::with_capacity(key.resources.len());
+    for (i, entry) in key.resources.iter().enumerate() {
+        if let Ok(resref) = ResRef::new(&entry.resref) {
+            index.entry((resref, entry.resource_type)).or_insert(i);
+        }
+    }
+    index
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

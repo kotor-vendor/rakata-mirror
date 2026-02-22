@@ -15,7 +15,7 @@ use rakata_formats::Key;
 use crate::keyfile::{KeyFile, KeyFileError};
 
 /// Canonical `chitin.key` wrapper for one game root.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Chitin {
     game_root: PathBuf,
     key_file: KeyFile,

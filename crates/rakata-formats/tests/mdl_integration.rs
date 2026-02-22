@@ -18,7 +18,7 @@ fn create_test_model() -> Mdl {
         parent_index: None,
         children: vec![],
         position: [1.0, 2.0, 3.0],
-        rotation: [0.0, 0.0, 0.0, 1.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Mesh(MdlMesh {
             vertices: vec![],
             faces: vec![[0, 1, 2], [1, 2, 3]],
@@ -55,7 +55,7 @@ fn create_test_model() -> Mdl {
         parent_index: None,
         children: vec![],
         position: [0.0, 0.0, 0.0],
-        rotation: [0.0, 0.0, 0.0, 1.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Skin(rakata_formats::MdlSkin {
             mesh: MdlMesh {
                 vertices: vec![],
@@ -73,7 +73,7 @@ fn create_test_model() -> Mdl {
         parent_index: None,
         children: vec![],
         position: [10.0, 0.0, 0.0],
-        rotation: [0.0, 0.0, 0.0, 1.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Base,
         controllers: vec![],
     };
@@ -83,7 +83,7 @@ fn create_test_model() -> Mdl {
         parent_index: None,
         children: vec![body, skin_node, dummy],
         position: [0.0, 0.0, 0.0],
-        rotation: [0.0, 0.0, 0.0, 1.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Base,
         controllers: vec![MdlController {
             controller_type: MdlControllerType::Position,

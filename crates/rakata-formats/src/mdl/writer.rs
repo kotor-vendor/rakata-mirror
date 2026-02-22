@@ -195,12 +195,13 @@ impl MdlWriter {
         self.write_f32(node.position[1])?;
         self.write_f32(node.position[2])?;
 
+        // Orientation quaternion (w, x, y, z) — direct, no swizzle
         self.buffer
-            .set_position(header_pos + node_offsets::ROT_X as u64);
-        self.write_f32(node.rotation[0])?;
-        self.write_f32(node.rotation[1])?;
-        self.write_f32(node.rotation[2])?;
-        self.write_f32(node.rotation[3])?;
+            .set_position(header_pos + node_offsets::ORIENTATION_W as u64);
+        self.write_f32(node.rotation[0])?; // w
+        self.write_f32(node.rotation[1])?; // x
+        self.write_f32(node.rotation[2])?; // y
+        self.write_f32(node.rotation[3])?; // z
 
         // 3-field arrays: ptr, count_used, count_allocated (alloc = used on disk)
         self.buffer

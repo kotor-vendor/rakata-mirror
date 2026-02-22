@@ -94,8 +94,10 @@ pub(crate) mod node_offsets {
     pub const NODE_ID: usize = 0x04;
     /// Local position X coordinate (f32).
     pub const POS_X: usize = 0x10;
-    /// Local rotation X coordinate (f32).
-    pub const ROT_X: usize = 0x1C;
+    /// Orientation quaternion W component (f32). Layout: w, x, y, z.
+    ///
+    /// Verified via `Quaternion` struct in Ghidra: field order is {w, x, y, z}.
+    pub const ORIENTATION_W: usize = 0x1C;
     /// Offset to the array of child node pointers.
     pub const CHILD_ARRAY_PTR: usize = 0x2C;
     /// Number of child nodes (used count).
@@ -205,7 +207,10 @@ pub struct MdlNode {
     pub children: Vec<MdlNode>,
     /// Local position (x, y, z).
     pub position: [f32; 3],
-    /// Local rotation (x, y, z, w quaternion).
+    /// Local orientation quaternion (w, x, y, z).
+    ///
+    /// Matches the engine's `Quaternion` struct field order (Ghidra-verified).
+    /// Identity quaternion is `[1.0, 0.0, 0.0, 0.0]`.
     pub rotation: [f32; 4],
     /// Type-specific node data (determines node type and carries type-specific fields).
     ///

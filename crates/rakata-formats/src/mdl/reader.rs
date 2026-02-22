@@ -142,11 +142,11 @@ fn read_node(
     let py = read_f32(bytes, offset + node_offsets::POS_X + 4)?;
     let pz = read_f32(bytes, offset + node_offsets::POS_X + 8)?;
 
-    // Rotation (Quaternion x,y,z,w)
-    let rx = read_f32(bytes, offset + node_offsets::ROT_X)?;
-    let ry = read_f32(bytes, offset + node_offsets::ROT_X + 4)?;
-    let rz = read_f32(bytes, offset + node_offsets::ROT_X + 8)?;
-    let rw = read_f32(bytes, offset + node_offsets::ROT_X + 12)?;
+    // Orientation quaternion (w, x, y, z) — Ghidra-verified field order
+    let rw = read_f32(bytes, offset + node_offsets::ORIENTATION_W)?;
+    let rx = read_f32(bytes, offset + node_offsets::ORIENTATION_W + 4)?;
+    let ry = read_f32(bytes, offset + node_offsets::ORIENTATION_W + 8)?;
+    let rz = read_f32(bytes, offset + node_offsets::ORIENTATION_W + 12)?;
 
     let child_offset_ptr = crate::binary::checked_to_usize(
         read_u32(bytes, offset + node_offsets::CHILD_ARRAY_PTR)?,
@@ -321,7 +321,7 @@ fn read_node(
         parent_index: None,
         children,
         position: [px, py, pz],
-        rotation: [rx, ry, rz, rw],
+        rotation: [rw, rx, ry, rz],
         node_data,
         controllers,
     })

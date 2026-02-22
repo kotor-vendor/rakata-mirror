@@ -1201,20 +1201,49 @@ Note: The node type is a **bitmask** — bit 0 = base node, bit 1 = light, bit 2
 | +0x08 | Name pointer | char* | Relocated: `node[0x08] += base` |
 | +0x0C | Parent pointer | MdlNode* | Relocated if non-zero |
 | +0x2C | Children array pointer | MdlNode** | Relocated if child_count > 0 |
-| +0x30 | Child count | u32 | Loop count for child recursion |
+| +0x30 | Children count (used) | u32 | Loop count for child recursion |
+| +0x34 | Children count (allocated) | u32 | 3-field array: mirrors used count on disk |
 | +0x2C[i] | Each child pointer | MdlNode* | Relocated, then `ResetMdlNode(child)` recursively |
-| +0x38 | Controller array (data ptr) | void* | Array of `NewController` structs |
-| +0x3C | Controller array (size) | u32 | If 0, data ptr set to NULL |
+| +0x38 | Controller key array (data ptr) | NewController* | Array of `NewController` structs |
+| +0x3C | Controller key array (used) | u32 | If 0, data ptr set to NULL |
+| +0x40 | Controller key array (allocated) | u32 | 3-field array: mirrors used count on disk |
 | +0x44 | Controller data array (data ptr) | float* | Controller key data |
-| +0x48 | Controller data array (size) | u32 | If 0, data ptr set to NULL |
+| +0x48 | Controller data array (used) | u32 | If 0, data ptr set to NULL |
+| +0x4C | Controller data array (allocated) | u32 | 3-field array: mirrors used count on disk |
+
+Total base node header size: **0x50 (80 bytes)**.
+
+Arrays use 3 × u32 (ptr, count_used, count_allocated). On disk, allocated == used.
+Confirmed empirically against `c_dewback.mdl` (102 nodes, vanilla K1) and via
+`ResetMdlNodeParts` decompilation — `field10_0x38` and `field11_0x44` are accessed
+as structs with `.data` and `.size` members (the 12-byte CExoArray pattern).
 
 The node tree is walked recursively: for each child in the children array, the child pointer is relocated and `ResetMdlNode` is called on it.
 
 **Fields NOT relocated** (read directly from the in-place buffer):
 - +0x00: `node_type` (u16) — read by dispatcher
 - +0x02: `node_id` (u16) — read by `CreateInstanceTreeR` as `(short)node->field1_0x2`
-- +0x10..+0x1B: position (3 x f32) — inferred from node struct layout
-- +0x1C..+0x2B: rotation (4 x f32) — inferred from node struct layout
+- +0x10..+0x1B: position — `Vector` struct {x, y, z} (3 × f32)
+- +0x1C..+0x2B: orientation — `Quaternion` struct {w, x, y, z} (4 × f32)
+
+#### Quaternion Field Order (2026-02-22)
+
+**Struct**: `Quaternion` at Ghidra category `/KotOR Types`
+
+| Offset | Field | Type |
+|--------|-------|------|
+| +0x00 | w | f32 |
+| +0x04 | x | f32 |
+| +0x08 | y | f32 |
+| +0x0C | z | f32 |
+
+Confirmed via `Gob::GetOrientation` (`0x004499a0`) which copies fields in order:
+`param_1->w = this->orientation.w; param_1->x = ...; param_1->y = ...; param_1->z = ...;`
+
+The `MdlNode` struct (Ghidra category `/KotOR Types/Rendering`, size 80) has
+`orientation` at offset +0x1C typed as `Quaternion`, confirming (w, x, y, z) order
+in the binary format. The Rust API uses the same (w, x, y, z) convention to match
+the engine — identity quaternion is `[1.0, 0.0, 0.0, 0.0]`.
 
 #### ResetTriMeshParts — Mesh Node Structure
 

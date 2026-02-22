@@ -33,16 +33,12 @@ fn test_read_vanilla_c_dewback() {
     // Root is a Base node at origin with identity rotation
     assert!(matches!(mdl.root_node.node_data, MdlNodeData::Base));
     assert_eq!(mdl.root_node.position, [0.0, 0.0, 0.0]);
-    // Binary format stores quaternion as (w, x, y, z) — so index 0 is w.
-    // For identity quaternion, w=1.0 appears at rotation[0] after reading.
-    // Note: our reader reads 4 floats starting at ROT_X as [x, y, z, w],
-    // but the engine stores (w, x, y, z). This means our [0] = engine's w.
-    let rot = &mdl.root_node.rotation;
-    let quat_len_sq = rot[0] * rot[0] + rot[1] * rot[1] + rot[2] * rot[2] + rot[3] * rot[3];
-    assert!(
-        (quat_len_sq - 1.0).abs() < 0.01,
-        "root quaternion should be unit length, got len^2={}",
-        quat_len_sq
+    // Quaternion is (w, x, y, z), matching the engine's Quaternion struct.
+    // Identity quaternion: [w=1, x=0, y=0, z=0].
+    assert_eq!(
+        mdl.root_node.rotation,
+        [1.0, 0.0, 0.0, 0.0],
+        "root should have identity quaternion [w=1, x=0, y=0, z=0]"
     );
 
     // Verify hierarchy — count all nodes recursively

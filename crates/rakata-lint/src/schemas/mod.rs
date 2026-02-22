@@ -5,6 +5,8 @@
 
 /// ARE (Area) field schema.
 pub mod are;
+/// GIT (Game Instance Template) field schema.
+pub mod git;
 /// UTC (Creature) field schema.
 pub mod utc;
 /// UTD (Door) field schema.

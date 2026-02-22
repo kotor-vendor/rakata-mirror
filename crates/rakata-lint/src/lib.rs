@@ -48,6 +48,7 @@ use schema::validate_schema;
 pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
     let schema = match &gff.file_type {
         b"ARE " => schemas::are::SCHEMA,
+        b"GIT " => schemas::git::SCHEMA,
         b"UTC " => schemas::utc::SCHEMA,
         b"UTD " => schemas::utd::SCHEMA,
         b"UTI " => schemas::uti::SCHEMA,

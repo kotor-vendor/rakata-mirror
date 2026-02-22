@@ -22,7 +22,7 @@
 //! # Phases
 //!
 //! - **Phase 1** (current): Schema validation — field type checks, required
-//!   field checks, unrecognized field reporting.
+//!   field checks, unrecognized field reporting, recursive sub-list validation.
 //! - **Phase 2** (planned): Range and reference validation — 2DA lookups,
 //!   ResRef resolution.
 //! - **Phase 3** (planned): Cross-resource consistency — linked tags, inventory
@@ -33,12 +33,16 @@
 
 mod diagnostic;
 mod schema;
-mod schemas;
 
 pub use diagnostic::{LintDiagnostic, Severity};
-pub use schema::{FieldSchema, GffType};
+pub use rakata_formats::gff_schema::{FieldSchema, GffType};
 
 use rakata_formats::gff::Gff;
+use rakata_formats::gff_schema::GffSchema;
+use rakata_generics::{
+    are::Are, dlg::Dlg, git::Git, ifo::Ifo, utc::Utc, utd::Utd, ute::Ute, uti::Uti, utm::Utm,
+    utp::Utp, uts::Uts, utt::Utt, utw::Utw,
+};
 use schema::validate_schema;
 
 /// Lint a parsed GFF resource, returning all diagnostics.
@@ -47,23 +51,21 @@ use schema::validate_schema;
 /// Returns an empty `Vec` for unrecognized file types (no schema available).
 pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
     let schema = match &gff.file_type {
-        b"ARE " => schemas::are::SCHEMA,
-        b"DLG " => schemas::dlg::SCHEMA,
-        b"GIT " => schemas::git::SCHEMA,
-        b"IFO " => schemas::ifo::SCHEMA,
-        b"UTC " => schemas::utc::SCHEMA,
-        b"UTD " => schemas::utd::SCHEMA,
-        b"UTI " => schemas::uti::SCHEMA,
-        b"UTM " => schemas::utm::SCHEMA,
-        b"UTP " => schemas::utp::SCHEMA,
-        b"UTS " => schemas::uts::SCHEMA,
-        b"UTT " => schemas::utt::SCHEMA,
-        b"UTE " => schemas::ute::SCHEMA,
-        b"UTW " => schemas::utw::SCHEMA,
+        b"ARE " => Are::schema(),
+        b"DLG " => Dlg::schema(),
+        b"GIT " => Git::schema(),
+        b"IFO " => Ifo::schema(),
+        b"UTC " => Utc::schema(),
+        b"UTD " => Utd::schema(),
+        b"UTE " => Ute::schema(),
+        b"UTI " => Uti::schema(),
+        b"UTM " => Utm::schema(),
+        b"UTP " => Utp::schema(),
+        b"UTS " => Uts::schema(),
+        b"UTT " => Utt::schema(),
+        b"UTW " => Utw::schema(),
         _ => return Vec::new(),
     };
 
-    let type_str = std::str::from_utf8(&gff.file_type).unwrap_or("????").trim();
-
-    validate_schema(&gff.root, schema, type_str)
+    validate_schema(&gff.root, schema, "")
 }

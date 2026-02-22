@@ -12,5 +12,6 @@ tracing = ["dep:tracing"]
 
 [dependencies]
 rakata-formats = { workspace = true }
+rakata-generics = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true, optional = true }

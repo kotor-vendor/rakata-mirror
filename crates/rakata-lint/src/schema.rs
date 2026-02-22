@@ -1,89 +1,15 @@
-//! Schema types and generic validation engine.
+//! Generic validation engine for GFF field schemas.
 //!
-//! Each GFF resource type has a static schema — an array of [`FieldSchema`]
-//! entries derived from Phase 0 engine audits. The [`validate_schema`] function
-//! walks a parsed [`GffStruct`] against its schema, producing diagnostics for
-//! type mismatches, missing required fields, and unrecognized fields.
+//! The [`validate_schema`] function walks a parsed [`GffStruct`] against a
+//! [`FieldSchema`] slice, producing diagnostics for type mismatches, missing
+//! required fields, and unrecognized fields. When a schema entry has
+//! [`children`](FieldSchema::children), validation recurses into List elements
+//! or Struct children.
 
 use rakata_formats::gff::{GffStruct, GffValue};
+use rakata_formats::gff_schema::{gff_value_type, FieldSchema};
 
 use crate::diagnostic::{LintDiagnostic, Severity};
-
-/// Expected GFF field type, matching the variants of [`GffValue`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GffType {
-    /// `BYTE` — unsigned 8-bit integer.
-    UInt8,
-    /// `CHAR` — signed 8-bit integer.
-    Int8,
-    /// `WORD` — unsigned 16-bit integer.
-    UInt16,
-    /// `SHORT` — signed 16-bit integer.
-    Int16,
-    /// `DWORD` — unsigned 32-bit integer.
-    UInt32,
-    /// `INT` — signed 32-bit integer.
-    Int32,
-    /// `DWORD64` — unsigned 64-bit integer.
-    UInt64,
-    /// `INT64` — signed 64-bit integer.
-    Int64,
-    /// `FLOAT` — 32-bit float.
-    Single,
-    /// `DOUBLE` — 64-bit float.
-    Double,
-    /// `CExoString` — variable-length string.
-    String,
-    /// `CResRef` — resource reference (max 16 chars).
-    ResRef,
-    /// `CExoLocString` — localized string with optional StrRef.
-    LocalizedString,
-    /// `VOID` — raw binary data.
-    Binary,
-    /// Nested struct.
-    Struct,
-    /// List of structs.
-    List,
-}
-
-impl GffType {
-    /// Human-readable name for error messages.
-    pub fn name(self) -> &'static str {
-        match self {
-            GffType::UInt8 => "BYTE",
-            GffType::Int8 => "CHAR",
-            GffType::UInt16 => "WORD",
-            GffType::Int16 => "SHORT",
-            GffType::UInt32 => "DWORD",
-            GffType::Int32 => "INT",
-            GffType::UInt64 => "DWORD64",
-            GffType::Int64 => "INT64",
-            GffType::Single => "FLOAT",
-            GffType::Double => "DOUBLE",
-            GffType::String => "CExoString",
-            GffType::ResRef => "CResRef",
-            GffType::LocalizedString => "CExoLocString",
-            GffType::Binary => "VOID",
-            GffType::Struct => "Struct",
-            GffType::List => "List",
-        }
-    }
-}
-
-/// Schema definition for a single GFF field.
-#[derive(Debug, Clone)]
-pub struct FieldSchema {
-    /// GFF field label (e.g., `"Tag"`, `"Appearance_Type"`).
-    pub label: &'static str,
-    /// Expected GFF value type.
-    pub expected_type: GffType,
-    /// Whether the field is required for the engine to function correctly.
-    ///
-    /// Missing required fields produce [`Severity::Warning`] diagnostics
-    /// (the engine typically falls back to a default, but the modder likely
-    /// intended to set the field).
-    pub required: bool,
-}
 
 /// Validate a [`GffStruct`] against a field schema.
 ///
@@ -92,22 +18,35 @@ pub struct FieldSchema {
 /// - **Missing required fields** (`SCHEMA-002`): required field not present.
 /// - **Unrecognized fields** (`SCHEMA-003`): field not in schema (may be
 ///   toolset-only, K2, or a typo).
+///
+/// When a schema entry has `children`, validation recurses:
+/// - **List** fields: each element struct is validated against the child schema.
+/// - **Struct** fields: the inner struct is validated against the child schema.
+///
+/// The `path` parameter builds dot-notation paths for nested diagnostics
+/// (e.g., `"ClassList[0].Class"`). Pass `""` for the root struct.
 pub fn validate_schema(
     root: &GffStruct,
     schema: &[FieldSchema],
-    _type_prefix: &str,
+    path: &str,
 ) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 
     // Check each field present in the GFF against the schema.
     for field in &root.fields {
+        let field_path = if path.is_empty() {
+            field.label.clone()
+        } else {
+            format!("{path}.{}", field.label)
+        };
+
         if let Some(expected) = schema.iter().find(|s| s.label == field.label) {
             // Field is recognized — check type.
             let actual_type = gff_value_type(&field.value);
             if actual_type != expected.expected_type {
                 diagnostics.push(LintDiagnostic {
                     rule_id: "SCHEMA-001",
-                    field: field.label.clone(),
+                    field: field_path,
                     severity: Severity::Warning,
                     message: format!(
                         "expected {} but found {}",
@@ -115,12 +54,26 @@ pub fn validate_schema(
                         actual_type.name(),
                     ),
                 });
+            } else if let Some(children) = expected.children {
+                // Type matches and has children — recurse.
+                match &field.value {
+                    GffValue::List(elements) => {
+                        for (i, element) in elements.iter().enumerate() {
+                            let elem_path = format!("{field_path}[{i}]");
+                            diagnostics.extend(validate_schema(element, children, &elem_path));
+                        }
+                    }
+                    GffValue::Struct(inner) => {
+                        diagnostics.extend(validate_schema(inner, children, &field_path));
+                    }
+                    _ => {} // type already checked above
+                }
             }
         } else {
             // Field not in schema — may be toolset-only, K2, or a typo.
             diagnostics.push(LintDiagnostic {
                 rule_id: "SCHEMA-003",
-                field: field.label.clone(),
+                field: field_path,
                 severity: Severity::Info,
                 message: "field not recognized by K1 engine".to_string(),
             });
@@ -130,11 +83,16 @@ pub fn validate_schema(
     // Check for missing required fields.
     for entry in schema {
         if entry.required && root.field(entry.label).is_none() {
+            let field_path = if path.is_empty() {
+                entry.label.to_string()
+            } else {
+                format!("{path}.{}", entry.label)
+            };
             diagnostics.push(LintDiagnostic {
                 rule_id: "SCHEMA-002",
-                field: entry.label.to_string(),
+                field: field_path,
                 severity: Severity::Warning,
-                message: format!("required {} field missing", entry.expected_type.name(),),
+                message: format!("required {} field missing", entry.expected_type.name()),
             });
         }
     }
@@ -142,35 +100,11 @@ pub fn validate_schema(
     diagnostics
 }
 
-/// Map a [`GffValue`] variant to its corresponding [`GffType`].
-fn gff_value_type(value: &GffValue) -> GffType {
-    match value {
-        GffValue::UInt8(_) => GffType::UInt8,
-        GffValue::Int8(_) => GffType::Int8,
-        GffValue::UInt16(_) => GffType::UInt16,
-        GffValue::Int16(_) => GffType::Int16,
-        GffValue::UInt32(_) => GffType::UInt32,
-        GffValue::Int32(_) => GffType::Int32,
-        GffValue::UInt64(_) => GffType::UInt64,
-        GffValue::Int64(_) => GffType::Int64,
-        GffValue::Single(_) => GffType::Single,
-        GffValue::Double(_) => GffType::Double,
-        GffValue::String(_) => GffType::String,
-        GffValue::ResRef(_) => GffType::ResRef,
-        GffValue::LocalizedString(_) => GffType::LocalizedString,
-        GffValue::Binary(_) => GffType::Binary,
-        GffValue::Struct(_) => GffType::Struct,
-        GffValue::List(_) => GffType::List,
-        GffValue::Vector4(_) => GffType::Binary, // engine doesn't use Vector4 in GFF generics
-        GffValue::Vector3(_) => GffType::Binary, // engine doesn't use Vector3 in GFF generics
-        GffValue::StrRef(_) => GffType::UInt32,  // StrRef is stored as DWORD
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use rakata_formats::gff::{GffField, GffLocalizedString};
+    use rakata_formats::gff_schema::GffType;
 
     fn make_struct(fields: Vec<(&str, GffValue)>) -> GffStruct {
         GffStruct {
@@ -191,10 +125,11 @@ mod tests {
             label: "Tag",
             expected_type: GffType::String,
             required: false,
+            children: None,
         }];
         // Put a DWORD where CExoString is expected.
         let root = make_struct(vec![("Tag", GffValue::UInt32(42))]);
-        let diags = validate_schema(&root, schema, "TEST");
+        let diags = validate_schema(&root, schema, "");
 
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "SCHEMA-001");
@@ -208,9 +143,10 @@ mod tests {
             label: "Tag",
             expected_type: GffType::String,
             required: false,
+            children: None,
         }];
         let root = make_struct(vec![("Tag", GffValue::String("hello".into()))]);
-        let diags = validate_schema(&root, schema, "TEST");
+        let diags = validate_schema(&root, schema, "");
 
         assert!(diags.is_empty());
     }
@@ -221,9 +157,10 @@ mod tests {
             label: "Tag",
             expected_type: GffType::String,
             required: true,
+            children: None,
         }];
         let root = make_struct(vec![]);
-        let diags = validate_schema(&root, schema, "TEST");
+        let diags = validate_schema(&root, schema, "");
 
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "SCHEMA-002");
@@ -236,9 +173,10 @@ mod tests {
             label: "Tag",
             expected_type: GffType::String,
             required: false,
+            children: None,
         }];
         let root = make_struct(vec![]);
-        let diags = validate_schema(&root, schema, "TEST");
+        let diags = validate_schema(&root, schema, "");
 
         assert!(diags.is_empty());
     }
@@ -249,12 +187,13 @@ mod tests {
             label: "Tag",
             expected_type: GffType::String,
             required: false,
+            children: None,
         }];
         let root = make_struct(vec![
             ("Tag", GffValue::String("ok".into())),
             ("UnknownField", GffValue::UInt8(1)),
         ]);
-        let diags = validate_schema(&root, schema, "TEST");
+        let diags = validate_schema(&root, schema, "");
 
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "SCHEMA-003");
@@ -268,6 +207,7 @@ mod tests {
             label: "LocalizedName",
             expected_type: GffType::LocalizedString,
             required: false,
+            children: None,
         }];
         let root = make_struct(vec![(
             "LocalizedName",
@@ -276,7 +216,7 @@ mod tests {
                 substrings: vec![],
             }),
         )]);
-        let diags = validate_schema(&root, schema, "TEST");
+        let diags = validate_schema(&root, schema, "");
 
         assert!(diags.is_empty());
     }
@@ -288,11 +228,13 @@ mod tests {
                 label: "Tag",
                 expected_type: GffType::String,
                 required: true,
+                children: None,
             },
             FieldSchema {
                 label: "Appearance",
                 expected_type: GffType::UInt8,
                 required: false,
+                children: None,
             },
         ];
         // Tag missing (required), Appearance wrong type, Bonus unrecognized.
@@ -300,12 +242,110 @@ mod tests {
             ("Appearance", GffValue::UInt32(999)),
             ("Bonus", GffValue::Int32(5)),
         ]);
-        let diags = validate_schema(&root, schema, "TEST");
+        let diags = validate_schema(&root, schema, "");
 
         assert_eq!(diags.len(), 3);
         let rule_ids: Vec<&str> = diags.iter().map(|d| d.rule_id).collect();
         assert!(rule_ids.contains(&"SCHEMA-001")); // Appearance type mismatch
         assert!(rule_ids.contains(&"SCHEMA-002")); // Tag missing
         assert!(rule_ids.contains(&"SCHEMA-003")); // Bonus unrecognized
+    }
+
+    #[test]
+    fn recurses_into_list_children() {
+        let child_schema: &[FieldSchema] = &[FieldSchema {
+            label: "Sound",
+            expected_type: GffType::ResRef,
+            required: false,
+            children: None,
+        }];
+        let schema = &[FieldSchema {
+            label: "Sounds",
+            expected_type: GffType::List,
+            required: false,
+            children: Some(child_schema),
+        }];
+
+        // Good element and bad element.
+        let good_elem = GffStruct {
+            struct_id: 0,
+            fields: vec![GffField {
+                label: "Sound".into(),
+                value: GffValue::ResRef("beep".into()),
+            }],
+        };
+        let bad_elem = GffStruct {
+            struct_id: 0,
+            fields: vec![GffField {
+                label: "Sound".into(),
+                value: GffValue::UInt32(999), // wrong type
+            }],
+        };
+        let root = make_struct(vec![("Sounds", GffValue::List(vec![good_elem, bad_elem]))]);
+
+        let diags = validate_schema(&root, schema, "");
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].rule_id, "SCHEMA-001");
+        assert_eq!(diags[0].field, "Sounds[1].Sound");
+    }
+
+    #[test]
+    fn recurses_into_struct_children() {
+        let child_schema: &[FieldSchema] = &[FieldSchema {
+            label: "MapResX",
+            expected_type: GffType::Int32,
+            required: false,
+            children: None,
+        }];
+        let schema = &[FieldSchema {
+            label: "Map",
+            expected_type: GffType::Struct,
+            required: false,
+            children: Some(child_schema),
+        }];
+
+        let inner = GffStruct {
+            struct_id: 0,
+            fields: vec![GffField {
+                label: "MapResX".into(),
+                value: GffValue::String("oops".into()), // wrong type
+            }],
+        };
+        let root = make_struct(vec![("Map", GffValue::Struct(Box::new(inner)))]);
+
+        let diags = validate_schema(&root, schema, "");
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].rule_id, "SCHEMA-001");
+        assert_eq!(diags[0].field, "Map.MapResX");
+    }
+
+    #[test]
+    fn nested_path_includes_prefix() {
+        let child_schema: &[FieldSchema] = &[FieldSchema {
+            label: "X",
+            expected_type: GffType::Single,
+            required: false,
+            children: None,
+        }];
+        let schema = &[FieldSchema {
+            label: "Geometry",
+            expected_type: GffType::List,
+            required: false,
+            children: Some(child_schema),
+        }];
+
+        let elem = GffStruct {
+            struct_id: 0,
+            fields: vec![GffField {
+                label: "X".into(),
+                value: GffValue::UInt32(0), // wrong type
+            }],
+        };
+        let root = make_struct(vec![("Geometry", GffValue::List(vec![elem]))]);
+
+        // Validate with a non-empty prefix to test nesting.
+        let diags = validate_schema(&root, schema, "TriggerList[2]");
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].field, "TriggerList[2].Geometry[0].X");
     }
 }

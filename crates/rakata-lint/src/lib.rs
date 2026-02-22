@@ -50,6 +50,7 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
         b"ARE " => schemas::are::SCHEMA,
         b"DLG " => schemas::dlg::SCHEMA,
         b"GIT " => schemas::git::SCHEMA,
+        b"IFO " => schemas::ifo::SCHEMA,
         b"UTC " => schemas::utc::SCHEMA,
         b"UTD " => schemas::utd::SCHEMA,
         b"UTI " => schemas::uti::SCHEMA,

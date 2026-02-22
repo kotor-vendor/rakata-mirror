@@ -9,6 +9,8 @@ pub mod are;
 pub mod dlg;
 /// GIT (Game Instance Template) field schema.
 pub mod git;
+/// IFO (Module Info) field schema.
+pub mod ifo;
 /// UTC (Creature) field schema.
 pub mod utc;
 /// UTD (Door) field schema.

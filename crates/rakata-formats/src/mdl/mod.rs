@@ -1,0 +1,261 @@
+//! MDL binary model reader and writer.
+//!
+//! MDL is the model format used by the Odyssey engine (KotOR/KotOR2).
+//! The binary variant uses a 12-byte wrapper followed by a memory-mapped
+//! data blob where all internal offsets are relative to the wrapper end
+//! (byte 12 of the on-disk file, byte 0 of the in-memory buffer).
+//!
+//! ## Format Layout
+//!
+//! ```text
+//! +------------------------------+ 0x0000 (on-disk)
+//! | Wrapper (12 bytes)           |
+//! | - zero_marker (u32)          |
+//! | - mdl_content_size (u32)     |
+//! | - mdx_file_size (u32)        |
+//! +------------------------------+ 0x000C (File) = offset 0x0000 (content)
+//! | Model Header (~196 bytes)    |
+//! | - Root Node Offset (0x28)    |
+//! | - Node Count (0x2C)          |
+//! | - Type byte (0x4C)           |
+//! | - Supermodel Name (0x88)     |
+//! | - Name Offsets Ptr (0xB8)    |
+//! | - Name Count (0xBC)          |
+//! +------------------------------+
+//! | Name Offset Array            |
+//! | Name Strings (null-term)     |
+//! +------------------------------+
+//! | Node Tree (recursive)        |
+//! | - Base header (64 bytes)     |
+//! | - Type-specific header       |
+//! | - Controllers                |
+//! | - Children array + recurse   |
+//! +------------------------------+
+//! ```
+//!
+//! Binary format offsets verified against `swkotor.exe` via Ghidra
+//! decompilation — see `docs/notes/evidence_log.md` §Model Formats.
+
+/// MDL controller types and keyframe structures.
+pub mod controllers;
+/// MDL binary reader.
+pub mod reader;
+/// MDL binary writer.
+pub mod writer;
+
+pub use controllers::{MdlController, MdlControllerType, MdlKey};
+pub use reader::{read_mdl, read_mdl_from_bytes};
+pub use writer::{write_mdl, write_mdl_to_vec};
+
+use crate::binary::EncodeBinary;
+
+/// MDL file wrapper size (12 bytes: zero_marker + mdl_size + mdx_size).
+pub(crate) const MDL_WRAPPER_SIZE: u64 = 12;
+
+/// Offsets within the Model Header (relative to wrapper end).
+///
+/// Verified against `InputBinary::Reset` (`0x004a1030`) in `swkotor.exe`.
+/// See `docs/notes/evidence_log.md` §Binary MDL Loading Pipeline.
+pub(crate) mod header_offsets {
+    /// Offset to the root node structure.
+    pub const ROOT_NODE_PTR: usize = 0x28;
+    /// Total number of nodes in the model.
+    pub const NODE_COUNT: usize = 0x2C;
+    /// Offset to the array of name string pointers.
+    pub const NAME_OFFSETS_PTR: usize = 0xB8;
+    /// Number of names in the name table.
+    pub const NAME_COUNT: usize = 0xBC;
+}
+
+/// Offsets within a Node Header (64 bytes).
+///
+/// Verified against `InputBinary::ResetMdlNodeParts` (`0x004a0b60`).
+/// See `docs/notes/evidence_log.md` §ResetMdlNodeParts.
+pub(crate) mod node_offsets {
+    /// Node type flags (u16).
+    pub const FLAGS: usize = 0x00;
+    /// Node index (u16) used for name lookup.
+    pub const NODE_ID: usize = 0x04;
+    /// Local position X coordinate (f32).
+    pub const POS_X: usize = 0x10;
+    /// Local rotation X coordinate (f32).
+    pub const ROT_X: usize = 0x1C;
+    /// Offset to the array of child node pointers.
+    pub const CHILD_ARRAY_PTR: usize = 0x2C;
+    /// Number of child nodes.
+    pub const CHILD_COUNT: usize = 0x30;
+    /// Offset to the array of controller key headers.
+    pub const CONTROLLER_KEY_PTR: usize = 0x34;
+    /// Number of controller keys.
+    pub const CONTROLLER_KEY_COUNT: usize = 0x38;
+    /// Offset to the array of controller data (floats).
+    pub const CONTROLLER_DATA_PTR: usize = 0x3C;
+    /// Number of controller data elements (floats).
+    pub const CONTROLLER_DATA_COUNT: usize = 0x40;
+}
+
+/// Offsets within a TriMesh Header (after the 64-byte Node Header).
+///
+/// Verified against `InputBinary::ResetTriMeshParts` (`0x004a0c00`).
+/// See `docs/notes/evidence_log.md` §ResetTriMeshParts.
+pub(crate) mod mesh_offsets {
+    /// Faces array offset (u32) — relocated pointer to `MaxFace` array.
+    pub const FACE_ARRAY_OFFSET: usize = 0x08;
+    /// Number of faces (u32).
+    pub const FACE_COUNT: usize = 0x0C;
+
+    /// Number of vertices (u16) — at TriMesh +0x180 in-memory, +0x9E in binary header.
+    pub const VERTEX_COUNT: usize = 0x9E;
+
+    /// Offset into MDX buffer for vertex data (u32).
+    pub const MDX_OFFSET: usize = 0xB8;
+    /// Per-vertex stride in MDX data (u32).
+    pub const VERTEX_STRUCT_SIZE: usize = 0xBC;
+}
+
+/// Bitflags for [`MdlNode::flags`] identifying the node type and contents.
+///
+/// Node type constants verified at `0x00740a18` in `swkotor.exe`:
+/// `0x01, 0x03, 0x05, 0x09, 0x11, 0x21, 0x61, 0xA1, 0x121, 0x221, 0x401, 0x821`.
+/// See `docs/notes/evidence_log.md` §ResetMdlNode.
+pub mod node_flags {
+    /// Node has a header (always set).
+    pub const HEADER: u32 = 0x0001;
+    /// Node contains light data.
+    pub const LIGHT: u32 = 0x0002;
+    /// Node contains emitter data.
+    pub const EMITTER: u32 = 0x0004;
+    /// Node contains camera data.
+    pub const CAMERA: u32 = 0x0008;
+    /// Node is a reference to another model.
+    pub const REFERENCE: u32 = 0x0010;
+    /// Node contains mesh geometry.
+    pub const MESH: u32 = 0x0020;
+    /// Node contains skinning weights.
+    pub const SKIN: u32 = 0x0040;
+    /// Node contains animation data.
+    pub const ANIM: u32 = 0x0080;
+    /// Node contains dangly mesh physics.
+    pub const DANGLY: u32 = 0x0100;
+    /// Node contains an AABB tree (walkmesh).
+    pub const AABB: u32 = 0x0200;
+    /// Node contains saber blade data.
+    pub const SABER: u32 = 0x0800;
+}
+
+/// MDL binary parsing error type.
+#[derive(Debug, thiserror::Error)]
+pub enum MdlError {
+    /// An I/O error occurred.
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
+
+    /// A binary layout error occurred (e.g. out of bounds).
+    #[error("binary layout error: {0}")]
+    Binary(#[from] crate::binary::BinaryLayoutError),
+
+    /// A specific string encoding error.
+    #[error("string encoding error: {0}")]
+    Encoding(String),
+}
+
+/// A triangle mesh contained within a node.
+#[derive(Debug, Clone)]
+pub struct MdlMesh {
+    /// Vertices (Positions).
+    pub vertices: Vec<[f32; 3]>,
+    /// Triangular faces (indices into the vertex array).
+    pub faces: Vec<[u16; 3]>,
+    /// Number of vertices.
+    pub vertex_count: u16,
+    /// Is this mesh renderable?
+    pub render: bool,
+    /// Does this mesh cast shadows?
+    pub shadow: bool,
+}
+
+/// A node in the MDL hierarchy.
+#[derive(Debug, Clone)]
+pub struct MdlNode {
+    /// Name of the node resolved from the model's name table.
+    pub name: String,
+    /// Parent index (if any).
+    pub parent_index: Option<u16>,
+    /// Child nodes attached to this node.
+    pub children: Vec<MdlNode>,
+    /// Local position (x, y, z).
+    pub position: [f32; 3],
+    /// Local rotation (x, y, z, w quaternion).
+    pub rotation: [f32; 4],
+    /// Node flags identifying the type and content (e.g. Mesh, Light).
+    ///
+    /// See [`node_flags`] for available flags.
+    pub flags: u32,
+    /// Optional mesh data (if `flags & MESH`).
+    pub mesh: Option<MdlMesh>,
+    /// Controllers attached to this node.
+    pub controllers: Vec<MdlController>,
+}
+
+impl MdlNode {
+    /// Checks if this node contains mesh geometry (Flag 0x0020).
+    pub fn is_mesh(&self) -> bool {
+        (self.flags & node_flags::MESH) != 0
+    }
+
+    /// Checks if this node contains light data (Flag 0x0002).
+    pub fn is_light(&self) -> bool {
+        (self.flags & node_flags::LIGHT) != 0
+    }
+
+    /// Checks if this node contains emitter data (Flag 0x0004).
+    pub fn is_emitter(&self) -> bool {
+        (self.flags & node_flags::EMITTER) != 0
+    }
+
+    /// Checks if this node is a reference to another model (Flag 0x0010).
+    pub fn is_reference(&self) -> bool {
+        (self.flags & node_flags::REFERENCE) != 0
+    }
+
+    /// Checks if this node contains skinning weights (Flag 0x0040).
+    pub fn is_skin(&self) -> bool {
+        (self.flags & node_flags::SKIN) != 0
+    }
+
+    /// Checks if this node contains animation data (Flag 0x0080).
+    pub fn is_anim(&self) -> bool {
+        (self.flags & node_flags::ANIM) != 0
+    }
+
+    /// Checks if this node contains dangly mesh physics (Flag 0x0100).
+    pub fn is_dangly(&self) -> bool {
+        (self.flags & node_flags::DANGLY) != 0
+    }
+
+    /// Checks if this node contains an AABB walkmesh tree (Flag 0x0200).
+    pub fn is_aabb(&self) -> bool {
+        (self.flags & node_flags::AABB) != 0
+    }
+}
+
+/// The high-level MDL container.
+#[derive(Debug, Clone)]
+pub struct Mdl {
+    /// The root node of the model hierarchy.
+    pub root_node: MdlNode,
+    /// The supermodel name (from header).
+    pub supermodel_name: String,
+    /// Total node count (from header).
+    pub node_count: u32,
+    /// Classification (from header).
+    pub classification: u8,
+}
+
+impl EncodeBinary for Mdl {
+    type Error = MdlError;
+
+    fn encode_binary(&self) -> Result<Vec<u8>, Self::Error> {
+        write_mdl_to_vec(self)
+    }
+}

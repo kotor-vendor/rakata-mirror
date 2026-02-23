@@ -47,7 +47,7 @@ use num_enum::{IntoPrimitive, TryFromPrimitive};
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
-use crate::binary::{self, write_u32, DecodeBinary, EncodeBinary};
+use crate::binary::{self, write_f32, write_u32, DecodeBinary, EncodeBinary};
 
 /// Binary BWM header size.
 const FILE_HEADER_SIZE: usize = 136;
@@ -413,37 +413,40 @@ pub fn read_bwm_from_bytes(bytes: &[u8]) -> Result<Bwm, BwmBinaryError> {
     let version = binary::read_fourcc(bytes, 4)?;
     binary::expect_fourcc(version, BWM_VERSION_V10).map_err(BwmBinaryError::InvalidVersion)?;
 
-    let walkmesh_type = BwmTypeCode::from_raw(binary::read_u32(bytes, 8)?);
-    let relative_hook1 = read_vec3(bytes, 12)?;
-    let relative_hook2 = read_vec3(bytes, 24)?;
-    let absolute_hook1 = read_vec3(bytes, 36)?;
-    let absolute_hook2 = read_vec3(bytes, 48)?;
-    let position = read_vec3(bytes, 60)?;
+    // --- Header properties (0x08..0x48) ---
+    let walkmesh_type = BwmTypeCode::from_raw(binary::read_u32(bytes, 8)?); // 0x08
+    let relative_hook1 = read_vec3(bytes, 12)?; // 0x0C
+    let relative_hook2 = read_vec3(bytes, 24)?; // 0x18
+    let absolute_hook1 = read_vec3(bytes, 36)?; // 0x24
+    let absolute_hook2 = read_vec3(bytes, 48)?; // 0x30
+    let position = read_vec3(bytes, 60)?; // 0x3C
 
-    let vertex_count = binary::checked_to_usize(binary::read_u32(bytes, 72)?, "vertex_count")?;
-    let vertex_offset = binary::checked_to_usize(binary::read_u32(bytes, 76)?, "vertex_offset")?;
-    let face_count = binary::checked_to_usize(binary::read_u32(bytes, 80)?, "face_count")?;
+    // --- Table counts and offsets (0x48..0x88) ---
+    let vertex_count = binary::checked_to_usize(binary::read_u32(bytes, 72)?, "vertex_count")?; // 0x48
+    let vertex_offset = binary::checked_to_usize(binary::read_u32(bytes, 76)?, "vertex_offset")?; // 0x4C
+    let face_count = binary::checked_to_usize(binary::read_u32(bytes, 80)?, "face_count")?; // 0x50
     let face_indices_offset =
-        binary::checked_to_usize(binary::read_u32(bytes, 84)?, "face_indices_offset")?;
+        binary::checked_to_usize(binary::read_u32(bytes, 84)?, "face_indices_offset")?; // 0x54
     let materials_offset =
-        binary::checked_to_usize(binary::read_u32(bytes, 88)?, "materials_offset")?;
-    let normals_offset = binary::checked_to_usize(binary::read_u32(bytes, 92)?, "normals_offset")?;
+        binary::checked_to_usize(binary::read_u32(bytes, 88)?, "materials_offset")?; // 0x58
+    let normals_offset = binary::checked_to_usize(binary::read_u32(bytes, 92)?, "normals_offset")?; // 0x5C
     let planar_distances_offset =
-        binary::checked_to_usize(binary::read_u32(bytes, 96)?, "planar_distances_offset")?;
-    let aabb_count = binary::checked_to_usize(binary::read_u32(bytes, 100)?, "aabb_count")?;
-    let aabb_offset = binary::checked_to_usize(binary::read_u32(bytes, 104)?, "aabb_offset")?;
-    let unknown = binary::read_u32(bytes, 108)?;
+        binary::checked_to_usize(binary::read_u32(bytes, 96)?, "planar_distances_offset")?; // 0x60
+    let aabb_count = binary::checked_to_usize(binary::read_u32(bytes, 100)?, "aabb_count")?; // 0x64
+    let aabb_offset = binary::checked_to_usize(binary::read_u32(bytes, 104)?, "aabb_offset")?; // 0x68
+    let unknown = binary::read_u32(bytes, 108)?; // 0x6C
     let adjacency_count =
-        binary::checked_to_usize(binary::read_u32(bytes, 112)?, "adjacency_count")?;
+        binary::checked_to_usize(binary::read_u32(bytes, 112)?, "adjacency_count")?; // 0x70
     let adjacency_offset =
-        binary::checked_to_usize(binary::read_u32(bytes, 116)?, "adjacency_offset")?;
-    let edge_count = binary::checked_to_usize(binary::read_u32(bytes, 120)?, "edge_count")?;
-    let edges_offset = binary::checked_to_usize(binary::read_u32(bytes, 124)?, "edges_offset")?;
+        binary::checked_to_usize(binary::read_u32(bytes, 116)?, "adjacency_offset")?; // 0x74
+    let edge_count = binary::checked_to_usize(binary::read_u32(bytes, 120)?, "edge_count")?; // 0x78
+    let edges_offset = binary::checked_to_usize(binary::read_u32(bytes, 124)?, "edges_offset")?; // 0x7C
     let perimeter_count =
-        binary::checked_to_usize(binary::read_u32(bytes, 128)?, "perimeter_count")?;
+        binary::checked_to_usize(binary::read_u32(bytes, 128)?, "perimeter_count")?; // 0x80
     let perimeters_offset =
-        binary::checked_to_usize(binary::read_u32(bytes, 132)?, "perimeters_offset")?;
+        binary::checked_to_usize(binary::read_u32(bytes, 132)?, "perimeters_offset")?; // 0x84
 
+    // --- Validate all table extents fit within the file ---
     let vertices_size = checked_mul(vertex_count, VERTEX_ENTRY_SIZE, "vertices_size")?;
     binary::check_slice_in_bounds(bytes, vertex_offset, vertices_size, "vertices")?;
     let face_indices_size = checked_mul(face_count, FACE_INDEX_ENTRY_SIZE, "face_indices_size")?;
@@ -473,12 +476,14 @@ pub fn read_bwm_from_bytes(bytes: &[u8]) -> Result<Bwm, BwmBinaryError> {
     let perimeter_size = checked_mul(perimeter_count, PERIMETER_ENTRY_SIZE, "perimeter_size")?;
     binary::check_slice_in_bounds(bytes, perimeters_offset, perimeter_size, "perimeters")?;
 
+    // --- Read vertex table ---
     let mut vertices = Vec::with_capacity(vertex_count);
     for index in 0..vertex_count {
         let base = vertex_offset + index * VERTEX_ENTRY_SIZE;
         vertices.push(read_vec3(bytes, base)?);
     }
 
+    // --- Read face tables (indices, materials, normals, planar distances) ---
     let mut faces = Vec::with_capacity(face_count);
     for index in 0..face_count {
         let indices_base = face_indices_offset + index * FACE_INDEX_ENTRY_SIZE;
@@ -510,6 +515,7 @@ pub fn read_bwm_from_bytes(bytes: &[u8]) -> Result<Bwm, BwmBinaryError> {
         });
     }
 
+    // --- Read AABB tree nodes ---
     let mut aabb_nodes = Vec::with_capacity(aabb_count);
     for index in 0..aabb_count {
         let base = aabb_offset + index * AABB_ENTRY_SIZE;
@@ -524,6 +530,7 @@ pub fn read_bwm_from_bytes(bytes: &[u8]) -> Result<Bwm, BwmBinaryError> {
         });
     }
 
+    // --- Read adjacency, edge, and perimeter tables ---
     let mut adjacencies = Vec::with_capacity(adjacency_count);
     for index in 0..adjacency_count {
         let base = adjacency_offset + index * ADJACENCY_ENTRY_SIZE;
@@ -592,6 +599,7 @@ pub fn write_bwm<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBinaryErr
         }
     }
 
+    // --- Compute contiguous table offsets (each table follows the previous) ---
     let vertex_offset = FILE_HEADER_SIZE;
     let vertex_size = checked_mul(vertex_count, VERTEX_ENTRY_SIZE, "vertex_size")?;
     let face_indices_offset = checked_add(vertex_offset, vertex_size, "face_indices_offset")?;
@@ -611,43 +619,51 @@ pub fn write_bwm<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBinaryErr
     let edge_size = checked_mul(edge_count, EDGE_ENTRY_SIZE, "edge_size")?;
     let perimeters_offset = checked_add(edges_offset, edge_size, "perimeters_offset")?;
 
+    // --- Write header: magic + version (0x00..0x08) ---
     writer.write_all(&BWM_MAGIC)?;
     writer.write_all(&BWM_VERSION_V10)?;
-    write_u32(writer, bwm.walkmesh_type.raw())?;
-    write_vec3(writer, bwm.relative_hook1)?;
-    write_vec3(writer, bwm.relative_hook2)?;
-    write_vec3(writer, bwm.absolute_hook1)?;
-    write_vec3(writer, bwm.absolute_hook2)?;
-    write_vec3(writer, bwm.position)?;
-    write_u32(writer, usize_to_u32(vertex_count, "vertex_count")?)?;
-    write_u32(writer, usize_to_u32(vertex_offset, "vertex_offset")?)?;
-    write_u32(writer, usize_to_u32(face_count, "face_count")?)?;
+
+    // --- Write header: properties (0x08..0x48) ---
+    write_u32(writer, bwm.walkmesh_type.raw())?; // 0x08
+    write_vec3(writer, bwm.relative_hook1)?; // 0x0C
+    write_vec3(writer, bwm.relative_hook2)?; // 0x18
+    write_vec3(writer, bwm.absolute_hook1)?; // 0x24
+    write_vec3(writer, bwm.absolute_hook2)?; // 0x30
+    write_vec3(writer, bwm.position)?; // 0x3C
+
+    // --- Write header: table counts and offsets (0x48..0x88) ---
+    write_u32(writer, usize_to_u32(vertex_count, "vertex_count")?)?; // 0x48
+    write_u32(writer, usize_to_u32(vertex_offset, "vertex_offset")?)?; // 0x4C
+    write_u32(writer, usize_to_u32(face_count, "face_count")?)?; // 0x50
     write_u32(
         writer,
         usize_to_u32(face_indices_offset, "face_indices_offset")?,
-    )?;
-    write_u32(writer, usize_to_u32(materials_offset, "materials_offset")?)?;
-    write_u32(writer, usize_to_u32(normals_offset, "normals_offset")?)?;
+    )?; // 0x54
+    write_u32(writer, usize_to_u32(materials_offset, "materials_offset")?)?; // 0x58
+    write_u32(writer, usize_to_u32(normals_offset, "normals_offset")?)?; // 0x5C
     write_u32(
         writer,
         usize_to_u32(planar_distances_offset, "planar_distances_offset")?,
-    )?;
-    write_u32(writer, usize_to_u32(aabb_count, "aabb_count")?)?;
-    write_u32(writer, usize_to_u32(aabb_offset, "aabb_offset")?)?;
-    write_u32(writer, bwm.unknown)?;
-    write_u32(writer, usize_to_u32(adjacency_count, "adjacency_count")?)?;
-    write_u32(writer, usize_to_u32(adjacency_offset, "adjacency_offset")?)?;
-    write_u32(writer, usize_to_u32(edge_count, "edge_count")?)?;
-    write_u32(writer, usize_to_u32(edges_offset, "edges_offset")?)?;
-    write_u32(writer, usize_to_u32(perimeter_count, "perimeter_count")?)?;
+    )?; // 0x60
+    write_u32(writer, usize_to_u32(aabb_count, "aabb_count")?)?; // 0x64
+    write_u32(writer, usize_to_u32(aabb_offset, "aabb_offset")?)?; // 0x68
+    write_u32(writer, bwm.unknown)?; // 0x6C
+    write_u32(writer, usize_to_u32(adjacency_count, "adjacency_count")?)?; // 0x70
+    write_u32(writer, usize_to_u32(adjacency_offset, "adjacency_offset")?)?; // 0x74
+    write_u32(writer, usize_to_u32(edge_count, "edge_count")?)?; // 0x78
+    write_u32(writer, usize_to_u32(edges_offset, "edges_offset")?)?; // 0x7C
+    write_u32(writer, usize_to_u32(perimeter_count, "perimeter_count")?)?; // 0x80
     write_u32(
         writer,
         usize_to_u32(perimeters_offset, "perimeters_offset")?,
-    )?;
+    )?; // 0x84
 
+    // --- Write vertex table ---
     for vertex in &bwm.vertices {
         write_vec3(writer, *vertex)?;
     }
+
+    // --- Write face tables (indices, materials, normals, planar distances) ---
     for face in &bwm.faces {
         write_u32(writer, face.vertex_indices[0])?;
         write_u32(writer, face.vertex_indices[1])?;
@@ -660,8 +676,10 @@ pub fn write_bwm<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBinaryErr
         write_vec3(writer, face.normal)?;
     }
     for face in &bwm.faces {
-        writer.write_all(&face.planar_distance.to_le_bytes())?;
+        write_f32(writer, face.planar_distance)?;
     }
+
+    // --- Write AABB tree nodes ---
     for node in &bwm.aabb_nodes {
         write_vec3(writer, node.bb_min)?;
         write_vec3(writer, node.bb_max)?;
@@ -671,14 +689,17 @@ pub fn write_bwm<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBinaryErr
         write_u32(writer, node.left_child)?;
         write_u32(writer, node.right_child)?;
     }
+
+    // --- Write adjacency, edge, and perimeter tables ---
     for adjacency in &bwm.adjacencies {
-        writer.write_all(&adjacency.edge_refs[0].to_le_bytes())?;
-        writer.write_all(&adjacency.edge_refs[1].to_le_bytes())?;
-        writer.write_all(&adjacency.edge_refs[2].to_le_bytes())?;
+        // i32 → u32 cast preserves LE bit pattern for signed edge references
+        write_u32(writer, adjacency.edge_refs[0] as u32)?;
+        write_u32(writer, adjacency.edge_refs[1] as u32)?;
+        write_u32(writer, adjacency.edge_refs[2] as u32)?;
     }
     for edge in &bwm.edges {
-        writer.write_all(&edge.edge_index.to_le_bytes())?;
-        writer.write_all(&edge.transition.to_le_bytes())?;
+        write_u32(writer, edge.edge_index as u32)?;
+        write_u32(writer, edge.transition as u32)?;
     }
     for perimeter in &bwm.perimeters {
         write_u32(writer, *perimeter)?;
@@ -709,9 +730,9 @@ fn read_vec3(bytes: &[u8], offset: usize) -> Result<BwmVec3, BwmBinaryError> {
 }
 
 fn write_vec3<W: Write>(writer: &mut W, value: BwmVec3) -> Result<(), BwmBinaryError> {
-    writer.write_all(&value.x.to_le_bytes())?;
-    writer.write_all(&value.y.to_le_bytes())?;
-    writer.write_all(&value.z.to_le_bytes())?;
+    write_f32(writer, value.x)?;
+    write_f32(writer, value.y)?;
+    write_f32(writer, value.z)?;
     Ok(())
 }
 

@@ -153,8 +153,7 @@ impl MdlWriter {
                 // Emitter: no extra header written (matches read_node behavior)
             }
             MdlNodeData::Camera(_) => {
-                // Camera Header (36 bytes)
-                self.buffer.write_all(&[0u8; 36])?;
+                // Camera: 0 extra bytes (Ghidra-verified, evidence_log.md Non-Mesh Node Type Structs)
             }
             MdlNodeData::Reference(_) => {
                 // Reference Header (24 bytes)

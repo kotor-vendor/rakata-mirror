@@ -278,9 +278,9 @@ fn read_node(
     if (flags & node_flags::EMITTER) != 0 {
         // Emitter size is variable or large. Skipping is dangerous without full parsing.
     }
-    if (flags & node_flags::CAMERA) != 0 {
-        current_offset += 36;
-    }
+    // Camera: 0 extra bytes beyond the base node header (Ghidra-verified,
+    // see evidence_log.md: Non-Mesh Node Type Structs).
+    // No offset adjustment needed.
     if (flags & node_flags::REFERENCE) != 0 {
         current_offset += 24;
     }
@@ -309,7 +309,7 @@ fn read_node(
     } else if (flags & node_flags::EMITTER) != 0 {
         MdlNodeData::Emitter(MdlEmitter::stub())
     } else if (flags & node_flags::CAMERA) != 0 {
-        MdlNodeData::Camera(MdlCamera::stub())
+        MdlNodeData::Camera(MdlCamera::new())
     } else if (flags & node_flags::REFERENCE) != 0 {
         MdlNodeData::Reference(MdlReference::stub())
     } else {

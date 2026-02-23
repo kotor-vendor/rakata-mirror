@@ -149,17 +149,29 @@ impl MdlEmitter {
     }
 }
 
-/// Camera node data. Stub — fields will be populated in Slice 6c.
+/// Camera node data.
+///
+/// Camera nodes have no type-specific binary data beyond the base 80-byte
+/// node header. Confirmed via `ParseFieldDispatch` dispatch table — camera
+/// (0x009) routes to the base `MdlNode::InternalParseField`, not a
+/// camera-specific parser.
+///
+/// See `docs/notes/evidence_log.md` Non-Mesh Node Type Structs.
 #[derive(Debug, Clone)]
 pub struct MdlCamera {
-    // Placeholder for Slice 6c.
     _private: (),
 }
 
 impl MdlCamera {
-    /// Creates a stub camera node (fields unparsed).
-    pub(crate) fn stub() -> Self {
+    /// Creates a camera node (no type-specific data).
+    pub fn new() -> Self {
         MdlCamera { _private: () }
+    }
+}
+
+impl Default for MdlCamera {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

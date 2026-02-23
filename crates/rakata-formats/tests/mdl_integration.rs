@@ -1,6 +1,6 @@
 use rakata_formats::{
-    read_mdl_from_bytes, write_mdl_to_vec, Mdl, MdlController, MdlControllerType, MdlKey, MdlMesh,
-    MdlNode, MdlNodeData,
+    read_mdl_from_bytes, write_mdl_to_vec, Mdl, MdlCamera, MdlController, MdlControllerType,
+    MdlKey, MdlMesh, MdlNode, MdlNodeData,
 };
 
 /// Builds a synthetic test model exercising hierarchy, mesh, skin, and controllers.
@@ -78,10 +78,20 @@ fn create_test_model() -> Mdl {
         controllers: vec![],
     };
 
+    let camera = MdlNode {
+        name: "camera_1".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [0.0, 0.0, 10.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Camera(MdlCamera::new()),
+        controllers: vec![],
+    };
+
     let root = MdlNode {
         name: "test_model".to_string(),
         parent_index: None,
-        children: vec![body, skin_node, dummy],
+        children: vec![body, skin_node, dummy, camera],
         position: [0.0, 0.0, 0.0],
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Base,
@@ -97,7 +107,7 @@ fn create_test_model() -> Mdl {
     Mdl {
         root_node: root,
         supermodel_name: "NULL".to_string(),
-        node_count: 4,
+        node_count: 5,
         classification: 0,
     }
 }
@@ -118,8 +128,8 @@ fn test_read_synthetic_mdl() {
 
     // Root
     assert_eq!(mdl.root_node.name, "test_model");
-    assert_eq!(mdl.node_count, 4);
-    assert_eq!(mdl.root_node.children.len(), 3);
+    assert_eq!(mdl.node_count, 5);
+    assert_eq!(mdl.root_node.children.len(), 4);
 
     // Header fields
     assert_eq!(mdl.supermodel_name, "NULL");
@@ -163,6 +173,11 @@ fn test_read_synthetic_mdl() {
     let dummy = get_node(&mdl.root_node, "dummy").expect("Could not find 'dummy'");
     assert!(!dummy.is_mesh(), "dummy should not be a mesh node");
     assert_eq!(dummy.position[0], 10.0);
+
+    // Camera node (0 extra bytes)
+    let cam = get_node(&mdl.root_node, "camera_1").expect("Could not find 'camera_1'");
+    assert!(cam.is_camera(), "camera_1 should be a camera node");
+    assert_eq!(cam.position[2], 10.0);
 }
 
 #[test]

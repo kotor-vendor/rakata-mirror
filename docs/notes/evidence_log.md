@@ -1380,12 +1380,12 @@ The engine also has an ASCII MDL parser (text line-oriented). Although our reade
 | Type Flag | Dispatch Target | Address | Size |
 |-----------|----------------|---------|------|
 | 0x001 | `InternalParseField` (base MdlNode) | `0x00465560` | 840 bytes |
-| 0x003 | `MdlNodeLight::InternalParseField` | `0x00468070` | ~110 bytes |
+| 0x003 | `MdlNodeLight::InternalParseField` | `0x00469150` | 1,455 bytes |
 | 0x005 | `MdlNodeEmitter::InternalParseField` | `0x00469700` | 2,632 bytes |
 | 0x009 | `InternalParseField` (camera, uses base) | `0x00465560` | — |
-| 0x011 | `MdlNodeReference::InternalParseField` | `0x004688a0` | ~200 bytes |
+| 0x011 | `MdlNodeReference::InternalParseField` | `0x00468070` | 110 bytes |
 | 0x021 | `MdlNodeTriMesh::InternalParseField` | `0x004658b0` | 10,149 bytes |
-| 0x061 | `MdlNodeSkin::InternalParseField` | `0x00469150` | 1,455 bytes |
+| 0x061 | `MdlNodeSkin::InternalParseField` | (find — was previously misidentified as `0x00469150`) | — |
 | 0x0A1 | `MdlNodeAnimMesh::InternalParseField` | `0x0046a160` | ~221 bytes |
 | 0x121 | `MdlNodeDanglyMesh::InternalParseField` | `0x0046a240` | ~168 bytes |
 | 0x221 | `MdlNodeAABB::InternalParseField` | `0x0046a2f0` | ~206 bytes |
@@ -1498,3 +1498,109 @@ The engine provides `As*` functions for dynamic type checks on nodes. Caller cou
 | `AsMdlNodeReference` | `0x0043e3e0` | 2 |
 
 **Rust Impact**: Caller counts indicate runtime usage frequency — TriMesh (14) and Emitter (11) are the most queried node types after the Model itself (34). Lightsaber (5) is accessed more than expected, likely for the specialized rendering path. This informs priority for implementation completeness.
+
+### Non-Mesh Node Type Structs (2026-02-22)
+
+**Functions**: `MdlNodeLight::MdlNodeLight` (`0x0044a3f0`), `InputBinary::ResetLight` (`0x004a05e0`), `MdlNodeLight::InternalParseField` (`0x00469150`), `MdlNodeReference::InternalParseField` (`0x00468070`), `MdlNodeEmitter::InternalCreateInstance` (`0x0049d5c0`)
+
+**Structs**: `MdlNodeLight` (Ghidra `/KotOR Types/Rendering`), `MdlNodeReference` (ditto), `MdlNodeEmitter` (ditto)
+
+#### MdlNodeCamera (0x009) — 0 extra bytes
+
+Camera has no type-specific data. In-memory size matches base `MdlNode` (0x50 = 80 bytes). `ResetMdlNode` dispatches to `ResetMdlNodeParts` only. `ParseFieldDispatch` routes camera (0x009) to the base `MdlNode::InternalParseField` — no camera-specific ASCII fields exist.
+
+**Rust Impact**: Camera stub (`MdlCamera { _private: () }`) is already correct. No binary data to read/write beyond the base node header.
+
+#### MdlNodeReference (0x011) — 36 extra bytes (0x24)
+
+**Struct size**: 116 bytes (0x74). Extra data beyond base MdlNode:
+
+| Node Offset | Extra Offset | Field | Type | Default |
+|-------------|-------------|-------|------|---------|
+| +0x50 | +0x00 | `ref_model` | char[32] | `""` (null) |
+| +0x70 | +0x20 | `reattachable` | i32 | 0 |
+
+Binary reset: `ResetMdlNodeParts` only — no pointers to relocate (both fields are inline fixed-size data).
+
+ASCII parser at `0x00468070` (110 bytes): parses `refModel` (cStr → `ref_model`) and `reattachable` (int), then falls through to `MdlNode::InternalParseField`.
+
+**Rust Impact**: Read 32-byte null-terminated string + 4-byte i32 after the base node header. No relocation needed.
+
+#### MdlNodeLight (0x003) — 92 extra bytes (0x5C)
+
+**Struct size**: 172 bytes (0xAC). Constructor at `0x0044a3f0`.
+
+**Scalar fields** (read directly from binary blob, no relocation):
+
+| Node Offset | Extra Offset | Field | Type | Default | ASCII Name |
+|-------------|-------------|-------|------|---------|------------|
+| +0x50 | +0x00 | `flareradius` | f32 | 0.0 | `flareradius` |
+| +0x90 | +0x40 | `priority` | i32 | 5 | `lightpriority` |
+| +0x94 | +0x44 | `num_dynamic_types` | i32 | 1 | `isdynamic` / `nDynamicType` |
+| +0x98 | +0x48 | `affectdynamic` | i32 | 1 | `affectdynamic` |
+| +0x9C | +0x4C | `shadow` | i32 | 1 | `shadow` |
+| +0xA0 | +0x50 | `ambientonly` | i32 | 0 | `ambientonly` |
+| +0xA4 | +0x54 | `generateflare` | i32 | 0 | `generateflare` |
+| +0xA8 | +0x58 | `fading_light` | i32 | 1 | `fadingLight` |
+
+**Array fields** (pointers relocated by `ResetLight` at `0x004a05e0`):
+
+| Node Offset | Extra Offset | Field | Layout | Notes |
+|-------------|-------------|-------|--------|-------|
+| +0x54 | +0x04 | (texture SafePointers) | ptr + count + alloc (12b) | Runtime-only — zeroed on disk |
+| +0x60 | +0x10 | `flaresizes` | ptr + count + alloc (12b) | float array, ptr relocated |
+| +0x6C | +0x1C | `flarepositions` | ptr + count + alloc (12b) | float array, ptr relocated |
+| +0x78 | +0x28 | `flarecolorshifts` | CExoArrayList\<Vector\> (12b) | Vector (3×f32) array, ptr relocated |
+| +0x84 | +0x34 | `texturenames` | CExoArrayList\<char\*\> (12b) | String ptr array, ptr + each entry relocated |
+
+`ResetLight` calls `ResetMdlNodeParts` first, then relocates the array pointers. If count == 0, the data pointer is set to NULL. For `texturenames`, each individual string pointer in the array is also relocated. After relocation, texture references are resolved via `AurTextureGetReference`.
+
+**Light-specific controllers** (handled via controller mechanism, type codes from ASCII parser):
+- `color` / `colorkey` — controller type 0x4C (76)
+- `radius` / `radiuskey` — controller type 0x58 (88)
+- `shadowradius` / `shadowradiuskey` — controller type 0x60 (96)
+- `verticaldisplacement` — controller type 0x64 (100)
+- `multiplier` / `multiplierkey` — controller type 0x8C (140)
+
+All support bezier key variants as well.
+
+**Rust Impact**: Light is the most complex non-mesh type. For initial implementation, read all 92 bytes as a blob, extracting scalar fields at known offsets. Array fields require following relocated pointers — defer full array parsing to a later pass if not needed for roundtrip (arrays are preserved as raw bytes in the binary blob since we're reading from a memory-mapped format). For roundtrip correctness, the entire 92-byte region must be preserved byte-for-byte.
+
+#### MdlNodeEmitter (0x005) — 224 extra bytes (0xE0)
+
+**Struct size**: 304 bytes (0x130). Binary reset: `ResetMdlNodeParts` only — no pointer relocation needed (all fields are inline fixed-size data).
+
+| Node Offset | Extra Offset | Field | Type | Size |
+|-------------|-------------|-------|------|------|
+| +0x50 | +0x00 | `deadspace` | f32 | 4 |
+| +0x54 | +0x04 | `blast_radius` | f32 | 4 |
+| +0x58 | +0x08 | `blast_length` | f32 | 4 |
+| +0x5C | +0x0C | `num_branches` | i32 | 4 |
+| +0x60 | +0x10 | `control_pt_smoothing` | i32 | 4 |
+| +0x64 | +0x14 | `x_grid` | i32 | 4 |
+| +0x68 | +0x18 | `y_grid` | i32 | 4 |
+| +0x6C | +0x1C | `spawn_type` | i32 | 4 |
+| +0x70 | +0x20 | `update` | char[32] | 32 |
+| +0x90 | +0x40 | `render` | char[32] | 32 |
+| +0xB0 | +0x60 | `blend` | char[32] | 32 |
+| +0xD0 | +0x80 | `texture` | char[32] | 32 |
+| +0xF0 | +0xA0 | `chunk_name` | char[16] | 16 |
+| +0x100 | +0xB0 | `two_sided_tex` | i32 | 4 |
+| +0x104 | +0xB4 | `loop` | i32 | 4 |
+| +0x108 | +0xB8 | `render_order` | u16 | 2 |
+| +0x10A | +0xBA | `frame_blending` | bool (u8) | 1 |
+| +0x10B | +0xBB | `depth_texture_name` | char[16] | 16 |
+| +0x11B | +0xCB | (reserved/padding) | — | 21 |
+
+**Critical behavior**: The `update` field (emitter offset 0x20 = node+0x70) is the emitter **type string** that determines which runtime emitter class is instantiated. Confirmed via `MdlNodeEmitter::InternalCreateInstance` (`0x0049d5c0`), line 19: `pcVar3 = this->update`, compared against "Fountain", "Explosion", "Single", "Lightning".
+
+- **"Fountain"** → `FountainEmitter` (most common, steady particle effects)
+- **"Explosion"** → `ExplosionEmitter` (allocates "detonate" controller 502 support)
+- **"Single"** → `SingleEmitter` (one-shot particle)
+- **"Lightning"** → `LightningEmitter` (lightning bolt effects)
+
+**Controller 502 ("detonate") crash bug**: Controller 502 is only valid for "Explosion" emitters. The `InternalCreateInstance` function only allocates detonation memory for "Explosion" type. If controller 502 is present on a non-Explosion emitter (e.g., "Fountain"), the engine reads unallocated memory at runtime, causing an access violation. This is a known bug in `mdlops`-based exports (KotorMax) — see `KMax_MDL_MDX_Sanitizer/TECHNICAL_DETAILS.md`. Future `rakata-lint` should validate controller 502 only appears on "Explosion" emitters.
+
+**Emitter ASCII parser** at `0x00469700` (2,632 bytes, 6 callers): Contains ~50 controller field definitions plus the scalar/string fields above. Full controller audit deferred — the binary format stores controllers via the standard controller mechanism, not as emitter struct fields.
+
+**Rust Impact**: All 224 bytes are inline fixed-size data with no pointers — straightforward to read/write. The `update` field is architecturally significant for validation.

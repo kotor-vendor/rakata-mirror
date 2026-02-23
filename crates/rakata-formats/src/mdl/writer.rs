@@ -155,9 +155,8 @@ impl MdlWriter {
             MdlNodeData::Camera(_) => {
                 // Camera: 0 extra bytes (Ghidra-verified, evidence_log.md Non-Mesh Node Type Structs)
             }
-            MdlNodeData::Reference(_) => {
-                // Reference Header (24 bytes)
-                self.buffer.write_all(&[0u8; 24])?;
+            MdlNodeData::Reference(reference) => {
+                self.write_reference_header(reference)?;
             }
             _ => {}
         }
@@ -354,5 +353,27 @@ impl MdlWriter {
         self.buffer.set_position(final_end);
 
         Ok((key_ptr, key_count, real_data_ptr, real_data_count))
+    }
+
+    /// Writes a Reference node header (36 bytes).
+    fn write_reference_header(
+        &mut self,
+        reference: &super::MdlReference,
+    ) -> Result<(), MdlError> {
+        // ref_model: char[32] at +0x00
+        self.write_fixed_string(&reference.ref_model, 32)?;
+        // reattachable: i32 at +0x20
+        write_u32(&mut self.buffer, reference.reattachable as u32)?;
+        Ok(())
+    }
+
+    /// Writes a null-terminated string into a fixed-size field, zero-padded.
+    fn write_fixed_string(&mut self, s: &str, field_size: usize) -> Result<(), MdlError> {
+        let mut buf = vec![0u8; field_size];
+        let bytes = s.as_bytes();
+        let write_len = bytes.len().min(field_size - 1); // leave room for null terminator
+        buf[..write_len].copy_from_slice(&bytes[..write_len]);
+        self.buffer.write_all(&buf)?;
+        Ok(())
     }
 }

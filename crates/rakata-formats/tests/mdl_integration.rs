@@ -1,6 +1,6 @@
 use rakata_formats::{
     read_mdl_from_bytes, write_mdl_to_vec, Mdl, MdlCamera, MdlController, MdlControllerType,
-    MdlKey, MdlMesh, MdlNode, MdlNodeData,
+    MdlKey, MdlMesh, MdlNode, MdlNodeData, MdlReference,
 };
 
 /// Builds a synthetic test model exercising hierarchy, mesh, skin, and controllers.
@@ -88,10 +88,23 @@ fn create_test_model() -> Mdl {
         controllers: vec![],
     };
 
+    let reference = MdlNode {
+        name: "ref_1".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [5.0, 0.0, 0.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Reference(MdlReference {
+            ref_model: "fx_spark".to_string(),
+            reattachable: 0,
+        }),
+        controllers: vec![],
+    };
+
     let root = MdlNode {
         name: "test_model".to_string(),
         parent_index: None,
-        children: vec![body, skin_node, dummy, camera],
+        children: vec![body, skin_node, dummy, camera, reference],
         position: [0.0, 0.0, 0.0],
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Base,
@@ -107,7 +120,7 @@ fn create_test_model() -> Mdl {
     Mdl {
         root_node: root,
         supermodel_name: "NULL".to_string(),
-        node_count: 5,
+        node_count: 6,
         classification: 0,
     }
 }
@@ -128,8 +141,8 @@ fn test_read_synthetic_mdl() {
 
     // Root
     assert_eq!(mdl.root_node.name, "test_model");
-    assert_eq!(mdl.node_count, 5);
-    assert_eq!(mdl.root_node.children.len(), 4);
+    assert_eq!(mdl.node_count, 6);
+    assert_eq!(mdl.root_node.children.len(), 5);
 
     // Header fields
     assert_eq!(mdl.supermodel_name, "NULL");
@@ -178,6 +191,17 @@ fn test_read_synthetic_mdl() {
     let cam = get_node(&mdl.root_node, "camera_1").expect("Could not find 'camera_1'");
     assert!(cam.is_camera(), "camera_1 should be a camera node");
     assert_eq!(cam.position[2], 10.0);
+
+    // Reference node (36 extra bytes)
+    let ref_node = get_node(&mdl.root_node, "ref_1").expect("Could not find 'ref_1'");
+    assert!(ref_node.is_reference(), "ref_1 should be a reference node");
+    assert_eq!(ref_node.position[0], 5.0);
+    if let MdlNodeData::Reference(ref_data) = &ref_node.node_data {
+        assert_eq!(ref_data.ref_model, "fx_spark");
+        assert_eq!(ref_data.reattachable, 0);
+    } else {
+        panic!("ref_1 should have Reference node data");
+    }
 }
 
 #[test]

@@ -11,7 +11,7 @@ use super::types::{
 };
 use super::{
     header_offsets, mesh_offsets, node_flags, node_offsets, Mdl, MdlError, MdlNode,
-    MDL_WRAPPER_SIZE, NODE_HEADER_SIZE,
+    MDL_WRAPPER_SIZE, NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE,
 };
 
 /// Reads an MDL file from the given reader.
@@ -282,7 +282,7 @@ fn read_node(
     // see evidence_log.md: Non-Mesh Node Type Structs).
     // No offset adjustment needed.
     if (flags & node_flags::REFERENCE) != 0 {
-        current_offset += 24;
+        current_offset += REFERENCE_EXTRA_SIZE;
     }
 
     // Determine node_data variant from flags.
@@ -311,7 +311,7 @@ fn read_node(
     } else if (flags & node_flags::CAMERA) != 0 {
         MdlNodeData::Camera(MdlCamera::new())
     } else if (flags & node_flags::REFERENCE) != 0 {
-        MdlNodeData::Reference(MdlReference::stub())
+        MdlNodeData::Reference(read_reference_header(bytes, offset + NODE_HEADER_SIZE)?)
     } else {
         MdlNodeData::Base
     };
@@ -417,5 +417,29 @@ fn read_mesh_header(
         vertex_count: vertex_count as u16,
         render: true, // TODO: Read flags
         shadow: true,
+    })
+}
+
+/// Reads a fixed-size null-terminated string from the byte buffer.
+fn read_fixed_string(bytes: &[u8], offset: usize, max_len: usize) -> String {
+    let end = (offset + max_len).min(bytes.len());
+    let slice = &bytes[offset..end];
+    let nul_pos = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
+    String::from_utf8_lossy(&slice[..nul_pos]).into_owned()
+}
+
+/// Reads a Reference node header (36 extra bytes after the base node header).
+///
+/// Layout: `ref_model` (char[32]) + `reattachable` (i32).
+/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
+fn read_reference_header(bytes: &[u8], offset: usize) -> Result<MdlReference, MdlError> {
+    check_slice_in_bounds(bytes, offset, REFERENCE_EXTRA_SIZE, "reference_header")?;
+
+    let ref_model = read_fixed_string(bytes, offset, 32);
+    let reattachable = read_u32(bytes, offset + 0x20)? as i32;
+
+    Ok(MdlReference {
+        ref_model,
+        reattachable,
     })
 }

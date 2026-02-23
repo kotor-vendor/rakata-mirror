@@ -102,6 +102,12 @@ pub(crate) mod header_offsets {
 /// against `c_dewback.mdl` extracted from vanilla K1 via `vanilla-inspector`.
 pub(crate) const NODE_HEADER_SIZE: usize = 0x50;
 
+/// Extra header size for Reference nodes (36 bytes = char[32] + i32).
+///
+/// Verified via Ghidra struct `MdlNodeReference` (116 total − 80 base = 36).
+/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
+pub(crate) const REFERENCE_EXTRA_SIZE: usize = 0x24;
+
 /// Offsets within a Node Header (0x50 = 80 bytes).
 ///
 /// Array fields use 3 × u32 (ptr, count_used, count_allocated) — the allocated

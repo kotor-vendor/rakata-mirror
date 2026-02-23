@@ -175,18 +175,20 @@ impl Default for MdlCamera {
     }
 }
 
-/// Reference node data. Stub — fields will be populated in Slice 6b.
+/// Reference node data.
+///
+/// References an external model by name, with an optional reattachment flag.
+/// Binary layout: 36 extra bytes after the base node header.
+///
+/// Verified via `MdlNodeReference::InternalParseField` (`0x00468070`) and
+/// Ghidra struct `MdlNodeReference` (116 bytes total = 80 base + 36 extra).
+/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
 #[derive(Debug, Clone)]
 pub struct MdlReference {
-    // Placeholder for Slice 6b.
-    _private: (),
-}
-
-impl MdlReference {
-    /// Creates a stub reference node (fields unparsed).
-    pub(crate) fn stub() -> Self {
-        MdlReference { _private: () }
-    }
+    /// Referenced model name (up to 32 chars). Extra offset +0x00.
+    pub ref_model: String,
+    /// Whether this reference can be reattached (default 0). Extra offset +0x20.
+    pub reattachable: i32,
 }
 
 /// Skinned mesh with bone weight data.

@@ -306,18 +306,24 @@ pub use mdl::read_mdl_from_bytes;
 pub use mdl::write_mdl;
 /// Writes MDL binary data to a byte vector.
 pub use mdl::write_mdl_to_vec;
-/// In-memory MDL camera node data type.
-pub use mdl::MdlCamera;
 /// In-memory MDL container type.
 pub use mdl::Mdl;
+/// In-memory MDL camera node data type.
+pub use mdl::MdlCamera;
 /// In-memory MDL controller type.
 pub use mdl::MdlController;
 /// MDL controller type enum.
 pub use mdl::MdlControllerType;
+/// In-memory MDL emitter node data type.
+pub use mdl::MdlEmitter;
 /// MDL parsing error type.
 pub use mdl::MdlError;
+/// In-memory MDL face type (32-byte MaxFace format).
+pub use mdl::MdlFace;
 /// In-memory MDL keyframe type.
 pub use mdl::MdlKey;
+/// In-memory MDL light node data type.
+pub use mdl::MdlLight;
 /// In-memory MDL mesh type.
 pub use mdl::MdlMesh;
 /// In-memory MDL node type.

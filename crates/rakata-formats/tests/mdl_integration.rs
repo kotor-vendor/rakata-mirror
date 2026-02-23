@@ -1,6 +1,6 @@
 use rakata_formats::{
     read_mdl_from_bytes, write_mdl_to_vec, Mdl, MdlCamera, MdlController, MdlControllerType,
-    MdlKey, MdlMesh, MdlNode, MdlNodeData, MdlReference,
+    MdlEmitter, MdlFace, MdlKey, MdlLight, MdlMesh, MdlNode, MdlNodeData, MdlReference,
 };
 
 /// Builds a synthetic test model exercising hierarchy, mesh, skin, and controllers.
@@ -20,15 +20,25 @@ fn create_test_model() -> Mdl {
         position: [1.0, 2.0, 3.0],
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Mesh(MdlMesh {
+            mesh_header_raw: vec![],
             vertices: vec![],
-            faces: vec![[0, 1, 2], [1, 2, 3]],
+            faces: vec![
+                MdlFace {
+                    vertex_indices: [0, 1, 2],
+                    ..MdlFace::default()
+                },
+                MdlFace {
+                    vertex_indices: [1, 2, 3],
+                    ..MdlFace::default()
+                },
+            ],
             vertex_count: 4,
             render: true,
             shadow: true,
         }),
         controllers: vec![
             MdlController {
-                controller_type: MdlControllerType::Position,
+                controller_type: MdlControllerType::POSITION,
                 keys: vec![
                     MdlKey {
                         time: 0.0,
@@ -39,15 +49,21 @@ fn create_test_model() -> Mdl {
                         values: vec![4.0, 5.0, 6.0],
                     },
                 ],
+                key_unknown_04: [0; 2],
+                key_unknown_0d: [0; 3],
             },
             MdlController {
-                controller_type: MdlControllerType::Orientation,
+                controller_type: MdlControllerType::ORIENTATION,
                 keys: vec![MdlKey {
                     time: 0.0,
                     values: vec![0.0, 0.0, 0.0, 1.0],
                 }],
+                key_unknown_04: [0; 2],
+                key_unknown_0d: [0; 3],
             },
         ],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
     };
 
     let skin_node = MdlNode {
@@ -58,14 +74,20 @@ fn create_test_model() -> Mdl {
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Skin(rakata_formats::MdlSkin {
             mesh: MdlMesh {
+                mesh_header_raw: vec![],
                 vertices: vec![],
-                faces: vec![[0, 1, 2]],
+                faces: vec![MdlFace {
+                    vertex_indices: [0, 1, 2],
+                    ..MdlFace::default()
+                }],
                 vertex_count: 3,
                 render: true,
                 shadow: false,
             },
         }),
         controllers: vec![],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
     };
 
     let dummy = MdlNode {
@@ -76,6 +98,8 @@ fn create_test_model() -> Mdl {
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Base,
         controllers: vec![],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
     };
 
     let camera = MdlNode {
@@ -86,6 +110,8 @@ fn create_test_model() -> Mdl {
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Camera(MdlCamera::new()),
         controllers: vec![],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
     };
 
     let reference = MdlNode {
@@ -99,28 +125,74 @@ fn create_test_model() -> Mdl {
             reattachable: 0,
         }),
         controllers: vec![],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
+    };
+
+    let light = MdlNode {
+        name: "light_1".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [0.0, 0.0, 5.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Light(MdlLight {
+            flareradius: 1.5,
+            priority: 3,
+            shadow: 0,
+            ..MdlLight::default()
+        }),
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
+    };
+
+    let emitter = MdlNode {
+        name: "emit_1".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [2.0, 3.0, 0.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Emitter(MdlEmitter {
+            update: "Fountain".to_string(),
+            render: "Normal".to_string(),
+            blend: "Normal".to_string(),
+            texture: "fxpa_smoke".to_string(),
+            chunk_name: "".to_string(),
+            blast_radius: 1.5,
+            x_grid: 5,
+            y_grid: 5,
+            render_order: 1,
+            ..MdlEmitter::default()
+        }),
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
     };
 
     let root = MdlNode {
         name: "test_model".to_string(),
         parent_index: None,
-        children: vec![body, skin_node, dummy, camera, reference],
+        children: vec![body, skin_node, dummy, camera, reference, light, emitter],
         position: [0.0, 0.0, 0.0],
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Base,
         controllers: vec![MdlController {
-            controller_type: MdlControllerType::Position,
+            controller_type: MdlControllerType::POSITION,
             keys: vec![MdlKey {
                 time: 0.0,
                 values: vec![0.0, 0.0, 0.0],
             }],
+            key_unknown_04: [0; 2],
+            key_unknown_0d: [0; 3],
         }],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
     };
 
     Mdl {
         root_node: root,
         supermodel_name: "NULL".to_string(),
-        node_count: 6,
+        node_count: 8,
         classification: 0,
     }
 }
@@ -141,8 +213,8 @@ fn test_read_synthetic_mdl() {
 
     // Root
     assert_eq!(mdl.root_node.name, "test_model");
-    assert_eq!(mdl.node_count, 6);
-    assert_eq!(mdl.root_node.children.len(), 5);
+    assert_eq!(mdl.node_count, 8);
+    assert_eq!(mdl.root_node.children.len(), 7);
 
     // Header fields
     assert_eq!(mdl.supermodel_name, "NULL");
@@ -155,21 +227,21 @@ fn test_read_synthetic_mdl() {
     let mesh = body.node_data.mesh().expect("body_g should have mesh data");
     assert_eq!(mesh.vertex_count, 4);
     assert_eq!(mesh.faces.len(), 2);
-    assert_eq!(mesh.faces[0], [0, 1, 2]);
-    assert_eq!(mesh.faces[1], [1, 2, 3]);
+    assert_eq!(mesh.faces[0].vertex_indices, [0, 1, 2]);
+    assert_eq!(mesh.faces[1].vertex_indices, [1, 2, 3]);
 
     // Controllers
     assert_eq!(body.controllers.len(), 2);
     assert_eq!(
         body.controllers[0].controller_type,
-        MdlControllerType::Position
+        MdlControllerType::POSITION
     );
     assert_eq!(body.controllers[0].keys.len(), 2);
     assert_eq!(body.controllers[0].keys[0].values, vec![1.0, 2.0, 3.0]);
     assert_eq!(body.controllers[0].keys[1].values, vec![4.0, 5.0, 6.0]);
     assert_eq!(
         body.controllers[1].controller_type,
-        MdlControllerType::Orientation
+        MdlControllerType::ORIENTATION
     );
 
     // Skin node
@@ -201,6 +273,41 @@ fn test_read_synthetic_mdl() {
         assert_eq!(ref_data.reattachable, 0);
     } else {
         panic!("ref_1 should have Reference node data");
+    }
+
+    // Light node (92 extra bytes)
+    let light_node = get_node(&mdl.root_node, "light_1").expect("Could not find 'light_1'");
+    assert!(light_node.is_light(), "light_1 should be a light node");
+    assert_eq!(light_node.position[2], 5.0);
+    if let MdlNodeData::Light(light_data) = &light_node.node_data {
+        assert_eq!(light_data.flareradius, 1.5);
+        assert_eq!(light_data.priority, 3);
+        assert_eq!(light_data.num_dynamic_types, 1);
+        assert_eq!(light_data.affectdynamic, 1);
+        assert_eq!(light_data.shadow, 0);
+        assert_eq!(light_data.ambientonly, 0);
+        assert_eq!(light_data.generateflare, 0);
+        assert_eq!(light_data.fading_light, 1);
+    } else {
+        panic!("light_1 should have Light node data");
+    }
+
+    // Emitter node (224 extra bytes)
+    let emit_node = get_node(&mdl.root_node, "emit_1").expect("Could not find 'emit_1'");
+    assert!(emit_node.is_emitter(), "emit_1 should be an emitter node");
+    assert_eq!(emit_node.position[0], 2.0);
+    if let MdlNodeData::Emitter(emitter_data) = &emit_node.node_data {
+        assert_eq!(emitter_data.update, "Fountain");
+        assert_eq!(emitter_data.render, "Normal");
+        assert_eq!(emitter_data.blend, "Normal");
+        assert_eq!(emitter_data.texture, "fxpa_smoke");
+        assert_eq!(emitter_data.blast_radius, 1.5);
+        assert_eq!(emitter_data.x_grid, 5);
+        assert_eq!(emitter_data.y_grid, 5);
+        assert_eq!(emitter_data.render_order, 1);
+        assert!(!emitter_data.frame_blending);
+    } else {
+        panic!("emit_1 should have Emitter node data");
     }
 }
 

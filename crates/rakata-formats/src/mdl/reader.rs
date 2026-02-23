@@ -6,12 +6,13 @@ use crate::binary::{check_slice_in_bounds, read_f32, read_u16, read_u32, read_u8
 
 use super::controllers::{MdlController, MdlControllerType, MdlKey};
 use super::types::{
-    MdlAabb, MdlAnimMesh, MdlCamera, MdlDangly, MdlEmitter, MdlLight, MdlMesh, MdlNodeData,
-    MdlReference, MdlSaber, MdlSkin,
+    MdlAabb, MdlAnimMesh, MdlCamera, MdlDangly, MdlLight, MdlMesh, MdlNodeData, MdlReference,
+    MdlSaber, MdlSkin,
 };
 use super::{
     header_offsets, mesh_offsets, node_flags, node_offsets, Mdl, MdlError, MdlNode,
-    MDL_WRAPPER_SIZE, NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE,
+    EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE, MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE,
+    NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE,
 };
 
 /// Reads an MDL file from the given reader.
@@ -147,7 +148,15 @@ fn read_node(
     check_slice_in_bounds(bytes, offset, NODE_HEADER_SIZE, "node_header")?;
 
     let flags = read_u16(bytes, offset + node_offsets::FLAGS)? as u32;
+
+    // Preserve unknown bytes for roundtrip fidelity (reserved field rule).
+    let mut header_padding_02 = [0u8; 2];
+    header_padding_02.copy_from_slice(&bytes[offset + 0x02..offset + 0x04]);
+
     let node_id = read_u16(bytes, offset + node_offsets::NODE_ID)? as usize;
+
+    let mut header_unknown_06 = [0u8; 10];
+    header_unknown_06.copy_from_slice(&bytes[offset + 0x06..offset + 0x10]);
 
     let px = read_f32(bytes, offset + node_offsets::POS_X)?;
     let py = read_f32(bytes, offset + node_offsets::POS_X + 4)?;
@@ -217,13 +226,19 @@ fn read_node(
             }
 
             let type_code = read_u32(bytes, key_offset)?;
-            let controller_type = MdlControllerType::try_from(type_code)
-                .map_err(|_| MdlError::UnknownControllerType(type_code))?;
+            let controller_type = MdlControllerType::from(type_code);
+
+            // Preserve unknown bytes for roundtrip fidelity (reserved field rule).
+            let mut key_unknown_04 = [0u8; 2];
+            key_unknown_04.copy_from_slice(&bytes[key_offset + 4..key_offset + 6]);
 
             let row_count = read_u16(bytes, key_offset + 6)? as usize;
             let time_index = read_u16(bytes, key_offset + 8)? as usize;
             let data_index = read_u16(bytes, key_offset + 10)? as usize;
             let column_count = read_u8(bytes, key_offset + 12)? as usize;
+
+            let mut key_unknown_0d = [0u8; 3];
+            key_unknown_0d.copy_from_slice(&bytes[key_offset + 13..key_offset + 16]);
 
             // Reconstruct Keys
             let mut keys = Vec::with_capacity(row_count);
@@ -263,6 +278,8 @@ fn read_node(
             controllers.push(MdlController {
                 controller_type,
                 keys,
+                key_unknown_04,
+                key_unknown_0d,
             });
         }
     }
@@ -273,10 +290,10 @@ fn read_node(
     let mut current_offset = offset + NODE_HEADER_SIZE; // End of Node Header
 
     if (flags & node_flags::LIGHT) != 0 {
-        current_offset += 96; // Approximate Light Header size
+        current_offset += LIGHT_EXTRA_SIZE;
     }
     if (flags & node_flags::EMITTER) != 0 {
-        // Emitter size is variable or large. Skipping is dangerous without full parsing.
+        current_offset += EMITTER_EXTRA_SIZE;
     }
     // Camera: 0 extra bytes beyond the base node header (Ghidra-verified,
     // see evidence_log.md: Non-Mesh Node Type Structs).
@@ -305,9 +322,9 @@ fn read_node(
             MdlNodeData::Mesh(mesh)
         }
     } else if (flags & node_flags::LIGHT) != 0 {
-        MdlNodeData::Light(MdlLight::stub())
+        MdlNodeData::Light(read_light_header(bytes, offset + NODE_HEADER_SIZE)?)
     } else if (flags & node_flags::EMITTER) != 0 {
-        MdlNodeData::Emitter(MdlEmitter::stub())
+        MdlNodeData::Emitter(read_emitter_header(bytes, offset + NODE_HEADER_SIZE)?)
     } else if (flags & node_flags::CAMERA) != 0 {
         MdlNodeData::Camera(MdlCamera::new())
     } else if (flags & node_flags::REFERENCE) != 0 {
@@ -335,6 +352,8 @@ fn read_node(
         rotation: [rw, rx, ry, rz],
         node_data,
         controllers,
+        header_padding_02,
+        header_unknown_06,
     })
 }
 
@@ -343,8 +362,15 @@ fn read_mesh_header(
     offset: usize,
     mdx_bytes: Option<&[u8]>,
 ) -> Result<MdlMesh, MdlError> {
-    // Basic bounds check for Mesh Header fields we access (up to ~190 bytes)
-    check_slice_in_bounds(bytes, offset, 190, "mesh_header")?;
+    use super::types::MdlFace;
+
+    // Full mesh extra header is 332 bytes (MdlNodeTriMesh 0x50..0x19C).
+    check_slice_in_bounds(bytes, offset, MESH_EXTRA_SIZE, "mesh_header")?;
+
+    // Store raw mesh header for roundtrip fidelity (reserved field rule).
+    // This preserves fields we don't actively use: bounding box, colors,
+    // texture names, UV parameters, and internal array headers.
+    let mesh_header_raw = bytes[offset..offset + MESH_EXTRA_SIZE].to_vec();
 
     let face_offset = crate::binary::checked_to_usize(
         read_u32(bytes, offset + mesh_offsets::FACE_ARRAY_OFFSET)?,
@@ -352,25 +378,40 @@ fn read_mesh_header(
     )?;
     let face_count = read_u32(bytes, offset + mesh_offsets::FACE_COUNT)? as usize;
 
-    // Read Vertex Info
+    // Vertex info from Ghidra-verified offsets.
     let vertex_count = read_u16(bytes, offset + mesh_offsets::VERTEX_COUNT)? as usize;
-
     let mdx_data_offset = read_u32(bytes, offset + mesh_offsets::MDX_OFFSET)? as usize;
     let vertex_stride = read_u32(bytes, offset + mesh_offsets::VERTEX_STRUCT_SIZE)?;
 
-    // Read Faces
+    // Render/shadow flags from Ghidra-verified offsets.
+    let render = read_u8(bytes, offset + mesh_offsets::RENDER)? != 0;
+    let shadow = read_u8(bytes, offset + mesh_offsets::SHADOW)? != 0;
+
+    // Read Faces — MaxFace is 32 bytes per entry.
     let mut faces = Vec::with_capacity(face_count);
     if face_count > 0 && face_offset > 0 {
-        // Face Structure: v1(u16), v2(u16), v3(u16), mat(u16), adj(u32) = 12 bytes
-        let stride = 12;
-        if face_offset + (face_count * stride) <= bytes.len() {
+        if face_offset + (face_count * MAX_FACE_SIZE) <= bytes.len() {
             for i in 0..face_count {
-                let curr = face_offset + (i * stride);
-                let v1 = read_u16(bytes, curr)?;
-                let v2 = read_u16(bytes, curr + 2)?;
-                let v3 = read_u16(bytes, curr + 4)?;
-                // Skip material (2) and adjacency (4)
-                faces.push([v1, v2, v3]);
+                let curr = face_offset + (i * MAX_FACE_SIZE);
+                faces.push(MdlFace {
+                    plane_normal: [
+                        read_f32(bytes, curr)?,
+                        read_f32(bytes, curr + 4)?,
+                        read_f32(bytes, curr + 8)?,
+                    ],
+                    plane_distance: read_f32(bytes, curr + 12)?,
+                    surface_id: read_u32(bytes, curr + 16)?,
+                    adjacent: [
+                        read_u16(bytes, curr + 20)?,
+                        read_u16(bytes, curr + 22)?,
+                        read_u16(bytes, curr + 24)?,
+                    ],
+                    vertex_indices: [
+                        read_u16(bytes, curr + 26)?,
+                        read_u16(bytes, curr + 28)?,
+                        read_u16(bytes, curr + 30)?,
+                    ],
+                });
             }
         } else {
             crate::trace_warn!(
@@ -382,7 +423,7 @@ fn read_mesh_header(
         }
     }
 
-    // Read Vertices from MDX if available
+    // Read Vertices from MDX if available.
     let mut vertices = Vec::with_capacity(vertex_count);
     if let Some(mdx) = mdx_bytes {
         if vertex_count > 0 && mdx_data_offset < mdx.len() {
@@ -412,11 +453,12 @@ fn read_mesh_header(
     }
 
     Ok(MdlMesh {
+        mesh_header_raw,
         vertices,
         faces,
         vertex_count: vertex_count as u16,
-        render: true, // TODO: Read flags
-        shadow: true,
+        render,
+        shadow,
     })
 }
 
@@ -441,5 +483,95 @@ fn read_reference_header(bytes: &[u8], offset: usize) -> Result<MdlReference, Md
     Ok(MdlReference {
         ref_model,
         reattachable,
+    })
+}
+
+/// Reads a Light node header (92 extra bytes after the base node header).
+///
+/// Scalar fields are parsed into typed fields. Array headers (5 × 12 bytes)
+/// are preserved as raw bytes since they contain file-relative pointers.
+/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
+fn read_light_header(bytes: &[u8], offset: usize) -> Result<MdlLight, MdlError> {
+    check_slice_in_bounds(bytes, offset, LIGHT_EXTRA_SIZE, "light_header")?;
+
+    let flareradius = read_f32(bytes, offset)?;
+
+    // Copy raw array headers (60 bytes at +0x04..+0x40)
+    let mut flare_arrays_raw = [0u8; 60];
+    flare_arrays_raw.copy_from_slice(&bytes[offset + 4..offset + 64]);
+
+    let priority = read_u32(bytes, offset + 0x40)? as i32;
+    let num_dynamic_types = read_u32(bytes, offset + 0x44)? as i32;
+    let affectdynamic = read_u32(bytes, offset + 0x48)? as i32;
+    let shadow = read_u32(bytes, offset + 0x4C)? as i32;
+    let ambientonly = read_u32(bytes, offset + 0x50)? as i32;
+    let generateflare = read_u32(bytes, offset + 0x54)? as i32;
+    let fading_light = read_u32(bytes, offset + 0x58)? as i32;
+
+    Ok(MdlLight {
+        flareradius,
+        flare_arrays_raw,
+        priority,
+        num_dynamic_types,
+        affectdynamic,
+        shadow,
+        ambientonly,
+        generateflare,
+        fading_light,
+    })
+}
+
+/// Reads an Emitter node header (224 extra bytes after the base node header).
+///
+/// All fields are inline fixed-size data — no pointer relocation needed.
+/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
+fn read_emitter_header(bytes: &[u8], offset: usize) -> Result<super::types::MdlEmitter, MdlError> {
+    check_slice_in_bounds(bytes, offset, EMITTER_EXTRA_SIZE, "emitter_header")?;
+
+    let deadspace = read_f32(bytes, offset)?;
+    let blast_radius = read_f32(bytes, offset + 0x04)?;
+    let blast_length = read_f32(bytes, offset + 0x08)?;
+    let num_branches = read_u32(bytes, offset + 0x0C)? as i32;
+    let control_pt_smoothing = read_u32(bytes, offset + 0x10)? as i32;
+    let x_grid = read_u32(bytes, offset + 0x14)? as i32;
+    let y_grid = read_u32(bytes, offset + 0x18)? as i32;
+    let spawn_type = read_u32(bytes, offset + 0x1C)? as i32;
+
+    let update = read_fixed_string(bytes, offset + 0x20, 32);
+    let render = read_fixed_string(bytes, offset + 0x40, 32);
+    let blend = read_fixed_string(bytes, offset + 0x60, 32);
+    let texture = read_fixed_string(bytes, offset + 0x80, 32);
+    let chunk_name = read_fixed_string(bytes, offset + 0xA0, 16);
+
+    let two_sided_tex = read_u32(bytes, offset + 0xB0)? as i32;
+    let loop_emitter = read_u32(bytes, offset + 0xB4)? as i32;
+    let render_order = read_u16(bytes, offset + 0xB8)?;
+    let frame_blending = read_u8(bytes, offset + 0xBA)? != 0;
+    let depth_texture_name = read_fixed_string(bytes, offset + 0xBB, 16);
+
+    // +0xCB..+0xE0: 21 bytes reserved/padding — read verbatim
+    let mut reserved = [0u8; 21];
+    reserved.copy_from_slice(&bytes[offset + 0xCB..offset + 0xE0]);
+
+    Ok(super::types::MdlEmitter {
+        deadspace,
+        blast_radius,
+        blast_length,
+        num_branches,
+        control_pt_smoothing,
+        x_grid,
+        y_grid,
+        spawn_type,
+        update,
+        render,
+        blend,
+        texture,
+        chunk_name,
+        two_sided_tex,
+        loop_emitter,
+        render_order,
+        frame_blending,
+        depth_texture_name,
+        reserved,
     })
 }

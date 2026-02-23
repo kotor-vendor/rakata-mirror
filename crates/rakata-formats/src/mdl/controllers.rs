@@ -1,81 +1,87 @@
 //! MDL controller types and keyframe structures.
 
-/// Known controller types.
+/// Controller type code identifying which property is animated.
 ///
-/// Each variant maps to a property that can be animated via keyframes
-/// attached to model nodes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, num_enum::TryFromPrimitive)]
-#[repr(u32)]
-pub enum MdlControllerType {
-    /// Controls the position of the node.
-    Position = 8,
-    /// Controls the orientation (rotation) of the node.
-    Orientation = 20,
-    /// Controls the uniform scale of the node.
-    Scale = 36,
-    /// Controls the color of the node (e.g. for lights/emitters).
-    Color = 76,
-    /// Controls the alpha transparency end value.
-    AlphaEnd = 80,
-    /// Controls the alpha transparency start value.
-    AlphaStart = 84,
-    /// Controls the radius (Lights) or BirthRate (Emitters).
-    RadiusBirthRate = 88,
-    /// Controls the bounce coefficient.
-    BounceCo = 92,
-    /// Controls the shadow radius (Lights) or ColorEnd (Emitters).
-    ShadowRadiusColorEnd = 96,
-    /// Controls the vertical displacement.
-    VerticalDisplacement = 100,
-    /// Controls the color start value.
-    ColorStart = 108,
-    /// Controls the combination time.
-    CombineTime = 120,
-    /// Controls the drag coefficient.
-    Drag = 124,
-    /// Controls the frames per second.
-    Fps = 128,
-    /// Controls the end frame.
-    FrameEnd = 132,
-    /// Controls the start frame.
-    FrameStart = 136,
-    /// Controls the multiplier or gravity.
-    MultiplierGrav = 140,
-    /// Controls the life expectancy.
-    LifeExp = 144,
-    /// Controls the mass.
-    Mass = 148,
-    /// Controls the P2P Bezier 2 parameter.
-    P2pBezier2 = 152,
-    /// Controls the P2P Bezier 3 parameter.
-    P2pBezier3 = 156,
-    /// Controls the particle rotation.
-    ParticleRot = 160,
-    /// Controls the random velocity.
-    RandVel = 164,
-    /// Controls the start size.
-    SizeStart = 168,
-    /// Controls the end size.
-    SizeEnd = 172,
-    /// Controls the start size (Y-axis).
-    SizeStartY = 176,
-    /// Controls the end size (Y-axis).
-    SizeEndY = 180,
-    /// Controls the spread.
-    Spread = 184,
-    /// Controls the threshold.
-    Threshold = 188,
+/// Stored as a raw `u32` matching the on-disk binary format. Named constants
+/// are provided for Ghidra-verified types; unknown codes are preserved
+/// losslessly for roundtrip fidelity.
+///
+/// Controller type codes are node-type-specific — the same numeric value may
+/// have different semantic meaning on different node types (e.g., Light vs
+/// Emitter). The base node types (Position, Orientation, Scale) are shared
+/// across all node types.
+///
+/// Base node controller codes verified via `MdlNode::InternalParseField`
+/// (`0x00465560`). See `docs/notes/evidence_log.md` §Model Formats.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct MdlControllerType(u32);
+
+impl MdlControllerType {
+    // --- Base node controllers (all node types) ---
+
+    /// Position (3 floats: x, y, z). Code 8.
+    pub const POSITION: Self = Self(8);
+    /// Orientation quaternion (4 floats: x, y, z, angle). Code 20.
+    pub const ORIENTATION: Self = Self(20);
+    /// Uniform scale (1 float). Code 36.
+    pub const SCALE: Self = Self(36);
+
+    /// Creates a controller type from a raw type code.
+    pub const fn from_raw(code: u32) -> Self {
+        Self(code)
+    }
+
+    /// Returns the raw type code.
+    pub const fn raw(self) -> u32 {
+        self.0
+    }
+}
+
+impl std::fmt::Debug for MdlControllerType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            Self::POSITION => write!(f, "Position({})", self.0),
+            Self::ORIENTATION => write!(f, "Orientation({})", self.0),
+            Self::SCALE => write!(f, "Scale({})", self.0),
+            _ => write!(f, "Unknown({})", self.0),
+        }
+    }
+}
+
+impl From<u32> for MdlControllerType {
+    fn from(code: u32) -> Self {
+        Self(code)
+    }
+}
+
+impl From<MdlControllerType> for u32 {
+    fn from(ct: MdlControllerType) -> u32 {
+        ct.0
+    }
 }
 
 /// A controller definition for a node.
 ///
 /// Defines a set of animation keys that drive one property over time.
+///
+/// The binary `NewController` header is 16 bytes. Bytes +0x04..+0x05 and
+/// +0x0D..+0x0F are preserved verbatim for roundtrip fidelity.
 #[derive(Debug, Clone)]
 pub struct MdlController {
     /// The type of property being controlled (Position, Orientation, etc.).
     pub controller_type: MdlControllerType,
     /// The animation keys (time + values).
     pub keys: Vec<MdlKey>,
+    /// Unknown bytes from controller key header +0x04..+0x05.
+    ///
+    /// Preserved verbatim for roundtrip fidelity per the reserved field rule.
+    /// Zero for newly constructed controllers.
+    pub key_unknown_04: [u8; 2],
+    /// Unknown bytes from controller key header +0x0D..+0x0F.
+    ///
+    /// Preserved verbatim for roundtrip fidelity per the reserved field rule.
+    /// Zero for newly constructed controllers.
+    pub key_unknown_0d: [u8; 3],
 }
 
 /// A single animation keyframe.

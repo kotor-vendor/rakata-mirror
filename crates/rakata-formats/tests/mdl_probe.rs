@@ -75,7 +75,7 @@ fn test_read_vanilla_c_dewback() {
                 // Face indices should be within vertex range
                 if mesh.vertex_count > 0 {
                     for face in &mesh.faces {
-                        for &idx in face {
+                        for &idx in &face.vertex_indices {
                             assert!(
                                 idx < mesh.vertex_count,
                                 "face index {} exceeds vertex count {} in '{}'",

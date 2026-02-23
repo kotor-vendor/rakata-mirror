@@ -1,13 +1,16 @@
 //! MDL binary writer.
 
 use std::collections::HashMap;
-use std::io::{Cursor, Seek, SeekFrom, Write};
+use std::io::{Cursor, Write};
 
 use crate::binary::{write_f32, write_u16, write_u32};
 
 use super::controllers::MdlController;
 use super::types::MdlNodeData;
-use super::{header_offsets, mesh_offsets, node_offsets, Mdl, MdlError, MdlNode, NODE_HEADER_SIZE};
+use super::{
+    header_offsets, mesh_offsets, node_offsets, Mdl, MdlError, MdlNode, MESH_EXTRA_SIZE,
+    NODE_HEADER_SIZE,
+};
 
 /// Writes an MDL file structure to a writer.
 #[cfg_attr(
@@ -145,12 +148,11 @@ impl MdlWriter {
         // Non-mesh types with stub headers come first (matching binary packing order),
         // then mesh header if this is a mesh-derived variant.
         match &node.node_data {
-            MdlNodeData::Light(_) => {
-                // Light Header (96 bytes)
-                self.buffer.write_all(&[0u8; 96])?;
+            MdlNodeData::Light(light) => {
+                self.write_light_header(light)?;
             }
-            MdlNodeData::Emitter(_) => {
-                // Emitter: no extra header written (matches read_node behavior)
+            MdlNodeData::Emitter(emitter) => {
+                self.write_emitter_header(emitter)?;
             }
             MdlNodeData::Camera(_) => {
                 // Camera: 0 extra bytes (Ghidra-verified, evidence_log.md Non-Mesh Node Type Structs)
@@ -198,10 +200,11 @@ impl MdlWriter {
         self.buffer.set_position(header_pos);
 
         write_u16(&mut self.buffer, node.node_data.flags() as u16)?; // 0x00
-        self.buffer.seek(SeekFrom::Current(2))?; // 0x02 padding
+        self.buffer.write_all(&node.header_padding_02)?; // 0x02..0x03
 
         let node_id = *self.name_map.get(&node.name).unwrap_or(&0);
         write_u16(&mut self.buffer, node_id)?; // 0x04
+        self.buffer.write_all(&node.header_unknown_06)?; // 0x06..0x0F
 
         self.buffer
             .set_position(header_pos + node_offsets::POS_X as u64);
@@ -241,37 +244,76 @@ impl MdlWriter {
     }
 
     fn write_mesh_header(&mut self, mesh: &super::MdlMesh) -> Result<(), MdlError> {
-        // Reserve Mesh Header (200 bytes)
+        // Write mesh extra header (332 bytes = MESH_EXTRA_SIZE).
+        // If we have a raw header from reading, start with it to preserve
+        // non-pointer fields (bounding box, colors, textures, UV params, etc.).
+        // Otherwise, start with a zeroed header for new meshes.
         let header_pos = self.buffer.position();
-        self.buffer.write_all(&[0u8; 200])?;
+        if mesh.mesh_header_raw.len() == MESH_EXTRA_SIZE {
+            self.buffer.write_all(&mesh.mesh_header_raw)?;
+        } else {
+            self.buffer.write_all(&[0u8; MESH_EXTRA_SIZE])?;
+        }
 
-        let vertex_count = mesh.vertex_count as u32;
+        // Zero all CExoArrayList/pointer regions that contain file-relative
+        // offsets. After re-serialization these would be stale, so we zero
+        // them to avoid corrupt pointers. The engine regenerates runtime data
+        // from the face/vertex arrays.
+        //
+        // +0x98..+0xEB: vertex_indices, left_over_faces, vertex_indices_count,
+        //               internal array pointers, verts_arrays pointer
+        let save = self.buffer.position();
+        self.buffer.set_position(header_pos + 0x98);
+        self.buffer.write_all(&[0u8; 0xEC - 0x98])?;
+        // +0x148..+0x14B: MDX data offset (relocated pointer)
+        self.buffer
+            .set_position(header_pos + mesh_offsets::MDX_OFFSET as u64);
+        self.buffer.write_all(&[0u8; 4])?;
+        self.buffer.set_position(save);
+
+        // Write face data (32 bytes per MaxFace entry).
         let face_count = mesh.faces.len() as u32;
-        let mut face_offset = 0;
+        let mut face_offset = 0u32;
 
         if face_count > 0 {
-            // Write Faces
             face_offset = self.buffer.position() as u32 - 12;
             for face in &mesh.faces {
-                write_u16(&mut self.buffer, face[0])?;
-                write_u16(&mut self.buffer, face[1])?;
-                write_u16(&mut self.buffer, face[2])?;
-                write_u16(&mut self.buffer, 0)?; // Material (placeholder)
-                write_u32(&mut self.buffer, 0)?; // Adjacency (placeholder)
+                write_f32(&mut self.buffer, face.plane_normal[0])?;
+                write_f32(&mut self.buffer, face.plane_normal[1])?;
+                write_f32(&mut self.buffer, face.plane_normal[2])?;
+                write_f32(&mut self.buffer, face.plane_distance)?;
+                write_u32(&mut self.buffer, face.surface_id)?;
+                write_u16(&mut self.buffer, face.adjacent[0])?;
+                write_u16(&mut self.buffer, face.adjacent[1])?;
+                write_u16(&mut self.buffer, face.adjacent[2])?;
+                write_u16(&mut self.buffer, face.vertex_indices[0])?;
+                write_u16(&mut self.buffer, face.vertex_indices[1])?;
+                write_u16(&mut self.buffer, face.vertex_indices[2])?;
             }
         }
 
-        // Backpatch Mesh Header
+        // Backpatch mesh header fields.
         let save_end = self.buffer.position();
 
+        // Face CExoArrayList: ptr, count, alloc
         self.buffer
             .set_position(header_pos + mesh_offsets::FACE_ARRAY_OFFSET as u64);
         write_u32(&mut self.buffer, face_offset)?;
         write_u32(&mut self.buffer, face_count)?;
+        write_u32(&mut self.buffer, face_count)?; // alloc = count on disk
 
+        // Vertex count
         self.buffer
             .set_position(header_pos + mesh_offsets::VERTEX_COUNT as u64);
-        write_u16(&mut self.buffer, vertex_count as u16)?;
+        write_u16(&mut self.buffer, mesh.vertex_count)?;
+
+        // Render/shadow flags
+        self.buffer
+            .set_position(header_pos + mesh_offsets::SHADOW as u64);
+        self.buffer.write_all(&[if mesh.shadow { 1 } else { 0 }])?;
+        self.buffer
+            .set_position(header_pos + mesh_offsets::RENDER as u64);
+        self.buffer.write_all(&[if mesh.render { 1 } else { 0 }])?;
 
         self.buffer.set_position(save_end);
         Ok(())
@@ -335,19 +377,19 @@ impl MdlWriter {
             };
             let (t_idx, d_idx) = controller_indices[i];
 
-            write_u32(&mut self.buffer, c.controller_type as u32)?; // 0x00
+            write_u32(&mut self.buffer, c.controller_type.raw())?; // 0x00
 
-            // 0x04: Padding(2) + RowCount(2)
-            self.buffer.write_all(&[0u8; 2])?;
+            // 0x04: Unknown(2) + RowCount(2)
+            self.buffer.write_all(&c.key_unknown_04)?;
             write_u16(&mut self.buffer, row_count)?;
 
             // 0x08: TimeIndex(2) + DataIndex(2)
             write_u16(&mut self.buffer, t_idx as u16)?;
             write_u16(&mut self.buffer, d_idx as u16)?;
 
-            // 0x0C: ColumnCount(1) + Padding(3)
+            // 0x0C: ColumnCount(1) + Unknown(3)
             self.buffer.write_all(&[col_count])?;
-            self.buffer.write_all(&[0u8; 3])?;
+            self.buffer.write_all(&c.key_unknown_0d)?;
         }
 
         self.buffer.set_position(final_end);
@@ -355,15 +397,64 @@ impl MdlWriter {
         Ok((key_ptr, key_count, real_data_ptr, real_data_count))
     }
 
+    /// Writes a Light node header (92 bytes).
+    fn write_light_header(&mut self, light: &super::MdlLight) -> Result<(), MdlError> {
+        // flareradius: f32 at +0x00
+        write_f32(&mut self.buffer, light.flareradius)?;
+        // Raw array headers (60 bytes at +0x04..+0x40)
+        self.buffer.write_all(&light.flare_arrays_raw)?;
+        // Scalar fields at +0x40..+0x5C
+        write_u32(&mut self.buffer, light.priority as u32)?;
+        write_u32(&mut self.buffer, light.num_dynamic_types as u32)?;
+        write_u32(&mut self.buffer, light.affectdynamic as u32)?;
+        write_u32(&mut self.buffer, light.shadow as u32)?;
+        write_u32(&mut self.buffer, light.ambientonly as u32)?;
+        write_u32(&mut self.buffer, light.generateflare as u32)?;
+        write_u32(&mut self.buffer, light.fading_light as u32)?;
+        Ok(())
+    }
+
     /// Writes a Reference node header (36 bytes).
-    fn write_reference_header(
-        &mut self,
-        reference: &super::MdlReference,
-    ) -> Result<(), MdlError> {
+    fn write_reference_header(&mut self, reference: &super::MdlReference) -> Result<(), MdlError> {
         // ref_model: char[32] at +0x00
         self.write_fixed_string(&reference.ref_model, 32)?;
         // reattachable: i32 at +0x20
         write_u32(&mut self.buffer, reference.reattachable as u32)?;
+        Ok(())
+    }
+
+    /// Writes an Emitter node header (224 bytes).
+    fn write_emitter_header(&mut self, emitter: &super::MdlEmitter) -> Result<(), MdlError> {
+        // Scalars: +0x00..+0x20 (8 fields × 4 bytes = 32 bytes)
+        write_f32(&mut self.buffer, emitter.deadspace)?;
+        write_f32(&mut self.buffer, emitter.blast_radius)?;
+        write_f32(&mut self.buffer, emitter.blast_length)?;
+        write_u32(&mut self.buffer, emitter.num_branches as u32)?;
+        write_u32(&mut self.buffer, emitter.control_pt_smoothing as u32)?;
+        write_u32(&mut self.buffer, emitter.x_grid as u32)?;
+        write_u32(&mut self.buffer, emitter.y_grid as u32)?;
+        write_u32(&mut self.buffer, emitter.spawn_type as u32)?;
+
+        // Strings: 4 × char[32] + 1 × char[16] = 144 bytes
+        self.write_fixed_string(&emitter.update, 32)?; // +0x20
+        self.write_fixed_string(&emitter.render, 32)?; // +0x40
+        self.write_fixed_string(&emitter.blend, 32)?; // +0x60
+        self.write_fixed_string(&emitter.texture, 32)?; // +0x80
+        self.write_fixed_string(&emitter.chunk_name, 16)?; // +0xA0
+
+        // Trailing scalars: +0xB0..+0xBB (10 bytes)
+        write_u32(&mut self.buffer, emitter.two_sided_tex as u32)?;
+        write_u32(&mut self.buffer, emitter.loop_emitter as u32)?;
+        write_u16(&mut self.buffer, emitter.render_order)?;
+        self.buffer
+            .write_all(&[if emitter.frame_blending { 1 } else { 0 }])?;
+
+        // depth_texture_name: char[16] at +0xBB
+        self.write_fixed_string(&emitter.depth_texture_name, 16)?;
+
+        // Reserved: 21 bytes at +0xCB..+0xE0 — write verbatim
+        self.buffer.write_all(&emitter.reserved)?;
+
         Ok(())
     }
 

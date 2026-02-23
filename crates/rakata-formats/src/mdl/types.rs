@@ -106,46 +106,210 @@ impl MdlNodeData {
     }
 }
 
+/// A face in the binary MaxFace format (32 bytes on disk).
+///
+/// Contains geometric data for rendering and collision: a plane equation,
+/// surface material ID, face adjacency indices, and vertex indices.
+///
+/// Layout verified via Ghidra struct `MaxFace` (32 bytes, `/KotOR Types/Rendering`)
+/// and cross-checked with the `0x1A` vertex-index offset constant used in both
+/// `MdlNodeDanglyMesh::InternalGenVertices` and `MdlNodeAnimMesh::InternalGenVertices`.
+/// See `docs/notes/evidence_log.md` §MdlNodeTriMesh.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MdlFace {
+    /// Face plane normal vector (3 × f32). MaxFace offset +0x00.
+    pub plane_normal: [f32; 3],
+    /// Face plane distance from origin (f32). MaxFace offset +0x0C.
+    pub plane_distance: f32,
+    /// Surface material/type ID (u32). MaxFace offset +0x10.
+    pub surface_id: u32,
+    /// Indices of the three adjacent faces (3 × u16). MaxFace offset +0x14.
+    pub adjacent: [u16; 3],
+    /// Vertex indices into the mesh vertex array (3 × u16). MaxFace offset +0x1A.
+    pub vertex_indices: [u16; 3],
+}
+
 /// A triangle mesh contained within a node.
 #[derive(Debug, Clone)]
 pub struct MdlMesh {
+    /// Raw mesh extra header bytes for roundtrip fidelity.
+    ///
+    /// When read from a file, contains the full 332-byte TriMesh extra header
+    /// (MdlNodeTriMesh bytes 0x50..0x19C) preserving fields we don't actively
+    /// use: bounding box, diffuse/ambient color, texture names, UV parameters,
+    /// and various internal array headers.
+    ///
+    /// Empty for newly constructed meshes (the writer generates a fresh header).
+    ///
+    /// See `docs/notes/evidence_log.md` §MdlNodeTriMesh for the full layout.
+    pub mesh_header_raw: Vec<u8>,
     /// Vertex positions read from MDX data.
     pub vertices: Vec<[f32; 3]>,
-    /// Triangular faces (indices into the vertex array).
-    pub faces: Vec<[u16; 3]>,
+    /// Face data parsed from the MaxFace array (32 bytes per face on disk).
+    pub faces: Vec<MdlFace>,
     /// Number of vertices declared in the mesh header.
     pub vertex_count: u16,
-    /// Is this mesh renderable?
+    /// Is this mesh renderable? (MdlNodeTriMesh +0x189).
     pub render: bool,
-    /// Does this mesh cast shadows?
+    /// Does this mesh cast shadows? (MdlNodeTriMesh +0x187).
     pub shadow: bool,
 }
 
-/// Light node data. Stub — fields will be populated in Slice 6a.
+/// Light node data.
+///
+/// Binary layout: 92 extra bytes after the base node header.
+/// Contains scalar properties and array headers for flare data.
+///
+/// Array headers (5 × 12 bytes = 60 bytes) are preserved as raw bytes for
+/// binary roundtrip since they contain file-relative pointers relocated by
+/// the engine's `ResetLight` function (`0x004a05e0`).
+///
+/// Verified via `MdlNodeLight::MdlNodeLight` constructor (`0x0044a3f0`),
+/// `InputBinary::ResetLight` (`0x004a05e0`), and Ghidra struct
+/// `MdlNodeLight` (172 bytes total = 80 base + 92 extra).
+/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
 #[derive(Debug, Clone)]
 pub struct MdlLight {
-    // Placeholder for Slice 6a.
-    _private: (),
+    /// Flare radius (f32, default 0.0). Extra offset +0x00.
+    pub flareradius: f32,
+    /// Raw array headers for flare data (60 bytes).
+    ///
+    /// Layout (all ptr + count + alloc triples, 12 bytes each):
+    /// - +0x04: texture SafePointers (runtime-only, zeroed on disk)
+    /// - +0x10: flaresizes (float array)
+    /// - +0x1C: flarepositions (float array)
+    /// - +0x28: flarecolorshifts (Vector array)
+    /// - +0x34: texturenames (char* array)
+    ///
+    /// These contain file-relative pointers that are relocated by the engine.
+    /// Stored as raw bytes for lossless roundtrip.
+    pub flare_arrays_raw: [u8; 60],
+    /// Light priority (default 5). Extra offset +0x40.
+    pub priority: i32,
+    /// Dynamic type count (default 1). Extra offset +0x44.
+    pub num_dynamic_types: i32,
+    /// Affects dynamic objects (default 1). Extra offset +0x48.
+    pub affectdynamic: i32,
+    /// Casts shadow (default 1). Extra offset +0x4C.
+    pub shadow: i32,
+    /// Ambient-only light (default 0). Extra offset +0x50.
+    pub ambientonly: i32,
+    /// Generate flare effect (default 0). Extra offset +0x54.
+    pub generateflare: i32,
+    /// Fading light (default 1). Extra offset +0x58.
+    pub fading_light: i32,
 }
 
-impl MdlLight {
-    /// Creates a stub light node (fields unparsed).
-    pub(crate) fn stub() -> Self {
-        MdlLight { _private: () }
+impl Default for MdlLight {
+    /// Returns a light node with engine default values.
+    ///
+    /// Defaults match the `MdlNodeLight::MdlNodeLight` constructor (`0x0044a3f0`):
+    /// priority=5, num_dynamic_types=1, affectdynamic=1, shadow=1, fading_light=1.
+    fn default() -> Self {
+        MdlLight {
+            flareradius: 0.0,
+            flare_arrays_raw: [0u8; 60],
+            priority: 5,
+            num_dynamic_types: 1,
+            affectdynamic: 1,
+            shadow: 1,
+            ambientonly: 0,
+            generateflare: 0,
+            fading_light: 1,
+        }
     }
 }
 
-/// Emitter node data. Stub — fields will be populated in Slice 6d.
+/// Emitter node data.
+///
+/// Binary layout: 224 extra bytes (0xE0) after the 80-byte base node header.
+/// All fields are inline fixed-size data with no pointers — no relocation
+/// needed (only `ResetMdlNodeParts` is called, not a type-specific Reset).
+///
+/// The `update` field is architecturally significant: it determines which
+/// runtime emitter class is instantiated ("Fountain", "Explosion", "Single",
+/// or "Lightning"). Controller 502 ("detonate") is only valid for "Explosion"
+/// emitters.
+///
+/// Verified via `MdlNodeEmitter` constructor (`0x0044a300`, 304 bytes total),
+/// `MdlNodeEmitter::InternalParseField` (`0x00469700`, 2,632 bytes),
+/// and `MdlNodeEmitter::InternalCreateInstance` (`0x0049d5c0`).
+/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
 #[derive(Debug, Clone)]
 pub struct MdlEmitter {
-    // Placeholder for Slice 6d.
-    _private: (),
+    /// Dead space / unused float (default 0.0). Extra offset +0x00.
+    pub deadspace: f32,
+    /// Blast radius (default 0.0). Extra offset +0x04.
+    pub blast_radius: f32,
+    /// Blast length (default 0.0). Extra offset +0x08.
+    pub blast_length: f32,
+    /// Number of branches (default 0). Extra offset +0x0C.
+    pub num_branches: i32,
+    /// Control point smoothing (default 0). Extra offset +0x10.
+    pub control_pt_smoothing: i32,
+    /// X grid size (default 0). Extra offset +0x14.
+    pub x_grid: i32,
+    /// Y grid size (default 0). Extra offset +0x18.
+    pub y_grid: i32,
+    /// Spawn type (default 0). Extra offset +0x1C.
+    pub spawn_type: i32,
+    /// Emitter update type string (up to 32 chars). Extra offset +0x20.
+    ///
+    /// Determines which runtime emitter class is instantiated:
+    /// - `"Fountain"` — steady particle effects (most common)
+    /// - `"Explosion"` — burst effects (supports controller 502 "detonate")
+    /// - `"Single"` — one-shot particle
+    /// - `"Lightning"` — lightning bolt effects
+    pub update: String,
+    /// Render type string (up to 32 chars). Extra offset +0x40.
+    pub render: String,
+    /// Blend type string (up to 32 chars). Extra offset +0x60.
+    pub blend: String,
+    /// Texture name (up to 32 chars). Extra offset +0x80.
+    pub texture: String,
+    /// Chunk name (up to 16 chars). Extra offset +0xA0.
+    pub chunk_name: String,
+    /// Two-sided texturing (default 0). Extra offset +0xB0.
+    pub two_sided_tex: i32,
+    /// Loop emitter (default 0). Extra offset +0xB4.
+    pub loop_emitter: i32,
+    /// Render order (default 0). Extra offset +0xB8.
+    pub render_order: u16,
+    /// Frame blending enabled (default false). Extra offset +0xBA.
+    pub frame_blending: bool,
+    /// Depth texture name (up to 16 chars). Extra offset +0xBB.
+    pub depth_texture_name: String,
+    /// Reserved/padding bytes at extra offset +0xCB..+0xE0 (21 bytes).
+    /// Preserved verbatim for roundtrip fidelity per the reserved field rule.
+    pub reserved: [u8; 21],
 }
 
-impl MdlEmitter {
-    /// Creates a stub emitter node (fields unparsed).
-    pub(crate) fn stub() -> Self {
-        MdlEmitter { _private: () }
+impl Default for MdlEmitter {
+    /// Returns an emitter with engine default values.
+    ///
+    /// All numeric fields default to zero, all strings default to empty.
+    fn default() -> Self {
+        MdlEmitter {
+            deadspace: 0.0,
+            blast_radius: 0.0,
+            blast_length: 0.0,
+            num_branches: 0,
+            control_pt_smoothing: 0,
+            x_grid: 0,
+            y_grid: 0,
+            spawn_type: 0,
+            update: String::new(),
+            render: String::new(),
+            blend: String::new(),
+            texture: String::new(),
+            chunk_name: String::new(),
+            two_sided_tex: 0,
+            loop_emitter: 0,
+            render_order: 0,
+            frame_blending: false,
+            depth_texture_name: String::new(),
+            reserved: [0u8; 21],
+        }
     }
 }
 
@@ -183,7 +347,7 @@ impl Default for MdlCamera {
 /// Verified via `MdlNodeReference::InternalParseField` (`0x00468070`) and
 /// Ghidra struct `MdlNodeReference` (116 bytes total = 80 base + 36 extra).
 /// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct MdlReference {
     /// Referenced model name (up to 32 chars). Extra offset +0x00.
     pub ref_model: String,

@@ -34,7 +34,7 @@
 //! ```
 //!
 //! Binary format offsets verified against `swkotor.exe` via Ghidra
-//! decompilation — see `docs/notes/evidence_log.md` §Model Formats.
+//! decompilation - see `docs/notes/evidence_log.md` Model Formats.
 
 /// MDL controller types and keyframe structures.
 pub mod controllers;
@@ -48,8 +48,8 @@ pub mod writer;
 pub use controllers::{MdlController, MdlControllerType, MdlKey};
 pub use reader::{read_mdl, read_mdl_from_bytes};
 pub use types::{
-    MdlAabb, MdlAnimMesh, MdlCamera, MdlDangly, MdlEmitter, MdlLight, MdlMesh, MdlNodeData,
-    MdlReference, MdlSaber, MdlSkin,
+    MdlAabb, MdlAnimMesh, MdlCamera, MdlDangly, MdlEmitter, MdlFace, MdlLight, MdlMesh,
+    MdlNodeData, MdlReference, MdlSaber, MdlSkin,
 };
 pub use writer::{write_mdl, write_mdl_to_vec};
 
@@ -65,7 +65,7 @@ pub(crate) const MDL_WRAPPER_SIZE: u64 = 12;
 /// `c_dewback.mdl` (Character=4), `dor_lhr01.mdl` (Door=8),
 /// and `m01aa_01a.mdl` (Other=0).
 ///
-/// See `docs/notes/evidence_log.md` §Binary MDL Loading Pipeline.
+/// See `docs/notes/evidence_log.md` Binary MDL Loading Pipeline.
 pub(crate) mod header_offsets {
     /// Offset to the root node structure.
     pub const ROOT_NODE_PTR: usize = 0x28;
@@ -79,7 +79,7 @@ pub(crate) mod header_offsets {
     /// Animation scale factor (f32, default 1.0).
     ///
     /// Verified via `Model::Model` constructor: field at +0x84, initialized to 1.0.
-    /// Not yet used — reserved for future implementation.
+    /// Not yet used - reserved for future implementation.
     #[allow(dead_code)]
     pub const ANIMATION_SCALE: usize = 0x84;
     /// Supermodel name (null-terminated string, up to 32 chars within 36-byte field).
@@ -98,23 +98,36 @@ pub(crate) mod header_offsets {
 /// Size of the base node header in the binary format (bytes 0x00–0x4F).
 ///
 /// The binary format uses 3-field arrays (ptr, count_used, count_allocated)
-/// for children, controller keys, and controller data — verified empirically
+/// for children, controller keys, and controller data - verified empirically
 /// against `c_dewback.mdl` extracted from vanilla K1 via `vanilla-inspector`.
 pub(crate) const NODE_HEADER_SIZE: usize = 0x50;
+
+/// Extra header size for Light nodes (92 bytes).
+///
+/// Verified via Ghidra struct `MdlNodeLight` (172 total − 80 base = 92).
+/// See `docs/notes/evidence_log.md` Non-Mesh Node Type Structs.
+pub(crate) const LIGHT_EXTRA_SIZE: usize = 0x5C;
 
 /// Extra header size for Reference nodes (36 bytes = char[32] + i32).
 ///
 /// Verified via Ghidra struct `MdlNodeReference` (116 total − 80 base = 36).
-/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
+/// See `docs/notes/evidence_log.md` Non-Mesh Node Type Structs.
 pub(crate) const REFERENCE_EXTRA_SIZE: usize = 0x24;
+
+/// Extra header size for Emitter nodes (224 bytes).
+///
+/// All inline fixed-size data - no pointer relocation needed.
+/// Verified via Ghidra struct `MdlNodeEmitter` (304 total − 80 base = 224).
+/// See `docs/notes/evidence_log.md` Non-Mesh Node Type Structs.
+pub(crate) const EMITTER_EXTRA_SIZE: usize = 0xE0;
 
 /// Offsets within a Node Header (0x50 = 80 bytes).
 ///
-/// Array fields use 3 × u32 (ptr, count_used, count_allocated) — the allocated
+/// Array fields use 3 × u32 (ptr, count_used, count_allocated) - the allocated
 /// count mirrors used count on disk and is ignored during reading.
 ///
 /// Empirically verified against `c_dewback.mdl` (102 nodes, vanilla K1).
-/// See `docs/notes/evidence_log.md` §ResetMdlNodeParts.
+/// See `docs/notes/evidence_log.md` ResetMdlNodeParts.
 pub(crate) mod node_offsets {
     /// Node type flags (u16).
     pub const FLAGS: usize = 0x00;
@@ -143,30 +156,67 @@ pub(crate) mod node_offsets {
     // 0x4C: controller data array allocated count (ignored)
 }
 
-/// Offsets within a TriMesh Header (after the 64-byte Node Header).
+/// Extra header size for TriMesh nodes (332 bytes = 0x14C).
 ///
-/// Verified against `InputBinary::ResetTriMeshParts` (`0x004a0c00`).
-/// See `docs/notes/evidence_log.md` §ResetTriMeshParts.
+/// MdlNodeTriMesh is 412 bytes total; the base MdlNode is 80 bytes.
+/// Verified via Ghidra struct `MdlNodeTriMesh` (412 bytes total).
+/// See `docs/notes/evidence_log.md` §MdlNodeTriMesh.
+pub(crate) const MESH_EXTRA_SIZE: usize = 0x14C;
+
+/// Size of a single MaxFace entry in the face array (32 bytes).
+///
+/// Layout: plane_normal(3×f32) + plane_distance(f32) + surface_id(u32)
+/// + adjacent(3×u16) + vertex_indices(3×u16).
+///
+/// Verified via Ghidra struct `MaxFace` (32 bytes) and the `0x1A` vertex-index
+/// offset constant in `InternalGenVertices` functions.
+/// See `docs/notes/evidence_log.md` §MdlNodeTriMesh.
+pub(crate) const MAX_FACE_SIZE: usize = 32;
+
+/// Offsets within a TriMesh extra header (relative to mesh extra start, i.e.
+/// `MdlNodeTriMesh` absolute offset 0x50).
+///
+/// Verified against `InputBinary::ResetTriMeshParts` (`0x004a0c00`)
+/// and Ghidra struct `MdlNodeTriMesh` (412 bytes).
+/// See `docs/notes/evidence_log.md` §MdlNodeTriMesh.
 pub(crate) mod mesh_offsets {
-    /// Faces array offset (u32) — relocated pointer to `MaxFace` array.
+    /// Face CExoArrayList data pointer (u32, relocated). Extra +0x08.
     pub const FACE_ARRAY_OFFSET: usize = 0x08;
-    /// Number of faces (u32).
+    /// Number of faces (u32, CExoArrayList.size). Extra +0x0C.
     pub const FACE_COUNT: usize = 0x0C;
 
-    /// Number of vertices (u16) — at TriMesh +0x180 in-memory, +0x9E in binary header.
-    pub const VERTEX_COUNT: usize = 0x9E;
-
-    /// Offset into MDX buffer for vertex data (u32).
-    pub const MDX_OFFSET: usize = 0xB8;
     /// Per-vertex stride in MDX data (u32).
-    pub const VERTEX_STRUCT_SIZE: usize = 0xBC;
+    ///
+    /// At MdlNodeTriMesh absolute +0x14C, mesh extra offset +0xFC.
+    /// Verified via `ResetTriMeshParts`: `field34_0x14c * vertex_count`
+    /// computes total vertex data size.
+    pub const VERTEX_STRUCT_SIZE: usize = 0xFC;
+
+    /// Number of vertices (u16).
+    ///
+    /// At MdlNodeTriMesh absolute +0x180, mesh extra offset +0x130.
+    /// Verified via `ResetTriMeshParts`: `field47_0x180` cast to `(short)`.
+    pub const VERTEX_COUNT: usize = 0x130;
+
+    /// Shadow flag (bool/u8). MdlNodeTriMesh absolute +0x187, extra +0x137.
+    pub const SHADOW: usize = 0x137;
+
+    /// Render flag (bool/u8). MdlNodeTriMesh absolute +0x189, extra +0x139.
+    pub const RENDER: usize = 0x139;
+
+    /// Offset into MDX buffer for vertex data (u32, relocated).
+    ///
+    /// At MdlNodeTriMesh absolute +0x198, mesh extra offset +0x148.
+    /// Verified via `ResetTriMeshParts`: `field60_0x198` relocated as
+    /// `param_2 + offset`.
+    pub const MDX_OFFSET: usize = 0x148;
 }
 
 /// Bitflags for node type identification in the on-disk binary format.
 ///
 /// Node type constants verified at `0x00740a18` in `swkotor.exe`:
 /// `0x01, 0x03, 0x05, 0x09, 0x11, 0x21, 0x61, 0xA1, 0x121, 0x221, 0x401, 0x821`.
-/// See `docs/notes/evidence_log.md` §ResetMdlNode.
+/// See `docs/notes/evidence_log.md` ResetMdlNode.
 pub mod node_flags {
     /// Node has a header (always set).
     pub const HEADER: u32 = 0x0001;
@@ -218,10 +268,6 @@ pub enum MdlError {
     /// A value exceeds the on-disk field width during writing.
     #[error("value overflow while writing field `{0}`")]
     ValueOverflow(&'static str),
-
-    /// An unknown controller type code was encountered.
-    #[error("unknown controller type: {0:#06x}")]
-    UnknownControllerType(u32),
 }
 
 /// A node in the MDL hierarchy.
@@ -246,6 +292,20 @@ pub struct MdlNode {
     pub node_data: MdlNodeData,
     /// Controllers attached to this node.
     pub controllers: Vec<MdlController>,
+    /// Padding bytes from node header +0x02..+0x03 (between flags and node_id).
+    ///
+    /// Preserved verbatim for roundtrip fidelity per the reserved field rule.
+    /// Zero for newly constructed nodes.
+    pub header_padding_02: [u8; 2],
+    /// Unknown bytes from node header +0x06..+0x0F (between node_id and position).
+    ///
+    /// Contains two 4-byte fields at +0x08 and +0x0C that are relocated as
+    /// pointers by `ResetMdlNodeParts` (`0x004a0b60`). On disk these contain
+    /// file-relative offsets; in memory they become absolute pointers.
+    ///
+    /// Preserved verbatim for roundtrip fidelity per the reserved field rule.
+    /// Zero for newly constructed nodes.
+    pub header_unknown_06: [u8; 10],
 }
 
 impl MdlNode {

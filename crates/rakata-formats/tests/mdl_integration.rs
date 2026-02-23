@@ -1,7 +1,7 @@
 use rakata_formats::{
-    read_mdl_from_bytes, write_mdl_to_vec, Mdl, MdlAnimMesh, MdlCamera, MdlController,
+    read_mdl_from_bytes, write_mdl_to_vec, Mdl, MdlAabb, MdlAnimMesh, MdlCamera, MdlController,
     MdlControllerType, MdlDangly, MdlEmitter, MdlFace, MdlKey, MdlLight, MdlMesh, MdlNode,
-    MdlNodeData, MdlReference,
+    MdlNodeData, MdlReference, MdlSaber,
 };
 
 /// Builds a synthetic test model exercising hierarchy, mesh, skin, and controllers.
@@ -240,11 +240,62 @@ fn create_test_model() -> Mdl {
         header_unknown_06: [0; 10],
     };
 
+    let aabb_node = MdlNode {
+        name: "aabb_walk".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [0.0, 0.0, 0.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Aabb(MdlAabb {
+            mesh: MdlMesh {
+                mesh_header_raw: vec![],
+                vertices: vec![],
+                faces: vec![MdlFace {
+                    vertex_indices: [0, 1, 2],
+                    ..MdlFace::default()
+                }],
+                vertex_count: 3,
+                render: false,
+                shadow: false,
+            },
+            aabb_header_raw: vec![],
+        }),
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
+    };
+
+    let saber_node = MdlNode {
+        name: "saber_blade".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [0.0, 0.0, 0.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Saber(MdlSaber {
+            mesh: MdlMesh {
+                mesh_header_raw: vec![],
+                vertices: vec![],
+                faces: vec![MdlFace {
+                    vertex_indices: [0, 1, 2],
+                    ..MdlFace::default()
+                }],
+                vertex_count: 3,
+                render: true,
+                shadow: false,
+            },
+            saber_header_raw: vec![],
+        }),
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
+    };
+
     let root = MdlNode {
         name: "test_model".to_string(),
         parent_index: None,
         children: vec![
             body, skin_node, dummy, camera, reference, light, emitter, dangly, anim_mesh,
+            aabb_node, saber_node,
         ],
         position: [0.0, 0.0, 0.0],
         rotation: [1.0, 0.0, 0.0, 0.0],
@@ -265,7 +316,7 @@ fn create_test_model() -> Mdl {
     Mdl {
         root_node: root,
         supermodel_name: "NULL".to_string(),
-        node_count: 10,
+        node_count: 12,
         classification: 0,
     }
 }
@@ -286,8 +337,8 @@ fn test_read_synthetic_mdl() {
 
     // Root
     assert_eq!(mdl.root_node.name, "test_model");
-    assert_eq!(mdl.node_count, 10);
-    assert_eq!(mdl.root_node.children.len(), 9);
+    assert_eq!(mdl.node_count, 12);
+    assert_eq!(mdl.root_node.children.len(), 11);
 
     // Header fields
     assert_eq!(mdl.supermodel_name, "NULL");
@@ -433,6 +484,30 @@ fn test_read_synthetic_mdl() {
         assert_eq!(anim_data.mesh.faces.len(), 1);
     } else {
         panic!("anim_mesh_1 should have AnimMesh node data");
+    }
+
+    // AABB node (4 extra bytes beyond TriMesh)
+    let aabb_n = get_node(&mdl.root_node, "aabb_walk").expect("Could not find 'aabb_walk'");
+    assert!(aabb_n.is_aabb(), "aabb_walk should be an AABB node");
+    if let MdlNodeData::Aabb(aabb_data) = &aabb_n.node_data {
+        assert_eq!(aabb_data.mesh.vertex_count, 3);
+        assert_eq!(aabb_data.mesh.faces.len(), 1);
+        assert!(!aabb_data.mesh.render);
+        assert_eq!(aabb_data.aabb_header_raw.len(), 4);
+    } else {
+        panic!("aabb_walk should have Aabb node data");
+    }
+
+    // Saber node (20 extra bytes beyond TriMesh)
+    let saber_n = get_node(&mdl.root_node, "saber_blade").expect("Could not find 'saber_blade'");
+    assert!(saber_n.is_saber(), "saber_blade should be a saber node");
+    if let MdlNodeData::Saber(saber_data) = &saber_n.node_data {
+        assert_eq!(saber_data.mesh.vertex_count, 3);
+        assert_eq!(saber_data.mesh.faces.len(), 1);
+        assert!(saber_data.mesh.render);
+        assert_eq!(saber_data.saber_header_raw.len(), 20);
+    } else {
+        panic!("saber_blade should have Saber node data");
     }
 }
 

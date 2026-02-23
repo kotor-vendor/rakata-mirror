@@ -469,20 +469,59 @@ pub struct MdlDangly {
 
 /// AABB walkmesh tree node.
 ///
-/// Extends [`MdlMesh`] with a bounding-volume hierarchy.
-/// Stub — extension fields will be populated in Slice 7.
+/// Extends [`MdlMesh`] with a bounding-volume hierarchy used for
+/// walkmesh collision detection. The tree is stored inline in the MDL
+/// content blob as a flattened binary tree of axis-aligned bounding boxes.
+///
+/// Binary layout: 4 extra bytes after the 332-byte TriMesh header.
+/// The single field is a pointer to the root AABB tree node. Each tree node
+/// contains: `box_min` (Vector), `box_max` (Vector), `left_child` (ptr),
+/// `right_child` (ptr), `face_index` (i32) = 36 bytes per node.
+///
+/// Verified via `ResetMdlNode` inline processing and `ResetAABBTree`
+/// (`0x004a0260`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+///
+/// **Note**: AABB tree read/write is not yet implemented. The raw 4-byte
+/// header is preserved for roundtrip of the root pointer, but the tree
+/// data itself requires recursive pointer walking and will be added in
+/// a future slice.
 #[derive(Debug, Clone)]
 pub struct MdlAabb {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
+    /// Raw bytes of the AABB extra header for roundtrip fidelity.
+    ///
+    /// Contains the AABB tree root pointer (4 bytes). The tree itself
+    /// is stored in the content blob and requires recursive pointer
+    /// relocation — not yet parsed.
+    ///
+    /// Empty for newly constructed AABB meshes.
+    pub aabb_header_raw: Vec<u8>,
 }
 
 /// Lightsaber blade mesh.
 ///
-/// Extends [`MdlMesh`] with saber-specific geometry.
-/// Stub — extension fields will be populated in Slice 7.
+/// Extends [`MdlMesh`] with saber-specific geometry data.
+///
+/// Binary layout: 20 extra bytes (0x14) after the 332-byte TriMesh header.
+/// Contains 3 relocated data pointers for saber vertex data and 2 runtime
+/// GL render pool IDs (allocated by `GLRender::RequestPool` at load time,
+/// not meaningful in the binary file).
+///
+/// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`) and
+/// `ParseNode` allocation (`operator_new(0x1B0)`).
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
 #[derive(Debug, Clone)]
 pub struct MdlSaber {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
+    /// Raw bytes of the saber extra header for roundtrip fidelity.
+    ///
+    /// Contains 3 data pointers (+0x00, +0x04, +0x08) and 2 GL pool IDs
+    /// (+0x0C, +0x10). The data pointers are file-relative offsets that
+    /// become stale after re-serialization. The GL pool IDs are runtime-only
+    /// values (zeroed or stale in the binary file).
+    ///
+    /// Empty for newly constructed saber meshes.
+    pub saber_header_raw: Vec<u8>,
 }

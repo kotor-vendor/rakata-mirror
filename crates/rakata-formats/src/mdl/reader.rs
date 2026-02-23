@@ -11,9 +11,9 @@ use super::types::{
 };
 use super::{
     anim_mesh_offsets, dangly_offsets, header_offsets, mesh_offsets, node_flags, node_offsets,
-    skin_offsets, Mdl, MdlError, MdlNode, ANIM_MESH_EXTRA_SIZE, DANGLY_EXTRA_SIZE,
+    skin_offsets, Mdl, MdlError, MdlNode, AABB_EXTRA_SIZE, ANIM_MESH_EXTRA_SIZE, DANGLY_EXTRA_SIZE,
     EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE, MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE,
-    NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE, SKIN_EXTRA_SIZE,
+    NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE, SABER_EXTRA_SIZE, SKIN_EXTRA_SIZE,
 };
 
 /// Reads an MDL file from the given reader.
@@ -310,9 +310,11 @@ fn read_node(
         let mesh = read_mesh_header(bytes, current_offset, mdx_bytes)?;
 
         if (flags & node_flags::SABER) != 0 {
-            MdlNodeData::Saber(MdlSaber { mesh })
+            let saber = read_saber_extra(bytes, current_offset + MESH_EXTRA_SIZE, mesh)?;
+            MdlNodeData::Saber(saber)
         } else if (flags & node_flags::AABB) != 0 {
-            MdlNodeData::Aabb(MdlAabb { mesh })
+            let aabb = read_aabb_extra(bytes, current_offset + MESH_EXTRA_SIZE, mesh)?;
+            MdlNodeData::Aabb(aabb)
         } else if (flags & node_flags::DANGLY) != 0 {
             let dangly = read_dangly_extra(bytes, current_offset + MESH_EXTRA_SIZE, mesh)?;
             MdlNodeData::Dangly(dangly)
@@ -829,5 +831,42 @@ fn read_anim_mesh_extra(
         anim_verts,
         anim_t_verts,
         anim_header_raw,
+    })
+}
+
+/// Reads AABB extension fields (4 extra bytes after the TriMesh header).
+///
+/// The 4-byte extra header contains a single pointer to the AABB binary
+/// search tree root. Tree parsing requires recursive pointer walking and
+/// is deferred to a future implementation — the raw header is preserved
+/// for roundtrip fidelity.
+///
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+fn read_aabb_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlAabb, MdlError> {
+    check_slice_in_bounds(bytes, offset, AABB_EXTRA_SIZE, "aabb_extra")?;
+
+    let aabb_header_raw = bytes[offset..offset + AABB_EXTRA_SIZE].to_vec();
+
+    Ok(MdlAabb {
+        mesh,
+        aabb_header_raw,
+    })
+}
+
+/// Reads Saber extension fields (20 extra bytes after the TriMesh header).
+///
+/// The 20-byte extra header contains 3 relocated data pointers and 2 runtime
+/// GL pool IDs. All fields are preserved as raw bytes — the data pointers
+/// contain file-relative offsets and the GL pool IDs are runtime-only values.
+///
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+fn read_saber_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSaber, MdlError> {
+    check_slice_in_bounds(bytes, offset, SABER_EXTRA_SIZE, "saber_extra")?;
+
+    let saber_header_raw = bytes[offset..offset + SABER_EXTRA_SIZE].to_vec();
+
+    Ok(MdlSaber {
+        mesh,
+        saber_header_raw,
     })
 }

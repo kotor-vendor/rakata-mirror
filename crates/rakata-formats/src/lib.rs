@@ -308,6 +308,8 @@ pub use mdl::write_mdl;
 pub use mdl::write_mdl_to_vec;
 /// In-memory MDL container type.
 pub use mdl::Mdl;
+/// In-memory MDL AABB walkmesh node data type.
+pub use mdl::MdlAabb;
 /// In-memory MDL animated mesh type.
 pub use mdl::MdlAnimMesh;
 /// In-memory MDL camera node data type.
@@ -336,6 +338,8 @@ pub use mdl::MdlNode;
 pub use mdl::MdlNodeData;
 /// In-memory MDL reference node data type.
 pub use mdl::MdlReference;
+/// In-memory MDL lightsaber blade mesh type.
+pub use mdl::MdlSaber;
 /// In-memory MDL skinned mesh type.
 pub use mdl::MdlSkin;
 /// Reads RIM binary data from a reader at the current stream position.

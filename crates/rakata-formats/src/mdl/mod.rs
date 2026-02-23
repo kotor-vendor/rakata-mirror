@@ -177,6 +177,26 @@ pub(crate) const SKIN_EXTRA_SIZE: usize = 0x64;
 /// (`0x004a0060`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
 pub(crate) const ANIM_MESH_EXTRA_SIZE: usize = 0x38;
 
+/// Extra header size for AABB nodes beyond TriMesh (4 bytes).
+///
+/// MdlNodeAABB is 416 bytes total (412 TriMesh + 4 extra).
+/// The 4-byte extra is a root pointer to the AABB binary search tree,
+/// which is stored inline in the MDL content blob as a flattened binary tree.
+///
+/// Verified via `ResetMdlNode` inline processing and `ResetAABBTree`
+/// (`0x004a0260`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+pub(crate) const AABB_EXTRA_SIZE: usize = 0x04;
+
+/// Extra header size for Saber nodes beyond TriMesh (20 bytes = 0x14).
+///
+/// MdlNodeLightsaber is 432 bytes total (412 TriMesh + 20 extra).
+/// Contains 3 relocated data pointers and 2 runtime GL pool IDs.
+///
+/// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`) and
+/// `ParseNode` allocation (`operator_new(0x1B0)`).
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+pub(crate) const SABER_EXTRA_SIZE: usize = 0x14;
+
 /// Extra header size for DanglyMesh nodes beyond TriMesh (28 bytes = 0x1C).
 ///
 /// MdlNodeDanglyMesh is 440 bytes total (412 TriMesh + 28 extra).

@@ -9,8 +9,8 @@ use super::controllers::MdlController;
 use super::types::MdlNodeData;
 use super::{
     anim_mesh_offsets, dangly_offsets, header_offsets, mesh_offsets, node_offsets, skin_offsets,
-    Mdl, MdlError, MdlNode, ANIM_MESH_EXTRA_SIZE, DANGLY_EXTRA_SIZE, MESH_EXTRA_SIZE,
-    NODE_HEADER_SIZE, SKIN_EXTRA_SIZE,
+    Mdl, MdlError, MdlNode, AABB_EXTRA_SIZE, ANIM_MESH_EXTRA_SIZE, DANGLY_EXTRA_SIZE,
+    MESH_EXTRA_SIZE, NODE_HEADER_SIZE, SABER_EXTRA_SIZE, SKIN_EXTRA_SIZE,
 };
 
 /// Writes an MDL file structure to a writer.
@@ -189,6 +189,12 @@ impl MdlWriter {
         } else {
             None
         };
+        if let MdlNodeData::Aabb(aabb) = &node.node_data {
+            self.write_aabb_header(aabb)?;
+        }
+        if let MdlNodeData::Saber(saber) = &node.node_data {
+            self.write_saber_header(saber)?;
+        }
 
         // Phase 2: Write array data (faces, constraints, bones, verts, etc.) after all headers.
         if let (Some(mesh), Some(mhp)) = (node.node_data.mesh(), mesh_header_pos) {
@@ -721,6 +727,33 @@ impl MdlWriter {
         write_u32(&mut self.buffer, constraints_count)?; // alloc = count on disk
         self.buffer.set_position(save_end);
 
+        Ok(())
+    }
+
+    /// Writes the 4-byte AABB extra header (raw blob only).
+    ///
+    /// Contains the AABB tree root pointer. Tree data is not actively parsed —
+    /// the raw header is preserved for roundtrip fidelity. No array backpatching
+    /// is needed since there are no CExoArrayList fields.
+    fn write_aabb_header(&mut self, aabb: &super::MdlAabb) -> Result<(), MdlError> {
+        if aabb.aabb_header_raw.len() == AABB_EXTRA_SIZE {
+            self.buffer.write_all(&aabb.aabb_header_raw)?;
+        } else {
+            self.buffer.write_all(&[0u8; AABB_EXTRA_SIZE])?;
+        }
+        Ok(())
+    }
+
+    /// Writes the 20-byte Saber extra header (raw blob only).
+    ///
+    /// Contains 3 relocated data pointers and 2 runtime GL pool IDs.
+    /// All fields are preserved as raw bytes — no array backpatching needed.
+    fn write_saber_header(&mut self, saber: &super::MdlSaber) -> Result<(), MdlError> {
+        if saber.saber_header_raw.len() == SABER_EXTRA_SIZE {
+            self.buffer.write_all(&saber.saber_header_raw)?;
+        } else {
+            self.buffer.write_all(&[0u8; SABER_EXTRA_SIZE])?;
+        }
         Ok(())
     }
 

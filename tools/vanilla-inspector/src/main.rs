@@ -4,6 +4,7 @@
 //!   git-triggers <game-dir>   — dump trigger field labels from all GIT files
 //!   mdl-survey <game-dir>     — survey MDL binary headers across all game archives
 //!   mdl-extract <game-dir> <resref> [--output <path>] — extract MDL+MDX pair from game
+//!   mdl-nodes <game-dir>      — inspect non-mesh node type data across all MDLs
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -31,6 +32,7 @@ fn main() {
     match subcommand.as_str() {
         "git-triggers" => cmd_git_triggers(&game_dir),
         "mdl-survey" => cmd_mdl_survey(&game_dir),
+        "mdl-nodes" => cmd_mdl_nodes(&game_dir),
         "mdl-extract" => {
             if args.len() < 4 {
                 eprintln!(
@@ -59,6 +61,7 @@ fn print_usage(prog: &str) {
     eprintln!("Usage:");
     eprintln!("  {} git-triggers <game-dir>", prog);
     eprintln!("  {} mdl-survey <game-dir>", prog);
+    eprintln!("  {} mdl-nodes <game-dir>", prog);
     eprintln!(
         "  {} mdl-extract <game-dir> <resref> [--output <dir>]",
         prog
@@ -374,6 +377,396 @@ fn node_type_name(flags: u16) -> &'static str {
         0x0821 => "Saber",
         _ => "Other",
     }
+}
+
+// ---------------------------------------------------------------------------
+// MDL node type inspection: read type-specific headers from raw binary nodes
+// ---------------------------------------------------------------------------
+
+/// Inspect non-mesh node types across all MDLs in the game corpus.
+///
+/// Walks every MDL's raw binary node tree and reads type-specific data for
+/// Camera, Reference, Light, and Emitter nodes. Reports field values to
+/// validate our Ghidra-derived binary layout against real game data.
+fn cmd_mdl_nodes(game_dir: &PathBuf) {
+    let mdl_type = ResourceType::Mdl.type_id();
+
+    println!("=== MDL Non-Mesh Node Type Inspection ===\n");
+
+    let mut total_mdls = 0u64;
+    let mut camera_nodes: Vec<NodeReport> = Vec::new();
+    let mut reference_nodes: Vec<NodeReport> = Vec::new();
+    let mut light_nodes: Vec<NodeReport> = Vec::new();
+    let mut emitter_nodes: Vec<NodeReport> = Vec::new();
+
+    // Collect MDL data from RIM files
+    let modules_dir = game_dir.join("modules");
+    if modules_dir.is_dir() {
+        let mut rim_paths: Vec<PathBuf> = fs::read_dir(&modules_dir)
+            .expect("failed to read modules directory")
+            .filter_map(|e| {
+                let p = e.expect("dir entry").path();
+                if p.extension().and_then(|e| e.to_str()) == Some("rim") {
+                    Some(p)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        rim_paths.sort();
+
+        println!("Scanning {} RIM files...", rim_paths.len());
+
+        for rim_path in &rim_paths {
+            let rim_name = rim_path.file_name().unwrap_or_default().to_string_lossy();
+            let rim_bytes = match fs::read(rim_path) {
+                Ok(b) => b,
+                Err(_) => continue,
+            };
+            let rim = match read_rim_from_bytes(&rim_bytes) {
+                Ok(r) => r,
+                Err(_) => continue,
+            };
+
+            for mdl_res in rim.resources.iter().filter(|r| r.resource_type.raw_id() == mdl_type) {
+                total_mdls += 1;
+                inspect_mdl_nodes(
+                    &format!("{}/{}", rim_name, mdl_res.resref),
+                    &mdl_res.data,
+                    &mut camera_nodes,
+                    &mut reference_nodes,
+                    &mut light_nodes,
+                    &mut emitter_nodes,
+                );
+            }
+        }
+    }
+
+    // Collect MDL data from KEY/BIF
+    if let Ok(chitin) = Chitin::read_from_root(game_dir) {
+        let key = chitin.key();
+        let mdl_key_resources: Vec<_> = key
+            .resources
+            .iter()
+            .filter(|r| r.resource_type.raw_id() == mdl_type)
+            .collect();
+
+        println!(
+            "Scanning chitin.key ({} MDL resources, seek-based)...",
+            mdl_key_resources.len()
+        );
+
+        for res in &mdl_key_resources {
+            total_mdls += 1;
+            let bif_index = res.resource_id.bif_index();
+            let mdl_data = match chitin
+                .key_file()
+                .read_resource_by_seek(bif_index, res.resource_id)
+            {
+                Ok(d) => d,
+                Err(_) => continue,
+            };
+
+            inspect_mdl_nodes(
+                &format!("KEY/{}", res.resref),
+                &mdl_data,
+                &mut camera_nodes,
+                &mut reference_nodes,
+                &mut light_nodes,
+                &mut emitter_nodes,
+            );
+        }
+    }
+
+    // Report
+    println!("\n============================================");
+    println!("NON-MESH NODE TYPE REPORT");
+    println!("============================================");
+    println!("Total MDLs scanned: {}\n", total_mdls);
+
+    // Camera
+    println!("--- Camera nodes (0x0009): {} found ---", camera_nodes.len());
+    for (i, r) in camera_nodes.iter().enumerate().take(10) {
+        println!("  [{}] {} node_name=\"{}\"", i, r.source, r.node_name);
+    }
+    if camera_nodes.len() > 10 {
+        println!("  ... and {} more", camera_nodes.len() - 10);
+    }
+
+    // Reference
+    println!(
+        "\n--- Reference nodes (0x0011): {} found ---",
+        reference_nodes.len()
+    );
+    for (i, r) in reference_nodes.iter().enumerate().take(20) {
+        println!(
+            "  [{}] {} node_name=\"{}\" ref_model=\"{}\" reattachable={}",
+            i,
+            r.source,
+            r.node_name,
+            r.extra.get("ref_model").unwrap_or(&String::new()),
+            r.extra.get("reattachable").unwrap_or(&String::new()),
+        );
+    }
+    if reference_nodes.len() > 20 {
+        println!("  ... and {} more", reference_nodes.len() - 20);
+    }
+
+    // Light
+    println!(
+        "\n--- Light nodes (0x0003): {} found ---",
+        light_nodes.len()
+    );
+    for (i, r) in light_nodes.iter().enumerate().take(10) {
+        println!(
+            "  [{}] {} node_name=\"{}\" flareradius={} priority={} shadow={} generateflare={}",
+            i,
+            r.source,
+            r.node_name,
+            r.extra.get("flareradius").unwrap_or(&String::new()),
+            r.extra.get("priority").unwrap_or(&String::new()),
+            r.extra.get("shadow").unwrap_or(&String::new()),
+            r.extra.get("generateflare").unwrap_or(&String::new()),
+        );
+    }
+    if light_nodes.len() > 10 {
+        println!("  ... and {} more", light_nodes.len() - 10);
+    }
+
+    // Emitter
+    println!(
+        "\n--- Emitter nodes (0x0005): {} found ---",
+        emitter_nodes.len()
+    );
+    let mut update_values: BTreeMap<String, u64> = BTreeMap::new();
+    let mut render_values: BTreeMap<String, u64> = BTreeMap::new();
+    let mut blend_values: BTreeMap<String, u64> = BTreeMap::new();
+    for r in &emitter_nodes {
+        if let Some(v) = r.extra.get("update") {
+            *update_values.entry(v.clone()).or_insert(0) += 1;
+        }
+        if let Some(v) = r.extra.get("render") {
+            *render_values.entry(v.clone()).or_insert(0) += 1;
+        }
+        if let Some(v) = r.extra.get("blend") {
+            *blend_values.entry(v.clone()).or_insert(0) += 1;
+        }
+    }
+    for (i, r) in emitter_nodes.iter().enumerate().take(10) {
+        println!(
+            "  [{}] {} node_name=\"{}\" update=\"{}\" render=\"{}\" blend=\"{}\" texture=\"{}\"",
+            i,
+            r.source,
+            r.node_name,
+            r.extra.get("update").unwrap_or(&String::new()),
+            r.extra.get("render").unwrap_or(&String::new()),
+            r.extra.get("blend").unwrap_or(&String::new()),
+            r.extra.get("texture").unwrap_or(&String::new()),
+        );
+    }
+    if emitter_nodes.len() > 10 {
+        println!("  ... and {} more", emitter_nodes.len() - 10);
+    }
+    println!("\n  Emitter 'update' (type) distribution:");
+    for (val, count) in &update_values {
+        println!("    \"{}\": {}x", val, count);
+    }
+    println!("  Emitter 'render' distribution:");
+    for (val, count) in &render_values {
+        println!("    \"{}\": {}x", val, count);
+    }
+    println!("  Emitter 'blend' distribution:");
+    for (val, count) in &blend_values {
+        println!("    \"{}\": {}x", val, count);
+    }
+}
+
+struct NodeReport {
+    source: String,
+    node_name: String,
+    extra: BTreeMap<String, String>,
+}
+
+/// Walk a single MDL's raw binary node tree and collect non-mesh node data.
+#[allow(clippy::too_many_arguments)]
+fn inspect_mdl_nodes(
+    source: &str,
+    mdl_data: &[u8],
+    cameras: &mut Vec<NodeReport>,
+    references: &mut Vec<NodeReport>,
+    lights: &mut Vec<NodeReport>,
+    emitters: &mut Vec<NodeReport>,
+) {
+    const WRAPPER: usize = 12;
+    const MIN_HEADER: usize = WRAPPER + 0xC4;
+
+    if mdl_data.len() < MIN_HEADER {
+        return;
+    }
+
+    let h = &mdl_data[WRAPPER..];
+
+    // Name table for resolving node names
+    let name_offsets_ptr =
+        u32::from_le_bytes(h[0xB8..0xBC].try_into().unwrap()) as usize;
+    let name_count =
+        u32::from_le_bytes(h[0xBC..0xC0].try_into().unwrap()) as usize;
+
+    let names = read_name_table(h, name_offsets_ptr, name_count);
+
+    let root_offset = u32::from_le_bytes(h[0x28..0x2C].try_into().unwrap()) as usize;
+    let node_count = u32::from_le_bytes(h[0x2C..0x30].try_into().unwrap()) as usize;
+
+    // Walk nodes with explicit stack
+    let mut stack: Vec<usize> = vec![root_offset];
+    let mut visited = 0usize;
+
+    while let Some(offset) = stack.pop() {
+        if visited >= node_count {
+            break;
+        }
+        if offset + 0x50 > h.len() {
+            continue;
+        }
+        visited += 1;
+
+        let node_type = u16::from_le_bytes(h[offset..offset + 2].try_into().unwrap());
+        let node_id = u16::from_le_bytes(h[offset + 4..offset + 6].try_into().unwrap()) as usize;
+        let node_name = if node_id < names.len() {
+            names[node_id].clone()
+        } else {
+            format!("Node_{}", node_id)
+        };
+
+        // Type-specific data starts at offset + 0x50 (after 80-byte base header)
+        let extra_start = offset + 0x50;
+
+        match node_type {
+            0x0009 => {
+                // Camera: 0 extra bytes
+                cameras.push(NodeReport {
+                    source: source.to_string(),
+                    node_name,
+                    extra: BTreeMap::new(),
+                });
+            }
+            0x0011 => {
+                // Reference: 36 extra bytes
+                if extra_start + 36 <= h.len() {
+                    let ref_model = read_raw_string(h, extra_start, 32);
+                    let reattachable = i32::from_le_bytes(
+                        h[extra_start + 0x20..extra_start + 0x24]
+                            .try_into()
+                            .unwrap(),
+                    );
+                    let mut extra = BTreeMap::new();
+                    extra.insert("ref_model".to_string(), ref_model);
+                    extra.insert("reattachable".to_string(), reattachable.to_string());
+                    references.push(NodeReport {
+                        source: source.to_string(),
+                        node_name,
+                        extra,
+                    });
+                }
+            }
+            0x0003 => {
+                // Light: 92 extra bytes
+                if extra_start + 92 <= h.len() {
+                    let flareradius = f32::from_le_bytes(
+                        h[extra_start..extra_start + 4].try_into().unwrap(),
+                    );
+                    let priority = i32::from_le_bytes(
+                        h[extra_start + 0x40..extra_start + 0x44]
+                            .try_into()
+                            .unwrap(),
+                    );
+                    let shadow = i32::from_le_bytes(
+                        h[extra_start + 0x4C..extra_start + 0x50]
+                            .try_into()
+                            .unwrap(),
+                    );
+                    let generateflare = i32::from_le_bytes(
+                        h[extra_start + 0x54..extra_start + 0x58]
+                            .try_into()
+                            .unwrap(),
+                    );
+                    let mut extra = BTreeMap::new();
+                    extra.insert("flareradius".to_string(), format!("{}", flareradius));
+                    extra.insert("priority".to_string(), priority.to_string());
+                    extra.insert("shadow".to_string(), shadow.to_string());
+                    extra.insert("generateflare".to_string(), generateflare.to_string());
+                    lights.push(NodeReport {
+                        source: source.to_string(),
+                        node_name,
+                        extra,
+                    });
+                }
+            }
+            0x0005 => {
+                // Emitter: 224 extra bytes
+                if extra_start + 224 <= h.len() {
+                    let update = read_raw_string(h, extra_start + 0x20, 32);
+                    let render = read_raw_string(h, extra_start + 0x40, 32);
+                    let blend = read_raw_string(h, extra_start + 0x60, 32);
+                    let texture = read_raw_string(h, extra_start + 0x80, 32);
+                    let mut extra = BTreeMap::new();
+                    extra.insert("update".to_string(), update);
+                    extra.insert("render".to_string(), render);
+                    extra.insert("blend".to_string(), blend);
+                    extra.insert("texture".to_string(), texture);
+                    emitters.push(NodeReport {
+                        source: source.to_string(),
+                        node_name,
+                        extra,
+                    });
+                }
+            }
+            _ => {}
+        }
+
+        // Push children
+        let children_array_offset =
+            u32::from_le_bytes(h[offset + 0x2C..offset + 0x30].try_into().unwrap()) as usize;
+        let child_count =
+            u32::from_le_bytes(h[offset + 0x30..offset + 0x34].try_into().unwrap()) as usize;
+
+        for i in 0..child_count {
+            let ptr = children_array_offset + i * 4;
+            if ptr + 4 > h.len() {
+                break;
+            }
+            let child_offset =
+                u32::from_le_bytes(h[ptr..ptr + 4].try_into().unwrap()) as usize;
+            stack.push(child_offset);
+        }
+    }
+}
+
+/// Read the name table from raw model data.
+fn read_name_table(model_data: &[u8], offsets_ptr: usize, count: usize) -> Vec<String> {
+    let mut names = Vec::with_capacity(count);
+    for i in 0..count {
+        let ptr_offset = offsets_ptr + i * 4;
+        if ptr_offset + 4 > model_data.len() {
+            break;
+        }
+        let name_offset =
+            u32::from_le_bytes(model_data[ptr_offset..ptr_offset + 4].try_into().unwrap())
+                as usize;
+        names.push(read_raw_string(model_data, name_offset, 64));
+    }
+    names
+}
+
+/// Read a null-terminated string from raw bytes (max_len bounds).
+fn read_raw_string(data: &[u8], offset: usize, max_len: usize) -> String {
+    if offset >= data.len() {
+        return String::new();
+    }
+    let end = (offset + max_len).min(data.len());
+    let slice = &data[offset..end];
+    let nul_pos = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
+    String::from_utf8_lossy(&slice[..nul_pos]).into_owned()
 }
 
 // ---------------------------------------------------------------------------

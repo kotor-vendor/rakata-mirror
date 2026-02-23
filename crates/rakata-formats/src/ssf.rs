@@ -35,7 +35,7 @@ use thiserror::Error;
 
 use rakata_core::StrRef;
 
-use crate::binary::{self, DecodeBinary, EncodeBinary};
+use crate::binary::{self, write_u32, DecodeBinary, EncodeBinary};
 
 /// SSF header size in bytes.
 const FILE_HEADER_SIZE: usize = 12;
@@ -300,6 +300,8 @@ pub fn read_ssf_from_bytes(bytes: &[u8]) -> Result<Ssf, SsfBinaryError> {
         "sound table",
     )?;
 
+    // Read core sound table: each entry is a 4-byte StrRef stored as i32 LE.
+    // Reinterpret u32 → i32 via LE byte pattern to preserve sign (-1 = unset).
     let mut sounds = [StrRef::invalid(); SOUND_SLOT_COUNT];
     for (index, slot) in sounds.iter_mut().enumerate() {
         let base = sound_table_offset_usize + index * SOUND_ENTRY_SIZE;
@@ -349,6 +351,8 @@ pub fn write_ssf<W: Write>(writer: &mut W, ssf: &Ssf) -> Result<(), SsfBinaryErr
         writer.write_all(&vec![0_u8; sound_table_offset - FILE_HEADER_SIZE])?;
     }
 
+    // StrRef stores i32 internally; reinterpret as u32 for LE serialization
+    // (i32 and u32 share the same LE byte representation).
     for strref in &ssf.sounds {
         writer.write_all(&u32::from_le_bytes(strref.raw().to_le_bytes()).to_le_bytes())?;
     }
@@ -365,12 +369,6 @@ pub fn write_ssf_to_vec(ssf: &Ssf) -> Result<Vec<u8>, SsfBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_ssf(&mut cursor, ssf)?;
     Ok(cursor.into_inner())
-}
-
-fn write_u32<W: Write>(writer: &mut W, value: u32) -> Result<(), SsfBinaryError> {
-    writer
-        .write_all(&value.to_le_bytes())
-        .map_err(SsfBinaryError::from)
 }
 
 #[cfg(test)]

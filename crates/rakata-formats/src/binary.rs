@@ -131,6 +131,11 @@ pub fn read_f32(bytes: &[u8], offset: usize) -> Result<f32, BinaryLayoutError> {
     Ok(f32::from_le_bytes(read_array::<4>(bytes, offset, "f32")?))
 }
 
+/// Writes a single byte.
+pub fn write_u8<W: Write>(writer: &mut W, value: u8) -> std::io::Result<()> {
+    writer.write_all(&[value])
+}
+
 /// Writes little-endian `u16`.
 pub fn write_u16<W: Write>(writer: &mut W, value: u16) -> std::io::Result<()> {
     writer.write_all(&value.to_le_bytes())
@@ -139,6 +144,21 @@ pub fn write_u16<W: Write>(writer: &mut W, value: u16) -> std::io::Result<()> {
 /// Writes little-endian `u32`.
 pub fn write_u32<W: Write>(writer: &mut W, value: u32) -> std::io::Result<()> {
     writer.write_all(&value.to_le_bytes())
+}
+
+/// Writes little-endian `u64`.
+pub fn write_u64<W: Write>(writer: &mut W, value: u64) -> std::io::Result<()> {
+    writer.write_all(&value.to_le_bytes())
+}
+
+/// Writes little-endian `f32`.
+pub fn write_f32<W: Write>(writer: &mut W, value: f32) -> std::io::Result<()> {
+    writer.write_all(&value.to_le_bytes())
+}
+
+/// Writes a 4-byte tag.
+pub fn write_fourcc<W: Write>(writer: &mut W, tag: [u8; 4]) -> std::io::Result<()> {
+    writer.write_all(&tag)
 }
 
 /// Encodes `text` as Windows-1252 and writes it to `writer`.
@@ -249,9 +269,23 @@ mod tests {
     #[test]
     fn writes_little_endian_primitives() {
         let mut out = Vec::new();
+        write_u8(&mut out, 0xAB).expect("write u8");
         write_u16(&mut out, 0x1234).expect("write u16");
         write_u32(&mut out, 0x1234_5678).expect("write u32");
-        assert_eq!(out, vec![0x34, 0x12, 0x78, 0x56, 0x34, 0x12]);
+        write_u64(&mut out, 0x0102_0304_0506_0708).expect("write u64");
+        write_f32(&mut out, 1.0_f32).expect("write f32");
+        write_fourcc(&mut out, *b"RIM ").expect("write fourcc");
+        assert_eq!(
+            out,
+            vec![
+                0xAB, // u8
+                0x34, 0x12, // u16
+                0x78, 0x56, 0x34, 0x12, // u32
+                0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, // u64
+                0x00, 0x00, 0x80, 0x3f, // f32 = 1.0
+                b'R', b'I', b'M', b' ', // fourcc
+            ]
+        );
     }
 
     #[derive(Debug, PartialEq, Eq)]

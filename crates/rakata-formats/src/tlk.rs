@@ -52,7 +52,7 @@ use rakata_core::{
     LanguageId, ResRef, ResRefError, TextEncoding,
 };
 
-use crate::binary::{self, DecodeBinary, EncodeBinary};
+use crate::binary::{self, write_f32, write_u32, DecodeBinary, EncodeBinary};
 
 /// TLK file type marker.
 const TLK_MAGIC: &[u8; 4] = b"TLK ";
@@ -362,12 +362,14 @@ pub fn write_tlk<W: Write>(writer: &mut W, tlk: &Tlk) -> Result<(), TlkBinaryErr
     )
     .map_err(|_| TlkBinaryError::ValueOverflow("entries_offset"))?;
 
+    // --- Write 20-byte header ---
     writer.write_all(TLK_MAGIC)?;
     writer.write_all(TLK_VERSION_V3)?;
-    writer.write_all(&tlk.language_id.raw().to_le_bytes())?;
-    writer.write_all(&entry_count.to_le_bytes())?;
-    writer.write_all(&entries_offset.to_le_bytes())?;
+    write_u32(writer, tlk.language_id.raw())?;
+    write_u32(writer, entry_count)?;
+    write_u32(writer, entries_offset)?;
 
+    // --- Write entry table (40 bytes each) and accumulate text blob ---
     let mut text_blob = Vec::new();
     for (entry_index, entry) in tlk.entries.iter().enumerate() {
         let normalized = entry.normalized();
@@ -393,17 +395,18 @@ pub fn write_tlk<W: Write>(writer: &mut W, tlk: &Tlk) -> Result<(), TlkBinaryErr
             flags |= 0x0004;
         }
 
-        writer.write_all(&flags.to_le_bytes())?;
+        write_u32(writer, flags)?;
         write_resref_field(writer, &normalized.voiceover)?;
-        writer.write_all(&normalized.volume_var.to_le_bytes())?;
-        writer.write_all(&normalized.pitch_var.to_le_bytes())?;
-        writer.write_all(&text_offset.to_le_bytes())?;
-        writer.write_all(&text_length.to_le_bytes())?;
-        writer.write_all(&normalized.sound_length.to_le_bytes())?;
+        write_u32(writer, normalized.volume_var)?;
+        write_u32(writer, normalized.pitch_var)?;
+        write_u32(writer, text_offset)?;
+        write_u32(writer, text_length)?;
+        write_f32(writer, normalized.sound_length)?;
 
         text_blob.extend_from_slice(&text_bytes);
     }
 
+    // --- Write concatenated text blob ---
     writer.write_all(&text_blob)?;
     Ok(())
 }

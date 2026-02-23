@@ -163,6 +163,13 @@ pub(crate) mod node_offsets {
 /// See `docs/notes/evidence_log.md` §MdlNodeTriMesh.
 pub(crate) const MESH_EXTRA_SIZE: usize = 0x14C;
 
+/// Extra header size for DanglyMesh nodes beyond TriMesh (28 bytes = 0x1C).
+///
+/// MdlNodeDanglyMesh is 440 bytes total (412 TriMesh + 28 extra).
+/// Verified via Ghidra struct `MdlNodeDanglyMesh` and `InputBinary::ResetDangly`
+/// (`0x004a0100`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+pub(crate) const DANGLY_EXTRA_SIZE: usize = 0x1C;
+
 /// Size of a single MaxFace entry in the face array (32 bytes).
 ///
 /// Layout: plane_normal(3×f32) + plane_distance(f32) + surface_id(u32)
@@ -210,6 +217,31 @@ pub(crate) mod mesh_offsets {
     /// Verified via `ResetTriMeshParts`: `field60_0x198` relocated as
     /// `param_2 + offset`.
     pub const MDX_OFFSET: usize = 0x148;
+}
+
+/// Offsets within a DanglyMesh extra header (relative to dangly extra start,
+/// i.e. byte 0x19C from the node base, immediately after the TriMesh header).
+///
+/// Verified via `InputBinary::ResetDangly` (`0x004a0100`) and Ghidra struct
+/// `MdlNodeDanglyMesh` (440 bytes total).
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+pub(crate) mod dangly_offsets {
+    /// Per-vertex constraint values CExoArrayList pointer (u32, relocated). Extra +0x00.
+    pub const CONSTRAINTS_PTR: usize = 0x00;
+    /// Number of constraint values (u32, CExoArrayList.size). Extra +0x04.
+    pub const CONSTRAINTS_COUNT: usize = 0x04;
+    // 0x08: CExoArrayList allocated count (ignored on read)
+    /// Maximum displacement distance (f32). Extra +0x0C.
+    pub const DISPLACEMENT: usize = 0x0C;
+    /// Spring tightness factor (f32). Extra +0x10.
+    pub const TIGHTNESS: usize = 0x10;
+    /// Oscillation period (f32). Extra +0x14.
+    pub const PERIOD: usize = 0x14;
+    /// Conditional data pointer (u32, relocated if vertex_count > 0). Extra +0x18.
+    ///
+    /// Not yet used — reserved for future implementation.
+    #[allow(dead_code)]
+    pub const DATA_PTR: usize = 0x18;
 }
 
 /// Bitflags for node type identification in the on-disk binary format.

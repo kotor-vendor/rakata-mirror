@@ -314,6 +314,8 @@ pub use mdl::MdlCamera;
 pub use mdl::MdlController;
 /// MDL controller type enum.
 pub use mdl::MdlControllerType;
+/// In-memory MDL dangly mesh node data type.
+pub use mdl::MdlDangly;
 /// In-memory MDL emitter node data type.
 pub use mdl::MdlEmitter;
 /// MDL parsing error type.

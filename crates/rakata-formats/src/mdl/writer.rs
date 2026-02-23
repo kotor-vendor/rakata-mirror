@@ -8,8 +8,8 @@ use crate::binary::{write_f32, write_u16, write_u32};
 use super::controllers::MdlController;
 use super::types::MdlNodeData;
 use super::{
-    header_offsets, mesh_offsets, node_offsets, Mdl, MdlError, MdlNode, MESH_EXTRA_SIZE,
-    NODE_HEADER_SIZE,
+    dangly_offsets, header_offsets, mesh_offsets, node_offsets, Mdl, MdlError, MdlNode,
+    DANGLY_EXTRA_SIZE, MESH_EXTRA_SIZE, NODE_HEADER_SIZE,
 };
 
 /// Writes an MDL file structure to a writer.
@@ -163,9 +163,28 @@ impl MdlWriter {
             _ => {}
         }
 
-        // Write Mesh Header if this is a mesh-derived variant
-        if let Some(mesh) = node.node_data.mesh() {
-            self.write_mesh_header(mesh)?;
+        // Phase 1: Write all headers contiguously (mesh + subtype).
+        // The binary format requires headers to be contiguous, with array
+        // data following separately (pointed to by CExoArrayList pointers).
+        let mesh_header_pos = if let Some(mesh) = node.node_data.mesh() {
+            Some(self.write_mesh_header(mesh)?)
+        } else {
+            None
+        };
+
+        // Write mesh subtype extra headers (immediately after TriMesh header).
+        let dangly_header_pos = if let MdlNodeData::Dangly(dangly) = &node.node_data {
+            Some(self.write_dangly_header(dangly)?)
+        } else {
+            None
+        };
+
+        // Phase 2: Write array data (faces, constraints, etc.) after all headers.
+        if let (Some(mesh), Some(mhp)) = (node.node_data.mesh(), mesh_header_pos) {
+            self.write_mesh_arrays(mesh, mhp)?;
+        }
+        if let (MdlNodeData::Dangly(dangly), Some(dhp)) = (&node.node_data, dangly_header_pos) {
+            self.write_dangly_arrays(dangly, dhp)?;
         }
 
         // Write Controllers
@@ -243,11 +262,12 @@ impl MdlWriter {
         Ok(node_start_offset)
     }
 
-    fn write_mesh_header(&mut self, mesh: &super::MdlMesh) -> Result<(), MdlError> {
-        // Write mesh extra header (332 bytes = MESH_EXTRA_SIZE).
-        // If we have a raw header from reading, start with it to preserve
-        // non-pointer fields (bounding box, colors, textures, UV params, etc.).
-        // Otherwise, start with a zeroed header for new meshes.
+    /// Writes the 332-byte mesh extra header only (no array data).
+    ///
+    /// Returns the header position for deferred backpatching by
+    /// [`write_mesh_arrays`]. All CExoArrayList pointer regions are zeroed
+    /// to avoid stale offsets; they get backpatched when the arrays are written.
+    fn write_mesh_header(&mut self, mesh: &super::MdlMesh) -> Result<u64, MdlError> {
         let header_pos = self.buffer.position();
         if mesh.mesh_header_raw.len() == MESH_EXTRA_SIZE {
             self.buffer.write_all(&mesh.mesh_header_raw)?;
@@ -271,7 +291,33 @@ impl MdlWriter {
         self.buffer.write_all(&[0u8; 4])?;
         self.buffer.set_position(save);
 
-        // Write face data (32 bytes per MaxFace entry).
+        // Vertex count and flags are written now (not deferred) since they
+        // don't depend on array positions.
+        let save2 = self.buffer.position();
+        self.buffer
+            .set_position(header_pos + mesh_offsets::VERTEX_COUNT as u64);
+        write_u16(&mut self.buffer, mesh.vertex_count)?;
+        self.buffer
+            .set_position(header_pos + mesh_offsets::SHADOW as u64);
+        self.buffer.write_all(&[if mesh.shadow { 1 } else { 0 }])?;
+        self.buffer
+            .set_position(header_pos + mesh_offsets::RENDER as u64);
+        self.buffer.write_all(&[if mesh.render { 1 } else { 0 }])?;
+        self.buffer.set_position(save2);
+
+        Ok(header_pos)
+    }
+
+    /// Writes face array data and backpatches the mesh header's face pointer.
+    ///
+    /// Must be called after all contiguous headers (mesh + subtype) are written,
+    /// so the array data sits after the header block — matching the binary format
+    /// layout where headers are contiguous and data follows.
+    fn write_mesh_arrays(
+        &mut self,
+        mesh: &super::MdlMesh,
+        mesh_header_pos: u64,
+    ) -> Result<(), MdlError> {
         let face_count = mesh.faces.len() as u32;
         let mut face_offset = 0u32;
 
@@ -292,30 +338,15 @@ impl MdlWriter {
             }
         }
 
-        // Backpatch mesh header fields.
+        // Backpatch face CExoArrayList: ptr, count, alloc
         let save_end = self.buffer.position();
-
-        // Face CExoArrayList: ptr, count, alloc
         self.buffer
-            .set_position(header_pos + mesh_offsets::FACE_ARRAY_OFFSET as u64);
+            .set_position(mesh_header_pos + mesh_offsets::FACE_ARRAY_OFFSET as u64);
         write_u32(&mut self.buffer, face_offset)?;
         write_u32(&mut self.buffer, face_count)?;
         write_u32(&mut self.buffer, face_count)?; // alloc = count on disk
-
-        // Vertex count
-        self.buffer
-            .set_position(header_pos + mesh_offsets::VERTEX_COUNT as u64);
-        write_u16(&mut self.buffer, mesh.vertex_count)?;
-
-        // Render/shadow flags
-        self.buffer
-            .set_position(header_pos + mesh_offsets::SHADOW as u64);
-        self.buffer.write_all(&[if mesh.shadow { 1 } else { 0 }])?;
-        self.buffer
-            .set_position(header_pos + mesh_offsets::RENDER as u64);
-        self.buffer.write_all(&[if mesh.render { 1 } else { 0 }])?;
-
         self.buffer.set_position(save_end);
+
         Ok(())
     }
 
@@ -454,6 +485,61 @@ impl MdlWriter {
 
         // Reserved: 21 bytes at +0xCB..+0xE0 — write verbatim
         self.buffer.write_all(&emitter.reserved)?;
+
+        Ok(())
+    }
+
+    /// Writes the 28-byte DanglyMesh extra header (inline scalars only).
+    ///
+    /// Returns the header position for deferred backpatching of the constraint
+    /// array pointer by [`write_dangly_arrays`].
+    fn write_dangly_header(&mut self, dangly: &super::MdlDangly) -> Result<u64, MdlError> {
+        let header_pos = self.buffer.position();
+
+        // Start with raw header if available (preserves the conditional data
+        // pointer at +0x18 for roundtrip fidelity).
+        if dangly.dangly_header_raw.len() == DANGLY_EXTRA_SIZE {
+            self.buffer.write_all(&dangly.dangly_header_raw)?;
+        } else {
+            self.buffer.write_all(&[0u8; DANGLY_EXTRA_SIZE])?;
+        }
+
+        // Write inline scalar fields now (they don't need deferred backpatching).
+        let save = self.buffer.position();
+        self.buffer
+            .set_position(header_pos + dangly_offsets::DISPLACEMENT as u64);
+        write_f32(&mut self.buffer, dangly.displacement)?;
+        write_f32(&mut self.buffer, dangly.tightness)?;
+        write_f32(&mut self.buffer, dangly.period)?;
+        self.buffer.set_position(save);
+
+        Ok(header_pos)
+    }
+
+    /// Writes the constraint float array and backpatches the dangly header pointer.
+    fn write_dangly_arrays(
+        &mut self,
+        dangly: &super::MdlDangly,
+        dangly_header_pos: u64,
+    ) -> Result<(), MdlError> {
+        let constraints_count = dangly.constraints.len() as u32;
+        let mut constraints_ptr = 0u32;
+
+        if constraints_count > 0 {
+            constraints_ptr = self.buffer.position() as u32 - 12;
+            for &val in &dangly.constraints {
+                write_f32(&mut self.buffer, val)?;
+            }
+        }
+
+        // Backpatch CExoArrayList: ptr, count, alloc
+        let save_end = self.buffer.position();
+        self.buffer
+            .set_position(dangly_header_pos + dangly_offsets::CONSTRAINTS_PTR as u64);
+        write_u32(&mut self.buffer, constraints_ptr)?;
+        write_u32(&mut self.buffer, constraints_count)?;
+        write_u32(&mut self.buffer, constraints_count)?; // alloc = count on disk
+        self.buffer.set_position(save_end);
 
         Ok(())
     }

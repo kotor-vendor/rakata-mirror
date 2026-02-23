@@ -10,9 +10,9 @@ use super::types::{
     MdlSaber, MdlSkin,
 };
 use super::{
-    header_offsets, mesh_offsets, node_flags, node_offsets, Mdl, MdlError, MdlNode,
-    EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE, MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE,
-    NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE,
+    dangly_offsets, header_offsets, mesh_offsets, node_flags, node_offsets, Mdl, MdlError, MdlNode,
+    DANGLY_EXTRA_SIZE, EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE, MDL_WRAPPER_SIZE,
+    MESH_EXTRA_SIZE, NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE,
 };
 
 /// Reads an MDL file from the given reader.
@@ -313,7 +313,8 @@ fn read_node(
         } else if (flags & node_flags::AABB) != 0 {
             MdlNodeData::Aabb(MdlAabb { mesh })
         } else if (flags & node_flags::DANGLY) != 0 {
-            MdlNodeData::Dangly(MdlDangly { mesh })
+            let dangly = read_dangly_extra(bytes, current_offset + MESH_EXTRA_SIZE, mesh)?;
+            MdlNodeData::Dangly(dangly)
         } else if (flags & node_flags::ANIM) != 0 {
             MdlNodeData::AnimMesh(MdlAnimMesh { mesh })
         } else if (flags & node_flags::SKIN) != 0 {
@@ -573,5 +574,55 @@ fn read_emitter_header(bytes: &[u8], offset: usize) -> Result<super::types::MdlE
         frame_blending,
         depth_texture_name,
         reserved,
+    })
+}
+
+/// Reads DanglyMesh extension fields (28 extra bytes after the TriMesh header).
+///
+/// Parses the constraint array (per-vertex floats) and three inline physics
+/// parameters. The raw 28-byte header is preserved for roundtrip fidelity.
+///
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+fn read_dangly_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlDangly, MdlError> {
+    check_slice_in_bounds(bytes, offset, DANGLY_EXTRA_SIZE, "dangly_extra")?;
+
+    // Preserve raw header for roundtrip (contains CExoArrayList and data pointer).
+    let dangly_header_raw = bytes[offset..offset + DANGLY_EXTRA_SIZE].to_vec();
+
+    // CExoArrayList<float> at +0x00: ptr, count, alloc
+    let constraints_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + dangly_offsets::CONSTRAINTS_PTR)?,
+        "dangly_constraints_ptr",
+    )?;
+    let constraints_count = read_u32(bytes, offset + dangly_offsets::CONSTRAINTS_COUNT)? as usize;
+
+    let displacement = read_f32(bytes, offset + dangly_offsets::DISPLACEMENT)?;
+    let tightness = read_f32(bytes, offset + dangly_offsets::TIGHTNESS)?;
+    let period = read_f32(bytes, offset + dangly_offsets::PERIOD)?;
+
+    // Read constraint float array from the content blob.
+    let mut constraints = Vec::with_capacity(constraints_count);
+    if constraints_count > 0 && constraints_ptr > 0 {
+        if constraints_ptr + (constraints_count * 4) <= bytes.len() {
+            for i in 0..constraints_count {
+                constraints.push(read_f32(bytes, constraints_ptr + (i * 4))?);
+            }
+        } else {
+            crate::trace_warn!(
+                constraints_ptr,
+                constraints_count,
+                bytes_len = bytes.len(),
+                "dangly constraints array extends beyond buffer"
+            );
+        }
+    }
+
+    Ok(MdlDangly {
+        mesh,
+        constraints,
+        displacement,
+        tightness,
+        period,
+        dangly_header_raw,
     })
 }

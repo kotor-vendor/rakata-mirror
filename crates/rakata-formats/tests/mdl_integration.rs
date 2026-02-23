@@ -1,6 +1,6 @@
 use rakata_formats::{
     read_mdl_from_bytes, write_mdl_to_vec, Mdl, MdlCamera, MdlController, MdlControllerType,
-    MdlEmitter, MdlFace, MdlKey, MdlLight, MdlMesh, MdlNode, MdlNodeData, MdlReference,
+    MdlDangly, MdlEmitter, MdlFace, MdlKey, MdlLight, MdlMesh, MdlNode, MdlNodeData, MdlReference,
 };
 
 /// Builds a synthetic test model exercising hierarchy, mesh, skin, and controllers.
@@ -169,10 +169,41 @@ fn create_test_model() -> Mdl {
         header_unknown_06: [0; 10],
     };
 
+    let dangly = MdlNode {
+        name: "hair_g".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [0.0, 0.0, 1.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Dangly(MdlDangly {
+            mesh: MdlMesh {
+                mesh_header_raw: vec![],
+                vertices: vec![],
+                faces: vec![MdlFace {
+                    vertex_indices: [0, 1, 2],
+                    ..MdlFace::default()
+                }],
+                vertex_count: 3,
+                render: true,
+                shadow: false,
+            },
+            constraints: vec![0.0, 0.5, 1.0],
+            displacement: 0.25,
+            tightness: 10.0,
+            period: 1.5,
+            dangly_header_raw: vec![],
+        }),
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
+    };
+
     let root = MdlNode {
         name: "test_model".to_string(),
         parent_index: None,
-        children: vec![body, skin_node, dummy, camera, reference, light, emitter],
+        children: vec![
+            body, skin_node, dummy, camera, reference, light, emitter, dangly,
+        ],
         position: [0.0, 0.0, 0.0],
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Base,
@@ -192,7 +223,7 @@ fn create_test_model() -> Mdl {
     Mdl {
         root_node: root,
         supermodel_name: "NULL".to_string(),
-        node_count: 8,
+        node_count: 9,
         classification: 0,
     }
 }
@@ -213,8 +244,8 @@ fn test_read_synthetic_mdl() {
 
     // Root
     assert_eq!(mdl.root_node.name, "test_model");
-    assert_eq!(mdl.node_count, 8);
-    assert_eq!(mdl.root_node.children.len(), 7);
+    assert_eq!(mdl.node_count, 9);
+    assert_eq!(mdl.root_node.children.len(), 8);
 
     // Header fields
     assert_eq!(mdl.supermodel_name, "NULL");
@@ -308,6 +339,25 @@ fn test_read_synthetic_mdl() {
         assert!(!emitter_data.frame_blending);
     } else {
         panic!("emit_1 should have Emitter node data");
+    }
+
+    // Dangly node (28 extra bytes beyond TriMesh)
+    let dangly_node = get_node(&mdl.root_node, "hair_g").expect("Could not find 'hair_g'");
+    assert!(dangly_node.is_dangly(), "hair_g should be a dangly node");
+    assert_eq!(dangly_node.position[2], 1.0);
+    if let MdlNodeData::Dangly(dangly_data) = &dangly_node.node_data {
+        assert_eq!(dangly_data.constraints.len(), 3);
+        assert_eq!(dangly_data.constraints[0], 0.0);
+        assert_eq!(dangly_data.constraints[1], 0.5);
+        assert_eq!(dangly_data.constraints[2], 1.0);
+        assert_eq!(dangly_data.displacement, 0.25);
+        assert_eq!(dangly_data.tightness, 10.0);
+        assert_eq!(dangly_data.period, 1.5);
+        let mesh = dangly_data.mesh.vertex_count;
+        assert_eq!(mesh, 3);
+        assert_eq!(dangly_data.mesh.faces.len(), 1);
+    } else {
+        panic!("hair_g should have Dangly node data");
     }
 }
 

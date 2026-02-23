@@ -377,12 +377,38 @@ pub struct MdlAnimMesh {
 
 /// Dangly mesh with physics constraints.
 ///
-/// Extends [`MdlMesh`] with constraint and displacement data.
-/// Stub — extension fields will be populated in Slice 7.
+/// Extends [`MdlMesh`] with per-vertex constraint weights and physics parameters
+/// that control dangling geometry behavior (hair, cloaks, banners, etc.).
+///
+/// Binary layout: 28 extra bytes (0x1C) after the 332-byte TriMesh header.
+/// Verified via `InputBinary::ResetDangly` (`0x004a0100`) and Ghidra struct
+/// `MdlNodeDanglyMesh` (440 bytes total = 412 TriMesh + 28 extra).
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
 #[derive(Debug, Clone)]
 pub struct MdlDangly {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
+    /// Per-vertex constraint weights (float array).
+    ///
+    /// Each value constrains how much a vertex can move (0.0 = fully fixed,
+    /// higher = more freedom). Array length matches `mesh.vertex_count`.
+    /// Data pointed to by CExoArrayList at dangly extra +0x00.
+    pub constraints: Vec<f32>,
+    /// Maximum displacement distance (f32). Dangly extra +0x0C.
+    pub displacement: f32,
+    /// Spring tightness factor (f32). Dangly extra +0x10.
+    pub tightness: f32,
+    /// Oscillation period (f32). Dangly extra +0x14.
+    pub period: f32,
+    /// Raw bytes of the dangly extra header for roundtrip fidelity.
+    ///
+    /// Contains the CExoArrayList header (ptr + count + alloc) and the
+    /// conditional data pointer at +0x18, which are file-relative offsets
+    /// that become stale after re-serialization. Preserved verbatim so
+    /// pointer fields and padding are not lost.
+    ///
+    /// Empty for newly constructed dangly meshes.
+    pub dangly_header_raw: Vec<u8>,
 }
 
 /// AABB walkmesh tree node.

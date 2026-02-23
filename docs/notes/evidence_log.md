@@ -1645,18 +1645,18 @@ Because the binary format is self-describing (column_count is inline), the reade
 
 **Rust Impact**: The reader uses column_count from the binary header to determine value count per key, not a type-code lookup. Named constants (POSITION=8, ORIENTATION=20, SCALE=36) are provided for semantic access, but any u32 code is accepted.
 
-### MdlNode Binary Layout — Unknown Byte Regions (2026-02-23)
+### MdlNode Binary Layout — Full Field Map (2026-02-23)
 
-**Functions**: `InputBinary::ResetMdlNodeParts` (`0x004a0b60`), `MdlNode` struct (Ghidra `/KotOR Types/Rendering`, 80 bytes)
+**Functions**: `InputBinary::ResetMdlNodeParts` (`0x004a0b60`), `MdlNode::MdlNode` constructor (`0x00445210`), `CreateInstanceTreeR` (`0x00449200`), `MdlNode` struct (Ghidra `/KotOR Types/Rendering`, 80 bytes)
 
-The base `MdlNode` struct is 80 bytes (0x50). Byte-level audit of the full header:
+The base `MdlNode` struct is 80 bytes (0x50). Complete byte-level field map:
 
 | Node Offset | Size | Field | Status |
 |-------------|------|-------|--------|
-| +0x00 | 2 | `node_type` (u16) | **Known** — flags bitmask, read by dispatcher |
-| +0x02 | 2 | `node_id` (u16) | **Known** — read by `CreateInstanceTreeR` as `(short)node->field1_0x2` |
-| +0x04 | 2 | (unknown) | **Preserved** — `header_padding_02` in Rust. Ghidra shows `undefined2` at `field2_0x4`. Not accessed by any known function. |
-| +0x06 | 2 | (unknown) | **Preserved** — `header_unknown_06[0..2]`. Ghidra shows `undefined2` at `field3_0x6`. |
+| +0x00 | 2 | `node_type` (u16) | **Known** — flags bitmask, read by `ResetMdlNode` dispatcher |
+| +0x02 | 2 | `node_id` (u16) | **Known** — sequential 0..N-1, read by `CreateInstanceTreeR` as `(short)node->field1_0x2` |
+| +0x04 | 2 | `node_id_dup` (u16) | **Identified** — always identical to `node_id` at +0x02. Verified across 209 nodes in 4 vanilla K1 files (c_dewback, dor_lhr01, m01aa_01a, plc_فارobo): zero mismatches. Not read by any known engine function (not accessed in constructor, `ResetMdlNodeParts`, `InternalParseField`, `ControlDispatch`, or `CreateInstanceTreeR`). Possibly a legacy field or exporter artifact. Stored as `header_padding_02` in Rust. |
+| +0x06 | 2 | (padding) | **Identified** — always 0x0000 in all vanilla files. Pure struct alignment padding between the u16 fields and the u32 pointer at +0x08. |
 | +0x08 | 4 | name pointer | **Known** — relocated by `ResetMdlNodeParts`: `node[0x08] += base`. On disk, this is a relative offset to the name string within the MDL blob. |
 | +0x0C | 4 | parent pointer | **Known** — relocated if non-zero by `ResetMdlNodeParts`. On disk, relative offset to parent node. |
 | +0x10 | 12 | position (Vector) | **Known** — {x, y, z} as 3 × f32 |
@@ -1665,31 +1665,31 @@ The base `MdlNode` struct is 80 bytes (0x50). Byte-level audit of the full heade
 | +0x38 | 12 | controller keys CExoArray | **Known** — ptr(+0x38) + count(+0x3C) + alloc(+0x40), ptr relocated |
 | +0x44 | 12 | controller data CExoArray | **Known** — ptr(+0x44) + count(+0x48) + alloc(+0x4C), ptr relocated |
 
+All 80 bytes are now accounted for. No truly unknown fields remain — +0x04 is a redundant copy of node_id and +0x06 is alignment padding.
+
 **Relocated pointer regions** (+0x08, +0x0C): On re-serialization these contain stale absolute pointers and must be rewritten with correct relative offsets or zeroed if not used.
 
-**Rust Impact**: The 2-byte gap at +0x04 and the 2-byte gap at +0x06 (total 4 bytes between node_id and name pointer) must be preserved verbatim for roundtrip fidelity. These are stored as `header_padding_02: [u8; 2]` and the first 2 bytes of `header_unknown_06: [u8; 10]` in `MdlNode`. The remaining 8 bytes of `header_unknown_06` cover the name pointer (+0x08) and parent pointer (+0x0C) which are handled separately as relocated offsets.
+**Rust Impact**: The `header_padding_02` field at +0x04 preserves the node_id duplicate, and the first 2 bytes of `header_unknown_06` preserve the zero padding at +0x06. Both are preserved verbatim for roundtrip fidelity. The remaining 8 bytes of `header_unknown_06` cover the name and parent pointers (+0x08..+0x0F) which are overwritten on write with correct relative offsets.
 
-**Correction**: `header_unknown_06` stores bytes +0x06..+0x0F (10 bytes total). Of these, +0x06..+0x07 are the 2-byte unknown field, and +0x08..+0x0F cover the name pointer and parent pointer which are overwritten on write with correct values.
+### NewController Binary Layout — Full Field Map (2026-02-23)
 
-### NewController Binary Layout — Unknown Byte Regions (2026-02-23)
+**Functions**: `NewController::Control` (`0x00483330`), `NewController::GetFloatValue` (`0x00482bf0`), `NewController::GetKeyIndexAndAlpha` (`0x00482b70`), `NewController::ReportKeys` (`0x00485250`)
 
-**Struct**: `NewController` (Ghidra, 16 bytes, all fields initially `undefined`)
-
-Full byte-level layout derived from reader behavior and cross-referenced against `ResetMdlNodeParts` decompilation:
+**Struct**: `NewController` (Ghidra, 16 bytes). All 16 bytes are now fully accounted for:
 
 | Offset | Size | Field | Status |
 |--------|------|-------|--------|
-| +0x00 | 4 | `type_code` (u32) | **Known** — controller type identifier |
-| +0x04 | 2 | (unknown) | **Preserved** — `key_unknown_04` in Rust. Ghidra shows `undefined2`. Not accessed by `ResetMdlNodeParts` or any known consumer. |
-| +0x06 | 2 | `row_count` (u16) | **Known** — number of keyframes |
-| +0x08 | 2 | `time_data_offset` (u16) | **Known** — offset into controller data array for time values |
-| +0x0A | 2 | `data_offset` (u16) | **Known** — offset into controller data array for value data |
-| +0x0C | 1 | `column_count` (u8) | **Known** — number of float values per keyframe row |
-| +0x0D | 3 | (padding) | **Preserved** — `key_unknown_0d` in Rust. Likely struct alignment padding to 16-byte boundary. |
+| +0x00 | 4 | `type_code` (u32) | **Known** — property byte offset into the Part struct. The type_code IS the offset: e.g. Position=8 means Part+0x08. Used directly in `NewController::Control` as `*(float *)(part_ptr + type_code)`. |
+| +0x04 | 2 | `supermodel_link` (i16) | **Identified** — supermodel property link offset. In `NewController::Control`: when != -1 (0xFFFF), the engine reads a base value from the supermodel's Part struct at this offset and adds it to the interpolated result (additive blending). When -1, no supermodel blending occurs. Stored as `key_unknown_04` in Rust. |
+| +0x06 | 2 | `row_count` (u16) | **Known** — number of keyframes. Confirmed by `GetFloatValue` which reads `*(ushort *)((int)&this->field1_0x4 + 2)` = u16 at +0x06. |
+| +0x08 | 2 | `time_data_offset` (u16) | **Known** — float-array index for time values. Confirmed by `GetFloatValue` at `*(ushort *)&this->field2_0x8`. |
+| +0x0A | 2 | `data_offset` (u16) | **Known** — float-array index for value data. Confirmed by `GetFloatValue` at `*(ushort *)((int)&this->field2_0x8 + 2)`. |
+| +0x0C | 1 | `value_type_and_flags` (u8) | **Identified** — compound byte with two sub-fields. Low nibble (`& 0x0F`): value type discriminator (1=float, 2 or 4=quaternion, 3=vector). High nibble (`& 0xF0`): flags, where 0x10=bezier interpolation. In `NewController::Control`, the low nibble selects the interpolation path (Lerp for float, Slerp for quaternion, VectorLerp for vector), and the high nibble selects cubic Bezier interpolation when 0x10 is set. Previously named `column_count` — the low nibble happens to match the float count per row (1 for float, 3 for vector, 4 for quaternion), which is why the column_count interpretation worked for reading. |
+| +0x0D | 3 | (padding) | **Confirmed** — struct alignment padding to 16-byte boundary. Checked `NewController::Control`, `GetFloatValue`, `GetKeyIndexAndAlpha`, and `ReportKeys` — none access bytes at +0x0D, +0x0E, or +0x0F. Stored as `key_unknown_0d` in Rust. |
 
-**Verification method**: Byte offsets confirmed by reading controller headers from vanilla `c_dewback.mdl` and cross-referencing field values (type codes match known controller types, row_count matches keyframe counts, column_count matches expected value widths for position/orientation/scale controllers).
+**Verification method**: Primary evidence from `NewController::Control` decompilation at `0x00483330` (101 lines), which is the runtime controller evaluation function called from `MdlNode::InternalControl` (`0x004854d0`). Cross-validated against `GetFloatValue`, `GetKeyIndexAndAlpha`, and `ReportKeys` — all four functions access the same field layout consistently. Hex dump of vanilla controller headers confirms patterns (supermodel_link is commonly -1/0xFFFF for non-blended controllers).
 
-**Rust Impact**: The 2 bytes at +0x04 and 3 bytes at +0x0D must be preserved verbatim. These are stored as `key_unknown_04: [u8; 2]` and `key_unknown_0d: [u8; 3]` in `MdlController`.
+**Rust Impact**: The 2 bytes at +0x04 (`supermodel_link`) and 3 bytes at +0x0D (padding) are preserved verbatim as `key_unknown_04: [u8; 2]` and `key_unknown_0d: [u8; 3]` in `MdlController`. The `column_count` field name in the Rust struct should be updated to `value_type_and_flags` to reflect its true semantics. Future work: expose `supermodel_link` as `i16` and `value_type_and_flags` as a structured type for programmatic access.
 
 ### MaxFace Binary Layout (2026-02-23)
 

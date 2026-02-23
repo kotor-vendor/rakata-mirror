@@ -1605,6 +1605,149 @@ All support bezier key variants as well.
 
 **Rust Impact**: All 224 bytes are inline fixed-size data with no pointers — straightforward to read/write. The `update` field is architecturally significant for validation.
 
+### Mesh Subtype Structs (2026-02-23)
+
+**Functions**: `InputBinary::ResetSkin` (`0x004a01b0`), `InputBinary::ResetAnim` (`0x004a0060`), `InputBinary::ResetDangly` (`0x004a0100`), `InputBinary::ResetAABBTree` (`0x004a0260`), `InputBinary::ResetLightsaber` (`0x004a0460`), `PartTriMesh::GetMinimumSphere` (`0x00443330`)
+
+**Structs**: `MdlNodeSkin` (512 bytes), `MdlNodeAnimMesh` (468 bytes), `MdlNodeDanglyMesh` (440 bytes), `MdlNodeAABB` (416 bytes), `MdlNodeLightsaber` (432 bytes — Ghidra struct placeholder, size from `ParseNode` allocation `0x1B0`)
+
+All mesh subtypes extend MdlNodeTriMesh (412 bytes). The extra data starts at offset +0x19C from the node base.
+
+#### MdlNodeSkin (0x061) — 100 extra bytes beyond TriMesh
+
+**Struct size**: 512 bytes (0x200). Extra data: 100 bytes (0x64) after TriMesh.
+
+`ResetSkin` calls `ResetTriMeshParts` first, then:
+- Sets `gen_vertices = MdlNodeSkinGenVertices`
+- Sets `remove_temporary_array = MdlNodeSkinRemoveTemporaryArrays`
+- Relocates skin-specific pointer fields
+
+| Node Offset | Skin Extra Offset | Field | Type | Notes |
+|-------------|-------------------|-------|------|-------|
+| +0x19C | +0x00 | `weights` | CExoArrayList\<SkinVertexWeight\> (12b) | ptr + count + alloc |
+| +0x1A8 | +0x0C | (undefined region) | 16 bytes | Reserved/padding |
+| +0x1B0 | +0x14 | `bone_weight_data` | ptr (4b) | Relocated if count at +0x1B4 != 0 |
+| +0x1B4 | +0x18 | `bone_weight_count` | i32 (4b) | Size guard for +0x1B0 |
+| +0x1B8 | +0x1C | `qbone_ref_inv` | CExoArrayList\<Quaternion\> (12b) | Inverse bind rotation, ptr relocated |
+| +0x1C4 | +0x28 | `tbone_ref_inv` | CExoArrayList\<Vector\> (12b) | Inverse bind translation, ptr relocated |
+| +0x1D0 | +0x34 | `bone_constant_indices` | CExoArrayList\<int\> (12b) | Bone index mapping, ptr relocated |
+| +0x1DC | +0x40 | (undefined region) | 36 bytes | Reserved/padding to 512 |
+
+**Rust Impact**: Skin extends TriMesh with bone weight and inverse bind pose data. Four pointer fields need relocation (weight data, qbone_ref_inv, tbone_ref_inv, bone_constant_indices). For roundtrip, preserve all 100 bytes as raw blob initially.
+
+#### MdlNodeAnimMesh (0x0A1) — 56 extra bytes beyond TriMesh
+
+**Struct size**: 468 bytes (0x1D4). Extra data: 56 bytes (0x38) after TriMesh.
+
+`ResetAnim` processes the extra data BEFORE calling `ResetTriMeshParts` (note: reversed order vs other subtypes).
+
+| Node Offset | AnimMesh Extra Offset | Field | Type | Notes |
+|-------------|----------------------|-------|------|-------|
+| +0x19C | +0x00 | `sample_period` | f32 (4b) | Animation sampling rate |
+| +0x1A0 | +0x04 | `anim_verts` | CExoArrayList\<Vector\> (12b) | Animated vertex positions, ptr relocated |
+| +0x1AC | +0x10 | `anim_t_verts` | CExoArrayList\<Vector\> (12b) | Animated texture coords, ptr relocated |
+| +0x1B8 | +0x1C | (data ptr 1) | ptr (4b) | Relocated if count at +0x1BC != 0 |
+| +0x1BC | +0x20 | (count 1) | i32 (4b) | Size guard for +0x1B8 |
+| +0x1C0 | +0x24 | (padding) | 4 bytes | |
+| +0x1C4 | +0x28 | (data ptr 2) | ptr (4b) | Relocated if count at +0x1CC != 0 |
+| +0x1C8 | +0x2C | (data ptr 3) | ptr (4b) | Relocated if count at +0x1D0 != 0 |
+| +0x1CC | +0x30 | (count 2) | i32 (4b) | Size guard for +0x1C4 |
+| +0x1D0 | +0x34 | (count 3) | i32 (4b) | Size guard for +0x1C8 |
+
+**Rust Impact**: AnimMesh extends TriMesh with animated vertex data. Five pointer fields need relocation. For roundtrip, preserve all 56 bytes as raw blob initially.
+
+#### MdlNodeDanglyMesh (0x121) — 28 extra bytes beyond TriMesh
+
+**Struct size**: 440 bytes (0x1B8). Extra data: 28 bytes (0x1C) after TriMesh.
+
+`ResetDangly` calls `ResetTriMeshParts` first, then processes extra data.
+
+| Node Offset | Dangly Extra Offset | Field | Type | Notes |
+|-------------|---------------------|-------|------|-------|
+| +0x19C | +0x00 | `constraints` | CExoArrayList\<float\> (12b) | Per-vertex constraint values, ptr relocated |
+| +0x1A8 | +0x0C | `displacement` | f32 (4b) | Maximum displacement distance |
+| +0x1AC | +0x10 | `tightness` | f32 (4b) | Spring tightness factor |
+| +0x1B0 | +0x14 | `period` | f32 (4b) | Oscillation period |
+| +0x1B4 | +0x18 | (data ptr) | ptr (4b) | Conditionally relocated if TriMesh `field47_0x180` > 0 |
+
+**Rust Impact**: Dangly is the simplest mesh subtype. One CExoArrayList pointer relocated, plus one conditional pointer. Three inline float parameters. For roundtrip, preserve all 28 bytes as raw blob initially.
+
+#### MdlNodeAABB (0x221) — 4 extra bytes beyond TriMesh
+
+**Struct size**: 416 bytes (0x1A0). Extra data: 4 bytes after TriMesh.
+
+AABB processing in `ResetMdlNode` is inline (not a separate function): relocates the AABB tree root pointer, then recursively walks the tree via `ResetAABBTree` (`0x004a0260`).
+
+| Node Offset | AABB Extra Offset | Field | Type | Notes |
+|-------------|-------------------|-------|------|-------|
+| +0x19C | +0x00 | `aabb` | AABB* (4b) | Root pointer to AABB binary search tree, relocated |
+
+The AABB tree is stored inline in the MDL data blob as a flattened binary tree. Each AABB node contains: `box_min` (Vector), `box_max` (Vector), `left_child` (AABB\*), `right_child` (AABB\*), and a face index. `ResetAABBTree` recursively relocates all left/right child pointers (with manual unrolling to depth 4 before recursing).
+
+**Rust Impact**: AABB is structurally minimal (1 pointer) but the tree data requires recursive pointer relocation during read. For roundtrip, the tree data is part of the MDL content blob and must be preserved. Reading the tree structure requires following relocated pointers.
+
+#### MdlNodeLightsaber (0x821) — 20 extra bytes beyond TriMesh
+
+**Struct size**: 432 bytes (0x1B0, from `ParseNode` allocation). Extra data: 20 bytes (0x14) after TriMesh. Ghidra struct is a placeholder (size 1); true size confirmed via `operator_new(0x1B0)` in `ParseNode`.
+
+`ResetLightsaber` calls `ResetTriMeshParts` first, then:
+- Sets `gen_vertices = MdlNodeTriMeshGenVertices` (reuses base TriMesh gen, unlike Skin/Dangly/AnimMesh)
+- Sets `remove_temporary_array = MdlNodeTriMeshRemoveTemporaryArray`
+- Allocates 2 GL render pools for saber geometry
+- Relocates 3 pointer fields
+
+| Node Offset | Saber Extra Offset | Field | Type | Notes |
+|-------------|-------------------|-------|------|-------|
+| +0x19C | +0x00 | (data ptr 1) | ptr (4b) | Relocated (saber vert data) |
+| +0x1A0 | +0x04 | (data ptr 2) | ptr (4b) | Relocated (saber vert data) |
+| +0x1A4 | +0x08 | (data ptr 3) | ptr (4b) | Relocated (saber vert data) |
+| +0x1A8 | +0x0C | (gl_pool 1) | u32 (4b) | GL vertex pool ID, allocated at reset |
+| +0x1AC | +0x10 | (gl_pool 2) | u32 (4b) | GL index pool ID, allocated at reset |
+
+The two GL pool fields are runtime-only (allocated by `GLRender::RequestPool`), not from binary data. Pool 1 size: `DAT_00740a50 << 5` (saber_segments * 32). Pool 2 size: `DAT_00740a4c * DAT_00740a54 * 20` (saber planes * saber segments * 20).
+
+**Rust Impact**: Lightsaber has 3 relocated data pointers plus 2 runtime GL pool IDs. For roundtrip, preserve all 20 bytes; the GL pool fields will contain stale values in the binary file (zeroed or previous allocation IDs) but must be preserved for byte-exact roundtrip.
+
+#### Complete Node Type Size Summary
+
+| Flag | Type | Total (bytes) | Base | Extra | Parent |
+|------|------|--------------|------|-------|--------|
+| 0x0001 | Base | 80 | 80 | 0 | — |
+| 0x0003 | Light | 172 | 80 | 92 | MdlNode |
+| 0x0005 | Emitter | 304 | 80 | 224 | MdlNode |
+| 0x0009 | Camera | 80 | 80 | 0 | MdlNode |
+| 0x0011 | Reference | 116 | 80 | 36 | MdlNode |
+| 0x0021 | TriMesh | 412 | 80 | 332 | MdlNode |
+| 0x0061 | Skin | 512 | 412 | 100 | TriMesh |
+| 0x00A1 | AnimMesh | 468 | 412 | 56 | TriMesh |
+| 0x0121 | Dangly | 440 | 412 | 28 | TriMesh |
+| 0x0221 | AABB | 416 | 412 | 4 | TriMesh |
+| 0x0401 | Trigger | 80 | 80 | 0 | MdlNode |
+| 0x0821 | Saber | 432 | 412 | 20 | TriMesh |
+
+All sizes verified via Ghidra struct definitions (where available) and `ParseNode` `operator_new` allocations. Binary MDL format is memory-mapped: on-disk node sizes match in-memory struct sizes exactly.
+
+#### Node Type Flag Constant Table
+
+Node type flags stored as a lookup table at `0x00740a18` (12 × u32):
+
+| Address | Flag | Type |
+|---------|------|------|
+| 0x00740a18 | 0x0001 | Base |
+| 0x00740a1c | 0x0003 | Light |
+| 0x00740a20 | 0x0005 | Emitter |
+| 0x00740a24 | 0x0009 | Camera |
+| 0x00740a28 | 0x0011 | Reference |
+| 0x00740a2c | 0x0021 | TriMesh |
+| 0x00740a30 | 0x0061 | Skin |
+| 0x00740a34 | 0x00A1 | AnimMesh |
+| 0x00740a38 | 0x0121 | Dangly |
+| 0x00740a3c | 0x0221 | AABB |
+| 0x00740a40 | 0x0401 | Trigger |
+| 0x00740a44 | 0x0821 | Saber |
+
+Flags are bitmasks: `TRIMESH=0x20`, `SKIN=0x40|TRIMESH`, `ANIMMESH=0x80|TRIMESH`, `DANGLY=0x100|TRIMESH`, `AABB=0x200|TRIMESH`, `SABER=0x800|TRIMESH`. The `HEADER=0x01` bit is always set. `LIGHT=0x02|HEADER`, `EMITTER=0x04|HEADER`, `CAMERA=0x08|HEADER`, `REFERENCE=0x10|HEADER`, `TRIGGER=0x400|HEADER`.
+
 ### Controller Type Architecture (2026-02-23)
 
 **Functions**: `MdlNode::InternalParseField` (`0x00465560`), `AddGenericControllerSingle` (`0x004626c0`), `AddGenericController` (`0x004625d0`)
@@ -1858,7 +2001,7 @@ The `InternalGenVertices` function (`0x00439df0`) confirms 7 vertex component ty
 | `selfillumcolor` | controller type 100 (0x64) | Self-illumination color controller |
 | `alpha` | controller type 0x84 | Alpha/transparency controller |
 
-Notable: `+0x7C..+0x88` (the 4 unknown floats) have **no ASCII field names** — they are exclusively binary-format fields, never set via the ASCII MDL parser. Similarly, `+0x130` (indices_per_face, always 3) and the `+0x18A..+0x19B` region (padding + total_surface_area + reserved + mdx_data_offset + vertex_data_ptr) are binary-only fields computed by the toolset or `InternalPostProcess`.
+Notable: `+0x7C..+0x88` (bounding sphere — now **confirmed** via `PartTriMesh::GetMinimumSphere`) have **no ASCII field names** — they are exclusively binary-format fields, never set via the ASCII MDL parser. Similarly, `+0x130` (indices_per_face, always 3) and the `+0x18A..+0x19B` region (padding + total_surface_area + reserved + mdx_data_offset + vertex_data_ptr) are binary-only fields computed by the toolset or `InternalPostProcess`.
 
 #### Roundtrip Strategy
 

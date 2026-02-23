@@ -1604,3 +1604,43 @@ All support bezier key variants as well.
 **Emitter ASCII parser** at `0x00469700` (2,632 bytes, 6 callers): Contains ~50 controller field definitions plus the scalar/string fields above. Full controller audit deferred — the binary format stores controllers via the standard controller mechanism, not as emitter struct fields.
 
 **Rust Impact**: All 224 bytes are inline fixed-size data with no pointers — straightforward to read/write. The `update` field is architecturally significant for validation.
+
+### Controller Type Architecture (2026-02-23)
+
+**Functions**: `MdlNode::InternalParseField` (`0x00465560`), `AddGenericControllerSingle` (`0x004626c0`), `AddGenericController` (`0x004625d0`)
+
+#### Binary Format — Self-Describing Controller Headers
+
+The binary MDL format stores a 16-byte `NewController` header per controller key in the controller key array (at node +0x38):
+
+| Offset | Field | Type |
+|--------|-------|------|
+| +0x00 | type_code | u32 |
+| +0x04 | (unknown) | u16 |
+| +0x06 | row_count | u16 |
+| +0x08 | time_data_offset | u16 |
+| +0x0A | data_offset | u16 |
+| +0x0C | **column_count** | u8 |
+| +0x0D | (padding) | 3 bytes |
+
+The **column_count** field at byte 0x0C of each controller header tells the reader how many float values to read per keyframe. This means the binary reader does not need a type-code-to-column-count lookup table — the format is self-describing. Any type code can be read generically by consuming `column_count` floats per row.
+
+#### Base Node Controller Type Codes
+
+Verified via `MdlNode::InternalParseField` (`0x00465560`), which maps ASCII field names to controller type codes via `AddGenericController*` calls:
+
+| ASCII Name | Type Code | Column Count | Notes |
+|------------|-----------|-------------|-------|
+| `position` / `positionkey` | 8 | 3 | x, y, z; also supports bezier variant |
+| `orientation` / `orientationkey` | 20 (0x14) | 4 | x, y, z, angle (axis-angle, compressed) |
+| `scale` | 36 (0x24) | 1 | uniform scale factor |
+
+These three codes are shared across all node types (base, mesh, light, emitter, etc.). Type-specific controllers use higher codes — for example, light controllers start at 76 (0x4C), emitter controllers start higher.
+
+#### Design Decision: Newtype over Enum
+
+Because the binary format is self-describing (column_count is inline), the reader doesn't need to reject unknown controller type codes. This was confirmed empirically: vanilla K1 contains controller codes 0x0068 (104) and 0x0188 (392) on mesh/emitter nodes that are not documented in community references. Using a closed enum caused 517/2832 (18.3%) of vanilla MDL files to fail parsing.
+
+`MdlControllerType` is implemented as a newtype wrapper `struct MdlControllerType(u32)` with named constants for the three Ghidra-verified base types. All other codes are preserved losslessly for roundtrip fidelity.
+
+**Rust Impact**: The reader uses column_count from the binary header to determine value count per key, not a type-code lookup. Named constants (POSITION=8, ORIENTATION=20, SCALE=36) are provided for semantic access, but any u32 code is accepted.

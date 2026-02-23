@@ -10,9 +10,10 @@ use super::types::{
     MdlSaber, MdlSkin,
 };
 use super::{
-    dangly_offsets, header_offsets, mesh_offsets, node_flags, node_offsets, skin_offsets, Mdl,
-    MdlError, MdlNode, DANGLY_EXTRA_SIZE, EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE,
-    MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE, NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE, SKIN_EXTRA_SIZE,
+    anim_mesh_offsets, dangly_offsets, header_offsets, mesh_offsets, node_flags, node_offsets,
+    skin_offsets, Mdl, MdlError, MdlNode, ANIM_MESH_EXTRA_SIZE, DANGLY_EXTRA_SIZE,
+    EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE, MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE,
+    NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE, SKIN_EXTRA_SIZE,
 };
 
 /// Reads an MDL file from the given reader.
@@ -316,7 +317,8 @@ fn read_node(
             let dangly = read_dangly_extra(bytes, current_offset + MESH_EXTRA_SIZE, mesh)?;
             MdlNodeData::Dangly(dangly)
         } else if (flags & node_flags::ANIM) != 0 {
-            MdlNodeData::AnimMesh(MdlAnimMesh { mesh })
+            let anim = read_anim_mesh_extra(bytes, current_offset + MESH_EXTRA_SIZE, mesh)?;
+            MdlNodeData::AnimMesh(anim)
         } else if (flags & node_flags::SKIN) != 0 {
             let skin = read_skin_extra(bytes, current_offset + MESH_EXTRA_SIZE, mesh)?;
             MdlNodeData::Skin(skin)
@@ -737,5 +739,95 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
         tbone_ref_inv,
         bone_constant_indices,
         skin_header_raw,
+    })
+}
+
+/// Reads AnimMesh extension fields (56 extra bytes after the TriMesh header).
+///
+/// Parses one inline scalar (`sample_period`) and two CExoArrayList arrays:
+/// - `anim_verts`: animated vertex positions (Vector = 3 × f32 each)
+/// - `anim_t_verts`: animated texture coordinates (Vector = 3 × f32 each)
+///
+/// The raw 56-byte header is preserved for roundtrip fidelity (includes
+/// three unnamed data pointers with size guards at +0x1C..+0x37).
+///
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+fn read_anim_mesh_extra(
+    bytes: &[u8],
+    offset: usize,
+    mesh: MdlMesh,
+) -> Result<MdlAnimMesh, MdlError> {
+    check_slice_in_bounds(bytes, offset, ANIM_MESH_EXTRA_SIZE, "anim_mesh_extra")?;
+
+    // Preserve raw header for roundtrip (contains unnamed data pointers and padding).
+    let anim_header_raw = bytes[offset..offset + ANIM_MESH_EXTRA_SIZE].to_vec();
+
+    let sample_period = read_f32(bytes, offset + anim_mesh_offsets::SAMPLE_PERIOD)?;
+
+    // CExoArrayList<Vector> at +0x04: animated vertex positions
+    let anim_verts_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + anim_mesh_offsets::ANIM_VERTS_PTR)?,
+        "anim_verts_ptr",
+    )?;
+    let anim_verts_count = read_u32(bytes, offset + anim_mesh_offsets::ANIM_VERTS_COUNT)? as usize;
+
+    let mut anim_verts = Vec::with_capacity(anim_verts_count);
+    if anim_verts_count > 0 && anim_verts_ptr > 0 {
+        let byte_size = anim_verts_count * 12; // Vector = 3 × f32
+        if anim_verts_ptr + byte_size <= bytes.len() {
+            for i in 0..anim_verts_count {
+                let base = anim_verts_ptr + (i * 12);
+                anim_verts.push([
+                    read_f32(bytes, base)?,
+                    read_f32(bytes, base + 4)?,
+                    read_f32(bytes, base + 8)?,
+                ]);
+            }
+        } else {
+            crate::trace_warn!(
+                anim_verts_ptr,
+                anim_verts_count,
+                bytes_len = bytes.len(),
+                "anim_verts array extends beyond buffer"
+            );
+        }
+    }
+
+    // CExoArrayList<Vector> at +0x10: animated texture coordinates
+    let anim_t_verts_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + anim_mesh_offsets::ANIM_T_VERTS_PTR)?,
+        "anim_t_verts_ptr",
+    )?;
+    let anim_t_verts_count =
+        read_u32(bytes, offset + anim_mesh_offsets::ANIM_T_VERTS_COUNT)? as usize;
+
+    let mut anim_t_verts = Vec::with_capacity(anim_t_verts_count);
+    if anim_t_verts_count > 0 && anim_t_verts_ptr > 0 {
+        let byte_size = anim_t_verts_count * 12;
+        if anim_t_verts_ptr + byte_size <= bytes.len() {
+            for i in 0..anim_t_verts_count {
+                let base = anim_t_verts_ptr + (i * 12);
+                anim_t_verts.push([
+                    read_f32(bytes, base)?,
+                    read_f32(bytes, base + 4)?,
+                    read_f32(bytes, base + 8)?,
+                ]);
+            }
+        } else {
+            crate::trace_warn!(
+                anim_t_verts_ptr,
+                anim_t_verts_count,
+                bytes_len = bytes.len(),
+                "anim_t_verts array extends beyond buffer"
+            );
+        }
+    }
+
+    Ok(MdlAnimMesh {
+        mesh,
+        sample_period,
+        anim_verts,
+        anim_t_verts,
+        anim_header_raw,
     })
 }

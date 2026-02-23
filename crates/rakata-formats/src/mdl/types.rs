@@ -397,12 +397,38 @@ pub struct MdlSkin {
 
 /// Animated mesh with per-frame vertex sets.
 ///
-/// Extends [`MdlMesh`] with animation vertex data.
-/// Stub — extension fields will be populated in Slice 7.
+/// Extends [`MdlMesh`] with animated vertex positions and texture coordinates
+/// that vary over time. The `sample_period` controls the animation playback rate.
+///
+/// Binary layout: 56 extra bytes (0x38) after the 332-byte TriMesh header.
+/// Note: `ResetAnim` processes the extra data BEFORE calling `ResetTriMeshParts`
+/// (reversed order vs other subtypes).
+///
+/// Verified via `InputBinary::ResetAnim` (`0x004a0060`) and Ghidra struct
+/// `MdlNodeAnimMesh` (468 bytes total = 412 TriMesh + 56 extra).
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
 #[derive(Debug, Clone)]
 pub struct MdlAnimMesh {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
+    /// Animation sampling period (f32). AnimMesh extra +0x00.
+    pub sample_period: f32,
+    /// Animated vertex positions (Vector: x, y, z per entry).
+    ///
+    /// Data pointed to by CExoArrayList at anim extra +0x04.
+    pub anim_verts: Vec<[f32; 3]>,
+    /// Animated texture coordinates (Vector: u, v, w per entry).
+    ///
+    /// Data pointed to by CExoArrayList at anim extra +0x10.
+    pub anim_t_verts: Vec<[f32; 3]>,
+    /// Raw bytes of the anim extra header for roundtrip fidelity.
+    ///
+    /// Contains three unnamed data pointers (+0x1C, +0x28, +0x2C) with
+    /// their size guards and padding. These are file-relative offsets
+    /// that become stale after re-serialization.
+    ///
+    /// Empty for newly constructed anim meshes.
+    pub anim_header_raw: Vec<u8>,
 }
 
 /// Dangly mesh with physics constraints.

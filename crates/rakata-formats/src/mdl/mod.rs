@@ -170,6 +170,13 @@ pub(crate) const MESH_EXTRA_SIZE: usize = 0x14C;
 /// (`0x004a01b0`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
 pub(crate) const SKIN_EXTRA_SIZE: usize = 0x64;
 
+/// Extra header size for AnimMesh nodes beyond TriMesh (56 bytes = 0x38).
+///
+/// MdlNodeAnimMesh is 468 bytes total (412 TriMesh + 56 extra).
+/// Verified via Ghidra struct `MdlNodeAnimMesh` and `InputBinary::ResetAnim`
+/// (`0x004a0060`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+pub(crate) const ANIM_MESH_EXTRA_SIZE: usize = 0x38;
+
 /// Extra header size for DanglyMesh nodes beyond TriMesh (28 bytes = 0x1C).
 ///
 /// MdlNodeDanglyMesh is 440 bytes total (412 TriMesh + 28 extra).
@@ -274,6 +281,33 @@ pub(crate) mod skin_offsets {
     pub const BONE_CONSTANT_INDICES_COUNT: usize = 0x38;
     // 0x3C: CExoArrayList allocated count (ignored)
     // 0x40..0x63: 36 bytes undefined region (reserved/padding to 512)
+}
+
+/// Offsets within an AnimMesh extra header (relative to anim extra start,
+/// i.e. byte 0x19C from the node base, immediately after the TriMesh header).
+///
+/// Verified via `InputBinary::ResetAnim` (`0x004a0060`) and Ghidra struct
+/// `MdlNodeAnimMesh` (468 bytes total).
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+pub(crate) mod anim_mesh_offsets {
+    /// Animation sampling period (f32). Extra +0x00.
+    pub const SAMPLE_PERIOD: usize = 0x00;
+    /// Animated vertex positions CExoArrayList pointer (u32, relocated). Extra +0x04.
+    ///
+    /// Points to an array of Vector (3 × f32 = 12 bytes each).
+    pub const ANIM_VERTS_PTR: usize = 0x04;
+    /// Number of animated vertex positions (u32, CExoArrayList.size). Extra +0x08.
+    pub const ANIM_VERTS_COUNT: usize = 0x08;
+    // 0x0C: CExoArrayList allocated count (ignored)
+    /// Animated texture coordinates CExoArrayList pointer (u32, relocated). Extra +0x10.
+    ///
+    /// Points to an array of Vector (3 × f32 = 12 bytes each).
+    pub const ANIM_T_VERTS_PTR: usize = 0x10;
+    /// Number of animated texture coordinates (u32, CExoArrayList.size). Extra +0x14.
+    pub const ANIM_T_VERTS_COUNT: usize = 0x14;
+    // 0x18: CExoArrayList allocated count (ignored)
+    // +0x1C..+0x37: 3 data pointers with size guards + padding (28 bytes)
+    //   Preserved as raw header bytes for roundtrip fidelity.
 }
 
 /// Offsets within a DanglyMesh extra header (relative to dangly extra start,

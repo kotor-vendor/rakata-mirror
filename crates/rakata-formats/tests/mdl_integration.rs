@@ -1,6 +1,7 @@
 use rakata_formats::{
-    read_mdl_from_bytes, write_mdl_to_vec, Mdl, MdlCamera, MdlController, MdlControllerType,
-    MdlDangly, MdlEmitter, MdlFace, MdlKey, MdlLight, MdlMesh, MdlNode, MdlNodeData, MdlReference,
+    read_mdl_from_bytes, write_mdl_to_vec, Mdl, MdlAnimMesh, MdlCamera, MdlController,
+    MdlControllerType, MdlDangly, MdlEmitter, MdlFace, MdlKey, MdlLight, MdlMesh, MdlNode,
+    MdlNodeData, MdlReference,
 };
 
 /// Builds a synthetic test model exercising hierarchy, mesh, skin, and controllers.
@@ -211,11 +212,39 @@ fn create_test_model() -> Mdl {
         header_unknown_06: [0; 10],
     };
 
+    let anim_mesh = MdlNode {
+        name: "anim_mesh_1".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [3.0, 0.0, 0.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::AnimMesh(MdlAnimMesh {
+            mesh: MdlMesh {
+                mesh_header_raw: vec![],
+                vertices: vec![],
+                faces: vec![MdlFace {
+                    vertex_indices: [0, 1, 2],
+                    ..MdlFace::default()
+                }],
+                vertex_count: 3,
+                render: true,
+                shadow: false,
+            },
+            sample_period: 0.04, // ~25 fps
+            anim_verts: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+            anim_t_verts: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+            anim_header_raw: vec![],
+        }),
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
+    };
+
     let root = MdlNode {
         name: "test_model".to_string(),
         parent_index: None,
         children: vec![
-            body, skin_node, dummy, camera, reference, light, emitter, dangly,
+            body, skin_node, dummy, camera, reference, light, emitter, dangly, anim_mesh,
         ],
         position: [0.0, 0.0, 0.0],
         rotation: [1.0, 0.0, 0.0, 0.0],
@@ -236,7 +265,7 @@ fn create_test_model() -> Mdl {
     Mdl {
         root_node: root,
         supermodel_name: "NULL".to_string(),
-        node_count: 9,
+        node_count: 10,
         classification: 0,
     }
 }
@@ -257,8 +286,8 @@ fn test_read_synthetic_mdl() {
 
     // Root
     assert_eq!(mdl.root_node.name, "test_model");
-    assert_eq!(mdl.node_count, 9);
-    assert_eq!(mdl.root_node.children.len(), 8);
+    assert_eq!(mdl.node_count, 10);
+    assert_eq!(mdl.root_node.children.len(), 9);
 
     // Header fields
     assert_eq!(mdl.supermodel_name, "NULL");
@@ -385,6 +414,25 @@ fn test_read_synthetic_mdl() {
         assert_eq!(dangly_data.mesh.faces.len(), 1);
     } else {
         panic!("hair_g should have Dangly node data");
+    }
+
+    // AnimMesh node (56 extra bytes beyond TriMesh)
+    let anim_node = get_node(&mdl.root_node, "anim_mesh_1").expect("Could not find 'anim_mesh_1'");
+    assert!(anim_node.is_anim(), "anim_mesh_1 should be an anim node");
+    assert_eq!(anim_node.position[0], 3.0);
+    if let MdlNodeData::AnimMesh(anim_data) = &anim_node.node_data {
+        assert_eq!(anim_data.sample_period, 0.04);
+        assert_eq!(anim_data.anim_verts.len(), 3);
+        assert_eq!(anim_data.anim_verts[0], [0.0, 0.0, 0.0]);
+        assert_eq!(anim_data.anim_verts[1], [1.0, 0.0, 0.0]);
+        assert_eq!(anim_data.anim_verts[2], [0.0, 1.0, 0.0]);
+        assert_eq!(anim_data.anim_t_verts.len(), 2);
+        assert_eq!(anim_data.anim_t_verts[0], [0.0, 0.0, 0.0]);
+        assert_eq!(anim_data.anim_t_verts[1], [1.0, 0.0, 0.0]);
+        assert_eq!(anim_data.mesh.vertex_count, 3);
+        assert_eq!(anim_data.mesh.faces.len(), 1);
+    } else {
+        panic!("anim_mesh_1 should have AnimMesh node data");
     }
 }
 

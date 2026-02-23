@@ -308,6 +308,8 @@ pub use mdl::write_mdl;
 pub use mdl::write_mdl_to_vec;
 /// In-memory MDL container type.
 pub use mdl::Mdl;
+/// In-memory MDL animated mesh type.
+pub use mdl::MdlAnimMesh;
 /// In-memory MDL camera node data type.
 pub use mdl::MdlCamera;
 /// In-memory MDL controller type.

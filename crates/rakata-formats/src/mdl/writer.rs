@@ -8,8 +8,9 @@ use crate::binary::{write_f32, write_u16, write_u32};
 use super::controllers::MdlController;
 use super::types::MdlNodeData;
 use super::{
-    dangly_offsets, header_offsets, mesh_offsets, node_offsets, skin_offsets, Mdl, MdlError,
-    MdlNode, DANGLY_EXTRA_SIZE, MESH_EXTRA_SIZE, NODE_HEADER_SIZE, SKIN_EXTRA_SIZE,
+    anim_mesh_offsets, dangly_offsets, header_offsets, mesh_offsets, node_offsets, skin_offsets,
+    Mdl, MdlError, MdlNode, ANIM_MESH_EXTRA_SIZE, DANGLY_EXTRA_SIZE, MESH_EXTRA_SIZE,
+    NODE_HEADER_SIZE, SKIN_EXTRA_SIZE,
 };
 
 /// Writes an MDL file structure to a writer.
@@ -178,18 +179,26 @@ impl MdlWriter {
         } else {
             None
         };
+        let anim_header_pos = if let MdlNodeData::AnimMesh(anim) = &node.node_data {
+            Some(self.write_anim_mesh_header(anim)?)
+        } else {
+            None
+        };
         let dangly_header_pos = if let MdlNodeData::Dangly(dangly) = &node.node_data {
             Some(self.write_dangly_header(dangly)?)
         } else {
             None
         };
 
-        // Phase 2: Write array data (faces, constraints, bones, etc.) after all headers.
+        // Phase 2: Write array data (faces, constraints, bones, verts, etc.) after all headers.
         if let (Some(mesh), Some(mhp)) = (node.node_data.mesh(), mesh_header_pos) {
             self.write_mesh_arrays(mesh, mhp)?;
         }
         if let (MdlNodeData::Skin(skin), Some(shp)) = (&node.node_data, skin_header_pos) {
             self.write_skin_arrays(skin, shp)?;
+        }
+        if let (MdlNodeData::AnimMesh(anim), Some(ahp)) = (&node.node_data, anim_header_pos) {
+            self.write_anim_mesh_arrays(anim, ahp)?;
         }
         if let (MdlNodeData::Dangly(dangly), Some(dhp)) = (&node.node_data, dangly_header_pos) {
             self.write_dangly_arrays(dangly, dhp)?;
@@ -440,6 +449,82 @@ impl MdlWriter {
         write_u32(&mut self.buffer, bone_idx_ptr)?;
         write_u32(&mut self.buffer, bone_idx_count)?;
         write_u32(&mut self.buffer, bone_idx_count)?; // alloc = count on disk
+
+        self.buffer.set_position(save_end);
+        Ok(())
+    }
+
+    /// Writes the 56-byte AnimMesh extra header (inline scalar + raw blob).
+    ///
+    /// Returns the header position for deferred backpatching of the two
+    /// CExoArrayList pointers by [`write_anim_mesh_arrays`].
+    fn write_anim_mesh_header(&mut self, anim: &super::MdlAnimMesh) -> Result<u64, MdlError> {
+        let header_pos = self.buffer.position();
+
+        // Start with raw header if available (preserves the unnamed data
+        // pointers at +0x1C..+0x37 for roundtrip fidelity).
+        if anim.anim_header_raw.len() == ANIM_MESH_EXTRA_SIZE {
+            self.buffer.write_all(&anim.anim_header_raw)?;
+        } else {
+            self.buffer.write_all(&[0u8; ANIM_MESH_EXTRA_SIZE])?;
+        }
+
+        // Write sample_period inline (doesn't need deferred backpatching).
+        let save = self.buffer.position();
+        self.buffer
+            .set_position(header_pos + anim_mesh_offsets::SAMPLE_PERIOD as u64);
+        write_f32(&mut self.buffer, anim.sample_period)?;
+        self.buffer.set_position(save);
+
+        Ok(header_pos)
+    }
+
+    /// Writes the two animated vertex arrays and backpatches the anim header pointers.
+    fn write_anim_mesh_arrays(
+        &mut self,
+        anim: &super::MdlAnimMesh,
+        anim_header_pos: u64,
+    ) -> Result<(), MdlError> {
+        // Write anim_verts (Vector = 3 × f32 each)
+        let anim_verts_count = anim.anim_verts.len() as u32;
+        let mut anim_verts_ptr = 0u32;
+        if anim_verts_count > 0 {
+            anim_verts_ptr = self.buffer.position() as u32 - 12;
+            for v in &anim.anim_verts {
+                write_f32(&mut self.buffer, v[0])?;
+                write_f32(&mut self.buffer, v[1])?;
+                write_f32(&mut self.buffer, v[2])?;
+            }
+        }
+
+        // Write anim_t_verts (Vector = 3 × f32 each)
+        let anim_t_verts_count = anim.anim_t_verts.len() as u32;
+        let mut anim_t_verts_ptr = 0u32;
+        if anim_t_verts_count > 0 {
+            anim_t_verts_ptr = self.buffer.position() as u32 - 12;
+            for v in &anim.anim_t_verts {
+                write_f32(&mut self.buffer, v[0])?;
+                write_f32(&mut self.buffer, v[1])?;
+                write_f32(&mut self.buffer, v[2])?;
+            }
+        }
+
+        // Backpatch CExoArrayList headers: ptr, count, alloc
+        let save_end = self.buffer.position();
+
+        // anim_verts at anim extra +0x04
+        self.buffer
+            .set_position(anim_header_pos + anim_mesh_offsets::ANIM_VERTS_PTR as u64);
+        write_u32(&mut self.buffer, anim_verts_ptr)?;
+        write_u32(&mut self.buffer, anim_verts_count)?;
+        write_u32(&mut self.buffer, anim_verts_count)?; // alloc = count on disk
+
+        // anim_t_verts at anim extra +0x10
+        self.buffer
+            .set_position(anim_header_pos + anim_mesh_offsets::ANIM_T_VERTS_PTR as u64);
+        write_u32(&mut self.buffer, anim_t_verts_ptr)?;
+        write_u32(&mut self.buffer, anim_t_verts_count)?;
+        write_u32(&mut self.buffer, anim_t_verts_count)?; // alloc = count on disk
 
         self.buffer.set_position(save_end);
         Ok(())

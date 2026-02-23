@@ -67,6 +67,17 @@ fn read_mdl_from_cursor<R: Read + Seek>(
         "root_offset",
     )?;
     let node_count = read_u32(bytes, header_offsets::NODE_COUNT)?;
+    let classification = read_u8(bytes, header_offsets::CLASSIFICATION)?;
+
+    // Supermodel name: null-terminated string at +0x88, up to 32 bytes.
+    let supermodel_name = {
+        let start = header_offsets::SUPERMODEL_NAME;
+        let end = (start + header_offsets::SUPERMODEL_NAME_SIZE).min(bytes.len());
+        let slice = &bytes[start..end];
+        let nul_pos = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
+        String::from_utf8_lossy(&slice[..nul_pos]).into_owned()
+    };
+
     let name_offsets_ptr = crate::binary::checked_to_usize(
         read_u32(bytes, header_offsets::NAME_OFFSETS_PTR)?,
         "name_offsets",
@@ -120,9 +131,9 @@ fn read_mdl_from_cursor<R: Read + Seek>(
 
     Ok(Mdl {
         root_node: root,
-        supermodel_name: "TODO".to_string(), // Placeholder
+        supermodel_name,
         node_count,
-        classification: 0, // Placeholder
+        classification,
     })
 }
 

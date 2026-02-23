@@ -121,6 +121,10 @@ fn test_read_synthetic_mdl() {
     assert_eq!(mdl.node_count, 4);
     assert_eq!(mdl.root_node.children.len(), 3);
 
+    // Header fields
+    assert_eq!(mdl.supermodel_name, "NULL");
+    assert_eq!(mdl.classification, 0);
+
     // Hierarchy traversal — find body_g
     let body = get_node(&mdl.root_node, "body_g").expect("Could not find 'body_g' node");
     assert!(body.is_mesh(), "body_g should be a mesh node");

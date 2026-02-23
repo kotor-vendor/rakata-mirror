@@ -60,13 +60,35 @@ pub(crate) const MDL_WRAPPER_SIZE: u64 = 12;
 
 /// Offsets within the Model Header (relative to wrapper end).
 ///
-/// Verified against `InputBinary::Reset` (`0x004a1030`) in `swkotor.exe`.
+/// Verified against `InputBinary::Reset` (`0x004a1030`) and `Model::Model`
+/// (`0x0044aa70`) in `swkotor.exe`, cross-validated via hex dump of
+/// `c_dewback.mdl` (Character=4), `dor_lhr01.mdl` (Door=8),
+/// and `m01aa_01a.mdl` (Other=0).
+///
 /// See `docs/notes/evidence_log.md` §Binary MDL Loading Pipeline.
 pub(crate) mod header_offsets {
     /// Offset to the root node structure.
     pub const ROOT_NODE_PTR: usize = 0x28;
     /// Total number of nodes in the model.
     pub const NODE_COUNT: usize = 0x2C;
+    /// Model classification byte (0=Other, 1=Effect, 2=Tile, 4=Character, 8=Door).
+    ///
+    /// Verified via `Model::Model` constructor (`0x0044aa70`): field at +0x50,
+    /// default 0. Cross-validated against 3 vanilla K1 models.
+    pub const CLASSIFICATION: usize = 0x50;
+    /// Animation scale factor (f32, default 1.0).
+    ///
+    /// Verified via `Model::Model` constructor: field at +0x84, initialized to 1.0.
+    /// Not yet used — reserved for future implementation.
+    #[allow(dead_code)]
+    pub const ANIMATION_SCALE: usize = 0x84;
+    /// Supermodel name (null-terminated string, up to 32 chars within 36-byte field).
+    ///
+    /// Verified via `InputBinary::Reset`: `FindModel((char*)(buf+0x88))`.
+    /// Constructor initializes to `'\0'` (empty string = no supermodel).
+    pub const SUPERMODEL_NAME: usize = 0x88;
+    /// Size of the supermodel name field in the binary header.
+    pub const SUPERMODEL_NAME_SIZE: usize = 32;
     /// Offset to the array of name string pointers.
     pub const NAME_OFFSETS_PTR: usize = 0xB8;
     /// Number of names in the name table.

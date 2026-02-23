@@ -95,6 +95,22 @@ impl MdlWriter {
             .set_position(header_start + header_offsets::NODE_COUNT as u64);
         write_u32(&mut self.buffer, mdl.node_count)?;
 
+        // Classification byte at +0x50, unknown defaults at +0x51..+0x53
+        self.buffer
+            .set_position(header_start + header_offsets::CLASSIFICATION as u64);
+        self.buffer.write_all(&[mdl.classification, 0, 0, 1])?; // +0x50..+0x53
+
+        // Supermodel name at +0x88 (null-terminated, 32-byte field)
+        self.buffer
+            .set_position(header_start + header_offsets::SUPERMODEL_NAME as u64);
+        let name_bytes = mdl.supermodel_name.as_bytes();
+        let write_len = name_bytes
+            .len()
+            .min(header_offsets::SUPERMODEL_NAME_SIZE - 1);
+        self.buffer.write_all(&name_bytes[..write_len])?;
+        // Null terminator (rest of the 32-byte field is already zeroed from header init)
+        self.buffer.write_all(&[0])?;
+
         self.buffer
             .set_position(header_start + header_offsets::NAME_OFFSETS_PTR as u64);
         write_u32(&mut self.buffer, name_offsets_ptr)?;

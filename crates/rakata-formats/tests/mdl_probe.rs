@@ -29,6 +29,14 @@ fn test_read_vanilla_c_dewback() {
     assert_eq!(mdl.root_node.name, "C_Dewback");
     assert_eq!(mdl.node_count, 102);
     assert_eq!(mdl.root_node.children.len(), 9);
+    assert_eq!(
+        mdl.supermodel_name, "NULL",
+        "dewback supermodel should be NULL (no supermodel)"
+    );
+    assert_eq!(
+        mdl.classification, 4,
+        "dewback should be classification 4 (Character)"
+    );
 
     // Root is a Base node at origin with identity rotation
     assert!(matches!(mdl.root_node.node_data, MdlNodeData::Base));

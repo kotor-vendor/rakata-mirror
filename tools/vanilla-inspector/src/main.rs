@@ -15,6 +15,7 @@ use rakata_core::{ResourceType, ResourceTypeCode};
 use rakata_extract::Chitin;
 use rakata_formats::gff::{read_gff_from_bytes, GffValue};
 use rakata_formats::rim::read_rim_from_bytes;
+use rakata_formats::{read_mdl_from_bytes, MdlNodeData};
 
 /// MDX resource type ID (not in ResourceType enum since we don't parse MDX standalone).
 const MDX_TYPE_ID: u16 = 3008;
@@ -33,6 +34,7 @@ fn main() {
         "git-triggers" => cmd_git_triggers(&game_dir),
         "mdl-survey" => cmd_mdl_survey(&game_dir),
         "mdl-nodes" => cmd_mdl_nodes(&game_dir),
+        "mdl-roundtrip" => cmd_mdl_roundtrip(&game_dir),
         "mdl-extract" => {
             if args.len() < 4 {
                 eprintln!(
@@ -62,6 +64,7 @@ fn print_usage(prog: &str) {
     eprintln!("  {} git-triggers <game-dir>", prog);
     eprintln!("  {} mdl-survey <game-dir>", prog);
     eprintln!("  {} mdl-nodes <game-dir>", prog);
+    eprintln!("  {} mdl-roundtrip <game-dir>", prog);
     eprintln!(
         "  {} mdl-extract <game-dir> <resref> [--output <dir>]",
         prog
@@ -428,7 +431,11 @@ fn cmd_mdl_nodes(game_dir: &PathBuf) {
                 Err(_) => continue,
             };
 
-            for mdl_res in rim.resources.iter().filter(|r| r.resource_type.raw_id() == mdl_type) {
+            for mdl_res in rim
+                .resources
+                .iter()
+                .filter(|r| r.resource_type.raw_id() == mdl_type)
+            {
                 total_mdls += 1;
                 inspect_mdl_nodes(
                     &format!("{}/{}", rim_name, mdl_res.resref),
@@ -485,7 +492,10 @@ fn cmd_mdl_nodes(game_dir: &PathBuf) {
     println!("Total MDLs scanned: {}\n", total_mdls);
 
     // Camera
-    println!("--- Camera nodes (0x0009): {} found ---", camera_nodes.len());
+    println!(
+        "--- Camera nodes (0x0009): {} found ---",
+        camera_nodes.len()
+    );
     for (i, r) in camera_nodes.iter().enumerate().take(10) {
         println!("  [{}] {} node_name=\"{}\"", i, r.source, r.node_name);
     }
@@ -607,10 +617,8 @@ fn inspect_mdl_nodes(
     let h = &mdl_data[WRAPPER..];
 
     // Name table for resolving node names
-    let name_offsets_ptr =
-        u32::from_le_bytes(h[0xB8..0xBC].try_into().unwrap()) as usize;
-    let name_count =
-        u32::from_le_bytes(h[0xBC..0xC0].try_into().unwrap()) as usize;
+    let name_offsets_ptr = u32::from_le_bytes(h[0xB8..0xBC].try_into().unwrap()) as usize;
+    let name_count = u32::from_le_bytes(h[0xBC..0xC0].try_into().unwrap()) as usize;
 
     let names = read_name_table(h, name_offsets_ptr, name_count);
 
@@ -672,9 +680,8 @@ fn inspect_mdl_nodes(
             0x0003 => {
                 // Light: 92 extra bytes
                 if extra_start + 92 <= h.len() {
-                    let flareradius = f32::from_le_bytes(
-                        h[extra_start..extra_start + 4].try_into().unwrap(),
-                    );
+                    let flareradius =
+                        f32::from_le_bytes(h[extra_start..extra_start + 4].try_into().unwrap());
                     let priority = i32::from_le_bytes(
                         h[extra_start + 0x40..extra_start + 0x44]
                             .try_into()
@@ -735,8 +742,7 @@ fn inspect_mdl_nodes(
             if ptr + 4 > h.len() {
                 break;
             }
-            let child_offset =
-                u32::from_le_bytes(h[ptr..ptr + 4].try_into().unwrap()) as usize;
+            let child_offset = u32::from_le_bytes(h[ptr..ptr + 4].try_into().unwrap()) as usize;
             stack.push(child_offset);
         }
     }
@@ -751,8 +757,7 @@ fn read_name_table(model_data: &[u8], offsets_ptr: usize, count: usize) -> Vec<S
             break;
         }
         let name_offset =
-            u32::from_le_bytes(model_data[ptr_offset..ptr_offset + 4].try_into().unwrap())
-                as usize;
+            u32::from_le_bytes(model_data[ptr_offset..ptr_offset + 4].try_into().unwrap()) as usize;
         names.push(read_raw_string(model_data, name_offset, 64));
     }
     names
@@ -1047,5 +1052,143 @@ fn cmd_git_triggers(game_dir: &PathBuf) {
         println!(
             "         (This may mean no triggers in vanilla modules have transition destinations set.)"
         );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// MDL roundtrip: parse every MDL through read_mdl_from_bytes and report
+// ---------------------------------------------------------------------------
+
+fn cmd_mdl_roundtrip(game_dir: &PathBuf) {
+    let mdl_type = ResourceType::Mdl.type_id();
+
+    println!("=== MDL Full Parser Roundtrip Test ===\n");
+
+    let modules_dir = game_dir.join("modules");
+
+    let mut total = 0u32;
+    let mut success = 0u32;
+    let mut failures: Vec<(String, String)> = Vec::new();
+    let mut node_type_counts: BTreeMap<String, u32> = BTreeMap::new();
+
+    // Scan RIM files
+    let mut rim_paths: Vec<_> = fs::read_dir(&modules_dir)
+        .expect("Failed to read modules dir")
+        .filter_map(|e| e.ok())
+        .filter(|e| {
+            e.path()
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("rim"))
+        })
+        .map(|e| e.path())
+        .collect();
+    rim_paths.sort();
+
+    for rim_path in &rim_paths {
+        let rim_name = rim_path.file_name().unwrap().to_string_lossy().to_string();
+        let rim_bytes = match fs::read(rim_path) {
+            Ok(b) => b,
+            Err(_) => continue,
+        };
+        let rim = match read_rim_from_bytes(&rim_bytes) {
+            Ok(r) => r,
+            Err(_) => continue,
+        };
+
+        for res in rim
+            .resources
+            .iter()
+            .filter(|r| r.resource_type.raw_id() == mdl_type)
+        {
+            total += 1;
+            let source = format!("{}/{}", rim_name, res.resref);
+            match read_mdl_from_bytes(&res.data, None) {
+                Ok(mdl) => {
+                    success += 1;
+                    count_node_types(&mdl.root_node, &mut node_type_counts);
+                }
+                Err(e) => {
+                    failures.push((source, format!("{}", e)));
+                }
+            }
+        }
+    }
+
+    // Scan KEY/BIF
+    let chitin = match Chitin::read_from_root(game_dir) {
+        Ok(c) => Some(c),
+        Err(e) => {
+            eprintln!("  No chitin.key found or failed to load: {}", e);
+            None
+        }
+    };
+
+    if let Some(chitin) = &chitin {
+        let key = chitin.key();
+        let mdl_resources: Vec<_> = key
+            .resources
+            .iter()
+            .filter(|r| r.resource_type.raw_id() == mdl_type)
+            .collect();
+
+        for res in &mdl_resources {
+            total += 1;
+            let source = format!("bif/{}", res.resref);
+            let bif_index = res.resource_id.bif_index();
+            match chitin
+                .key_file()
+                .read_resource_by_seek(bif_index, res.resource_id)
+            {
+                Ok(data) => match read_mdl_from_bytes(&data, None) {
+                    Ok(mdl) => {
+                        success += 1;
+                        count_node_types(&mdl.root_node, &mut node_type_counts);
+                    }
+                    Err(e) => {
+                        failures.push((source, format!("{}", e)));
+                    }
+                },
+                Err(e) => {
+                    failures.push((source, format!("extract error: {}", e)));
+                }
+            }
+        }
+    }
+
+    println!("Results: {}/{} MDLs parsed successfully\n", success, total);
+
+    println!("Node type distribution (across all successfully parsed models):");
+    for (typ, count) in &node_type_counts {
+        println!("  {:20} {}", typ, count);
+    }
+
+    if !failures.is_empty() {
+        println!("\n--- Failures ({}) ---", failures.len());
+        for (i, (source, err)) in failures.iter().enumerate().take(50) {
+            println!("  [{}] {} — {}", i, source, err);
+        }
+        if failures.len() > 50 {
+            println!("  ... and {} more", failures.len() - 50);
+        }
+    }
+}
+
+fn count_node_types(node: &rakata_formats::MdlNode, counts: &mut BTreeMap<String, u32>) {
+    let type_name = match &node.node_data {
+        MdlNodeData::Base => "Base",
+        MdlNodeData::Light(_) => "Light",
+        MdlNodeData::Emitter(_) => "Emitter",
+        MdlNodeData::Camera(_) => "Camera",
+        MdlNodeData::Reference(_) => "Reference",
+        MdlNodeData::Mesh(_) => "Mesh",
+        MdlNodeData::Skin(_) => "Skin",
+        MdlNodeData::AnimMesh(_) => "AnimMesh",
+        MdlNodeData::Dangly(_) => "Dangly",
+        MdlNodeData::Aabb(_) => "Aabb",
+        MdlNodeData::Saber(_) => "Saber",
+    };
+    *counts.entry(type_name.to_string()).or_insert(0) += 1;
+    for child in &node.children {
+        count_node_types(child, counts);
     }
 }

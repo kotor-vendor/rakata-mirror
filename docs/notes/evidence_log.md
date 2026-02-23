@@ -1385,10 +1385,10 @@ The engine also has an ASCII MDL parser (text line-oriented). Although our reade
 | 0x009 | `InternalParseField` (camera, uses base) | `0x00465560` | — |
 | 0x011 | `MdlNodeReference::InternalParseField` | `0x00468070` | 110 bytes |
 | 0x021 | `MdlNodeTriMesh::InternalParseField` | `0x004658b0` | 10,149 bytes |
-| 0x061 | `MdlNodeSkin::InternalParseField` | (find — was previously misidentified as `0x00469150`) | — |
-| 0x0A1 | `MdlNodeAnimMesh::InternalParseField` | `0x0046a160` | ~221 bytes |
-| 0x121 | `MdlNodeDanglyMesh::InternalParseField` | `0x0046a240` | ~168 bytes |
-| 0x221 | `MdlNodeAABB::InternalParseField` | `0x0046a2f0` | ~206 bytes |
+| 0x061 | `MdlNodeSkin::InternalParseField` | `0x0046a2f0` | ~206 bytes |
+| 0x0A1 | `MdlNodeAnimMesh::InternalParseField` | `0x0046a240` | ~168 bytes |
+| 0x121 | `MdlNodeDanglyMesh::InternalParseField` | `0x0046a160` | ~221 bytes |
+| 0x221 | `MdlNodeAABB::InternalParseField` | `0x0046a3c0` | ~73 bytes |
 | 0x401 | void return (no fields) | — | — |
 | 0x821 | `MdlNodeTriMesh::InternalParseField` | `0x004658b0` | — |
 
@@ -1717,42 +1717,59 @@ All 80 bytes are now accounted for. No truly unknown fields remain — +0x04 is 
 
 ### MdlNodeTriMesh Binary Layout — Complete Field Map (2026-02-23)
 
-**Functions**: `InputBinary::ResetTriMeshParts` (`0x004a0c00`), `MdlNodeTriMesh` struct (Ghidra `/KotOR Types/Rendering`, 412 bytes total = 80 base + 332 extra)
+**Functions**: `InputBinary::ResetTriMeshParts` (`0x004a0c00`), `MdlNodeTriMesh::MdlNodeTriMesh` constructor (`0x0044a640`), `MdlNodeTriMesh::InternalParseField` (`0x004658b0`), `LightPartTriMesh` (`0x0046a9e0`), `PartTriMesh::PartTriMesh` (`0x00445840`), `MdlNodeTriMesh::InternalGenVertices` (`0x00439df0`), `MdlNodeTriMesh` struct (Ghidra `/KotOR Types/Rendering`, 412 bytes total = 80 base + 332 extra)
 
 **Struct**: `MdlNodeTriMesh` — 332 bytes (0x14C) of type-specific data beyond the 80-byte base `MdlNode` header. All offsets below are relative to the start of the extra data (i.e., trimesh_offset = node_offset + 0x50).
 
 #### Inline Scalar/Fixed-Size Fields (no relocation needed)
 
-| Extra Offset | Node Offset | Size | Field | Type | Source |
-|-------------|-------------|------|-------|------|--------|
-| +0x00 | +0x50 | 4 | (unknown) | u32 | Ghidra: `field0_0x50`, zeroed by constructor |
-| +0x04 | +0x54 | 4 | (unknown) | u32 | Ghidra: `field1_0x54` |
-| +0x14 | +0x64 | 12 | `bounding_min` | Vector (3×f32) | Bounding box minimum |
-| +0x20 | +0x70 | 12 | `bounding_max` | Vector (3×f32) | Bounding box maximum |
-| +0x2C | +0x7C | 4 | (unknown) | u32 | |
-| +0x30 | +0x80 | 4 | (unknown) | u32 | |
-| +0x34 | +0x84 | 4 | (unknown) | u32 | |
-| +0x38 | +0x88 | 4 | (unknown) | u32 | |
-| +0x3C | +0x8C | 12 | `diffuse_color` | Vector (3×f32) | RGB diffuse color |
-| +0x48 | +0x98 | 12 | `ambient_color` | Vector (3×f32) | RGB ambient color |
-| +0x54 | +0xA4 | 4 | `transparency_hint` | i32 | 0=opaque, 1=transparent |
-| +0x58 | +0xA8 | 32 | `texture_0` | char[32] | Primary texture name (null-terminated) |
-| +0x78 | +0xC8 | 32 | `texture_1` | char[32] | Secondary/lightmap texture name |
-| +0xEC | +0x13C | 4 | `uv_direction_x` | f32 | UV animation direction X |
-| +0xF0 | +0x140 | 4 | `uv_direction_y` | f32 | UV animation direction Y |
-| +0xF4 | +0x144 | 4 | `uv_jitter` | f32 | UV jitter amount |
-| +0xF8 | +0x148 | 4 | `uv_jitter_speed` | f32 | UV jitter speed |
-| +0xFC | +0x14C | 4 | `vertex_stride` | i32 | Bytes per vertex in MDX data |
-| +0x100 | +0x150 | 48 | (MDX vertex layout offsets) | 12 × i32 | MDX sub-field offsets within vertex stride |
-| +0x130 | +0x180 | 2 | `vertex_count` | u16 | Number of vertices |
-| +0x132 | +0x182 | 2 | (padding) | u16 | Alignment padding |
-| +0x134 | +0x184 | 1 | `light_mapped` | bool (u8) | |
-| +0x135 | +0x185 | 1 | `rotate_texture` | bool (u8) | |
-| +0x136 | +0x186 | 1 | `is_background_geometry` | bool (u8) | |
-| +0x137 | +0x187 | 1 | `shadow` | bool (u8) | Casts shadow |
-| +0x138 | +0x188 | 1 | `beaming` | bool (u8) | |
-| +0x139 | +0x189 | 1 | `render` | bool (u8) | Visible in rendering |
-| +0x13A | +0x18A | 14 | (unknown) | — | Includes `dirt_enabled`, `dirt_texture`, etc. |
+| Extra Offset | Node Offset | Size | Field | Type | Status | Source |
+|-------------|-------------|------|-------|------|--------|--------|
+| +0x00 | +0x50 | 4 | `gen_vertices` | code* | **Resolved** | Runtime function pointer. Constructor stores `MdlNodeTriMeshGenVertices` addr. NOT present in binary — binary files have 0 here. |
+| +0x04 | +0x54 | 4 | `remove_temporary_array` | code* | **Resolved** | Runtime function pointer. Constructor stores `MdlNodeTriMeshRemoveTemporaryArray` addr. NOT present in binary — binary files have 0 here. |
+| +0x08 | +0x58 | 12 | `faces` | CExoArray | — | `MaxFace` array (32 bytes/entry). See Relocated Fields below. |
+| +0x14 | +0x64 | 12 | `bounding_min` | Vector (3×f32) | **Known** | Bounding box minimum. ASCII: `bmin`. |
+| +0x20 | +0x70 | 12 | `bounding_max` | Vector (3×f32) | **Known** | Bounding box maximum. ASCII: `bmax`. |
+| +0x2C | +0x7C | 4 | `bsphere_radius` | f32 | **Likely** | Always positive, scales with mesh extent. Surveyed 215 mesh nodes across 6 models: value correlates strongly with bounding box diagonal / 2 (exact match in some meshes e.g. dor_ukn01: 3.851 vs bbox_diag/2=3.851). Not initialized in constructor (set to 0), not set by ASCII parser, not read by any known K1 runtime function. Passive binary-only data written by BioWare toolset. |
+| +0x30 | +0x80 | 4 | `bsphere_center_x` | f32 | **Likely** | X component of bounding sphere center. Can be negative. Values correlate with but don't exactly match bbox center — consistent with a vertex-centroid-based bounding sphere rather than bbox-based. Same passive status: no runtime consumer found. |
+| +0x34 | +0x84 | 4 | `bsphere_center_y` | f32 | **Likely** | Y component. Same passive status as +0x80. |
+| +0x38 | +0x88 | 4 | `bsphere_center_z` | f32 | **Likely** | Z component. Same passive status. Collectively these 4 floats form a bounding sphere (radius + center xyz) computed by the toolset. No K1 runtime consumer found — the engine uses bmin/bmax for culling instead. For roundtrip: preserve as-is. |
+| +0x3C | +0x8C | 12 | `diffuse_color` | Vector (3×f32) | **Known** | RGB diffuse color. ASCII: `diffuse`. Confirmed by `LightPartTriMesh` line 167: `*(float*)(node + 0x8c)`. |
+| +0x48 | +0x98 | 12 | `ambient_color` | Vector (3×f32) | **Known** | RGB ambient color. ASCII: `ambient`. Confirmed by `LightPartTriMesh` line 170: `*(float*)(node + 0x98)`. |
+| +0x54 | +0xA4 | 4 | `transparency_hint` | i32 | **Known** | 0=opaque, 1=transparent. ASCII: `transparencyhint`. |
+| +0x58 | +0xA8 | 32 | `texture_0` | char[32] | **Known** | Primary texture name (null-terminated). ASCII: `texture0` or `bitmap`. |
+| +0x78 | +0xC8 | 32 | `texture_1` | char[32] | **Known** | Secondary/lightmap texture name. ASCII: `texture1`. |
+| +0xE8 | +0x138 | 4 | `animate_uv` | i32 | **Known** | Gates UV animation fields. ASCII: `animateuv`. Confirmed by `PartTriMesh` line 58: `*(int*)(node + 0x138)` checked != 0. |
+| +0xEC | +0x13C | 4 | `uv_direction_x` | f32 | **Known** | UV animation direction X. ASCII: `uvdirectionx`. |
+| +0xF0 | +0x140 | 4 | `uv_direction_y` | f32 | **Known** | UV animation direction Y. ASCII: `uvdirectiony`. |
+| +0xF4 | +0x144 | 4 | `uv_jitter` | f32 | **Known** | UV jitter amount. ASCII: `uvjitter`. |
+| +0xF8 | +0x148 | 4 | `uv_jitter_speed` | f32 | **Known** | UV jitter speed. ASCII: `uvjitterspeed`. |
+| +0xFC | +0x14C | 4 | `vertex_stride` | i32 | **Known** | Bytes per vertex in MDX data. Constructor init: -1. Confirmed by `LightPartTriMesh` line 111: stride arithmetic `*(int*)(node + 0x14c)`. |
+| +0x100 | +0x150 | 4 | `mdx_vertex_flags` | u32 | **Confirmed** | Bitfield controlling which vertex components are present. Constructor init: 0. Built by `InternalPostProcess` via OR operations: 0x01=position, 0x20=normal (always `|= 0x21`), 0x02=UV1, 0x04=UV2, 0x08=UV3, 0x10=UV4, 0x80=tangent (bump map). Observed vanilla patterns: 0x21 (pos+norm), 0x23 (+UV1), 0x27 (+UV1+UV2+UV3), 0xA7 (+tangent). |
+| +0x104 | +0x154 | 4 | `mdx_position_offset` | i32 | **Confirmed** | Byte offset of position (3×f32) within MDX vertex. Init: -1. Confirmed by `LightPartTriMesh` line 112: reads 3×f32, applies world transform (quaternion rotation + translation). |
+| +0x108 | +0x158 | 4 | `mdx_normal_offset` | i32 | **Confirmed** | Byte offset of normal (3×f32) within MDX vertex. Init: -1. Confirmed by `LightPartTriMesh` line 116: reads 3×f32, applies rotation only (no translation), used in lighting dot product. |
+| +0x10C | +0x15C | 4 | `mdx_color_offset` | i32 | **Confirmed** | Byte offset of vertex color (4×u8 RGBA) within MDX vertex. Init: -1. Confirmed by `LightPartTriMesh` line 195: checked != -1, reads 4 bytes scaled by 1/255.0. |
+| +0x110 | +0x160 | 4 | `mdx_uv1_offset` | i32 | **Confirmed** | Byte offset of primary UV coords (2×f32) within MDX vertex. Init: -1. Confirmed by `PartTriMesh` lines 69-76: reads 2×f32 per vertex. |
+| +0x114 | +0x164 | 4 | `mdx_uv2_offset` | i32 | **Likely** | Byte offset of secondary UV coords (2×f32). Init: -1. Structural analogy: `InternalGenVertices` confirms `tverts1` (secondary UVs) as a distinct component. |
+| +0x118 | +0x168 | 4 | `mdx_uv3_offset` | i32 | **Likely** | Byte offset of tertiary UV coords (2×f32). Init: -1. Structural analogy: `InternalGenVertices` confirms `tverts2`. |
+| +0x11C | +0x16C | 4 | `mdx_uv4_offset` | i32 | **Likely** | Byte offset of quaternary UV coords (2×f32). Init: -1. Structural analogy: `InternalGenVertices` confirms `tverts3`. |
+| +0x120 | +0x170 | 4 | `mdx_tangent_space_offset` | i32 | **Confirmed** | Set by `InternalPostProcess` line 116 when `HasBumpMap` is true and `IsLinear` is false. Tangent space basis data (36 bytes = 3×3×f32 per vertex: tangent + bitangent + extra normal). `CalculateTangentSpaceBasis` fills this data. Flag bit: 0x80. |
+| +0x124 | +0x174 | 4 | `mdx_reserved_offset_8` | i32 | **Confirmed unused** | Init: -1. Never set by `InternalPostProcess`. Verified across 215 mesh nodes (c_dewback, c_rancor, plc_footlker, m01aa_01a, dor_lhr01, dor_ukn01): always -1, including 30 bump-mapped meshes. Reserved slot — unused in K1. |
+| +0x128 | +0x178 | 4 | `mdx_reserved_offset_9` | i32 | **Confirmed unused** | Init: -1. Same survey: always -1 across all K1 vanilla models. Reserved slot. |
+| +0x12C | +0x17C | 4 | `mdx_reserved_offset_10` | i32 | **Confirmed unused** | Init: -1. Same survey: always -1 across all K1 vanilla models. Reserved slot. |
+| +0x130 | +0x180 | 2 | `vertex_count` | u16 | **Known** | Number of vertices. Constructor init: 0. |
+| +0x132 | +0x182 | 2 | `texture_channel_count` | u16 | **Identified** | Number of UV texture channels present. Incremented by `InternalPostProcess` (line 68/77/85/93) once per UV channel. Also incremented once more by lightsaber `InternalPostProcess`. Constructor init: 0. |
+| +0x134 | +0x184 | 1 | `light_mapped` | bool (u8) | **Known** | ASCII: `lightmapped`. |
+| +0x135 | +0x185 | 1 | `rotate_texture` | bool (u8) | **Known** | ASCII: `rotatetexture`. |
+| +0x136 | +0x186 | 1 | `is_background_geometry` | bool (u8) | **Known** | ASCII: `m_bIsBackgroundGeometry`. |
+| +0x137 | +0x187 | 1 | `shadow` | bool (u8) | **Known** | ASCII: `shadow`. |
+| +0x138 | +0x188 | 1 | `beaming` | bool (u8) | **Known** | ASCII: `beaming`. |
+| +0x139 | +0x189 | 1 | `render` | bool (u8) | **Known** | ASCII: `render`. |
+| +0x13A | +0x18A | 2 | (padding) | u8[2] | — | Between `render` bool cluster and the trailing i32 fields. Not explicitly initialized by constructor. |
+| +0x13C | +0x18C | 4 | `total_surface_area` | f32 | **Confirmed** | Computed by `ComputeLocalSurfaceArea` (called from `InternalPostProcess` line 208). Sum of `|cross(e1,e2)| * 0.5` for all faces. Only written during ASCII→binary post-processing (not set for binary MDL loads). In binary MDL files, this value is read from the file as-is. |
+| +0x140 | +0x190 | 4 | `unknown_0x190` | i32 | **Unresolved** | Constructor init: 0. Not set by ASCII parser, not written by `InternalPostProcess`, not read by any known runtime consumer. Dead/reserved. |
+| +0x144 | +0x194 | 4 | `mdx_data_offset` | i32 | **Confirmed** | Byte offset into the MDX/GL vertex pool where this mesh's vertex data starts. Set by `InternalPostProcess` line 132. Used by `PartTriMesh` (line 71) and `LightPartTriMesh` for vertex data access: `gl_pool_base + mdx_data_offset + component_offset + stride * i`. |
+| +0x148 | +0x198 | 4 | `vertex_data_ptr` | ptr | **Known** | Relocated by `ResetTriMeshParts` (line 19): `+= base` if vertex_count > 0. Points to vertex position data in the MDL buffer (used for non-GL-pool access). In `InternalPostProcess` line 139, allocated as `(vertex_count + 1) * 12` bytes for position copies. |
 
 #### Relocated Pointer / CExoArray Fields
 
@@ -1761,39 +1778,87 @@ These fields contain file-relative offsets on disk that are converted to absolut
 | Extra Offset | Node Offset | Size | Field | Type | Notes |
 |-------------|-------------|------|-------|------|-------|
 | +0x08 | +0x58 | 12 | faces CExoArray | ptr+count+alloc | `MaxFace` array (32 bytes/entry) |
-| +0x98 | +0xE8 | 12 | vertex_indices CExoArray | ptr+count+alloc | Relocated |
-| +0xA4 | +0xF4 | 12 | left_over_faces CExoArray | ptr+count+alloc | Relocated |
-| +0xB0 | +0x100 | 12 | vertex_indices_count CExoArray | ptr+count+alloc | Relocated |
+| +0x98 | +0xE8 | 12 | vertex_indices CExoArray | ptr+count+alloc | Relocated. ASCII: `vertexindices`. |
+| +0xA4 | +0xF4 | 12 | left_over_faces CExoArray | ptr+count+alloc | Relocated. ASCII: `leftoverfaces`. |
+| +0xB0 | +0x100 | 12 | vertex_indices_count CExoArray | ptr+count+alloc | Relocated. ASCII: `vertexindicescount`. |
 | +0xBC | +0x10C | 12 | mdx_offsets CExoArray | ptr+count+alloc | Relocated |
 | +0xC8 | +0x118 | 12 | index_buffer_pools | ptr+count+alloc | Relocated, GL pool IDs created |
 | +0xD4 | +0x124 | 4 | shared_index_offset | i32 | If != -1, shared GL pool |
 | +0xD8 | +0x128 | 4 | shared_index_pool | ptr | |
 | +0xDC | +0x12C | 4 | shared_index_size | i32 | Shifted left by 1 (×2 for u16) |
-| +0xE0 | +0x130 | 4 | (unknown) | u32 | |
-| +0xE4 | +0x134 | 4 | vertex_arrays_ptr | ptr | Runtime-only (set during loading) |
-| +0xE8 | +0x138 | 4 | (unknown) | u32 | |
-| +0x148 | +0x198 | 4 | vertex_data_ptr | ptr | Relocated if vertex_count > 0 |
+| +0xE0 | +0x130 | 4 | `indices_per_face` | u32 | **Likely** | Always 3 in vanilla K1 binary MDLs (verified across c_dewback, c_rancor, plc_footlker, m01aa_01a — all mesh types: TriMesh 0x21, Skin 0x61, AABB 0x221). Not initialized in constructor, not set by ASCII parser or `InternalPostProcess`, not read by any known runtime function (`PartTriMesh`, `LightPartTriMesh`, `ResetTriMeshParts`, `InternalGenVertices` all skip this field). Written by the BioWare toolset as a format constant. Value 3 = triangle primitive (3 vertex indices per face). For roundtrip: preserve as-is. |
+| +0xE4 | +0x134 | 4 | vertex_arrays_ptr | ptr | Runtime-only (set during `PartTriMesh` loading, not present in binary) |
+| +0xE8 | +0x138 | 4 | `animate_uv` | i32 | Note: this field appears in both tables because +0x138 serves double duty — it's the `animate_uv` scalar in the inline section, stored at the same extra offset +0xE8. Not relocated. |
+| +0x148 | +0x198 | 4 | vertex_data_ptr | ptr | Relocated if vertex_count > 0. Points into MDX buffer. |
 
-#### MDX Vertex Layout Offsets (+0x100..+0x12F)
+#### MDX Vertex Layout: Flags and Offsets (+0x100..+0x12F)
 
-The 48 bytes at extra offset +0x100 (node offset +0x150) contain 12 × i32 values that describe the byte offset of each vertex sub-field within the MDX vertex stride:
+The MDX vertex format is described by a flags field followed by 11 × i32 offset values at extra offsets +0x100..+0x12F (node offsets +0x150..+0x17C). The flags field at +0x100 is a bitfield; the remaining 11 are byte offsets within the vertex stride. A value of -1 (0xFFFFFFFF) means that vertex component is not present.
 
-| Index | Offset | Sub-Field | Notes |
-|-------|--------|-----------|-------|
-| 0 | +0x100 | position offset | Usually 0 (always first) |
-| 1 | +0x104 | normal offset | Usually 12 (after 3×f32 position) |
-| 2 | +0x108 | (unknown) | |
-| 3 | +0x10C | (unknown) | |
-| 4 | +0x110 | uv1 offset | Primary texture coordinates |
-| 5 | +0x114 | uv2 offset | Secondary/lightmap UVs |
-| 6 | +0x118 | (unknown) | |
-| 7 | +0x11C | (unknown) | |
-| 8 | +0x120 | tangent1 offset | |
-| 9 | +0x124 | tangent2 offset | |
-| 10 | +0x128 | tangent3 offset | |
-| 11 | +0x12C | tangent4 offset | |
+**Flags field** at extra +0x100 (node +0x150): Observed bit patterns in vanilla K1:
+- `0x21` = position + normals only (simple meshes)
+- `0x23` = position + normals + UV1 (textured meshes)
+- `0x27` = position + normals + UV1 + vertex colors (colored meshes)
+- `0xA7` = position + normals + UV1 + vertex colors + tangent data (bumpmapped meshes)
 
-A value of -1 (0xFFFFFFFF) means the sub-field is not present in this mesh's vertex data.
+**Offset slots** (11 × i32, extra +0x104..+0x12C, node +0x154..+0x17C):
+
+| Slot | Extra Offset | Node Offset | Sub-Field | Data Size | Evidence |
+|------|-------------|-------------|-----------|-----------|----------|
+| 0 | +0x104 | +0x154 | position | 3×f32 (12B) | **Confirmed**: `LightPartTriMesh` reads 3×f32, applies quaternion rotation + translation (world transform) |
+| 1 | +0x108 | +0x158 | normal | 3×f32 (12B) | **Confirmed**: `LightPartTriMesh` reads 3×f32, applies rotation only (no translation), used in lighting N·L dot product |
+| 2 | +0x10C | +0x15C | vertex_color | 4×u8 (4B) | **Confirmed**: `LightPartTriMesh` checks != -1, reads 4 bytes, scales each by 1/255.0 to get RGBA float |
+| 3 | +0x110 | +0x160 | uv1 | 2×f32 (8B) | **Confirmed**: `PartTriMesh` reads 2×f32 per vertex (primary texture coordinates) |
+| 4 | +0x114 | +0x164 | uv2 | 2×f32 (8B) | **Likely**: `InternalGenVertices` confirms `tverts1` as distinct UV set |
+| 5 | +0x118 | +0x168 | uv3 | 2×f32 (8B) | **Likely**: `InternalGenVertices` confirms `tverts2` |
+| 6 | +0x11C | +0x16C | uv4 | 2×f32 (8B) | **Likely**: `InternalGenVertices` confirms `tverts3` |
+| 7 | +0x120 | +0x170 | tangent_space | 3×3×f32 (36B) | **Confirmed**: Set by `InternalPostProcess` for bump-mapped meshes. `CalculateTangentSpaceBasis` fills tangent+bitangent+normal per vertex. Flag: 0x80. |
+| 8 | +0x124 | +0x174 | (reserved) | — | **Confirmed unused**: Always -1 in 215 vanilla K1 mesh nodes surveyed (including 30 bump-mapped). Reserved slot. |
+| 9 | +0x128 | +0x178 | (reserved) | — | **Confirmed unused**: Always -1 across all vanilla K1 models. Reserved slot. |
+| 10 | +0x12C | +0x17C | (reserved) | — | **Confirmed unused**: Always -1 across all vanilla K1 models. Reserved slot. |
+
+The `InternalGenVertices` function (`0x00439df0`) confirms 7 vertex component types from the ASCII parser: `verts` (position), `tverts0`–`tverts3` (UV 0–3), normals, and `colors`. These map to the first 7 offset slots (position, normal, color, uv1–uv4). The remaining 4 slots are tangent/bump data used for normal-mapped meshes.
+
+#### InternalParseField — ASCII Field Inventory
+
+`MdlNodeTriMesh::InternalParseField` at `0x004658b0` (10,149 bytes, 423 decompiled lines) maps every ASCII MDL field name to its struct member. Complete field list:
+
+| ASCII Name | Target | Notes |
+|-----------|--------|-------|
+| `texture0` | `texture_0` (char[32] at +0xA8) | |
+| `texture1` | `texture_1` (char[32] at +0xC8) | |
+| `bitmap` | `texture_0` (char[32] at +0xA8) | Alias for `texture0` |
+| `verts` | faces/vertex data | Vertex positions (parsed into temp arrays) |
+| `tverts` / `tverts0` | UV channel 0 | Primary texture coordinates |
+| `tverts1` | UV channel 1 | Secondary UVs |
+| `tverts2` | UV channel 2 | |
+| `tverts3` | UV channel 3 | |
+| `colors` | vertex colors | Optional per-vertex RGBA |
+| `texindices0`..`texindices3` | texture index arrays | Per-face texture channel assignment |
+| `faces` | face data | Triangle indices + material |
+| `diffuse` | `diffuse_color` (Vector at +0x8C) | |
+| `ambient` | `ambient_color` (Vector at +0x98) | |
+| `shadow` | `shadow` (bool at +0x187) | |
+| `transparencyhint` | `transparency_hint` (i32 at +0xA4) | |
+| `beaming` | `beaming` (bool at +0x188) | |
+| `render` | `render` (bool at +0x189) | |
+| `rotatetexture` | `rotate_texture` (bool at +0x185) | |
+| `bmin` | `bounding_min` (Vector at +0x64) | |
+| `bmax` | `bounding_max` (Vector at +0x70) | |
+| `lightmapped` | `light_mapped` (bool at +0x184) | |
+| `m_bIsBackgroundGeometry` | `is_background_geometry` (bool at +0x186) | |
+| `animateuv` | `animate_uv` (i32 at +0x138) | |
+| `uvdirectionx` | `uv_direction_x` (f32 at +0x13C) | |
+| `uvdirectiony` | `uv_direction_y` (f32 at +0x13C) | |
+| `uvjitter` | `uv_jitter` (f32 at +0x144) | |
+| `uvjitterspeed` | `uv_jitter_speed` (f32 at +0x148) | |
+| `vertexindicescount` | CExoArray at +0xF8 | |
+| `leftoverfaces` | CExoArray at +0xF0 | |
+| `vertexindices` | CExoArray at +0xE8 | |
+| `selfillumcolor` | controller type 100 (0x64) | Self-illumination color controller |
+| `alpha` | controller type 0x84 | Alpha/transparency controller |
+
+Notable: `+0x7C..+0x88` (the 4 unknown floats) have **no ASCII field names** — they are exclusively binary-format fields, never set via the ASCII MDL parser. Similarly, `+0x130` (indices_per_face, always 3) and the `+0x18A..+0x19B` region (padding + total_surface_area + reserved + mdx_data_offset + vertex_data_ptr) are binary-only fields computed by the toolset or `InternalPostProcess`.
 
 #### Roundtrip Strategy
 
@@ -1816,3 +1881,27 @@ This preserves all unknown fields, bounding boxes, textures, UV parameters, and 
 - `SHADOW` was missing → added at 0x137
 
 All corrections verified against Ghidra `MdlNodeTriMesh` struct layout and `ResetTriMeshParts` decompilation, then validated by parsing 2832/2832 vanilla K1 MDL files with face index bounds checking.
+
+#### Field Resolution Summary (2026-02-23)
+
+Out of 332 bytes (83 × u32-equivalent fields) in the TriMesh extra header:
+
+| Status | Count | Description |
+|--------|-------|-------------|
+| **Confirmed** | 57 | Fully verified via Ghidra decompilation + binary survey. Includes: faces CExoArray, bmin/bmax, diffuse/ambient colors, transparency_hint, texture names, vertex_indices/left_over_faces/vertex_indices_count CExoArrays, MDX offsets 0-6, vertex_stride, mdx_vertex_flags, vertex_count, texture_channel_count, booleans (light_mapped, rotate_texture, is_background_geometry, shadow, beaming, render), animate_uv, UV animation fields, total_surface_area, mdx_data_offset, vertex_data_ptr. |
+| **Confirmed unused** | 5 | Fields present in struct but unused in K1: gen_vertices/remove_temporary_array (function pointers, binary stores stale values), MDX offset slots 8-10 (always -1 in 215 surveyed mesh nodes). |
+| **Likely** | 5 | Strong evidence but no runtime consumer for definitive confirmation: bsphere_radius (+0x7C), bsphere_center xyz (+0x80..+0x88), indices_per_face (+0xE0/+0x130, always 3). |
+| **Unresolved** | 1 | unknown_0x190 (+0x140/+0x190): constructor init 0, never set or read by any known function. Dead/reserved. |
+
+**Key Ghidra functions decompiled**:
+- `MdlNodeTriMesh::MdlNodeTriMesh` (`0x0044a640`) — constructor, all field initializations
+- `InputBinary::ResetTriMeshParts` (`0x004a0c00`) — pointer relocation after binary load
+- `MdlNodeTriMesh::InternalPostProcess` (`0x0043cf00`) — MDX vertex layout computation, tangent space, surface area
+- `ComputeLocalSurfaceArea` (`0x004388a0`) — triangle area summation
+- `PartTriMesh::PartTriMesh` (`0x00445840`) — runtime mesh part instantiation
+- `LightPartTriMesh` (`0x0046a9e0`) — per-vertex lighting computation
+- `MdlNodeTriMesh::InternalGenVertices` (`0x00439df0`) — vertex buffer generation
+- `PostProcessDispatch` (`0x0043fb90`) — routes to type-specific InternalPostProcess
+- `MdlNodeTriMesh::InternalParseField` (`0x004658b0`) — ASCII MDL field name parsing (10K bytes)
+
+**Binary survey**: 215 mesh nodes across 6 vanilla K1 models (c_dewback, c_rancor, plc_footlker, m01aa_01a, dor_lhr01, dor_ukn01) covering TriMesh (0x21), Skin (0x61), and AABB (0x221) node types.

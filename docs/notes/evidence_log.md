@@ -1730,10 +1730,10 @@ All 80 bytes are now accounted for. No truly unknown fields remain — +0x04 is 
 | +0x08 | +0x58 | 12 | `faces` | CExoArray | — | `MaxFace` array (32 bytes/entry). See Relocated Fields below. |
 | +0x14 | +0x64 | 12 | `bounding_min` | Vector (3×f32) | **Known** | Bounding box minimum. ASCII: `bmin`. |
 | +0x20 | +0x70 | 12 | `bounding_max` | Vector (3×f32) | **Known** | Bounding box maximum. ASCII: `bmax`. |
-| +0x2C | +0x7C | 4 | `bsphere_radius` | f32 | **Likely** | Always positive, scales with mesh extent. Surveyed 215 mesh nodes across 6 models: value correlates strongly with bounding box diagonal / 2 (exact match in some meshes e.g. dor_ukn01: 3.851 vs bbox_diag/2=3.851). Not initialized in constructor (set to 0), not set by ASCII parser, not read by any known K1 runtime function. Passive binary-only data written by BioWare toolset. |
-| +0x30 | +0x80 | 4 | `bsphere_center_x` | f32 | **Likely** | X component of bounding sphere center. Can be negative. Values correlate with but don't exactly match bbox center — consistent with a vertex-centroid-based bounding sphere rather than bbox-based. Same passive status: no runtime consumer found. |
-| +0x34 | +0x84 | 4 | `bsphere_center_y` | f32 | **Likely** | Y component. Same passive status as +0x80. |
-| +0x38 | +0x88 | 4 | `bsphere_center_z` | f32 | **Likely** | Z component. Same passive status. Collectively these 4 floats form a bounding sphere (radius + center xyz) computed by the toolset. No K1 runtime consumer found — the engine uses bmin/bmax for culling instead. For roundtrip: preserve as-is. |
+| +0x2C | +0x7C | 4 | `bsphere_radius` | f32 | **Confirmed** | Bounding sphere radius. Confirmed by `PartTriMesh::GetMinimumSphere` (`0x00443330`) line 24: reads `*(MdlNode + 0x7C)` as the mesh's own sphere radius, then merges with children's combined sphere. Called via virtual dispatch from `Gob::GetMinimumSphere`. Binary survey: always positive, scales with mesh extent (correlates with bbox diagonal / 2). |
+| +0x30 | +0x80 | 4 | `bsphere_center_x` | f32 | **Confirmed** | Bounding sphere center X. Confirmed by `PartTriMesh::GetMinimumSphere` line 25: reads `*(MdlNode + 0x80)`. Used in sphere-union merge with children. |
+| +0x34 | +0x84 | 4 | `bsphere_center_y` | f32 | **Confirmed** | Bounding sphere center Y. Confirmed by `PartTriMesh::GetMinimumSphere` line 26: reads `*(MdlNode + 0x84)`. |
+| +0x38 | +0x88 | 4 | `bsphere_center_z` | f32 | **Confirmed** | Bounding sphere center Z. Confirmed by `PartTriMesh::GetMinimumSphere` line 27: reads `*(MdlNode + 0x88)`. Collectively these 4 floats form a bounding sphere (radius + center xyz) consumed at runtime for hierarchical sphere-union computation. |
 | +0x3C | +0x8C | 12 | `diffuse_color` | Vector (3×f32) | **Known** | RGB diffuse color. ASCII: `diffuse`. Confirmed by `LightPartTriMesh` line 167: `*(float*)(node + 0x8c)`. |
 | +0x48 | +0x98 | 12 | `ambient_color` | Vector (3×f32) | **Known** | RGB ambient color. ASCII: `ambient`. Confirmed by `LightPartTriMesh` line 170: `*(float*)(node + 0x98)`. |
 | +0x54 | +0xA4 | 4 | `transparency_hint` | i32 | **Known** | 0=opaque, 1=transparent. ASCII: `transparencyhint`. |
@@ -1888,9 +1888,9 @@ Out of 332 bytes (83 × u32-equivalent fields) in the TriMesh extra header:
 
 | Status | Count | Description |
 |--------|-------|-------------|
-| **Confirmed** | 57 | Fully verified via Ghidra decompilation + binary survey. Includes: faces CExoArray, bmin/bmax, diffuse/ambient colors, transparency_hint, texture names, vertex_indices/left_over_faces/vertex_indices_count CExoArrays, MDX offsets 0-6, vertex_stride, mdx_vertex_flags, vertex_count, texture_channel_count, booleans (light_mapped, rotate_texture, is_background_geometry, shadow, beaming, render), animate_uv, UV animation fields, total_surface_area, mdx_data_offset, vertex_data_ptr. |
+| **Confirmed** | 61 | Fully verified via Ghidra decompilation + binary survey. Includes: faces CExoArray, bmin/bmax, bsphere (radius + center xyz), diffuse/ambient colors, transparency_hint, texture names, vertex_indices/left_over_faces/vertex_indices_count CExoArrays, MDX offsets 0-6, vertex_stride, mdx_vertex_flags, vertex_count, texture_channel_count, booleans (light_mapped, rotate_texture, is_background_geometry, shadow, beaming, render), animate_uv, UV animation fields, total_surface_area, mdx_data_offset, vertex_data_ptr. |
 | **Confirmed unused** | 5 | Fields present in struct but unused in K1: gen_vertices/remove_temporary_array (function pointers, binary stores stale values), MDX offset slots 8-10 (always -1 in 215 surveyed mesh nodes). |
-| **Likely** | 5 | Strong evidence but no runtime consumer for definitive confirmation: bsphere_radius (+0x7C), bsphere_center xyz (+0x80..+0x88), indices_per_face (+0xE0/+0x130, always 3). |
+| **Likely** | 1 | indices_per_face (+0xE0/+0x130, always 3): no runtime consumer, toolset constant. |
 | **Unresolved** | 1 | unknown_0x190 (+0x140/+0x190): constructor init 0, never set or read by any known function. Dead/reserved. |
 
 **Key Ghidra functions decompiled**:
@@ -1899,6 +1899,7 @@ Out of 332 bytes (83 × u32-equivalent fields) in the TriMesh extra header:
 - `MdlNodeTriMesh::InternalPostProcess` (`0x0043cf00`) — MDX vertex layout computation, tangent space, surface area
 - `ComputeLocalSurfaceArea` (`0x004388a0`) — triangle area summation
 - `PartTriMesh::PartTriMesh` (`0x00445840`) — runtime mesh part instantiation
+- `PartTriMesh::GetMinimumSphere` (`0x00443330`) — bounding sphere read + hierarchical merge
 - `LightPartTriMesh` (`0x0046a9e0`) — per-vertex lighting computation
 - `MdlNodeTriMesh::InternalGenVertices` (`0x00439df0`) — vertex buffer generation
 - `PostProcessDispatch` (`0x0043fb90`) — routes to type-specific InternalPostProcess

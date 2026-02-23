@@ -1161,13 +1161,40 @@ This matches the binary MDL wrapper format: the first u32 is always 0 (a field t
 | Final | `InsertModel(model)` | Add to global model list |
 
 This confirms and extends the hex dump analysis:
-- **+0x88**: supermodel name (char[32]) — engine calls `FindModel` on it
-- **+0xB8/+0xBC**: name offsets array pointer / count — array of relative offsets to name strings
-- **+0x58/+0x5C**: animation array pointer / count
-- **+0xA8**: secondary node array pointer
 - **+0x28**: root node offset
-- **+0xAC/+0xB0**: MDX offset / MDX data size — copied into GL rendering pool
 - **+0x4C**: type byte with bit 7 set for binary-loaded models
+- **+0x50**: classification byte (see §Model Header Extra Fields below)
+- **+0x58/+0x5C**: animation array pointer / count
+- **+0x84**: animation scale (f32, default 1.0)
+- **+0x88**: supermodel name (null-terminated, 32-byte field) — engine calls `FindModel` on it
+- **+0xA8**: secondary node array pointer
+- **+0xAC/+0xB0**: MDX offset / MDX data size — copied into GL rendering pool
+- **+0xB8/+0xBC**: name offsets array pointer / count — array of relative offsets to name strings
+
+#### Model Header Extra Fields (2026-02-22)
+
+**Functions**: `Model::Model` constructor (`0x0044aa70`)
+
+Fields at Model offsets +0x50..+0x53, initialized by the constructor:
+
+| Offset | Default | Type | Meaning |
+|--------|---------|------|---------|
+| +0x50 | 0 | u8 | **Classification** (0=Other, 1=Effect, 2=Tile, 4=Character, 8=Door) |
+| +0x51 | 0 | u8 | Unknown |
+| +0x52 | 0 | u8 | Unknown |
+| +0x53 | 1 | u8 | Unknown (always 1 in observed files) |
+
+Additional field:
+- **+0x84**: animation scale (f32, default 1.0) — set by ASCII `setanimationscale` command.
+
+Cross-validated via hex dump of 3 vanilla K1 binary MDL files:
+- `c_dewback.mdl`: +0x50 = 0x04 (Character) ✓
+- `dor_lhr01.mdl`: +0x50 = 0x08 (Door) ✓
+- `m01aa_01a.mdl`: +0x50 = 0x00 (Other) ✓
+
+Note: `InputBinary::Reset` does NOT read or process the classification byte at +0x50 — it is carried through as part of the memory-mapped blob. The engine reads it at runtime from the in-memory Model struct.
+
+**Rust Impact**: Classification and supermodel name can now be read/written from the binary header directly. The classification byte at +0x50 is the model's type category, not the MaxTree type at +0x4C.
 
 #### ResetMdlNode — Node Type Dispatcher
 

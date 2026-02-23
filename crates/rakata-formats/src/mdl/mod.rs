@@ -163,6 +163,13 @@ pub(crate) mod node_offsets {
 /// See `docs/notes/evidence_log.md` §MdlNodeTriMesh.
 pub(crate) const MESH_EXTRA_SIZE: usize = 0x14C;
 
+/// Extra header size for Skin nodes beyond TriMesh (100 bytes = 0x64).
+///
+/// MdlNodeSkin is 512 bytes total (412 TriMesh + 100 extra).
+/// Verified via Ghidra struct `MdlNodeSkin` and `InputBinary::ResetSkin`
+/// (`0x004a01b0`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+pub(crate) const SKIN_EXTRA_SIZE: usize = 0x64;
+
 /// Extra header size for DanglyMesh nodes beyond TriMesh (28 bytes = 0x1C).
 ///
 /// MdlNodeDanglyMesh is 440 bytes total (412 TriMesh + 28 extra).
@@ -217,6 +224,56 @@ pub(crate) mod mesh_offsets {
     /// Verified via `ResetTriMeshParts`: `field60_0x198` relocated as
     /// `param_2 + offset`.
     pub const MDX_OFFSET: usize = 0x148;
+}
+
+/// Offsets within a Skin extra header (relative to skin extra start,
+/// i.e. byte 0x19C from the node base, immediately after the TriMesh header).
+///
+/// Verified via `InputBinary::ResetSkin` (`0x004a01b0`) and Ghidra struct
+/// `MdlNodeSkin` (512 bytes total).
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+pub(crate) mod skin_offsets {
+    /// Weights CExoArrayList pointer (u32, relocated). Extra +0x00.
+    ///
+    /// Points to an array of `SkinVertexWeight` structures.
+    /// Contains per-vertex bone weight assignments.
+    #[allow(dead_code)]
+    pub const WEIGHTS_PTR: usize = 0x00;
+    /// Number of weight entries (u32, CExoArrayList.size). Extra +0x04.
+    #[allow(dead_code)]
+    pub const WEIGHTS_COUNT: usize = 0x04;
+    // 0x08: CExoArrayList allocated count (ignored)
+    // 0x0C..0x13: 8 bytes undefined region (reserved/padding)
+    /// Bone weight data pointer (u32, relocated if count at +0x18 != 0). Extra +0x14.
+    #[allow(dead_code)]
+    pub const BONE_WEIGHT_DATA_PTR: usize = 0x14;
+    /// Bone weight data count (i32, size guard for +0x14). Extra +0x18.
+    #[allow(dead_code)]
+    pub const BONE_WEIGHT_COUNT: usize = 0x18;
+    /// Inverse bind rotation CExoArrayList pointer (u32, relocated). Extra +0x1C.
+    ///
+    /// Points to an array of Quaternion (4 × f32 = 16 bytes each).
+    /// One entry per bone — transforms from bone space to model space.
+    pub const QBONE_REF_INV_PTR: usize = 0x1C;
+    /// Number of inverse bind rotations (u32, CExoArrayList.size). Extra +0x20.
+    pub const QBONE_REF_INV_COUNT: usize = 0x20;
+    // 0x24: CExoArrayList allocated count (ignored)
+    /// Inverse bind translation CExoArrayList pointer (u32, relocated). Extra +0x28.
+    ///
+    /// Points to an array of Vector (3 × f32 = 12 bytes each).
+    /// One entry per bone — translation from bone space to model space.
+    pub const TBONE_REF_INV_PTR: usize = 0x28;
+    /// Number of inverse bind translations (u32, CExoArrayList.size). Extra +0x2C.
+    pub const TBONE_REF_INV_COUNT: usize = 0x2C;
+    // 0x30: CExoArrayList allocated count (ignored)
+    /// Bone constant indices CExoArrayList pointer (u32, relocated). Extra +0x34.
+    ///
+    /// Maps local bone index to global skeleton node index.
+    pub const BONE_CONSTANT_INDICES_PTR: usize = 0x34;
+    /// Number of bone constant indices (u32, CExoArrayList.size). Extra +0x38.
+    pub const BONE_CONSTANT_INDICES_COUNT: usize = 0x38;
+    // 0x3C: CExoArrayList allocated count (ignored)
+    // 0x40..0x63: 36 bytes undefined region (reserved/padding to 512)
 }
 
 /// Offsets within a DanglyMesh extra header (relative to dangly extra start,

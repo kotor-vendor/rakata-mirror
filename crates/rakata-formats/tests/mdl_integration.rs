@@ -84,6 +84,19 @@ fn create_test_model() -> Mdl {
                 render: true,
                 shadow: false,
             },
+            // 2 bones: inverse bind rotations (identity quaternions)
+            qbone_ref_inv: vec![
+                [1.0, 0.0, 0.0, 0.0],     // bone 0: identity
+                [0.707, 0.0, 0.707, 0.0], // bone 1: 90° around Y
+            ],
+            // 2 bones: inverse bind translations
+            tbone_ref_inv: vec![
+                [0.0, 0.0, 0.0], // bone 0: origin
+                [1.0, 2.0, 0.0], // bone 1: offset
+            ],
+            // 2 bones: map local index → global skeleton node index
+            bone_constant_indices: vec![5, 12],
+            skin_header_raw: vec![],
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
@@ -284,6 +297,20 @@ fn test_read_synthetic_mdl() {
         .expect("skin_node should have mesh data");
     assert_eq!(skin_mesh.vertex_count, 3);
     assert_eq!(skin_mesh.faces.len(), 1);
+    if let MdlNodeData::Skin(skin_data) = &skin.node_data {
+        // Inverse bind rotations (2 bones)
+        assert_eq!(skin_data.qbone_ref_inv.len(), 2);
+        assert_eq!(skin_data.qbone_ref_inv[0], [1.0, 0.0, 0.0, 0.0]);
+        assert_eq!(skin_data.qbone_ref_inv[1], [0.707, 0.0, 0.707, 0.0]);
+        // Inverse bind translations (2 bones)
+        assert_eq!(skin_data.tbone_ref_inv.len(), 2);
+        assert_eq!(skin_data.tbone_ref_inv[0], [0.0, 0.0, 0.0]);
+        assert_eq!(skin_data.tbone_ref_inv[1], [1.0, 2.0, 0.0]);
+        // Bone constant indices
+        assert_eq!(skin_data.bone_constant_indices, vec![5, 12]);
+    } else {
+        panic!("skin_node should have Skin node data");
+    }
 
     // Dummy (base) node
     let dummy = get_node(&mdl.root_node, "dummy").expect("Could not find 'dummy'");

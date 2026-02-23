@@ -8,8 +8,8 @@ use crate::binary::{write_f32, write_u16, write_u32};
 use super::controllers::MdlController;
 use super::types::MdlNodeData;
 use super::{
-    dangly_offsets, header_offsets, mesh_offsets, node_offsets, Mdl, MdlError, MdlNode,
-    DANGLY_EXTRA_SIZE, MESH_EXTRA_SIZE, NODE_HEADER_SIZE,
+    dangly_offsets, header_offsets, mesh_offsets, node_offsets, skin_offsets, Mdl, MdlError,
+    MdlNode, DANGLY_EXTRA_SIZE, MESH_EXTRA_SIZE, NODE_HEADER_SIZE, SKIN_EXTRA_SIZE,
 };
 
 /// Writes an MDL file structure to a writer.
@@ -173,15 +173,23 @@ impl MdlWriter {
         };
 
         // Write mesh subtype extra headers (immediately after TriMesh header).
+        let skin_header_pos = if let MdlNodeData::Skin(skin) = &node.node_data {
+            Some(self.write_skin_header(skin)?)
+        } else {
+            None
+        };
         let dangly_header_pos = if let MdlNodeData::Dangly(dangly) = &node.node_data {
             Some(self.write_dangly_header(dangly)?)
         } else {
             None
         };
 
-        // Phase 2: Write array data (faces, constraints, etc.) after all headers.
+        // Phase 2: Write array data (faces, constraints, bones, etc.) after all headers.
         if let (Some(mesh), Some(mhp)) = (node.node_data.mesh(), mesh_header_pos) {
             self.write_mesh_arrays(mesh, mhp)?;
+        }
+        if let (MdlNodeData::Skin(skin), Some(shp)) = (&node.node_data, skin_header_pos) {
+            self.write_skin_arrays(skin, shp)?;
         }
         if let (MdlNodeData::Dangly(dangly), Some(dhp)) = (&node.node_data, dangly_header_pos) {
             self.write_dangly_arrays(dangly, dhp)?;
@@ -347,6 +355,93 @@ impl MdlWriter {
         write_u32(&mut self.buffer, face_count)?; // alloc = count on disk
         self.buffer.set_position(save_end);
 
+        Ok(())
+    }
+
+    /// Writes the 100-byte Skin extra header (inline data only).
+    ///
+    /// Returns the header position for deferred backpatching of the three
+    /// CExoArrayList pointers by [`write_skin_arrays`].
+    fn write_skin_header(&mut self, skin: &super::MdlSkin) -> Result<u64, MdlError> {
+        let header_pos = self.buffer.position();
+
+        // Start with raw header if available (preserves the weights CExoArrayList,
+        // bone_weight_data pointer, and reserved regions for roundtrip fidelity).
+        if skin.skin_header_raw.len() == SKIN_EXTRA_SIZE {
+            self.buffer.write_all(&skin.skin_header_raw)?;
+        } else {
+            self.buffer.write_all(&[0u8; SKIN_EXTRA_SIZE])?;
+        }
+
+        Ok(header_pos)
+    }
+
+    /// Writes the three bone data arrays and backpatches the skin header pointers.
+    fn write_skin_arrays(
+        &mut self,
+        skin: &super::MdlSkin,
+        skin_header_pos: u64,
+    ) -> Result<(), MdlError> {
+        // Write qbone_ref_inv (Quaternion = 4 × f32 each)
+        let qbone_count = skin.qbone_ref_inv.len() as u32;
+        let mut qbone_ptr = 0u32;
+        if qbone_count > 0 {
+            qbone_ptr = self.buffer.position() as u32 - 12;
+            for q in &skin.qbone_ref_inv {
+                write_f32(&mut self.buffer, q[0])?;
+                write_f32(&mut self.buffer, q[1])?;
+                write_f32(&mut self.buffer, q[2])?;
+                write_f32(&mut self.buffer, q[3])?;
+            }
+        }
+
+        // Write tbone_ref_inv (Vector = 3 × f32 each)
+        let tbone_count = skin.tbone_ref_inv.len() as u32;
+        let mut tbone_ptr = 0u32;
+        if tbone_count > 0 {
+            tbone_ptr = self.buffer.position() as u32 - 12;
+            for t in &skin.tbone_ref_inv {
+                write_f32(&mut self.buffer, t[0])?;
+                write_f32(&mut self.buffer, t[1])?;
+                write_f32(&mut self.buffer, t[2])?;
+            }
+        }
+
+        // Write bone_constant_indices (i32 each)
+        let bone_idx_count = skin.bone_constant_indices.len() as u32;
+        let mut bone_idx_ptr = 0u32;
+        if bone_idx_count > 0 {
+            bone_idx_ptr = self.buffer.position() as u32 - 12;
+            for &idx in &skin.bone_constant_indices {
+                write_u32(&mut self.buffer, idx as u32)?;
+            }
+        }
+
+        // Backpatch CExoArrayList headers: ptr, count, alloc
+        let save_end = self.buffer.position();
+
+        // qbone_ref_inv at skin extra +0x1C
+        self.buffer
+            .set_position(skin_header_pos + skin_offsets::QBONE_REF_INV_PTR as u64);
+        write_u32(&mut self.buffer, qbone_ptr)?;
+        write_u32(&mut self.buffer, qbone_count)?;
+        write_u32(&mut self.buffer, qbone_count)?; // alloc = count on disk
+
+        // tbone_ref_inv at skin extra +0x28
+        self.buffer
+            .set_position(skin_header_pos + skin_offsets::TBONE_REF_INV_PTR as u64);
+        write_u32(&mut self.buffer, tbone_ptr)?;
+        write_u32(&mut self.buffer, tbone_count)?;
+        write_u32(&mut self.buffer, tbone_count)?; // alloc = count on disk
+
+        // bone_constant_indices at skin extra +0x34
+        self.buffer
+            .set_position(skin_header_pos + skin_offsets::BONE_CONSTANT_INDICES_PTR as u64);
+        write_u32(&mut self.buffer, bone_idx_ptr)?;
+        write_u32(&mut self.buffer, bone_idx_count)?;
+        write_u32(&mut self.buffer, bone_idx_count)?; // alloc = count on disk
+
+        self.buffer.set_position(save_end);
         Ok(())
     }
 

@@ -10,9 +10,9 @@ use super::types::{
     MdlSaber, MdlSkin,
 };
 use super::{
-    dangly_offsets, header_offsets, mesh_offsets, node_flags, node_offsets, Mdl, MdlError, MdlNode,
-    DANGLY_EXTRA_SIZE, EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE, MDL_WRAPPER_SIZE,
-    MESH_EXTRA_SIZE, NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE,
+    dangly_offsets, header_offsets, mesh_offsets, node_flags, node_offsets, skin_offsets, Mdl,
+    MdlError, MdlNode, DANGLY_EXTRA_SIZE, EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE,
+    MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE, NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE, SKIN_EXTRA_SIZE,
 };
 
 /// Reads an MDL file from the given reader.
@@ -318,7 +318,8 @@ fn read_node(
         } else if (flags & node_flags::ANIM) != 0 {
             MdlNodeData::AnimMesh(MdlAnimMesh { mesh })
         } else if (flags & node_flags::SKIN) != 0 {
-            MdlNodeData::Skin(MdlSkin { mesh })
+            let skin = read_skin_extra(bytes, current_offset + MESH_EXTRA_SIZE, mesh)?;
+            MdlNodeData::Skin(skin)
         } else {
             MdlNodeData::Mesh(mesh)
         }
@@ -624,5 +625,117 @@ fn read_dangly_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlDa
         tightness,
         period,
         dangly_header_raw,
+    })
+}
+
+/// Reads Skin extension fields (100 extra bytes after the TriMesh header).
+///
+/// Parses three CExoArrayList arrays:
+/// - `qbone_ref_inv`: inverse bind rotations (Quaternion = 4 × f32 each)
+/// - `tbone_ref_inv`: inverse bind translations (Vector = 3 × f32 each)
+/// - `bone_constant_indices`: bone index mapping (i32 each)
+///
+/// The raw 100-byte header is preserved for roundtrip fidelity (includes
+/// the weights CExoArrayList, bone_weight_data pointer, and reserved regions
+/// that we don't actively parse yet).
+///
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin, MdlError> {
+    check_slice_in_bounds(bytes, offset, SKIN_EXTRA_SIZE, "skin_extra")?;
+
+    // Preserve raw header for roundtrip (contains weights CExoArrayList,
+    // bone_weight_data pointer, and reserved regions).
+    let skin_header_raw = bytes[offset..offset + SKIN_EXTRA_SIZE].to_vec();
+
+    // CExoArrayList<Quaternion> at +0x1C: inverse bind rotations
+    let qbone_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + skin_offsets::QBONE_REF_INV_PTR)?,
+        "skin_qbone_ref_inv_ptr",
+    )?;
+    let qbone_count = read_u32(bytes, offset + skin_offsets::QBONE_REF_INV_COUNT)? as usize;
+
+    let mut qbone_ref_inv = Vec::with_capacity(qbone_count);
+    if qbone_count > 0 && qbone_ptr > 0 {
+        let qbone_byte_size = qbone_count * 16; // Quaternion = 4 × f32
+        if qbone_ptr + qbone_byte_size <= bytes.len() {
+            for i in 0..qbone_count {
+                let base = qbone_ptr + (i * 16);
+                qbone_ref_inv.push([
+                    read_f32(bytes, base)?,
+                    read_f32(bytes, base + 4)?,
+                    read_f32(bytes, base + 8)?,
+                    read_f32(bytes, base + 12)?,
+                ]);
+            }
+        } else {
+            crate::trace_warn!(
+                qbone_ptr,
+                qbone_count,
+                bytes_len = bytes.len(),
+                "skin qbone_ref_inv array extends beyond buffer"
+            );
+        }
+    }
+
+    // CExoArrayList<Vector> at +0x28: inverse bind translations
+    let tbone_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + skin_offsets::TBONE_REF_INV_PTR)?,
+        "skin_tbone_ref_inv_ptr",
+    )?;
+    let tbone_count = read_u32(bytes, offset + skin_offsets::TBONE_REF_INV_COUNT)? as usize;
+
+    let mut tbone_ref_inv = Vec::with_capacity(tbone_count);
+    if tbone_count > 0 && tbone_ptr > 0 {
+        let tbone_byte_size = tbone_count * 12; // Vector = 3 × f32
+        if tbone_ptr + tbone_byte_size <= bytes.len() {
+            for i in 0..tbone_count {
+                let base = tbone_ptr + (i * 12);
+                tbone_ref_inv.push([
+                    read_f32(bytes, base)?,
+                    read_f32(bytes, base + 4)?,
+                    read_f32(bytes, base + 8)?,
+                ]);
+            }
+        } else {
+            crate::trace_warn!(
+                tbone_ptr,
+                tbone_count,
+                bytes_len = bytes.len(),
+                "skin tbone_ref_inv array extends beyond buffer"
+            );
+        }
+    }
+
+    // CExoArrayList<int> at +0x34: bone constant indices
+    let bone_idx_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + skin_offsets::BONE_CONSTANT_INDICES_PTR)?,
+        "skin_bone_constant_indices_ptr",
+    )?;
+    let bone_idx_count =
+        read_u32(bytes, offset + skin_offsets::BONE_CONSTANT_INDICES_COUNT)? as usize;
+
+    let mut bone_constant_indices = Vec::with_capacity(bone_idx_count);
+    if bone_idx_count > 0 && bone_idx_ptr > 0 {
+        let bone_idx_byte_size = bone_idx_count * 4;
+        if bone_idx_ptr + bone_idx_byte_size <= bytes.len() {
+            for i in 0..bone_idx_count {
+                bone_constant_indices.push(read_u32(bytes, bone_idx_ptr + (i * 4))? as i32);
+            }
+        } else {
+            crate::trace_warn!(
+                bone_idx_ptr,
+                bone_idx_count,
+                bytes_len = bytes.len(),
+                "skin bone_constant_indices array extends beyond buffer"
+            );
+        }
+    }
+
+    Ok(MdlSkin {
+        mesh,
+        qbone_ref_inv,
+        tbone_ref_inv,
+        bone_constant_indices,
+        skin_header_raw,
     })
 }

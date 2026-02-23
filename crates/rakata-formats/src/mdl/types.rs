@@ -357,12 +357,42 @@ pub struct MdlReference {
 
 /// Skinned mesh with bone weight data.
 ///
-/// Extends [`MdlMesh`] with bone indices and weights per vertex.
-/// Stub — extension fields will be populated in Slice 7.
+/// Extends [`MdlMesh`] with inverse bind pose data and bone index mappings
+/// used for skeletal animation. Each bone has an inverse bind rotation
+/// (quaternion) and translation (vector) that transform from bone space
+/// to model space.
+///
+/// Binary layout: 100 extra bytes (0x64) after the 332-byte TriMesh header.
+/// Verified via `InputBinary::ResetSkin` (`0x004a01b0`) and Ghidra struct
+/// `MdlNodeSkin` (512 bytes total = 412 TriMesh + 100 extra).
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
 #[derive(Debug, Clone)]
 pub struct MdlSkin {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
+    /// Inverse bind rotation per bone (quaternion: w, x, y, z).
+    ///
+    /// One entry per bone. Transforms from bone space to model space.
+    /// Data pointed to by CExoArrayList at skin extra +0x1C.
+    pub qbone_ref_inv: Vec<[f32; 4]>,
+    /// Inverse bind translation per bone (vector: x, y, z).
+    ///
+    /// One entry per bone. Transforms from bone space to model space.
+    /// Data pointed to by CExoArrayList at skin extra +0x28.
+    pub tbone_ref_inv: Vec<[f32; 3]>,
+    /// Bone constant indices mapping local bone index to global skeleton node index.
+    ///
+    /// Data pointed to by CExoArrayList at skin extra +0x34.
+    pub bone_constant_indices: Vec<i32>,
+    /// Raw bytes of the skin extra header for roundtrip fidelity.
+    ///
+    /// Contains the weights CExoArrayList (+0x00), undefined region (+0x0C),
+    /// bone_weight_data pointer (+0x14), and trailing reserved bytes (+0x40).
+    /// These are file-relative offsets that become stale after re-serialization.
+    /// Preserved verbatim so pointer fields and padding are not lost.
+    ///
+    /// Empty for newly constructed skin meshes.
+    pub skin_header_raw: Vec<u8>,
 }
 
 /// Animated mesh with per-frame vertex sets.

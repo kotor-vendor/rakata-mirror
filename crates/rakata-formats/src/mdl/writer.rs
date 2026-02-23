@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::io::{Cursor, Seek, SeekFrom, Write};
 
-use crate::binary::{write_u16, write_u32};
+use crate::binary::{write_f32, write_u16, write_u32};
 
 use super::controllers::MdlController;
 use super::types::MdlNodeData;
@@ -207,17 +207,17 @@ impl MdlWriter {
 
         self.buffer
             .set_position(header_pos + node_offsets::POS_X as u64);
-        self.write_f32(node.position[0])?;
-        self.write_f32(node.position[1])?;
-        self.write_f32(node.position[2])?;
+        write_f32(&mut self.buffer, node.position[0])?;
+        write_f32(&mut self.buffer, node.position[1])?;
+        write_f32(&mut self.buffer, node.position[2])?;
 
         // Orientation quaternion (w, x, y, z) — direct, no swizzle
         self.buffer
             .set_position(header_pos + node_offsets::ORIENTATION_W as u64);
-        self.write_f32(node.rotation[0])?; // w
-        self.write_f32(node.rotation[1])?; // x
-        self.write_f32(node.rotation[2])?; // y
-        self.write_f32(node.rotation[3])?; // z
+        write_f32(&mut self.buffer, node.rotation[0])?; // w
+        write_f32(&mut self.buffer, node.rotation[1])?; // x
+        write_f32(&mut self.buffer, node.rotation[2])?; // y
+        write_f32(&mut self.buffer, node.rotation[3])?; // z
 
         // 3-field arrays: ptr, count_used, count_allocated (alloc = used on disk)
         self.buffer
@@ -320,7 +320,7 @@ impl MdlWriter {
         let real_data_ptr = data_start_pos as u32 - 12;
 
         for val in &master_float_data {
-            self.write_f32(*val)?;
+            write_f32(&mut self.buffer, *val)?;
         }
         let real_data_count = master_float_data.len() as u32;
 
@@ -355,10 +355,5 @@ impl MdlWriter {
         self.buffer.set_position(final_end);
 
         Ok((key_ptr, key_count, real_data_ptr, real_data_count))
-    }
-
-    fn write_f32(&mut self, val: f32) -> Result<(), MdlError> {
-        self.buffer.write_all(&val.to_le_bytes())?;
-        Ok(())
     }
 }

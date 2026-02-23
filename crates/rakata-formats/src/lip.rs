@@ -31,7 +31,7 @@ use num_enum::{IntoPrimitive, TryFromPrimitive};
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
-use crate::binary::{self, DecodeBinary, EncodeBinary};
+use crate::binary::{self, write_f32, write_u32, write_u8, DecodeBinary, EncodeBinary};
 
 /// LIP binary header size.
 const FILE_HEADER_SIZE: usize = 16;
@@ -288,12 +288,12 @@ pub fn write_lip<W: Write>(writer: &mut W, lip: &Lip) -> Result<(), LipBinaryErr
 
     writer.write_all(&LIP_MAGIC)?;
     writer.write_all(&LIP_VERSION_V10)?;
-    writer.write_all(&lip.length.to_le_bytes())?;
-    writer.write_all(&entry_count.to_le_bytes())?;
+    write_f32(writer, lip.length)?;
+    write_u32(writer, entry_count)?;
 
     for keyframe in &lip.keyframes {
-        writer.write_all(&keyframe.time.to_le_bytes())?;
-        writer.write_all(&[keyframe.shape.raw_id()])?;
+        write_f32(writer, keyframe.time)?;
+        write_u8(writer, keyframe.shape.raw_id())?;
     }
 
     Ok(())

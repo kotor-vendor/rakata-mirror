@@ -39,7 +39,7 @@ use rakata_core::{
     decode_text_strict, encode_text, DecodeTextError, EncodeTextError, TextEncoding,
 };
 
-use crate::binary::{self, DecodeBinary, EncodeBinary};
+use crate::binary::{self, write_u16, write_u32, DecodeBinary, EncodeBinary};
 
 /// 2DA file type marker.
 const TWODA_MAGIC: &[u8; 4] = b"2DA ";
@@ -422,7 +422,7 @@ pub fn write_twoda_with_options<W: Write>(
 
     let row_count = u32::try_from(twoda.rows.len())
         .map_err(|_| TwoDaBinaryError::ValueOverflow("row_count"))?;
-    writer.write_all(&row_count.to_le_bytes())?;
+    write_u32(writer, row_count)?;
 
     for (index, row) in twoda.rows.iter().enumerate() {
         let bytes = encode_with_encoding(
@@ -468,11 +468,11 @@ pub fn write_twoda_with_options<W: Write>(
     }
 
     for offset in &cell_offsets {
-        writer.write_all(&offset.to_le_bytes())?;
+        write_u16(writer, *offset)?;
     }
     let data_size_u16 =
         u16::try_from(data_size).map_err(|_| TwoDaBinaryError::ValueOverflow("cell_data_size"))?;
-    writer.write_all(&data_size_u16.to_le_bytes())?;
+    write_u16(writer, data_size_u16)?;
     for value in &unique_values {
         writer.write_all(value)?;
     }

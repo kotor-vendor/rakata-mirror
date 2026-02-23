@@ -39,7 +39,7 @@ use thiserror::Error;
 
 use rakata_core::{encode_text, DecodeTextError, EncodeTextError, TextEncoding};
 
-use crate::binary::{self, DecodeBinary, EncodeBinary};
+use crate::binary::{self, write_f32, write_u8, DecodeBinary, EncodeBinary};
 
 const FILE_HEADER_SIZE: usize = 128;
 const RESERVED_SIZE: usize = 114;
@@ -371,11 +371,11 @@ fn read_header(bytes: &[u8]) -> Result<TpcHeader, TpcBinaryError> {
 
 fn write_header<W: Write>(writer: &mut W, header: &TpcHeader) -> Result<(), TpcBinaryError> {
     binary::write_u32(writer, header.data_size)?;
-    writer.write_all(&header.alpha_test.to_le_bytes())?;
+    write_f32(writer, header.alpha_test)?;
     binary::write_u16(writer, header.width)?;
     binary::write_u16(writer, header.height)?;
-    writer.write_all(&[header.pixel_type])?;
-    writer.write_all(&[header.mipmap_count])?;
+    write_u8(writer, header.pixel_type)?;
+    write_u8(writer, header.mipmap_count)?;
     writer.write_all(&header.reserved)?;
     Ok(())
 }

@@ -30,7 +30,7 @@ use std::array::from_fn;
 use std::io::{Cursor, Read, Write};
 use thiserror::Error;
 
-use crate::binary::{self, DecodeBinary, EncodeBinary};
+use crate::binary::{self, write_f32, write_u8, DecodeBinary, EncodeBinary};
 
 /// KotOR LTR header size in bytes.
 const FILE_HEADER_SIZE: usize = 9;
@@ -222,7 +222,7 @@ pub fn read_ltr_from_bytes(bytes: &[u8]) -> Result<Ltr, LtrBinaryError> {
 pub fn write_ltr<W: Write>(writer: &mut W, ltr: &Ltr) -> Result<(), LtrBinaryError> {
     writer.write_all(&LTR_MAGIC)?;
     writer.write_all(&LTR_VERSION_V10)?;
-    writer.write_all(&[LTR_CHARACTER_COUNT_U8])?;
+    write_u8(writer, LTR_CHARACTER_COUNT_U8)?;
 
     write_block(writer, &ltr.singles)?;
     for block in ltr.doubles.iter() {
@@ -284,7 +284,7 @@ fn write_block<W: Write>(
         .chain(block.middle.iter())
         .chain(block.end.iter())
     {
-        writer.write_all(&chance.to_le_bytes())?;
+        write_f32(writer, *chance)?;
     }
     Ok(())
 }

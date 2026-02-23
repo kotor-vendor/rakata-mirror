@@ -36,7 +36,7 @@ use thiserror::Error;
 
 use tinytga::{Bpp, Compression, DataType, ImageOrigin, ParseError, RawTga};
 
-use crate::binary::{DecodeBinary, EncodeBinary};
+use crate::binary::{write_u16, write_u8, DecodeBinary, EncodeBinary};
 
 /// Parsed TGA data category from the source header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -573,20 +573,20 @@ fn write_tga_canonical<W: Write>(writer: &mut W, tga: &Tga) -> Result<(), TgaBin
         TgaBinaryError::InvalidHeader("image_id is longer than 255 bytes".to_string())
     })?;
 
-    writer.write_all(&[id_len])?;
-    writer.write_all(&[0])?; // no color map
-    writer.write_all(&[2])?; // uncompressed true-color
+    write_u8(writer, id_len)?;
+    write_u8(writer, 0)?; // no color map
+    write_u8(writer, 2)?; // uncompressed true-color
 
-    writer.write_all(&0_u16.to_le_bytes())?; // color_map_start
-    writer.write_all(&0_u16.to_le_bytes())?; // color_map_len
-    writer.write_all(&[0])?; // color_map_depth
+    write_u16(writer, 0)?; // color_map_start
+    write_u16(writer, 0)?; // color_map_len
+    write_u8(writer, 0)?; // color_map_depth
 
-    writer.write_all(&0_u16.to_le_bytes())?; // x_origin
-    writer.write_all(&0_u16.to_le_bytes())?; // y_origin
-    writer.write_all(&tga.header.width.to_le_bytes())?;
-    writer.write_all(&tga.header.height.to_le_bytes())?;
-    writer.write_all(&[32])?; // pixel depth
-    writer.write_all(&[0x20 | 0x08])?; // top-left origin + 8-bit alpha
+    write_u16(writer, 0)?; // x_origin
+    write_u16(writer, 0)?; // y_origin
+    write_u16(writer, tga.header.width)?;
+    write_u16(writer, tga.header.height)?;
+    write_u8(writer, 32)?; // pixel depth
+    write_u8(writer, 0x20 | 0x08)?; // top-left origin + 8-bit alpha
     writer.write_all(&tga.image_id)?;
     write_truecolor_uncompressed(writer, &tga.rgba_pixels, true)?;
     Ok(())

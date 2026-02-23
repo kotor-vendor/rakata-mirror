@@ -43,7 +43,7 @@ use thiserror::Error;
 
 use ddsfile::{Caps2, D3DFormat, Dds as DdsFile, Error, Header, NewD3dParams};
 
-use crate::binary::{DecodeBinary, EncodeBinary};
+use crate::binary::{write_f32, write_u32, write_u8, DecodeBinary, EncodeBinary};
 
 /// DDS D3D-format enum re-export.
 pub type DdsD3dFormat = D3DFormat;
@@ -286,12 +286,12 @@ fn write_cresdds_prefix<W: Write>(
     dds: &Dds,
     cresdds: &CResDdsHeader,
 ) -> Result<(), DdsBinaryError> {
-    writer.write_all(&cresdds.width.to_le_bytes())?;
-    writer.write_all(&cresdds.height.to_le_bytes())?;
-    writer.write_all(&[cresdds.bytes_per_pixel_code])?;
+    write_u32(writer, cresdds.width)?;
+    write_u32(writer, cresdds.height)?;
+    write_u8(writer, cresdds.bytes_per_pixel_code)?;
     writer.write_all(&cresdds.reserved_gap_bytes)?;
-    writer.write_all(&cresdds.base_level_data_size.to_le_bytes())?;
-    writer.write_all(&cresdds.alpha_mean.to_le_bytes())?;
+    write_u32(writer, cresdds.base_level_data_size)?;
+    write_f32(writer, cresdds.alpha_mean)?;
     writer.write_all(&dds.data)?;
     Ok(())
 }

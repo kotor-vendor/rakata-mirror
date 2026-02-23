@@ -1644,3 +1644,175 @@ Because the binary format is self-describing (column_count is inline), the reade
 `MdlControllerType` is implemented as a newtype wrapper `struct MdlControllerType(u32)` with named constants for the three Ghidra-verified base types. All other codes are preserved losslessly for roundtrip fidelity.
 
 **Rust Impact**: The reader uses column_count from the binary header to determine value count per key, not a type-code lookup. Named constants (POSITION=8, ORIENTATION=20, SCALE=36) are provided for semantic access, but any u32 code is accepted.
+
+### MdlNode Binary Layout — Unknown Byte Regions (2026-02-23)
+
+**Functions**: `InputBinary::ResetMdlNodeParts` (`0x004a0b60`), `MdlNode` struct (Ghidra `/KotOR Types/Rendering`, 80 bytes)
+
+The base `MdlNode` struct is 80 bytes (0x50). Byte-level audit of the full header:
+
+| Node Offset | Size | Field | Status |
+|-------------|------|-------|--------|
+| +0x00 | 2 | `node_type` (u16) | **Known** — flags bitmask, read by dispatcher |
+| +0x02 | 2 | `node_id` (u16) | **Known** — read by `CreateInstanceTreeR` as `(short)node->field1_0x2` |
+| +0x04 | 2 | (unknown) | **Preserved** — `header_padding_02` in Rust. Ghidra shows `undefined2` at `field2_0x4`. Not accessed by any known function. |
+| +0x06 | 2 | (unknown) | **Preserved** — `header_unknown_06[0..2]`. Ghidra shows `undefined2` at `field3_0x6`. |
+| +0x08 | 4 | name pointer | **Known** — relocated by `ResetMdlNodeParts`: `node[0x08] += base`. On disk, this is a relative offset to the name string within the MDL blob. |
+| +0x0C | 4 | parent pointer | **Known** — relocated if non-zero by `ResetMdlNodeParts`. On disk, relative offset to parent node. |
+| +0x10 | 12 | position (Vector) | **Known** — {x, y, z} as 3 × f32 |
+| +0x1C | 16 | orientation (Quaternion) | **Known** — {w, x, y, z} as 4 × f32 |
+| +0x2C | 12 | children CExoArray | **Known** — ptr(+0x2C) + count(+0x30) + alloc(+0x34), ptr relocated |
+| +0x38 | 12 | controller keys CExoArray | **Known** — ptr(+0x38) + count(+0x3C) + alloc(+0x40), ptr relocated |
+| +0x44 | 12 | controller data CExoArray | **Known** — ptr(+0x44) + count(+0x48) + alloc(+0x4C), ptr relocated |
+
+**Relocated pointer regions** (+0x08, +0x0C): On re-serialization these contain stale absolute pointers and must be rewritten with correct relative offsets or zeroed if not used.
+
+**Rust Impact**: The 2-byte gap at +0x04 and the 2-byte gap at +0x06 (total 4 bytes between node_id and name pointer) must be preserved verbatim for roundtrip fidelity. These are stored as `header_padding_02: [u8; 2]` and the first 2 bytes of `header_unknown_06: [u8; 10]` in `MdlNode`. The remaining 8 bytes of `header_unknown_06` cover the name pointer (+0x08) and parent pointer (+0x0C) which are handled separately as relocated offsets.
+
+**Correction**: `header_unknown_06` stores bytes +0x06..+0x0F (10 bytes total). Of these, +0x06..+0x07 are the 2-byte unknown field, and +0x08..+0x0F cover the name pointer and parent pointer which are overwritten on write with correct values.
+
+### NewController Binary Layout — Unknown Byte Regions (2026-02-23)
+
+**Struct**: `NewController` (Ghidra, 16 bytes, all fields initially `undefined`)
+
+Full byte-level layout derived from reader behavior and cross-referenced against `ResetMdlNodeParts` decompilation:
+
+| Offset | Size | Field | Status |
+|--------|------|-------|--------|
+| +0x00 | 4 | `type_code` (u32) | **Known** — controller type identifier |
+| +0x04 | 2 | (unknown) | **Preserved** — `key_unknown_04` in Rust. Ghidra shows `undefined2`. Not accessed by `ResetMdlNodeParts` or any known consumer. |
+| +0x06 | 2 | `row_count` (u16) | **Known** — number of keyframes |
+| +0x08 | 2 | `time_data_offset` (u16) | **Known** — offset into controller data array for time values |
+| +0x0A | 2 | `data_offset` (u16) | **Known** — offset into controller data array for value data |
+| +0x0C | 1 | `column_count` (u8) | **Known** — number of float values per keyframe row |
+| +0x0D | 3 | (padding) | **Preserved** — `key_unknown_0d` in Rust. Likely struct alignment padding to 16-byte boundary. |
+
+**Verification method**: Byte offsets confirmed by reading controller headers from vanilla `c_dewback.mdl` and cross-referencing field values (type codes match known controller types, row_count matches keyframe counts, column_count matches expected value widths for position/orientation/scale controllers).
+
+**Rust Impact**: The 2 bytes at +0x04 and 3 bytes at +0x0D must be preserved verbatim. These are stored as `key_unknown_04: [u8; 2]` and `key_unknown_0d: [u8; 3]` in `MdlController`.
+
+### MaxFace Binary Layout (2026-02-23)
+
+**Functions**: `Parse_MaxFace_PostProcess` (`0x00463710`), `InputBinary::ResetTriMeshParts` (`0x004a0c00`)
+
+**Struct**: `MaxFace` — 32 bytes (0x20) per face entry in the face CExoArray.
+
+| Offset | Size | Field | Type | Notes |
+|--------|------|-------|------|-------|
+| +0x00 | 12 | `plane_normal` | 3 × f32 | Face plane normal vector (x, y, z) |
+| +0x0C | 4 | `plane_distance` | f32 | Distance from origin along normal (plane equation: n·p = d) |
+| +0x10 | 4 | `surface_id` | u32 | Surface material/walkability identifier |
+| +0x14 | 6 | `adjacent` | 3 × u16 | Indices of adjacent faces (adjacency graph for AABB/pathfinding) |
+| +0x1A | 6 | `vertex_indices` | 3 × u16 | Triangle vertex indices (the actual face geometry) |
+
+**Verification**:
+
+1. **Size = 32 bytes**: Derived from `ResetTriMeshParts` decompilation. The face array at trimesh offset +0x58 is a `CExoArrayList<MaxFace>`. The `ResetTriMesh` function processes faces in the context of vertex relocation — the stride between face entries is 32 bytes. Confirmed by hex dump: face data in `c_dewback.mdl` shows 32-byte periodicity with recognizable float patterns (normals) followed by u16 patterns (indices).
+
+2. **Field layout**: `Parse_MaxFace_PostProcess` (`0x00463710`) is the ASCII parser for face data. It reads: 3 vertex indices, surface ID, 3 adjacent face indices, then computes plane normal and distance from the vertex positions. The binary format stores the computed values directly (pre-computed by the exporter).
+
+3. **Previous bug**: Our reader previously assumed 12-byte faces (3 × u16 vertex indices only, matching what the old code extracted). This caused every 2.67th "face" to contain garbage data from the plane normal of the next face. The bug was masked by synthetic roundtrip tests which wrote and read the same wrong stride consistently. Vanilla file validation caught it — face indices exceeded vertex counts because float bytes were being interpreted as u16 indices.
+
+**Rust Impact**: `MdlFace` struct preserves all 32 bytes. The plane normal and distance are useful for AABB walkmesh processing and could be recomputed, but are preserved verbatim for roundtrip fidelity. The surface_id and adjacent fields are needed for walkmesh and material assignment.
+
+### MdlNodeTriMesh Binary Layout — Complete Field Map (2026-02-23)
+
+**Functions**: `InputBinary::ResetTriMeshParts` (`0x004a0c00`), `MdlNodeTriMesh` struct (Ghidra `/KotOR Types/Rendering`, 412 bytes total = 80 base + 332 extra)
+
+**Struct**: `MdlNodeTriMesh` — 332 bytes (0x14C) of type-specific data beyond the 80-byte base `MdlNode` header. All offsets below are relative to the start of the extra data (i.e., trimesh_offset = node_offset + 0x50).
+
+#### Inline Scalar/Fixed-Size Fields (no relocation needed)
+
+| Extra Offset | Node Offset | Size | Field | Type | Source |
+|-------------|-------------|------|-------|------|--------|
+| +0x00 | +0x50 | 4 | (unknown) | u32 | Ghidra: `field0_0x50`, zeroed by constructor |
+| +0x04 | +0x54 | 4 | (unknown) | u32 | Ghidra: `field1_0x54` |
+| +0x14 | +0x64 | 12 | `bounding_min` | Vector (3×f32) | Bounding box minimum |
+| +0x20 | +0x70 | 12 | `bounding_max` | Vector (3×f32) | Bounding box maximum |
+| +0x2C | +0x7C | 4 | (unknown) | u32 | |
+| +0x30 | +0x80 | 4 | (unknown) | u32 | |
+| +0x34 | +0x84 | 4 | (unknown) | u32 | |
+| +0x38 | +0x88 | 4 | (unknown) | u32 | |
+| +0x3C | +0x8C | 12 | `diffuse_color` | Vector (3×f32) | RGB diffuse color |
+| +0x48 | +0x98 | 12 | `ambient_color` | Vector (3×f32) | RGB ambient color |
+| +0x54 | +0xA4 | 4 | `transparency_hint` | i32 | 0=opaque, 1=transparent |
+| +0x58 | +0xA8 | 32 | `texture_0` | char[32] | Primary texture name (null-terminated) |
+| +0x78 | +0xC8 | 32 | `texture_1` | char[32] | Secondary/lightmap texture name |
+| +0xEC | +0x13C | 4 | `uv_direction_x` | f32 | UV animation direction X |
+| +0xF0 | +0x140 | 4 | `uv_direction_y` | f32 | UV animation direction Y |
+| +0xF4 | +0x144 | 4 | `uv_jitter` | f32 | UV jitter amount |
+| +0xF8 | +0x148 | 4 | `uv_jitter_speed` | f32 | UV jitter speed |
+| +0xFC | +0x14C | 4 | `vertex_stride` | i32 | Bytes per vertex in MDX data |
+| +0x100 | +0x150 | 48 | (MDX vertex layout offsets) | 12 × i32 | MDX sub-field offsets within vertex stride |
+| +0x130 | +0x180 | 2 | `vertex_count` | u16 | Number of vertices |
+| +0x132 | +0x182 | 2 | (padding) | u16 | Alignment padding |
+| +0x134 | +0x184 | 1 | `light_mapped` | bool (u8) | |
+| +0x135 | +0x185 | 1 | `rotate_texture` | bool (u8) | |
+| +0x136 | +0x186 | 1 | `is_background_geometry` | bool (u8) | |
+| +0x137 | +0x187 | 1 | `shadow` | bool (u8) | Casts shadow |
+| +0x138 | +0x188 | 1 | `beaming` | bool (u8) | |
+| +0x139 | +0x189 | 1 | `render` | bool (u8) | Visible in rendering |
+| +0x13A | +0x18A | 14 | (unknown) | — | Includes `dirt_enabled`, `dirt_texture`, etc. |
+
+#### Relocated Pointer / CExoArray Fields
+
+These fields contain file-relative offsets on disk that are converted to absolute pointers by `ResetTriMeshParts`. On re-serialization, they must be either rewritten with correct offsets or zeroed (size=0 means "no data" — safe for the engine).
+
+| Extra Offset | Node Offset | Size | Field | Type | Notes |
+|-------------|-------------|------|-------|------|-------|
+| +0x08 | +0x58 | 12 | faces CExoArray | ptr+count+alloc | `MaxFace` array (32 bytes/entry) |
+| +0x98 | +0xE8 | 12 | vertex_indices CExoArray | ptr+count+alloc | Relocated |
+| +0xA4 | +0xF4 | 12 | left_over_faces CExoArray | ptr+count+alloc | Relocated |
+| +0xB0 | +0x100 | 12 | vertex_indices_count CExoArray | ptr+count+alloc | Relocated |
+| +0xBC | +0x10C | 12 | mdx_offsets CExoArray | ptr+count+alloc | Relocated |
+| +0xC8 | +0x118 | 12 | index_buffer_pools | ptr+count+alloc | Relocated, GL pool IDs created |
+| +0xD4 | +0x124 | 4 | shared_index_offset | i32 | If != -1, shared GL pool |
+| +0xD8 | +0x128 | 4 | shared_index_pool | ptr | |
+| +0xDC | +0x12C | 4 | shared_index_size | i32 | Shifted left by 1 (×2 for u16) |
+| +0xE0 | +0x130 | 4 | (unknown) | u32 | |
+| +0xE4 | +0x134 | 4 | vertex_arrays_ptr | ptr | Runtime-only (set during loading) |
+| +0xE8 | +0x138 | 4 | (unknown) | u32 | |
+| +0x148 | +0x198 | 4 | vertex_data_ptr | ptr | Relocated if vertex_count > 0 |
+
+#### MDX Vertex Layout Offsets (+0x100..+0x12F)
+
+The 48 bytes at extra offset +0x100 (node offset +0x150) contain 12 × i32 values that describe the byte offset of each vertex sub-field within the MDX vertex stride:
+
+| Index | Offset | Sub-Field | Notes |
+|-------|--------|-----------|-------|
+| 0 | +0x100 | position offset | Usually 0 (always first) |
+| 1 | +0x104 | normal offset | Usually 12 (after 3×f32 position) |
+| 2 | +0x108 | (unknown) | |
+| 3 | +0x10C | (unknown) | |
+| 4 | +0x110 | uv1 offset | Primary texture coordinates |
+| 5 | +0x114 | uv2 offset | Secondary/lightmap UVs |
+| 6 | +0x118 | (unknown) | |
+| 7 | +0x11C | (unknown) | |
+| 8 | +0x120 | tangent1 offset | |
+| 9 | +0x124 | tangent2 offset | |
+| 10 | +0x128 | tangent3 offset | |
+| 11 | +0x12C | tangent4 offset | |
+
+A value of -1 (0xFFFFFFFF) means the sub-field is not present in this mesh's vertex data.
+
+#### Roundtrip Strategy
+
+The 332-byte mesh extra header is stored as a raw blob (`mesh_header_raw: Vec<u8>`) for byte-perfect roundtrip. On write:
+
+1. If raw blob exists (roundtrip path): write the blob, then **zero the relocated pointer regions** (+0x98..+0xEB = CExoArrayList fields and +0x148..+0x14B = vertex data pointer) since they would contain stale absolute pointers.
+2. Backpatch the face CExoArray at +0x08 with the current face data offset, count, and size.
+3. Backpatch vertex_count at +0x130, render at +0x139, shadow at +0x137.
+4. Write face data as 32-byte `MaxFace` entries after the header.
+
+This preserves all unknown fields, bounding boxes, textures, UV parameters, and MDX layout offsets while correctly handling the relocated pointer lifecycle.
+
+**Previous bugs fixed**:
+- `VERTEX_COUNT` offset was 0x9E (wrong) → corrected to 0x130
+- `MDX_OFFSET` was 0xB8 (wrong) → corrected to 0x148
+- `VERTEX_STRUCT_SIZE` was 0xBC (wrong) → corrected to 0xFC
+- `MESH_EXTRA_SIZE` was 200 bytes (wrong) → corrected to 332 (0x14C)
+- `MaxFace` stride was 12 bytes (wrong) → corrected to 32 bytes
+- `RENDER` was missing → added at 0x139
+- `SHADOW` was missing → added at 0x137
+
+All corrections verified against Ghidra `MdlNodeTriMesh` struct layout and `ResetTriMeshParts` decompilation, then validated by parsing 2832/2832 vanilla K1 MDL files with face index bounds checking.

@@ -62,6 +62,12 @@ pub use keyfile::KeyFileError;
 pub use resolver::KeyBifBinding;
 /// KEY/BIF source adapter for resolver APIs.
 pub use resolver::KeyBifSource;
+/// MDL handoff helper error type.
+pub use resolver::MdlHandoffError;
+/// MDL model resource plus optional MDX companion resolution view.
+pub use resolver::MdlWithMdxHandoffResult;
+/// Parsed MDL handoff view plus optional MDX vertex data.
+pub use resolver::MdlWithMdxResult;
 /// Deterministic in-memory override source for resolver APIs.
 pub use resolver::OverrideSource;
 /// Concrete provenance for resolver results.

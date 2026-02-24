@@ -159,7 +159,10 @@ mod tests {
             ResourceType::Mdx
         );
         // Without extension hint, these are undetectable.
-        assert_eq!(detect_resource_type(&mdl_bytes, None), ResourceType::Invalid);
+        assert_eq!(
+            detect_resource_type(&mdl_bytes, None),
+            ResourceType::Invalid
+        );
     }
 
     #[test]

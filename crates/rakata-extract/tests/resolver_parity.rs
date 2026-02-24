@@ -11,8 +11,9 @@ use rakata_extract::{
     ResolutionProvenance, Resolver, ResolverSourceRef, TpcEmbeddedPayloadHint,
 };
 use rakata_formats::{
-    write_bif_to_vec, write_dds_to_vec, write_key_to_vec, write_tga_to_vec, write_tpc_to_vec, Bif,
-    Dds, DdsD3dFormat, DdsNewD3dParams, Erf, ErfFileType, Key, Rim, Tga, Tpc, TpcHeader,
+    write_bif_to_vec, write_dds_to_vec, write_key_to_vec, write_mdl_with_mdx_to_vec,
+    write_tga_to_vec, write_tpc_to_vec, Bif, Dds, DdsD3dFormat, DdsNewD3dParams, Erf, ErfFileType,
+    Key, Mdl, MdlMesh, MdlNode, MdlNodeData, Rim, Tga, Tpc, TpcHeader,
 };
 
 const FIXTURE_TXI_CUBE: &[u8] = include_bytes!("../../../fixtures/textures/cube/cm_506ond.txi");
@@ -487,5 +488,127 @@ fn resolver_key_file_respects_source_precedence_with_override() -> Result<(), Bo
     assert_eq!(&*resolved.data, b"override-data");
 
     fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+fn sample_mdl_mdx_bytes() -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
+    let model = Mdl {
+        root_node: MdlNode {
+            name: "test".to_string(),
+            position: [0.0, 0.0, 0.0],
+            rotation: [1.0, 0.0, 0.0, 0.0],
+            controllers: vec![],
+            children: vec![MdlNode {
+                name: "mesh0".to_string(),
+                position: [1.0, 2.0, 3.0],
+                rotation: [1.0, 0.0, 0.0, 0.0],
+                controllers: vec![],
+                children: vec![],
+                node_data: MdlNodeData::Mesh(MdlMesh {
+                    mesh_header_raw: vec![0u8; 332],
+                    positions: vec![[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]],
+                    normals: vec![[0.0, 0.0, 1.0], [0.0, 1.0, 0.0]],
+                    vertex_colors: vec![],
+                    uv1: vec![[0.0, 0.0], [1.0, 1.0]],
+                    uv2: vec![],
+                    uv3: vec![],
+                    uv4: vec![],
+                    tangent_space: vec![],
+                    faces: vec![],
+                    vertex_count: 2,
+                    render: true,
+                    shadow: false,
+                }),
+                header_padding_02: [0; 2],
+                header_padding_06: [0; 2],
+                parent_index: Some(0),
+            }],
+            node_data: MdlNodeData::Base,
+            header_padding_02: [0; 2],
+            header_padding_06: [0; 2],
+            parent_index: None,
+        },
+        node_count: 2,
+        supermodel_name: String::new(),
+        classification: 0,
+    };
+    let result = write_mdl_with_mdx_to_vec(&model)?;
+    Ok((result.mdl_bytes, result.mdx_bytes))
+}
+
+#[test]
+fn resolver_mdl_with_mdx_handoff_parity_for_ordered_sources() -> Result<(), Box<dyn Error>> {
+    let mdl_type = ResourceTypeCode::from(ResourceType::Mdl);
+    let mdx_type = ResourceTypeCode::from(ResourceType::Mdx);
+    let (mdl_bytes, mdx_bytes) = sample_mdl_mdx_bytes()?;
+
+    // MDL in Override, MDX in Composite — tests independent precedence.
+    let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+        resref: "model".to_string(),
+        resource_type: mdl_type,
+        data: mdl_bytes.clone(),
+        source_label: "override/model.mdl".to_string(),
+    }])?;
+
+    let mut dialog_erf = Erf::new(ErfFileType::Erf);
+    dialog_erf.push_resource_with_type("model", mdx_type, mdx_bytes.clone());
+    let composite = CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf))?;
+
+    let resolver = Resolver::new()
+        .with_source(ResolverSourceRef::Override(&override_source))
+        .with_source(ResolverSourceRef::CompositeModule(&composite));
+
+    // Test raw resolution (no parse).
+    let query = ResRef::new("MoDeL")?;
+    let resolved = resolver
+        .resolve_mdl_with_mdx(&query)
+        .expect("mdl should resolve");
+    assert_eq!(resolved.mdl.provenance, ResolutionProvenance::Override);
+    assert_eq!(&*resolved.mdl.data, &*mdl_bytes);
+    let mdx = resolved.mdx.expect("mdx should resolve");
+    assert_eq!(
+        mdx.provenance,
+        ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
+    );
+    assert_eq!(&*mdx.data, &*mdx_bytes);
+
+    // Test full handoff (resolve + parse).
+    let handoff = resolver
+        .resolve_mdl_with_mdx_handoff(&query)?
+        .expect("mdl handoff should resolve");
+    assert_eq!(
+        handoff.resolved.mdl.provenance,
+        ResolutionProvenance::Override
+    );
+    assert_eq!(handoff.model.root_node.name, "test");
+    assert_eq!(handoff.model.node_count, 2);
+
+    // Verify MDX vertex data was applied during parse.
+    let mesh_node = &handoff.model.root_node.children[0];
+    let mesh = mesh_node.node_data.mesh().expect("should be a mesh node");
+    assert_eq!(mesh.positions.len(), 2);
+    assert_eq!(mesh.normals.len(), 2);
+    assert_eq!(mesh.uv1.len(), 2);
+
+    Ok(())
+}
+
+#[test]
+fn resolver_mdl_handoff_returns_none_when_mdl_missing() -> Result<(), Box<dyn Error>> {
+    let mdx_type = ResourceTypeCode::from(ResourceType::Mdx);
+
+    // Only MDX exists, no MDL — handoff should return None.
+    let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+        resref: "model".to_string(),
+        resource_type: mdx_type,
+        data: vec![0u8; 64],
+        source_label: "override/model.mdx".to_string(),
+    }])?;
+
+    let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+    let query = ResRef::new("model")?;
+    assert!(resolver.resolve_mdl_with_mdx(&query).is_none());
+    assert!(resolver.resolve_mdl_with_mdx_handoff(&query)?.is_none());
+
     Ok(())
 }

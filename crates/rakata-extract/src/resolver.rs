@@ -15,6 +15,13 @@
 //! - `Resolver::resolve_tpc_with_txi_handoff` resolves and parses TPC container
 //!   data, exposing header/payload/footer plus conservative embedded-body hints.
 //!
+//! ## Model Companion Helper
+//! - `Resolver::resolve_mdl_with_mdx` resolves an MDL model resource and then
+//!   resolves an optional same-`resref` MDX vertex data companion using
+//!   independent global source precedence.
+//! - `Resolver::resolve_mdl_with_mdx_handoff` resolves and parses the MDL model
+//!   (with MDX vertex data applied if available).
+//!
 //! ## Case Sensitivity Policy
 //! - Queries are case-insensitive via canonical `ResRef` normalization.
 //! - Override collision handling is deterministic:
@@ -28,7 +35,8 @@ use std::collections::HashMap;
 use rakata_core::{ResRef, ResRefError};
 use rakata_core::{ResourceId, ResourceType, ResourceTypeCode};
 use rakata_formats::{
-    read_dds_from_bytes, read_tga_from_bytes, read_tpc_from_bytes, Bif, Key, Tpc, TpcBinaryError,
+    read_dds_from_bytes, read_mdl_from_bytes, read_tga_from_bytes, read_tpc_from_bytes, Bif, Key,
+    Mdl, MdlError, Tpc, TpcBinaryError,
 };
 use thiserror::Error;
 
@@ -124,6 +132,25 @@ impl<'a> TpcWithTxiHandoffResult<'a> {
     pub fn embedded_payload_hint(&self) -> TpcEmbeddedPayloadHint {
         classify_tpc_embedded_payload(&self.tpc.payload)
     }
+}
+
+/// Resolver output for an MDL model resource and optional MDX vertex data.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MdlWithMdxResult<'a> {
+    /// Resolved MDL model resource.
+    pub mdl: ResolverResult<'a>,
+    /// Optional resolved MDX vertex data for the same `resref`, resolved
+    /// through independent global source precedence.
+    pub mdx: Option<ResolverResult<'a>>,
+}
+
+/// Resolver output for a parsed MDL model with optional MDX vertex data.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MdlWithMdxHandoffResult<'a> {
+    /// Resolved MDL resource plus optional MDX companion.
+    pub resolved: MdlWithMdxResult<'a>,
+    /// Parsed MDL model (with MDX vertex data applied if MDX was resolved).
+    pub model: Mdl,
 }
 
 /// One override entry.
@@ -621,6 +648,80 @@ impl<'a> Resolver<'a> {
         })?;
         self.resolve_tpc_with_txi_handoff(&resref)
     }
+
+    /// Resolves one MDL model resource and optional MDX vertex data companion.
+    ///
+    /// Resolution behavior:
+    /// 1. Resolve the MDL using normal source precedence.
+    /// 2. Resolve MDX with the same `resref` using independent global source
+    ///    precedence (not bound to the MDL's winning source).
+    ///
+    /// If MDL resolution fails, returns `None` even if an MDX exists.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str())))]
+    pub fn resolve_mdl_with_mdx(&self, resref: &ResRef) -> Option<MdlWithMdxResult<'_>> {
+        let mdl = self.resolve(resref, ResourceTypeCode::from(ResourceType::Mdl))?;
+        let mdx_type = ResourceTypeCode::from(ResourceType::Mdx);
+        let mdx = self.resolve(resref, mdx_type);
+        trace_debug!(
+            mdl_source = ?mdl.provenance.family(),
+            mdx_resolved = mdx.is_some(),
+            "mdl+mdx resolution complete"
+        );
+        Some(MdlWithMdxResult { mdl, mdx })
+    }
+
+    /// Resolves one MDL model and optional MDX companion from raw query values.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref)))]
+    pub fn resolve_mdl_with_mdx_raw(
+        &self,
+        resref: &str,
+    ) -> Result<Option<MdlWithMdxResult<'_>>, ResolverError> {
+        let resref = ResRef::new(resref).map_err(|source| ResolverError::InvalidResRef {
+            value: resref.to_string(),
+            source,
+        })?;
+        Ok(self.resolve_mdl_with_mdx(&resref))
+    }
+
+    /// Resolves one MDL model resource, parses it (with MDX vertex data if
+    /// available), and returns a handoff-ready parsed model.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str())))]
+    pub fn resolve_mdl_with_mdx_handoff(
+        &self,
+        resref: &ResRef,
+    ) -> Result<Option<MdlWithMdxHandoffResult<'_>>, MdlHandoffError> {
+        let resolved = match self.resolve_mdl_with_mdx(resref) {
+            Some(resolved) => resolved,
+            None => {
+                trace_debug!("mdl handoff miss");
+                return Ok(None);
+            }
+        };
+        let mdx_data = resolved.mdx.as_ref().map(|r| r.data.as_ref());
+        let model = read_mdl_from_bytes(&resolved.mdl.data, mdx_data)
+            .map_err(|source| MdlHandoffError::ParseMdl { source })?;
+        trace_debug!(
+            node_count = model.node_count,
+            root_name = model.root_node.name.as_str(),
+            has_mdx = mdx_data.is_some(),
+            "mdl handoff parse complete"
+        );
+        Ok(Some(MdlWithMdxHandoffResult { resolved, model }))
+    }
+
+    /// Resolves one MDL model and optional MDX companion from a raw query
+    /// `resref`, returning a parsed handoff-ready model.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref)))]
+    pub fn resolve_mdl_with_mdx_handoff_raw(
+        &self,
+        resref: &str,
+    ) -> Result<Option<MdlWithMdxHandoffResult<'_>>, MdlHandoffError> {
+        let resref = ResRef::new(resref).map_err(|source| MdlHandoffError::InvalidResRef {
+            value: resref.to_string(),
+            source,
+        })?;
+        self.resolve_mdl_with_mdx_handoff(&resref)
+    }
 }
 
 /// Errors produced by resolver setup/query operations.
@@ -655,6 +756,27 @@ pub enum TpcHandoffError {
         /// Underlying TPC parse/validation error.
         #[source]
         source: TpcBinaryError,
+    },
+}
+
+/// Errors produced by MDL handoff helper operations.
+#[derive(Debug, Error)]
+pub enum MdlHandoffError {
+    /// Query `resref` failed validation.
+    #[error("invalid resref `{value}`: {source}")]
+    InvalidResRef {
+        /// Original invalid value.
+        value: String,
+        /// Validation details.
+        #[source]
+        source: ResRefError,
+    },
+    /// MDL parsing failed after resource resolution.
+    #[error("failed to parse resolved MDL: {source}")]
+    ParseMdl {
+        /// Underlying MDL parse error.
+        #[source]
+        source: MdlError,
     },
 }
 

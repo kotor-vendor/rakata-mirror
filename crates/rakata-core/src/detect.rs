@@ -145,6 +145,24 @@ mod tests {
     }
 
     #[test]
+    fn mdl_mdx_detected_by_extension_only() {
+        // MDL has no magic header (starts with 4 zero bytes, too ambiguous).
+        // MDX is raw vertex data with no header at all.
+        // Both rely on extension fallback from archive metadata or filenames.
+        let mdl_bytes = [0u8; 16];
+        assert_eq!(
+            detect_resource_type(&mdl_bytes, Some("mdl")),
+            ResourceType::Mdl
+        );
+        assert_eq!(
+            detect_resource_type(&mdl_bytes, Some("mdx")),
+            ResourceType::Mdx
+        );
+        // Without extension hint, these are undetectable.
+        assert_eq!(detect_resource_type(&mdl_bytes, None), ResourceType::Invalid);
+    }
+
+    #[test]
     fn uses_extension_fallback_for_text_formats() {
         assert_eq!(
             detect_resource_type(b"random", Some("txi")),

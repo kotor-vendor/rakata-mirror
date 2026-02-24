@@ -396,10 +396,6 @@ pub enum MdlError {
     #[error("binary layout error: {0}")]
     Binary(#[from] crate::binary::BinaryLayoutError),
 
-    /// A specific string encoding error.
-    #[error("string encoding error: {0}")]
-    Encoding(String),
-
     /// The MDL header is structurally invalid.
     #[error("invalid MDL header: {0}")]
     InvalidHeader(String),

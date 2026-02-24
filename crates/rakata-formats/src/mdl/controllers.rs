@@ -48,6 +48,17 @@ impl std::fmt::Debug for MdlControllerType {
     }
 }
 
+impl std::fmt::Display for MdlControllerType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            Self::POSITION => f.write_str("Position"),
+            Self::ORIENTATION => f.write_str("Orientation"),
+            Self::SCALE => f.write_str("Scale"),
+            _ => write!(f, "Unknown({})", self.0),
+        }
+    }
+}
+
 impl From<u32> for MdlControllerType {
     fn from(code: u32) -> Self {
         Self(code)

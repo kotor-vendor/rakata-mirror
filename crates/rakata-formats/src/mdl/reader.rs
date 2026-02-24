@@ -115,7 +115,7 @@ fn read_mdl_from_cursor<R: Read + Seek>(
                     name_bytes.push(b);
                     cursor += 1;
                 }
-                names.push(String::from_utf8_lossy(&name_bytes).to_string());
+                names.push(String::from_utf8_lossy(&name_bytes).into_owned());
             } else {
                 crate::trace_warn!(
                     index = i,
@@ -129,7 +129,7 @@ fn read_mdl_from_cursor<R: Read + Seek>(
     }
 
     // 4. Recursive Tree Traversal
-    let root = read_node(bytes, root_node_offset, &names, mdx_bytes)?;
+    let root = read_node(bytes, root_node_offset, &names, mdx_bytes, None)?;
 
     Ok(Mdl {
         root_node: root,
@@ -144,6 +144,7 @@ fn read_node(
     offset: usize,
     names: &[String],
     mdx_bytes: Option<&[u8]>,
+    parent_node_id: Option<u16>,
 ) -> Result<MdlNode, MdlError> {
     // Basic Node Header check (0x44 = 68 bytes)
     check_slice_in_bounds(bytes, offset, NODE_HEADER_SIZE, "node_header")?;
@@ -156,8 +157,8 @@ fn read_node(
 
     let node_id = read_u16(bytes, offset + node_offsets::NODE_ID)? as usize;
 
-    let mut header_unknown_06 = [0u8; 10];
-    header_unknown_06.copy_from_slice(&bytes[offset + 0x06..offset + 0x10]);
+    let mut header_padding_06 = [0u8; 2];
+    header_padding_06.copy_from_slice(&bytes[offset + 0x06..offset + 0x08]);
 
     let px = read_f32(bytes, offset + node_offsets::POS_X)?;
     let py = read_f32(bytes, offset + node_offsets::POS_X + 4)?;
@@ -345,21 +346,21 @@ fn read_node(
             let ptr_loc = child_offset_ptr + (i * 4);
             let child_ptr =
                 crate::binary::checked_to_usize(read_u32(bytes, ptr_loc)?, "child_ptr")?;
-            let child_node = read_node(bytes, child_ptr, names, mdx_bytes)?;
+            let child_node = read_node(bytes, child_ptr, names, mdx_bytes, Some(node_id as u16))?;
             children.push(child_node);
         }
     }
 
     Ok(MdlNode {
         name,
-        parent_index: None,
+        parent_index: parent_node_id,
         children,
         position: [px, py, pz],
         rotation: [rw, rx, ry, rz],
         node_data,
         controllers,
         header_padding_02,
-        header_unknown_06,
+        header_padding_06,
     })
 }
 

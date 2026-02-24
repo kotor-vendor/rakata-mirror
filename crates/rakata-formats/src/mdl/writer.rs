@@ -60,6 +60,8 @@ struct MdlWriter {
     write_mdx: bool,
     names: Vec<String>,
     name_map: HashMap<String, u16>,
+    /// Content-relative byte offset of each name string (indexed by node_id).
+    name_string_offsets: Vec<u32>,
 }
 
 impl MdlWriter {
@@ -70,6 +72,7 @@ impl MdlWriter {
             write_mdx: false,
             names: Vec::new(),
             name_map: HashMap::new(),
+            name_string_offsets: Vec::new(),
         }
     }
 
@@ -80,6 +83,7 @@ impl MdlWriter {
             write_mdx: true,
             names: Vec::new(),
             name_map: HashMap::new(),
+            name_string_offsets: Vec::new(),
         }
     }
 
@@ -105,9 +109,11 @@ impl MdlWriter {
         }
 
         // Write strings and record offsets
+        self.name_string_offsets = Vec::with_capacity(self.names.len());
         let mut current_offset_pos = name_offsets_start;
         for name in &self.names {
             let str_start = self.buffer.position() as u32 - 12;
+            self.name_string_offsets.push(str_start);
 
             // Go back and write the offset for this string
             let save_pos = self.buffer.position();
@@ -122,7 +128,7 @@ impl MdlWriter {
         }
 
         // 5. Write Nodes Recursively
-        let root_node_offset = self.write_node(&mdl.root_node)?;
+        let root_node_offset = self.write_node(&mdl.root_node, None)?;
 
         // 6. Backpatch Header
         self.buffer
@@ -173,7 +179,11 @@ impl MdlWriter {
         }
     }
 
-    fn write_node(&mut self, node: &MdlNode) -> Result<u32, MdlError> {
+    fn write_node(
+        &mut self,
+        node: &MdlNode,
+        parent_node_offset: Option<u32>,
+    ) -> Result<u32, MdlError> {
         // Current position relative to wrapper end (byte 12 is offset 0)
         let node_start_offset = self.buffer.position() as u32 - 12;
 
@@ -270,7 +280,7 @@ impl MdlWriter {
 
             // Recurse for each child
             for (i, child) in node.children.iter().enumerate() {
-                let child_offset = self.write_node(child)?;
+                let child_offset = self.write_node(child, Some(node_start_offset))?;
 
                 // Backpatch pointer
                 let save = self.buffer.position();
@@ -289,7 +299,22 @@ impl MdlWriter {
 
         let node_id = *self.name_map.get(&node.name).unwrap_or(&0);
         write_u16(&mut self.buffer, node_id)?; // 0x04
-        self.buffer.write_all(&node.header_unknown_06)?; // 0x06..0x0F
+
+        // +0x06: struct alignment padding.
+        self.buffer.write_all(&node.header_padding_06)?; // 0x06..0x07
+
+        // +0x08: name string offset (content-relative, relocated pointer).
+        // See evidence_log.md §MdlNode Binary Layout.
+        let name_str_offset = self
+            .name_string_offsets
+            .get(node_id as usize)
+            .copied()
+            .unwrap_or(0);
+        write_u32(&mut self.buffer, name_str_offset)?; // 0x08..0x0B
+
+        // +0x0C: parent node offset (content-relative, relocated if non-zero).
+        // Root nodes have no parent (0). See evidence_log.md §MdlNode Binary Layout.
+        write_u32(&mut self.buffer, parent_node_offset.unwrap_or(0))?; // 0x0C..0x0F
 
         self.buffer
             .set_position(header_pos + node_offsets::POS_X as u64);
@@ -430,6 +455,30 @@ impl MdlWriter {
         if vertex_count == 0 {
             return Ok(());
         }
+
+        // Validate that all present attribute arrays have at least vertex_count elements.
+        // Without this check, the interleaved write loop below would panic on index OOB.
+        macro_rules! validate_attr {
+            ($arr:expr, $name:expr) => {
+                if !$arr.is_empty() && $arr.len() < vertex_count {
+                    return Err(MdlError::InvalidData(format!(
+                        "mesh {}: {} has {} elements but vertex_count is {}",
+                        $name,
+                        stringify!($arr),
+                        $arr.len(),
+                        vertex_count
+                    )));
+                }
+            };
+        }
+        validate_attr!(mesh.positions, "positions");
+        validate_attr!(mesh.normals, "normals");
+        validate_attr!(mesh.vertex_colors, "vertex_colors");
+        validate_attr!(mesh.uv1, "uv1");
+        validate_attr!(mesh.uv2, "uv2");
+        validate_attr!(mesh.uv3, "uv3");
+        validate_attr!(mesh.uv4, "uv4");
+        validate_attr!(mesh.tangent_space, "tangent_space");
 
         // Determine which attributes are present.
         let has_pos = !mesh.positions.is_empty();

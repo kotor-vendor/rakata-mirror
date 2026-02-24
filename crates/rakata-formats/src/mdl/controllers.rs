@@ -32,6 +32,7 @@ impl MdlControllerType {
     }
 
     /// Returns the raw type code.
+    #[must_use = "raw returns a computed value and has no side effects"]
     pub const fn raw(self) -> u32 {
         self.0
     }

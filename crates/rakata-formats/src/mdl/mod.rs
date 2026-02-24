@@ -468,15 +468,15 @@ pub struct MdlNode {
     /// Preserved verbatim for roundtrip fidelity per the reserved field rule.
     /// Zero for newly constructed nodes.
     pub header_padding_02: [u8; 2],
-    /// Unknown bytes from node header +0x06..+0x0F (between node_id and position).
+    /// Struct alignment padding from node header +0x06..+0x07 (2 bytes).
     ///
-    /// Contains two 4-byte fields at +0x08 and +0x0C that are relocated as
-    /// pointers by `ResetMdlNodeParts` (`0x004a0b60`). On disk these contain
-    /// file-relative offsets; in memory they become absolute pointers.
+    /// Always zero in vanilla files. Located between the u16 node_id duplicate
+    /// and the u32 name pointer at +0x08.
     ///
-    /// Preserved verbatim for roundtrip fidelity per the reserved field rule.
-    /// Zero for newly constructed nodes.
-    pub header_unknown_06: [u8; 10],
+    /// The fields at +0x08 (name pointer) and +0x0C (parent pointer) are
+    /// relocated pointers handled by the writer; they are not stored here.
+    /// See `docs/notes/evidence_log.md` §MdlNode Binary Layout.
+    pub header_padding_06: [u8; 2],
 }
 
 impl MdlNode {

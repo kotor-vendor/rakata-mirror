@@ -62,6 +62,7 @@ impl MdlNodeData {
     /// the type system and binary representation stay in sync.
     ///
     /// See [`super::node_flags`] for the individual flag constants.
+    #[must_use = "flags returns a computed value and has no side effects"]
     pub fn flags(&self) -> u32 {
         use super::node_flags;
         match self {
@@ -80,6 +81,7 @@ impl MdlNodeData {
     }
 
     /// Returns a reference to the contained mesh, if this is a mesh-derived variant.
+    #[must_use = "mesh returns a reference and has no side effects"]
     pub fn mesh(&self) -> Option<&MdlMesh> {
         match self {
             MdlNodeData::Mesh(m) => Some(m),
@@ -93,6 +95,7 @@ impl MdlNodeData {
     }
 
     /// Returns a mutable reference to the contained mesh, if this is a mesh-derived variant.
+    #[must_use = "mesh_mut returns a reference and has no side effects"]
     pub fn mesh_mut(&mut self) -> Option<&mut MdlMesh> {
         match self {
             MdlNodeData::Mesh(m) => Some(m),

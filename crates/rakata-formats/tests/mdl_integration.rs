@@ -63,7 +63,7 @@ fn create_test_model() -> Mdl {
             },
         ],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     let skin_node = MdlNode {
@@ -98,7 +98,7 @@ fn create_test_model() -> Mdl {
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     let dummy = MdlNode {
@@ -110,7 +110,7 @@ fn create_test_model() -> Mdl {
         node_data: MdlNodeData::Base,
         controllers: vec![],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     let camera = MdlNode {
@@ -122,7 +122,7 @@ fn create_test_model() -> Mdl {
         node_data: MdlNodeData::Camera(MdlCamera::new()),
         controllers: vec![],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     let reference = MdlNode {
@@ -137,7 +137,7 @@ fn create_test_model() -> Mdl {
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     let light = MdlNode {
@@ -154,7 +154,7 @@ fn create_test_model() -> Mdl {
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     let emitter = MdlNode {
@@ -177,7 +177,7 @@ fn create_test_model() -> Mdl {
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     let dangly = MdlNode {
@@ -204,7 +204,7 @@ fn create_test_model() -> Mdl {
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     let anim_mesh = MdlNode {
@@ -230,7 +230,7 @@ fn create_test_model() -> Mdl {
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     let aabb_node = MdlNode {
@@ -252,7 +252,7 @@ fn create_test_model() -> Mdl {
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     let saber_node = MdlNode {
@@ -275,7 +275,7 @@ fn create_test_model() -> Mdl {
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     let root = MdlNode {
@@ -298,7 +298,7 @@ fn create_test_model() -> Mdl {
             key_unknown_0d: [0; 3],
         }],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     Mdl {
@@ -327,10 +327,24 @@ fn test_read_synthetic_mdl() {
     assert_eq!(mdl.root_node.name, "test_model");
     assert_eq!(mdl.node_count, 12);
     assert_eq!(mdl.root_node.children.len(), 11);
+    assert_eq!(
+        mdl.root_node.parent_index, None,
+        "root should have no parent"
+    );
 
     // Header fields
     assert_eq!(mdl.supermodel_name, "NULL");
     assert_eq!(mdl.classification, 0);
+
+    // All direct children should have root (node_id 0) as parent
+    for child in &mdl.root_node.children {
+        assert_eq!(
+            child.parent_index,
+            Some(0),
+            "child '{}' should have parent_index Some(0)",
+            child.name
+        );
+    }
 
     // Hierarchy traversal — find body_g
     let body = get_node(&mdl.root_node, "body_g").expect("Could not find 'body_g' node");
@@ -634,7 +648,7 @@ fn test_mdx_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     let mdl = Mdl {
@@ -647,7 +661,7 @@ fn test_mdx_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
             node_data: MdlNodeData::Base,
             controllers: vec![],
             header_padding_02: [0; 2],
-            header_unknown_06: [0; 10],
+            header_padding_06: [0; 2],
         },
         supermodel_name: "NULL".to_string(),
         node_count: 2,
@@ -731,7 +745,7 @@ fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>>
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
-        header_unknown_06: [0; 10],
+        header_padding_06: [0; 2],
     };
 
     let mdl = Mdl {
@@ -744,7 +758,7 @@ fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>>
             node_data: MdlNodeData::Base,
             controllers: vec![],
             header_padding_02: [0; 2],
-            header_unknown_06: [0; 10],
+            header_padding_06: [0; 2],
         },
         supermodel_name: "NULL".to_string(),
         node_count: 2,

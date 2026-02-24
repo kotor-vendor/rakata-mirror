@@ -53,7 +53,7 @@ pub use types::{
 };
 pub use writer::{write_mdl, write_mdl_to_vec};
 
-use crate::binary::EncodeBinary;
+use crate::binary::{DecodeBinary, EncodeBinary};
 
 /// MDL file wrapper size (12 bytes: zero_marker + mdl_size + mdx_size).
 pub(crate) const MDL_WRAPPER_SIZE: u64 = 12;
@@ -514,6 +514,18 @@ pub struct Mdl {
     pub node_count: u32,
     /// Classification (from header).
     pub classification: u8,
+}
+
+impl DecodeBinary for Mdl {
+    type Error = MdlError;
+
+    /// Decodes an MDL model from raw bytes without MDX vertex data.
+    ///
+    /// For models with companion MDX data, use [`read_mdl_from_bytes`] directly
+    /// with the `mdx_bytes` parameter.
+    fn decode_binary(bytes: &[u8]) -> Result<Self, Self::Error> {
+        read_mdl_from_bytes(bytes, None)
+    }
 }
 
 impl EncodeBinary for Mdl {

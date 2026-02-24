@@ -143,6 +143,8 @@ define_resource_types! {
     Wok => { ext: "wok", type_id: 2016 },
     /// MDL model.
     Mdl => { ext: "mdl", type_id: 2002 },
+    /// MDX vertex data (companion to MDL).
+    Mdx => { ext: "mdx", type_id: 3008 },
     /// NCS compiled script.
     Ncs => { ext: "ncs", type_id: 2010 },
 }

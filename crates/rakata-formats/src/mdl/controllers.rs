@@ -66,7 +66,7 @@ impl From<MdlControllerType> for u32 {
 ///
 /// The binary `NewController` header is 16 bytes. Bytes +0x04..+0x05 and
 /// +0x0D..+0x0F are preserved verbatim for roundtrip fidelity.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MdlController {
     /// The type of property being controlled (Position, Orientation, etc.).
     pub controller_type: MdlControllerType,
@@ -85,7 +85,7 @@ pub struct MdlController {
 }
 
 /// A single animation keyframe.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MdlKey {
     /// Time of the keyframe.
     pub time: f32,

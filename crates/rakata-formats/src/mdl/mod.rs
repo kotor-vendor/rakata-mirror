@@ -414,7 +414,7 @@ pub enum MdlError {
 }
 
 /// A node in the MDL hierarchy.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MdlNode {
     /// Name of the node resolved from the model's name table.
     pub name: String,
@@ -504,7 +504,7 @@ impl MdlNode {
 }
 
 /// The high-level MDL container.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Mdl {
     /// The root node of the model hierarchy.
     pub root_node: MdlNode,

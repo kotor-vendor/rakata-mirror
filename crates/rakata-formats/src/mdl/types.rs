@@ -28,7 +28,7 @@
 /// Determined at parse time from the node's [`super::node_flags`] bitfield.
 /// Mesh-derived variants (Skin, AnimMesh, Dangly, Aabb, Saber) each contain
 /// an [`MdlMesh`] plus type-specific extension fields.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum MdlNodeData {
     /// Pure hierarchy node with no type-specific data (flags = 0x0001).
     Base,
@@ -130,7 +130,7 @@ pub struct MdlFace {
 }
 
 /// A triangle mesh contained within a node.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MdlMesh {
     /// Raw mesh extra header bytes for roundtrip fidelity.
     ///
@@ -168,7 +168,7 @@ pub struct MdlMesh {
 /// `InputBinary::ResetLight` (`0x004a05e0`), and Ghidra struct
 /// `MdlNodeLight` (172 bytes total = 80 base + 92 extra).
 /// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MdlLight {
     /// Flare radius (f32, default 0.0). Extra offset +0x00.
     pub flareradius: f32,
@@ -235,7 +235,7 @@ impl Default for MdlLight {
 /// `MdlNodeEmitter::InternalParseField` (`0x00469700`, 2,632 bytes),
 /// and `MdlNodeEmitter::InternalCreateInstance` (`0x0049d5c0`).
 /// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MdlEmitter {
     /// Dead space / unused float (default 0.0). Extra offset +0x00.
     pub deadspace: f32,
@@ -321,7 +321,7 @@ impl Default for MdlEmitter {
 /// camera-specific parser.
 ///
 /// See `docs/notes/evidence_log.md` Non-Mesh Node Type Structs.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MdlCamera {
     _private: (),
 }
@@ -347,7 +347,7 @@ impl Default for MdlCamera {
 /// Verified via `MdlNodeReference::InternalParseField` (`0x00468070`) and
 /// Ghidra struct `MdlNodeReference` (116 bytes total = 80 base + 36 extra).
 /// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MdlReference {
     /// Referenced model name (up to 32 chars). Extra offset +0x00.
     pub ref_model: String,
@@ -366,7 +366,7 @@ pub struct MdlReference {
 /// Verified via `InputBinary::ResetSkin` (`0x004a01b0`) and Ghidra struct
 /// `MdlNodeSkin` (512 bytes total = 412 TriMesh + 100 extra).
 /// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MdlSkin {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
@@ -407,7 +407,7 @@ pub struct MdlSkin {
 /// Verified via `InputBinary::ResetAnim` (`0x004a0060`) and Ghidra struct
 /// `MdlNodeAnimMesh` (468 bytes total = 412 TriMesh + 56 extra).
 /// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MdlAnimMesh {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
@@ -440,7 +440,7 @@ pub struct MdlAnimMesh {
 /// Verified via `InputBinary::ResetDangly` (`0x004a0100`) and Ghidra struct
 /// `MdlNodeDanglyMesh` (440 bytes total = 412 TriMesh + 28 extra).
 /// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MdlDangly {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
@@ -485,7 +485,7 @@ pub struct MdlDangly {
 /// header is preserved for roundtrip of the root pointer, but the tree
 /// data itself requires recursive pointer walking and will be added in
 /// a future slice.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MdlAabb {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
@@ -511,7 +511,7 @@ pub struct MdlAabb {
 /// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`) and
 /// `ParseNode` allocation (`operator_new(0x1B0)`).
 /// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MdlSaber {
     /// The base triangle mesh.
     pub mesh: MdlMesh,

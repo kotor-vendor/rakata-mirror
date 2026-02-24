@@ -1938,11 +1938,29 @@ These fields contain file-relative offsets on disk that are converted to absolut
 
 The MDX vertex format is described by a flags field followed by 11 × i32 offset values at extra offsets +0x100..+0x12F (node offsets +0x150..+0x17C). The flags field at +0x100 is a bitfield; the remaining 11 are byte offsets within the vertex stride. A value of -1 (0xFFFFFFFF) means that vertex component is not present.
 
-**Flags field** at extra +0x100 (node +0x150): Observed bit patterns in vanilla K1:
-- `0x21` = position + normals only (simple meshes)
-- `0x23` = position + normals + UV1 (textured meshes)
-- `0x27` = position + normals + UV1 + vertex colors (colored meshes)
-- `0xA7` = position + normals + UV1 + vertex colors + tangent data (bumpmapped meshes)
+**Flags field** at extra +0x100 (node +0x150): Built by `InternalPostProcess` (`0x0043cf00`)
+via OR operations. Flag bits confirmed via decompilation:
+- `0x01` = position (3×f32, 12B) — always set (line 61: `|= 0x21`)
+- `0x02` = UV1/tverts0 (2×f32, 8B) — line 72: `|= 0x23` when tverts0 present
+- `0x04` = UV2/tverts1 (2×f32, 8B) — line 79: `|= 4` when tverts1 present
+- `0x08` = UV3/tverts2 (2×f32, 8B) — line 87: `|= 8` when tverts2 present
+- `0x10` = UV4/tverts3 (2×f32, 8B) — line 95: `|= 0x10` when tverts3 present
+- `0x20` = normal (3×f32, 12B) — always set (line 61: `|= 0x21`)
+- `0x80` = tangent space (3×3×f32, 36B) — line 115: `|= 0x80` when HasBumpMap && !IsLinear
+
+Vertex colors (4×u8 RGBA, 4B) have **no flag bit**. The color offset slot at
++0x10C is initialized to -1 by the constructor and is NOT set by `InternalPostProcess`.
+Color presence is determined solely by offset != -1 (read by `LightPartTriMesh` line 195).
+
+Observed bit patterns in vanilla K1:
+- `0x21` = position + normals only (24B stride)
+- `0x23` = position + normals + UV1 (32B stride)
+- `0x27` = position + normals + UV1 + UV2 (40B stride)
+- `0xA7` = position + normals + UV1 + UV2 + tangent space (76B stride)
+
+**Correction**: Previously labeled `0x27` as "vertex colors" and `0xA7` as
+"+vertex colors+tangent". Per `InternalPostProcess` decompilation, `0x04`
+is UV2/tverts1, not vertex colors. Vertex colors have no flag bit.
 
 **Offset slots** (11 × i32, extra +0x104..+0x12C, node +0x154..+0x17C):
 

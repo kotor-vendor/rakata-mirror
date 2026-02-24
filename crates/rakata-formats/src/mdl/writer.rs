@@ -29,13 +29,35 @@ pub fn write_mdl<W: Write>(writer: &mut W, mdl: &Mdl) -> Result<(), MdlError> {
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(mdl)))]
 pub fn write_mdl_to_vec(mdl: &Mdl) -> Result<Vec<u8>, MdlError> {
     let writer = MdlWriter::new();
-    let bytes = writer.write(mdl)?;
+    let (bytes, _) = writer.write(mdl)?;
     crate::trace_debug!(bytes_len = bytes.len(), "serialized mdl to vec");
     Ok(bytes)
 }
 
+/// Writes an MDL model and its companion MDX vertex data to byte vectors.
+///
+/// Unlike [`write_mdl_to_vec`], this function computes the MDX vertex buffer
+/// layout (stride, flags, per-attribute offsets) from the mesh vertex data and
+/// writes interleaved vertex attributes into a separate MDX buffer.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(mdl)))]
+pub fn write_mdl_with_mdx_to_vec(mdl: &Mdl) -> Result<super::MdlWriteResult, MdlError> {
+    let writer = MdlWriter::new_with_mdx();
+    let (mdl_bytes, mdx_bytes) = writer.write(mdl)?;
+    crate::trace_debug!(
+        mdl_bytes_len = mdl_bytes.len(),
+        mdx_bytes_len = mdx_bytes.len(),
+        "serialized mdl+mdx to vec"
+    );
+    Ok(super::MdlWriteResult {
+        mdl_bytes,
+        mdx_bytes,
+    })
+}
+
 struct MdlWriter {
     buffer: Cursor<Vec<u8>>,
+    mdx_buffer: Cursor<Vec<u8>>,
+    write_mdx: bool,
     names: Vec<String>,
     name_map: HashMap<String, u16>,
 }
@@ -44,12 +66,24 @@ impl MdlWriter {
     fn new() -> Self {
         MdlWriter {
             buffer: Cursor::new(Vec::new()),
+            mdx_buffer: Cursor::new(Vec::new()),
+            write_mdx: false,
             names: Vec::new(),
             name_map: HashMap::new(),
         }
     }
 
-    fn write(mut self, mdl: &Mdl) -> Result<Vec<u8>, MdlError> {
+    fn new_with_mdx() -> Self {
+        MdlWriter {
+            buffer: Cursor::new(Vec::new()),
+            mdx_buffer: Cursor::new(Vec::new()),
+            write_mdx: true,
+            names: Vec::new(),
+            name_map: HashMap::new(),
+        }
+    }
+
+    fn write(mut self, mdl: &Mdl) -> Result<(Vec<u8>, Vec<u8>), MdlError> {
         // 1. Gather Names
         self.collect_names(&mdl.root_node);
 
@@ -123,7 +157,9 @@ impl MdlWriter {
             .set_position(header_start + header_offsets::NAME_COUNT as u64);
         write_u32(&mut self.buffer, name_count)?;
 
-        Ok(self.buffer.into_inner())
+        let mdl_bytes = self.buffer.into_inner();
+        let mdx_bytes = self.mdx_buffer.into_inner();
+        Ok((mdl_bytes, mdx_bytes))
     }
 
     fn collect_names(&mut self, node: &MdlNode) {
@@ -208,6 +244,13 @@ impl MdlWriter {
         }
         if let (MdlNodeData::Dangly(dangly), Some(dhp)) = (&node.node_data, dangly_header_pos) {
             self.write_dangly_arrays(dangly, dhp)?;
+        }
+
+        // Phase 3: Write MDX vertex data (if enabled).
+        if self.write_mdx {
+            if let (Some(mesh), Some(mhp)) = (node.node_data.mesh(), mesh_header_pos) {
+                self.write_mesh_mdx_data(mesh, mhp)?;
+            }
         }
 
         // Write Controllers
@@ -370,6 +413,208 @@ impl MdlWriter {
         write_u32(&mut self.buffer, face_count)?; // alloc = count on disk
         self.buffer.set_position(save_end);
 
+        Ok(())
+    }
+
+    /// Writes vertex attribute data into the MDX buffer and backpatches the mesh
+    /// header's MDX-related fields (stride, flags, attribute offsets, MDX offset).
+    ///
+    /// The canonical layout order follows the engine's `InternalPostProcess`:
+    /// position → normal → vertex_colors → UV1 → UV2 → UV3 → UV4 → tangent_space.
+    fn write_mesh_mdx_data(
+        &mut self,
+        mesh: &super::MdlMesh,
+        mesh_header_pos: u64,
+    ) -> Result<(), MdlError> {
+        let vertex_count = mesh.vertex_count as usize;
+        if vertex_count == 0 {
+            return Ok(());
+        }
+
+        // Determine which attributes are present.
+        let has_pos = !mesh.positions.is_empty();
+        let has_norm = !mesh.normals.is_empty();
+        let has_color = !mesh.vertex_colors.is_empty();
+        let has_uv1 = !mesh.uv1.is_empty();
+        let has_uv2 = !mesh.uv2.is_empty();
+        let has_uv3 = !mesh.uv3.is_empty();
+        let has_uv4 = !mesh.uv4.is_empty();
+        let has_tangent = !mesh.tangent_space.is_empty();
+
+        // Compute canonical layout: position → normal → color → UV1..4 → tangent.
+        // Each attribute gets a byte offset within the per-vertex stride.
+        let mut current_byte = 0u32;
+
+        let pos_off: i32 = if has_pos {
+            let o = current_byte as i32;
+            current_byte += 12;
+            o
+        } else {
+            -1
+        };
+        let norm_off: i32 = if has_norm {
+            let o = current_byte as i32;
+            current_byte += 12;
+            o
+        } else {
+            -1
+        };
+        let color_off: i32 = if has_color {
+            let o = current_byte as i32;
+            current_byte += 4;
+            o
+        } else {
+            -1
+        };
+        let uv1_off: i32 = if has_uv1 {
+            let o = current_byte as i32;
+            current_byte += 8;
+            o
+        } else {
+            -1
+        };
+        let uv2_off: i32 = if has_uv2 {
+            let o = current_byte as i32;
+            current_byte += 8;
+            o
+        } else {
+            -1
+        };
+        let uv3_off: i32 = if has_uv3 {
+            let o = current_byte as i32;
+            current_byte += 8;
+            o
+        } else {
+            -1
+        };
+        let uv4_off: i32 = if has_uv4 {
+            let o = current_byte as i32;
+            current_byte += 8;
+            o
+        } else {
+            -1
+        };
+        let tangent_off: i32 = if has_tangent {
+            let o = current_byte as i32;
+            current_byte += 36;
+            o
+        } else {
+            -1
+        };
+
+        let stride = current_byte;
+
+        // Compute flags (vertex colors have no flag bit — presence is
+        // determined by offset != -1, per InternalPostProcess evidence).
+        let mut flags = 0u32;
+        if has_pos {
+            flags |= 0x01;
+        }
+        if has_norm {
+            flags |= 0x20;
+        }
+        if has_uv1 {
+            flags |= 0x02;
+        }
+        if has_uv2 {
+            flags |= 0x04;
+        }
+        if has_uv3 {
+            flags |= 0x08;
+        }
+        if has_uv4 {
+            flags |= 0x10;
+        }
+        if has_tangent {
+            flags |= 0x80;
+        }
+
+        if stride == 0 {
+            return Ok(()); // No attributes to write
+        }
+
+        // Record MDX buffer position for this mesh's vertex data.
+        let mdx_data_start = self.mdx_buffer.position() as u32;
+
+        // Write vertex data interleaved into MDX buffer.
+        for i in 0..vertex_count {
+            if has_pos {
+                let p = &mesh.positions[i];
+                write_f32(&mut self.mdx_buffer, p[0])?;
+                write_f32(&mut self.mdx_buffer, p[1])?;
+                write_f32(&mut self.mdx_buffer, p[2])?;
+            }
+            if has_norm {
+                let n = &mesh.normals[i];
+                write_f32(&mut self.mdx_buffer, n[0])?;
+                write_f32(&mut self.mdx_buffer, n[1])?;
+                write_f32(&mut self.mdx_buffer, n[2])?;
+            }
+            if has_color {
+                let c = &mesh.vertex_colors[i];
+                self.mdx_buffer.write_all(c)?;
+            }
+            if has_uv1 {
+                let u = &mesh.uv1[i];
+                write_f32(&mut self.mdx_buffer, u[0])?;
+                write_f32(&mut self.mdx_buffer, u[1])?;
+            }
+            if has_uv2 {
+                let u = &mesh.uv2[i];
+                write_f32(&mut self.mdx_buffer, u[0])?;
+                write_f32(&mut self.mdx_buffer, u[1])?;
+            }
+            if has_uv3 {
+                let u = &mesh.uv3[i];
+                write_f32(&mut self.mdx_buffer, u[0])?;
+                write_f32(&mut self.mdx_buffer, u[1])?;
+            }
+            if has_uv4 {
+                let u = &mesh.uv4[i];
+                write_f32(&mut self.mdx_buffer, u[0])?;
+                write_f32(&mut self.mdx_buffer, u[1])?;
+            }
+            if has_tangent {
+                let t = &mesh.tangent_space[i];
+                for row in t {
+                    write_f32(&mut self.mdx_buffer, row[0])?;
+                    write_f32(&mut self.mdx_buffer, row[1])?;
+                    write_f32(&mut self.mdx_buffer, row[2])?;
+                }
+            }
+        }
+
+        // Backpatch mesh header with MDX layout fields.
+        let save = self.buffer.position();
+
+        // Stride at +0xFC
+        self.buffer
+            .set_position(mesh_header_pos + mesh_offsets::VERTEX_STRUCT_SIZE as u64);
+        write_u32(&mut self.buffer, stride)?;
+
+        // Flags at +0x100
+        self.buffer
+            .set_position(mesh_header_pos + mesh_offsets::MDX_VERTEX_FLAGS as u64);
+        write_u32(&mut self.buffer, flags)?;
+
+        // Per-attribute byte offsets at +0x104..+0x120 (contiguous)
+        self.buffer
+            .set_position(mesh_header_pos + mesh_offsets::MDX_POSITION_OFFSET as u64);
+        write_u32(&mut self.buffer, pos_off as u32)?;
+        write_u32(&mut self.buffer, norm_off as u32)?;
+        write_u32(&mut self.buffer, color_off as u32)?;
+        write_u32(&mut self.buffer, uv1_off as u32)?;
+        write_u32(&mut self.buffer, uv2_off as u32)?;
+        write_u32(&mut self.buffer, uv3_off as u32)?;
+        write_u32(&mut self.buffer, uv4_off as u32)?;
+        write_u32(&mut self.buffer, tangent_off as u32)?;
+
+        // MDX data offset at +0x148
+        self.buffer
+            .set_position(mesh_header_pos + mesh_offsets::MDX_OFFSET as u64);
+        write_u32(&mut self.buffer, mdx_data_start)?;
+
+        self.buffer.set_position(save);
         Ok(())
     }
 

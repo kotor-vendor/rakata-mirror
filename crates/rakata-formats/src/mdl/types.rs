@@ -130,7 +130,14 @@ pub struct MdlFace {
 }
 
 /// A triangle mesh contained within a node.
-#[derive(Debug, Clone, PartialEq)]
+///
+/// Vertex attribute data comes from the companion MDX file. Each attribute
+/// is stored in a separate array, matching the interleaved MDX vertex layout
+/// controlled by the `mdx_vertex_flags` bitfield and per-attribute byte offsets
+/// in the TriMesh header (+0x100..+0x120).
+///
+/// See `docs/notes/evidence_log.md` §MDX Vertex Layout for the full specification.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct MdlMesh {
     /// Raw mesh extra header bytes for roundtrip fidelity.
     ///
@@ -143,8 +150,30 @@ pub struct MdlMesh {
     ///
     /// See `docs/notes/evidence_log.md` §MdlNodeTriMesh for the full layout.
     pub mesh_header_raw: Vec<u8>,
-    /// Vertex positions read from MDX data.
-    pub vertices: Vec<[f32; 3]>,
+
+    // --- MDX vertex attribute arrays ---
+    // Each array has `vertex_count` elements when populated, or is empty if
+    // the attribute is not present (offset == -1 in the mesh header).
+    /// Vertex positions (3×f32: x, y, z). MDX flag 0x01.
+    pub positions: Vec<[f32; 3]>,
+    /// Vertex normals (3×f32: x, y, z). MDX flag 0x20.
+    pub normals: Vec<[f32; 3]>,
+    /// Vertex colors (4×u8: R, G, B, A). No flag bit — offset != -1 indicates presence.
+    pub vertex_colors: Vec<[u8; 4]>,
+    /// Primary UV coordinates (2×f32: u, v). MDX flag 0x02.
+    pub uv1: Vec<[f32; 2]>,
+    /// Secondary UV coordinates (2×f32: u, v). MDX flag 0x04.
+    pub uv2: Vec<[f32; 2]>,
+    /// Tertiary UV coordinates (2×f32: u, v). MDX flag 0x08.
+    pub uv3: Vec<[f32; 2]>,
+    /// Quaternary UV coordinates (2×f32: u, v). MDX flag 0x10.
+    pub uv4: Vec<[f32; 2]>,
+    /// Tangent space basis (3×3×f32: tangent, bitangent, cross). MDX flag 0x80.
+    ///
+    /// Each entry is 36 bytes: three vec3s forming the tangent-space basis
+    /// used for bump/normal mapping.
+    pub tangent_space: Vec<[[f32; 3]; 3]>,
+
     /// Face data parsed from the MaxFace array (32 bytes per face on disk).
     pub faces: Vec<MdlFace>,
     /// Number of vertices declared in the mesh header.

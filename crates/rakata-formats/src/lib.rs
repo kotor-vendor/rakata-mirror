@@ -306,6 +306,8 @@ pub use mdl::read_mdl_from_bytes;
 pub use mdl::write_mdl;
 /// Writes MDL binary data to a byte vector.
 pub use mdl::write_mdl_to_vec;
+/// Writes MDL binary data with companion MDX vertex data to byte vectors.
+pub use mdl::write_mdl_with_mdx_to_vec;
 /// In-memory MDL container type.
 pub use mdl::Mdl;
 /// In-memory MDL AABB walkmesh node data type.
@@ -342,6 +344,8 @@ pub use mdl::MdlReference;
 pub use mdl::MdlSaber;
 /// In-memory MDL skinned mesh type.
 pub use mdl::MdlSkin;
+/// Result of writing an MDL model with its companion MDX vertex data.
+pub use mdl::MdlWriteResult;
 /// Reads RIM binary data from a reader at the current stream position.
 pub use rim::read_rim;
 /// Reads RIM binary data directly from bytes.

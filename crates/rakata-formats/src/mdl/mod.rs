@@ -51,7 +51,7 @@ pub use types::{
     MdlAabb, MdlAnimMesh, MdlCamera, MdlDangly, MdlEmitter, MdlFace, MdlLight, MdlMesh,
     MdlNodeData, MdlReference, MdlSaber, MdlSkin,
 };
-pub use writer::{write_mdl, write_mdl_to_vec};
+pub use writer::{write_mdl, write_mdl_to_vec, write_mdl_with_mdx_to_vec};
 
 use crate::binary::{DecodeBinary, EncodeBinary};
 
@@ -251,6 +251,38 @@ pub(crate) mod mesh_offsets {
     /// Verified via `ResetTriMeshParts`: `field60_0x198` relocated as
     /// `param_2 + offset`.
     pub const MDX_OFFSET: usize = 0x148;
+
+    // --- MDX vertex attribute layout fields ---
+    // These fields control which vertex attributes are present in the MDX
+    // companion file and where each attribute sits within each vertex's stride.
+    //
+    // Verified via Ghidra struct `MdlNodeTriMesh` and vanilla K1 hex dumps.
+    // See `docs/notes/evidence_log.md` §MDX Vertex Layout.
+
+    /// MDX vertex attribute flags bitfield (u32). Extra +0x100.
+    ///
+    /// Bits: 0x01=position, 0x02=UV1, 0x04=UV2, 0x08=UV3, 0x10=UV4,
+    /// 0x20=normal, 0x80=tangent_space. Vertex colors have no flag bit
+    /// (presence determined by offset != -1).
+    pub const MDX_VERTEX_FLAGS: usize = 0x100;
+    /// Byte offset of position data within each MDX vertex (i32). Extra +0x104.
+    /// Value -1 (0xFFFFFFFF) means not present.
+    pub const MDX_POSITION_OFFSET: usize = 0x104;
+    /// Byte offset of normal data within each MDX vertex (i32). Extra +0x108.
+    pub const MDX_NORMAL_OFFSET: usize = 0x108;
+    /// Byte offset of vertex color data within each MDX vertex (i32). Extra +0x10C.
+    pub const MDX_COLOR_OFFSET: usize = 0x10C;
+    /// Byte offset of UV1 texture coordinates within each MDX vertex (i32). Extra +0x110.
+    pub const MDX_UV1_OFFSET: usize = 0x110;
+    /// Byte offset of UV2 texture coordinates within each MDX vertex (i32). Extra +0x114.
+    pub const MDX_UV2_OFFSET: usize = 0x114;
+    /// Byte offset of UV3 texture coordinates within each MDX vertex (i32). Extra +0x118.
+    pub const MDX_UV3_OFFSET: usize = 0x118;
+    /// Byte offset of UV4 texture coordinates within each MDX vertex (i32). Extra +0x11C.
+    pub const MDX_UV4_OFFSET: usize = 0x11C;
+    /// Byte offset of tangent space data within each MDX vertex (i32). Extra +0x120.
+    /// Tangent space is 3×3 floats (tangent, bitangent, cross product) = 36 bytes.
+    pub const MDX_TANGENT_SPACE_OFFSET: usize = 0x120;
 }
 
 /// Offsets within a Skin extra header (relative to skin extra start,
@@ -510,6 +542,18 @@ pub struct Mdl {
     pub node_count: u32,
     /// Classification (from header).
     pub classification: u8,
+}
+
+/// Result of writing an MDL model with its companion MDX vertex data.
+///
+/// The MDL and MDX files are always written as a pair — the MDL contains
+/// header references to vertex data stored in the MDX buffer.
+#[derive(Debug, Clone)]
+pub struct MdlWriteResult {
+    /// The MDL binary data.
+    pub mdl_bytes: Vec<u8>,
+    /// The MDX vertex data.
+    pub mdx_bytes: Vec<u8>,
 }
 
 impl DecodeBinary for Mdl {

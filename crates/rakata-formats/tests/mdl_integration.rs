@@ -1,7 +1,7 @@
 use rakata_formats::{
-    read_mdl_from_bytes, write_mdl_to_vec, Mdl, MdlAabb, MdlAnimMesh, MdlCamera, MdlController,
-    MdlControllerType, MdlDangly, MdlEmitter, MdlFace, MdlKey, MdlLight, MdlMesh, MdlNode,
-    MdlNodeData, MdlReference, MdlSaber,
+    read_mdl_from_bytes, write_mdl_to_vec, write_mdl_with_mdx_to_vec, Mdl, MdlAabb, MdlAnimMesh,
+    MdlCamera, MdlController, MdlControllerType, MdlDangly, MdlEmitter, MdlFace, MdlKey, MdlLight,
+    MdlMesh, MdlNode, MdlNodeData, MdlReference, MdlSaber,
 };
 
 /// Builds a synthetic test model exercising hierarchy, mesh, skin, and controllers.
@@ -21,8 +21,6 @@ fn create_test_model() -> Mdl {
         position: [1.0, 2.0, 3.0],
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Mesh(MdlMesh {
-            mesh_header_raw: vec![],
-            vertices: vec![],
             faces: vec![
                 MdlFace {
                     vertex_indices: [0, 1, 2],
@@ -36,6 +34,7 @@ fn create_test_model() -> Mdl {
             vertex_count: 4,
             render: true,
             shadow: true,
+            ..MdlMesh::default()
         }),
         controllers: vec![
             MdlController {
@@ -75,15 +74,13 @@ fn create_test_model() -> Mdl {
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Skin(rakata_formats::MdlSkin {
             mesh: MdlMesh {
-                mesh_header_raw: vec![],
-                vertices: vec![],
                 faces: vec![MdlFace {
                     vertex_indices: [0, 1, 2],
                     ..MdlFace::default()
                 }],
                 vertex_count: 3,
                 render: true,
-                shadow: false,
+                ..MdlMesh::default()
             },
             // 2 bones: inverse bind rotations (identity quaternions)
             qbone_ref_inv: vec![
@@ -191,15 +188,13 @@ fn create_test_model() -> Mdl {
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Dangly(MdlDangly {
             mesh: MdlMesh {
-                mesh_header_raw: vec![],
-                vertices: vec![],
                 faces: vec![MdlFace {
                     vertex_indices: [0, 1, 2],
                     ..MdlFace::default()
                 }],
                 vertex_count: 3,
                 render: true,
-                shadow: false,
+                ..MdlMesh::default()
             },
             constraints: vec![0.0, 0.5, 1.0],
             displacement: 0.25,
@@ -220,15 +215,13 @@ fn create_test_model() -> Mdl {
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::AnimMesh(MdlAnimMesh {
             mesh: MdlMesh {
-                mesh_header_raw: vec![],
-                vertices: vec![],
                 faces: vec![MdlFace {
                     vertex_indices: [0, 1, 2],
                     ..MdlFace::default()
                 }],
                 vertex_count: 3,
                 render: true,
-                shadow: false,
+                ..MdlMesh::default()
             },
             sample_period: 0.04, // ~25 fps
             anim_verts: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
@@ -248,15 +241,12 @@ fn create_test_model() -> Mdl {
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Aabb(MdlAabb {
             mesh: MdlMesh {
-                mesh_header_raw: vec![],
-                vertices: vec![],
                 faces: vec![MdlFace {
                     vertex_indices: [0, 1, 2],
                     ..MdlFace::default()
                 }],
                 vertex_count: 3,
-                render: false,
-                shadow: false,
+                ..MdlMesh::default()
             },
             aabb_header_raw: vec![],
         }),
@@ -273,15 +263,13 @@ fn create_test_model() -> Mdl {
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Saber(MdlSaber {
             mesh: MdlMesh {
-                mesh_header_raw: vec![],
-                vertices: vec![],
                 faces: vec![MdlFace {
                     vertex_indices: [0, 1, 2],
                     ..MdlFace::default()
                 }],
                 vertex_count: 3,
                 render: true,
-                shadow: false,
+                ..MdlMesh::default()
             },
             saber_header_raw: vec![],
         }),
@@ -613,6 +601,182 @@ fn test_double_roundtrip_stability() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(
         body2.controllers[0].keys[0].values,
         body1.controllers[0].keys[0].values
+    );
+
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// MDX roundtrip tests
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_mdx_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
+    // Build a model with actual vertex data (positions + normals + UV1).
+    // This matches the most common vanilla pattern: flags 0x23, stride 32.
+    let mesh_node = MdlNode {
+        name: "mdx_mesh".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [0.0, 0.0, 0.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Mesh(MdlMesh {
+            positions: vec![[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
+            normals: vec![[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]],
+            uv1: vec![[0.0, 0.0], [1.0, 0.0], [0.5, 1.0]],
+            faces: vec![MdlFace {
+                vertex_indices: [0, 1, 2],
+                ..MdlFace::default()
+            }],
+            vertex_count: 3,
+            render: true,
+            ..MdlMesh::default()
+        }),
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
+    };
+
+    let mdl = Mdl {
+        root_node: MdlNode {
+            name: "mdx_test".to_string(),
+            parent_index: None,
+            children: vec![mesh_node],
+            position: [0.0, 0.0, 0.0],
+            rotation: [1.0, 0.0, 0.0, 0.0],
+            node_data: MdlNodeData::Base,
+            controllers: vec![],
+            header_padding_02: [0; 2],
+            header_unknown_06: [0; 10],
+        },
+        supermodel_name: "NULL".to_string(),
+        node_count: 2,
+        classification: 0,
+    };
+
+    // Write MDL + MDX
+    let result = write_mdl_with_mdx_to_vec(&mdl)?;
+    assert!(
+        !result.mdx_bytes.is_empty(),
+        "MDX buffer should not be empty"
+    );
+
+    // Expected stride: positions(12) + normals(12) + UV1(8) = 32 bytes per vertex
+    // Total MDX: 3 vertices × 32 = 96 bytes
+    assert_eq!(result.mdx_bytes.len(), 96);
+
+    // Read back with MDX data
+    let re_read = read_mdl_from_bytes(&result.mdl_bytes, Some(&result.mdx_bytes))?;
+    let mesh_back = get_node(&re_read.root_node, "mdx_mesh")
+        .expect("Should find mdx_mesh node")
+        .node_data
+        .mesh()
+        .expect("Should have mesh data");
+
+    // Verify all attribute arrays survived roundtrip
+    assert_eq!(mesh_back.positions.len(), 3);
+    assert_eq!(mesh_back.positions[0], [1.0, 2.0, 3.0]);
+    assert_eq!(mesh_back.positions[1], [4.0, 5.0, 6.0]);
+    assert_eq!(mesh_back.positions[2], [7.0, 8.0, 9.0]);
+
+    assert_eq!(mesh_back.normals.len(), 3);
+    assert_eq!(mesh_back.normals[0], [0.0, 0.0, 1.0]);
+    assert_eq!(mesh_back.normals[1], [0.0, 1.0, 0.0]);
+    assert_eq!(mesh_back.normals[2], [1.0, 0.0, 0.0]);
+
+    assert_eq!(mesh_back.uv1.len(), 3);
+    assert_eq!(mesh_back.uv1[0], [0.0, 0.0]);
+    assert_eq!(mesh_back.uv1[1], [1.0, 0.0]);
+    assert_eq!(mesh_back.uv1[2], [0.5, 1.0]);
+
+    // Absent attributes should be empty
+    assert!(mesh_back.uv2.is_empty());
+    assert!(mesh_back.uv3.is_empty());
+    assert!(mesh_back.uv4.is_empty());
+    assert!(mesh_back.vertex_colors.is_empty());
+    assert!(mesh_back.tangent_space.is_empty());
+
+    // Verify face data also survived
+    assert_eq!(mesh_back.faces.len(), 1);
+    assert_eq!(mesh_back.faces[0].vertex_indices, [0, 1, 2]);
+
+    Ok(())
+}
+
+#[test]
+fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
+    // Test with all 8 vertex attributes populated.
+    let mesh_node = MdlNode {
+        name: "full_mesh".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [0.0, 0.0, 0.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Mesh(MdlMesh {
+            positions: vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+            normals: vec![[0.0, 0.0, 1.0], [0.0, 0.0, -1.0]],
+            vertex_colors: vec![[255, 0, 0, 255], [0, 255, 0, 128]],
+            uv1: vec![[0.0, 0.0], [1.0, 1.0]],
+            uv2: vec![[0.5, 0.5], [0.25, 0.75]],
+            uv3: vec![[0.1, 0.2], [0.3, 0.4]],
+            uv4: vec![[0.9, 0.8], [0.7, 0.6]],
+            tangent_space: vec![
+                [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+                [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, -1.0]],
+            ],
+            faces: vec![],
+            vertex_count: 2,
+            render: true,
+            ..MdlMesh::default()
+        }),
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_unknown_06: [0; 10],
+    };
+
+    let mdl = Mdl {
+        root_node: MdlNode {
+            name: "full_test".to_string(),
+            parent_index: None,
+            children: vec![mesh_node],
+            position: [0.0, 0.0, 0.0],
+            rotation: [1.0, 0.0, 0.0, 0.0],
+            node_data: MdlNodeData::Base,
+            controllers: vec![],
+            header_padding_02: [0; 2],
+            header_unknown_06: [0; 10],
+        },
+        supermodel_name: "NULL".to_string(),
+        node_count: 2,
+        classification: 0,
+    };
+
+    // Expected stride: 12+12+4+8+8+8+8+36 = 96 bytes per vertex
+    let result = write_mdl_with_mdx_to_vec(&mdl)?;
+    assert_eq!(result.mdx_bytes.len(), 2 * 96); // 2 vertices × 96 stride
+
+    // Roundtrip read
+    let re_read = read_mdl_from_bytes(&result.mdl_bytes, Some(&result.mdx_bytes))?;
+    let mesh_back = get_node(&re_read.root_node, "full_mesh")
+        .expect("Should find full_mesh node")
+        .node_data
+        .mesh()
+        .expect("Should have mesh data");
+
+    assert_eq!(mesh_back.positions, vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
+    assert_eq!(mesh_back.normals, vec![[0.0, 0.0, 1.0], [0.0, 0.0, -1.0]]);
+    assert_eq!(
+        mesh_back.vertex_colors,
+        vec![[255, 0, 0, 255], [0, 255, 0, 128]]
+    );
+    assert_eq!(mesh_back.uv1, vec![[0.0, 0.0], [1.0, 1.0]]);
+    assert_eq!(mesh_back.uv2, vec![[0.5, 0.5], [0.25, 0.75]]);
+    assert_eq!(mesh_back.uv3, vec![[0.1, 0.2], [0.3, 0.4]]);
+    assert_eq!(mesh_back.uv4, vec![[0.9, 0.8], [0.7, 0.6]]);
+    assert_eq!(mesh_back.tangent_space.len(), 2);
+    assert_eq!(
+        mesh_back.tangent_space[0],
+        [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
     );
 
     Ok(())

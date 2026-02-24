@@ -429,38 +429,134 @@ fn read_mesh_header(
         }
     }
 
-    // Read Vertices from MDX if available.
-    let mut vertices = Vec::with_capacity(vertex_count);
+    // Read per-attribute byte offsets from mesh header (+0x104..+0x120).
+    // Each is an i32; value -1 (0xFFFFFFFF) means not present.
+    let pos_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_POSITION_OFFSET)? as i32;
+    let norm_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_NORMAL_OFFSET)? as i32;
+    let color_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_COLOR_OFFSET)? as i32;
+    let uv1_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_UV1_OFFSET)? as i32;
+    let uv2_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_UV2_OFFSET)? as i32;
+    let uv3_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_UV3_OFFSET)? as i32;
+    let uv4_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_UV4_OFFSET)? as i32;
+    let tangent_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_TANGENT_SPACE_OFFSET)? as i32;
+
+    // Read vertex attributes from MDX if available.
+    let mut positions = Vec::new();
+    let mut normals = Vec::new();
+    let mut vertex_colors = Vec::new();
+    let mut uv1 = Vec::new();
+    let mut uv2 = Vec::new();
+    let mut uv3 = Vec::new();
+    let mut uv4 = Vec::new();
+    let mut tangent_space = Vec::new();
+
     if let Some(mdx) = mdx_bytes {
-        if vertex_count > 0 && mdx_data_offset < mdx.len() {
-            let stride = if vertex_stride > 0 {
-                vertex_stride as usize
-            } else {
-                32
-            };
+        if vertex_count > 0 && vertex_stride > 0 {
+            let stride = vertex_stride as usize;
 
             for i in 0..vertex_count {
-                let v_offset = mdx_data_offset + (i * stride);
-                if v_offset + 12 > mdx.len() {
+                let base = mdx_data_offset + (i * stride);
+                if base + stride > mdx.len() {
                     crate::trace_warn!(
                         vertex_index = i,
-                        v_offset,
+                        base,
+                        stride,
                         mdx_len = mdx.len(),
                         "MDX vertex data truncated"
                     );
                     break;
                 }
-                let x = read_f32(mdx, v_offset)?;
-                let y = read_f32(mdx, v_offset + 4)?;
-                let z = read_f32(mdx, v_offset + 8)?;
-                vertices.push([x, y, z]);
+
+                // Position (3×f32 = 12 bytes)
+                if pos_attr_off >= 0 {
+                    let o = base + pos_attr_off as usize;
+                    positions.push([
+                        read_f32(mdx, o)?,
+                        read_f32(mdx, o + 4)?,
+                        read_f32(mdx, o + 8)?,
+                    ]);
+                }
+
+                // Normal (3×f32 = 12 bytes)
+                if norm_attr_off >= 0 {
+                    let o = base + norm_attr_off as usize;
+                    normals.push([
+                        read_f32(mdx, o)?,
+                        read_f32(mdx, o + 4)?,
+                        read_f32(mdx, o + 8)?,
+                    ]);
+                }
+
+                // Vertex color (4×u8 = 4 bytes)
+                if color_attr_off >= 0 {
+                    let o = base + color_attr_off as usize;
+                    vertex_colors.push([
+                        read_u8(mdx, o)?,
+                        read_u8(mdx, o + 1)?,
+                        read_u8(mdx, o + 2)?,
+                        read_u8(mdx, o + 3)?,
+                    ]);
+                }
+
+                // UV1 (2×f32 = 8 bytes)
+                if uv1_attr_off >= 0 {
+                    let o = base + uv1_attr_off as usize;
+                    uv1.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
+                }
+
+                // UV2 (2×f32 = 8 bytes)
+                if uv2_attr_off >= 0 {
+                    let o = base + uv2_attr_off as usize;
+                    uv2.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
+                }
+
+                // UV3 (2×f32 = 8 bytes)
+                if uv3_attr_off >= 0 {
+                    let o = base + uv3_attr_off as usize;
+                    uv3.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
+                }
+
+                // UV4 (2×f32 = 8 bytes)
+                if uv4_attr_off >= 0 {
+                    let o = base + uv4_attr_off as usize;
+                    uv4.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
+                }
+
+                // Tangent space (3×3×f32 = 36 bytes)
+                if tangent_attr_off >= 0 {
+                    let o = base + tangent_attr_off as usize;
+                    tangent_space.push([
+                        [
+                            read_f32(mdx, o)?,
+                            read_f32(mdx, o + 4)?,
+                            read_f32(mdx, o + 8)?,
+                        ],
+                        [
+                            read_f32(mdx, o + 12)?,
+                            read_f32(mdx, o + 16)?,
+                            read_f32(mdx, o + 20)?,
+                        ],
+                        [
+                            read_f32(mdx, o + 24)?,
+                            read_f32(mdx, o + 28)?,
+                            read_f32(mdx, o + 32)?,
+                        ],
+                    ]);
+                }
             }
         }
     }
 
     Ok(MdlMesh {
         mesh_header_raw,
-        vertices,
+        positions,
+        normals,
+        vertex_colors,
+        uv1,
+        uv2,
+        uv3,
+        uv4,
+        tangent_space,
         faces,
         vertex_count: vertex_count as u16,
         render,

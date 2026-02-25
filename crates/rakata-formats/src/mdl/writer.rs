@@ -744,6 +744,18 @@ impl MdlWriter {
         // Start with zeros (fills runtime-only and reserved fields).
         self.buffer.write_all(&[0u8; MESH_EXTRA_SIZE])?;
 
+        // Toolset function pointer stubs (extra +0x00, +0x04).
+        self.write_u32_at(
+            header_pos,
+            mesh_offsets::FN_PTR_GEN_VERTICES,
+            mesh.fn_ptr_gen_vertices,
+        )?;
+        self.write_u32_at(
+            header_pos,
+            mesh_offsets::FN_PTR_REMOVE_TEMP_ARRAY,
+            mesh.fn_ptr_remove_temp_array,
+        )?;
+
         // Bounding box and sphere.
         self.write_vec3_at(header_pos, mesh_offsets::BOUNDING_MIN, &mesh.bounding_min)?;
         self.write_vec3_at(header_pos, mesh_offsets::BOUNDING_MAX, &mesh.bounding_max)?;
@@ -865,6 +877,27 @@ impl MdlWriter {
             mesh_offsets::TOTAL_SURFACE_AREA,
             mesh.total_surface_area,
         )?;
+
+        // MDX layout sentinel defaults for offset slots that are always -1
+        // in vanilla. The active slots (+0xFC stride, +0x100 flags,
+        // +0x104..+0x120 attribute offsets) are filled by write_mesh_mdx_data.
+        // The 3 reserved slots at +0x124..+0x12C are never used by K1 but
+        // the constructor initializes them to -1.
+        {
+            let save = self.buffer.position();
+            // 8 active attribute offset slots (+0x104..+0x120) default to -1.
+            // write_mesh_mdx_data overwrites the ones it uses.
+            self.buffer
+                .set_position(header_pos + mesh_offsets::MDX_POSITION_OFFSET as u64);
+            for _ in 0..8 {
+                write_u32(&mut self.buffer, 0xFFFF_FFFF)?;
+            }
+            // 3 reserved slots at +0x124..+0x12C: always -1.
+            for _ in 0..3 {
+                write_u32(&mut self.buffer, 0xFFFF_FFFF)?;
+            }
+            self.buffer.set_position(save);
+        }
 
         Ok(header_pos)
     }

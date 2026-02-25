@@ -172,6 +172,19 @@ pub struct MdlRawArray {
 /// See `docs/notes/evidence_log.md` §MDX Vertex Layout for the full specification.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MdlMesh {
+    // --- Toolset function pointer stubs (extra +0x00, +0x04) ---
+    // These are stale code addresses from BioWare's build toolset binary,
+    // baked into the MDL file during serialization. The engine overwrites
+    // them at load time with its own function pointers. They have no
+    // runtime meaning, but serve as a toolset version fingerprint:
+    // all vanilla K1 files share the same pair per mesh subtype.
+    //
+    // See `docs/notes/evidence_log.md` §MdlNodeTriMesh Binary Layout.
+    /// `gen_vertices` function pointer stub (u32). Extra +0x00.
+    pub fn_ptr_gen_vertices: u32,
+    /// `remove_temporary_array` function pointer stub (u32). Extra +0x04.
+    pub fn_ptr_remove_temp_array: u32,
+
     // --- Inline scalar/fixed-size fields (Ghidra-verified) ---
     // See `docs/notes/evidence_log.md` §MdlNodeTriMesh Binary Layout.
     /// Bounding box minimum corner (3×f32). Extra +0x14.

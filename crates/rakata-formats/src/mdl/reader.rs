@@ -659,6 +659,11 @@ fn read_mesh_header(
     let render = read_u8(bytes, offset + mesh_offsets::RENDER)? != 0;
     let shadow = read_u8(bytes, offset + mesh_offsets::SHADOW)? != 0;
 
+    // Toolset function pointer stubs (extra +0x00, +0x04).
+    let fn_ptr_gen_vertices = read_u32(bytes, offset + mesh_offsets::FN_PTR_GEN_VERTICES)?;
+    let fn_ptr_remove_temp_array =
+        read_u32(bytes, offset + mesh_offsets::FN_PTR_REMOVE_TEMP_ARRAY)?;
+
     // Bounding box and sphere.
     let bounding_min = [
         read_f32(bytes, offset + mesh_offsets::BOUNDING_MIN)?,
@@ -919,6 +924,8 @@ fn read_mesh_header(
     };
 
     let mesh = MdlMesh {
+        fn_ptr_gen_vertices,
+        fn_ptr_remove_temp_array,
         bounding_min,
         bounding_max,
         bsphere_radius,

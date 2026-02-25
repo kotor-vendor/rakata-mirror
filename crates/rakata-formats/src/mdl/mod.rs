@@ -272,6 +272,15 @@ pub(crate) const MAX_FACE_SIZE: usize = 32;
 /// and Ghidra struct `MdlNodeTriMesh` (412 bytes).
 /// See `docs/notes/evidence_log.md` §MdlNodeTriMesh.
 pub(crate) mod mesh_offsets {
+    /// `gen_vertices` function pointer stub (u32). Extra +0x00.
+    ///
+    /// Stale code address from BioWare's build toolset. Overwritten at runtime
+    /// by the engine constructor. Preserved for lossless roundtrip and as a
+    /// toolset version fingerprint.
+    pub const FN_PTR_GEN_VERTICES: usize = 0x00;
+    /// `remove_temporary_array` function pointer stub (u32). Extra +0x04.
+    pub const FN_PTR_REMOVE_TEMP_ARRAY: usize = 0x04;
+
     /// Face CExoArrayList data pointer (u32, relocated). Extra +0x08.
     pub const FACE_ARRAY_OFFSET: usize = 0x08;
     /// Number of faces (u32, CExoArrayList.size). Extra +0x0C.
@@ -435,6 +444,16 @@ pub(crate) mod mesh_offsets {
     /// Byte offset of tangent space data within each MDX vertex (i32). Extra +0x120.
     /// Tangent space is 3×3 floats (tangent, bitangent, cross product) = 36 bytes.
     pub const MDX_TANGENT_SPACE_OFFSET: usize = 0x120;
+
+    /// Reserved MDX offset slot 8 (always -1 in vanilla K1). Extra +0x124.
+    #[allow(dead_code)]
+    pub const MDX_RESERVED_OFFSET_8: usize = 0x124;
+    /// Reserved MDX offset slot 9 (always -1 in vanilla K1). Extra +0x128.
+    #[allow(dead_code)]
+    pub const MDX_RESERVED_OFFSET_9: usize = 0x128;
+    /// Reserved MDX offset slot 10 (always -1 in vanilla K1). Extra +0x12C.
+    #[allow(dead_code)]
+    pub const MDX_RESERVED_OFFSET_10: usize = 0x12C;
 }
 
 /// Offsets within a Skin extra header (relative to skin extra start,

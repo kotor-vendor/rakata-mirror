@@ -27,14 +27,15 @@ use crate::binary::{check_slice_in_bounds, read_f32, read_u16, read_u32, read_u8
 use super::controllers::{MdlController, MdlControllerType, MdlKey};
 use super::types::{
     AabbNode, MdlAabb, MdlAnimMesh, MdlCamera, MdlDangly, MdlLight, MdlMesh, MdlNodeData,
-    MdlRawArray, MdlReference, MdlSaber, MdlSkin,
+    MdlReference, MdlSaber, MdlSkin,
 };
 use super::{
-    aabb_offsets, anim_mesh_offsets, dangly_offsets, header_offsets, light_offsets, mesh_offsets,
-    node_flags, node_offsets, saber_offsets, skin_offsets, Mdl, MdlError, MdlNode, AABB_EXTRA_SIZE,
-    ANIM_MESH_EXTRA_SIZE, DANGLY_EXTRA_SIZE, EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE,
-    MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE, NODE_HEADER_SIZE, NUM_SABER_VERTS, REFERENCE_EXTRA_SIZE,
-    SABER_EXTRA_SIZE, SKIN_EXTRA_SIZE,
+    aabb_offsets, anim_header_offsets, anim_mesh_offsets, dangly_offsets, header_offsets,
+    light_offsets, mesh_offsets, node_flags, node_offsets, saber_offsets, skin_offsets, Mdl,
+    MdlAnimEvent, MdlAnimNode, MdlAnimation, MdlError, MdlNode, AABB_EXTRA_SIZE,
+    ANIMATION_EVENT_SIZE, ANIMATION_HEADER_SIZE, ANIM_MESH_EXTRA_SIZE, DANGLY_EXTRA_SIZE,
+    EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE, MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE,
+    NODE_HEADER_SIZE, NUM_SABER_VERTS, REFERENCE_EXTRA_SIZE, SABER_EXTRA_SIZE, SKIN_EXTRA_SIZE,
 };
 
 /// Reads an MDL file from the given reader.
@@ -61,9 +62,7 @@ pub fn read_mdl<R: Read>(reader: &mut R, mdx_bytes: Option<&[u8]>) -> Result<Mdl
     tracing::instrument(level = "debug", skip(bytes, mdx_bytes), fields(bytes_len = bytes.len()))
 )]
 pub fn read_mdl_from_bytes(bytes: &[u8], mdx_bytes: Option<&[u8]>) -> Result<Mdl, MdlError> {
-    let mut mdl = read_mdl_from_cursor(&mut Cursor::new(bytes), mdx_bytes)?;
-    mdl.source_mdl_bytes = Some(bytes.to_vec());
-    Ok(mdl)
+    read_mdl_from_cursor(&mut Cursor::new(bytes), mdx_bytes)
 }
 
 // ---------------------------------------------------------------------------
@@ -119,44 +118,6 @@ struct MdxVertexData {
 // Shared reader helpers
 // ---------------------------------------------------------------------------
 
-/// Sorted, deduplicated pointer list for span-based payload recovery.
-///
-/// Subtype readers need to determine the byte extent of pointer-backed payloads
-/// by finding the next known pointer after a given address. This struct captures
-/// the sorted pointer set once and provides efficient lookup.
-struct PtrSpanResolver {
-    sorted: Vec<usize>,
-}
-
-impl PtrSpanResolver {
-    fn new(mut ptrs: Vec<usize>) -> Self {
-        ptrs.sort_unstable();
-        ptrs.dedup();
-        Self { sorted: ptrs }
-    }
-
-    /// Returns the smallest known pointer strictly greater than `ptr`.
-    fn next_after(&self, ptr: usize) -> Option<usize> {
-        self.sorted.iter().copied().find(|&c| c > ptr)
-    }
-}
-
-/// Reads a raw byte span from the buffer at the given pointer and length.
-///
-/// Returns an empty vec if the pointer is zero, the length is zero, or the
-/// span extends beyond the buffer.
-fn read_raw_span(bytes: &[u8], ptr: usize, len: usize) -> Vec<u8> {
-    if ptr == 0 || len == 0 || ptr >= bytes.len() {
-        return Vec::new();
-    }
-    let end = ptr.saturating_add(len).min(bytes.len());
-    if end <= ptr {
-        Vec::new()
-    } else {
-        bytes[ptr..end].to_vec()
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Top-level reader
 // ---------------------------------------------------------------------------
@@ -177,17 +138,33 @@ fn read_mdl_from_cursor<R: Read + Seek>(
     reader.read_to_end(&mut content)?;
     let bytes = &content;
 
-    // 2. Parse Header
+    // 2. Parse Header (196 bytes: 80-byte geometry header + 116-byte model header)
     if bytes.len() < 196 {
         return Err(crate::binary::BinaryLayoutError::UnexpectedEof("header").into());
     }
 
+    // --- Geometry header fields ---
+    let geometry_fn_ptr1 = read_u32(bytes, header_offsets::FN_PTR1)?;
+    let geometry_fn_ptr2 = read_u32(bytes, header_offsets::FN_PTR2)?;
     let root_node_offset = crate::binary::checked_to_usize(
         read_u32(bytes, header_offsets::ROOT_NODE_PTR)?,
         "root_offset",
     )?;
     let node_count = read_u32(bytes, header_offsets::NODE_COUNT)?;
+    let model_type = read_u8(bytes, header_offsets::MODEL_TYPE)?;
+
+    // --- Model header fields ---
     let classification = read_u8(bytes, header_offsets::CLASSIFICATION)?;
+    let subclassification = read_u8(bytes, header_offsets::SUBCLASSIFICATION)?;
+    let affected_by_fog = read_u8(bytes, header_offsets::AFFECTED_BY_FOG)?;
+
+    // Bounding box: 6 floats (min_xyz, max_xyz)
+    let mut bounding_box = [0.0f32; 6];
+    for (i, val) in bounding_box.iter_mut().enumerate() {
+        *val = read_f32(bytes, header_offsets::BOUNDING_BOX_MIN + i * 4)?;
+    }
+    let radius = read_f32(bytes, header_offsets::RADIUS)?;
+    let animation_scale = read_f32(bytes, header_offsets::ANIMATION_SCALE)?;
 
     // Supermodel name: null-terminated string at +0x88, up to 32 bytes.
     let supermodel_name = {
@@ -283,15 +260,327 @@ fn read_mdl_from_cursor<R: Read + Seek>(
         populate_content_positions(&mut root, bytes, &mdx_infos)?;
     }
 
+    // 6. Parse Animations
+    let anim_arr_ptr = read_u32(bytes, header_offsets::ANIMATION_ARR_PTR)?;
+    let anim_arr_count = read_u32(bytes, header_offsets::ANIMATION_ARR_COUNT)?;
+    let animations = read_animations(bytes, anim_arr_ptr, anim_arr_count, &names)?;
+
     Ok(Mdl {
         root_node: root,
+        geometry_fn_ptr1,
+        geometry_fn_ptr2,
+        model_type,
+        classification,
+        subclassification,
+        affected_by_fog,
         supermodel_name,
         node_count,
-        classification,
-        source_mdl_bytes: None,
-        source_mdx_bytes: mdx_bytes.map(|bytes| bytes.to_vec()),
+        bounding_box,
+        radius,
+        animation_scale,
+        animations,
     })
 }
+
+// ---------------------------------------------------------------------------
+// Shared controller reader
+// ---------------------------------------------------------------------------
+
+/// Reads controller key headers and their associated keyframe data.
+///
+/// Used by both geometry nodes and animation nodes — the binary format
+/// is identical. Each controller key header is 16 bytes.
+fn read_controllers(
+    bytes: &[u8],
+    key_ptr: usize,
+    key_count: usize,
+    data_ptr: usize,
+    data_count: usize,
+) -> Result<Vec<MdlController>, MdlError> {
+    // Read controller data floats first.
+    let mut controller_data = Vec::with_capacity(data_count);
+    if data_count > 0 && data_ptr > 0 {
+        check_slice_in_bounds(bytes, data_ptr, data_count * 4, "controller_data")?;
+        for i in 0..data_count {
+            let val = read_f32(bytes, data_ptr + (i * 4))?;
+            controller_data.push(val);
+        }
+    }
+
+    let mut controllers = Vec::with_capacity(key_count);
+    if key_count > 0 && key_ptr > 0 {
+        for i in 0..key_count {
+            let key_offset = key_ptr + (i * 16);
+            if key_offset + 16 > bytes.len() {
+                crate::trace_warn!(
+                    index = i,
+                    key_offset,
+                    bytes_len = bytes.len(),
+                    "controller key header truncated"
+                );
+                break;
+            }
+
+            let type_code = read_u32(bytes, key_offset)?;
+            let controller_type = MdlControllerType::from(type_code);
+
+            // Preserve unknown bytes for roundtrip fidelity (reserved field rule).
+            let mut key_unknown_04 = [0u8; 2];
+            key_unknown_04.copy_from_slice(&bytes[key_offset + 4..key_offset + 6]);
+
+            let row_count = read_u16(bytes, key_offset + 6)? as usize;
+            let time_index = read_u16(bytes, key_offset + 8)? as usize;
+            let data_index = read_u16(bytes, key_offset + 10)? as usize;
+            let column_count = read_u8(bytes, key_offset + 12)? as usize;
+
+            let mut key_unknown_0d = [0u8; 3];
+            key_unknown_0d.copy_from_slice(&bytes[key_offset + 13..key_offset + 16]);
+
+            // Reconstruct keyframe rows.
+            let mut keys = Vec::with_capacity(row_count);
+
+            if time_index + row_count <= controller_data.len() {
+                for r in 0..row_count {
+                    let time = controller_data[time_index + r];
+                    let mut values = Vec::with_capacity(column_count);
+
+                    let data_start = data_index + (r * column_count);
+                    if data_start + column_count <= controller_data.len() {
+                        for c in 0..column_count {
+                            values.push(controller_data[data_start + c]);
+                        }
+                    } else {
+                        crate::trace_warn!(
+                            controller = ?controller_type,
+                            row = r,
+                            data_start,
+                            column_count,
+                            data_len = controller_data.len(),
+                            "controller keyframe data out of bounds"
+                        );
+                    }
+                    keys.push(MdlKey { time, values });
+                }
+            } else {
+                crate::trace_warn!(
+                    controller = ?controller_type,
+                    time_index,
+                    row_count,
+                    data_len = controller_data.len(),
+                    "controller time indices out of bounds"
+                );
+            }
+
+            controllers.push(MdlController {
+                controller_type,
+                keys,
+                key_unknown_04,
+                key_unknown_0d,
+            });
+        }
+    }
+
+    Ok(controllers)
+}
+
+// ---------------------------------------------------------------------------
+// Animation reader
+// ---------------------------------------------------------------------------
+
+/// Reads all animations from the animation offset array.
+fn read_animations(
+    bytes: &[u8],
+    anim_arr_ptr: u32,
+    anim_arr_count: u32,
+    names: &[String],
+) -> Result<Vec<MdlAnimation>, MdlError> {
+    if anim_arr_count == 0 {
+        return Ok(Vec::new());
+    }
+
+    let arr_offset = crate::binary::checked_to_usize(anim_arr_ptr, "anim_arr_ptr")?;
+    if arr_offset + (anim_arr_count as usize * 4) > bytes.len() {
+        return Err(MdlError::InvalidData(format!(
+            "animation offset array at {arr_offset} with {anim_arr_count} entries exceeds content"
+        )));
+    }
+
+    // Read the array of content-relative offsets to animation headers.
+    let mut anim_offsets = Vec::with_capacity(anim_arr_count as usize);
+    for i in 0..anim_arr_count as usize {
+        let off = crate::binary::checked_to_usize(
+            read_u32(bytes, arr_offset + i * 4)?,
+            "anim_header_offset",
+        )?;
+        anim_offsets.push(off);
+    }
+
+    let mut animations = Vec::with_capacity(anim_offsets.len());
+    for &offset in &anim_offsets {
+        animations.push(read_animation(bytes, offset, names)?);
+    }
+    Ok(animations)
+}
+
+/// Reads a single animation from its header offset.
+fn read_animation(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAnimation, MdlError> {
+    check_slice_in_bounds(bytes, offset, ANIMATION_HEADER_SIZE, "animation_header")?;
+
+    let fn_ptr1 = read_u32(bytes, offset + anim_header_offsets::FN_PTR1)?;
+    let fn_ptr2 = read_u32(bytes, offset + anim_header_offsets::FN_PTR2)?;
+
+    // Animation name (32-byte null-terminated).
+    let name = {
+        let start = offset + anim_header_offsets::NAME;
+        let end = (start + anim_header_offsets::NAME_SIZE).min(bytes.len());
+        let slice = &bytes[start..end];
+        let nul_pos = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
+        String::from_utf8_lossy(&slice[..nul_pos]).into_owned()
+    };
+
+    let root_node_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + anim_header_offsets::ROOT_NODE_PTR)?,
+        "anim_root_node_ptr",
+    )?;
+
+    // length and transition_time
+    let length = read_f32(bytes, offset + anim_header_offsets::LENGTH)?;
+    let transition_time = read_f32(bytes, offset + anim_header_offsets::TRANSITION)?;
+
+    // Animation root name (32-byte null-terminated).
+    let anim_root = {
+        let start = offset + anim_header_offsets::ANIM_ROOT;
+        let end = (start + anim_header_offsets::ANIM_ROOT_SIZE).min(bytes.len());
+        let slice = &bytes[start..end];
+        let nul_pos = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
+        String::from_utf8_lossy(&slice[..nul_pos]).into_owned()
+    };
+
+    // Event array
+    let event_arr_ptr = read_u32(bytes, offset + anim_header_offsets::EVENT_ARR_PTR)?;
+    let event_arr_count = read_u32(bytes, offset + anim_header_offsets::EVENT_ARR_COUNT)?;
+
+    let events = read_anim_events(bytes, event_arr_ptr, event_arr_count)?;
+
+    // Parse animation node tree recursively.
+    let root_node = read_anim_node(bytes, root_node_ptr, names)?;
+
+    Ok(MdlAnimation {
+        name,
+        length,
+        transition_time,
+        anim_root,
+        events,
+        root_node,
+        fn_ptr1,
+        fn_ptr2,
+    })
+}
+
+/// Reads animation events from the event array.
+fn read_anim_events(
+    bytes: &[u8],
+    event_arr_ptr: u32,
+    event_arr_count: u32,
+) -> Result<Vec<MdlAnimEvent>, MdlError> {
+    if event_arr_count == 0 {
+        return Ok(Vec::new());
+    }
+
+    let arr_offset = crate::binary::checked_to_usize(event_arr_ptr, "event_arr_ptr")?;
+    let total_size = event_arr_count as usize * ANIMATION_EVENT_SIZE;
+    if arr_offset + total_size > bytes.len() {
+        return Err(MdlError::InvalidData(format!(
+            "event array at {arr_offset} with {event_arr_count} events exceeds content"
+        )));
+    }
+
+    let mut events = Vec::with_capacity(event_arr_count as usize);
+    for i in 0..event_arr_count as usize {
+        let event_offset = arr_offset + i * ANIMATION_EVENT_SIZE;
+        let time = read_f32(bytes, event_offset)?;
+        let name = {
+            let start = event_offset + 4;
+            let end = (start + 32).min(bytes.len());
+            let slice = &bytes[start..end];
+            let nul_pos = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
+            String::from_utf8_lossy(&slice[..nul_pos]).into_owned()
+        };
+        events.push(MdlAnimEvent { time, name });
+    }
+    Ok(events)
+}
+
+/// Reads a single animation node and its children recursively.
+///
+/// Animation nodes use the same 80-byte base header layout as geometry nodes
+/// but carry no type-specific extra data. The `node_number` field maps back
+/// to the corresponding geometry node.
+fn read_anim_node(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAnimNode, MdlError> {
+    check_slice_in_bounds(bytes, offset, NODE_HEADER_SIZE, "anim_node_header")?;
+
+    let node_number = read_u16(bytes, offset + node_offsets::NODE_ID)?;
+
+    // Name from index at +0x04 (same field position as geometry nodes).
+    let name_index = read_u16(bytes, offset + 0x04)? as usize;
+    let name = if name_index < names.len() {
+        names[name_index].clone()
+    } else {
+        format!("AnimNode_{}", name_index)
+    };
+
+    // Children array.
+    let child_offset_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + node_offsets::CHILD_ARRAY_PTR)?,
+        "anim_child_offset_ptr",
+    )?;
+    let child_count = read_u32(bytes, offset + node_offsets::CHILD_COUNT)? as usize;
+
+    // Controller arrays.
+    let ctrl_key_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + node_offsets::CONTROLLER_KEY_PTR)?,
+        "anim_ctrl_key_ptr",
+    )?;
+    let ctrl_key_count = read_u32(bytes, offset + node_offsets::CONTROLLER_KEY_COUNT)? as usize;
+    let ctrl_data_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + node_offsets::CONTROLLER_DATA_PTR)?,
+        "anim_ctrl_data_ptr",
+    )?;
+    let ctrl_data_count = read_u32(bytes, offset + node_offsets::CONTROLLER_DATA_COUNT)? as usize;
+
+    // Parse controllers (reusing same infrastructure as geometry nodes).
+    let controllers = read_controllers(
+        bytes,
+        ctrl_key_ptr,
+        ctrl_key_count,
+        ctrl_data_ptr,
+        ctrl_data_count,
+    )?;
+
+    // Parse children recursively.
+    let mut children = Vec::with_capacity(child_count);
+    if child_count > 0 && child_offset_ptr > 0 && child_offset_ptr + child_count * 4 <= bytes.len()
+    {
+        for i in 0..child_count {
+            let child_ptr = crate::binary::checked_to_usize(
+                read_u32(bytes, child_offset_ptr + i * 4)?,
+                "anim_child_ptr",
+            )?;
+            children.push(read_anim_node(bytes, child_ptr, names)?);
+        }
+    }
+
+    Ok(MdlAnimNode {
+        name,
+        node_number,
+        controllers,
+        children,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Geometry node reader
+// ---------------------------------------------------------------------------
 
 fn read_node(
     bytes: &[u8],
@@ -352,95 +641,14 @@ fn read_node(
         format!("Node_{}", node_id)
     };
 
-    // Read Controller Data (Floats)
-    let mut controller_data = Vec::with_capacity(controller_data_count);
-    if controller_data_count > 0 && controller_data_ptr > 0 {
-        check_slice_in_bounds(
-            bytes,
-            controller_data_ptr,
-            controller_data_count * 4,
-            "controller_data",
-        )?;
-        for i in 0..controller_data_count {
-            let val = read_f32(bytes, controller_data_ptr + (i * 4))?;
-            controller_data.push(val);
-        }
-    }
-
-    // Read Controllers
-    let mut controllers = Vec::with_capacity(controller_key_count);
-    if controller_key_count > 0 && controller_key_ptr > 0 {
-        // Each controller key header is 16 bytes
-        for i in 0..controller_key_count {
-            let key_offset = controller_key_ptr + (i * 16);
-            if key_offset + 16 > bytes.len() {
-                crate::trace_warn!(
-                    index = i,
-                    key_offset,
-                    bytes_len = bytes.len(),
-                    "controller key header truncated"
-                );
-                break;
-            }
-
-            let type_code = read_u32(bytes, key_offset)?;
-            let controller_type = MdlControllerType::from(type_code);
-
-            // Preserve unknown bytes for roundtrip fidelity (reserved field rule).
-            let mut key_unknown_04 = [0u8; 2];
-            key_unknown_04.copy_from_slice(&bytes[key_offset + 4..key_offset + 6]);
-
-            let row_count = read_u16(bytes, key_offset + 6)? as usize;
-            let time_index = read_u16(bytes, key_offset + 8)? as usize;
-            let data_index = read_u16(bytes, key_offset + 10)? as usize;
-            let column_count = read_u8(bytes, key_offset + 12)? as usize;
-
-            let mut key_unknown_0d = [0u8; 3];
-            key_unknown_0d.copy_from_slice(&bytes[key_offset + 13..key_offset + 16]);
-
-            // Reconstruct Keys
-            let mut keys = Vec::with_capacity(row_count);
-
-            if time_index + row_count <= controller_data.len() {
-                for r in 0..row_count {
-                    let time = controller_data[time_index + r];
-                    let mut values = Vec::with_capacity(column_count);
-
-                    let data_start = data_index + (r * column_count);
-                    if data_start + column_count <= controller_data.len() {
-                        for c in 0..column_count {
-                            values.push(controller_data[data_start + c]);
-                        }
-                    } else {
-                        crate::trace_warn!(
-                            controller = ?controller_type,
-                            row = r,
-                            data_start,
-                            column_count,
-                            data_len = controller_data.len(),
-                            "controller keyframe data out of bounds"
-                        );
-                    }
-                    keys.push(MdlKey { time, values });
-                }
-            } else {
-                crate::trace_warn!(
-                    controller = ?controller_type,
-                    time_index,
-                    row_count,
-                    data_len = controller_data.len(),
-                    "controller time indices out of bounds"
-                );
-            }
-
-            controllers.push(MdlController {
-                controller_type,
-                keys,
-                key_unknown_04,
-                key_unknown_0d,
-            });
-        }
-    }
+    // Read controllers using shared helper.
+    let controllers = read_controllers(
+        bytes,
+        controller_key_ptr,
+        controller_key_count,
+        controller_data_ptr,
+        controller_data_count,
+    )?;
 
     // Sequential Header Parsing
     // Standard packing order: Light -> Emitter -> Camera -> Reference -> Mesh -> Skin
@@ -475,23 +683,7 @@ fn read_node(
             }
         }
 
-        let has_mesh_subtype = (flags & node_flags::SKIN) != 0
-            || (flags & node_flags::ANIM) != 0
-            || (flags & node_flags::DANGLY) != 0
-            || (flags & node_flags::AABB) != 0
-            || (flags & node_flags::SABER) != 0;
-        let capture_internal_tail = !has_mesh_subtype
-            || (flags & node_flags::SKIN) != 0
-            || (flags & node_flags::DANGLY) != 0;
-
-        let (mesh, info) = read_mesh_header(
-            bytes,
-            current_offset,
-            is_skin,
-            mesh_idx,
-            node_data_end_hint,
-            capture_internal_tail,
-        )?;
+        let (mesh, info) = read_mesh_header(bytes, current_offset, is_skin, mesh_idx)?;
         mdx_infos.push(info);
 
         if (flags & node_flags::SABER) != 0 {
@@ -586,8 +778,6 @@ fn read_mesh_header(
     offset: usize,
     is_skin: bool,
     dfs_index: usize,
-    node_data_end_hint: usize,
-    capture_internal_tail: bool,
 ) -> Result<(MdlMesh, MdxMeshInfo), MdlError> {
     use super::types::MdlFace;
 
@@ -600,21 +790,8 @@ fn read_mesh_header(
     )?;
     let face_count = read_u32(bytes, offset + mesh_offsets::FACE_COUNT)? as usize;
 
-    let vertex_indices_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + mesh_offsets::VERTEX_INDICES_ARRAY_PTR)?,
-        "vertex_indices_ptr",
-    )?;
-    let vertex_indices_count = read_u32(bytes, offset + mesh_offsets::VERTEX_INDICES_ARRAY_COUNT)?;
-    let vertex_indices_alloc = read_u32(bytes, offset + mesh_offsets::VERTEX_INDICES_ARRAY_ALLOC)?;
-
-    let left_over_faces_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + mesh_offsets::LEFT_OVER_FACES_ARRAY_PTR)?,
-        "left_over_faces_ptr",
-    )?;
-    let left_over_faces_count =
-        read_u32(bytes, offset + mesh_offsets::LEFT_OVER_FACES_ARRAY_COUNT)?;
-    let left_over_faces_alloc =
-        read_u32(bytes, offset + mesh_offsets::LEFT_OVER_FACES_ARRAY_ALLOC)?;
+    // +0x98: vertex_indices — dead field, skipped.
+    // +0xA4: left_over_faces — always empty, skipped.
 
     let vertex_indices_count_ptr = crate::binary::checked_to_usize(
         read_u32(bytes, offset + mesh_offsets::VERTEX_INDICES_COUNT_ARRAY_PTR)?,
@@ -624,17 +801,14 @@ fn read_mesh_header(
         bytes,
         offset + mesh_offsets::VERTEX_INDICES_COUNT_ARRAY_COUNT,
     )?;
-    let vertex_indices_count_alloc = read_u32(
+    let _vertex_indices_count_alloc = read_u32(
         bytes,
         offset + mesh_offsets::VERTEX_INDICES_COUNT_ARRAY_ALLOC,
     )?;
 
-    let mdx_offsets_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + mesh_offsets::MDX_OFFSETS_ARRAY_PTR)?,
-        "mdx_offsets_ptr",
-    )?;
-    let mdx_offsets_count = read_u32(bytes, offset + mesh_offsets::MDX_OFFSETS_ARRAY_COUNT)?;
-    let mdx_offsets_alloc = read_u32(bytes, offset + mesh_offsets::MDX_OFFSETS_ARRAY_ALLOC)?;
+    // +0xBC: mdx_offsets — data derived from faces, only count/ptr used for reading.
+    let _mdx_offsets_count = read_u32(bytes, offset + mesh_offsets::MDX_OFFSETS_ARRAY_COUNT)?;
+    let _mdx_offsets_alloc = read_u32(bytes, offset + mesh_offsets::MDX_OFFSETS_ARRAY_ALLOC)?;
 
     let index_buffer_pools_ptr = crate::binary::checked_to_usize(
         read_u32(bytes, offset + mesh_offsets::INDEX_BUFFER_POOLS_ARRAY_PTR)?,
@@ -642,7 +816,7 @@ fn read_mesh_header(
     )?;
     let index_buffer_pools_count =
         read_u32(bytes, offset + mesh_offsets::INDEX_BUFFER_POOLS_ARRAY_COUNT)?;
-    let index_buffer_pools_alloc =
+    let _index_buffer_pools_alloc =
         read_u32(bytes, offset + mesh_offsets::INDEX_BUFFER_POOLS_ARRAY_ALLOC)?;
 
     let shared_index_offset = read_u32(bytes, offset + mesh_offsets::SHARED_INDEX_OFFSET)? as i32;
@@ -762,139 +936,27 @@ fn read_mesh_header(
         }
     }
 
-    // Preserve TriMesh internal array payloads used by vanilla files.
-    // Most are plain POD arrays; `vertex_indices_count` commonly points to a
-    // larger opaque blob that can include nested relocated data structures.
-    let resolver = PtrSpanResolver::new(vec![
-        vertex_indices_ptr,
-        left_over_faces_ptr,
-        vertex_indices_count_ptr,
-        mdx_offsets_ptr,
-        index_buffer_pools_ptr,
-        node_data_end_hint,
-    ]);
+    // --- TriMesh internal CExoArrayList typed extraction ---
+    // These 5 fields are now stored as typed values rather than raw blobs.
+    // See `docs/notes/mesh_derived_fields.md` for full documentation.
 
-    let vertex_indices_len = usize::try_from(vertex_indices_count)
-        .ok()
-        .and_then(|c| c.checked_mul(2))
-        .unwrap_or(0);
-    let left_over_faces_len = usize::try_from(left_over_faces_count)
-        .ok()
-        .and_then(|c| c.checked_mul(2))
-        .unwrap_or(0);
-    let mdx_offsets_len = usize::try_from(mdx_offsets_count)
-        .ok()
-        .and_then(|c| c.checked_mul(4))
-        .unwrap_or(0);
-    let index_buffer_pools_len = usize::try_from(index_buffer_pools_count)
-        .ok()
-        .and_then(|c| c.checked_mul(4))
-        .unwrap_or(0);
+    // +0x98: Dead field (always zeros in KotOR). Skipped — writer emits zeros.
 
-    let vertex_indices_count_len = if vertex_indices_count_ptr > 0 {
-        let span_to_next = resolver
-            .next_after(vertex_indices_count_ptr)
-            .map(|next| next.saturating_sub(vertex_indices_count_ptr));
-        if vertex_indices_count_count == 0 {
-            span_to_next.unwrap_or(0)
+    // +0xC8: Inverted counter (single u32 data value).
+    let inverted_counter = if index_buffer_pools_count > 0 && index_buffer_pools_ptr > 0 {
+        if index_buffer_pools_ptr + 4 <= bytes.len() {
+            read_u32(bytes, index_buffer_pools_ptr)?
         } else {
-            let mut len = usize::try_from(vertex_indices_count_count)
-                .ok()
-                .and_then(|c| c.checked_mul(12))
-                .unwrap_or(0);
-
-            // Embedded-position variant: payload is 4-byte tag + vertex_count*12.
-            if vertex_indices_count_count == 1
-                && mdx_data_offset == vertex_indices_count_ptr.saturating_add(4)
-            {
-                let expected = vertex_count
-                    .checked_mul(12)
-                    .and_then(|n| n.checked_add(4))
-                    .unwrap_or(0);
-                len = len.max(expected);
-            }
-
-            // Never let this inferred payload overlap the next known pointer.
-            // Some vanilla meshes use count==1 with mdx_data_offset==ptr+4
-            // but still place subsequent arrays before `4 + vertex_count*12`.
-            if let Some(span) = span_to_next {
-                if span > 0 {
-                    len = len.min(span);
-                }
-            }
-
-            len
+            0
         }
     } else {
         0
     };
 
-    let vertex_indices_array = MdlRawArray {
-        data: read_raw_span(bytes, vertex_indices_ptr, vertex_indices_len),
-        count: vertex_indices_count,
-        allocated: vertex_indices_alloc,
-        source_ptr: vertex_indices_ptr as u32,
-    };
-    let left_over_faces_array = MdlRawArray {
-        data: read_raw_span(bytes, left_over_faces_ptr, left_over_faces_len),
-        count: left_over_faces_count,
-        allocated: left_over_faces_alloc,
-        source_ptr: left_over_faces_ptr as u32,
-    };
-    let vertex_indices_count_array = MdlRawArray {
-        data: read_raw_span(bytes, vertex_indices_count_ptr, vertex_indices_count_len),
-        count: vertex_indices_count_count,
-        allocated: vertex_indices_count_alloc,
-        source_ptr: vertex_indices_count_ptr as u32,
-    };
-    let mdx_offsets_array = MdlRawArray {
-        data: read_raw_span(bytes, mdx_offsets_ptr, mdx_offsets_len),
-        count: mdx_offsets_count,
-        allocated: mdx_offsets_alloc,
-        source_ptr: mdx_offsets_ptr as u32,
-    };
-    let index_buffer_pools_array = MdlRawArray {
-        data: read_raw_span(bytes, index_buffer_pools_ptr, index_buffer_pools_len),
-        count: index_buffer_pools_count,
-        allocated: index_buffer_pools_alloc,
-        source_ptr: index_buffer_pools_ptr as u32,
-    };
-
-    let internal_tail_raw = if capture_internal_tail && node_data_end_hint < bytes.len() {
-        let mut tail_start = 0usize;
-        let bump_end = |curr: &mut usize, ptr: usize, len: usize| {
-            if ptr > 0 && len > 0 {
-                *curr = (*curr).max(ptr.saturating_add(len));
-            }
-        };
-        bump_end(
-            &mut tail_start,
-            face_offset,
-            face_count.saturating_mul(MAX_FACE_SIZE),
-        );
-        bump_end(&mut tail_start, vertex_indices_ptr, vertex_indices_len);
-        bump_end(&mut tail_start, left_over_faces_ptr, left_over_faces_len);
-        bump_end(
-            &mut tail_start,
-            vertex_indices_count_ptr,
-            vertex_indices_count_len,
-        );
-        bump_end(&mut tail_start, mdx_offsets_ptr, mdx_offsets_len);
-        bump_end(
-            &mut tail_start,
-            index_buffer_pools_ptr,
-            index_buffer_pools_len,
-        );
-
-        let tail_end = node_data_end_hint.min(bytes.len());
-        if tail_start > 0 && tail_end > tail_start {
-            bytes[tail_start..tail_end].to_vec()
-        } else {
-            Vec::new()
-        }
-    } else {
-        Vec::new()
-    };
+    // +0xB0: Detect embedded-position variant (count==1 with positions at ptr+4).
+    let has_embedded_positions = vertex_indices_count_count == 1
+        && vertex_indices_count_ptr > 0
+        && mdx_data_offset == vertex_indices_count_ptr.saturating_add(4);
 
     // Read per-attribute byte offsets from mesh header (+0x104..+0x120).
     // Each is an i32; value -1 (0xFFFFFFFF) means not present.
@@ -957,12 +1019,8 @@ fn read_mesh_header(
         tangent_space: Vec::new(),
         mdx_rows_raw: Vec::new(),
         faces,
-        vertex_indices_array,
-        left_over_faces_array,
-        vertex_indices_count_array,
-        mdx_offsets_array,
-        index_buffer_pools_array,
-        internal_tail_raw,
+        inverted_counter,
+        has_embedded_positions,
         shared_index_offset,
         shared_index_pool,
         shared_index_size,
@@ -1299,12 +1357,13 @@ fn read_light_header(bytes: &[u8], offset: usize) -> Result<MdlLight, MdlError> 
 
     let flareradius = read_f32(bytes, offset + light_offsets::FLARE_RADIUS)?;
 
-    // Texture SafePointers (runtime-only, 12 bytes at +0x04).
-    let mut texture_safe_ptrs_raw = [0u8; 12];
-    texture_safe_ptrs_raw.copy_from_slice(
-        &bytes[offset + light_offsets::TEXTURE_SAFE_PTRS_PTR
-            ..offset + light_offsets::TEXTURE_SAFE_PTRS_PTR + 12],
-    );
+    // Texture SafePointers (runtime-only, 3×u32 at +0x04).
+    let sp_base = offset + light_offsets::TEXTURE_SAFE_PTRS_PTR;
+    let texture_safe_ptrs = [
+        read_u32(bytes, sp_base)?,
+        read_u32(bytes, sp_base + 4)?,
+        read_u32(bytes, sp_base + 8)?,
+    ];
 
     // Flare sizes: CExoArrayList<float> at +0x10
     let flare_sizes_ptr = crate::binary::checked_to_usize(
@@ -1432,7 +1491,7 @@ fn read_light_header(bytes: &[u8], offset: usize) -> Result<MdlLight, MdlError> 
 
     Ok(MdlLight {
         flareradius,
-        texture_safe_ptrs_raw,
+        texture_safe_ptrs,
         flare_sizes,
         flare_positions,
         flare_color_shifts,
@@ -1596,13 +1655,10 @@ fn read_dangly_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlDa
 fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin, MdlError> {
     check_slice_in_bounds(bytes, offset, SKIN_EXTRA_SIZE, "skin_extra")?;
 
-    // Weights CExoArrayList at +0x00: ptr, count, alloc.
-    let weights_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + skin_offsets::WEIGHTS_PTR)?,
-        "skin_weights_ptr",
-    )?;
-    let weights_count = read_u32(bytes, offset + skin_offsets::WEIGHTS_COUNT)?;
-    let weights_alloc = read_u32(bytes, offset + skin_offsets::WEIGHTS_COUNT + 4)?;
+    // Weights CExoArrayList header at +0x00: ptr, count, alloc (12 bytes).
+    // Always zeros in vanilla binary files — engine uses MDX bone data instead.
+    // SkinVertexWeight (52 bytes/element) is only populated by the ASCII parser.
+    // Weights CExoArrayList at +0x00: always zeros in binary — writer emits zeros.
 
     // MDX per-vertex bone weight/index offsets at +0x0C/+0x10.
     let mdx_bone_weights_offset =
@@ -1617,20 +1673,21 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
     )?;
     let bonemap_count = read_u32(bytes, offset + skin_offsets::BONEMAP_COUNT)?;
 
-    let mut bonemap_data = Vec::new();
+    let mut bonemap = Vec::new();
     if bonemap_count > 0 && bonemap_ptr > 0 {
-        let byte_len = usize::try_from(bonemap_count)
-            .ok()
-            .and_then(|c| c.checked_mul(4))
-            .unwrap_or(0);
+        let entry_count = bonemap_count as usize;
+        let byte_len = entry_count.checked_mul(4).unwrap_or(0);
         if byte_len > 0 && bonemap_ptr + byte_len <= bytes.len() {
-            bonemap_data = bytes[bonemap_ptr..bonemap_ptr + byte_len].to_vec();
+            bonemap.reserve(entry_count);
+            for i in 0..entry_count {
+                bonemap.push(read_u32(bytes, bonemap_ptr + i * 4)?);
+            }
         } else {
             crate::trace_warn!(
                 bonemap_ptr,
                 bonemap_count,
                 bytes_len = bytes.len(),
-                "skin bonemap_data extends beyond buffer"
+                "skin bonemap extends beyond buffer"
             );
         }
     }
@@ -1726,42 +1783,14 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
         *slot = read_u16(bytes, bnn_offset + i * 2)?;
     }
 
-    // Weights CExoArrayList payload — use PtrSpanResolver for span recovery.
-    let resolver = PtrSpanResolver::new(vec![
-        weights_ptr,
-        bonemap_ptr,
-        qbone_ptr,
-        tbone_ptr,
-        bone_idx_ptr,
-    ]);
-
-    let weights_len = if weights_ptr > 0 {
-        resolver
-            .next_after(weights_ptr)
-            .map(|next| next.saturating_sub(weights_ptr))
-            .unwrap_or(0)
-    } else {
-        0
-    };
-
-    let weights_array = MdlRawArray {
-        data: if weights_ptr > 0 && weights_len > 0 && weights_ptr + weights_len <= bytes.len() {
-            bytes[weights_ptr..weights_ptr + weights_len].to_vec()
-        } else {
-            Vec::new()
-        },
-        count: weights_count,
-        allocated: weights_alloc,
-        source_ptr: weights_ptr as u32,
-    };
+    // +0x60..+0x63: Padding (leaked runtime pointers in ~74 vanilla models).
+    // Writer emits zeros — this is garbage data the engine doesn't read.
 
     Ok(MdlSkin {
         mesh,
-        weights_array,
         mdx_bone_weights_offset,
         mdx_bone_indices_offset,
-        bonemap_data,
-        bonemap_count,
+        bonemap,
         qbone_ref_inv,
         tbone_ref_inv,
         bone_constant_indices,

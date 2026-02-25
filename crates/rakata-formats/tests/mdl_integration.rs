@@ -1,7 +1,7 @@
 use rakata_formats::{
-    read_mdl_from_bytes, write_mdl_to_vec, write_mdl_with_mdx_to_vec, AabbNode, Mdl, MdlAabb,
-    MdlAnimMesh, MdlCamera, MdlController, MdlControllerType, MdlDangly, MdlEmitter, MdlFace,
-    MdlKey, MdlLight, MdlMesh, MdlNode, MdlNodeData, MdlReference, MdlSaber,
+    assign_inverted_counters, read_mdl_from_bytes, write_mdl_to_vec, write_mdl_with_mdx_to_vec,
+    AabbNode, Mdl, MdlAabb, MdlAnimMesh, MdlCamera, MdlController, MdlControllerType, MdlDangly,
+    MdlEmitter, MdlFace, MdlKey, MdlLight, MdlMesh, MdlNode, MdlNodeData, MdlReference, MdlSaber,
 };
 
 /// Builds a synthetic test model exercising hierarchy, mesh, skin, and controllers.
@@ -82,11 +82,9 @@ fn create_test_model() -> Mdl {
                 render: true,
                 ..MdlMesh::default()
             },
-            weights_array: rakata_formats::mdl::types::MdlRawArray::default(),
             mdx_bone_weights_offset: -1,
             mdx_bone_indices_offset: -1,
-            bonemap_data: vec![],
-            bonemap_count: 0,
+            bonemap: vec![],
             // 2 bones: inverse bind rotations (identity quaternions)
             qbone_ref_inv: vec![
                 [1.0, 0.0, 0.0, 0.0],     // bone 0: identity
@@ -330,8 +328,15 @@ fn create_test_model() -> Mdl {
         supermodel_name: "NULL".to_string(),
         node_count: 12,
         classification: 0,
-        source_mdl_bytes: None,
-        source_mdx_bytes: None,
+        subclassification: 0,
+        affected_by_fog: 0,
+        geometry_fn_ptr1: 0,
+        geometry_fn_ptr2: 0,
+        model_type: 2,
+        bounding_box: [0.0; 6],
+        radius: 0.0,
+        animation_scale: 1.0,
+        animations: vec![],
     }
 }
 
@@ -361,10 +366,8 @@ fn test_read_synthetic_mdl() {
     // Header fields
     assert_eq!(mdl.supermodel_name, "NULL");
     assert_eq!(mdl.classification, 0);
-    assert!(
-        mdl.source_mdx_bytes.is_none(),
-        "MDL parsed without MDX should not carry source MDX bytes"
-    );
+    // With no MDX data, the model should still parse correctly.
+    // New header fields are populated from the binary header.
 
     // All direct children should have root (node_id 0) as parent
     for child in &mdl.root_node.children {
@@ -708,8 +711,15 @@ fn test_mdx_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
         supermodel_name: "NULL".to_string(),
         node_count: 2,
         classification: 0,
-        source_mdl_bytes: None,
-        source_mdx_bytes: None,
+        subclassification: 0,
+        affected_by_fog: 0,
+        geometry_fn_ptr1: 0,
+        geometry_fn_ptr2: 0,
+        model_type: 2,
+        bounding_box: [0.0; 6],
+        radius: 0.0,
+        animation_scale: 1.0,
+        animations: vec![],
     };
 
     // Write MDL + MDX
@@ -808,8 +818,15 @@ fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>>
         supermodel_name: "NULL".to_string(),
         node_count: 2,
         classification: 0,
-        source_mdl_bytes: None,
-        source_mdx_bytes: None,
+        subclassification: 0,
+        affected_by_fog: 0,
+        geometry_fn_ptr1: 0,
+        geometry_fn_ptr2: 0,
+        model_type: 2,
+        bounding_box: [0.0; 6],
+        radius: 0.0,
+        animation_scale: 1.0,
+        animations: vec![],
     };
 
     // Expected stride: 12+12+4+8+8+8+8+36 = 96 bytes per vertex
@@ -911,37 +928,31 @@ fn test_mdx_source_payload_is_ignored_for_write() -> Result<(), Box<dyn std::err
         supermodel_name: "NULL".to_string(),
         node_count: 2,
         classification: 0,
-        source_mdl_bytes: None,
-        source_mdx_bytes: None,
+        subclassification: 0,
+        affected_by_fog: 0,
+        geometry_fn_ptr1: 0,
+        geometry_fn_ptr2: 0,
+        model_type: 2,
+        bounding_box: [0.0; 6],
+        radius: 0.0,
+        animation_scale: 1.0,
+        animations: vec![],
     };
 
     let canonical = write_mdl_with_mdx_to_vec(&mdl)?;
     assert!(!canonical.mdx_bytes.is_empty());
 
-    let mut parsed = read_mdl_from_bytes(&canonical.mdl_bytes, Some(&canonical.mdx_bytes))?;
-    // Mutate captured source payloads. Writer must ignore this data and emit
-    // canonical bytes from structured model data.
-    if let Some(bytes) = parsed.source_mdl_bytes.as_mut() {
-        let tail_start = bytes.len().saturating_sub(16);
-        for byte in &mut bytes[tail_start..] {
-            *byte ^= 0x5A;
-        }
-    }
-    if let Some(bytes) = parsed.source_mdx_bytes.as_mut() {
-        let tail_start = bytes.len().saturating_sub(16);
-        for byte in &mut bytes[tail_start..] {
-            *byte ^= 0xA5;
-        }
-    }
+    let parsed = read_mdl_from_bytes(&canonical.mdl_bytes, Some(&canonical.mdx_bytes))?;
 
+    // Re-write from parsed data — writer derives everything from struct fields.
     let rewritten = write_mdl_with_mdx_to_vec(&parsed)?;
     assert_eq!(
         rewritten.mdl_bytes, canonical.mdl_bytes,
-        "writer output must be derived from parsed structure, not source MDL bytes"
+        "writer output must be deterministic from parsed structure"
     );
     assert_eq!(
         rewritten.mdx_bytes, canonical.mdx_bytes,
-        "writer output must be derived from parsed structure, not source MDX bytes"
+        "writer output must be deterministic from parsed structure"
     );
 
     Ok(())
@@ -977,11 +988,9 @@ fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
                 render: true,
                 ..MdlMesh::default()
             },
-            weights_array: rakata_formats::mdl::types::MdlRawArray::default(),
             mdx_bone_weights_offset: -1,
             mdx_bone_indices_offset: -1,
-            bonemap_data: vec![],
-            bonemap_count: 0,
+            bonemap: vec![],
             qbone_ref_inv: vec![],
             tbone_ref_inv: vec![],
             bone_constant_indices: vec![],
@@ -1030,8 +1039,15 @@ fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
         supermodel_name: "NULL".to_string(),
         node_count: 3,
         classification: 0,
-        source_mdl_bytes: None,
-        source_mdx_bytes: None,
+        subclassification: 0,
+        affected_by_fog: 0,
+        geometry_fn_ptr1: 0,
+        geometry_fn_ptr2: 0,
+        model_type: 2,
+        bounding_box: [0.0; 6],
+        radius: 0.0,
+        animation_scale: 1.0,
+        animations: vec![],
     };
 
     // Write MDL + MDX (writer uses non-skin-first: mesh_second data first,
@@ -1172,8 +1188,15 @@ fn test_aabb_tree_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
         supermodel_name: "NULL".to_string(),
         node_count: 2,
         classification: 0,
-        source_mdl_bytes: None,
-        source_mdx_bytes: None,
+        subclassification: 0,
+        affected_by_fog: 0,
+        geometry_fn_ptr1: 0,
+        geometry_fn_ptr2: 0,
+        model_type: 2,
+        bounding_box: [0.0; 6],
+        radius: 0.0,
+        animation_scale: 1.0,
+        animations: vec![],
     };
 
     // Write → read
@@ -1245,4 +1268,251 @@ fn get_node<'a>(node: &'a MdlNode, target: &str) -> Option<&'a MdlNode> {
         }
     }
     None
+}
+
+// ---------------------------------------------------------------------------
+// Geometry computation helper tests
+// ---------------------------------------------------------------------------
+
+/// Unit square mesh: 4 vertices forming a 1×1 square in the XY plane, 2 faces.
+fn make_unit_square() -> MdlMesh {
+    MdlMesh {
+        positions: vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+        ],
+        faces: vec![
+            MdlFace {
+                vertex_indices: [0, 1, 2],
+                ..MdlFace::default()
+            },
+            MdlFace {
+                vertex_indices: [0, 2, 3],
+                ..MdlFace::default()
+            },
+        ],
+        vertex_count: 4,
+        ..MdlMesh::default()
+    }
+}
+
+#[test]
+fn test_compute_bounding_box() {
+    let mesh = make_unit_square();
+    let (bmin, bmax) = mesh.compute_bounding_box().unwrap();
+    assert_eq!(bmin, [0.0, 0.0, 0.0]);
+    assert_eq!(bmax, [1.0, 1.0, 0.0]);
+}
+
+#[test]
+fn test_compute_bounding_box_empty() {
+    let mesh = MdlMesh::default();
+    assert!(mesh.compute_bounding_box().is_none());
+}
+
+#[test]
+fn test_compute_bounding_sphere() {
+    let mesh = make_unit_square();
+    let (center, radius) = mesh.compute_bounding_sphere().unwrap();
+    // Centroid of (0,0,0), (1,0,0), (1,1,0), (0,1,0) = (0.5, 0.5, 0)
+    assert!((center[0] - 0.5).abs() < 1e-6);
+    assert!((center[1] - 0.5).abs() < 1e-6);
+    assert!((center[2] - 0.0).abs() < 1e-6);
+    // Max distance from center to any corner: sqrt(0.5^2 + 0.5^2) = sqrt(0.5) ≈ 0.7071
+    let expected_radius = (0.5f32).sqrt();
+    assert!(
+        (radius - expected_radius).abs() < 1e-5,
+        "radius={} expected={}",
+        radius,
+        expected_radius
+    );
+}
+
+#[test]
+fn test_compute_total_surface_area() {
+    let mesh = make_unit_square();
+    let area = mesh.compute_total_surface_area();
+    // Two right triangles each with area 0.5 => total 1.0
+    assert!((area - 1.0).abs() < 1e-5, "area={} expected=1.0", area);
+}
+
+#[test]
+fn test_recompute_face_planes() {
+    let mut mesh = make_unit_square();
+    mesh.recompute_face_planes();
+    // Both faces lie in the XY plane, so normal should be [0, 0, 1] or [0, 0, -1]
+    // depending on winding. With CCW winding (0->1->2): cross((1,0,0), (1,1,0)) = (0,0,1)
+    for face in &mesh.faces {
+        assert!(
+            (face.plane_normal[2].abs() - 1.0).abs() < 1e-5,
+            "normal z should be ±1, got {:?}",
+            face.plane_normal
+        );
+        assert!((face.plane_normal[0]).abs() < 1e-5);
+        assert!((face.plane_normal[1]).abs() < 1e-5);
+    }
+    // For the first face with v0=(0,0,0), distance = -dot((0,0,1), (0,0,0)) = 0
+    assert!(
+        mesh.faces[0].plane_distance.abs() < 1e-5,
+        "distance={} expected ~0",
+        mesh.faces[0].plane_distance
+    );
+}
+
+#[test]
+fn test_compute_face_adjacency() {
+    let mut mesh = make_unit_square();
+    mesh.compute_face_adjacency();
+    // Faces 0 (0,1,2) and 1 (0,2,3) share edge (0,2).
+    // Face 0 edge (v2,v0) = (2,0) => adjacent[2] = face 1
+    // Face 1 edge (v0,v2) = (0,2) => adjacent[0] = face 0
+    assert_eq!(
+        mesh.faces[0].adjacent[2], 1,
+        "face 0 edge 2 should be adjacent to face 1"
+    );
+    assert_eq!(
+        mesh.faces[1].adjacent[0], 0,
+        "face 1 edge 0 should be adjacent to face 0"
+    );
+    // Other edges are boundary (no neighbor)
+    assert_eq!(mesh.faces[0].adjacent[0], 0xFFFF, "face 0 edge 0 boundary");
+    assert_eq!(mesh.faces[0].adjacent[1], 0xFFFF, "face 0 edge 1 boundary");
+    assert_eq!(mesh.faces[1].adjacent[1], 0xFFFF, "face 1 edge 1 boundary");
+    assert_eq!(mesh.faces[1].adjacent[2], 0xFFFF, "face 1 edge 2 boundary");
+}
+
+#[test]
+fn test_compute_face_adjacency_with_duplicate_vertices() {
+    // Test position-based matching: two triangles share an edge at the same
+    // position but via different vertex indices (simulating UV seam).
+    let mut mesh = MdlMesh {
+        positions: vec![
+            [0.0, 0.0, 0.0],  // 0 — shared position with 3
+            [1.0, 0.0, 0.0],  // 1 — shared position with 4
+            [0.5, 1.0, 0.0],  // 2
+            [0.0, 0.0, 0.0],  // 3 — duplicate of 0
+            [1.0, 0.0, 0.0],  // 4 — duplicate of 1
+            [0.5, -1.0, 0.0], // 5
+        ],
+        faces: vec![
+            MdlFace {
+                vertex_indices: [0, 1, 2],
+                ..MdlFace::default()
+            },
+            MdlFace {
+                vertex_indices: [4, 3, 5], // reversed winding, different indices
+                ..MdlFace::default()
+            },
+        ],
+        vertex_count: 6,
+        ..MdlMesh::default()
+    };
+    mesh.compute_face_adjacency();
+    // Edge (0,1) of face 0 should match edge (4,3) of face 1 via position matching.
+    assert_eq!(
+        mesh.faces[0].adjacent[0], 1,
+        "face 0 edge (0,1) should find face 1 via position match"
+    );
+    assert_eq!(
+        mesh.faces[1].adjacent[0], 0,
+        "face 1 edge (4,3) should find face 0 via position match"
+    );
+}
+
+#[test]
+fn test_recompute_derived_fields() {
+    let mut mesh = make_unit_square();
+    mesh.recompute_derived_fields();
+    // Check that all fields were updated
+    assert_eq!(mesh.bounding_min, [0.0, 0.0, 0.0]);
+    assert_eq!(mesh.bounding_max, [1.0, 1.0, 0.0]);
+    assert!((mesh.total_surface_area - 1.0).abs() < 1e-5);
+    assert!(mesh.bsphere_radius > 0.0);
+    // Adjacency should be computed
+    assert_eq!(mesh.faces[0].adjacent[2], 1);
+}
+
+// ---------------------------------------------------------------------------
+// Inverted counter tests
+// ---------------------------------------------------------------------------
+
+/// Helper: creates a mesh node with no geometry (just for counter testing).
+fn make_mesh_node(name: &str) -> MdlNode {
+    MdlNode {
+        name: name.to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [0.0; 3],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Mesh(MdlMesh::default()),
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_padding_06: [0; 2],
+    }
+}
+
+#[test]
+fn test_assign_inverted_counters_single() {
+    let mut root = make_mesh_node("root");
+    assign_inverted_counters(&mut root);
+    // counter=1: quo=0, mod=1 => 2^0 * 100 - 1 + 0*100 - 1 = 100 - 1 - 1 = 98
+    assert_eq!(
+        root.node_data.mesh().unwrap().inverted_counter,
+        98,
+        "first mesh should get counter 98"
+    );
+}
+
+#[test]
+fn test_assign_inverted_counters_sequence() {
+    // Build a tree with 5 mesh children under a non-mesh root.
+    let mut root = MdlNode {
+        name: "root".to_string(),
+        parent_index: None,
+        children: (0..5).map(|i| make_mesh_node(&format!("m{}", i))).collect(),
+        position: [0.0; 3],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Base,
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_padding_06: [0; 2],
+    };
+    assign_inverted_counters(&mut root);
+    // counter 1..5, expected: 98, 97, 96, 95, 94
+    let counters: Vec<u32> = root
+        .children
+        .iter()
+        .map(|c| c.node_data.mesh().unwrap().inverted_counter)
+        .collect();
+    assert_eq!(counters, vec![98, 97, 96, 95, 94]);
+}
+
+#[test]
+fn test_assign_inverted_counters_wraps_at_100() {
+    // Build a flat tree with 100 mesh children to test the boundary.
+    let mut root = MdlNode {
+        name: "root".to_string(),
+        parent_index: None,
+        children: (0..100)
+            .map(|i| make_mesh_node(&format!("m{}", i)))
+            .collect(),
+        position: [0.0; 3],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Base,
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_padding_06: [0; 2],
+    };
+    assign_inverted_counters(&mut root);
+    let counters: Vec<u32> = root
+        .children
+        .iter()
+        .map(|c| c.node_data.mesh().unwrap().inverted_counter)
+        .collect();
+    // Sequence: counter 1->98, 2->97, ..., 99->0, 100->100
+    assert_eq!(counters[0], 98, "first");
+    assert_eq!(counters[98], 0, "counter 99 => 0");
+    assert_eq!(counters[99], 100, "counter 100 => 100");
 }

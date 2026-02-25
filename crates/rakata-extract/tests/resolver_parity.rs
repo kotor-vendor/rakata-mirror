@@ -532,8 +532,15 @@ fn sample_mdl_mdx_bytes() -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
         node_count: 2,
         supermodel_name: String::new(),
         classification: 0,
-        source_mdl_bytes: None,
-        source_mdx_bytes: None,
+        subclassification: 0,
+        affected_by_fog: 0,
+        geometry_fn_ptr1: 0,
+        geometry_fn_ptr2: 0,
+        model_type: 2,
+        bounding_box: [0.0; 6],
+        radius: 0.0,
+        animation_scale: 1.0,
+        animations: vec![],
     };
     let result = write_mdl_with_mdx_to_vec(&model)?;
     Ok((result.mdl_bytes, result.mdx_bytes))

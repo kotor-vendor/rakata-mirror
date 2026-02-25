@@ -55,6 +55,76 @@ pub use writer::{write_mdl, write_mdl_to_vec, write_mdl_with_mdx_to_vec};
 
 use crate::binary::{DecodeBinary, EncodeBinary};
 
+/// Animation header size in the binary format (136 bytes = 0x88).
+///
+/// Mirrors the geometry header structure: fn_ptrs (8) + name (32) +
+/// root_node_ptr (4) + node_count (4) + runtime_arrays (24) + ref_count (4) +
+/// model_type (4) + length (4) + transition (4) + anim_root (32) +
+/// event_arr (12) + padding (4).
+///
+/// Verified against kotorblender's `peek_animations` (136 bytes per header)
+/// and binary reader at `load_animation`.
+pub(crate) const ANIMATION_HEADER_SIZE: usize = 0x88;
+
+/// Event size in the binary format (36 bytes = 0x24).
+///
+/// Layout: time (f32, 4 bytes) + name (char[32], 32 bytes).
+pub(crate) const ANIMATION_EVENT_SIZE: usize = 0x24;
+
+/// Offsets within an animation header (relative to animation header start).
+pub(crate) mod anim_header_offsets {
+    /// Function pointer 1 (u32).
+    pub const FN_PTR1: usize = 0x00;
+    /// Function pointer 2 (u32).
+    pub const FN_PTR2: usize = 0x04;
+    /// Animation name (32-byte null-terminated string).
+    pub const NAME: usize = 0x08;
+    /// Name field size.
+    pub const NAME_SIZE: usize = 32;
+    /// Content-relative offset to animation root node.
+    pub const ROOT_NODE_PTR: usize = 0x28;
+    /// Total number of animation nodes.
+    #[allow(dead_code)]
+    pub const NODE_COUNT: usize = 0x2C;
+    /// Runtime array 1 (12 bytes, zeros on disk).
+    #[allow(dead_code)]
+    pub const RUNTIME_ARR1: usize = 0x30;
+    /// Runtime array 2 (12 bytes, zeros on disk).
+    #[allow(dead_code)]
+    pub const RUNTIME_ARR2: usize = 0x3C;
+    /// Reference count (zero on disk).
+    #[allow(dead_code)]
+    pub const REF_COUNT: usize = 0x48;
+    /// Model type byte (always 5 for animations).
+    #[allow(dead_code)]
+    pub const MODEL_TYPE: usize = 0x4C;
+    /// Animation duration in seconds (f32).
+    pub const LENGTH: usize = 0x50;
+    /// Transition time in seconds (f32).
+    pub const TRANSITION: usize = 0x54;
+    /// Animation root node name (32-byte null-terminated string).
+    pub const ANIM_ROOT: usize = 0x58;
+    /// Animation root name field size.
+    pub const ANIM_ROOT_SIZE: usize = 32;
+    /// Event array pointer (content-relative, u32).
+    pub const EVENT_ARR_PTR: usize = 0x78;
+    /// Event count (u32).
+    pub const EVENT_ARR_COUNT: usize = 0x7C;
+    /// Event array allocated count (u32, mirrors count on disk).
+    #[allow(dead_code)]
+    pub const EVENT_ARR_ALLOC: usize = 0x80;
+    /// Padding (4 bytes at +0x84).
+    #[allow(dead_code)]
+    pub const PADDING_84: usize = 0x84;
+}
+
+/// K1 PC animation function pointer 1 (`0x00413370`).
+#[allow(dead_code)]
+pub(crate) const ANIM_FN_PTR_1_K1_PC: u32 = 4_273_392;
+/// K1 PC animation function pointer 2 (`0x0043E1E0`).
+#[allow(dead_code)]
+pub(crate) const ANIM_FN_PTR_2_K1_PC: u32 = 4_451_552;
+
 /// MDL file wrapper size (12 bytes: zero_marker + mdl_size + mdx_size).
 pub(crate) const MDL_WRAPPER_SIZE: u64 = 12;
 
@@ -67,28 +137,82 @@ pub(crate) const MDL_WRAPPER_SIZE: u64 = 12;
 ///
 /// See `docs/notes/evidence_log.md` Binary MDL Loading Pipeline.
 pub(crate) mod header_offsets {
+    // --- Geometry header (80 bytes, +0x00..+0x4F) ---
+
+    /// Function pointer 1 (u32). Used by kotorblender for K1/K2/Xbox detection.
+    /// Runtime vtable pointer leaked from the BioWare toolset.
+    pub const FN_PTR1: usize = 0x00;
+    /// Function pointer 2 (u32). Same provenance as fn_ptr1.
+    pub const FN_PTR2: usize = 0x04;
+    /// Model name (32-byte null-terminated string at +0x08).
+    pub const MODEL_NAME: usize = 0x08;
+    /// Size of the model name field.
+    pub const MODEL_NAME_SIZE: usize = 32;
     /// Offset to the root node structure.
     pub const ROOT_NODE_PTR: usize = 0x28;
     /// Total number of nodes in the model.
     pub const NODE_COUNT: usize = 0x2C;
+    /// Runtime array 1 (12 bytes: ptr/count/alloc). Zeroed on disk.
+    #[allow(dead_code)]
+    pub const RUNTIME_ARR1: usize = 0x30;
+    /// Runtime array 2 (12 bytes: ptr/count/alloc). Zeroed on disk.
+    #[allow(dead_code)]
+    pub const RUNTIME_ARR2: usize = 0x3C;
+    /// Reference count (u32). Runtime-only, zero on disk.
+    #[allow(dead_code)]
+    pub const REF_COUNT: usize = 0x48;
+    /// Model type (u8): 0=geometry, 5=animation. Always 2 for geometry in KotOR.
+    pub const MODEL_TYPE: usize = 0x4C;
+
+    // --- Model header (116 bytes, +0x50..+0xC3) ---
+
     /// Model classification byte (0=Other, 1=Effect, 2=Tile, 4=Character, 8=Door).
     ///
     /// Verified via `Model::Model` constructor (`0x0044aa70`): field at +0x50,
     /// default 0. Cross-validated against 3 vanilla K1 models.
     pub const CLASSIFICATION: usize = 0x50;
+    /// Subclassification byte (+0x51). Non-zero in ~196 vanilla K1 models.
+    pub const SUBCLASSIFICATION: usize = 0x51;
+    /// Unknown byte (+0x52). Always 0 in vanilla.
+    #[allow(dead_code)]
+    pub const UNKNOWN_52: usize = 0x52;
+    /// Affected-by-fog flag (+0x53). 0 or 1.
+    pub const AFFECTED_BY_FOG: usize = 0x53;
+    /// Number of child models (+0x54). Always 0 in vanilla K1.
+    #[allow(dead_code)]
+    pub const NUM_CHILD_MODELS: usize = 0x54;
+    /// Animation offsets CExoArrayList (ptr/count/alloc, 12 bytes at +0x58).
+    pub const ANIMATION_ARR_PTR: usize = 0x58;
+    /// Animation count.
+    pub const ANIMATION_ARR_COUNT: usize = 0x5C;
+    /// Supermodel reference (u32 at +0x64). Always 0 in vanilla K1.
+    #[allow(dead_code)]
+    pub const SUPERMODEL_REF: usize = 0x64;
+    /// Model bounding box minimum (3 × f32, +0x68..+0x73).
+    pub const BOUNDING_BOX_MIN: usize = 0x68;
+    /// Model bounding box maximum (3 × f32, +0x74..+0x7F).
+    #[allow(dead_code)]
+    pub const BOUNDING_BOX_MAX: usize = 0x74;
+    /// Model bounding sphere radius (f32, +0x80).
+    pub const RADIUS: usize = 0x80;
     /// Animation scale factor (f32, default 1.0).
     ///
     /// Verified via `Model::Model` constructor: field at +0x84, initialized to 1.0.
-    /// Not yet used - reserved for future implementation.
-    #[allow(dead_code)]
     pub const ANIMATION_SCALE: usize = 0x84;
-    /// Supermodel name (null-terminated string, up to 32 chars within 36-byte field).
+    /// Supermodel name (null-terminated string, up to 32 chars within 32-byte field).
     ///
     /// Verified via `InputBinary::Reset`: `FindModel((char*)(buf+0x88))`.
     /// Constructor initializes to `'\0'` (empty string = no supermodel).
     pub const SUPERMODEL_NAME: usize = 0x88;
     /// Size of the supermodel name field in the binary header.
     pub const SUPERMODEL_NAME_SIZE: usize = 32;
+    /// Animation root node offset (+0xA8). Content-relative pointer.
+    pub const OFF_ANIM_ROOT: usize = 0xA8;
+    /// MDX total size (+0xB0). Writer derives from MDX buffer.
+    pub const MDX_SIZE: usize = 0xB0;
+    /// MDX offset (+0xB4). Always 0 in vanilla K1.
+    #[allow(dead_code)]
+    pub const MDX_OFFSET: usize = 0xB4;
     /// Offset to the array of name string pointers.
     pub const NAME_OFFSETS_PTR: usize = 0xB8;
     /// Number of names in the name table.
@@ -308,17 +432,23 @@ pub(crate) mod mesh_offsets {
     pub const TEXTURE_1: usize = 0x78;
 
     /// `vertex_indices` CExoArrayList pointer (u32, relocated). Extra +0x98.
+    /// Dead field in KotOR — always zeros. Reader/writer skip it.
+    #[allow(dead_code)]
     pub const VERTEX_INDICES_ARRAY_PTR: usize = 0x98;
     /// `vertex_indices` CExoArrayList count (u32). Extra +0x9C.
+    #[allow(dead_code)]
     pub const VERTEX_INDICES_ARRAY_COUNT: usize = 0x9C;
     /// `vertex_indices` CExoArrayList allocated count (u32). Extra +0xA0.
+    #[allow(dead_code)]
     pub const VERTEX_INDICES_ARRAY_ALLOC: usize = 0xA0;
 
     /// `left_over_faces` CExoArrayList pointer (u32, relocated). Extra +0xA4.
     pub const LEFT_OVER_FACES_ARRAY_PTR: usize = 0xA4;
     /// `left_over_faces` CExoArrayList count (u32). Extra +0xA8.
+    #[allow(dead_code)]
     pub const LEFT_OVER_FACES_ARRAY_COUNT: usize = 0xA8;
     /// `left_over_faces` CExoArrayList allocated count (u32). Extra +0xAC.
+    #[allow(dead_code)]
     pub const LEFT_OVER_FACES_ARRAY_ALLOC: usize = 0xAC;
 
     /// `vertex_indices_count` CExoArrayList pointer (u32, relocated). Extra +0xB0.
@@ -463,14 +593,14 @@ pub(crate) mod mesh_offsets {
 /// `MdlNodeSkin` (512 bytes total).
 /// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
 pub(crate) mod skin_offsets {
-    /// Weights CExoArrayList pointer (u32, relocated). Extra +0x00.
+    /// Weights CExoArrayList header start (12 bytes). Extra +0x00.
     ///
-    /// Points to an array of `SkinVertexWeight` structures.
-    /// Contains per-vertex bone weight assignments.
+    /// Always zeros in vanilla binary files — the engine's `SkinVertexWeight`
+    /// array is only populated by the ASCII text parser.
+    #[allow(dead_code)]
     pub const WEIGHTS_PTR: usize = 0x00;
-    /// Number of weight entries (u32, CExoArrayList.size). Extra +0x04.
-    pub const WEIGHTS_COUNT: usize = 0x04;
-    // 0x08: CExoArrayList allocated count (ignored)
+    // 0x04: CExoArrayList.size (always 0)
+    // 0x08: CExoArrayList.allocated (always 0)
     /// MDX per-vertex bone weights byte offset (i32). Extra +0x0C.
     ///
     /// Byte offset within each MDX vertex stride to the 4-float bone weights.
@@ -515,7 +645,7 @@ pub(crate) mod skin_offsets {
     /// Fixed-size array of 16 bone node indices. Unused slots are zero.
     pub const BONE_NODE_NUMBERS: usize = 0x40;
     // 0x40..0x5F: 16 × u16 bone node numbers (count encoded in [u16; 16] array type)
-    // 0x60..0x63: 4 bytes padding (always 0)
+    // 0x60..0x63: 4 bytes tail (usually 0, non-zero in ~74 vanilla models)
 }
 
 /// Offsets within an AnimMesh extra header (relative to anim extra start,
@@ -783,32 +913,116 @@ impl MdlNode {
     }
 }
 
+/// A node in an animation's node tree.
+///
+/// Animation nodes mirror the geometry node hierarchy but carry only
+/// base header data (name, node_number, controllers, children). They
+/// do NOT have type-specific extra data (mesh, light, emitter, etc.).
+///
+/// The `node_number` field maps each animation node to its corresponding
+/// geometry node so the engine can apply keyframes to the correct target.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MdlAnimNode {
+    /// Name of the node (matches a geometry node name).
+    pub name: String,
+    /// Node number matching the corresponding geometry node.
+    pub node_number: u16,
+    /// Controllers (keyframes) for this animation node.
+    pub controllers: Vec<MdlController>,
+    /// Child animation nodes.
+    pub children: Vec<MdlAnimNode>,
+}
+
+/// An event that fires at a specific time during an animation.
+///
+/// Events trigger game logic (footstep sounds, particle effects, etc.)
+/// at precise moments in the animation timeline.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MdlAnimEvent {
+    /// Time in seconds when this event fires.
+    pub time: f32,
+    /// Event name (up to 32 bytes in binary, null-terminated).
+    pub name: String,
+}
+
+/// A named animation sequence.
+///
+/// Each animation has its own node tree that mirrors (a subset of) the
+/// geometry node hierarchy. The nodes carry controller keyframes that
+/// animate transforms, light colors, emitter parameters, etc. over time.
+///
+/// The binary layout uses a 136-byte header (mirroring the geometry header
+/// structure) followed by events and the animation node tree.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MdlAnimation {
+    /// Animation name (e.g. "cpause1", "walk", "attack1").
+    pub name: String,
+    /// Duration of the animation in seconds.
+    pub length: f32,
+    /// Transition time in seconds for blending into this animation.
+    pub transition_time: f32,
+    /// Name of the geometry node that anchors this animation.
+    ///
+    /// Determines which subtree of the geometry hierarchy is affected.
+    /// Usually the root node name or a specific bone (e.g. "rootdummy").
+    pub anim_root: String,
+    /// Events that fire at specific times during playback.
+    pub events: Vec<MdlAnimEvent>,
+    /// Root of the animation node tree.
+    pub root_node: MdlAnimNode,
+    /// Function pointer 1 from the animation header.
+    ///
+    /// Leaked vtable pointer from the BioWare toolset.
+    /// K1 PC value: `0x00413370` (4273392).
+    pub fn_ptr1: u32,
+    /// Function pointer 2 from the animation header.
+    ///
+    /// K1 PC value: `0x0043E1E0` (4451552).
+    pub fn_ptr2: u32,
+}
+
 /// The high-level MDL container.
+///
+/// Every field is fully typed — the reader extracts all meaningful header
+/// data and the writer produces correct binary output from these fields alone.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mdl {
     /// The root node of the model hierarchy.
     pub root_node: MdlNode,
-    /// The supermodel name (from header).
-    pub supermodel_name: String,
-    /// Total node count (from header).
-    pub node_count: u32,
-    /// Classification (from header).
+
+    // --- Geometry header fields ---
+    /// Function pointer 1 from the geometry header (+0x00).
+    ///
+    /// This is a leaked runtime vtable pointer from the BioWare toolset.
+    /// Used by kotorblender for K1/K2/Xbox game detection.
+    /// K1 PC value: `0x00413470`.
+    pub geometry_fn_ptr1: u32,
+    /// Function pointer 2 from the geometry header (+0x04).
+    ///
+    /// K1 PC value: `0x00405580`.
+    pub geometry_fn_ptr2: u32,
+    /// Model type from geometry header (+0x4C). Always 2 for geometry models.
+    pub model_type: u8,
+
+    // --- Model header fields ---
+    /// Classification (0=Other, 1=Effect, 2=Tile, 4=Character, 8=Door).
     pub classification: u8,
-    /// Original MDL payload bytes when read from bytes.
-    ///
-    /// Stored as a full on-disk MDL file (12-byte wrapper + content blob).
-    /// Used as source context for preserving opaque header bytes during
-    /// reserialization and for diagnostics.
-    ///
-    /// Newly constructed models should leave this as `None`.
-    pub source_mdl_bytes: Option<Vec<u8>>,
-    /// Original companion MDX payload when read from bytes.
-    ///
-    /// Captured for diagnostics and parity analysis. Writers always emit MDX
-    /// from structured mesh data rather than passing source bytes through.
-    ///
-    /// Newly constructed models should leave this as `None`.
-    pub source_mdx_bytes: Option<Vec<u8>>,
+    /// Subclassification byte (+0x51). Non-zero in ~196 vanilla K1 models.
+    pub subclassification: u8,
+    /// Affected-by-fog flag (+0x53). 0 or 1.
+    pub affected_by_fog: u8,
+    /// The supermodel name (from header, +0x88).
+    pub supermodel_name: String,
+    /// Total node count (from header, +0x2C).
+    pub node_count: u32,
+    /// Model bounding box (min_xyz, max_xyz) from header (+0x68..+0x7F).
+    pub bounding_box: [f32; 6],
+    /// Model bounding sphere radius from header (+0x80).
+    pub radius: f32,
+    /// Animation scale factor from header (+0x84). Default 1.0.
+    pub animation_scale: f32,
+    /// Animations attached to this model.
+    pub animations: Vec<MdlAnimation>,
 }
 
 /// Result of writing an MDL model with its companion MDX vertex data.
@@ -841,4 +1055,61 @@ impl EncodeBinary for Mdl {
     fn encode_binary(&self) -> Result<Vec<u8>, Self::Error> {
         write_mdl_to_vec(self)
     }
+}
+
+/// Assign inverted counter values to all mesh nodes in DFS tree order.
+///
+/// The inverted counter is a mesh sequence value stored at CExoArrayList
+/// offset +0xC8. It uses an "inverted" numbering scheme where values count
+/// down within each group of 100. Saber nodes consume two increments (one
+/// for each GL pool).
+///
+/// This function is for newly constructed models. Binary-parsed models
+/// already have their `inverted_counter` fields populated from the file.
+///
+/// Formula (from mdledit `asciipostprocess.cpp:1024`):
+/// ```text
+/// quo = mesh_counter / 100
+/// mod = mesh_counter % 100
+/// inverted_counter = 2^quo * 100 - mesh_counter
+///                  + (mod != 0 ? quo * 100 : 0)
+///                  + (quo != 0 ? 0 : -1)
+/// ```
+///
+/// See `docs/notes/mesh_derived_fields.md` §1.5 for full documentation.
+pub fn assign_inverted_counters(root: &mut MdlNode) {
+    fn compute_inverted(counter: u32) -> u32 {
+        let quo = counter / 100;
+        let modv = counter % 100;
+        let base = (1u32 << quo).saturating_mul(100);
+        let result = base.wrapping_sub(counter);
+        let result = if modv != 0 {
+            result.wrapping_add(quo.saturating_mul(100))
+        } else {
+            result
+        };
+        if quo != 0 {
+            result
+        } else {
+            result.wrapping_sub(1)
+        }
+    }
+
+    fn walk(node: &mut MdlNode, counter: &mut u32) {
+        if let Some(mesh) = node.node_data.mesh_mut() {
+            *counter += 1;
+            mesh.inverted_counter = compute_inverted(*counter);
+
+            // Saber nodes consume a second increment.
+            if matches!(node.node_data, types::MdlNodeData::Saber(_)) {
+                *counter += 1;
+            }
+        }
+        for child in &mut node.children {
+            walk(child, counter);
+        }
+    }
+
+    let mut counter = 0u32;
+    walk(root, &mut counter);
 }

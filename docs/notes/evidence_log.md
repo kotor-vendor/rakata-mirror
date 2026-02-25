@@ -2048,7 +2048,7 @@ Notable: `+0x7C..+0x88` (bounding sphere — now **confirmed** via `PartTriMesh:
 
 The 332-byte mesh extra header is now fully parsed into typed fields on `MdlMesh` (bounding box, bounding sphere, colors, textures, UV animation, boolean flags, surface area, etc.). On write, the header is rebuilt from typed fields — content-relative pointers (CExoArrayList at +0x98..+0xEB, vertex data pointer at +0x148) are computed fresh by the writer, eliminating pointer drift from the previous raw-blob approach.
 
-CExoArrayList ordering is preserved via `source_ptr` on `MdlRawArray`, which records the original file pointer for each array. The writer sorts arrays by source pointer to reproduce vanilla ordering.
+CExoArrayList ordering is preserved via `MeshInternalArraySourcePtrs`, which records the original file pointer for each array. The writer sorts arrays by source pointer to reproduce vanilla ordering.
 
 **Previous bugs fixed**:
 - `VERTEX_COUNT` offset was 0x9E (wrong) → corrected to 0x130
@@ -2421,3 +2421,51 @@ For byte-identical roundtrip of MDX files:
    byte-accurate roundtrip for our own output. Reading BioWare originals with
    non-standard traversal (27%) will read vertex data at slightly wrong offsets
    for displaced nodes.
+
+### SkinVertexWeight Binary Layout (2026-02-25)
+
+#### Finding 1: SkinVertexWeight is 52 bytes (0x34) per element
+
+Ghidra `Parse<SkinVertexWeight>` at `0x00468d70` reads `count * 0x34` bytes:
+```
+Copy loop: 0xD iterations × 4 bytes = 52 bytes per element
+```
+
+#### Finding 2: SkinVertexWeight struct fields
+
+From `Parse_SkinVertexWeight` at `0x004637a0` (ASCII parser, sscanf):
+- `+0x00..+0x0F`: 4 × `char*` bone name pointers (4 bytes each)
+- `+0x10..+0x1F`: 4 × `float` bone weights
+- `+0x20..+0x27`: 2 × `int` (initialized to -1, purpose unclear — possibly bone indices)
+- `+0x28..+0x2F`: 8 bytes (unknown, zero-initialized)
+- `+0x30`: `int` num_bones (count of valid bone/weight pairs, 0–4)
+
+ASCII format: `"%s %f %s %f %s %f %s %f"` — up to 4 bone name/weight pairs.
+
+#### Finding 3: weights CExoArrayList is NEVER populated in binary files
+
+`ResetSkin` at `0x004a01b0` relocates:
+- `field4_0x1b0` (bonemap pointer) — YES
+- `qbone_ref_inv` — YES
+- `tbone_ref_inv` — YES
+- `bone_constant_indices` — YES
+- `weights.data` — **NO** (never relocated)
+
+Since binary loading requires pointer relocation to access data, and `ResetSkin`
+never relocates the weights pointer, the weights array is exclusively populated
+by the ASCII text parser (`Parse_SkinVertexWeight`). Binary models store
+per-vertex bone data entirely in MDX via `mdx_bone_weights_offset` and
+`mdx_bone_indices_offset`.
+
+#### Finding 4: Corpus verification — all 968 skin nodes have empty weights
+
+Scanning all 2832 vanilla KotOR models: every skin node (968 total) has
+`weights.ptr=0, weights.count=0`. Zero exceptions.
+
+#### Impact on rakata-formats
+
+The `weights` CExoArrayList on `MdlSkin` is preserved as `weights_header_raw: [u8; 12]`
+(always 12 zero bytes). No typed `SkinVertexWeight` struct is needed for binary
+roundtrip — the struct only exists in the ASCII parsing path which rakata-formats
+does not implement. The `MdlRawArray` type has been removed entirely from the
+codebase as this was its last remaining use.

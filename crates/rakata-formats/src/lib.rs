@@ -298,6 +298,8 @@ pub use lyt::LytTrack;
 pub use lyt::Quaternion;
 /// Three-dimensional vector type used by LYT entries.
 pub use lyt::Vec3;
+/// Assign inverted counter values to all mesh nodes in DFS tree order.
+pub use mdl::assign_inverted_counters;
 /// Reads MDL binary data from a reader.
 pub use mdl::read_mdl;
 /// Reads MDL binary data from bytes.
@@ -314,8 +316,14 @@ pub use mdl::AabbNode;
 pub use mdl::Mdl;
 /// In-memory MDL AABB walkmesh node data type.
 pub use mdl::MdlAabb;
+/// In-memory MDL animation event type.
+pub use mdl::MdlAnimEvent;
 /// In-memory MDL animated mesh type.
 pub use mdl::MdlAnimMesh;
+/// In-memory MDL animation node type.
+pub use mdl::MdlAnimNode;
+/// In-memory MDL animation sequence type.
+pub use mdl::MdlAnimation;
 /// In-memory MDL camera node data type.
 pub use mdl::MdlCamera;
 /// In-memory MDL controller type.

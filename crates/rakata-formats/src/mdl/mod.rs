@@ -471,8 +471,35 @@ pub(crate) mod anim_mesh_offsets {
     /// Number of animated texture coordinates (u32, CExoArrayList.size). Extra +0x14.
     pub const ANIM_T_VERTS_COUNT: usize = 0x14;
     // 0x18: CExoArrayList allocated count (ignored)
-    // +0x1C..+0x37: 3 data pointers with size guards + padding (28 bytes)
-    //   Preserved as raw header bytes for roundtrip fidelity.
+
+    // +0x1C..+0x37: Runtime-only fields with no ASCII parser names.
+    // Verified via `InputBinary::ResetAnim` (`0x004a0060`) — relocated if
+    // their size-guard counts are non-zero. `InternalParseField` (`0x0046a240`)
+    // only exposes "sampleperiod", "animverts", "animtverts" — these 6 fields
+    // have NO ASCII names. xoreos NWN calls the last 4 `offAnimVertices`,
+    // `offAnimTextureVertices`, `verticesCount`, `textureVerticesCount`.
+    //
+    // Always zero in authored binary files; populated at runtime by
+    // `MdlNodeAnimMesh::InternalGenVertices`. Preserved for roundtrip fidelity.
+
+    /// Runtime data pointer 1 (u32, relocated if `data_count_1 != 0`). Extra +0x1C.
+    pub const DATA_PTR_1: usize = 0x1C;
+    /// Size guard for `data_ptr_1` (u32). Extra +0x20.
+    pub const DATA_COUNT_1: usize = 0x20;
+    /// Padding (4 bytes, untouched by Reset). Extra +0x24.
+    pub const PADDING_24: usize = 0x24;
+    /// Runtime animated vertices pointer (u32, relocated if count != 0). Extra +0x28.
+    ///
+    /// Called `offAnimVertices` by xoreos NWN.
+    pub const ANIM_VERTICES_PTR: usize = 0x28;
+    /// Runtime animated texture vertices pointer (u32, relocated if count != 0). Extra +0x2C.
+    ///
+    /// Called `offAnimTextureVertices` by xoreos NWN.
+    pub const ANIM_TEX_VERTICES_PTR: usize = 0x2C;
+    /// Count for `anim_vertices_ptr` (u32). Extra +0x30.
+    pub const ANIM_VERTICES_COUNT: usize = 0x30;
+    /// Count for `anim_tex_vertices_ptr` (u32). Extra +0x34.
+    pub const ANIM_TEX_VERTICES_COUNT: usize = 0x34;
 }
 
 /// Offsets within an AABB extra header (relative to AABB extra start,

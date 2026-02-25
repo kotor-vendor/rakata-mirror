@@ -570,14 +570,25 @@ pub struct MdlAnimMesh {
     ///
     /// Data pointed to by CExoArrayList at anim extra +0x10.
     pub anim_t_verts: Vec<[f32; 3]>,
-    /// Raw bytes of the anim extra header for roundtrip fidelity.
-    ///
-    /// Contains three unnamed data pointers (+0x1C, +0x28, +0x2C) with
-    /// their size guards and padding. These are file-relative offsets
-    /// that become stale after re-serialization.
-    ///
-    /// Empty for newly constructed anim meshes.
-    pub anim_header_raw: Vec<u8>,
+    // --- Runtime-only fields (always zero in authored files) ---
+    // These 6 fields have no ASCII parser names (confirmed via
+    // `MdlNodeAnimMesh::InternalParseField` at 0x0046a240).
+    // They are populated at runtime by `InternalGenVertices`.
+    // Preserved for roundtrip fidelity.
+    /// Runtime data pointer 1 (u32, relocated if `data_count_1 != 0`). Extra +0x1C.
+    pub data_ptr_1: u32,
+    /// Size guard for `data_ptr_1` (u32). Extra +0x20.
+    pub data_count_1: u32,
+    /// Padding (u32). Extra +0x24.
+    pub padding_24: u32,
+    /// Runtime animated vertices pointer (u32). Extra +0x28.
+    pub anim_vertices_ptr: u32,
+    /// Runtime animated texture vertices pointer (u32). Extra +0x2C.
+    pub anim_tex_vertices_ptr: u32,
+    /// Count for `anim_vertices_ptr` (u32). Extra +0x30.
+    pub anim_vertices_count: u32,
+    /// Count for `anim_tex_vertices_ptr` (u32). Extra +0x34.
+    pub anim_tex_vertices_count: u32,
 }
 
 /// Dangly mesh with physics constraints.

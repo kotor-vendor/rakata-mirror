@@ -1654,7 +1654,7 @@ All mesh subtypes extend MdlNodeTriMesh (412 bytes). The extra data starts at of
 | +0x1CC | +0x30 | (count 2) | i32 (4b) | Size guard for +0x1C4 |
 | +0x1D0 | +0x34 | (count 3) | i32 (4b) | Size guard for +0x1C8 |
 
-**Rust Impact**: AnimMesh extends TriMesh with animated vertex data. Five pointer fields need relocation. For roundtrip, preserve all 56 bytes as raw blob initially.
+**Rust Impact**: AnimMesh extends TriMesh with animated vertex data. All 56 bytes are fully typed on `MdlAnimMesh`: `sample_period`, two CExoArrayList arrays (`anim_verts`, `anim_t_verts`), and six runtime-only u32 fields (`data_ptr_1`, `data_count_1`, `padding_24`, `anim_vertices_ptr`, `anim_tex_vertices_ptr`, `anim_vertices_count`, `anim_tex_vertices_count`). The runtime fields have no ASCII parser names (confirmed via `InternalParseField` at `0x0046a240`) and are always zero in authored files. xoreos NWN names the last four `offAnimVertices`, `offAnimTextureVertices`, `verticesCount`, `textureVerticesCount`. No community tool (kotorblender, kotormax, mdledit, reone, xoreos-KotOR, PyKotor) parses AnimMesh nodes.
 
 #### MdlNodeDanglyMesh (0x121) — 28 extra bytes beyond TriMesh
 

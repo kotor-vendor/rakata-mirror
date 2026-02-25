@@ -1657,12 +1657,12 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
 
 /// Reads AnimMesh extension fields (56 extra bytes after the TriMesh header).
 ///
-/// Parses one inline scalar (`sample_period`) and two CExoArrayList arrays:
+/// Parses one inline scalar (`sample_period`), two CExoArrayList arrays,
+/// and six runtime-only fields:
 /// - `anim_verts`: animated vertex positions (Vector = 3 × f32 each)
 /// - `anim_t_verts`: animated texture coordinates (Vector = 3 × f32 each)
-///
-/// The raw 56-byte header is preserved for roundtrip fidelity (includes
-/// three unnamed data pointers with size guards at +0x1C..+0x37).
+/// - Runtime fields at +0x1C..+0x37: always zero in authored files, preserved
+///   for roundtrip fidelity.
 ///
 /// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
 fn read_anim_mesh_extra(
@@ -1671,14 +1671,6 @@ fn read_anim_mesh_extra(
     mesh: MdlMesh,
 ) -> Result<MdlAnimMesh, MdlError> {
     check_slice_in_bounds(bytes, offset, ANIM_MESH_EXTRA_SIZE, "anim_mesh_extra")?;
-
-    // Preserve raw header for roundtrip (contains unnamed data pointers at +0x1C..+0x37).
-    let mut anim_header_raw = bytes[offset..offset + ANIM_MESH_EXTRA_SIZE].to_vec();
-
-    // Normalize: zero fields the writer reconstructs from typed struct fields.
-    // sample_period (0x00..0x04) + anim_verts CExoArrayList (0x04..0x10) +
-    // anim_t_verts CExoArrayList (0x10..0x1C).
-    anim_header_raw[0x00..0x1C].fill(0);
 
     let sample_period = read_f32(bytes, offset + anim_mesh_offsets::SAMPLE_PERIOD)?;
 
@@ -1741,12 +1733,29 @@ fn read_anim_mesh_extra(
         }
     }
 
+    // Runtime-only fields at +0x1C..+0x37 (no ASCII parser names).
+    // Always zero in authored files; preserved for roundtrip fidelity.
+    let data_ptr_1 = read_u32(bytes, offset + anim_mesh_offsets::DATA_PTR_1)?;
+    let data_count_1 = read_u32(bytes, offset + anim_mesh_offsets::DATA_COUNT_1)?;
+    let padding_24 = read_u32(bytes, offset + anim_mesh_offsets::PADDING_24)?;
+    let anim_vertices_ptr = read_u32(bytes, offset + anim_mesh_offsets::ANIM_VERTICES_PTR)?;
+    let anim_tex_vertices_ptr = read_u32(bytes, offset + anim_mesh_offsets::ANIM_TEX_VERTICES_PTR)?;
+    let anim_vertices_count_val = read_u32(bytes, offset + anim_mesh_offsets::ANIM_VERTICES_COUNT)?;
+    let anim_tex_vertices_count =
+        read_u32(bytes, offset + anim_mesh_offsets::ANIM_TEX_VERTICES_COUNT)?;
+
     Ok(MdlAnimMesh {
         mesh,
         sample_period,
         anim_verts,
         anim_t_verts,
-        anim_header_raw,
+        data_ptr_1,
+        data_count_1,
+        padding_24,
+        anim_vertices_ptr,
+        anim_tex_vertices_ptr,
+        anim_vertices_count: anim_vertices_count_val,
+        anim_tex_vertices_count,
     })
 }
 

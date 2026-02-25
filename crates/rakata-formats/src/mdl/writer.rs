@@ -1739,28 +1739,56 @@ impl MdlWriter {
         Ok(())
     }
 
-    /// Writes the 56-byte AnimMesh extra header (inline scalar + raw blob).
+    /// Writes the 56-byte AnimMesh extra header from typed fields.
     ///
     /// Returns the header position for deferred backpatching of the two
     /// CExoArrayList pointers by [`write_anim_mesh_arrays`].
     fn write_anim_mesh_header(&mut self, anim: &super::MdlAnimMesh) -> Result<u64, MdlError> {
         let header_pos = self.buffer.position();
 
-        // Start with raw header if available (preserves the unnamed data
-        // pointers at +0x1C..+0x37 for roundtrip fidelity).
-        if anim.anim_header_raw.len() == ANIM_MESH_EXTRA_SIZE {
-            self.buffer.write_all(&anim.anim_header_raw)?;
-        } else {
-            self.buffer.write_all(&[0u8; ANIM_MESH_EXTRA_SIZE])?;
-        }
-
-        // Write sample_period inline (doesn't need deferred backpatching).
+        // Write 56 zero bytes as base, then backpatch typed fields.
+        self.buffer.write_all(&[0u8; ANIM_MESH_EXTRA_SIZE])?;
         let save = self.buffer.position();
-        self.buffer
-            .set_position(header_pos + anim_mesh_offsets::SAMPLE_PERIOD as u64);
-        write_f32(&mut self.buffer, anim.sample_period)?;
-        self.buffer.set_position(save);
 
+        // sample_period at +0x00
+        self.write_f32_at(
+            header_pos,
+            anim_mesh_offsets::SAMPLE_PERIOD,
+            anim.sample_period,
+        )?;
+        // CExoArrayList pointers at +0x04 and +0x10 are backpatched by write_anim_mesh_arrays.
+
+        // Runtime-only fields at +0x1C..+0x37 (always zero in authored files,
+        // preserved for roundtrip fidelity).
+        self.write_u32_at(header_pos, anim_mesh_offsets::DATA_PTR_1, anim.data_ptr_1)?;
+        self.write_u32_at(
+            header_pos,
+            anim_mesh_offsets::DATA_COUNT_1,
+            anim.data_count_1,
+        )?;
+        self.write_u32_at(header_pos, anim_mesh_offsets::PADDING_24, anim.padding_24)?;
+        self.write_u32_at(
+            header_pos,
+            anim_mesh_offsets::ANIM_VERTICES_PTR,
+            anim.anim_vertices_ptr,
+        )?;
+        self.write_u32_at(
+            header_pos,
+            anim_mesh_offsets::ANIM_TEX_VERTICES_PTR,
+            anim.anim_tex_vertices_ptr,
+        )?;
+        self.write_u32_at(
+            header_pos,
+            anim_mesh_offsets::ANIM_VERTICES_COUNT,
+            anim.anim_vertices_count,
+        )?;
+        self.write_u32_at(
+            header_pos,
+            anim_mesh_offsets::ANIM_TEX_VERTICES_COUNT,
+            anim.anim_tex_vertices_count,
+        )?;
+
+        self.buffer.set_position(save);
         Ok(header_pos)
     }
 

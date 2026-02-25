@@ -287,11 +287,7 @@ pub struct MdlMesh {
 /// Light node data.
 ///
 /// Binary layout: 92 extra bytes after the base node header.
-/// Contains scalar properties and array headers for flare data.
-///
-/// Array headers (5 × 12 bytes = 60 bytes) are preserved as raw bytes for
-/// binary roundtrip since they contain file-relative pointers relocated by
-/// the engine's `ResetLight` function (`0x004a05e0`).
+/// Contains scalar properties and flare data arrays.
 ///
 /// Verified via `MdlNodeLight::MdlNodeLight` constructor (`0x0044a3f0`),
 /// `InputBinary::ResetLight` (`0x004a05e0`), and Ghidra struct
@@ -301,18 +297,23 @@ pub struct MdlMesh {
 pub struct MdlLight {
     /// Flare radius (f32, default 0.0). Extra offset +0x00.
     pub flareradius: f32,
-    /// Raw array headers for flare data (60 bytes).
+    /// Texture SafePointers (runtime-only, zeroed on disk). Extra +0x04.
     ///
-    /// Layout (all ptr + count + alloc triples, 12 bytes each):
-    /// - +0x04: texture SafePointers (runtime-only, zeroed on disk)
-    /// - +0x10: flaresizes (float array)
-    /// - +0x1C: flarepositions (float array)
-    /// - +0x28: flarecolorshifts (Vector array)
-    /// - +0x34: texturenames (char* array)
+    /// 12 bytes preserved for roundtrip fidelity. Populated at runtime by
+    /// `AurTextureGetReference` after resolving texture names.
+    pub texture_safe_ptrs_raw: [u8; 12],
+    /// Flare sizes (one f32 per flare). Extra +0x10 CExoArrayList pointer.
+    pub flare_sizes: Vec<f32>,
+    /// Flare positions (one f32 per flare). Extra +0x1C CExoArrayList pointer.
+    pub flare_positions: Vec<f32>,
+    /// Flare color shifts (one vec3 per flare). Extra +0x28 CExoArrayList pointer.
+    pub flare_color_shifts: Vec<[f32; 3]>,
+    /// Flare texture names. Extra +0x34 CExoArrayList pointer.
     ///
-    /// These contain file-relative pointers that are relocated by the engine.
-    /// Stored as raw bytes for lossless roundtrip.
-    pub flare_arrays_raw: [u8; 60],
+    /// Stored as a CExoArrayList of char* pointers, where each pointer is
+    /// also relocated and points to a null-terminated string. Flattened to
+    /// a `Vec<String>` for ergonomic access.
+    pub flare_texture_names: Vec<String>,
     /// Light priority (default 5). Extra offset +0x40.
     pub priority: i32,
     /// Dynamic type count (default 1). Extra offset +0x44.
@@ -337,7 +338,11 @@ impl Default for MdlLight {
     fn default() -> Self {
         MdlLight {
             flareradius: 0.0,
-            flare_arrays_raw: [0u8; 60],
+            texture_safe_ptrs_raw: [0u8; 12],
+            flare_sizes: vec![],
+            flare_positions: vec![],
+            flare_color_shifts: vec![],
+            flare_texture_names: vec![],
             priority: 5,
             num_dynamic_types: 1,
             affectdynamic: 1,

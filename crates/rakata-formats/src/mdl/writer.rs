@@ -8,10 +8,10 @@ use crate::binary::{write_f32, write_u16, write_u32};
 use super::controllers::MdlController;
 use super::types::MdlNodeData;
 use super::{
-    aabb_offsets, anim_mesh_offsets, dangly_offsets, header_offsets, mesh_offsets, node_offsets,
-    saber_offsets, skin_offsets, Mdl, MdlError, MdlNode, AABB_EXTRA_SIZE, ANIM_MESH_EXTRA_SIZE,
-    DANGLY_EXTRA_SIZE, MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE, NODE_HEADER_SIZE, SABER_EXTRA_SIZE,
-    SKIN_EXTRA_SIZE,
+    aabb_offsets, anim_mesh_offsets, dangly_offsets, header_offsets, light_offsets, mesh_offsets,
+    node_offsets, saber_offsets, skin_offsets, Mdl, MdlError, MdlNode, AABB_EXTRA_SIZE,
+    ANIM_MESH_EXTRA_SIZE, DANGLY_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE,
+    NODE_HEADER_SIZE, SABER_EXTRA_SIZE, SKIN_EXTRA_SIZE,
 };
 
 /// Writes an MDL file structure to a writer.
@@ -458,10 +458,12 @@ impl MdlWriter {
         // Write type-specific headers based on node_data variant.
         // Non-mesh types with stub headers come first (matching binary packing order),
         // then mesh header if this is a mesh-derived variant.
+        let light_header_pos = match &node.node_data {
+            MdlNodeData::Light(light) => Some(self.write_light_header(light)?),
+            _ => None,
+        };
         match &node.node_data {
-            MdlNodeData::Light(light) => {
-                self.write_light_header(light)?;
-            }
+            MdlNodeData::Light(_) => {} // header already written above
             MdlNodeData::Emitter(emitter) => {
                 self.write_emitter_header(emitter)?;
             }
@@ -512,6 +514,10 @@ impl MdlWriter {
 
         // Phase 2: Write array data (faces, constraints, bones, verts, etc.) after all headers.
         //
+        // Light flare arrays are written first (non-mesh type with CExoArrayList data).
+        if let (MdlNodeData::Light(light), Some(lhp)) = (&node.node_data, light_header_pos) {
+            self.write_light_arrays(light, lhp)?;
+        }
         // Skin nodes are ordered specially: skin-bone arrays are emitted before
         // TriMesh internal arrays in vanilla binaries. This ordering affects
         // TriMesh pointer fields (+0xB0/+0xBC/+0xC8) and must match for
@@ -1905,20 +1911,155 @@ impl MdlWriter {
         Ok((key_ptr, key_count, real_data_ptr, real_data_count))
     }
 
-    /// Writes a Light node header (92 bytes).
-    fn write_light_header(&mut self, light: &super::MdlLight) -> Result<(), MdlError> {
+    /// Writes a Light node header (92 bytes) with placeholder CExoArray pointers.
+    ///
+    /// Returns the header start position for backpatching by `write_light_arrays`.
+    /// The 5 CExoArrayList headers at +0x04..+0x3F are written as zeros here;
+    /// the actual data pointers are backpatched after array payloads are emitted.
+    fn write_light_header(&mut self, light: &super::MdlLight) -> Result<u64, MdlError> {
+        let header_pos = self.buffer.position();
+
+        // Write 92 bytes of zeros as base, then backpatch typed fields.
+        self.buffer.write_all(&[0u8; LIGHT_EXTRA_SIZE])?;
+
         // flareradius: f32 at +0x00
-        write_f32(&mut self.buffer, light.flareradius)?;
-        // Raw array headers (60 bytes at +0x04..+0x40)
-        self.buffer.write_all(&light.flare_arrays_raw)?;
+        self.write_f32_at(header_pos, light_offsets::FLARE_RADIUS, light.flareradius)?;
+
+        // texture_safe_ptrs: 12 bytes at +0x04 (runtime-only, preserved verbatim)
+        let save = self.buffer.position();
+        self.buffer
+            .set_position(header_pos + light_offsets::TEXTURE_SAFE_PTRS_PTR as u64);
+        self.buffer.write_all(&light.texture_safe_ptrs_raw)?;
+        self.buffer.set_position(save);
+
+        // CExoArrayList headers at +0x10..+0x3F left as zeros (backpatched in write_light_arrays)
+
         // Scalar fields at +0x40..+0x5C
-        write_u32(&mut self.buffer, light.priority as u32)?;
-        write_u32(&mut self.buffer, light.num_dynamic_types as u32)?;
-        write_u32(&mut self.buffer, light.affectdynamic as u32)?;
-        write_u32(&mut self.buffer, light.shadow as u32)?;
-        write_u32(&mut self.buffer, light.ambientonly as u32)?;
-        write_u32(&mut self.buffer, light.generateflare as u32)?;
-        write_u32(&mut self.buffer, light.fading_light as u32)?;
+        self.write_u32_at(header_pos, light_offsets::PRIORITY, light.priority as u32)?;
+        self.write_u32_at(
+            header_pos,
+            light_offsets::NUM_DYNAMIC_TYPES,
+            light.num_dynamic_types as u32,
+        )?;
+        self.write_u32_at(
+            header_pos,
+            light_offsets::AFFECTDYNAMIC,
+            light.affectdynamic as u32,
+        )?;
+        self.write_u32_at(header_pos, light_offsets::SHADOW, light.shadow as u32)?;
+        self.write_u32_at(
+            header_pos,
+            light_offsets::AMBIENTONLY,
+            light.ambientonly as u32,
+        )?;
+        self.write_u32_at(
+            header_pos,
+            light_offsets::GENERATEFLARE,
+            light.generateflare as u32,
+        )?;
+        self.write_u32_at(
+            header_pos,
+            light_offsets::FADING_LIGHT,
+            light.fading_light as u32,
+        )?;
+
+        Ok(header_pos)
+    }
+
+    /// Writes Light flare data arrays and backpatches CExoArrayList pointers.
+    ///
+    /// Four CExoArrayList payloads are written:
+    /// - flare_sizes: `Vec<f32>` (4 bytes each)
+    /// - flare_positions: `Vec<f32>` (4 bytes each)
+    /// - flare_color_shifts: `Vec<[f32; 3]>` (12 bytes each)
+    /// - flare_texture_names: `Vec<String>` as pointer-to-pointer chain
+    ///
+    /// Each payload writes data, then backpatches the CExoArrayList header
+    /// (ptr, count, alloc=count) in the light extra header.
+    fn write_light_arrays(
+        &mut self,
+        light: &super::MdlLight,
+        header_pos: u64,
+    ) -> Result<(), MdlError> {
+        // Helper: write a CExoArrayList header (ptr + count + alloc) into the light header.
+        let write_cexo_header = |writer: &mut Self,
+                                 ptr_offset: usize,
+                                 data_ptr: u32,
+                                 count: u32|
+         -> Result<(), MdlError> {
+            writer.write_u32_at(header_pos, ptr_offset, data_ptr)?;
+            writer.write_u32_at(header_pos, ptr_offset + 4, count)?;
+            // alloc = count (ptr_offset + 8)
+            writer.write_u32_at(header_pos, ptr_offset + 8, count)?;
+            Ok(())
+        };
+
+        // Flare sizes: CExoArrayList<float> at +0x10
+        let count = light.flare_sizes.len() as u32;
+        if count > 0 {
+            let data_ptr = self.buffer.position() as u32 - 12; // content-relative
+            for &size in &light.flare_sizes {
+                write_f32(&mut self.buffer, size)?;
+            }
+            write_cexo_header(self, light_offsets::FLARE_SIZES_PTR, data_ptr, count)?;
+        }
+
+        // Flare positions: CExoArrayList<float> at +0x1C
+        let count = light.flare_positions.len() as u32;
+        if count > 0 {
+            let data_ptr = self.buffer.position() as u32 - 12; // content-relative
+            for &pos in &light.flare_positions {
+                write_f32(&mut self.buffer, pos)?;
+            }
+            write_cexo_header(self, light_offsets::FLARE_POSITIONS_PTR, data_ptr, count)?;
+        }
+
+        // Flare color shifts: CExoArrayList<Vector> at +0x28
+        let count = light.flare_color_shifts.len() as u32;
+        if count > 0 {
+            let data_ptr = self.buffer.position() as u32 - 12; // content-relative
+            for shift in &light.flare_color_shifts {
+                write_f32(&mut self.buffer, shift[0])?;
+                write_f32(&mut self.buffer, shift[1])?;
+                write_f32(&mut self.buffer, shift[2])?;
+            }
+            write_cexo_header(self, light_offsets::FLARE_COLOR_SHIFTS_PTR, data_ptr, count)?;
+        }
+
+        // Flare texture names: CExoArrayList<char*> at +0x34
+        // Each entry is a u32 content-relative pointer to a null-terminated string.
+        let count = light.flare_texture_names.len() as u32;
+        if count > 0 {
+            // Phase 1: Write the pointer array (u32 per name)
+            let ptr_array_pos = self.buffer.position();
+            let ptr_array_content_rel = ptr_array_pos as u32 - 12;
+            // Write placeholder pointers
+            for _ in 0..count {
+                write_u32(&mut self.buffer, 0)?;
+            }
+
+            // Phase 2: Write each string and backpatch its pointer
+            for (i, name) in light.flare_texture_names.iter().enumerate() {
+                let str_ptr = self.buffer.position() as u32 - 12; // content-relative
+                                                                  // Write null-terminated string
+                self.buffer.write_all(name.as_bytes())?;
+                self.buffer.write_all(&[0])?; // null terminator
+
+                // Backpatch the pointer
+                let save = self.buffer.position();
+                self.buffer.set_position(ptr_array_pos + (i as u64 * 4));
+                write_u32(&mut self.buffer, str_ptr)?;
+                self.buffer.set_position(save);
+            }
+
+            write_cexo_header(
+                self,
+                light_offsets::FLARE_TEX_NAMES_PTR,
+                ptr_array_content_rel,
+                count,
+            )?;
+        }
+
         Ok(())
     }
 

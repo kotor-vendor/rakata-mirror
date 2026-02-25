@@ -155,6 +155,15 @@ fn create_test_model() -> Mdl {
             flareradius: 1.5,
             priority: 3,
             shadow: 0,
+            generateflare: 1,
+            flare_sizes: vec![0.5, 1.0, 0.25],
+            flare_positions: vec![0.0, 0.3, 0.7],
+            flare_color_shifts: vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            flare_texture_names: vec![
+                "fxpa_flare1".to_string(),
+                "fxpa_flare2".to_string(),
+                "fxpa_flare3".to_string(),
+            ],
             ..MdlLight::default()
         }),
         controllers: vec![],
@@ -447,8 +456,19 @@ fn test_read_synthetic_mdl() {
         assert_eq!(light_data.affectdynamic, 1);
         assert_eq!(light_data.shadow, 0);
         assert_eq!(light_data.ambientonly, 0);
-        assert_eq!(light_data.generateflare, 0);
+        assert_eq!(light_data.generateflare, 1);
         assert_eq!(light_data.fading_light, 1);
+        // Flare arrays roundtrip
+        assert_eq!(light_data.flare_sizes, vec![0.5, 1.0, 0.25]);
+        assert_eq!(light_data.flare_positions, vec![0.0, 0.3, 0.7]);
+        assert_eq!(
+            light_data.flare_color_shifts,
+            vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+        );
+        assert_eq!(
+            light_data.flare_texture_names,
+            vec!["fxpa_flare1", "fxpa_flare2", "fxpa_flare3"]
+        );
     } else {
         panic!("light_1 should have Light node data");
     }

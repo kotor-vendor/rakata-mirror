@@ -30,8 +30,8 @@ use super::types::{
     MdlRawArray, MdlReference, MdlSaber, MdlSkin,
 };
 use super::{
-    aabb_offsets, anim_mesh_offsets, dangly_offsets, header_offsets, mesh_offsets, node_flags,
-    node_offsets, saber_offsets, skin_offsets, Mdl, MdlError, MdlNode, AABB_EXTRA_SIZE,
+    aabb_offsets, anim_mesh_offsets, dangly_offsets, header_offsets, light_offsets, mesh_offsets,
+    node_flags, node_offsets, saber_offsets, skin_offsets, Mdl, MdlError, MdlNode, AABB_EXTRA_SIZE,
     ANIM_MESH_EXTRA_SIZE, DANGLY_EXTRA_SIZE, EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE,
     MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE, NODE_HEADER_SIZE, NUM_SABER_VERTS, REFERENCE_EXTRA_SIZE,
     SABER_EXTRA_SIZE, SKIN_EXTRA_SIZE,
@@ -1281,26 +1281,155 @@ fn read_reference_header(bytes: &[u8], offset: usize) -> Result<MdlReference, Md
 /// Scalar fields are parsed into typed fields. Array headers (5 × 12 bytes)
 /// are preserved as raw bytes since they contain file-relative pointers.
 /// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
+/// Reads Light extension fields (92 extra bytes after the base node header).
+///
+/// Parses scalar fields and follows CExoArrayList pointers for flare data:
+/// sizes, positions, color shifts, and texture names.
+///
+/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
 fn read_light_header(bytes: &[u8], offset: usize) -> Result<MdlLight, MdlError> {
     check_slice_in_bounds(bytes, offset, LIGHT_EXTRA_SIZE, "light_header")?;
 
-    let flareradius = read_f32(bytes, offset)?;
+    let flareradius = read_f32(bytes, offset + light_offsets::FLARE_RADIUS)?;
 
-    // Copy raw array headers (60 bytes at +0x04..+0x40)
-    let mut flare_arrays_raw = [0u8; 60];
-    flare_arrays_raw.copy_from_slice(&bytes[offset + 4..offset + 64]);
+    // Texture SafePointers (runtime-only, 12 bytes at +0x04).
+    let mut texture_safe_ptrs_raw = [0u8; 12];
+    texture_safe_ptrs_raw.copy_from_slice(
+        &bytes[offset + light_offsets::TEXTURE_SAFE_PTRS_PTR
+            ..offset + light_offsets::TEXTURE_SAFE_PTRS_PTR + 12],
+    );
 
-    let priority = read_u32(bytes, offset + 0x40)? as i32;
-    let num_dynamic_types = read_u32(bytes, offset + 0x44)? as i32;
-    let affectdynamic = read_u32(bytes, offset + 0x48)? as i32;
-    let shadow = read_u32(bytes, offset + 0x4C)? as i32;
-    let ambientonly = read_u32(bytes, offset + 0x50)? as i32;
-    let generateflare = read_u32(bytes, offset + 0x54)? as i32;
-    let fading_light = read_u32(bytes, offset + 0x58)? as i32;
+    // Flare sizes: CExoArrayList<float> at +0x10
+    let flare_sizes_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + light_offsets::FLARE_SIZES_PTR)?,
+        "flare_sizes_ptr",
+    )?;
+    let flare_sizes_count = read_u32(bytes, offset + light_offsets::FLARE_SIZES_COUNT)? as usize;
+    let mut flare_sizes = Vec::with_capacity(flare_sizes_count);
+    if flare_sizes_count > 0 && flare_sizes_ptr > 0 {
+        let byte_size = flare_sizes_count * 4;
+        if flare_sizes_ptr + byte_size <= bytes.len() {
+            for i in 0..flare_sizes_count {
+                flare_sizes.push(read_f32(bytes, flare_sizes_ptr + i * 4)?);
+            }
+        } else {
+            crate::trace_warn!(
+                flare_sizes_ptr,
+                flare_sizes_count,
+                bytes_len = bytes.len(),
+                "flare_sizes array extends beyond buffer"
+            );
+        }
+    }
+
+    // Flare positions: CExoArrayList<float> at +0x1C
+    let flare_positions_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + light_offsets::FLARE_POSITIONS_PTR)?,
+        "flare_positions_ptr",
+    )?;
+    let flare_positions_count =
+        read_u32(bytes, offset + light_offsets::FLARE_POSITIONS_COUNT)? as usize;
+    let mut flare_positions = Vec::with_capacity(flare_positions_count);
+    if flare_positions_count > 0 && flare_positions_ptr > 0 {
+        let byte_size = flare_positions_count * 4;
+        if flare_positions_ptr + byte_size <= bytes.len() {
+            for i in 0..flare_positions_count {
+                flare_positions.push(read_f32(bytes, flare_positions_ptr + i * 4)?);
+            }
+        } else {
+            crate::trace_warn!(
+                flare_positions_ptr,
+                flare_positions_count,
+                bytes_len = bytes.len(),
+                "flare_positions array extends beyond buffer"
+            );
+        }
+    }
+
+    // Flare color shifts: CExoArrayList<Vector> at +0x28
+    let flare_color_shifts_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + light_offsets::FLARE_COLOR_SHIFTS_PTR)?,
+        "flare_color_shifts_ptr",
+    )?;
+    let flare_color_shifts_count =
+        read_u32(bytes, offset + light_offsets::FLARE_COLOR_SHIFTS_COUNT)? as usize;
+    let mut flare_color_shifts = Vec::with_capacity(flare_color_shifts_count);
+    if flare_color_shifts_count > 0 && flare_color_shifts_ptr > 0 {
+        let byte_size = flare_color_shifts_count * 12;
+        if flare_color_shifts_ptr + byte_size <= bytes.len() {
+            for i in 0..flare_color_shifts_count {
+                let base = flare_color_shifts_ptr + i * 12;
+                flare_color_shifts.push([
+                    read_f32(bytes, base)?,
+                    read_f32(bytes, base + 4)?,
+                    read_f32(bytes, base + 8)?,
+                ]);
+            }
+        } else {
+            crate::trace_warn!(
+                flare_color_shifts_ptr,
+                flare_color_shifts_count,
+                bytes_len = bytes.len(),
+                "flare_color_shifts array extends beyond buffer"
+            );
+        }
+    }
+
+    // Flare texture names: CExoArrayList<char*> at +0x34
+    // Each entry is a u32 content-relative offset to a null-terminated string.
+    let flare_tex_names_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + light_offsets::FLARE_TEX_NAMES_PTR)?,
+        "flare_tex_names_ptr",
+    )?;
+    let flare_tex_names_count =
+        read_u32(bytes, offset + light_offsets::FLARE_TEX_NAMES_COUNT)? as usize;
+    let mut flare_texture_names = Vec::with_capacity(flare_tex_names_count);
+    if flare_tex_names_count > 0 && flare_tex_names_ptr > 0 {
+        let ptr_array_size = flare_tex_names_count * 4;
+        if flare_tex_names_ptr + ptr_array_size <= bytes.len() {
+            for i in 0..flare_tex_names_count {
+                let str_offset = crate::binary::checked_to_usize(
+                    read_u32(bytes, flare_tex_names_ptr + i * 4)?,
+                    "flare_tex_name_str_ptr",
+                )?;
+                if str_offset > 0 && str_offset < bytes.len() {
+                    // Read null-terminated string
+                    let end = bytes[str_offset..]
+                        .iter()
+                        .position(|&b| b == 0)
+                        .unwrap_or(bytes.len() - str_offset);
+                    let name =
+                        String::from_utf8_lossy(&bytes[str_offset..str_offset + end]).into_owned();
+                    flare_texture_names.push(name);
+                } else {
+                    flare_texture_names.push(String::new());
+                }
+            }
+        } else {
+            crate::trace_warn!(
+                flare_tex_names_ptr,
+                flare_tex_names_count,
+                bytes_len = bytes.len(),
+                "flare_tex_names array extends beyond buffer"
+            );
+        }
+    }
+
+    let priority = read_u32(bytes, offset + light_offsets::PRIORITY)? as i32;
+    let num_dynamic_types = read_u32(bytes, offset + light_offsets::NUM_DYNAMIC_TYPES)? as i32;
+    let affectdynamic = read_u32(bytes, offset + light_offsets::AFFECTDYNAMIC)? as i32;
+    let shadow = read_u32(bytes, offset + light_offsets::SHADOW)? as i32;
+    let ambientonly = read_u32(bytes, offset + light_offsets::AMBIENTONLY)? as i32;
+    let generateflare = read_u32(bytes, offset + light_offsets::GENERATEFLARE)? as i32;
+    let fading_light = read_u32(bytes, offset + light_offsets::FADING_LIGHT)? as i32;
 
     Ok(MdlLight {
         flareradius,
-        flare_arrays_raw,
+        texture_safe_ptrs_raw,
+        flare_sizes,
+        flare_positions,
+        flare_color_shifts,
+        flare_texture_names,
         priority,
         num_dynamic_types,
         affectdynamic,

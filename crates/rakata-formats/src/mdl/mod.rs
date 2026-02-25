@@ -108,6 +108,57 @@ pub(crate) const NODE_HEADER_SIZE: usize = 0x50;
 /// See `docs/notes/evidence_log.md` Non-Mesh Node Type Structs.
 pub(crate) const LIGHT_EXTRA_SIZE: usize = 0x5C;
 
+/// Offsets within a Light extra header (relative to light extra start,
+/// i.e. byte 0x50 from the node base, immediately after the base header).
+///
+/// Verified via `InputBinary::ResetLight` (`0x004a05e0`) and
+/// `MdlNodeLight::InternalParseField` (`0x00469150`).
+/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
+pub(crate) mod light_offsets {
+    /// Flare radius (f32). Extra +0x00.
+    pub const FLARE_RADIUS: usize = 0x00;
+    /// Texture SafePointers CExoArrayList (12 bytes, runtime-only). Extra +0x04.
+    /// Zeroed on disk — populated at runtime by `AurTextureGetReference`.
+    pub const TEXTURE_SAFE_PTRS_PTR: usize = 0x04;
+    /// Flare sizes CExoArrayList pointer (u32, relocated). Extra +0x10.
+    pub const FLARE_SIZES_PTR: usize = 0x10;
+    /// Flare sizes count (u32). Extra +0x14.
+    pub const FLARE_SIZES_COUNT: usize = 0x14;
+    // 0x18: CExoArrayList allocated count (ignored)
+    /// Flare positions CExoArrayList pointer (u32, relocated). Extra +0x1C.
+    pub const FLARE_POSITIONS_PTR: usize = 0x1C;
+    /// Flare positions count (u32). Extra +0x20.
+    pub const FLARE_POSITIONS_COUNT: usize = 0x20;
+    // 0x24: CExoArrayList allocated count (ignored)
+    /// Flare color shifts CExoArrayList pointer (u32, relocated). Extra +0x28.
+    pub const FLARE_COLOR_SHIFTS_PTR: usize = 0x28;
+    /// Flare color shifts count (u32). Extra +0x2C.
+    pub const FLARE_COLOR_SHIFTS_COUNT: usize = 0x2C;
+    // 0x30: CExoArrayList allocated count (ignored)
+    /// Flare texture names CExoArrayList pointer (u32, relocated). Extra +0x34.
+    ///
+    /// Points to an array of u32 string offsets, each of which is also relocated.
+    /// The strings are null-terminated.
+    pub const FLARE_TEX_NAMES_PTR: usize = 0x34;
+    /// Flare texture names count (u32). Extra +0x38.
+    pub const FLARE_TEX_NAMES_COUNT: usize = 0x38;
+    // 0x3C: CExoArrayList allocated count (ignored)
+    /// Light priority (i32, default 5). Extra +0x40.
+    pub const PRIORITY: usize = 0x40;
+    /// Dynamic type count (i32, default 1). Extra +0x44.
+    pub const NUM_DYNAMIC_TYPES: usize = 0x44;
+    /// Affects dynamic objects (i32, default 1). Extra +0x48.
+    pub const AFFECTDYNAMIC: usize = 0x48;
+    /// Casts shadow (i32, default 1). Extra +0x4C.
+    pub const SHADOW: usize = 0x4C;
+    /// Ambient-only light (i32, default 0). Extra +0x50.
+    pub const AMBIENTONLY: usize = 0x50;
+    /// Generate flare effect (i32, default 0). Extra +0x54.
+    pub const GENERATEFLARE: usize = 0x54;
+    /// Fading light (i32, default 1). Extra +0x58.
+    pub const FADING_LIGHT: usize = 0x58;
+}
+
 /// Extra header size for Reference nodes (36 bytes = char[32] + i32).
 ///
 /// Verified via Ghidra struct `MdlNodeReference` (116 total − 80 base = 36).

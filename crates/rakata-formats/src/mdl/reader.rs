@@ -31,9 +31,10 @@ use super::types::{
 };
 use super::{
     aabb_offsets, anim_mesh_offsets, dangly_offsets, header_offsets, mesh_offsets, node_flags,
-    node_offsets, skin_offsets, Mdl, MdlError, MdlNode, AABB_EXTRA_SIZE, ANIM_MESH_EXTRA_SIZE,
-    DANGLY_EXTRA_SIZE, EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE, MDL_WRAPPER_SIZE,
-    MESH_EXTRA_SIZE, NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE, SABER_EXTRA_SIZE, SKIN_EXTRA_SIZE,
+    node_offsets, saber_offsets, skin_offsets, Mdl, MdlError, MdlNode, AABB_EXTRA_SIZE,
+    ANIM_MESH_EXTRA_SIZE, DANGLY_EXTRA_SIZE, EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE,
+    MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE, NODE_HEADER_SIZE, NUM_SABER_VERTS, REFERENCE_EXTRA_SIZE,
+    SABER_EXTRA_SIZE, SKIN_EXTRA_SIZE,
 };
 
 /// Reads an MDL file from the given reader.
@@ -117,23 +118,6 @@ struct MdxVertexData {
 // ---------------------------------------------------------------------------
 // Shared reader helpers
 // ---------------------------------------------------------------------------
-
-/// Reads a u32 pointer value from the byte buffer at `mesh_header_offset + field_offset`.
-///
-/// Returns 0 if the offset is out of bounds.
-/// Used by mesh subtype readers (Dangly, Saber) to get CExoArray pointers from
-/// the TriMesh header for `PtrSpanResolver` boundary detection.
-fn read_mesh_ptr_at(bytes: &[u8], mesh_header_offset: usize, field_offset: usize) -> usize {
-    let abs = mesh_header_offset + field_offset;
-    if abs + 4 <= bytes.len() {
-        usize::try_from(u32::from_le_bytes(
-            bytes[abs..abs + 4].try_into().expect("slice len checked"),
-        ))
-        .unwrap_or(0)
-    } else {
-        0
-    }
-}
 
 /// Sorted, deduplicated pointer list for span-based payload recovery.
 ///
@@ -511,13 +495,7 @@ fn read_node(
         mdx_infos.push(info);
 
         if (flags & node_flags::SABER) != 0 {
-            let saber = read_saber_extra(
-                bytes,
-                current_offset + MESH_EXTRA_SIZE,
-                current_offset,
-                node_data_end_hint,
-                mesh,
-            )?;
+            let saber = read_saber_extra(bytes, current_offset + MESH_EXTRA_SIZE, mesh)?;
             MdlNodeData::Saber(saber)
         } else if (flags & node_flags::AABB) != 0 {
             let aabb = read_aabb_extra(
@@ -1845,78 +1823,104 @@ fn read_aabb_tree(bytes: &[u8], ptr: usize) -> Result<AabbNode, MdlError> {
 /// contain file-relative offsets and the GL pool IDs are runtime-only values.
 ///
 /// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
-fn read_saber_extra(
-    bytes: &[u8],
-    offset: usize,
-    mesh_header_offset: usize,
-    node_data_end_hint: usize,
-    mesh: MdlMesh,
-) -> Result<MdlSaber, MdlError> {
+/// Reads Saber extension fields (20 extra bytes after the TriMesh header).
+///
+/// Structurally parses the three saber vertex arrays (positions, UVs, normals)
+/// at known fixed sizes (176 vertices each), plus two runtime GL pool IDs.
+///
+/// Semantic names from kotorblender: `off_saber_verts`, `off_saber_uv`,
+/// `off_saber_normals`.
+///
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+fn read_saber_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSaber, MdlError> {
     check_slice_in_bounds(bytes, offset, SABER_EXTRA_SIZE, "saber_extra")?;
 
-    let saber_header_raw = bytes[offset..offset + SABER_EXTRA_SIZE].to_vec();
-    let saber_ptr_0 = crate::binary::checked_to_usize(read_u32(bytes, offset)?, "saber_ptr_0")?;
-    let saber_ptr_1 =
-        crate::binary::checked_to_usize(read_u32(bytes, offset + 0x04)?, "saber_ptr_1")?;
-    let saber_ptr_2 =
-        crate::binary::checked_to_usize(read_u32(bytes, offset + 0x08)?, "saber_ptr_2")?;
+    let verts_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + saber_offsets::VERTS_PTR)?,
+        "saber_verts_ptr",
+    )?;
+    let uvs_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + saber_offsets::UVS_PTR)?,
+        "saber_uvs_ptr",
+    )?;
+    let normals_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + saber_offsets::NORMALS_PTR)?,
+        "saber_normals_ptr",
+    )?;
+    let gl_pool_vert = read_u32(bytes, offset + saber_offsets::GL_POOL_VERT)?;
+    let gl_pool_index = read_u32(bytes, offset + saber_offsets::GL_POOL_INDEX)?;
 
-    let face_ptr = read_mesh_ptr_at(bytes, mesh_header_offset, mesh_offsets::FACE_ARRAY_OFFSET);
-
-    let resolver = PtrSpanResolver::new(vec![
-        saber_ptr_0,
-        saber_ptr_1,
-        saber_ptr_2,
-        face_ptr,
-        read_mesh_ptr_at(
-            bytes,
-            mesh_header_offset,
-            mesh_offsets::VERTEX_INDICES_ARRAY_PTR,
-        ),
-        read_mesh_ptr_at(
-            bytes,
-            mesh_header_offset,
-            mesh_offsets::LEFT_OVER_FACES_ARRAY_PTR,
-        ),
-        read_mesh_ptr_at(
-            bytes,
-            mesh_header_offset,
-            mesh_offsets::VERTEX_INDICES_COUNT_ARRAY_PTR,
-        ),
-        read_mesh_ptr_at(
-            bytes,
-            mesh_header_offset,
-            mesh_offsets::MDX_OFFSETS_ARRAY_PTR,
-        ),
-        read_mesh_ptr_at(
-            bytes,
-            mesh_header_offset,
-            mesh_offsets::INDEX_BUFFER_POOLS_ARRAY_PTR,
-        ),
-        read_mesh_ptr_at(bytes, mesh_header_offset, mesh_offsets::MDX_OFFSET),
-        node_data_end_hint.min(bytes.len()),
-    ]);
-
-    let read_ptr_span = |ptr: usize| -> Vec<u8> {
-        if ptr == 0 || ptr >= bytes.len() {
-            return Vec::new();
-        }
-        let end = resolver
-            .next_after(ptr)
-            .unwrap_or(bytes.len())
-            .min(bytes.len());
-        if end > ptr {
-            bytes[ptr..end].to_vec()
+    // Positions: NUM_SABER_VERTS × vec3 (12 bytes each)
+    let mut saber_verts = Vec::with_capacity(NUM_SABER_VERTS);
+    if verts_ptr > 0 {
+        let byte_size = NUM_SABER_VERTS * 12;
+        if verts_ptr + byte_size <= bytes.len() {
+            for i in 0..NUM_SABER_VERTS {
+                let base = verts_ptr + i * 12;
+                saber_verts.push([
+                    read_f32(bytes, base)?,
+                    read_f32(bytes, base + 4)?,
+                    read_f32(bytes, base + 8)?,
+                ]);
+            }
         } else {
-            Vec::new()
+            crate::trace_warn!(
+                verts_ptr,
+                byte_size,
+                bytes_len = bytes.len(),
+                "saber_verts array extends beyond buffer"
+            );
         }
-    };
+    }
+
+    // UVs: NUM_SABER_VERTS × vec2 (8 bytes each)
+    let mut saber_uvs = Vec::with_capacity(NUM_SABER_VERTS);
+    if uvs_ptr > 0 {
+        let byte_size = NUM_SABER_VERTS * 8;
+        if uvs_ptr + byte_size <= bytes.len() {
+            for i in 0..NUM_SABER_VERTS {
+                let base = uvs_ptr + i * 8;
+                saber_uvs.push([read_f32(bytes, base)?, read_f32(bytes, base + 4)?]);
+            }
+        } else {
+            crate::trace_warn!(
+                uvs_ptr,
+                byte_size,
+                bytes_len = bytes.len(),
+                "saber_uvs array extends beyond buffer"
+            );
+        }
+    }
+
+    // Normals: NUM_SABER_VERTS × vec3 (12 bytes each)
+    let mut saber_normals = Vec::with_capacity(NUM_SABER_VERTS);
+    if normals_ptr > 0 {
+        let byte_size = NUM_SABER_VERTS * 12;
+        if normals_ptr + byte_size <= bytes.len() {
+            for i in 0..NUM_SABER_VERTS {
+                let base = normals_ptr + i * 12;
+                saber_normals.push([
+                    read_f32(bytes, base)?,
+                    read_f32(bytes, base + 4)?,
+                    read_f32(bytes, base + 8)?,
+                ]);
+            }
+        } else {
+            crate::trace_warn!(
+                normals_ptr,
+                byte_size,
+                bytes_len = bytes.len(),
+                "saber_normals array extends beyond buffer"
+            );
+        }
+    }
 
     Ok(MdlSaber {
         mesh,
-        saber_header_raw,
-        saber_data_0_raw: read_ptr_span(saber_ptr_0),
-        saber_data_1_raw: read_ptr_span(saber_ptr_1),
-        saber_data_2_raw: read_ptr_span(saber_ptr_2),
+        saber_verts,
+        saber_uvs,
+        saber_normals,
+        gl_pool_vert,
+        gl_pool_index,
     })
 }

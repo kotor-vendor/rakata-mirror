@@ -691,12 +691,17 @@ pub struct AabbNode {
 
 /// Lightsaber blade mesh.
 ///
-/// Extends [`MdlMesh`] with saber-specific geometry data.
+/// Extends [`MdlMesh`] with saber-specific geometry data for 176 fixed
+/// vertices. All lightsaber models use exactly `NUM_SABER_VERTS` (176)
+/// vertices for blade geometry.
 ///
 /// Binary layout: 20 extra bytes (0x14) after the 332-byte TriMesh header.
 /// Contains 3 relocated data pointers for saber vertex data and 2 runtime
 /// GL render pool IDs (allocated by `GLRender::RequestPool` at load time,
 /// not meaningful in the binary file).
+///
+/// Semantic names from kotorblender: `off_saber_verts`, `off_saber_uv`,
+/// `off_saber_normals`, `inv_count1`, `inv_count2`.
 ///
 /// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`) and
 /// `ParseNode` allocation (`operator_new(0x1B0)`).
@@ -705,19 +710,14 @@ pub struct AabbNode {
 pub struct MdlSaber {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
-    /// Raw bytes of the saber extra header for roundtrip fidelity.
-    ///
-    /// Contains 3 data pointers (+0x00, +0x04, +0x08) and 2 GL pool IDs
-    /// (+0x0C, +0x10). The data pointers are file-relative offsets that
-    /// become stale after re-serialization. The GL pool IDs are runtime-only
-    /// values (zeroed or stale in the binary file).
-    ///
-    /// Empty for newly constructed saber meshes.
-    pub saber_header_raw: Vec<u8>,
-    /// Raw payload referenced by saber extra pointer at +0x00.
-    pub saber_data_0_raw: Vec<u8>,
-    /// Raw payload referenced by saber extra pointer at +0x04.
-    pub saber_data_1_raw: Vec<u8>,
-    /// Raw payload referenced by saber extra pointer at +0x08.
-    pub saber_data_2_raw: Vec<u8>,
+    /// Saber vertex positions (176 × vec3). Saber extra +0x00 pointer.
+    pub saber_verts: Vec<[f32; 3]>,
+    /// Saber texture coordinates (176 × vec2). Saber extra +0x04 pointer.
+    pub saber_uvs: Vec<[f32; 2]>,
+    /// Saber vertex normals (176 × vec3). Saber extra +0x08 pointer.
+    pub saber_normals: Vec<[f32; 3]>,
+    /// GL vertex pool ID (runtime-only, stale in binary). Saber extra +0x0C.
+    pub gl_pool_vert: u32,
+    /// GL index pool ID (runtime-only, stale in binary). Saber extra +0x10.
+    pub gl_pool_index: u32,
 }

@@ -537,6 +537,38 @@ pub(crate) mod dangly_offsets {
     pub const DATA_PTR: usize = 0x18;
 }
 
+/// Offsets within a Saber extra header (relative to saber extra start,
+/// i.e. byte 0x19C from the node base, immediately after the TriMesh header).
+///
+/// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`).
+/// Semantic names from kotorblender (`reader.py` saber reading path).
+/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+pub(crate) mod saber_offsets {
+    /// Saber vertex positions pointer (u32, relocated). Extra +0x00.
+    ///
+    /// Points to `NUM_SABER_VERTS` × vec3 (12 bytes each) in the MDL content blob.
+    pub const VERTS_PTR: usize = 0x00;
+    /// Saber texture coordinates pointer (u32, relocated). Extra +0x04.
+    ///
+    /// Points to `NUM_SABER_VERTS` × vec2 (8 bytes each) in the MDL content blob.
+    pub const UVS_PTR: usize = 0x04;
+    /// Saber normal vectors pointer (u32, relocated). Extra +0x08.
+    ///
+    /// Points to `NUM_SABER_VERTS` × vec3 (12 bytes each) in the MDL content blob.
+    pub const NORMALS_PTR: usize = 0x08;
+    /// GL vertex pool ID (runtime-only, allocated by `GLRender::RequestPool`). Extra +0x0C.
+    pub const GL_POOL_VERT: usize = 0x0C;
+    /// GL index pool ID (runtime-only, allocated by `GLRender::RequestPool`). Extra +0x10.
+    pub const GL_POOL_INDEX: usize = 0x10;
+}
+
+/// Fixed number of saber vertices per blade mesh.
+///
+/// All lightsaber models use exactly 176 vertices — confirmed by
+/// kotorblender (`NUM_SABER_VERTS = 176`), reone (`kNumSaberSegments = 20`,
+/// `kNumSaberSegmentVertices = 4`, computed layout), and vanilla K1 hex dumps.
+pub(crate) const NUM_SABER_VERTS: usize = 176;
+
 /// Bitflags for node type identification in the on-disk binary format.
 ///
 /// Node type constants verified at `0x00740a18` in `swkotor.exe`:

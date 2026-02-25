@@ -282,10 +282,11 @@ fn create_test_model() -> Mdl {
                 render: true,
                 ..MdlMesh::default()
             },
-            saber_header_raw: vec![],
-            saber_data_0_raw: vec![],
-            saber_data_1_raw: vec![],
-            saber_data_2_raw: vec![],
+            saber_verts: vec![],
+            saber_uvs: vec![],
+            saber_normals: vec![],
+            gl_pool_vert: 0,
+            gl_pool_index: 0,
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
@@ -527,7 +528,8 @@ fn test_read_synthetic_mdl() {
         assert_eq!(saber_data.mesh.vertex_count, 3);
         assert_eq!(saber_data.mesh.faces.len(), 1);
         assert!(saber_data.mesh.render);
-        assert_eq!(saber_data.saber_header_raw.len(), 20);
+        assert_eq!(saber_data.gl_pool_vert, 0);
+        assert_eq!(saber_data.gl_pool_index, 0);
     } else {
         panic!("saber_blade should have Saber node data");
     }

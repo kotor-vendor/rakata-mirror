@@ -1729,7 +1729,7 @@ Each node in the AABB binary search tree occupies 40 bytes (0x28). Confirmed via
 
 The two GL pool fields are runtime-only (allocated by `GLRender::RequestPool`), not from binary data. Pool 1 size: `DAT_00740a50 << 5` (saber_segments * 32). Pool 2 size: `DAT_00740a4c * DAT_00740a54 * 20` (saber planes * saber segments * 20).
 
-**Rust Impact**: Lightsaber has 3 relocated data pointers plus 2 runtime GL pool IDs. For roundtrip, preserve all 20 bytes; the GL pool fields will contain stale values in the binary file (zeroed or previous allocation IDs) but must be preserved for byte-exact roundtrip.
+**Rust Impact**: All 20 bytes are fully typed on `MdlSaber`: `saber_verts` (176 × vec3), `saber_uvs` (176 × vec2), `saber_normals` (176 × vec3), `gl_pool_vert` (u32), `gl_pool_index` (u32). Semantic names confirmed by kotorblender (`off_saber_verts`, `off_saber_uv`, `off_saber_normals`, `NUM_SABER_VERTS = 176`). The reader structurally parses all three arrays at known fixed sizes — no heuristic span recovery needed.
 
 #### Complete Node Type Size Summary
 

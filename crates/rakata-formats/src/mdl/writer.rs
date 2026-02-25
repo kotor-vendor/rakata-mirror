@@ -9,8 +9,9 @@ use super::controllers::MdlController;
 use super::types::MdlNodeData;
 use super::{
     aabb_offsets, anim_mesh_offsets, dangly_offsets, header_offsets, mesh_offsets, node_offsets,
-    skin_offsets, Mdl, MdlError, MdlNode, AABB_EXTRA_SIZE, ANIM_MESH_EXTRA_SIZE, DANGLY_EXTRA_SIZE,
-    MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE, NODE_HEADER_SIZE, SABER_EXTRA_SIZE, SKIN_EXTRA_SIZE,
+    saber_offsets, skin_offsets, Mdl, MdlError, MdlNode, AABB_EXTRA_SIZE, ANIM_MESH_EXTRA_SIZE,
+    DANGLY_EXTRA_SIZE, MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE, NODE_HEADER_SIZE, SABER_EXTRA_SIZE,
+    SKIN_EXTRA_SIZE,
 };
 
 /// Writes an MDL file structure to a writer.
@@ -52,23 +53,6 @@ pub fn write_mdl_with_mdx_to_vec(mdl: &Mdl) -> Result<super::MdlWriteResult, Mdl
         mdl_bytes,
         mdx_bytes,
     })
-}
-
-/// Reads a u32 value from a raw header byte slice at a given field offset.
-///
-/// Used by writer functions to recover original source pointer values from
-/// preserved header bytes. Returns 0 if the header is the wrong size or the
-/// offset is out of bounds.
-fn read_source_ptr(header_raw: &[u8], expected_size: usize, ptr_field: usize) -> u32 {
-    if header_raw.len() == expected_size && ptr_field + 4 <= expected_size {
-        u32::from_le_bytes(
-            header_raw[ptr_field..ptr_field + 4]
-                .try_into()
-                .expect("slice len checked"),
-        )
-    } else {
-        0
-    }
 }
 
 /// Entry for deferred MDX writing. Collected during the node DFS traversal,
@@ -2138,56 +2122,79 @@ impl MdlWriter {
         Ok(node_ptr)
     }
 
-    /// Writes the 20-byte Saber extra header (raw blob only).
+    /// Writes the 20-byte Saber extra header from typed fields.
     ///
-    /// Contains 3 relocated data pointers and 2 runtime GL pool IDs.
-    /// Pointer targets are written by [`write_saber_arrays`].
+    /// Data pointers are placeholders (backpatched by [`write_saber_arrays`]).
+    /// GL pool IDs are preserved for roundtrip fidelity (runtime-only values).
     fn write_saber_header(&mut self, saber: &super::MdlSaber) -> Result<u64, MdlError> {
         let header_pos = self.buffer.position();
-        if saber.saber_header_raw.len() == SABER_EXTRA_SIZE {
-            self.buffer.write_all(&saber.saber_header_raw)?;
-        } else {
-            self.buffer.write_all(&[0u8; SABER_EXTRA_SIZE])?;
-        }
+
+        // Write 20 zero bytes as base, then backpatch GL pool IDs.
+        self.buffer.write_all(&[0u8; SABER_EXTRA_SIZE])?;
+        let save = self.buffer.position();
+
+        // Data pointers at +0x00, +0x04, +0x08 are backpatched by write_saber_arrays.
+        self.write_u32_at(header_pos, saber_offsets::GL_POOL_VERT, saber.gl_pool_vert)?;
+        self.write_u32_at(
+            header_pos,
+            saber_offsets::GL_POOL_INDEX,
+            saber.gl_pool_index,
+        )?;
+
+        self.buffer.set_position(save);
         Ok(header_pos)
     }
 
-    /// Writes the three saber raw data payloads and backpatches header pointers.
+    /// Writes the three saber vertex arrays and backpatches header pointers.
     fn write_saber_arrays(
         &mut self,
         saber: &super::MdlSaber,
         saber_header_pos: u64,
     ) -> Result<(), MdlError> {
-        let source_ptr =
-            |field: usize| read_source_ptr(&saber.saber_header_raw, SABER_EXTRA_SIZE, field);
+        // Write saber_verts (vec3 × N)
+        let verts_ptr = if !saber.saber_verts.is_empty() {
+            let p = self.buffer.position() as u32 - 12;
+            for v in &saber.saber_verts {
+                write_f32(&mut self.buffer, v[0])?;
+                write_f32(&mut self.buffer, v[1])?;
+                write_f32(&mut self.buffer, v[2])?;
+            }
+            p
+        } else {
+            0
+        };
 
-        let mut entries = vec![
-            (0usize, saber.saber_data_0_raw.as_slice(), source_ptr(0)),
-            (4usize, saber.saber_data_1_raw.as_slice(), source_ptr(4)),
-            (8usize, saber.saber_data_2_raw.as_slice(), source_ptr(8)),
-        ];
+        // Write saber_uvs (vec2 × N)
+        let uvs_ptr = if !saber.saber_uvs.is_empty() {
+            let p = self.buffer.position() as u32 - 12;
+            for v in &saber.saber_uvs {
+                write_f32(&mut self.buffer, v[0])?;
+                write_f32(&mut self.buffer, v[1])?;
+            }
+            p
+        } else {
+            0
+        };
 
-        if entries.iter().any(|(_, _, src)| *src > 0) {
-            entries.sort_by_key(|(_, _, src)| if *src > 0 { *src } else { u32::MAX });
-        }
+        // Write saber_normals (vec3 × N)
+        let normals_ptr = if !saber.saber_normals.is_empty() {
+            let p = self.buffer.position() as u32 - 12;
+            for v in &saber.saber_normals {
+                write_f32(&mut self.buffer, v[0])?;
+                write_f32(&mut self.buffer, v[1])?;
+                write_f32(&mut self.buffer, v[2])?;
+            }
+            p
+        } else {
+            0
+        };
 
-        for (ptr_off, data, src_ptr) in entries {
-            let ptr = if !data.is_empty() {
-                let p = self.buffer.position() as u32 - 12;
-                self.buffer.write_all(data)?;
-                p
-            } else if src_ptr > 0 {
-                // Preserve non-null pointer semantics when source had a payload.
-                self.buffer.position() as u32 - 12
-            } else {
-                0
-            };
-
-            let save = self.buffer.position();
-            self.buffer.set_position(saber_header_pos + ptr_off as u64);
-            write_u32(&mut self.buffer, ptr)?;
-            self.buffer.set_position(save);
-        }
+        // Backpatch data pointers in the saber header.
+        let save = self.buffer.position();
+        self.write_u32_at(saber_header_pos, saber_offsets::VERTS_PTR, verts_ptr)?;
+        self.write_u32_at(saber_header_pos, saber_offsets::UVS_PTR, uvs_ptr)?;
+        self.write_u32_at(saber_header_pos, saber_offsets::NORMALS_PTR, normals_ptr)?;
+        self.buffer.set_position(save);
 
         Ok(())
     }

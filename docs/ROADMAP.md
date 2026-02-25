@@ -48,7 +48,8 @@ Current release positioning: `v0.2.0` is the baseline release. Active work is mo
 2.  **Models (MDL/MDX) (Priority: High)**:
     *   Full binary reader/writer graduating from the Phase 7 inspection spike.
     *   Covers geometry, node hierarchy, controllers, and MDX vertex data.
-    *   Ghidra audit (Slice 1) in progress: MdlNodeTriMesh field map complete (57 confirmed + 5 confirmed unused + 5 likely + 1 unresolved out of 332 bytes). Binary loading pipeline, model header, and node header layouts documented. Non-trimesh node types (Light, Camera, Reference, Emitter) next.
+    *   Non-skin-first MDX ordering matches vanilla; future: auto-detect ordering for files from mdlops/PyKotor to support reading and re-exporting modded assets with correct vanilla-format output.
+    *   Ghidra audit complete: all node types, binary header layouts, and MDX data flow documented in `docs/notes/evidence_log.md`.
 3.  **Resource linter (Priority: High)**:
     *   Validate mod GFF files against engine-derived field schemas. Goal: catch crash-causing errors in mods before they hit the engine.
     *   Phase 0: Ghidra audit of each `LoadFromGFF` function to build per-type field manifests (label, GFF type, required/optional, defaults, valid ranges).

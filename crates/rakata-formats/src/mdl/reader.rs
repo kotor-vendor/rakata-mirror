@@ -1,4 +1,24 @@
 //! MDL binary reader.
+//!
+//! The reader uses a two-pass architecture:
+//!
+//! **Pass 1 (node tree):** Recursive DFS traversal of the node hierarchy. Each
+//! node's headers and type-specific extra data are parsed, and mesh nodes
+//! collect an `MdxMeshInfo` descriptor with stride, vertex count, and
+//! per-attribute byte offsets. Vertex attribute arrays are left empty at this
+//! stage — only structural metadata is captured.
+//!
+//! **Pass 2 (MDX vertex population):** After the full tree is built, vertex
+//! data is populated from the MDX buffer (or from MDL content-blob fallback
+//! positions when no MDX is present). Meshes are visited in non-skin-first
+//! order — all non-skin meshes in DFS order, then all skin meshes in DFS
+//! order — matching the BioWare engine's canonical MDX layout. A cumulative
+//! cursor advances through the MDX buffer, reading interleaved vertex
+//! attributes and skipping terminator/alignment padding between meshes.
+//!
+//! This two-pass design decouples the node parse order (DFS) from the MDX
+//! data order (non-skin-first), enabling correct vertex assignment for vanilla
+//! game files where these orders differ.
 
 use std::io::{Cursor, Read, Seek, SeekFrom};
 
@@ -6,14 +26,14 @@ use crate::binary::{check_slice_in_bounds, read_f32, read_u16, read_u32, read_u8
 
 use super::controllers::{MdlController, MdlControllerType, MdlKey};
 use super::types::{
-    MdlAabb, MdlAnimMesh, MdlCamera, MdlDangly, MdlLight, MdlMesh, MdlNodeData, MdlReference,
-    MdlSaber, MdlSkin,
+    AabbNode, MdlAabb, MdlAnimMesh, MdlCamera, MdlDangly, MdlLight, MdlMesh, MdlNodeData,
+    MdlRawArray, MdlReference, MdlSaber, MdlSkin,
 };
 use super::{
-    anim_mesh_offsets, dangly_offsets, header_offsets, mesh_offsets, node_flags, node_offsets,
-    skin_offsets, Mdl, MdlError, MdlNode, AABB_EXTRA_SIZE, ANIM_MESH_EXTRA_SIZE, DANGLY_EXTRA_SIZE,
-    EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE, MDL_WRAPPER_SIZE, MESH_EXTRA_SIZE,
-    NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE, SABER_EXTRA_SIZE, SKIN_EXTRA_SIZE,
+    aabb_offsets, anim_mesh_offsets, dangly_offsets, header_offsets, mesh_offsets, node_flags,
+    node_offsets, skin_offsets, Mdl, MdlError, MdlNode, AABB_EXTRA_SIZE, ANIM_MESH_EXTRA_SIZE,
+    DANGLY_EXTRA_SIZE, EMITTER_EXTRA_SIZE, LIGHT_EXTRA_SIZE, MAX_FACE_SIZE, MDL_WRAPPER_SIZE,
+    MESH_EXTRA_SIZE, NODE_HEADER_SIZE, REFERENCE_EXTRA_SIZE, SABER_EXTRA_SIZE, SKIN_EXTRA_SIZE,
 };
 
 /// Reads an MDL file from the given reader.
@@ -40,8 +60,122 @@ pub fn read_mdl<R: Read>(reader: &mut R, mdx_bytes: Option<&[u8]>) -> Result<Mdl
     tracing::instrument(level = "debug", skip(bytes, mdx_bytes), fields(bytes_len = bytes.len()))
 )]
 pub fn read_mdl_from_bytes(bytes: &[u8], mdx_bytes: Option<&[u8]>) -> Result<Mdl, MdlError> {
-    read_mdl_from_cursor(&mut Cursor::new(bytes), mdx_bytes)
+    let mut mdl = read_mdl_from_cursor(&mut Cursor::new(bytes), mdx_bytes)?;
+    mdl.source_mdl_bytes = Some(bytes.to_vec());
+    Ok(mdl)
 }
+
+// ---------------------------------------------------------------------------
+// Two-pass MDX reading infrastructure
+// ---------------------------------------------------------------------------
+
+/// Metadata collected during Pass 1 (DFS tree parse) for deferred MDX reading.
+///
+/// During Pass 1, the tree is built with empty vertex arrays on every mesh.
+/// Each mesh's MDX-relevant metadata is stored here so that Pass 2 can read
+/// vertex data in the correct ordering (non-skin-first, matching the writer).
+struct MdxMeshInfo {
+    /// Per-vertex byte stride in the MDX data.
+    stride: u32,
+    /// Number of vertices declared in the mesh header.
+    vertex_count: usize,
+    /// Offset into the MDL content blob for position-only fallback data.
+    /// (mesh header +0x148 — this is an MDL content offset, NOT an MDX offset.)
+    mdx_data_offset: usize,
+    /// Per-attribute byte offsets within the interleaved stride (-1 = absent).
+    pos_off: i32,
+    norm_off: i32,
+    color_off: i32,
+    uv1_off: i32,
+    uv2_off: i32,
+    uv3_off: i32,
+    uv4_off: i32,
+    tangent_off: i32,
+    /// Whether this mesh belongs to a Skin node (affects MDX ordering).
+    is_skin: bool,
+    /// DFS traversal index among all mesh nodes (for mapping back to tree).
+    #[allow(dead_code)] // kept for debugging context, not consumed by production code
+    dfs_index: usize,
+}
+
+/// Vertex data read from MDX for a single mesh, ready to be applied to the tree.
+#[derive(Default)]
+struct MdxVertexData {
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    vertex_colors: Vec<[u8; 4]>,
+    uv1: Vec<[f32; 2]>,
+    uv2: Vec<[f32; 2]>,
+    uv3: Vec<[f32; 2]>,
+    uv4: Vec<[f32; 2]>,
+    tangent_space: Vec<[[f32; 3]; 3]>,
+    mdx_rows_raw: Vec<Vec<u8>>,
+    /// If the MDX data was truncated, the clamped vertex count.
+    clamped_vertex_count: Option<u16>,
+}
+
+// ---------------------------------------------------------------------------
+// Shared reader helpers
+// ---------------------------------------------------------------------------
+
+/// Reads a u32 pointer value from the byte buffer at `mesh_header_offset + field_offset`.
+///
+/// Returns 0 if the offset is out of bounds.
+/// Used by mesh subtype readers (Dangly, Saber) to get CExoArray pointers from
+/// the TriMesh header for `PtrSpanResolver` boundary detection.
+fn read_mesh_ptr_at(bytes: &[u8], mesh_header_offset: usize, field_offset: usize) -> usize {
+    let abs = mesh_header_offset + field_offset;
+    if abs + 4 <= bytes.len() {
+        usize::try_from(u32::from_le_bytes(
+            bytes[abs..abs + 4].try_into().expect("slice len checked"),
+        ))
+        .unwrap_or(0)
+    } else {
+        0
+    }
+}
+
+/// Sorted, deduplicated pointer list for span-based payload recovery.
+///
+/// Subtype readers need to determine the byte extent of pointer-backed payloads
+/// by finding the next known pointer after a given address. This struct captures
+/// the sorted pointer set once and provides efficient lookup.
+struct PtrSpanResolver {
+    sorted: Vec<usize>,
+}
+
+impl PtrSpanResolver {
+    fn new(mut ptrs: Vec<usize>) -> Self {
+        ptrs.sort_unstable();
+        ptrs.dedup();
+        Self { sorted: ptrs }
+    }
+
+    /// Returns the smallest known pointer strictly greater than `ptr`.
+    fn next_after(&self, ptr: usize) -> Option<usize> {
+        self.sorted.iter().copied().find(|&c| c > ptr)
+    }
+}
+
+/// Reads a raw byte span from the buffer at the given pointer and length.
+///
+/// Returns an empty vec if the pointer is zero, the length is zero, or the
+/// span extends beyond the buffer.
+fn read_raw_span(bytes: &[u8], ptr: usize, len: usize) -> Vec<u8> {
+    if ptr == 0 || len == 0 || ptr >= bytes.len() {
+        return Vec::new();
+    }
+    let end = ptr.saturating_add(len).min(bytes.len());
+    if end <= ptr {
+        Vec::new()
+    } else {
+        bytes[ptr..end].to_vec()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Top-level reader
+// ---------------------------------------------------------------------------
 
 fn read_mdl_from_cursor<R: Read + Seek>(
     reader: &mut R,
@@ -128,14 +262,50 @@ fn read_mdl_from_cursor<R: Read + Seek>(
         }
     }
 
-    // 4. Recursive Tree Traversal
-    let root = read_node(bytes, root_node_offset, &names, mdx_bytes, None)?;
+    // 4. Pass 1: Recursive tree traversal (no MDX reading).
+    // Builds the complete node tree with empty vertex arrays on meshes.
+    // MDX metadata is collected into `mdx_infos` for Pass 2.
+    let mut mdx_infos: Vec<MdxMeshInfo> = Vec::new();
+    let mut dfs_mesh_counter: usize = 0;
+    let mut root = read_node(
+        bytes,
+        root_node_offset,
+        &names,
+        None,
+        None,
+        &mut mdx_infos,
+        &mut dfs_mesh_counter,
+    )?;
+
+    // 5. Pass 2: Populate vertex data from MDX or MDL content.
+    //
+    // MDX vertex data is laid out in non-skin-first order (BioWare vanilla
+    // convention): all non-skin meshes first in DFS order, then all skin
+    // meshes in DFS order. The writer uses this same ordering.
+    //
+    // TODO: MDX ordering auto-detection for modded files.
+    //
+    // Currently assumes non-skin-first ordering (matches BioWare vanilla).
+    // Files produced by mdlops (DFS order) or PyKotor (node-ID order) with
+    // mixed skin/non-skin mesh nodes will get vertex data misassigned.
+    //
+    // Future: detect ordering via sentinel float scanning — check for 10M/1M
+    // sentinel values at expected positions for each candidate ordering, pick
+    // the one that matches. See vanilla-inspector's `diagnose_mdx_strategies()`
+    // for the 10-strategy approach.
+    if let Some(mdx) = mdx_bytes {
+        populate_mdx_data(&mut root, mdx, &mdx_infos)?;
+    } else {
+        populate_content_positions(&mut root, bytes, &mdx_infos)?;
+    }
 
     Ok(Mdl {
         root_node: root,
         supermodel_name,
         node_count,
         classification,
+        source_mdl_bytes: None,
+        source_mdx_bytes: mdx_bytes.map(|bytes| bytes.to_vec()),
     })
 }
 
@@ -143,8 +313,10 @@ fn read_node(
     bytes: &[u8],
     offset: usize,
     names: &[String],
-    mdx_bytes: Option<&[u8]>,
     parent_node_id: Option<u16>,
+    node_end_hint: Option<usize>,
+    mdx_infos: &mut Vec<MdxMeshInfo>,
+    dfs_mesh_counter: &mut usize,
 ) -> Result<MdlNode, MdlError> {
     // Basic Node Header check (0x44 = 68 bytes)
     check_slice_in_bounds(bytes, offset, NODE_HEADER_SIZE, "node_header")?;
@@ -308,13 +480,52 @@ fn read_node(
     // Priority: check mesh subtypes first (most specific), then non-mesh types,
     // then plain mesh, then base.
     let node_data = if (flags & node_flags::MESH) != 0 {
-        let mesh = read_mesh_header(bytes, current_offset, mdx_bytes)?;
+        let is_skin = (flags & node_flags::SKIN) != 0;
+        let mesh_idx = *dfs_mesh_counter;
+        *dfs_mesh_counter += 1;
+
+        let mut node_data_end_hint = node_end_hint.unwrap_or(bytes.len());
+        for ptr in [child_offset_ptr, controller_key_ptr, controller_data_ptr] {
+            if ptr > 0 {
+                node_data_end_hint = node_data_end_hint.min(ptr);
+            }
+        }
+
+        let has_mesh_subtype = (flags & node_flags::SKIN) != 0
+            || (flags & node_flags::ANIM) != 0
+            || (flags & node_flags::DANGLY) != 0
+            || (flags & node_flags::AABB) != 0
+            || (flags & node_flags::SABER) != 0;
+        let capture_internal_tail = !has_mesh_subtype
+            || (flags & node_flags::SKIN) != 0
+            || (flags & node_flags::DANGLY) != 0;
+
+        let (mesh, info) = read_mesh_header(
+            bytes,
+            current_offset,
+            is_skin,
+            mesh_idx,
+            node_data_end_hint,
+            capture_internal_tail,
+        )?;
+        mdx_infos.push(info);
 
         if (flags & node_flags::SABER) != 0 {
-            let saber = read_saber_extra(bytes, current_offset + MESH_EXTRA_SIZE, mesh)?;
+            let saber = read_saber_extra(
+                bytes,
+                current_offset + MESH_EXTRA_SIZE,
+                current_offset,
+                node_data_end_hint,
+                mesh,
+            )?;
             MdlNodeData::Saber(saber)
         } else if (flags & node_flags::AABB) != 0 {
-            let aabb = read_aabb_extra(bytes, current_offset + MESH_EXTRA_SIZE, mesh)?;
+            let aabb = read_aabb_extra(
+                bytes,
+                current_offset + MESH_EXTRA_SIZE,
+                node_data_end_hint,
+                mesh,
+            )?;
             MdlNodeData::Aabb(aabb)
         } else if (flags & node_flags::DANGLY) != 0 {
             let dangly = read_dangly_extra(bytes, current_offset + MESH_EXTRA_SIZE, mesh)?;
@@ -342,11 +553,35 @@ fn read_node(
 
     let mut children = Vec::with_capacity(child_count);
     if child_count > 0 && child_offset_ptr > 0 {
+        let mut child_ptrs = Vec::with_capacity(child_count);
         for i in 0..child_count {
             let ptr_loc = child_offset_ptr + (i * 4);
             let child_ptr =
                 crate::binary::checked_to_usize(read_u32(bytes, ptr_loc)?, "child_ptr")?;
-            let child_node = read_node(bytes, child_ptr, names, mdx_bytes, Some(node_id as u16))?;
+            child_ptrs.push(child_ptr);
+        }
+
+        for (i, child_ptr) in child_ptrs.iter().copied().enumerate() {
+            let mut child_end_hint: Option<usize> = None;
+            let mut consider_end = |candidate: Option<usize>| {
+                if let Some(end) = candidate.filter(|end| *end > child_ptr) {
+                    child_end_hint = Some(child_end_hint.map_or(end, |curr| curr.min(end)));
+                }
+            };
+            consider_end(child_ptrs.get(i + 1).copied());
+            consider_end((controller_key_ptr > 0).then_some(controller_key_ptr));
+            consider_end((controller_data_ptr > 0).then_some(controller_data_ptr));
+            consider_end(node_end_hint);
+
+            let child_node = read_node(
+                bytes,
+                child_ptr,
+                names,
+                Some(node_id as u16),
+                child_end_hint,
+                mdx_infos,
+                dfs_mesh_counter,
+            )?;
             children.push(child_node);
         }
     }
@@ -364,26 +599,78 @@ fn read_node(
     })
 }
 
+// ---------------------------------------------------------------------------
+// Mesh header (Pass 1 — no MDX reading)
+// ---------------------------------------------------------------------------
+
 fn read_mesh_header(
     bytes: &[u8],
     offset: usize,
-    mdx_bytes: Option<&[u8]>,
-) -> Result<MdlMesh, MdlError> {
+    is_skin: bool,
+    dfs_index: usize,
+    node_data_end_hint: usize,
+    capture_internal_tail: bool,
+) -> Result<(MdlMesh, MdxMeshInfo), MdlError> {
     use super::types::MdlFace;
 
     // Full mesh extra header is 332 bytes (MdlNodeTriMesh 0x50..0x19C).
     check_slice_in_bounds(bytes, offset, MESH_EXTRA_SIZE, "mesh_header")?;
-
-    // Store raw mesh header for roundtrip fidelity (reserved field rule).
-    // This preserves fields we don't actively use: bounding box, colors,
-    // texture names, UV parameters, and internal array headers.
-    let mesh_header_raw = bytes[offset..offset + MESH_EXTRA_SIZE].to_vec();
 
     let face_offset = crate::binary::checked_to_usize(
         read_u32(bytes, offset + mesh_offsets::FACE_ARRAY_OFFSET)?,
         "face_offset",
     )?;
     let face_count = read_u32(bytes, offset + mesh_offsets::FACE_COUNT)? as usize;
+
+    let vertex_indices_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + mesh_offsets::VERTEX_INDICES_ARRAY_PTR)?,
+        "vertex_indices_ptr",
+    )?;
+    let vertex_indices_count = read_u32(bytes, offset + mesh_offsets::VERTEX_INDICES_ARRAY_COUNT)?;
+    let vertex_indices_alloc = read_u32(bytes, offset + mesh_offsets::VERTEX_INDICES_ARRAY_ALLOC)?;
+
+    let left_over_faces_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + mesh_offsets::LEFT_OVER_FACES_ARRAY_PTR)?,
+        "left_over_faces_ptr",
+    )?;
+    let left_over_faces_count =
+        read_u32(bytes, offset + mesh_offsets::LEFT_OVER_FACES_ARRAY_COUNT)?;
+    let left_over_faces_alloc =
+        read_u32(bytes, offset + mesh_offsets::LEFT_OVER_FACES_ARRAY_ALLOC)?;
+
+    let vertex_indices_count_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + mesh_offsets::VERTEX_INDICES_COUNT_ARRAY_PTR)?,
+        "vertex_indices_count_ptr",
+    )?;
+    let vertex_indices_count_count = read_u32(
+        bytes,
+        offset + mesh_offsets::VERTEX_INDICES_COUNT_ARRAY_COUNT,
+    )?;
+    let vertex_indices_count_alloc = read_u32(
+        bytes,
+        offset + mesh_offsets::VERTEX_INDICES_COUNT_ARRAY_ALLOC,
+    )?;
+
+    let mdx_offsets_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + mesh_offsets::MDX_OFFSETS_ARRAY_PTR)?,
+        "mdx_offsets_ptr",
+    )?;
+    let mdx_offsets_count = read_u32(bytes, offset + mesh_offsets::MDX_OFFSETS_ARRAY_COUNT)?;
+    let mdx_offsets_alloc = read_u32(bytes, offset + mesh_offsets::MDX_OFFSETS_ARRAY_ALLOC)?;
+
+    let index_buffer_pools_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + mesh_offsets::INDEX_BUFFER_POOLS_ARRAY_PTR)?,
+        "index_buffer_pools_ptr",
+    )?;
+    let index_buffer_pools_count =
+        read_u32(bytes, offset + mesh_offsets::INDEX_BUFFER_POOLS_ARRAY_COUNT)?;
+    let index_buffer_pools_alloc =
+        read_u32(bytes, offset + mesh_offsets::INDEX_BUFFER_POOLS_ARRAY_ALLOC)?;
+
+    let shared_index_offset = read_u32(bytes, offset + mesh_offsets::SHARED_INDEX_OFFSET)? as i32;
+    let shared_index_pool = read_u32(bytes, offset + mesh_offsets::SHARED_INDEX_POOL)? as i32;
+    let shared_index_size = read_u32(bytes, offset + mesh_offsets::SHARED_INDEX_SIZE)? as i32;
+    let indices_per_face = read_u32(bytes, offset + mesh_offsets::INDICES_PER_FACE)?;
 
     // Vertex info from Ghidra-verified offsets.
     let vertex_count = read_u16(bytes, offset + mesh_offsets::VERTEX_COUNT)? as usize;
@@ -393,6 +680,68 @@ fn read_mesh_header(
     // Render/shadow flags from Ghidra-verified offsets.
     let render = read_u8(bytes, offset + mesh_offsets::RENDER)? != 0;
     let shadow = read_u8(bytes, offset + mesh_offsets::SHADOW)? != 0;
+
+    // Bounding box and sphere.
+    let bounding_min = [
+        read_f32(bytes, offset + mesh_offsets::BOUNDING_MIN)?,
+        read_f32(bytes, offset + mesh_offsets::BOUNDING_MIN + 4)?,
+        read_f32(bytes, offset + mesh_offsets::BOUNDING_MIN + 8)?,
+    ];
+    let bounding_max = [
+        read_f32(bytes, offset + mesh_offsets::BOUNDING_MAX)?,
+        read_f32(bytes, offset + mesh_offsets::BOUNDING_MAX + 4)?,
+        read_f32(bytes, offset + mesh_offsets::BOUNDING_MAX + 8)?,
+    ];
+    let bsphere_radius = read_f32(bytes, offset + mesh_offsets::BSPHERE_RADIUS)?;
+    let bsphere_center = [
+        read_f32(bytes, offset + mesh_offsets::BSPHERE_CENTER)?,
+        read_f32(bytes, offset + mesh_offsets::BSPHERE_CENTER + 4)?,
+        read_f32(bytes, offset + mesh_offsets::BSPHERE_CENTER + 8)?,
+    ];
+
+    // Colors.
+    let diffuse_color = [
+        read_f32(bytes, offset + mesh_offsets::DIFFUSE_COLOR)?,
+        read_f32(bytes, offset + mesh_offsets::DIFFUSE_COLOR + 4)?,
+        read_f32(bytes, offset + mesh_offsets::DIFFUSE_COLOR + 8)?,
+    ];
+    let ambient_color = [
+        read_f32(bytes, offset + mesh_offsets::AMBIENT_COLOR)?,
+        read_f32(bytes, offset + mesh_offsets::AMBIENT_COLOR + 4)?,
+        read_f32(bytes, offset + mesh_offsets::AMBIENT_COLOR + 8)?,
+    ];
+    let transparency_hint = read_u32(bytes, offset + mesh_offsets::TRANSPARENCY_HINT)? as i32;
+
+    // Texture names (null-terminated char[32]).
+    let read_texture_name = |tex_offset: usize| -> String {
+        let start = offset + tex_offset;
+        let end = start + mesh_offsets::TEXTURE_NAME_SIZE;
+        if end <= bytes.len() {
+            let raw = &bytes[start..end];
+            let nul = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
+            String::from_utf8_lossy(&raw[..nul]).into_owned()
+        } else {
+            String::new()
+        }
+    };
+    let texture_0 = read_texture_name(mesh_offsets::TEXTURE_0);
+    let texture_1 = read_texture_name(mesh_offsets::TEXTURE_1);
+
+    // UV animation.
+    let animate_uv = read_u32(bytes, offset + mesh_offsets::ANIMATE_UV)? as i32;
+    let uv_direction_x = read_f32(bytes, offset + mesh_offsets::UV_DIRECTION_X)?;
+    let uv_direction_y = read_f32(bytes, offset + mesh_offsets::UV_DIRECTION_Y)?;
+    let uv_jitter = read_f32(bytes, offset + mesh_offsets::UV_JITTER)?;
+    let uv_jitter_speed = read_f32(bytes, offset + mesh_offsets::UV_JITTER_SPEED)?;
+
+    // Remaining scalar/boolean fields.
+    let texture_channel_count = read_u16(bytes, offset + mesh_offsets::TEXTURE_CHANNEL_COUNT)?;
+    let light_mapped = read_u8(bytes, offset + mesh_offsets::LIGHT_MAPPED)? != 0;
+    let rotate_texture = read_u8(bytes, offset + mesh_offsets::ROTATE_TEXTURE)? != 0;
+    let is_background_geometry =
+        read_u8(bytes, offset + mesh_offsets::IS_BACKGROUND_GEOMETRY)? != 0;
+    let beaming = read_u8(bytes, offset + mesh_offsets::BEAMING)? != 0;
+    let total_surface_area = read_f32(bytes, offset + mesh_offsets::TOTAL_SURFACE_AREA)?;
 
     // Read Faces — MaxFace is 32 bytes per entry.
     let mut faces = Vec::with_capacity(face_count);
@@ -430,140 +779,500 @@ fn read_mesh_header(
         }
     }
 
+    // Preserve TriMesh internal array payloads used by vanilla files.
+    // Most are plain POD arrays; `vertex_indices_count` commonly points to a
+    // larger opaque blob that can include nested relocated data structures.
+    let resolver = PtrSpanResolver::new(vec![
+        vertex_indices_ptr,
+        left_over_faces_ptr,
+        vertex_indices_count_ptr,
+        mdx_offsets_ptr,
+        index_buffer_pools_ptr,
+        node_data_end_hint,
+    ]);
+
+    let vertex_indices_len = usize::try_from(vertex_indices_count)
+        .ok()
+        .and_then(|c| c.checked_mul(2))
+        .unwrap_or(0);
+    let left_over_faces_len = usize::try_from(left_over_faces_count)
+        .ok()
+        .and_then(|c| c.checked_mul(2))
+        .unwrap_or(0);
+    let mdx_offsets_len = usize::try_from(mdx_offsets_count)
+        .ok()
+        .and_then(|c| c.checked_mul(4))
+        .unwrap_or(0);
+    let index_buffer_pools_len = usize::try_from(index_buffer_pools_count)
+        .ok()
+        .and_then(|c| c.checked_mul(4))
+        .unwrap_or(0);
+
+    let vertex_indices_count_len = if vertex_indices_count_ptr > 0 {
+        let span_to_next = resolver
+            .next_after(vertex_indices_count_ptr)
+            .map(|next| next.saturating_sub(vertex_indices_count_ptr));
+        if vertex_indices_count_count == 0 {
+            span_to_next.unwrap_or(0)
+        } else {
+            let mut len = usize::try_from(vertex_indices_count_count)
+                .ok()
+                .and_then(|c| c.checked_mul(12))
+                .unwrap_or(0);
+
+            // Embedded-position variant: payload is 4-byte tag + vertex_count*12.
+            if vertex_indices_count_count == 1
+                && mdx_data_offset == vertex_indices_count_ptr.saturating_add(4)
+            {
+                let expected = vertex_count
+                    .checked_mul(12)
+                    .and_then(|n| n.checked_add(4))
+                    .unwrap_or(0);
+                len = len.max(expected);
+            }
+
+            // Never let this inferred payload overlap the next known pointer.
+            // Some vanilla meshes use count==1 with mdx_data_offset==ptr+4
+            // but still place subsequent arrays before `4 + vertex_count*12`.
+            if let Some(span) = span_to_next {
+                if span > 0 {
+                    len = len.min(span);
+                }
+            }
+
+            len
+        }
+    } else {
+        0
+    };
+
+    let vertex_indices_array = MdlRawArray {
+        data: read_raw_span(bytes, vertex_indices_ptr, vertex_indices_len),
+        count: vertex_indices_count,
+        allocated: vertex_indices_alloc,
+        source_ptr: vertex_indices_ptr as u32,
+    };
+    let left_over_faces_array = MdlRawArray {
+        data: read_raw_span(bytes, left_over_faces_ptr, left_over_faces_len),
+        count: left_over_faces_count,
+        allocated: left_over_faces_alloc,
+        source_ptr: left_over_faces_ptr as u32,
+    };
+    let vertex_indices_count_array = MdlRawArray {
+        data: read_raw_span(bytes, vertex_indices_count_ptr, vertex_indices_count_len),
+        count: vertex_indices_count_count,
+        allocated: vertex_indices_count_alloc,
+        source_ptr: vertex_indices_count_ptr as u32,
+    };
+    let mdx_offsets_array = MdlRawArray {
+        data: read_raw_span(bytes, mdx_offsets_ptr, mdx_offsets_len),
+        count: mdx_offsets_count,
+        allocated: mdx_offsets_alloc,
+        source_ptr: mdx_offsets_ptr as u32,
+    };
+    let index_buffer_pools_array = MdlRawArray {
+        data: read_raw_span(bytes, index_buffer_pools_ptr, index_buffer_pools_len),
+        count: index_buffer_pools_count,
+        allocated: index_buffer_pools_alloc,
+        source_ptr: index_buffer_pools_ptr as u32,
+    };
+
+    let internal_tail_raw = if capture_internal_tail && node_data_end_hint < bytes.len() {
+        let mut tail_start = 0usize;
+        let bump_end = |curr: &mut usize, ptr: usize, len: usize| {
+            if ptr > 0 && len > 0 {
+                *curr = (*curr).max(ptr.saturating_add(len));
+            }
+        };
+        bump_end(
+            &mut tail_start,
+            face_offset,
+            face_count.saturating_mul(MAX_FACE_SIZE),
+        );
+        bump_end(&mut tail_start, vertex_indices_ptr, vertex_indices_len);
+        bump_end(&mut tail_start, left_over_faces_ptr, left_over_faces_len);
+        bump_end(
+            &mut tail_start,
+            vertex_indices_count_ptr,
+            vertex_indices_count_len,
+        );
+        bump_end(&mut tail_start, mdx_offsets_ptr, mdx_offsets_len);
+        bump_end(
+            &mut tail_start,
+            index_buffer_pools_ptr,
+            index_buffer_pools_len,
+        );
+
+        let tail_end = node_data_end_hint.min(bytes.len());
+        if tail_start > 0 && tail_end > tail_start {
+            bytes[tail_start..tail_end].to_vec()
+        } else {
+            Vec::new()
+        }
+    } else {
+        Vec::new()
+    };
+
     // Read per-attribute byte offsets from mesh header (+0x104..+0x120).
     // Each is an i32; value -1 (0xFFFFFFFF) means not present.
-    let pos_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_POSITION_OFFSET)? as i32;
-    let norm_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_NORMAL_OFFSET)? as i32;
-    let color_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_COLOR_OFFSET)? as i32;
-    let uv1_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_UV1_OFFSET)? as i32;
-    let uv2_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_UV2_OFFSET)? as i32;
-    let uv3_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_UV3_OFFSET)? as i32;
-    let uv4_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_UV4_OFFSET)? as i32;
-    let tangent_attr_off = read_u32(bytes, offset + mesh_offsets::MDX_TANGENT_SPACE_OFFSET)? as i32;
+    let pos_off = read_u32(bytes, offset + mesh_offsets::MDX_POSITION_OFFSET)? as i32;
+    let norm_off = read_u32(bytes, offset + mesh_offsets::MDX_NORMAL_OFFSET)? as i32;
+    let color_off = read_u32(bytes, offset + mesh_offsets::MDX_COLOR_OFFSET)? as i32;
+    let uv1_off = read_u32(bytes, offset + mesh_offsets::MDX_UV1_OFFSET)? as i32;
+    let uv2_off = read_u32(bytes, offset + mesh_offsets::MDX_UV2_OFFSET)? as i32;
+    let uv3_off = read_u32(bytes, offset + mesh_offsets::MDX_UV3_OFFSET)? as i32;
+    let uv4_off = read_u32(bytes, offset + mesh_offsets::MDX_UV4_OFFSET)? as i32;
+    let tangent_off = read_u32(bytes, offset + mesh_offsets::MDX_TANGENT_SPACE_OFFSET)? as i32;
 
-    // Read vertex attributes from MDX if available.
-    let mut positions = Vec::new();
-    let mut normals = Vec::new();
-    let mut vertex_colors = Vec::new();
-    let mut uv1 = Vec::new();
-    let mut uv2 = Vec::new();
-    let mut uv3 = Vec::new();
-    let mut uv4 = Vec::new();
-    let mut tangent_space = Vec::new();
+    let info = MdxMeshInfo {
+        stride: vertex_stride,
+        vertex_count,
+        mdx_data_offset,
+        pos_off,
+        norm_off,
+        color_off,
+        uv1_off,
+        uv2_off,
+        uv3_off,
+        uv4_off,
+        tangent_off,
+        is_skin,
+        dfs_index,
+    };
 
-    if let Some(mdx) = mdx_bytes {
-        if vertex_count > 0 && vertex_stride > 0 {
-            let stride = vertex_stride as usize;
+    let mesh = MdlMesh {
+        bounding_min,
+        bounding_max,
+        bsphere_radius,
+        bsphere_center,
+        diffuse_color,
+        ambient_color,
+        transparency_hint,
+        texture_0,
+        texture_1,
+        animate_uv,
+        uv_direction_x,
+        uv_direction_y,
+        uv_jitter,
+        uv_jitter_speed,
+        texture_channel_count,
+        light_mapped,
+        rotate_texture,
+        is_background_geometry,
+        beaming,
+        total_surface_area,
+        mdx_source_stride: vertex_stride,
+        positions: Vec::new(),
+        normals: Vec::new(),
+        vertex_colors: Vec::new(),
+        uv1: Vec::new(),
+        uv2: Vec::new(),
+        uv3: Vec::new(),
+        uv4: Vec::new(),
+        tangent_space: Vec::new(),
+        mdx_rows_raw: Vec::new(),
+        faces,
+        vertex_indices_array,
+        left_over_faces_array,
+        vertex_indices_count_array,
+        mdx_offsets_array,
+        index_buffer_pools_array,
+        internal_tail_raw,
+        shared_index_offset,
+        shared_index_pool,
+        shared_index_size,
+        indices_per_face,
+        vertex_count: vertex_count as u16,
+        render,
+        shadow,
+    };
 
-            for i in 0..vertex_count {
-                let base = mdx_data_offset + (i * stride);
-                if base + stride > mdx.len() {
-                    crate::trace_warn!(
-                        vertex_index = i,
-                        base,
-                        stride,
-                        mdx_len = mdx.len(),
-                        "MDX vertex data truncated"
-                    );
-                    break;
-                }
+    Ok((mesh, info))
+}
 
-                // Position (3×f32 = 12 bytes)
-                if pos_attr_off >= 0 {
-                    let o = base + pos_attr_off as usize;
-                    positions.push([
-                        read_f32(mdx, o)?,
-                        read_f32(mdx, o + 4)?,
-                        read_f32(mdx, o + 8)?,
-                    ]);
-                }
+// ---------------------------------------------------------------------------
+// Pass 2: MDX vertex data population (non-skin-first ordering)
+// ---------------------------------------------------------------------------
 
-                // Normal (3×f32 = 12 bytes)
-                if norm_attr_off >= 0 {
-                    let o = base + norm_attr_off as usize;
-                    normals.push([
-                        read_f32(mdx, o)?,
-                        read_f32(mdx, o + 4)?,
-                        read_f32(mdx, o + 8)?,
-                    ]);
-                }
+/// Reads MDX vertex data in non-skin-first ordering and applies it to the
+/// tree's mesh nodes.
+///
+/// Non-skin-first ordering: all non-skin meshes first in DFS order, then all
+/// skin meshes in DFS order. This matches BioWare's vanilla K1 MDX layout.
+/// The writer uses this same ordering via `write_deferred_mdx`.
+fn populate_mdx_data(
+    root: &mut MdlNode,
+    mdx: &[u8],
+    infos: &[MdxMeshInfo],
+) -> Result<(), MdlError> {
+    if infos.is_empty() {
+        return Ok(());
+    }
 
-                // Vertex color (4×u8 = 4 bytes)
-                if color_attr_off >= 0 {
-                    let o = base + color_attr_off as usize;
-                    vertex_colors.push([
-                        read_u8(mdx, o)?,
-                        read_u8(mdx, o + 1)?,
-                        read_u8(mdx, o + 2)?,
-                        read_u8(mdx, o + 3)?,
-                    ]);
-                }
+    // Build non-skin-first ordering: non-skin indices first, then skin,
+    // both preserving DFS order within each partition.
+    let mut non_skin: Vec<usize> = Vec::new();
+    let mut skin: Vec<usize> = Vec::new();
+    for (i, info) in infos.iter().enumerate() {
+        if info.is_skin {
+            &mut skin
+        } else {
+            &mut non_skin
+        }
+        .push(i);
+    }
+    let ordered: Vec<usize> = non_skin.into_iter().chain(skin).collect();
 
-                // UV1 (2×f32 = 8 bytes)
-                if uv1_attr_off >= 0 {
-                    let o = base + uv1_attr_off as usize;
-                    uv1.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
-                }
+    // Read vertex data in non-skin-first order with cumulative cursor.
+    let mut results: Vec<MdxVertexData> =
+        (0..infos.len()).map(|_| MdxVertexData::default()).collect();
+    let mut mdx_cursor: usize = 0;
 
-                // UV2 (2×f32 = 8 bytes)
-                if uv2_attr_off >= 0 {
-                    let o = base + uv2_attr_off as usize;
-                    uv2.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
-                }
+    for &idx in &ordered {
+        let info = &infos[idx];
+        let data = read_mdx_vertices(mdx, info, &mut mdx_cursor)?;
+        results[idx] = data;
+    }
 
-                // UV3 (2×f32 = 8 bytes)
-                if uv3_attr_off >= 0 {
-                    let o = base + uv3_attr_off as usize;
-                    uv3.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
-                }
+    // Apply vertex data to the tree in DFS order.
+    let mut counter = 0;
+    apply_vertex_data(root, &mut results, &mut counter);
 
-                // UV4 (2×f32 = 8 bytes)
-                if uv4_attr_off >= 0 {
-                    let o = base + uv4_attr_off as usize;
-                    uv4.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
-                }
+    Ok(())
+}
 
-                // Tangent space (3×3×f32 = 36 bytes)
-                if tangent_attr_off >= 0 {
-                    let o = base + tangent_attr_off as usize;
-                    tangent_space.push([
-                        [
-                            read_f32(mdx, o)?,
-                            read_f32(mdx, o + 4)?,
-                            read_f32(mdx, o + 8)?,
-                        ],
-                        [
-                            read_f32(mdx, o + 12)?,
-                            read_f32(mdx, o + 16)?,
-                            read_f32(mdx, o + 20)?,
-                        ],
-                        [
-                            read_f32(mdx, o + 24)?,
-                            read_f32(mdx, o + 28)?,
-                            read_f32(mdx, o + 32)?,
-                        ],
-                    ]);
-                }
+/// Reads all vertex attributes for a single mesh from the MDX buffer,
+/// advancing the cumulative cursor past the data + terminator + alignment.
+fn read_mdx_vertices(
+    mdx: &[u8],
+    info: &MdxMeshInfo,
+    mdx_cursor: &mut usize,
+) -> Result<MdxVertexData, MdlError> {
+    let mut data = MdxVertexData::default();
+
+    if info.vertex_count == 0 || info.stride == 0 {
+        return Ok(data);
+    }
+
+    let stride = info.stride as usize;
+    let mdx_base = *mdx_cursor;
+
+    for i in 0..info.vertex_count {
+        let base = mdx_base + (i * stride);
+        if base + stride > mdx.len() {
+            crate::trace_warn!(
+                vertex_index = i,
+                base,
+                stride,
+                mdx_len = mdx.len(),
+                mdx_cursor = mdx_base,
+                "MDX vertex data truncated"
+            );
+            break;
+        }
+
+        data.mdx_rows_raw.push(mdx[base..base + stride].to_vec());
+
+        // Position (3×f32 = 12 bytes)
+        if info.pos_off >= 0 {
+            let o = base + info.pos_off as usize;
+            data.positions.push([
+                read_f32(mdx, o)?,
+                read_f32(mdx, o + 4)?,
+                read_f32(mdx, o + 8)?,
+            ]);
+        }
+
+        // Normal (3×f32 = 12 bytes)
+        if info.norm_off >= 0 {
+            let o = base + info.norm_off as usize;
+            data.normals.push([
+                read_f32(mdx, o)?,
+                read_f32(mdx, o + 4)?,
+                read_f32(mdx, o + 8)?,
+            ]);
+        }
+
+        // Vertex color (4×u8 = 4 bytes)
+        if info.color_off >= 0 {
+            let o = base + info.color_off as usize;
+            data.vertex_colors.push([
+                read_u8(mdx, o)?,
+                read_u8(mdx, o + 1)?,
+                read_u8(mdx, o + 2)?,
+                read_u8(mdx, o + 3)?,
+            ]);
+        }
+
+        // UV1 (2×f32 = 8 bytes)
+        if info.uv1_off >= 0 {
+            let o = base + info.uv1_off as usize;
+            data.uv1.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
+        }
+
+        // UV2 (2×f32 = 8 bytes)
+        if info.uv2_off >= 0 {
+            let o = base + info.uv2_off as usize;
+            data.uv2.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
+        }
+
+        // UV3 (2×f32 = 8 bytes)
+        if info.uv3_off >= 0 {
+            let o = base + info.uv3_off as usize;
+            data.uv3.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
+        }
+
+        // UV4 (2×f32 = 8 bytes)
+        if info.uv4_off >= 0 {
+            let o = base + info.uv4_off as usize;
+            data.uv4.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
+        }
+
+        // Tangent space (3×3×f32 = 36 bytes)
+        if info.tangent_off >= 0 {
+            let o = base + info.tangent_off as usize;
+            data.tangent_space.push([
+                [
+                    read_f32(mdx, o)?,
+                    read_f32(mdx, o + 4)?,
+                    read_f32(mdx, o + 8)?,
+                ],
+                [
+                    read_f32(mdx, o + 12)?,
+                    read_f32(mdx, o + 16)?,
+                    read_f32(mdx, o + 20)?,
+                ],
+                [
+                    read_f32(mdx, o + 24)?,
+                    read_f32(mdx, o + 28)?,
+                    read_f32(mdx, o + 32)?,
+                ],
+            ]);
+        }
+    }
+
+    // Advance MDX cursor past this mesh's vertex data and the
+    // per-mesh terminator row. BioWare's build tools emit one
+    // stride-sized terminator (sentinel floats + zeros) after each
+    // mesh, with 16-byte alignment padding between meshes.
+    // See evidence_log.md §MDX Per-Mesh Terminator Rows.
+    let data_end = mdx_base + (info.vertex_count * stride);
+    let after_terminator = data_end + stride;
+    // Align to 16 bytes. If this is the last mesh, the overshoot
+    // is harmless — no further reads occur.
+    *mdx_cursor = (after_terminator + 15) & !15;
+
+    // Clamp vertex_count to actual vertex data length. Vanilla item models
+    // may declare more vertices than the MDX buffer contains (shared buffer
+    // truncation). The typed vertex_count must match the actual data arrays
+    // for roundtrip fidelity — the writer uses vertex_count to size the MDX
+    // output region, and over-declaring causes cross-contamination between
+    // meshes on re-read.
+    let actual_vertex_count = data
+        .positions
+        .len()
+        .max(data.normals.len())
+        .max(data.vertex_colors.len())
+        .max(data.uv1.len())
+        .max(data.uv2.len())
+        .max(data.uv3.len())
+        .max(data.uv4.len())
+        .max(data.tangent_space.len());
+
+    if actual_vertex_count > 0 && actual_vertex_count < info.vertex_count {
+        data.clamped_vertex_count = Some(actual_vertex_count as u16);
+    }
+
+    Ok(data)
+}
+
+/// Reads position-only vertex data from the MDL content blob (no-MDX fallback).
+///
+/// Each mesh's `mdx_data_offset` is an offset into the MDL content blob
+/// pointing to position-only data (12 bytes per vertex = 3×f32). This path
+/// is used when no MDX file is available. Ordering doesn't matter here since
+/// each mesh reads from its own independent content offset.
+fn populate_content_positions(
+    root: &mut MdlNode,
+    bytes: &[u8],
+    infos: &[MdxMeshInfo],
+) -> Result<(), MdlError> {
+    if infos.is_empty() {
+        return Ok(());
+    }
+
+    // Read position-only data for each mesh from its stored MDL content offset.
+    let mut results: Vec<MdxVertexData> =
+        (0..infos.len()).map(|_| MdxVertexData::default()).collect();
+
+    for (idx, info) in infos.iter().enumerate() {
+        if info.vertex_count == 0 || info.mdx_data_offset == 0 {
+            continue;
+        }
+
+        let pos_end = info.mdx_data_offset + (info.vertex_count * 12);
+        if pos_end <= bytes.len() {
+            let mut positions = Vec::with_capacity(info.vertex_count);
+            for i in 0..info.vertex_count {
+                let o = info.mdx_data_offset + (i * 12);
+                positions.push([
+                    read_f32(bytes, o)?,
+                    read_f32(bytes, o + 4)?,
+                    read_f32(bytes, o + 8)?,
+                ]);
+            }
+            results[idx].positions = positions;
+        } else {
+            crate::trace_warn!(
+                mdx_data_offset = info.mdx_data_offset,
+                vertex_count = info.vertex_count,
+                pos_end,
+                bytes_len = bytes.len(),
+                "MDL content position data extends beyond buffer"
+            );
+        }
+    }
+
+    // Apply to tree in DFS order.
+    let mut counter = 0;
+    apply_vertex_data(root, &mut results, &mut counter);
+
+    Ok(())
+}
+
+/// Walks the node tree in DFS order, applying vertex data from `results`
+/// to each mesh node. The results are indexed by DFS mesh order (matching
+/// the order meshes were encountered during Pass 1).
+fn apply_vertex_data(node: &mut MdlNode, results: &mut Vec<MdxVertexData>, counter: &mut usize) {
+    if let Some(mesh) = node.node_data.mesh_mut() {
+        let idx = *counter;
+        *counter += 1;
+
+        if idx < results.len() {
+            let data = std::mem::take(&mut results[idx]);
+            mesh.positions = data.positions;
+            mesh.normals = data.normals;
+            mesh.vertex_colors = data.vertex_colors;
+            mesh.uv1 = data.uv1;
+            mesh.uv2 = data.uv2;
+            mesh.uv3 = data.uv3;
+            mesh.uv4 = data.uv4;
+            mesh.tangent_space = data.tangent_space;
+            mesh.mdx_rows_raw = data.mdx_rows_raw;
+            if let Some(clamped) = data.clamped_vertex_count {
+                mesh.vertex_count = clamped;
             }
         }
     }
 
-    Ok(MdlMesh {
-        mesh_header_raw,
-        positions,
-        normals,
-        vertex_colors,
-        uv1,
-        uv2,
-        uv3,
-        uv4,
-        tangent_space,
-        faces,
-        vertex_count: vertex_count as u16,
-        render,
-        shadow,
-    })
+    for child in &mut node.children {
+        apply_vertex_data(child, results, counter);
+    }
 }
+
+// ---------------------------------------------------------------------------
+// Non-mesh node type readers (unchanged)
+// ---------------------------------------------------------------------------
 
 /// Reads a fixed-size null-terminated string from the byte buffer.
 fn read_fixed_string(bytes: &[u8], offset: usize, max_len: usize) -> String {
@@ -681,15 +1390,16 @@ fn read_emitter_header(bytes: &[u8], offset: usize) -> Result<super::types::MdlE
 
 /// Reads DanglyMesh extension fields (28 extra bytes after the TriMesh header).
 ///
-/// Parses the constraint array (per-vertex floats) and three inline physics
-/// parameters. The raw 28-byte header is preserved for roundtrip fidelity.
+/// Parses the constraint array (per-vertex floats), three inline physics
+/// parameters, and the per-vertex dangly position array.
+///
+/// The data pointer at +0x18 references `vertex_count` vec3 positions in the
+/// MDL content blob. At runtime, `PartDanglyMesh` (`0x00447980`) copies these
+/// into a GL vertex pool for the dangly physics simulation.
 ///
 /// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
 fn read_dangly_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlDangly, MdlError> {
     check_slice_in_bounds(bytes, offset, DANGLY_EXTRA_SIZE, "dangly_extra")?;
-
-    // Preserve raw header for roundtrip (contains CExoArrayList and data pointer).
-    let dangly_header_raw = bytes[offset..offset + DANGLY_EXTRA_SIZE].to_vec();
 
     // CExoArrayList<float> at +0x00: ptr, count, alloc
     let constraints_ptr = crate::binary::checked_to_usize(
@@ -701,6 +1411,13 @@ fn read_dangly_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlDa
     let displacement = read_f32(bytes, offset + dangly_offsets::DISPLACEMENT)?;
     let tightness = read_f32(bytes, offset + dangly_offsets::TIGHTNESS)?;
     let period = read_f32(bytes, offset + dangly_offsets::PERIOD)?;
+
+    // Conditional data pointer at +0x18: vertex_count × vec3 positions.
+    // Relocated against MDL content base when vertex_count > 0 (ResetDangly).
+    let dangly_verts_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + dangly_offsets::DATA_PTR)?,
+        "dangly_verts_ptr",
+    )?;
 
     // Read constraint float array from the content blob.
     let mut constraints = Vec::with_capacity(constraints_count);
@@ -719,34 +1436,90 @@ fn read_dangly_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlDa
         }
     }
 
+    // Read per-vertex dangly positions (vertex_count × vec3, 12 bytes each).
+    let vert_count = mesh.vertex_count as usize;
+    let mut dangly_vertices = Vec::with_capacity(vert_count);
+    if vert_count > 0 && dangly_verts_ptr > 0 {
+        let required = vert_count * 12;
+        if dangly_verts_ptr + required <= bytes.len() {
+            for i in 0..vert_count {
+                let base = dangly_verts_ptr + (i * 12);
+                dangly_vertices.push([
+                    read_f32(bytes, base)?,
+                    read_f32(bytes, base + 4)?,
+                    read_f32(bytes, base + 8)?,
+                ]);
+            }
+        } else {
+            crate::trace_warn!(
+                dangly_verts_ptr,
+                vert_count,
+                bytes_len = bytes.len(),
+                "dangly vertices array extends beyond buffer"
+            );
+        }
+    }
+
     Ok(MdlDangly {
         mesh,
         constraints,
         displacement,
         tightness,
         period,
-        dangly_header_raw,
+        dangly_vertices,
     })
 }
 
 /// Reads Skin extension fields (100 extra bytes after the TriMesh header).
 ///
-/// Parses three CExoArrayList arrays:
-/// - `qbone_ref_inv`: inverse bind rotations (Quaternion = 4 × f32 each)
-/// - `tbone_ref_inv`: inverse bind translations (Vector = 3 × f32 each)
-/// - `bone_constant_indices`: bone index mapping (i32 each)
+/// Parses the weights CExoArrayList, MDX bone weight/index offsets, bonemap,
+/// three CExoArrayList arrays (qbone, tbone, bone_constant_indices), and the
+/// fixed-size bone_node_numbers array.
 ///
-/// The raw 100-byte header is preserved for roundtrip fidelity (includes
-/// the weights CExoArrayList, bone_weight_data pointer, and reserved regions
-/// that we don't actively parse yet).
+/// All fields are fully typed — no raw blob is preserved.
 ///
 /// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
 fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin, MdlError> {
     check_slice_in_bounds(bytes, offset, SKIN_EXTRA_SIZE, "skin_extra")?;
 
-    // Preserve raw header for roundtrip (contains weights CExoArrayList,
-    // bone_weight_data pointer, and reserved regions).
-    let skin_header_raw = bytes[offset..offset + SKIN_EXTRA_SIZE].to_vec();
+    // Weights CExoArrayList at +0x00: ptr, count, alloc.
+    let weights_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + skin_offsets::WEIGHTS_PTR)?,
+        "skin_weights_ptr",
+    )?;
+    let weights_count = read_u32(bytes, offset + skin_offsets::WEIGHTS_COUNT)?;
+    let weights_alloc = read_u32(bytes, offset + skin_offsets::WEIGHTS_COUNT + 4)?;
+
+    // MDX per-vertex bone weight/index offsets at +0x0C/+0x10.
+    let mdx_bone_weights_offset =
+        read_u32(bytes, offset + skin_offsets::MDX_BONE_WEIGHTS_OFFSET)? as i32;
+    let mdx_bone_indices_offset =
+        read_u32(bytes, offset + skin_offsets::MDX_BONE_INDICES_OFFSET)? as i32;
+
+    // Bonemap pointer + count at +0x14/+0x18.
+    let bonemap_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + skin_offsets::BONEMAP_PTR)?,
+        "skin_bonemap_ptr",
+    )?;
+    let bonemap_count = read_u32(bytes, offset + skin_offsets::BONEMAP_COUNT)?;
+
+    let mut bonemap_data = Vec::new();
+    if bonemap_count > 0 && bonemap_ptr > 0 {
+        let byte_len = usize::try_from(bonemap_count)
+            .ok()
+            .and_then(|c| c.checked_mul(4))
+            .unwrap_or(0);
+        if byte_len > 0 && bonemap_ptr + byte_len <= bytes.len() {
+            bonemap_data = bytes[bonemap_ptr..bonemap_ptr + byte_len].to_vec();
+        } else {
+            crate::trace_warn!(
+                bonemap_ptr,
+                bonemap_count,
+                bytes_len = bytes.len(),
+                "skin bonemap_data extends beyond buffer"
+            );
+        }
+    }
 
     // CExoArrayList<Quaternion> at +0x1C: inverse bind rotations
     let qbone_ptr = crate::binary::checked_to_usize(
@@ -832,12 +1605,53 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
         }
     }
 
+    // bone_node_numbers: 16 × u16 at +0x40.
+    let mut bone_node_numbers = [0u16; 16];
+    let bnn_offset = offset + skin_offsets::BONE_NODE_NUMBERS;
+    for (i, slot) in bone_node_numbers.iter_mut().enumerate() {
+        *slot = read_u16(bytes, bnn_offset + i * 2)?;
+    }
+
+    // Weights CExoArrayList payload — use PtrSpanResolver for span recovery.
+    let resolver = PtrSpanResolver::new(vec![
+        weights_ptr,
+        bonemap_ptr,
+        qbone_ptr,
+        tbone_ptr,
+        bone_idx_ptr,
+    ]);
+
+    let weights_len = if weights_ptr > 0 {
+        resolver
+            .next_after(weights_ptr)
+            .map(|next| next.saturating_sub(weights_ptr))
+            .unwrap_or(0)
+    } else {
+        0
+    };
+
+    let weights_array = MdlRawArray {
+        data: if weights_ptr > 0 && weights_len > 0 && weights_ptr + weights_len <= bytes.len() {
+            bytes[weights_ptr..weights_ptr + weights_len].to_vec()
+        } else {
+            Vec::new()
+        },
+        count: weights_count,
+        allocated: weights_alloc,
+        source_ptr: weights_ptr as u32,
+    };
+
     Ok(MdlSkin {
         mesh,
+        weights_array,
+        mdx_bone_weights_offset,
+        mdx_bone_indices_offset,
+        bonemap_data,
+        bonemap_count,
         qbone_ref_inv,
         tbone_ref_inv,
         bone_constant_indices,
-        skin_header_raw,
+        bone_node_numbers,
     })
 }
 
@@ -858,8 +1672,13 @@ fn read_anim_mesh_extra(
 ) -> Result<MdlAnimMesh, MdlError> {
     check_slice_in_bounds(bytes, offset, ANIM_MESH_EXTRA_SIZE, "anim_mesh_extra")?;
 
-    // Preserve raw header for roundtrip (contains unnamed data pointers and padding).
-    let anim_header_raw = bytes[offset..offset + ANIM_MESH_EXTRA_SIZE].to_vec();
+    // Preserve raw header for roundtrip (contains unnamed data pointers at +0x1C..+0x37).
+    let mut anim_header_raw = bytes[offset..offset + ANIM_MESH_EXTRA_SIZE].to_vec();
+
+    // Normalize: zero fields the writer reconstructs from typed struct fields.
+    // sample_period (0x00..0x04) + anim_verts CExoArrayList (0x04..0x10) +
+    // anim_t_verts CExoArrayList (0x10..0x1C).
+    anim_header_raw[0x00..0x1C].fill(0);
 
     let sample_period = read_f32(bytes, offset + anim_mesh_offsets::SAMPLE_PERIOD)?;
 
@@ -934,19 +1753,79 @@ fn read_anim_mesh_extra(
 /// Reads AABB extension fields (4 extra bytes after the TriMesh header).
 ///
 /// The 4-byte extra header contains a single pointer to the AABB binary
-/// search tree root. Tree parsing requires recursive pointer walking and
-/// is deferred to a future implementation — the raw header is preserved
-/// for roundtrip fidelity.
+/// search tree root. The tree is parsed recursively by following child
+/// pointers — each node is 40 bytes containing bounding box, child
+/// pointers, face index, and split direction flags.
 ///
-/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
-fn read_aabb_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlAabb, MdlError> {
+/// See `docs/notes/evidence_log.md` §AABB Tree Node Layout.
+fn read_aabb_extra(
+    bytes: &[u8],
+    offset: usize,
+    _node_data_end_hint: usize,
+    mesh: MdlMesh,
+) -> Result<MdlAabb, MdlError> {
     check_slice_in_bounds(bytes, offset, AABB_EXTRA_SIZE, "aabb_extra")?;
 
-    let aabb_header_raw = bytes[offset..offset + AABB_EXTRA_SIZE].to_vec();
+    let aabb_tree_ptr = crate::binary::checked_to_usize(
+        read_u32(bytes, offset + aabb_offsets::TREE_PTR)?,
+        "aabb_tree_ptr",
+    )?;
 
-    Ok(MdlAabb {
-        mesh,
-        aabb_header_raw,
+    let aabb_tree = if aabb_tree_ptr > 0 {
+        Some(Box::new(read_aabb_tree(bytes, aabb_tree_ptr)?))
+    } else {
+        None
+    };
+
+    Ok(MdlAabb { mesh, aabb_tree })
+}
+
+/// Recursively reads an AABB binary search tree node and its children.
+///
+/// Each node is 40 bytes on disk. Child pointers are content-blob-relative
+/// offsets (0 = no child / leaf). The tree is followed depth-first.
+///
+/// See `docs/notes/evidence_log.md` §AABB Tree Node Layout.
+fn read_aabb_tree(bytes: &[u8], ptr: usize) -> Result<AabbNode, MdlError> {
+    const AABB_NODE_SIZE: usize = 40;
+
+    check_slice_in_bounds(bytes, ptr, AABB_NODE_SIZE, "aabb_node")?;
+
+    let box_min = [
+        read_f32(bytes, ptr)?,
+        read_f32(bytes, ptr + 4)?,
+        read_f32(bytes, ptr + 8)?,
+    ];
+    let box_max = [
+        read_f32(bytes, ptr + 12)?,
+        read_f32(bytes, ptr + 16)?,
+        read_f32(bytes, ptr + 20)?,
+    ];
+    // Note: right_child at +0x18, left_child at +0x1C (Ghidra struct order).
+    let right_ptr =
+        crate::binary::checked_to_usize(read_u32(bytes, ptr + 24)?, "aabb_right_child")?;
+    let left_ptr = crate::binary::checked_to_usize(read_u32(bytes, ptr + 28)?, "aabb_left_child")?;
+    let face_index = read_u32(bytes, ptr + 32)? as i32;
+    let split_direction_flags = read_u32(bytes, ptr + 36)?;
+
+    let left = if left_ptr > 0 {
+        Some(Box::new(read_aabb_tree(bytes, left_ptr)?))
+    } else {
+        None
+    };
+    let right = if right_ptr > 0 {
+        Some(Box::new(read_aabb_tree(bytes, right_ptr)?))
+    } else {
+        None
+    };
+
+    Ok(AabbNode {
+        box_min,
+        box_max,
+        face_index,
+        split_direction_flags,
+        left,
+        right,
     })
 }
 
@@ -957,13 +1836,78 @@ fn read_aabb_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlAabb
 /// contain file-relative offsets and the GL pool IDs are runtime-only values.
 ///
 /// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
-fn read_saber_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSaber, MdlError> {
+fn read_saber_extra(
+    bytes: &[u8],
+    offset: usize,
+    mesh_header_offset: usize,
+    node_data_end_hint: usize,
+    mesh: MdlMesh,
+) -> Result<MdlSaber, MdlError> {
     check_slice_in_bounds(bytes, offset, SABER_EXTRA_SIZE, "saber_extra")?;
 
     let saber_header_raw = bytes[offset..offset + SABER_EXTRA_SIZE].to_vec();
+    let saber_ptr_0 = crate::binary::checked_to_usize(read_u32(bytes, offset)?, "saber_ptr_0")?;
+    let saber_ptr_1 =
+        crate::binary::checked_to_usize(read_u32(bytes, offset + 0x04)?, "saber_ptr_1")?;
+    let saber_ptr_2 =
+        crate::binary::checked_to_usize(read_u32(bytes, offset + 0x08)?, "saber_ptr_2")?;
+
+    let face_ptr = read_mesh_ptr_at(bytes, mesh_header_offset, mesh_offsets::FACE_ARRAY_OFFSET);
+
+    let resolver = PtrSpanResolver::new(vec![
+        saber_ptr_0,
+        saber_ptr_1,
+        saber_ptr_2,
+        face_ptr,
+        read_mesh_ptr_at(
+            bytes,
+            mesh_header_offset,
+            mesh_offsets::VERTEX_INDICES_ARRAY_PTR,
+        ),
+        read_mesh_ptr_at(
+            bytes,
+            mesh_header_offset,
+            mesh_offsets::LEFT_OVER_FACES_ARRAY_PTR,
+        ),
+        read_mesh_ptr_at(
+            bytes,
+            mesh_header_offset,
+            mesh_offsets::VERTEX_INDICES_COUNT_ARRAY_PTR,
+        ),
+        read_mesh_ptr_at(
+            bytes,
+            mesh_header_offset,
+            mesh_offsets::MDX_OFFSETS_ARRAY_PTR,
+        ),
+        read_mesh_ptr_at(
+            bytes,
+            mesh_header_offset,
+            mesh_offsets::INDEX_BUFFER_POOLS_ARRAY_PTR,
+        ),
+        read_mesh_ptr_at(bytes, mesh_header_offset, mesh_offsets::MDX_OFFSET),
+        node_data_end_hint.min(bytes.len()),
+    ]);
+
+    let read_ptr_span = |ptr: usize| -> Vec<u8> {
+        if ptr == 0 || ptr >= bytes.len() {
+            return Vec::new();
+        }
+        let end = resolver
+            .next_after(ptr)
+            .unwrap_or(bytes.len())
+            .min(bytes.len());
+        if end > ptr {
+            bytes[ptr..end].to_vec()
+        } else {
+            Vec::new()
+        }
+    };
 
     Ok(MdlSaber {
         mesh,
         saber_header_raw,
+        saber_data_0_raw: read_ptr_span(saber_ptr_0),
+        saber_data_1_raw: read_ptr_span(saber_ptr_1),
+        saber_data_2_raw: read_ptr_span(saber_ptr_2),
     })
 }

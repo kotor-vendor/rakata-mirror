@@ -132,6 +132,36 @@ pub struct MdlFace {
     pub vertex_indices: [u16; 3],
 }
 
+/// Raw CExoArrayList payload preserved from TriMesh internal array fields.
+///
+/// Serves two purposes depending on context:
+///
+/// 1. **CExoArrayList preservation** (mesh internal arrays at +0x98/+0xA4/+0xB0/
+///    +0xBC/+0xC8, skin weights at +0x00): The `count`/`allocated` values come
+///    from the on-disk CExoArrayList header (ptr/count/alloc triplet). `data`
+///    contains the bytes referenced by the list pointer. The writer backpatches
+///    the triplet and emits the payload in source-pointer order for byte-exact
+///    roundtrip fidelity.
+///
+/// 2. **Opaque blob storage** (AABB tree, saber payloads, skin bone data): The
+///    `data` field holds a contiguous byte span recovered via pointer-span
+///    resolution. `count`/`allocated` may be zero or carry context-specific
+///    metadata (e.g., AABB root delta is stored separately on [`MdlAabb`]).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MdlRawArray {
+    /// Raw bytes pointed to by the on-disk CExoArrayList pointer.
+    pub data: Vec<u8>,
+    /// CExoArrayList used-count value from disk.
+    pub count: u32,
+    /// CExoArrayList allocated-count value from disk.
+    pub allocated: u32,
+    /// Original on-disk CExoArrayList pointer value (content-relative).
+    ///
+    /// Used by the writer to reconstruct vanilla array ordering via
+    /// source-pointer sort. Zero for newly constructed arrays.
+    pub source_ptr: u32,
+}
+
 /// A triangle mesh contained within a node.
 ///
 /// Vertex attribute data comes from the companion MDX file. Each attribute
@@ -142,17 +172,53 @@ pub struct MdlFace {
 /// See `docs/notes/evidence_log.md` §MDX Vertex Layout for the full specification.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MdlMesh {
-    /// Raw mesh extra header bytes for roundtrip fidelity.
+    // --- Inline scalar/fixed-size fields (Ghidra-verified) ---
+    // See `docs/notes/evidence_log.md` §MdlNodeTriMesh Binary Layout.
+    /// Bounding box minimum corner (3×f32). Extra +0x14.
+    pub bounding_min: [f32; 3],
+    /// Bounding box maximum corner (3×f32). Extra +0x20.
+    pub bounding_max: [f32; 3],
+    /// Bounding sphere radius (f32). Extra +0x2C.
+    pub bsphere_radius: f32,
+    /// Bounding sphere center (3×f32). Extra +0x30.
+    pub bsphere_center: [f32; 3],
+    /// RGB diffuse color (3×f32). Extra +0x3C.
+    pub diffuse_color: [f32; 3],
+    /// RGB ambient color (3×f32). Extra +0x48.
+    pub ambient_color: [f32; 3],
+    /// Transparency hint (0=opaque, 1=transparent). Extra +0x54.
+    pub transparency_hint: i32,
+    /// Primary texture name (up to 32 chars). Extra +0x58.
+    pub texture_0: String,
+    /// Secondary/lightmap texture name (up to 32 chars). Extra +0x78.
+    pub texture_1: String,
+    /// UV animation enable flag. Extra +0xE8.
+    pub animate_uv: i32,
+    /// UV animation direction X. Extra +0xEC.
+    pub uv_direction_x: f32,
+    /// UV animation direction Y. Extra +0xF0.
+    pub uv_direction_y: f32,
+    /// UV jitter amount. Extra +0xF4.
+    pub uv_jitter: f32,
+    /// UV jitter speed. Extra +0xF8.
+    pub uv_jitter_speed: f32,
+    /// Number of UV texture channels. Extra +0x132.
+    pub texture_channel_count: u16,
+    /// Lightmapped flag. Extra +0x134.
+    pub light_mapped: bool,
+    /// Rotate texture flag. Extra +0x135.
+    pub rotate_texture: bool,
+    /// Background geometry flag. Extra +0x136.
+    pub is_background_geometry: bool,
+    /// Beaming flag. Extra +0x138.
+    pub beaming: bool,
+    /// Total surface area (computed by toolset). Extra +0x13C.
+    pub total_surface_area: f32,
+    /// Source MDX vertex stride from the file header (bytes per vertex).
     ///
-    /// When read from a file, contains the full 332-byte TriMesh extra header
-    /// (MdlNodeTriMesh bytes 0x50..0x19C) preserving fields we don't actively
-    /// use: bounding box, diffuse/ambient color, texture names, UV parameters,
-    /// and various internal array headers.
-    ///
-    /// Empty for newly constructed meshes (the writer generates a fresh header).
-    ///
-    /// See `docs/notes/evidence_log.md` §MdlNodeTriMesh for the full layout.
-    pub mesh_header_raw: Vec<u8>,
+    /// Used by the writer's raw-row path to preserve authored vertex layout.
+    /// Zero for newly constructed meshes.
+    pub mdx_source_stride: u32,
 
     // --- MDX vertex attribute arrays ---
     // Each array has `vertex_count` elements when populated, or is empty if
@@ -176,9 +242,40 @@ pub struct MdlMesh {
     /// Each entry is 36 bytes: three vec3s forming the tangent-space basis
     /// used for bump/normal mapping.
     pub tangent_space: Vec<[[f32; 3]; 3]>,
+    /// Raw MDX vertex rows read for this mesh (one row per vertex).
+    ///
+    /// Each row has length equal to the source mesh stride (`mdx_source_stride`).
+    /// Writers may use these rows to preserve opaque per-vertex
+    /// payload bytes while still rewriting known attributes from typed arrays.
+    ///
+    /// Empty for newly constructed meshes or when no MDX was provided.
+    pub mdx_rows_raw: Vec<Vec<u8>>,
 
     /// Face data parsed from the MaxFace array (32 bytes per face on disk).
     pub faces: Vec<MdlFace>,
+    /// TriMesh internal `vertex_indices` CExoArray (+0x98).
+    pub vertex_indices_array: MdlRawArray,
+    /// TriMesh internal `left_over_faces` CExoArray (+0xA4).
+    pub left_over_faces_array: MdlRawArray,
+    /// TriMesh internal `vertex_indices_count` CExoArray (+0xB0).
+    pub vertex_indices_count_array: MdlRawArray,
+    /// TriMesh internal `mdx_offsets` CExoArray (+0xBC).
+    pub mdx_offsets_array: MdlRawArray,
+    /// TriMesh internal `index_buffer_pools` CExoArray (+0xC8).
+    pub index_buffer_pools_array: MdlRawArray,
+    /// Raw trailing mesh-internal payload not directly pointed by known fields.
+    ///
+    /// This preserves opaque tool-generated bytes that appear between known
+    /// TriMesh internal arrays and the node's controller/child pointer regions.
+    pub internal_tail_raw: Vec<u8>,
+    /// TriMesh shared index offset scalar (+0xD4).
+    pub shared_index_offset: i32,
+    /// TriMesh shared index pool scalar (+0xD8).
+    pub shared_index_pool: i32,
+    /// TriMesh shared index size scalar (+0xDC).
+    pub shared_index_size: i32,
+    /// TriMesh indices-per-face scalar (+0xE0). Vanilla value is typically 3.
+    pub indices_per_face: u32,
     /// Number of vertices declared in the mesh header.
     pub vertex_count: u16,
     /// Is this mesh renderable? (MdlNodeTriMesh +0x189).
@@ -402,6 +499,30 @@ pub struct MdlReference {
 pub struct MdlSkin {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
+    /// Raw `weights` CExoArrayList payload from skin extra +0x00.
+    ///
+    /// The element layout (`SkinVertexWeight`) is not fully modeled yet.
+    /// Preserve raw bytes, count, and allocation for byte-fidelity roundtrip.
+    pub weights_array: MdlRawArray,
+    /// MDX per-vertex bone weights byte offset (i32). Skin extra +0x0C.
+    ///
+    /// Byte offset within each MDX vertex stride to the 4-float bone weights.
+    /// Value -1 means not present.
+    pub mdx_bone_weights_offset: i32,
+    /// MDX per-vertex bone indices byte offset (i32). Skin extra +0x10.
+    ///
+    /// Byte offset within each MDX vertex stride to the 4-float bone indices.
+    /// Value -1 means not present.
+    pub mdx_bone_indices_offset: i32,
+    /// Bonemap payload from skin extra +0x14 pointer.
+    ///
+    /// Maps local bone indices to global skeleton node references.
+    /// The engine relocates this pointer when `bonemap_count > 0`.
+    pub bonemap_data: Vec<u8>,
+    /// Number of 4-byte units in the bonemap array.
+    ///
+    /// Stored at skin extra +0x18.
+    pub bonemap_count: u32,
     /// Inverse bind rotation per bone (quaternion: w, x, y, z).
     ///
     /// One entry per bone. Transforms from bone space to model space.
@@ -416,15 +537,11 @@ pub struct MdlSkin {
     ///
     /// Data pointed to by CExoArrayList at skin extra +0x34.
     pub bone_constant_indices: Vec<i32>,
-    /// Raw bytes of the skin extra header for roundtrip fidelity.
+    /// Fixed-size array of 16 bone node serial numbers (u16). Skin extra +0x40.
     ///
-    /// Contains the weights CExoArrayList (+0x00), undefined region (+0x0C),
-    /// bone_weight_data pointer (+0x14), and trailing reserved bytes (+0x40).
-    /// These are file-relative offsets that become stale after re-serialization.
-    /// Preserved verbatim so pointer fields and padding are not lost.
-    ///
-    /// Empty for newly constructed skin meshes.
-    pub skin_header_raw: Vec<u8>,
+    /// Maps up to 16 local bone slots to node indices in the model hierarchy.
+    /// Unused slots are zero.
+    pub bone_node_numbers: [u16; 16],
 }
 
 /// Animated mesh with per-frame vertex sets.
@@ -488,15 +605,18 @@ pub struct MdlDangly {
     pub tightness: f32,
     /// Oscillation period (f32). Dangly extra +0x14.
     pub period: f32,
-    /// Raw bytes of the dangly extra header for roundtrip fidelity.
+    /// Per-vertex positions for the dangly constraint system (vec3 array).
     ///
-    /// Contains the CExoArrayList header (ptr + count + alloc) and the
-    /// conditional data pointer at +0x18, which are file-relative offsets
-    /// that become stale after re-serialization. Preserved verbatim so
-    /// pointer fields and padding are not lost.
+    /// Each entry is a 3-component position `[x, y, z]` for one constraint
+    /// vertex. Array length matches `mesh.vertex_count`. Pointed to by the
+    /// conditional data pointer at dangly extra +0x18 (only present when
+    /// `vertex_count > 0`).
     ///
-    /// Empty for newly constructed dangly meshes.
-    pub dangly_header_raw: Vec<u8>,
+    /// At runtime, the engine copies this array into a GL vertex pool via
+    /// `PartDanglyMesh` constructor (`0x00447980`): allocates
+    /// `vertex_count * 12` bytes, copies `vertex_count` vec3s from this
+    /// pointer, then uploads to GL.
+    pub dangly_vertices: Vec<[f32; 3]>,
 }
 
 /// AABB walkmesh tree node.
@@ -506,29 +626,56 @@ pub struct MdlDangly {
 /// content blob as a flattened binary tree of axis-aligned bounding boxes.
 ///
 /// Binary layout: 4 extra bytes after the 332-byte TriMesh header.
-/// The single field is a pointer to the root AABB tree node. Each tree node
-/// contains: `box_min` (Vector), `box_max` (Vector), `left_child` (ptr),
-/// `right_child` (ptr), `face_index` (i32) = 36 bytes per node.
+/// The single field is a pointer to the root AABB tree node.
 ///
 /// Verified via `ResetMdlNode` inline processing and `ResetAABBTree`
 /// (`0x004a0260`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
-///
-/// **Note**: AABB tree read/write is not yet implemented. The raw 4-byte
-/// header is preserved for roundtrip of the root pointer, but the tree
-/// data itself requires recursive pointer walking and will be added in
-/// a future slice.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MdlAabb {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
-    /// Raw bytes of the AABB extra header for roundtrip fidelity.
+    /// Parsed AABB binary search tree. `None` if the root pointer was null.
+    pub aabb_tree: Option<Box<AabbNode>>,
+}
+
+/// A node in the AABB binary search tree used for spatial face queries.
+///
+/// Each node occupies 40 bytes on disk: 6×f32 bounding box, right/left child
+/// pointers, face index, and split direction flags. Internal nodes partition
+/// space along an axis (encoded in [`split_direction_flags`](AabbNode::split_direction_flags))
+/// and have two children. Leaf nodes reference a single face by index.
+///
+/// Binary layout (40 bytes):
+///
+/// | Offset | Size | Field |
+/// |--------|------|-------|
+/// | +0x00 | 12 | `box_min` (3×f32) |
+/// | +0x0C | 12 | `box_max` (3×f32) |
+/// | +0x18 | 4 | `right_child` (u32, content-relative offset, 0 = leaf) |
+/// | +0x1C | 4 | `left_child` (u32, content-relative offset, 0 = leaf) |
+/// | +0x20 | 4 | `face_index` (i32, -1 for internal nodes) |
+/// | +0x24 | 4 | `split_direction_flags` (u32, axis bitmask) |
+///
+/// Verified via Ghidra AABB struct (size 40), `operator_new(0x28)` in
+/// `Parse_AABB`, and `ResetAABBTree` (`0x004a0260`).
+/// See `docs/notes/evidence_log.md` §AABB Tree Node Layout.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AabbNode {
+    /// Axis-aligned bounding box minimum corner.
+    pub box_min: [f32; 3],
+    /// Axis-aligned bounding box maximum corner.
+    pub box_max: [f32; 3],
+    /// Face index for leaf nodes (>= 0). Internal nodes use -1.
+    pub face_index: i32,
+    /// Split plane direction flags (internal nodes only, 0 for leaves).
     ///
-    /// Contains the AABB tree root pointer (4 bytes). The tree itself
-    /// is stored in the content blob and requires recursive pointer
-    /// relocation — not yet parsed.
-    ///
-    /// Empty for newly constructed AABB meshes.
-    pub aabb_header_raw: Vec<u8>,
+    /// Bitmask encoding which axis the split occurred on:
+    /// 1=+X, 2=+Y, 4=+Z, 8=-X, 16=-Y, 32=-Z.
+    pub split_direction_flags: u32,
+    /// Left child subtree (`None` for leaf nodes).
+    pub left: Option<Box<AabbNode>>,
+    /// Right child subtree (`None` for leaf nodes).
+    pub right: Option<Box<AabbNode>>,
 }
 
 /// Lightsaber blade mesh.
@@ -556,4 +703,10 @@ pub struct MdlSaber {
     ///
     /// Empty for newly constructed saber meshes.
     pub saber_header_raw: Vec<u8>,
+    /// Raw payload referenced by saber extra pointer at +0x00.
+    pub saber_data_0_raw: Vec<u8>,
+    /// Raw payload referenced by saber extra pointer at +0x04.
+    pub saber_data_1_raw: Vec<u8>,
+    /// Raw payload referenced by saber extra pointer at +0x08.
+    pub saber_data_2_raw: Vec<u8>,
 }

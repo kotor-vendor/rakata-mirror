@@ -308,6 +308,8 @@ pub use mdl::write_mdl;
 pub use mdl::write_mdl_to_vec;
 /// Writes MDL binary data with companion MDX vertex data to byte vectors.
 pub use mdl::write_mdl_with_mdx_to_vec;
+/// A node in the AABB binary search tree used by walkmesh collision meshes.
+pub use mdl::AabbNode;
 /// In-memory MDL container type.
 pub use mdl::Mdl;
 /// In-memory MDL AABB walkmesh node data type.

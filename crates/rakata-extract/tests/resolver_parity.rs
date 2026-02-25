@@ -505,7 +505,6 @@ fn sample_mdl_mdx_bytes() -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
                 controllers: vec![],
                 children: vec![],
                 node_data: MdlNodeData::Mesh(MdlMesh {
-                    mesh_header_raw: vec![0u8; 332],
                     positions: vec![[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]],
                     normals: vec![[0.0, 0.0, 1.0], [0.0, 1.0, 0.0]],
                     vertex_colors: vec![],
@@ -514,10 +513,12 @@ fn sample_mdl_mdx_bytes() -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
                     uv3: vec![],
                     uv4: vec![],
                     tangent_space: vec![],
+                    mdx_rows_raw: vec![],
                     faces: vec![],
                     vertex_count: 2,
                     render: true,
                     shadow: false,
+                    ..MdlMesh::default()
                 }),
                 header_padding_02: [0; 2],
                 header_padding_06: [0; 2],
@@ -531,6 +532,8 @@ fn sample_mdl_mdx_bytes() -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
         node_count: 2,
         supermodel_name: String::new(),
         classification: 0,
+        source_mdl_bytes: None,
+        source_mdx_bytes: None,
     };
     let result = write_mdl_with_mdx_to_vec(&model)?;
     Ok((result.mdl_bytes, result.mdx_bytes))

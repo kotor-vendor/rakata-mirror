@@ -1,7 +1,7 @@
 use rakata_formats::{
-    read_mdl_from_bytes, write_mdl_to_vec, write_mdl_with_mdx_to_vec, Mdl, MdlAabb, MdlAnimMesh,
-    MdlCamera, MdlController, MdlControllerType, MdlDangly, MdlEmitter, MdlFace, MdlKey, MdlLight,
-    MdlMesh, MdlNode, MdlNodeData, MdlReference, MdlSaber,
+    read_mdl_from_bytes, write_mdl_to_vec, write_mdl_with_mdx_to_vec, AabbNode, Mdl, MdlAabb,
+    MdlAnimMesh, MdlCamera, MdlController, MdlControllerType, MdlDangly, MdlEmitter, MdlFace,
+    MdlKey, MdlLight, MdlMesh, MdlNode, MdlNodeData, MdlReference, MdlSaber,
 };
 
 /// Builds a synthetic test model exercising hierarchy, mesh, skin, and controllers.
@@ -82,6 +82,11 @@ fn create_test_model() -> Mdl {
                 render: true,
                 ..MdlMesh::default()
             },
+            weights_array: rakata_formats::mdl::types::MdlRawArray::default(),
+            mdx_bone_weights_offset: -1,
+            mdx_bone_indices_offset: -1,
+            bonemap_data: vec![],
+            bonemap_count: 0,
             // 2 bones: inverse bind rotations (identity quaternions)
             qbone_ref_inv: vec![
                 [1.0, 0.0, 0.0, 0.0],     // bone 0: identity
@@ -94,7 +99,7 @@ fn create_test_model() -> Mdl {
             ],
             // 2 bones: map local index → global skeleton node index
             bone_constant_indices: vec![5, 12],
-            skin_header_raw: vec![],
+            bone_node_numbers: [0u16; 16],
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
@@ -200,7 +205,7 @@ fn create_test_model() -> Mdl {
             displacement: 0.25,
             tightness: 10.0,
             period: 1.5,
-            dangly_header_raw: vec![],
+            dangly_vertices: vec![],
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
@@ -248,7 +253,7 @@ fn create_test_model() -> Mdl {
                 vertex_count: 3,
                 ..MdlMesh::default()
             },
-            aabb_header_raw: vec![],
+            aabb_tree: None,
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
@@ -272,6 +277,9 @@ fn create_test_model() -> Mdl {
                 ..MdlMesh::default()
             },
             saber_header_raw: vec![],
+            saber_data_0_raw: vec![],
+            saber_data_1_raw: vec![],
+            saber_data_2_raw: vec![],
         }),
         controllers: vec![],
         header_padding_02: [0; 2],
@@ -306,6 +314,8 @@ fn create_test_model() -> Mdl {
         supermodel_name: "NULL".to_string(),
         node_count: 12,
         classification: 0,
+        source_mdl_bytes: None,
+        source_mdx_bytes: None,
     }
 }
 
@@ -335,6 +345,10 @@ fn test_read_synthetic_mdl() {
     // Header fields
     assert_eq!(mdl.supermodel_name, "NULL");
     assert_eq!(mdl.classification, 0);
+    assert!(
+        mdl.source_mdx_bytes.is_none(),
+        "MDL parsed without MDX should not carry source MDX bytes"
+    );
 
     // All direct children should have root (node_id 0) as parent
     for child in &mdl.root_node.children {
@@ -495,7 +509,7 @@ fn test_read_synthetic_mdl() {
         assert_eq!(aabb_data.mesh.vertex_count, 3);
         assert_eq!(aabb_data.mesh.faces.len(), 1);
         assert!(!aabb_data.mesh.render);
-        assert_eq!(aabb_data.aabb_header_raw.len(), 4);
+        assert!(aabb_data.aabb_tree.is_none(), "synthetic AABB with no tree");
     } else {
         panic!("aabb_walk should have Aabb node data");
     }
@@ -666,6 +680,8 @@ fn test_mdx_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
         supermodel_name: "NULL".to_string(),
         node_count: 2,
         classification: 0,
+        source_mdl_bytes: None,
+        source_mdx_bytes: None,
     };
 
     // Write MDL + MDX
@@ -676,8 +692,9 @@ fn test_mdx_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     // Expected stride: positions(12) + normals(12) + UV1(8) = 32 bytes per vertex
-    // Total MDX: 3 vertices × 32 = 96 bytes
-    assert_eq!(result.mdx_bytes.len(), 96);
+    // Total MDX: 3 vertices × 32 = 96 data + 32 terminator row = 128 bytes
+    // (Single mesh = last mesh, so no inter-mesh alignment padding.)
+    assert_eq!(result.mdx_bytes.len(), 128);
 
     // Read back with MDX data
     let re_read = read_mdl_from_bytes(&result.mdl_bytes, Some(&result.mdx_bytes))?;
@@ -763,11 +780,14 @@ fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>>
         supermodel_name: "NULL".to_string(),
         node_count: 2,
         classification: 0,
+        source_mdl_bytes: None,
+        source_mdx_bytes: None,
     };
 
     // Expected stride: 12+12+4+8+8+8+8+36 = 96 bytes per vertex
+    // Total MDX: 2 vertices × 96 = 192 data + 96 terminator row = 288 bytes
     let result = write_mdl_with_mdx_to_vec(&mdl)?;
-    assert_eq!(result.mdx_bytes.len(), 2 * 96); // 2 vertices × 96 stride
+    assert_eq!(result.mdx_bytes.len(), 288);
 
     // Roundtrip read
     let re_read = read_mdl_from_bytes(&result.mdl_bytes, Some(&result.mdx_bytes))?;
@@ -792,6 +812,393 @@ fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>>
         mesh_back.tangent_space[0],
         [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
     );
+
+    Ok(())
+}
+
+#[test]
+fn test_mdx_double_roundtrip_byte_exact() -> Result<(), Box<dyn std::error::Error>> {
+    // Write a model with MDX, read it back, write again — MDX bytes must be identical.
+    // This proves our terminator formula produces stable, byte-exact self-roundtrip.
+    let mdl = create_test_model();
+    let result1 = write_mdl_with_mdx_to_vec(&mdl)?;
+
+    let re_read = read_mdl_from_bytes(&result1.mdl_bytes, Some(&result1.mdx_bytes))?;
+    let result2 = write_mdl_with_mdx_to_vec(&re_read)?;
+
+    assert_eq!(
+        result1.mdx_bytes.len(),
+        result2.mdx_bytes.len(),
+        "MDX size should be identical after double roundtrip"
+    );
+    assert_eq!(
+        result1.mdx_bytes, result2.mdx_bytes,
+        "MDX bytes should be byte-exact after double roundtrip"
+    );
+    assert_eq!(
+        result1.mdl_bytes, result2.mdl_bytes,
+        "MDL bytes should be byte-exact after double roundtrip"
+    );
+
+    Ok(())
+}
+
+#[test]
+fn test_mdx_source_payload_is_ignored_for_write() -> Result<(), Box<dyn std::error::Error>> {
+    let mesh_node = MdlNode {
+        name: "preserve_mesh".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [0.0, 0.0, 0.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Mesh(MdlMesh {
+            positions: vec![[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
+            normals: vec![[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]],
+            uv1: vec![[0.0, 0.0], [1.0, 0.0], [0.5, 1.0]],
+            faces: vec![MdlFace {
+                vertex_indices: [0, 1, 2],
+                ..MdlFace::default()
+            }],
+            vertex_count: 3,
+            render: true,
+            ..MdlMesh::default()
+        }),
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_padding_06: [0; 2],
+    };
+
+    let mdl = Mdl {
+        root_node: MdlNode {
+            name: "preserve_test".to_string(),
+            parent_index: None,
+            children: vec![mesh_node],
+            position: [0.0, 0.0, 0.0],
+            rotation: [1.0, 0.0, 0.0, 0.0],
+            node_data: MdlNodeData::Base,
+            controllers: vec![],
+            header_padding_02: [0; 2],
+            header_padding_06: [0; 2],
+        },
+        supermodel_name: "NULL".to_string(),
+        node_count: 2,
+        classification: 0,
+        source_mdl_bytes: None,
+        source_mdx_bytes: None,
+    };
+
+    let canonical = write_mdl_with_mdx_to_vec(&mdl)?;
+    assert!(!canonical.mdx_bytes.is_empty());
+
+    let mut parsed = read_mdl_from_bytes(&canonical.mdl_bytes, Some(&canonical.mdx_bytes))?;
+    // Mutate captured source payloads. Writer must ignore this data and emit
+    // canonical bytes from structured model data.
+    if let Some(bytes) = parsed.source_mdl_bytes.as_mut() {
+        let tail_start = bytes.len().saturating_sub(16);
+        for byte in &mut bytes[tail_start..] {
+            *byte ^= 0x5A;
+        }
+    }
+    if let Some(bytes) = parsed.source_mdx_bytes.as_mut() {
+        let tail_start = bytes.len().saturating_sub(16);
+        for byte in &mut bytes[tail_start..] {
+            *byte ^= 0xA5;
+        }
+    }
+
+    let rewritten = write_mdl_with_mdx_to_vec(&parsed)?;
+    assert_eq!(
+        rewritten.mdl_bytes, canonical.mdl_bytes,
+        "writer output must be derived from parsed structure, not source MDL bytes"
+    );
+    assert_eq!(
+        rewritten.mdx_bytes, canonical.mdx_bytes,
+        "writer output must be derived from parsed structure, not source MDX bytes"
+    );
+
+    Ok(())
+}
+
+/// Verifies that MDX vertex data is assigned to the correct mesh when skin
+/// and non-skin nodes are interleaved in the tree.
+///
+/// This test places a Skin node BEFORE a plain Mesh node in DFS order, with
+/// distinct vertex data for each. The writer emits MDX in non-skin-first
+/// order (Mesh data first, then Skin data). The reader must use the same
+/// ordering to assign vertex data to the correct mesh node.
+///
+/// If the reader used DFS ordering instead, the Skin node would get the Mesh
+/// node's vertex data and vice versa — this test catches that bug.
+#[test]
+fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
+    // Skin node appears first in DFS (child index 0).
+    // Distinct vertex data: positions at [1,1,1] and [2,2,2].
+    let skin_child = MdlNode {
+        name: "skin_first".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [0.0, 0.0, 0.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Skin(rakata_formats::MdlSkin {
+            mesh: MdlMesh {
+                positions: vec![[1.0, 1.0, 1.0], [2.0, 2.0, 2.0]],
+                normals: vec![[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
+                uv1: vec![[0.0, 0.0], [1.0, 1.0]],
+                faces: vec![],
+                vertex_count: 2,
+                render: true,
+                ..MdlMesh::default()
+            },
+            weights_array: rakata_formats::mdl::types::MdlRawArray::default(),
+            mdx_bone_weights_offset: -1,
+            mdx_bone_indices_offset: -1,
+            bonemap_data: vec![],
+            bonemap_count: 0,
+            qbone_ref_inv: vec![],
+            tbone_ref_inv: vec![],
+            bone_constant_indices: vec![],
+            bone_node_numbers: [0u16; 16],
+        }),
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_padding_06: [0; 2],
+    };
+
+    // Plain Mesh node appears second in DFS (child index 1).
+    // Distinct vertex data: positions at [10,10,10] and [20,20,20].
+    let mesh_child = MdlNode {
+        name: "mesh_second".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [0.0, 0.0, 0.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Mesh(MdlMesh {
+            positions: vec![[10.0, 10.0, 10.0], [20.0, 20.0, 20.0]],
+            normals: vec![[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+            uv1: vec![[0.5, 0.5], [0.25, 0.75]],
+            faces: vec![],
+            vertex_count: 2,
+            render: true,
+            ..MdlMesh::default()
+        }),
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_padding_06: [0; 2],
+    };
+
+    let mdl = Mdl {
+        root_node: MdlNode {
+            name: "ordering_test".to_string(),
+            parent_index: None,
+            // skin_first BEFORE mesh_second in DFS order
+            children: vec![skin_child, mesh_child],
+            position: [0.0, 0.0, 0.0],
+            rotation: [1.0, 0.0, 0.0, 0.0],
+            node_data: MdlNodeData::Base,
+            controllers: vec![],
+            header_padding_02: [0; 2],
+            header_padding_06: [0; 2],
+        },
+        supermodel_name: "NULL".to_string(),
+        node_count: 3,
+        classification: 0,
+        source_mdl_bytes: None,
+        source_mdx_bytes: None,
+    };
+
+    // Write MDL + MDX (writer uses non-skin-first: mesh_second data first,
+    // then skin_first data).
+    let result = write_mdl_with_mdx_to_vec(&mdl)?;
+    assert!(
+        !result.mdx_bytes.is_empty(),
+        "MDX buffer should not be empty"
+    );
+
+    // Read back — reader must use non-skin-first ordering to match.
+    let re_read = read_mdl_from_bytes(&result.mdl_bytes, Some(&result.mdx_bytes))?;
+
+    // Verify the skin node got its OWN vertex data (not the mesh's).
+    let skin_back = get_node(&re_read.root_node, "skin_first")
+        .expect("Should find skin_first")
+        .node_data
+        .mesh()
+        .expect("Should have mesh data");
+    assert_eq!(
+        skin_back.positions,
+        vec![[1.0, 1.0, 1.0], [2.0, 2.0, 2.0]],
+        "skin node should have its own positions, not the mesh node's"
+    );
+    assert_eq!(
+        skin_back.normals,
+        vec![[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
+        "skin node should have its own normals"
+    );
+    assert_eq!(
+        skin_back.uv1,
+        vec![[0.0, 0.0], [1.0, 1.0]],
+        "skin node should have its own UVs"
+    );
+
+    // Verify the mesh node got its OWN vertex data (not the skin's).
+    let mesh_back = get_node(&re_read.root_node, "mesh_second")
+        .expect("Should find mesh_second")
+        .node_data
+        .mesh()
+        .expect("Should have mesh data");
+    assert_eq!(
+        mesh_back.positions,
+        vec![[10.0, 10.0, 10.0], [20.0, 20.0, 20.0]],
+        "mesh node should have its own positions, not the skin node's"
+    );
+    assert_eq!(
+        mesh_back.normals,
+        vec![[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+        "mesh node should have its own normals"
+    );
+    assert_eq!(
+        mesh_back.uv1,
+        vec![[0.5, 0.5], [0.25, 0.75]],
+        "mesh node should have its own UVs"
+    );
+
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// AABB tree tests
+// ---------------------------------------------------------------------------
+
+/// Verifies that an AABB tree survives a write → read roundtrip with all
+/// fields intact: bounding boxes, face indices, split flags, and tree topology.
+#[test]
+fn test_aabb_tree_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
+    // Build a small AABB tree: root (internal) with 2 leaf children.
+    //
+    //        root (internal, face=-1, split=1 (+X))
+    //       /    \
+    //    left     right
+    //  (face=0)  (face=1)
+    let tree = AabbNode {
+        box_min: [-1.0, -1.0, -1.0],
+        box_max: [1.0, 1.0, 1.0],
+        face_index: -1,
+        split_direction_flags: 1, // +X
+        left: Some(Box::new(AabbNode {
+            box_min: [-1.0, -1.0, -1.0],
+            box_max: [0.0, 1.0, 1.0],
+            face_index: 0,
+            split_direction_flags: 0,
+            left: None,
+            right: None,
+        })),
+        right: Some(Box::new(AabbNode {
+            box_min: [0.0, -1.0, -1.0],
+            box_max: [1.0, 1.0, 1.0],
+            face_index: 1,
+            split_direction_flags: 0,
+            left: None,
+            right: None,
+        })),
+    };
+
+    let aabb_node = MdlNode {
+        name: "walk_mesh".to_string(),
+        parent_index: None,
+        children: vec![],
+        position: [0.0, 0.0, 0.0],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Aabb(MdlAabb {
+            mesh: MdlMesh {
+                faces: vec![
+                    MdlFace {
+                        vertex_indices: [0, 1, 2],
+                        ..MdlFace::default()
+                    },
+                    MdlFace {
+                        vertex_indices: [1, 2, 3],
+                        ..MdlFace::default()
+                    },
+                ],
+                vertex_count: 4,
+                ..MdlMesh::default()
+            },
+            aabb_tree: Some(Box::new(tree.clone())),
+        }),
+        controllers: vec![],
+        header_padding_02: [0; 2],
+        header_padding_06: [0; 2],
+    };
+
+    let mdl = Mdl {
+        root_node: MdlNode {
+            name: "aabb_test".to_string(),
+            parent_index: None,
+            children: vec![aabb_node],
+            position: [0.0, 0.0, 0.0],
+            rotation: [1.0, 0.0, 0.0, 0.0],
+            node_data: MdlNodeData::Base,
+            controllers: vec![],
+            header_padding_02: [0; 2],
+            header_padding_06: [0; 2],
+        },
+        supermodel_name: "NULL".to_string(),
+        node_count: 2,
+        classification: 0,
+        source_mdl_bytes: None,
+        source_mdx_bytes: None,
+    };
+
+    // Write → read
+    let bytes = write_mdl_to_vec(&mdl)?;
+    let re_read = read_mdl_from_bytes(&bytes, None)?;
+
+    let walk = get_node(&re_read.root_node, "walk_mesh").expect("Should find walk_mesh");
+    assert!(walk.is_aabb(), "walk_mesh should be AABB node");
+
+    if let MdlNodeData::Aabb(aabb_data) = &walk.node_data {
+        assert_eq!(aabb_data.mesh.faces.len(), 2);
+        assert_eq!(aabb_data.mesh.vertex_count, 4);
+
+        let read_tree = aabb_data
+            .aabb_tree
+            .as_ref()
+            .expect("AABB tree should be present after roundtrip");
+
+        // Root node
+        assert_eq!(read_tree.box_min, [-1.0, -1.0, -1.0]);
+        assert_eq!(read_tree.box_max, [1.0, 1.0, 1.0]);
+        assert_eq!(read_tree.face_index, -1);
+        assert_eq!(read_tree.split_direction_flags, 1);
+
+        // Left child (leaf, face 0)
+        let left = read_tree
+            .left
+            .as_ref()
+            .expect("Root should have left child");
+        assert_eq!(left.box_min, [-1.0, -1.0, -1.0]);
+        assert_eq!(left.box_max, [0.0, 1.0, 1.0]);
+        assert_eq!(left.face_index, 0);
+        assert_eq!(left.split_direction_flags, 0);
+        assert!(left.left.is_none(), "Leaf should have no left child");
+        assert!(left.right.is_none(), "Leaf should have no right child");
+
+        // Right child (leaf, face 1)
+        let right = read_tree
+            .right
+            .as_ref()
+            .expect("Root should have right child");
+        assert_eq!(right.box_min, [0.0, -1.0, -1.0]);
+        assert_eq!(right.box_max, [1.0, 1.0, 1.0]);
+        assert_eq!(right.face_index, 1);
+        assert_eq!(right.split_direction_flags, 0);
+        assert!(right.left.is_none(), "Leaf should have no left child");
+        assert!(right.right.is_none(), "Leaf should have no right child");
+
+        // Full tree equality via PartialEq
+        assert_eq!(**read_tree, tree, "Full tree should match via PartialEq");
+    } else {
+        panic!("walk_mesh should have Aabb node data");
+    }
 
     Ok(())
 }

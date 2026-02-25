@@ -48,7 +48,7 @@ pub mod writer;
 pub use controllers::{MdlController, MdlControllerType, MdlKey};
 pub use reader::{read_mdl, read_mdl_from_bytes};
 pub use types::{
-    MdlAabb, MdlAnimMesh, MdlCamera, MdlDangly, MdlEmitter, MdlFace, MdlLight, MdlMesh,
+    AabbNode, MdlAabb, MdlAnimMesh, MdlCamera, MdlDangly, MdlEmitter, MdlFace, MdlLight, MdlMesh,
     MdlNodeData, MdlReference, MdlSaber, MdlSkin,
 };
 pub use writer::{write_mdl, write_mdl_to_vec, write_mdl_with_mdx_to_vec};
@@ -226,6 +226,82 @@ pub(crate) mod mesh_offsets {
     /// Number of faces (u32, CExoArrayList.size). Extra +0x0C.
     pub const FACE_COUNT: usize = 0x0C;
 
+    /// Bounding box minimum (3×f32). Extra +0x14.
+    pub const BOUNDING_MIN: usize = 0x14;
+    /// Bounding box maximum (3×f32). Extra +0x20.
+    pub const BOUNDING_MAX: usize = 0x20;
+    /// Bounding sphere radius (f32). Extra +0x2C.
+    pub const BSPHERE_RADIUS: usize = 0x2C;
+    /// Bounding sphere center (3×f32). Extra +0x30.
+    pub const BSPHERE_CENTER: usize = 0x30;
+    /// RGB diffuse color (3×f32). Extra +0x3C.
+    pub const DIFFUSE_COLOR: usize = 0x3C;
+    /// RGB ambient color (3×f32). Extra +0x48.
+    pub const AMBIENT_COLOR: usize = 0x48;
+    /// Transparency hint (i32, 0=opaque, 1=transparent). Extra +0x54.
+    pub const TRANSPARENCY_HINT: usize = 0x54;
+    /// Primary texture name (char[32], null-terminated). Extra +0x58.
+    pub const TEXTURE_0: usize = 0x58;
+    /// Size of each texture name field in bytes.
+    pub const TEXTURE_NAME_SIZE: usize = 32;
+    /// Secondary/lightmap texture name (char[32], null-terminated). Extra +0x78.
+    pub const TEXTURE_1: usize = 0x78;
+
+    /// `vertex_indices` CExoArrayList pointer (u32, relocated). Extra +0x98.
+    pub const VERTEX_INDICES_ARRAY_PTR: usize = 0x98;
+    /// `vertex_indices` CExoArrayList count (u32). Extra +0x9C.
+    pub const VERTEX_INDICES_ARRAY_COUNT: usize = 0x9C;
+    /// `vertex_indices` CExoArrayList allocated count (u32). Extra +0xA0.
+    pub const VERTEX_INDICES_ARRAY_ALLOC: usize = 0xA0;
+
+    /// `left_over_faces` CExoArrayList pointer (u32, relocated). Extra +0xA4.
+    pub const LEFT_OVER_FACES_ARRAY_PTR: usize = 0xA4;
+    /// `left_over_faces` CExoArrayList count (u32). Extra +0xA8.
+    pub const LEFT_OVER_FACES_ARRAY_COUNT: usize = 0xA8;
+    /// `left_over_faces` CExoArrayList allocated count (u32). Extra +0xAC.
+    pub const LEFT_OVER_FACES_ARRAY_ALLOC: usize = 0xAC;
+
+    /// `vertex_indices_count` CExoArrayList pointer (u32, relocated). Extra +0xB0.
+    pub const VERTEX_INDICES_COUNT_ARRAY_PTR: usize = 0xB0;
+    /// `vertex_indices_count` CExoArrayList count (u32). Extra +0xB4.
+    pub const VERTEX_INDICES_COUNT_ARRAY_COUNT: usize = 0xB4;
+    /// `vertex_indices_count` CExoArrayList allocated count (u32). Extra +0xB8.
+    pub const VERTEX_INDICES_COUNT_ARRAY_ALLOC: usize = 0xB8;
+
+    /// `mdx_offsets` CExoArrayList pointer (u32, relocated). Extra +0xBC.
+    pub const MDX_OFFSETS_ARRAY_PTR: usize = 0xBC;
+    /// `mdx_offsets` CExoArrayList count (u32). Extra +0xC0.
+    pub const MDX_OFFSETS_ARRAY_COUNT: usize = 0xC0;
+    /// `mdx_offsets` CExoArrayList allocated count (u32). Extra +0xC4.
+    pub const MDX_OFFSETS_ARRAY_ALLOC: usize = 0xC4;
+
+    /// `index_buffer_pools` CExoArrayList pointer (u32, relocated). Extra +0xC8.
+    pub const INDEX_BUFFER_POOLS_ARRAY_PTR: usize = 0xC8;
+    /// `index_buffer_pools` CExoArrayList count (u32). Extra +0xCC.
+    pub const INDEX_BUFFER_POOLS_ARRAY_COUNT: usize = 0xCC;
+    /// `index_buffer_pools` CExoArrayList allocated count (u32). Extra +0xD0.
+    pub const INDEX_BUFFER_POOLS_ARRAY_ALLOC: usize = 0xD0;
+
+    /// Shared index offset scalar (i32). Extra +0xD4.
+    pub const SHARED_INDEX_OFFSET: usize = 0xD4;
+    /// Shared index pool scalar (i32/pointer-sized on-disk value). Extra +0xD8.
+    pub const SHARED_INDEX_POOL: usize = 0xD8;
+    /// Shared index size scalar (i32). Extra +0xDC.
+    pub const SHARED_INDEX_SIZE: usize = 0xDC;
+    /// Indices-per-face scalar (u32). Extra +0xE0.
+    pub const INDICES_PER_FACE: usize = 0xE0;
+
+    /// UV animation enable flag (i32). Extra +0xE8.
+    pub const ANIMATE_UV: usize = 0xE8;
+    /// UV animation direction X (f32). Extra +0xEC.
+    pub const UV_DIRECTION_X: usize = 0xEC;
+    /// UV animation direction Y (f32). Extra +0xF0.
+    pub const UV_DIRECTION_Y: usize = 0xF0;
+    /// UV jitter amount (f32). Extra +0xF4.
+    pub const UV_JITTER: usize = 0xF4;
+    /// UV jitter speed (f32). Extra +0xF8.
+    pub const UV_JITTER_SPEED: usize = 0xF8;
+
     /// Per-vertex stride in MDX data (u32).
     ///
     /// At MdlNodeTriMesh absolute +0x14C, mesh extra offset +0xFC.
@@ -239,17 +315,42 @@ pub(crate) mod mesh_offsets {
     /// Verified via `ResetTriMeshParts`: `field47_0x180` cast to `(short)`.
     pub const VERTEX_COUNT: usize = 0x130;
 
+    /// Number of UV texture channels (u16). Extra +0x132.
+    pub const TEXTURE_CHANNEL_COUNT: usize = 0x132;
+    /// Lightmapped flag (bool/u8). Extra +0x134.
+    pub const LIGHT_MAPPED: usize = 0x134;
+    /// Rotate texture flag (bool/u8). Extra +0x135.
+    pub const ROTATE_TEXTURE: usize = 0x135;
+    /// Background geometry flag (bool/u8). Extra +0x136.
+    pub const IS_BACKGROUND_GEOMETRY: usize = 0x136;
+
     /// Shadow flag (bool/u8). MdlNodeTriMesh absolute +0x187, extra +0x137.
     pub const SHADOW: usize = 0x137;
+
+    /// Beaming flag (bool/u8). Extra +0x138.
+    pub const BEAMING: usize = 0x138;
 
     /// Render flag (bool/u8). MdlNodeTriMesh absolute +0x189, extra +0x139.
     pub const RENDER: usize = 0x139;
 
-    /// Offset into MDX buffer for vertex data (u32, relocated).
+    /// Total surface area (f32). Extra +0x13C.
+    ///
+    /// Computed by `ComputeLocalSurfaceArea` during ASCII→binary post-processing.
+    /// In binary MDL files, preserved as-is from the file.
+    pub const TOTAL_SURFACE_AREA: usize = 0x13C;
+
+    /// Offset into MDL content blob for position-only vertex data (u32, relocated).
     ///
     /// At MdlNodeTriMesh absolute +0x198, mesh extra offset +0x148.
     /// Verified via `ResetTriMeshParts`: `field60_0x198` relocated as
-    /// `param_2 + offset`.
+    /// `param_2 + offset` where `param_2` is the MDL content base pointer
+    /// (NOT the MDX base pointer, which is unused and freed after Reset).
+    ///
+    /// Points to `vertex_count × 12` bytes (3×f32 position data) within the
+    /// MDL content blob. This is NOT an MDX file offset — the MDX file has
+    /// interleaved vertex data at cumulative offsets per mesh in tree order.
+    ///
+    /// See `docs/notes/evidence_log.md` §MDX Data Offset Semantics.
     pub const MDX_OFFSET: usize = 0x148;
 
     // --- MDX vertex attribute layout fields ---
@@ -296,19 +397,26 @@ pub(crate) mod skin_offsets {
     ///
     /// Points to an array of `SkinVertexWeight` structures.
     /// Contains per-vertex bone weight assignments.
-    #[allow(dead_code)]
     pub const WEIGHTS_PTR: usize = 0x00;
     /// Number of weight entries (u32, CExoArrayList.size). Extra +0x04.
-    #[allow(dead_code)]
     pub const WEIGHTS_COUNT: usize = 0x04;
     // 0x08: CExoArrayList allocated count (ignored)
-    // 0x0C..0x13: 8 bytes undefined region (reserved/padding)
-    /// Bone weight data pointer (u32, relocated if count at +0x18 != 0). Extra +0x14.
-    #[allow(dead_code)]
-    pub const BONE_WEIGHT_DATA_PTR: usize = 0x14;
-    /// Bone weight data count (i32, size guard for +0x14). Extra +0x18.
-    #[allow(dead_code)]
-    pub const BONE_WEIGHT_COUNT: usize = 0x18;
+    /// MDX per-vertex bone weights byte offset (i32). Extra +0x0C.
+    ///
+    /// Byte offset within each MDX vertex stride to the 4-float bone weights.
+    /// Value -1 means not present.
+    pub const MDX_BONE_WEIGHTS_OFFSET: usize = 0x0C;
+    /// MDX per-vertex bone indices byte offset (i32). Extra +0x10.
+    ///
+    /// Byte offset within each MDX vertex stride to the 4-float bone indices.
+    /// Value -1 means not present.
+    pub const MDX_BONE_INDICES_OFFSET: usize = 0x10;
+    /// Bonemap data pointer (u32, relocated if count at +0x18 != 0). Extra +0x14.
+    ///
+    /// Points to an array of bone mapping entries in the MDL content blob.
+    pub const BONEMAP_PTR: usize = 0x14;
+    /// Bonemap entry count (u32, size guard for +0x14). Extra +0x18.
+    pub const BONEMAP_COUNT: usize = 0x18;
     /// Inverse bind rotation CExoArrayList pointer (u32, relocated). Extra +0x1C.
     ///
     /// Points to an array of Quaternion (4 × f32 = 16 bytes each).
@@ -332,7 +440,12 @@ pub(crate) mod skin_offsets {
     /// Number of bone constant indices (u32, CExoArrayList.size). Extra +0x38.
     pub const BONE_CONSTANT_INDICES_COUNT: usize = 0x38;
     // 0x3C: CExoArrayList allocated count (ignored)
-    // 0x40..0x63: 36 bytes undefined region (reserved/padding to 512)
+    /// Bone node serial numbers array (16 × u16 = 32 bytes). Extra +0x40.
+    ///
+    /// Fixed-size array of 16 bone node indices. Unused slots are zero.
+    pub const BONE_NODE_NUMBERS: usize = 0x40;
+    // 0x40..0x5F: 16 × u16 bone node numbers (count encoded in [u16; 16] array type)
+    // 0x60..0x63: 4 bytes padding (always 0)
 }
 
 /// Offsets within an AnimMesh extra header (relative to anim extra start,
@@ -362,6 +475,16 @@ pub(crate) mod anim_mesh_offsets {
     //   Preserved as raw header bytes for roundtrip fidelity.
 }
 
+/// Offsets within an AABB extra header (relative to AABB extra start,
+/// i.e. byte 0x19C from the node base, immediately after the TriMesh header).
+///
+/// Verified via `ResetMdlNode` inline processing and `ResetAABBTree`
+/// (`0x004a0260`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+pub(crate) mod aabb_offsets {
+    /// Root AABB tree pointer (u32, relocated). Extra +0x00.
+    pub const TREE_PTR: usize = 0x00;
+}
+
 /// Offsets within a DanglyMesh extra header (relative to dangly extra start,
 /// i.e. byte 0x19C from the node base, immediately after the TriMesh header).
 ///
@@ -380,10 +503,10 @@ pub(crate) mod dangly_offsets {
     pub const TIGHTNESS: usize = 0x10;
     /// Oscillation period (f32). Extra +0x14.
     pub const PERIOD: usize = 0x14;
-    /// Conditional data pointer (u32, relocated if vertex_count > 0). Extra +0x18.
+    /// Per-vertex dangly positions pointer (u32, relocated if vertex_count > 0). Extra +0x18.
     ///
-    /// Not yet used — reserved for future implementation.
-    #[allow(dead_code)]
+    /// Points to `vertex_count` × vec3 (12 bytes each) in the MDL content blob.
+    /// At runtime, `PartDanglyMesh` copies these into a GL vertex pool.
     pub const DATA_PTR: usize = 0x18;
 }
 
@@ -542,6 +665,21 @@ pub struct Mdl {
     pub node_count: u32,
     /// Classification (from header).
     pub classification: u8,
+    /// Original MDL payload bytes when read from bytes.
+    ///
+    /// Stored as a full on-disk MDL file (12-byte wrapper + content blob).
+    /// Used as source context for preserving opaque header bytes during
+    /// reserialization and for diagnostics.
+    ///
+    /// Newly constructed models should leave this as `None`.
+    pub source_mdl_bytes: Option<Vec<u8>>,
+    /// Original companion MDX payload when read from bytes.
+    ///
+    /// Captured for diagnostics and parity analysis. Writers always emit MDX
+    /// from structured mesh data rather than passing source bytes through.
+    ///
+    /// Newly constructed models should leave this as `None`.
+    pub source_mdx_bytes: Option<Vec<u8>>,
 }
 
 /// Result of writing an MDL model with its companion MDX vertex data.

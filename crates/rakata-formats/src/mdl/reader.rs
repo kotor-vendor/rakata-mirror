@@ -79,9 +79,17 @@ struct MdxMeshInfo {
     stride: u32,
     /// Number of vertices declared in the mesh header.
     vertex_count: usize,
-    /// Offset into the MDL content blob for position-only fallback data.
-    /// (mesh header +0x148 — this is an MDL content offset, NOT an MDX offset.)
+    /// Per-mesh offset into the MDX file (mesh header +0x144).
+    /// Used by the engine and community tools to seek to the correct
+    /// position in the MDX buffer for each mesh's interleaved vertex data.
+    /// Not yet consumed by our cumulative-cursor MDX reader, but preserved
+    /// for validation and future per-mesh seeking support.
+    #[allow(dead_code)]
     mdx_data_offset: usize,
+    /// Content-relative pointer to position-only vertex data (mesh header
+    /// +0x148). Points to vertex_count * 12 bytes (3x f32) in the MDL
+    /// content blob. Used as fallback when no MDX file is available.
+    vert_array_offset: usize,
     /// Per-attribute byte offsets within the interleaved stride (-1 = absent).
     pos_off: i32,
     norm_off: i32,
@@ -826,7 +834,8 @@ fn read_mesh_header(
 
     // Vertex info from Ghidra-verified offsets.
     let vertex_count = read_u16(bytes, offset + mesh_offsets::VERTEX_COUNT)? as usize;
-    let mdx_data_offset = read_u32(bytes, offset + mesh_offsets::MDX_OFFSET)? as usize;
+    let mdx_data_offset = read_u32(bytes, offset + mesh_offsets::MDX_DATA_OFFSET)? as usize;
+    let vert_array_offset = read_u32(bytes, offset + mesh_offsets::VERT_ARRAY_OFFSET)? as usize;
     let vertex_stride = read_u32(bytes, offset + mesh_offsets::VERTEX_STRUCT_SIZE)?;
 
     // Render/shadow flags from Ghidra-verified offsets.
@@ -956,7 +965,7 @@ fn read_mesh_header(
     // +0xB0: Detect embedded-position variant (count==1 with positions at ptr+4).
     let has_embedded_positions = vertex_indices_count_count == 1
         && vertex_indices_count_ptr > 0
-        && mdx_data_offset == vertex_indices_count_ptr.saturating_add(4);
+        && vert_array_offset == vertex_indices_count_ptr.saturating_add(4);
 
     // Read per-attribute byte offsets from mesh header (+0x104..+0x120).
     // Each is an i32; value -1 (0xFFFFFFFF) means not present.
@@ -973,6 +982,7 @@ fn read_mesh_header(
         stride: vertex_stride,
         vertex_count,
         mdx_data_offset,
+        vert_array_offset,
         pos_off,
         norm_off,
         color_off,
@@ -1231,10 +1241,10 @@ fn read_mdx_vertices(
 
 /// Reads position-only vertex data from the MDL content blob (no-MDX fallback).
 ///
-/// Each mesh's `mdx_data_offset` is an offset into the MDL content blob
-/// pointing to position-only data (12 bytes per vertex = 3×f32). This path
-/// is used when no MDX file is available. Ordering doesn't matter here since
-/// each mesh reads from its own independent content offset.
+/// Each mesh's `vert_array_offset` (+0x148) is a content-relative offset into
+/// the MDL blob pointing to position-only data (12 bytes per vertex = 3x f32).
+/// This path is used when no MDX file is available. Ordering doesn't matter
+/// here since each mesh reads from its own independent content offset.
 fn populate_content_positions(
     root: &mut MdlNode,
     bytes: &[u8],
@@ -1249,15 +1259,15 @@ fn populate_content_positions(
         (0..infos.len()).map(|_| MdxVertexData::default()).collect();
 
     for (idx, info) in infos.iter().enumerate() {
-        if info.vertex_count == 0 || info.mdx_data_offset == 0 {
+        if info.vertex_count == 0 || info.vert_array_offset == 0 {
             continue;
         }
 
-        let pos_end = info.mdx_data_offset + (info.vertex_count * 12);
+        let pos_end = info.vert_array_offset + (info.vertex_count * 12);
         if pos_end <= bytes.len() {
             let mut positions = Vec::with_capacity(info.vertex_count);
             for i in 0..info.vertex_count {
-                let o = info.mdx_data_offset + (i * 12);
+                let o = info.vert_array_offset + (i * 12);
                 positions.push([
                     read_f32(bytes, o)?,
                     read_f32(bytes, o + 4)?,
@@ -1267,7 +1277,7 @@ fn populate_content_positions(
             results[idx].positions = positions;
         } else {
             crate::trace_warn!(
-                mdx_data_offset = info.mdx_data_offset,
+                vert_array_offset = info.vert_array_offset,
                 vertex_count = info.vertex_count,
                 pos_end,
                 bytes_len = bytes.len(),

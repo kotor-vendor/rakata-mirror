@@ -343,8 +343,22 @@ impl MdlWriter {
             let entry = &entries[*idx];
             let (mesh, is_skin) = &mesh_refs[entry.dfs_index];
 
+            // Record MDX file offset BEFORE writing vertex data -- this is
+            // where the engine will find this mesh's vertices in the MDX buffer.
+            let mdx_offset = self.mdx_buffer.position() as u32;
+
             let stride = self.write_mesh_mdx_data(mesh, entry.mesh_header_pos)?;
             self.write_mdx_terminator(stride, *is_skin)?;
+
+            // Backpatch mesh header +0x144 with the MDX file offset.
+            // Community tools (mdlops, kotorblender) write this value and the
+            // engine uses it to locate per-mesh vertex data within the bulk
+            // MDX GL vertex buffer.
+            let save = self.buffer.position();
+            self.buffer
+                .set_position(entry.mesh_header_pos + mesh_offsets::MDX_DATA_OFFSET as u64);
+            write_u32(&mut self.buffer, mdx_offset)?;
+            self.buffer.set_position(save);
         }
 
         Ok(())
@@ -711,9 +725,12 @@ impl MdlWriter {
             self.write_anim_mesh_arrays(anim, ahp)?;
         }
         // Phase 2b: Write position-only vertex data into MDL content blob.
-        // `mdx_data_offset` (+0x148) is an MDL content-relative offset pointing
-        // to position data (12 bytes/vertex), NOT an MDX file offset.
-        // See evidence_log.md §MDX Data Offset Semantics.
+        //
+        // Embedded vertex positions are ALWAYS written (even when MDX is also
+        // being generated). The vert_array_offset field (+0x148) is a
+        // content-relative pointer to this data, and the engine relocates it
+        // during Reset. The separate mdx_data_offset (+0x144) points into the
+        // MDX file for the full interleaved vertex buffer.
         if let (Some(mesh), Some(mhp)) = (node.node_data.mesh(), mesh_header_pos) {
             self.write_mesh_content_positions(mesh, mhp, embedded_pos_ptr)?;
         }
@@ -1303,7 +1320,7 @@ impl MdlWriter {
     /// content-relative offset (NOT an MDX file offset). The engine relocates
     /// this pointer against the MDL content base during Reset.
     ///
-    /// See `docs/notes/evidence_log.md` §MDX Data Offset Semantics.
+    /// See `docs/notes/evidence_log.md` -- MDX Data Offset Semantics.
     fn write_mesh_content_positions(
         &mut self,
         mesh: &super::MdlMesh,
@@ -1313,7 +1330,7 @@ impl MdlWriter {
         if let Some(pos_ptr) = embedded_pos_ptr {
             let save = self.buffer.position();
             self.buffer
-                .set_position(mesh_header_pos + mesh_offsets::MDX_OFFSET as u64);
+                .set_position(mesh_header_pos + mesh_offsets::VERT_ARRAY_OFFSET as u64);
             write_u32(&mut self.buffer, pos_ptr)?;
             self.buffer.set_position(save);
             return Ok(());
@@ -1332,10 +1349,10 @@ impl MdlWriter {
             write_f32(&mut self.buffer, pos[2])?;
         }
 
-        // Backpatch mdx_data_offset at mesh header +0x148.
+        // Backpatch vert_array_offset at mesh header +0x148.
         let save = self.buffer.position();
         self.buffer
-            .set_position(mesh_header_pos + mesh_offsets::MDX_OFFSET as u64);
+            .set_position(mesh_header_pos + mesh_offsets::VERT_ARRAY_OFFSET as u64);
         write_u32(&mut self.buffer, pos_start)?;
         self.buffer.set_position(save);
 
@@ -1727,9 +1744,9 @@ impl MdlWriter {
         write_u32(&mut self.buffer, layout.uv4_off as u32)?;
         write_u32(&mut self.buffer, layout.tangent_off as u32)?;
 
-        // NOTE: mdx_data_offset (+0x148) is NOT set here — it's an MDL
-        // content-relative offset, not an MDX file offset. It's backpatched by
-        // write_mesh_content_positions() which writes positions into MDL content.
+        // NOTE: mdx_data_offset (+0x148) is backpatched by write_deferred_mdx()
+        // with the MDX file offset, not set here. When not writing MDX, it's
+        // backpatched by write_mesh_content_positions() with MDL content offset.
 
         self.buffer.set_position(save);
         Ok(layout.stride)

@@ -529,19 +529,30 @@ pub(crate) mod mesh_offsets {
     /// In binary MDL files, preserved as-is from the file.
     pub const TOTAL_SURFACE_AREA: usize = 0x13C;
 
-    /// Offset into MDL content blob for position-only vertex data (u32, relocated).
+    /// Per-mesh offset into the MDX file (u32). Extra +0x144.
+    ///
+    /// Stores the byte offset where this mesh's interleaved vertex data begins
+    /// in the companion MDX file. The engine (and community tools like
+    /// kotorblender) uses this to seek to the correct position in the MDX
+    /// buffer for each mesh's vertices.
+    ///
+    /// Confirmed via kotorblender reader (line 375): reads this field and uses
+    /// it as `mdx.seek(mdx_offset + i * stride + attr_offset)`.
+    pub const MDX_DATA_OFFSET: usize = 0x144;
+
+    /// Content-relative pointer to position-only vertex data (u32, relocated).
     ///
     /// At MdlNodeTriMesh absolute +0x198, mesh extra offset +0x148.
     /// Verified via `ResetTriMeshParts`: `field60_0x198` relocated as
     /// `param_2 + offset` where `param_2` is the MDL content base pointer
     /// (NOT the MDX base pointer, which is unused and freed after Reset).
     ///
-    /// Points to `vertex_count × 12` bytes (3×f32 position data) within the
-    /// MDL content blob. This is NOT an MDX file offset — the MDX file has
-    /// interleaved vertex data at cumulative offsets per mesh in tree order.
+    /// Points to `vertex_count * 12` bytes (3x f32 position data) within the
+    /// MDL content blob. This is the embedded vertex position array, always
+    /// present in vanilla files even when MDX data exists.
     ///
-    /// See `docs/notes/evidence_log.md` §MDX Data Offset Semantics.
-    pub const MDX_OFFSET: usize = 0x148;
+    /// See `docs/notes/evidence_log.md` -- MDX Data Offset Semantics.
+    pub const VERT_ARRAY_OFFSET: usize = 0x148;
 
     // --- MDX vertex attribute layout fields ---
     // These fields control which vertex attributes are present in the MDX

@@ -264,6 +264,11 @@ fn read_mdl_from_cursor<R: Read + Seek>(
     // for the 10-strategy approach.
     if let Some(mdx) = mdx_bytes {
         populate_mdx_data(&mut root, mdx, &mdx_infos)?;
+        // Fallback: mesh nodes that the MDX pass skipped (stride=0, e.g.,
+        // saber nodes) still need their embedded content positions read from
+        // vert_array_offset (+0x148). Without this, the writer would emit
+        // vert_array_offset=0 and the engine loses the position fallback.
+        populate_content_positions_fallback(&mut root, bytes, &mdx_infos)?;
     } else {
         populate_content_positions(&mut root, bytes, &mdx_infos)?;
     }
@@ -1316,6 +1321,76 @@ fn populate_content_positions(
     // Apply to tree in DFS order.
     let mut counter = 0;
     apply_vertex_data(root, &mut results, &mut counter);
+
+    Ok(())
+}
+
+/// Reads content positions for mesh nodes that the MDX pass skipped.
+///
+/// After `populate_mdx_data`, mesh nodes with stride=0 (e.g., saber nodes)
+/// have empty position arrays because the MDX path returns no data for them.
+/// However, these nodes may still have valid embedded positions at their
+/// `vert_array_offset` (+0x148). This function fills in positions only for
+/// nodes where the MDX pass left positions empty.
+fn populate_content_positions_fallback(
+    root: &mut MdlNode,
+    bytes: &[u8],
+    infos: &[MdxMeshInfo],
+) -> Result<(), MdlError> {
+    if infos.is_empty() {
+        return Ok(());
+    }
+
+    let mut counter = 0;
+    fill_missing_positions(root, bytes, infos, &mut counter)?;
+    Ok(())
+}
+
+/// Recursive helper: walks DFS and reads content positions for mesh nodes
+/// that still have empty positions but a valid vert_array_offset.
+fn fill_missing_positions(
+    node: &mut MdlNode,
+    bytes: &[u8],
+    infos: &[MdxMeshInfo],
+    counter: &mut usize,
+) -> Result<(), MdlError> {
+    if node.node_data.mesh().is_some() {
+        let idx = *counter;
+        *counter += 1;
+
+        if idx < infos.len() {
+            let info = &infos[idx];
+            let mesh = node.node_data.mesh_mut().unwrap();
+
+            if mesh.positions.is_empty() && info.vertex_count > 0 && info.vert_array_offset > 0 {
+                let pos_end = info.vert_array_offset + (info.vertex_count * 12);
+                if pos_end <= bytes.len() {
+                    let mut positions = Vec::with_capacity(info.vertex_count);
+                    for i in 0..info.vertex_count {
+                        let o = info.vert_array_offset + (i * 12);
+                        positions.push([
+                            read_f32(bytes, o)?,
+                            read_f32(bytes, o + 4)?,
+                            read_f32(bytes, o + 8)?,
+                        ]);
+                    }
+                    mesh.positions = positions;
+                } else {
+                    crate::trace_warn!(
+                        vert_array_offset = info.vert_array_offset,
+                        vertex_count = info.vertex_count,
+                        pos_end,
+                        bytes_len = bytes.len(),
+                        "fallback content position data extends beyond buffer"
+                    );
+                }
+            }
+        }
+    }
+
+    for child in &mut node.children {
+        fill_missing_positions(child, bytes, infos, counter)?;
+    }
 
     Ok(())
 }

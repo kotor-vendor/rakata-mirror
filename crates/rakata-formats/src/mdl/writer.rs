@@ -571,14 +571,15 @@ impl MdlWriter {
         let save_pos = self.buffer.position();
         self.buffer.set_position(header_pos);
 
-        // +0x00: type_flags (u16) — animation nodes are always NODE_BASE (0x0001)
+        // +0x00: type_flags (u16) -- animation nodes are always NODE_BASE (0x0001)
         write_u16(&mut self.buffer, super::node_flags::HEADER as u16)?;
 
-        // +0x02: padding (2 bytes)
-        self.buffer.write_all(&[0u8; 2])?;
-
-        // +0x04: node_number (u16)
+        // +0x02: node_number (u16) -- maps to the geometry node index
         write_u16(&mut self.buffer, node.node_number)?;
+
+        // +0x04: name_index (u16) -- index into model name table
+        let name_index = *self.name_map.get(&node.name).unwrap_or(&0);
+        write_u16(&mut self.buffer, name_index)?;
 
         // +0x06: padding (2 bytes)
         self.buffer.write_all(&[0u8; 2])?;

@@ -553,10 +553,11 @@ fn read_anim_events(
 fn read_anim_node(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAnimNode, MdlError> {
     check_slice_in_bounds(bytes, offset, NODE_HEADER_SIZE, "anim_node_header")?;
 
-    let node_number = read_u16(bytes, offset + node_offsets::NODE_ID)?;
+    // +0x02: node_number — maps this animation node to its geometry counterpart.
+    let node_number = read_u16(bytes, offset + 0x02)?;
 
-    // Name from index at +0x04 (same field position as geometry nodes).
-    let name_index = read_u16(bytes, offset + 0x04)? as usize;
+    // +0x04: name_index — index into the model's name table.
+    let name_index = read_u16(bytes, offset + node_offsets::NODE_ID)? as usize;
     let name = if name_index < names.len() {
         names[name_index].clone()
     } else {

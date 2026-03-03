@@ -64,6 +64,7 @@ fn create_test_model() -> Mdl {
                 key_unknown_0d: [0; 3],
             },
         ],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -102,6 +103,7 @@ fn create_test_model() -> Mdl {
             bone_node_numbers: [0u16; 16],
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -114,6 +116,7 @@ fn create_test_model() -> Mdl {
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Base,
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -126,6 +129,7 @@ fn create_test_model() -> Mdl {
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Camera(MdlCamera::new()),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -141,6 +145,7 @@ fn create_test_model() -> Mdl {
             reattachable: 0,
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -167,6 +172,7 @@ fn create_test_model() -> Mdl {
             ..MdlLight::default()
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -190,6 +196,7 @@ fn create_test_model() -> Mdl {
             ..MdlEmitter::default()
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -217,6 +224,7 @@ fn create_test_model() -> Mdl {
             dangly_vertices: vec![],
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -249,6 +257,7 @@ fn create_test_model() -> Mdl {
             anim_tex_vertices_count: 0,
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -271,6 +280,7 @@ fn create_test_model() -> Mdl {
             aabb_tree: None,
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -298,6 +308,7 @@ fn create_test_model() -> Mdl {
             gl_pool_index: 0,
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -322,6 +333,7 @@ fn create_test_model() -> Mdl {
             key_unknown_04: [0; 2],
             key_unknown_0d: [0; 3],
         }],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -695,6 +707,7 @@ fn test_mdx_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
             ..MdlMesh::default()
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -708,6 +721,7 @@ fn test_mdx_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
             rotation: [1.0, 0.0, 0.0, 0.0],
             node_data: MdlNodeData::Base,
             controllers: vec![],
+            orphan_controller_data: vec![],
             header_padding_02: [0; 2],
             header_padding_06: [0; 2],
         },
@@ -802,6 +816,7 @@ fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>>
             ..MdlMesh::default()
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -815,6 +830,7 @@ fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>>
             rotation: [1.0, 0.0, 0.0, 0.0],
             node_data: MdlNodeData::Base,
             controllers: vec![],
+            orphan_controller_data: vec![],
             header_padding_02: [0; 2],
             header_padding_06: [0; 2],
         },
@@ -912,6 +928,7 @@ fn test_mdx_source_payload_is_ignored_for_write() -> Result<(), Box<dyn std::err
             ..MdlMesh::default()
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -925,6 +942,7 @@ fn test_mdx_source_payload_is_ignored_for_write() -> Result<(), Box<dyn std::err
             rotation: [1.0, 0.0, 0.0, 0.0],
             node_data: MdlNodeData::Base,
             controllers: vec![],
+            orphan_controller_data: vec![],
             header_padding_02: [0; 2],
             header_padding_06: [0; 2],
         },
@@ -1000,6 +1018,7 @@ fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
             bone_node_numbers: [0u16; 16],
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -1022,6 +1041,7 @@ fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
             ..MdlMesh::default()
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -1036,6 +1056,7 @@ fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
             rotation: [1.0, 0.0, 0.0, 0.0],
             node_data: MdlNodeData::Base,
             controllers: vec![],
+            orphan_controller_data: vec![],
             header_padding_02: [0; 2],
             header_padding_06: [0; 2],
         },
@@ -1172,6 +1193,7 @@ fn test_aabb_tree_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
             aabb_tree: Some(Box::new(tree.clone())),
         }),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -1185,6 +1207,7 @@ fn test_aabb_tree_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
             rotation: [1.0, 0.0, 0.0, 0.0],
             node_data: MdlNodeData::Base,
             controllers: vec![],
+            orphan_controller_data: vec![],
             header_padding_02: [0; 2],
             header_padding_06: [0; 2],
         },
@@ -1451,6 +1474,7 @@ fn make_mesh_node(name: &str) -> MdlNode {
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Mesh(MdlMesh::default()),
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     }
@@ -1479,6 +1503,7 @@ fn test_assign_inverted_counters_sequence() {
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Base,
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };
@@ -1505,6 +1530,7 @@ fn test_assign_inverted_counters_wraps_at_100() {
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Base,
         controllers: vec![],
+        orphan_controller_data: vec![],
         header_padding_02: [0; 2],
         header_padding_06: [0; 2],
     };

@@ -498,11 +498,13 @@ fn sample_mdl_mdx_bytes() -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
             position: [0.0, 0.0, 0.0],
             rotation: [1.0, 0.0, 0.0, 0.0],
             controllers: vec![],
+            orphan_controller_data: vec![],
             children: vec![MdlNode {
                 name: "mesh0".to_string(),
                 position: [1.0, 2.0, 3.0],
                 rotation: [1.0, 0.0, 0.0, 0.0],
                 controllers: vec![],
+                orphan_controller_data: vec![],
                 children: vec![],
                 node_data: MdlNodeData::Mesh(MdlMesh {
                     positions: vec![[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]],

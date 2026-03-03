@@ -856,6 +856,13 @@ pub struct MdlNode {
     pub node_data: MdlNodeData,
     /// Controllers attached to this node.
     pub controllers: Vec<MdlController>,
+    /// Unreferenced controller data floats (key_count=0 but data_count>0).
+    ///
+    /// Some vanilla nodes (especially in supermodel combat animations) carry
+    /// a controller data array with no corresponding controller key headers.
+    /// The engine reads both arrays independently, so we must preserve the
+    /// data bytes for roundtrip fidelity even though no keys reference them.
+    pub orphan_controller_data: Vec<f32>,
     /// Padding bytes from node header +0x02..+0x03 (between flags and node_id).
     ///
     /// Preserved verbatim for roundtrip fidelity per the reserved field rule.
@@ -940,6 +947,10 @@ pub struct MdlAnimNode {
     pub node_number: u16,
     /// Controllers (keyframes) for this animation node.
     pub controllers: Vec<MdlController>,
+    /// Unreferenced controller data floats (key_count=0 but data_count>0).
+    ///
+    /// See [`MdlNode::orphan_controller_data`] for rationale.
+    pub orphan_controller_data: Vec<f32>,
     /// Child animation nodes.
     pub children: Vec<MdlAnimNode>,
 }

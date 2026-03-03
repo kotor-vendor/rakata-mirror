@@ -565,7 +565,7 @@ impl MdlWriter {
 
         // Write controllers.
         let (ctrl_key_ptr, ctrl_key_count, ctrl_data_ptr, ctrl_data_count) =
-            self.write_controllers(&node.controllers)?;
+            self.write_controllers(&node.controllers, &node.orphan_controller_data)?;
 
         // Backpatch node header.
         let save_pos = self.buffer.position();
@@ -779,7 +779,7 @@ impl MdlWriter {
 
         // Write Controllers after child payloads.
         let (key_ptr, key_count, data_ptr, data_count) =
-            self.write_controllers(&node.controllers)?;
+            self.write_controllers(&node.controllers, &node.orphan_controller_data)?;
 
         // Backpatch Node Header
         let save_end = self.buffer.position();
@@ -2028,9 +2028,20 @@ impl MdlWriter {
     fn write_controllers(
         &mut self,
         controllers: &[MdlController],
+        orphan_data: &[f32],
     ) -> Result<(u32, u32, u32, u32), MdlError> {
-        if controllers.is_empty() {
+        if controllers.is_empty() && orphan_data.is_empty() {
             return Ok((0, 0, 0, 0));
+        }
+
+        // Orphan data: key_count=0 but data_count>0. Write the data array
+        // only so the engine sees the same data_ptr/data_count header values.
+        if controllers.is_empty() {
+            let data_ptr = self.buffer.position() as u32 - 12;
+            for &val in orphan_data {
+                write_f32(&mut self.buffer, val)?;
+            }
+            return Ok((0, 0, data_ptr, orphan_data.len() as u32));
         }
 
         let key_ptr = self.buffer.position() as u32 - 12;

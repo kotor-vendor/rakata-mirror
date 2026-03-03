@@ -303,13 +303,22 @@ fn read_mdl_from_cursor<R: Read + Seek>(
 ///
 /// Used by both geometry nodes and animation nodes — the binary format
 /// is identical. Each controller key header is 16 bytes.
+/// Result of reading controller arrays from a node header.
+///
+/// Contains both parsed controllers (when key_count > 0) and any orphan data
+/// floats (when key_count == 0 but data_count > 0).
+struct ControllerReadResult {
+    controllers: Vec<MdlController>,
+    orphan_data: Vec<f32>,
+}
+
 fn read_controllers(
     bytes: &[u8],
     key_ptr: usize,
     key_count: usize,
     data_ptr: usize,
     data_count: usize,
-) -> Result<Vec<MdlController>, MdlError> {
+) -> Result<ControllerReadResult, MdlError> {
     // Read controller data floats first.
     let mut controller_data = Vec::with_capacity(data_count);
     if data_count > 0 && data_ptr > 0 {
@@ -419,7 +428,17 @@ fn read_controllers(
         }
     }
 
-    Ok(controllers)
+    // When key_count == 0 but data was read, preserve as orphan data.
+    let orphan_data = if controllers.is_empty() && !controller_data.is_empty() {
+        controller_data
+    } else {
+        Vec::new()
+    };
+
+    Ok(ControllerReadResult {
+        controllers,
+        orphan_data,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -589,7 +608,7 @@ fn read_anim_node(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAn
     let ctrl_data_count = read_u32(bytes, offset + node_offsets::CONTROLLER_DATA_COUNT)? as usize;
 
     // Parse controllers (reusing same infrastructure as geometry nodes).
-    let controllers = read_controllers(
+    let ctrl_result = read_controllers(
         bytes,
         ctrl_key_ptr,
         ctrl_key_count,
@@ -613,7 +632,8 @@ fn read_anim_node(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAn
     Ok(MdlAnimNode {
         name,
         node_number,
-        controllers,
+        controllers: ctrl_result.controllers,
+        orphan_controller_data: ctrl_result.orphan_data,
         children,
     })
 }
@@ -682,7 +702,7 @@ fn read_node(
     };
 
     // Read controllers using shared helper.
-    let controllers = read_controllers(
+    let ctrl_result = read_controllers(
         bytes,
         controller_key_ptr,
         controller_key_count,
@@ -803,7 +823,8 @@ fn read_node(
         position: [px, py, pz],
         rotation: [rw, rx, ry, rz],
         node_data,
-        controllers,
+        controllers: ctrl_result.controllers,
+        orphan_controller_data: ctrl_result.orphan_data,
         header_padding_02,
         header_padding_06,
     })

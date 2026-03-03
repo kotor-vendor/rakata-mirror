@@ -15,7 +15,9 @@ use std::path::{Path, PathBuf};
 use rakata_core::{ResourceType, ResourceTypeCode};
 use rakata_extract::Chitin;
 use rakata_formats::rim::read_rim_from_bytes;
-use rakata_formats::{read_mdl_from_bytes, write_mdl_with_mdx_to_vec, MdlMesh, MdlNodeData};
+use rakata_formats::{
+    read_mdl_from_bytes, write_mdl_with_mdx_to_vec, Mdl, MdlAnimNode, MdlMesh, MdlNode, MdlNodeData,
+};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -941,6 +943,8 @@ fn cmd_mdl_roundtrip_mdx(game_dir: &Path) {
     let mut mdx_terminator_mismatch: Vec<(String, usize, usize)> = Vec::new();
     // Detailed layout comparison budget (only dump first N failures)
     let mut roundtrip_detail_budget = 5u32;
+    // Extra size/orphan metrics
+    let mut extra_stats = MdlExtraStats::default();
 
     // --- Scan RIM files ---
     if modules_dir.is_dir() {
@@ -1033,6 +1037,7 @@ fn cmd_mdl_roundtrip_mdx(game_dir: &Path) {
                     &mut roundtrip_detail_budget,
                     &mut models_with_anims,
                     &mut total_anims,
+                    &mut extra_stats,
                 );
             }
         }
@@ -1154,6 +1159,7 @@ fn cmd_mdl_roundtrip_mdx(game_dir: &Path) {
                 &mut roundtrip_detail_budget,
                 &mut models_with_anims,
                 &mut total_anims,
+                &mut extra_stats,
             );
         }
     }
@@ -1294,9 +1300,52 @@ fn cmd_mdl_roundtrip_mdx(game_dir: &Path) {
         roundtrip_mdl_byte_exact, parse_ok
     );
     println!(
+        "MDL size-exact output:      {}/{}",
+        extra_stats.mdl_size_exact, parse_ok
+    );
+    println!(
+        "  shorter: {}  longer: {}",
+        extra_stats.mdl_size_shorter, extra_stats.mdl_size_longer
+    );
+    println!(
         "MDX byte-exact output:      {}/{}",
         roundtrip_mdx_byte_exact, with_mdx
     );
+
+    // Orphan controller data stats
+    println!("\n--- Orphan Controller Data ---");
+    println!(
+        "Models with orphan data:    {}/{}",
+        extra_stats.orphan_data_models, parse_ok
+    );
+    println!(
+        "  total orphan floats:      {}",
+        extra_stats.orphan_data_total_floats
+    );
+    println!(
+        "  anim-only models:         {}",
+        extra_stats.orphan_data_anim_models
+    );
+    println!(
+        "  anim-only orphan floats:  {}",
+        extra_stats.orphan_data_anim_floats
+    );
+
+    // MDL size delta distribution (top 15)
+    if !extra_stats.mdl_size_delta_dist.is_empty() {
+        println!(
+            "\nMDL size delta distribution ({} unique deltas):",
+            extra_stats.mdl_size_delta_dist.len()
+        );
+        let mut by_count: Vec<_> = extra_stats.mdl_size_delta_dist.iter().collect();
+        by_count.sort_by(|a, b| b.1.cmp(a.1));
+        for (delta, count) in by_count.iter().take(15) {
+            println!("  delta={:+}: {} models", delta, count);
+        }
+        if by_count.len() > 15 {
+            println!("  ... and {} more delta values", by_count.len() - 15);
+        }
+    }
 
     if !roundtrip_mdl_byte_mismatch.is_empty() {
         println!(
@@ -1717,6 +1766,7 @@ fn process_mdl_mdx(
     roundtrip_detail_budget: &mut u32,
     models_with_anims: &mut u32,
     total_anims: &mut u32,
+    extra_stats: &mut MdlExtraStats,
 ) {
     // Step 1: Parse
     let mdl = match read_mdl_from_bytes(mdl_data, mdx_data) {
@@ -1732,6 +1782,9 @@ fn process_mdl_mdx(
         *models_with_anims += 1;
         *total_anims += mdl.animations.len() as u32;
     }
+
+    // Collect orphan controller data metrics.
+    extra_stats.collect_orphan_stats(&mdl);
 
     // Step 1b: Check for vertex count mismatches and MDX trailing data by
     // reading the raw MDL binary. Uses cumulative MDX cursor matching our
@@ -1843,6 +1896,7 @@ fn process_mdl_mdx(
     };
 
     let mdl_delta = write_result.mdl_bytes.len() as i64 - mdl_data.len() as i64;
+    extra_stats.record_size_delta(mdl_delta);
 
     if write_result.mdl_bytes == mdl_data {
         *roundtrip_mdl_byte_exact += 1;
@@ -1958,6 +2012,81 @@ fn process_mdl_mdx(
             ));
         }
     }
+}
+
+/// Collected MDL size and structural metrics beyond byte-exact comparison.
+#[derive(Default)]
+struct MdlExtraStats {
+    /// Models where roundtrip MDL has the same size as original.
+    mdl_size_exact: u32,
+    /// Models where roundtrip MDL is shorter than original.
+    mdl_size_shorter: u32,
+    /// Models where roundtrip MDL is longer than original.
+    mdl_size_longer: u32,
+    /// Models where at least one node (geometry or animation) has orphan controller data.
+    orphan_data_models: u32,
+    /// Total orphan controller data floats across all models.
+    orphan_data_total_floats: u64,
+    /// Models where at least one animation node has orphan controller data.
+    orphan_data_anim_models: u32,
+    /// Total orphan controller data floats in animation nodes only.
+    orphan_data_anim_floats: u64,
+    /// Distribution of MDL size deltas (roundtrip - original) for non-zero deltas.
+    mdl_size_delta_dist: BTreeMap<i64, u32>,
+}
+
+impl MdlExtraStats {
+    /// Collect orphan controller data metrics from a parsed model.
+    fn collect_orphan_stats(&mut self, mdl: &Mdl) {
+        let (geo_floats, anim_floats) = count_orphan_floats(mdl);
+        if geo_floats + anim_floats > 0 {
+            self.orphan_data_models += 1;
+            self.orphan_data_total_floats += (geo_floats + anim_floats) as u64;
+        }
+        if anim_floats > 0 {
+            self.orphan_data_anim_models += 1;
+            self.orphan_data_anim_floats += anim_floats as u64;
+        }
+    }
+
+    /// Record MDL size delta from a roundtrip write.
+    fn record_size_delta(&mut self, delta: i64) {
+        if delta == 0 {
+            self.mdl_size_exact += 1;
+        } else if delta < 0 {
+            self.mdl_size_shorter += 1;
+            *self.mdl_size_delta_dist.entry(delta).or_insert(0) += 1;
+        } else {
+            self.mdl_size_longer += 1;
+            *self.mdl_size_delta_dist.entry(delta).or_insert(0) += 1;
+        }
+    }
+}
+
+/// Count total orphan controller data floats in geometry + animation trees.
+fn count_orphan_floats(mdl: &Mdl) -> (usize, usize) {
+    let geo = count_orphan_in_node(&mdl.root_node);
+    let mut anim = 0usize;
+    for animation in &mdl.animations {
+        anim += count_orphan_in_anim_node(&animation.root_node);
+    }
+    (geo, anim)
+}
+
+fn count_orphan_in_node(node: &MdlNode) -> usize {
+    let mut total = node.orphan_controller_data.len();
+    for child in &node.children {
+        total += count_orphan_in_node(child);
+    }
+    total
+}
+
+fn count_orphan_in_anim_node(node: &MdlAnimNode) -> usize {
+    let mut total = node.orphan_controller_data.len();
+    for child in &node.children {
+        total += count_orphan_in_anim_node(child);
+    }
+    total
 }
 
 /// Detailed report for a model with 1-4 byte MDL diff.

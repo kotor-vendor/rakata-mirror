@@ -2075,11 +2075,6 @@ impl MdlWriter {
 
         for (i, c) in controllers.iter().enumerate() {
             let row_count = c.keys.len() as u16;
-            let col_count = if !c.keys.is_empty() {
-                c.keys[0].values.len() as u8
-            } else {
-                0
-            };
             let (t_idx, d_idx) = controller_indices[i];
 
             write_u32(&mut self.buffer, c.controller_type.raw())?; // 0x00
@@ -2093,7 +2088,10 @@ impl MdlWriter {
             write_u16(&mut self.buffer, d_idx as u16)?;
 
             // 0x0C: ColumnCount(1) + Unknown(3)
-            self.buffer.write_all(&[col_count])?;
+            // Use the raw column_count byte (preserves Bezier flag and
+            // integral orientation encoding) rather than deriving from
+            // values.len(), which would lose the flag bits.
+            self.buffer.write_all(&[c.raw_column_count])?;
             self.buffer.write_all(&c.key_unknown_0d)?;
         }
 

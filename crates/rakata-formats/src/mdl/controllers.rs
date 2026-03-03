@@ -72,6 +72,12 @@ impl From<MdlControllerType> for u32 {
     }
 }
 
+/// Bezier flag bit in the raw column_count byte (bit 4).
+///
+/// When set, the actual value count per keyframe row is
+/// `(raw_column_count & 0x0F) * 3` (control point triplets).
+pub const CTRL_FLAG_BEZIER: u8 = 0x10;
+
 /// A controller definition for a node.
 ///
 /// Defines a set of animation keys that drive one property over time.
@@ -84,6 +90,16 @@ pub struct MdlController {
     pub controller_type: MdlControllerType,
     /// The animation keys (time + values).
     pub keys: Vec<MdlKey>,
+    /// Raw column_count byte from controller key header +0x0C.
+    ///
+    /// The lower 4 bits encode the base column count. Bit 4 (0x10) is the
+    /// Bezier flag -- when set, each row has 3x the base columns (control
+    /// point triplets). Special case: ORIENTATION with raw value 2 means
+    /// integral compressed quaternion (1 u32 per row, stored as f32 bits).
+    ///
+    /// Preserved for roundtrip fidelity; the reader decodes this to
+    /// determine the actual value count per keyframe row.
+    pub raw_column_count: u8,
     /// Unknown bytes from controller key header +0x04..+0x05.
     ///
     /// Preserved verbatim for roundtrip fidelity per the reserved field rule.

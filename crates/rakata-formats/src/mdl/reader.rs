@@ -339,10 +339,34 @@ fn read_controllers(
             let row_count = read_u16(bytes, key_offset + 6)? as usize;
             let time_index = read_u16(bytes, key_offset + 8)? as usize;
             let data_index = read_u16(bytes, key_offset + 10)? as usize;
-            let column_count = read_u8(bytes, key_offset + 12)? as usize;
+            let raw_column_count = read_u8(bytes, key_offset + 12)?;
 
             let mut key_unknown_0d = [0u8; 3];
             key_unknown_0d.copy_from_slice(&bytes[key_offset + 13..key_offset + 16]);
+
+            // Decode column_count to determine actual values per keyframe row.
+            //
+            // The raw byte encodes:
+            //   - Lower 4 bits: base column count
+            //   - Bit 4 (0x10): Bezier flag (3x control point triplets)
+            //   - Special case: ORIENTATION with raw == 2 means integral
+            //     compressed quaternion (1 u32 per row, stored as f32 bits)
+            //
+            // See kotorblender reader.py load_controllers() for reference.
+            let actual_columns =
+                if controller_type == MdlControllerType::ORIENTATION && raw_column_count == 2 {
+                    // Integral compressed quaternion: 1 packed u32 per row.
+                    // We read it as f32 (bit pattern preserved for roundtrip).
+                    1
+                } else {
+                    let base = (raw_column_count & 0x0F) as usize;
+                    let has_bezier = (raw_column_count & super::controllers::CTRL_FLAG_BEZIER) != 0;
+                    if has_bezier {
+                        base * 3
+                    } else {
+                        base
+                    }
+                };
 
             // Reconstruct keyframe rows.
             let mut keys = Vec::with_capacity(row_count);
@@ -350,11 +374,11 @@ fn read_controllers(
             if time_index + row_count <= controller_data.len() {
                 for r in 0..row_count {
                     let time = controller_data[time_index + r];
-                    let mut values = Vec::with_capacity(column_count);
+                    let mut values = Vec::with_capacity(actual_columns);
 
-                    let data_start = data_index + (r * column_count);
-                    if data_start + column_count <= controller_data.len() {
-                        for c in 0..column_count {
+                    let data_start = data_index + (r * actual_columns);
+                    if data_start + actual_columns <= controller_data.len() {
+                        for c in 0..actual_columns {
                             values.push(controller_data[data_start + c]);
                         }
                     } else {
@@ -362,7 +386,8 @@ fn read_controllers(
                             controller = ?controller_type,
                             row = r,
                             data_start,
-                            column_count,
+                            actual_columns,
+                            raw_column_count,
                             data_len = controller_data.len(),
                             "controller keyframe data out of bounds"
                         );
@@ -382,6 +407,7 @@ fn read_controllers(
             controllers.push(MdlController {
                 controller_type,
                 keys,
+                raw_column_count,
                 key_unknown_04,
                 key_unknown_0d,
             });

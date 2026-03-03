@@ -2469,3 +2469,88 @@ The `weights` CExoArrayList on `MdlSkin` is preserved as `weights_header_raw: [u
 roundtrip — the struct only exists in the ASCII parsing path which rakata-formats
 does not implement. The `MdlRawArray` type has been removed entirely from the
 codebase as this was its last remaining use.
+
+---
+
+## MDL In-Game Testing (2026-03-03)
+
+### Mesh Header +0x144 / +0x148 Field Disambiguation
+
+**Source**: kotorblender writer.py (line 1251-1253), Ghidra `ResetTriMeshParts`
+
+The mesh extra header tail has two adjacent u32 fields that were previously
+conflated under a single `MDX_OFFSET = 0x148` constant:
+
+| Offset | Field | Purpose |
+|--------|-------|---------|
+| +0x144 | `mdx_data_offset` | Per-mesh byte offset into the MDX file |
+| +0x148 | `vert_array_offset` | Content-relative pointer to embedded position data |
+
+**Bug**: Our code defined only `MDX_OFFSET = 0x148`, which is actually the
+vert_array_offset. The real per-mesh MDX file offset at +0x144 was never read
+or written. The writer was backpatching MDX offsets to +0x148, overwriting the
+embedded position pointer.
+
+**Fix**: Split into `MDX_DATA_OFFSET = 0x144` and `VERT_ARRAY_OFFSET = 0x148`.
+Reader now reads both fields; writer backpatches MDX offsets to +0x144 and
+embedded position pointers to +0x148.
+
+**Verification**: Hex comparison of +0x144 values against vanilla files shows
+exact match after fix. Confirmed via kotorblender reader.py line 375 where
+the field at this offset is used as `mdx.seek(mdx_offset + ...)`.
+
+### Controller column_count Byte Encoding
+
+**Source**: kotorblender reader.py `load_controllers()`, Ghidra controller parsing
+
+The controller key header byte at +0x0C (`column_count`) has a packed encoding:
+
+- **Lower 4 bits** (0x0F): base column count (values per keyframe row)
+- **Bit 4** (0x10): Bezier flag -- when set, actual columns = base * 3
+- **Special case**: ORIENTATION (type 20) with raw byte == 2 means integral
+  compressed quaternion: 1 packed u32 per row (NOT 2 f32 values)
+
+**Bug**: Our reader used the raw byte directly as column_count. For integral
+orientation (raw=2), we read 2 values per row instead of 1, consuming double
+the expected data and corrupting all subsequent controllers in the data array.
+Corpus scan: 876 integral orientation controllers in c_dewback, 1212 in c_rancor.
+
+**Fix**: Added `CTRL_FLAG_BEZIER = 0x10` constant. Reader now decodes the raw
+byte with Bezier masking and integral orientation special-casing. Writer
+preserves the raw byte (via `raw_column_count` field) for roundtrip fidelity.
+
+### Animation Node +0x02 node_number Field
+
+**Source**: kotorblender writer.py, hex comparison of vanilla animation nodes
+
+The 80-byte node header has three fields in the first 8 bytes:
+
+| Offset | Size | Field |
+|--------|------|-------|
+| +0x00 | u16 | type_flags |
+| +0x02 | u16 | node_number |
+| +0x04 | u16 | name_index |
+| +0x06 | u16 | padding |
+
+For animation nodes, `node_number` at +0x02 is the engine's mapping key from
+animation keyframe nodes to geometry skeleton bones. The engine matches each
+animation node to its geometry counterpart using this field.
+
+**Bug**: Our `node_offsets::NODE_ID = 0x04` pointed to name_index, not
+node_number. The animation reader read `node_number` from +0x04 (actually
+name_index), and the writer wrote zeros at +0x02 and the name_index value
+at +0x04. The real node_number at +0x02 was silently discarded.
+
+Result: all animation nodes had node_number=0, so every keyframe targeted
+the root bone. Characters froze in T-pose with no skeletal animation.
+
+**Fix**: Animation reader now reads node_number from +0x02 explicitly. Writer
+writes node_number at +0x02 and derives name_index (from name_map) for +0x04.
+
+**Verification**: Hex comparison of c_bantha roundtrip shows node_numbers
+(4, 5, 6, 7, 8, 10, 11...) match vanilla exactly. In-game: character
+animations now play correctly.
+
+**Remaining issues** (as of 2026-03-03):
+- Characters' heads detach when brandishing lightsabers (affects player + Juhani)
+- Geometry rendering issues on larger outdoor levels (Unknown World exterior)

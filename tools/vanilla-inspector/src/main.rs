@@ -56,6 +56,7 @@ fn main() {
             let output_dir = PathBuf::from(&args[3]);
             cmd_mdl_rewrite_all(&game_dir, &output_dir);
         }
+        "mdl-anim-root-survey" => cmd_mdl_anim_root_survey(&game_dir),
         "mdl-extract" => {
             if args.len() < 4 {
                 eprintln!(
@@ -305,6 +306,14 @@ fn cmd_mdl_roundtrip_one(game_dir: &Path, target_resref: &str, output_dir: Optio
         mdl_data.len(),
         mdx_data.as_deref().map_or(0, |d| d.len())
     );
+
+    // Show parsed anim_root_node if different from root.
+    {
+        let peek = read_mdl_from_bytes(&mdl_data, mdx_data.as_deref()).expect("peek parse");
+        if let Some(ref name) = peek.anim_root_node {
+            println!("anim_root_node: \"{}\" (head model)", name);
+        }
+    }
 
     let mdl = read_mdl_from_bytes(&mdl_data, mdx_data.as_deref()).expect("parse failed");
     let write_result = write_mdl_with_mdx_to_vec(&mdl).expect("write failed");
@@ -1294,21 +1303,24 @@ fn cmd_mdl_roundtrip_mdx(game_dir: &Path) {
     }
 
     println!("\n--- Write Roundtrip ---");
-    println!("Write+re-read success:      {}/{}", roundtrip_ok, parse_ok);
     println!(
-        "MDL byte-exact output:      {}/{}",
+        "Data parity (read->write->re-read): {}/{}",
+        roundtrip_ok, parse_ok
+    );
+    println!(
+        "  MDL byte-exact:           {}/{}",
         roundtrip_mdl_byte_exact, parse_ok
     );
     println!(
-        "MDL size-exact output:      {}/{}",
+        "  MDL size-exact:           {}/{}",
         extra_stats.mdl_size_exact, parse_ok
     );
     println!(
-        "  shorter: {}  longer: {}",
+        "    shorter: {}  longer: {}",
         extra_stats.mdl_size_shorter, extra_stats.mdl_size_longer
     );
     println!(
-        "MDX byte-exact output:      {}/{}",
+        "  MDX byte-exact:           {}/{}",
         roundtrip_mdx_byte_exact, with_mdx
     );
 
@@ -2884,6 +2896,12 @@ fn describe_mdl_diff(a: &rakata_formats::Mdl, b: &rakata_formats::Mdl) -> String
             a.classification, b.classification
         );
     }
+    if a.anim_root_node != b.anim_root_node {
+        return format!(
+            "anim_root_node: {:?} vs {:?}",
+            a.anim_root_node, b.anim_root_node
+        );
+    }
     describe_node_diff(&a.root_node, &b.root_node, "root")
 }
 
@@ -3251,6 +3269,84 @@ fn collect_all_meshes<'a>(node: &'a rakata_formats::MdlNode, meshes: &mut Vec<&'
     }
     for child in &node.children {
         collect_all_meshes(child, meshes);
+    }
+}
+
+fn cmd_mdl_anim_root_survey(game_dir: &Path) {
+    let mdl_type = ResourceType::Mdl.type_id();
+    let chitin = Chitin::read_from_root(game_dir).expect("failed to load chitin");
+    let key = chitin.key();
+
+    let mdl_resources: Vec<_> = key
+        .resources
+        .iter()
+        .filter(|r| r.resource_type.raw_id() == mdl_type)
+        .collect();
+
+    let mut total = 0u32;
+    let mut mismatch = 0u32;
+    let mut mismatch_names: Vec<(String, String)> = Vec::new();
+    let mdl_type_code = ResourceTypeCode::from(ResourceType::Mdl);
+
+    for res in &mdl_resources {
+        let resref_str = res.resref.to_lowercase();
+        let rr = match rakata_core::ResRef::new(&resref_str) {
+            Ok(r) => r,
+            Err(_) => continue,
+        };
+        let mdl_data: Vec<u8> = match chitin.resource(&rr, mdl_type_code) {
+            Ok(Some(d)) => d,
+            _ => continue,
+        };
+        if mdl_data.len() < 12 + 0xC4 {
+            continue;
+        }
+        total += 1;
+        let content = &mdl_data[12..];
+        let root_ptr = u32::from_le_bytes(content[0x28..0x2C].try_into().unwrap());
+        let anim_root = u32::from_le_bytes(content[0xA8..0xAC].try_into().unwrap());
+        if root_ptr != anim_root {
+            mismatch += 1;
+            let ar = anim_root as usize;
+            let name = if ar + 6 <= content.len() {
+                let name_idx =
+                    u16::from_le_bytes(content[ar + 4..ar + 6].try_into().unwrap()) as usize;
+                let name_ptr_off =
+                    u32::from_le_bytes(content[0xB8..0xBC].try_into().unwrap()) as usize;
+                let name_count =
+                    u32::from_le_bytes(content[0xBC..0xC0].try_into().unwrap()) as usize;
+                if name_idx < name_count && name_ptr_off + name_idx * 4 + 4 <= content.len() {
+                    let str_ptr = u32::from_le_bytes(
+                        content[name_ptr_off + name_idx * 4..name_ptr_off + name_idx * 4 + 4]
+                            .try_into()
+                            .unwrap(),
+                    ) as usize;
+                    if str_ptr < content.len() {
+                        let end = content[str_ptr..]
+                            .iter()
+                            .position(|&b| b == 0)
+                            .unwrap_or(32);
+                        String::from_utf8_lossy(&content[str_ptr..str_ptr + end]).into_owned()
+                    } else {
+                        "?".to_string()
+                    }
+                } else {
+                    "?".to_string()
+                }
+            } else {
+                "?".to_string()
+            };
+            mismatch_names.push((resref_str, name));
+        }
+    }
+
+    println!(
+        "off_anim_root survey: {}/{} models have anim_root != root_node_ptr",
+        mismatch, total
+    );
+    mismatch_names.sort();
+    for (resref, name) in &mismatch_names {
+        println!("  {} -> {}", resref, name);
     }
 }
 

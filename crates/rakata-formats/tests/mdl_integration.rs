@@ -157,7 +157,7 @@ fn create_test_model() -> Mdl {
         position: [0.0, 0.0, 5.0],
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Light(MdlLight {
-            flareradius: 1.5,
+            flare_radius: 1.5,
             priority: 3,
             shadow: 0,
             generateflare: 1,
@@ -469,7 +469,7 @@ fn test_read_synthetic_mdl() {
     assert!(light_node.is_light(), "light_1 should be a light node");
     assert_eq!(light_node.position[2], 5.0);
     if let MdlNodeData::Light(light_data) = &light_node.node_data {
-        assert_eq!(light_data.flareradius, 1.5);
+        assert_eq!(light_data.flare_radius, 1.5);
         assert_eq!(light_data.priority, 3);
         assert_eq!(light_data.num_dynamic_types, 1);
         assert_eq!(light_data.affectdynamic, 1);

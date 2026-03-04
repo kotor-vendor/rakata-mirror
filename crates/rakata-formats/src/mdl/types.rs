@@ -541,7 +541,7 @@ impl MdlMesh {
 #[derive(Debug, Clone, PartialEq)]
 pub struct MdlLight {
     /// Flare radius (f32, default 0.0). Extra offset +0x00.
-    pub flareradius: f32,
+    pub flare_radius: f32,
     /// Texture SafePointers (runtime-only). Extra +0x04.
     ///
     /// Three u32 values populated at runtime by `AurTextureGetReference`
@@ -585,7 +585,7 @@ impl Default for MdlLight {
     /// priority=5, num_dynamic_types=1, affectdynamic=1, shadow=1, fading_light=1.
     fn default() -> Self {
         MdlLight {
-            flareradius: 0.0,
+            flare_radius: 0.0,
             texture_safe_ptrs: [0u32; 3],
             flare_sizes: vec![],
             flare_positions: vec![],

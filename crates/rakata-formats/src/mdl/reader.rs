@@ -96,12 +96,6 @@ struct MdxMeshInfo {
     uv3_off: i32,
     uv4_off: i32,
     tangent_off: i32,
-    /// Whether this mesh belongs to a Skin node.
-    #[allow(dead_code)] // kept for debugging context
-    is_skin: bool,
-    /// DFS traversal index among all mesh nodes (for mapping back to tree).
-    #[allow(dead_code)] // kept for debugging context, not consumed by production code
-    dfs_index: usize,
 }
 
 /// Vertex data read from MDX for a single mesh, ready to be applied to the tree.
@@ -750,8 +744,6 @@ fn read_node(
     // Priority: check mesh subtypes first (most specific), then non-mesh types,
     // then plain mesh, then base.
     let node_data = if (flags & node_flags::MESH) != 0 {
-        let is_skin = (flags & node_flags::SKIN) != 0;
-        let mesh_idx = *dfs_mesh_counter;
         *dfs_mesh_counter += 1;
 
         let mut node_data_end_hint = node_end_hint.unwrap_or(bytes.len());
@@ -761,7 +753,7 @@ fn read_node(
             }
         }
 
-        let (mesh, info) = read_mesh_header(bytes, current_offset, is_skin, mesh_idx)?;
+        let (mesh, info) = read_mesh_header(bytes, current_offset)?;
         mdx_infos.push(info);
 
         if (flags & node_flags::SABER) != 0 {
@@ -852,12 +844,7 @@ fn read_node(
 // Mesh header (Pass 1 — no MDX reading)
 // ---------------------------------------------------------------------------
 
-fn read_mesh_header(
-    bytes: &[u8],
-    offset: usize,
-    is_skin: bool,
-    dfs_index: usize,
-) -> Result<(MdlMesh, MdxMeshInfo), MdlError> {
+fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo), MdlError> {
     use super::types::MdlFace;
 
     // Full mesh extra header is 332 bytes (MdlNodeTriMesh 0x50..0x19C).
@@ -1062,8 +1049,6 @@ fn read_mesh_header(
         uv3_off,
         uv4_off,
         tangent_off,
-        is_skin,
-        dfs_index,
     };
 
     let mesh = MdlMesh {
@@ -1476,7 +1461,7 @@ fn read_reference_header(bytes: &[u8], offset: usize) -> Result<MdlReference, Md
 fn read_light_header(bytes: &[u8], offset: usize) -> Result<MdlLight, MdlError> {
     check_slice_in_bounds(bytes, offset, LIGHT_EXTRA_SIZE, "light_header")?;
 
-    let flareradius = read_f32(bytes, offset + light_offsets::FLARE_RADIUS)?;
+    let flare_radius = read_f32(bytes, offset + light_offsets::FLARE_RADIUS)?;
 
     // Texture SafePointers (runtime-only, 3×u32 at +0x04).
     let sp_base = offset + light_offsets::TEXTURE_SAFE_PTRS_PTR;
@@ -1611,7 +1596,7 @@ fn read_light_header(bytes: &[u8], offset: usize) -> Result<MdlLight, MdlError> 
     let fading_light = read_u32(bytes, offset + light_offsets::FADING_LIGHT)? as i32;
 
     Ok(MdlLight {
-        flareradius,
+        flare_radius,
         texture_safe_ptrs,
         flare_sizes,
         flare_positions,

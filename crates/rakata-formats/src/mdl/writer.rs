@@ -2147,8 +2147,8 @@ impl MdlWriter {
         // Write 92 bytes of zeros as base, then backpatch typed fields.
         self.buffer.write_all(&[0u8; LIGHT_EXTRA_SIZE])?;
 
-        // flareradius: f32 at +0x00
-        self.write_f32_at(header_pos, light_offsets::FLARE_RADIUS, light.flareradius)?;
+        // flare_radius: f32 at +0x00
+        self.write_f32_at(header_pos, light_offsets::FLARE_RADIUS, light.flare_radius)?;
 
         // texture_safe_ptrs: 3×u32 at +0x04 (runtime-only, preserved for roundtrip)
         let sp_off = light_offsets::TEXTURE_SAFE_PTRS_PTR;

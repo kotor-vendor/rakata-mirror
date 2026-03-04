@@ -306,6 +306,10 @@ pub use mdl::read_mdl;
 pub use mdl::read_mdl_from_bytes;
 /// Writes MDL binary data to a writer.
 pub use mdl::write_mdl;
+/// Writes MDL ASCII data to a writer.
+pub use mdl::write_mdl_ascii;
+/// Serializes MDL ASCII data into a string.
+pub use mdl::write_mdl_ascii_to_string;
 /// Writes MDL binary data to a byte vector.
 pub use mdl::write_mdl_to_vec;
 /// Writes MDL binary data with companion MDX vertex data to byte vectors.
@@ -324,6 +328,8 @@ pub use mdl::MdlAnimMesh;
 pub use mdl::MdlAnimNode;
 /// In-memory MDL animation sequence type.
 pub use mdl::MdlAnimation;
+/// MDL ASCII serialization error type.
+pub use mdl::MdlAsciiError;
 /// In-memory MDL camera node data type.
 pub use mdl::MdlCamera;
 /// In-memory MDL controller type.

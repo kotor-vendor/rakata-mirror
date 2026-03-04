@@ -38,6 +38,8 @@
 
 /// ASCII name registry for controllers, classifications, and node types.
 pub mod ascii_names;
+/// ASCII MDL writer.
+pub mod ascii_writer;
 /// MDL controller types and keyframe structures.
 pub mod controllers;
 /// Quaternion and axis-angle conversion utilities.
@@ -49,6 +51,7 @@ pub mod types;
 /// MDL binary writer.
 pub mod writer;
 
+pub use ascii_writer::{write_mdl_ascii, write_mdl_ascii_to_string, MdlAsciiError};
 pub use controllers::{MdlController, MdlControllerType, MdlKey};
 pub use reader::{read_mdl, read_mdl_from_bytes};
 pub use types::{

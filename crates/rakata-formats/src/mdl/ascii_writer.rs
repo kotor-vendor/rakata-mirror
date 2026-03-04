@@ -10,6 +10,7 @@
 //! converted from binary quaternion to ASCII axis-angle for orientation
 //! data, and unknown controller codes get a `controller_<N>` fallback name.
 
+use std::collections::HashMap;
 use std::io::Write;
 
 use super::ascii_names::{
@@ -65,6 +66,14 @@ pub fn write_mdl_ascii<W: Write>(w: &mut W, mdl: &Mdl) -> Result<(), MdlAsciiErr
         &mdl.supermodel_name
     };
 
+    // Header comment (tool attribution + UTC timestamp for traceability)
+    let version = env!("CARGO_PKG_VERSION");
+    let timestamp = format_utc_timestamp();
+    writeln!(
+        w,
+        "# Exported from binary source with rakata v{version} at {timestamp} (UTC)"
+    )?;
+
     // Model header
     writeln!(w, "newmodel {name}")?;
     writeln!(w, "setsupermodel {name} {super_name}")?;
@@ -77,6 +86,20 @@ pub fn write_mdl_ascii<W: Write>(w: &mut W, mdl: &Mdl) -> Result<(), MdlAsciiErr
     let ignore_fog = if mdl.affected_by_fog != 0 { 0 } else { 1 };
     writeln!(w, "ignorefog {ignore_fog}")?;
     writeln!(w, "setanimationscale {}", format_float(mdl.animation_scale))?;
+
+    // compress_quaternions: derived from whether any orientation controller
+    // uses compressed quaternion encoding (raw_column_count == 2).
+    let has_compressed_quats = has_compressed_quaternions(mdl);
+    writeln!(
+        w,
+        "compress_quaternions {}",
+        i32::from(has_compressed_quats)
+    )?;
+
+    // headlink: derived from whether the model has a separate animation root
+    // (typically neck_g for head models).
+    let is_headlinked = mdl.anim_root_node.is_some();
+    writeln!(w, "headlink {}", i32::from(is_headlinked))?;
 
     // Geometry block
     writeln!(w, "beginmodelgeom {name}")?;
@@ -101,9 +124,15 @@ pub fn write_mdl_ascii<W: Write>(w: &mut W, mdl: &Mdl) -> Result<(), MdlAsciiErr
 
     writeln!(w, "endmodelgeom {name}")?;
 
+    // Build geometry node position map for animation position offsetting.
+    // Binary animation position controllers store deltas from the geometry
+    // rest pose; ASCII format uses absolute positions. mdledit adds the
+    // geometry node's position to each animation keyframe value.
+    let geo_positions = collect_geo_positions(&mdl.root_node);
+
     // Animations
     for anim in &mdl.animations {
-        write_animation(w, anim, name)?;
+        write_animation(w, anim, name, &geo_positions)?;
     }
 
     writeln!(w, "donemodel {name}")?;
@@ -146,38 +175,47 @@ fn write_node<W: Write>(
         .iter()
         .any(|c| c.controller_type == MdlControllerType::ORIENTATION);
 
-    // Position (from header, unless overridden by controller)
+    // Position (from header, unless overridden by controller).
+    // Skip identity values for the root node (matching mdledit behavior).
     if !has_pos_ctrl {
-        writeln!(
-            w,
-            "  position {} {} {}",
-            format_float(node.position[0]),
-            format_float(node.position[1]),
-            format_float(node.position[2])
-        )?;
+        let [px, py, pz] = node.position;
+        if px != 0.0 || py != 0.0 || pz != 0.0 {
+            writeln!(
+                w,
+                "  position {} {} {}",
+                format_float(px),
+                format_float(py),
+                format_float(pz)
+            )?;
+        }
     }
 
-    // Orientation (from header, unless overridden by controller)
+    // Orientation (from header, unless overridden by controller).
+    // Skip identity values (matching mdledit behavior).
     if !has_ori_ctrl {
         let aa = quat_to_axis_angle(node.rotation);
-        writeln!(
-            w,
-            "  orientation {} {} {} {}",
-            format_float(aa[0]),
-            format_float(aa[1]),
-            format_float(aa[2]),
-            format_float(aa[3])
-        )?;
+        if aa[3] != 0.0 {
+            writeln!(
+                w,
+                "  orientation {} {} {} {}",
+                format_float(aa[0]),
+                format_float(aa[1]),
+                format_float(aa[2]),
+                format_float(aa[3])
+            )?;
+        }
     }
 
-    // Type-specific fields
-    write_node_data(w, &node.node_data, model_root)?;
-
-    // Controllers (single-key inline, multi-key as blocks)
+    // Controllers (written before type-specific fields, matching mdledit order).
+    // Single-key inline format appears as e.g. "position x y z", multi-key
+    // uses "positionkey" block format.
     let ctx = node_type_context(&node.node_data);
     for ctrl in &node.controllers {
         write_controller(w, ctrl, ctx, "  ")?;
     }
+
+    // Type-specific fields
+    write_node_data(w, &node.node_data, model_root)?;
 
     writeln!(w, "endnode")?;
 
@@ -229,18 +267,12 @@ fn write_node_data<W: Write>(
 // ---------------------------------------------------------------------------
 
 /// Writes mesh-specific fields (trimesh and all mesh subtypes).
+///
+/// Field ordering matches mdledit's asciiwrite.cpp for interoperability.
 fn write_mesh_fields<W: Write>(
     w: &mut W,
     mesh: &super::types::MdlMesh,
 ) -> Result<(), MdlAsciiError> {
-    // Textures
-    if !mesh.texture_0.is_empty() {
-        writeln!(w, "  bitmap {}", mesh.texture_0)?;
-    }
-    if !mesh.texture_1.is_empty() {
-        writeln!(w, "  bitmap2 {}", mesh.texture_1)?;
-    }
-
     // Colors
     writeln!(
         w,
@@ -258,25 +290,46 @@ fn write_mesh_fields<W: Write>(
     )?;
     writeln!(w, "  transparencyhint {}", mesh.transparency_hint)?;
 
+    // UV animation (always written, even when zero)
+    writeln!(w, "  animateuv {}", mesh.animate_uv)?;
+    writeln!(w, "  uvdirectionx {}", format_float(mesh.uv_direction_x))?;
+    writeln!(w, "  uvdirectiony {}", format_float(mesh.uv_direction_y))?;
+    writeln!(w, "  uvjitter {}", format_float(mesh.uv_jitter))?;
+    writeln!(w, "  uvjitterspeed {}", format_float(mesh.uv_jitter_speed))?;
+
     // Boolean flags
-    writeln!(w, "  render {}", i32::from(mesh.render))?;
-    writeln!(w, "  shadow {}", i32::from(mesh.shadow))?;
-    writeln!(w, "  beaming {}", i32::from(mesh.beaming))?;
-    writeln!(w, "  rotatetexture {}", i32::from(mesh.rotate_texture))?;
     writeln!(w, "  lightmapped {}", i32::from(mesh.light_mapped))?;
+    writeln!(w, "  rotatetexture {}", i32::from(mesh.rotate_texture))?;
     writeln!(
         w,
         "  m_bIsBackgroundGeometry {}",
         i32::from(mesh.is_background_geometry)
     )?;
+    writeln!(w, "  shadow {}", i32::from(mesh.shadow))?;
+    writeln!(w, "  beaming {}", i32::from(mesh.beaming))?;
+    writeln!(w, "  render {}", i32::from(mesh.render))?;
 
-    // UV animation
-    if mesh.animate_uv != 0 {
-        writeln!(w, "  animateuv {}", mesh.animate_uv)?;
-        writeln!(w, "  uvdirectionx {}", format_float(mesh.uv_direction_x))?;
-        writeln!(w, "  uvdirectiony {}", format_float(mesh.uv_direction_y))?;
-        writeln!(w, "  uvjitter {}", format_float(mesh.uv_jitter))?;
-        writeln!(w, "  uvjitterspeed {}", format_float(mesh.uv_jitter_speed))?;
+    // K1 defaults (not stored in binary, written for mdledit interop)
+    writeln!(w, "  dirt_enabled 0")?;
+    writeln!(w, "  dirt_texture 1")?;
+    writeln!(w, "  dirt_worldspace 1")?;
+    writeln!(w, "  hologram_donotdraw 0")?;
+
+    // Tangent space flag (derived from vertex data)
+    let has_tangent = !mesh.tangent_space.is_empty();
+    writeln!(w, "  tangentspace {}", i32::from(has_tangent))?;
+
+    // Inverted counter (mesh sequence value)
+    writeln!(w, "  inv_count {}", mesh.inverted_counter)?;
+
+    // Textures
+    if mesh.texture_0.is_empty() {
+        writeln!(w, "  bitmap NULL")?;
+    } else {
+        writeln!(w, "  bitmap {}", mesh.texture_0)?;
+    }
+    if !mesh.texture_1.is_empty() {
+        writeln!(w, "  bitmap2 {}", mesh.texture_1)?;
     }
 
     // Vertex positions
@@ -294,7 +347,25 @@ fn write_mesh_fields<W: Write>(
         }
     }
 
-    // UV channels
+    // Faces (written before tverts, matching mdledit order)
+    if !mesh.faces.is_empty() {
+        let has_uvs = !mesh.uv1.is_empty();
+        writeln!(w, "  faces {}", mesh.faces.len())?;
+        for face in &mesh.faces {
+            let [v0, v1, v2] = face.vertex_indices;
+            // Face format: v0 v1 v2 smoothgroup tv0 tv1 tv2 material
+            // Binary doesn't store smoothgroups; use 1 as default.
+            // TV indices mirror vertex indices when UVs present, else 0 0 0.
+            let (tv0, tv1, tv2) = if has_uvs { (v0, v1, v2) } else { (0, 0, 0) };
+            writeln!(
+                w,
+                "    {v0} {v1} {v2}  1  {tv0} {tv1} {tv2}  {}",
+                face.surface_id
+            )?;
+        }
+    }
+
+    // UV channels (written after faces, matching mdledit order)
     write_tverts(w, &mesh.uv1, "tverts")?;
     write_tverts(w, &mesh.uv2, "tverts1")?;
     write_tverts(w, &mesh.uv3, "tverts2")?;
@@ -314,26 +385,15 @@ fn write_mesh_fields<W: Write>(
         }
     }
 
-    // Faces
-    if !mesh.faces.is_empty() {
-        writeln!(w, "  faces {}", mesh.faces.len())?;
-        for face in &mesh.faces {
-            let [v0, v1, v2] = face.vertex_indices;
-            // Face format: v0 v1 v2 smoothgroup tv0 tv1 tv2 material
-            // Binary doesn't store smoothgroups; use 1 as default.
-            writeln!(w, "    {v0} {v1} {v2} 1 {v0} {v1} {v2} {}", face.surface_id)?;
-        }
-    }
-
     Ok(())
 }
 
-/// Writes a texture vertex array.
+/// Writes a texture vertex array (2 values per line: u, v).
 fn write_tverts<W: Write>(w: &mut W, uvs: &[[f32; 2]], keyword: &str) -> Result<(), MdlAsciiError> {
     if !uvs.is_empty() {
         writeln!(w, "  {keyword} {}", uvs.len())?;
         for uv in uvs {
-            writeln!(w, "    {} {} 0", format_float(uv[0]), format_float(uv[1]))?;
+            writeln!(w, "    {} {}", format_float(uv[0]), format_float(uv[1]))?;
         }
     }
     Ok(())
@@ -354,18 +414,24 @@ fn write_skin_fields<W: Write>(
         return Ok(());
     }
 
-    // Build bone index -> name mapping from bonemap + model node tree
+    // Build MDX bone index -> node name mapping from the bonemap.
+    //
+    // The bonemap has one entry per node (in tree order). Each entry is a float
+    // (stored as u32 bits) giving the MDX bone index that maps to that tree
+    // position. -1.0 marks unused slots. So bonemap[tree_pos] = mdx_bone_idx.
+    // We need the reverse: mdx_bone_idx -> node_name[tree_pos].
     let node_names = collect_node_names(model_root);
-    let bone_names: Vec<String> = skin
-        .bonemap
-        .iter()
-        .map(|&idx| {
-            node_names
-                .get(idx as usize)
-                .cloned()
-                .unwrap_or_else(|| format!("bone_{idx}"))
-        })
-        .collect();
+    let mut bone_index_to_name: Vec<Option<String>> = Vec::new();
+    for (tree_pos, &raw) in skin.bonemap.iter().enumerate() {
+        let mdx_bone_idx_f = f32::from_bits(raw);
+        if mdx_bone_idx_f >= 0.0 {
+            let mdx_bone_idx = mdx_bone_idx_f as usize;
+            if mdx_bone_idx >= bone_index_to_name.len() {
+                bone_index_to_name.resize(mdx_bone_idx + 1, None);
+            }
+            bone_index_to_name[mdx_bone_idx] = node_names.get(tree_pos).cloned();
+        }
+    }
 
     let weights_off = skin.mdx_bone_weights_offset;
     let indices_off = skin.mdx_bone_indices_offset;
@@ -391,16 +457,18 @@ fn write_skin_fields<W: Write>(
                 row[w_off + j * 4 + 2],
                 row[w_off + j * 4 + 3],
             ]);
-            let bone_idx = f32::from_le_bytes([
+            let bone_idx_f = f32::from_le_bytes([
                 row[i_off + j * 4],
                 row[i_off + j * 4 + 1],
                 row[i_off + j * 4 + 2],
                 row[i_off + j * 4 + 3],
-            ]) as usize;
+            ]);
 
-            if weight > 0.0 {
-                let bone_name = bone_names
+            if weight > 0.0 && bone_idx_f >= 0.0 {
+                let bone_idx = bone_idx_f as usize;
+                let bone_name = bone_index_to_name
                     .get(bone_idx)
+                    .and_then(|opt| opt.as_ref())
                     .cloned()
                     .unwrap_or_else(|| format!("bone_{bone_idx}"));
                 parts.push(format!("{bone_name} {}", format_float(weight)));
@@ -417,6 +485,42 @@ fn write_skin_fields<W: Write>(
     Ok(())
 }
 
+/// Returns true if any orientation controller in the model uses compressed
+/// quaternion encoding (raw_column_count == 2).
+fn has_compressed_quaternions(mdl: &Mdl) -> bool {
+    // Check geometry node controllers.
+    if node_has_compressed_quats(&mdl.root_node) {
+        return true;
+    }
+    // Check animation node controllers.
+    for anim in &mdl.animations {
+        if anim_node_has_compressed_quats(&anim.root_node) {
+            return true;
+        }
+    }
+    false
+}
+
+fn node_has_compressed_quats(node: &MdlNode) -> bool {
+    for ctrl in &node.controllers {
+        if ctrl.controller_type == MdlControllerType::ORIENTATION && ctrl.raw_column_count == 2 {
+            return true;
+        }
+    }
+    node.children.iter().any(node_has_compressed_quats)
+}
+
+fn anim_node_has_compressed_quats(node: &MdlAnimNode) -> bool {
+    for ctrl in &node.controllers {
+        if ctrl.controller_type == MdlControllerType::ORIENTATION && ctrl.raw_column_count == 2 {
+            return true;
+        }
+    }
+    node.children
+        .iter()
+        .any(anim_node_has_compressed_quats)
+}
+
 /// Collects all node names in DFS order from a geometry node tree.
 fn collect_node_names(node: &MdlNode) -> Vec<String> {
     let mut names = Vec::new();
@@ -428,6 +532,24 @@ fn collect_names_recursive(node: &MdlNode, names: &mut Vec<String>) {
     names.push(node.name.clone());
     for child in &node.children {
         collect_names_recursive(child, names);
+    }
+}
+
+/// Builds a map from node name to geometry header position (rest pose).
+///
+/// Animation position controllers store deltas from the geometry rest pose.
+/// This map is used to convert those deltas to absolute positions when
+/// writing ASCII (matching mdledit's behavior).
+fn collect_geo_positions(node: &MdlNode) -> HashMap<String, [f32; 3]> {
+    let mut map = HashMap::new();
+    collect_geo_positions_recursive(node, &mut map);
+    map
+}
+
+fn collect_geo_positions_recursive(node: &MdlNode, map: &mut HashMap<String, [f32; 3]>) {
+    map.insert(node.name.clone(), node.position);
+    for child in &node.children {
+        collect_geo_positions_recursive(child, map);
     }
 }
 
@@ -707,8 +829,9 @@ fn write_key_values<W: Write>(
     is_compressed: bool,
 ) -> Result<(), MdlAsciiError> {
     if is_orientation && !is_compressed && key.values.len() >= 4 {
-        // Convert quaternion [w,x,y,z] to axis-angle [ax,ay,az,angle]
-        let q = [key.values[0], key.values[1], key.values[2], key.values[3]];
+        // Controller data stores quaternion as [x,y,z,w] (binary layout),
+        // but quat_to_axis_angle expects [w,x,y,z]. Reorder.
+        let q = [key.values[3], key.values[0], key.values[1], key.values[2]];
         let aa = quat_to_axis_angle(q);
         write!(
             w,
@@ -742,6 +865,7 @@ fn write_animation<W: Write>(
     w: &mut W,
     anim: &MdlAnimation,
     model_name: &str,
+    geo_positions: &HashMap<String, [f32; 3]>,
 ) -> Result<(), MdlAsciiError> {
     writeln!(w, "newanim {} {model_name}", anim.name)?;
     writeln!(w, "  length {}", format_float(anim.length))?;
@@ -754,7 +878,7 @@ fn write_animation<W: Write>(
     }
 
     // Animation node tree
-    write_anim_node(w, &anim.root_node, None)?;
+    write_anim_node(w, &anim.root_node, None, geo_positions)?;
 
     writeln!(w, "doneanim {} {model_name}", anim.name)?;
     Ok(())
@@ -765,30 +889,46 @@ fn write_anim_node<W: Write>(
     w: &mut W,
     node: &MdlAnimNode,
     parent_name: Option<&str>,
+    geo_positions: &HashMap<String, [f32; 3]>,
 ) -> Result<(), MdlAsciiError> {
     let parent_str = parent_name.unwrap_or("NULL");
-    writeln!(w, "  node dummy {}", node.name)?;
-    writeln!(w, "    parent {parent_str}")?;
+    writeln!(w, "    node dummy {}", node.name)?;
+    writeln!(w, "      parent {parent_str}")?;
+
+    // Look up the corresponding geometry node's rest position for this
+    // animation node. Position controller values in binary are deltas
+    // from this rest pose.
+    let geo_pos = geo_positions
+        .get(&node.name)
+        .copied()
+        .unwrap_or([0.0, 0.0, 0.0]);
 
     // Animation node controllers are always keyed (multi-key block)
     // Use Base context since anim nodes are type-agnostic.
     // However, we need to check all contexts for name resolution since
     // animation nodes can carry light/emitter/mesh controllers.
     for ctrl in &node.controllers {
-        write_anim_controller(w, ctrl)?;
+        write_anim_controller(w, ctrl, geo_pos)?;
     }
 
-    writeln!(w, "  endnode")?;
+    writeln!(w, "    endnode")?;
 
     for child in &node.children {
-        write_anim_node(w, child, Some(&node.name))?;
+        write_anim_node(w, child, Some(&node.name), geo_positions)?;
     }
 
     Ok(())
 }
 
 /// Writes an animation controller (always keyed format).
-fn write_anim_controller<W: Write>(w: &mut W, ctrl: &MdlController) -> Result<(), MdlAsciiError> {
+///
+/// Position controllers have `geo_pos` added to each keyframe value,
+/// converting binary deltas to the absolute positions used in ASCII.
+fn write_anim_controller<W: Write>(
+    w: &mut W,
+    ctrl: &MdlController,
+    geo_pos: [f32; 3],
+) -> Result<(), MdlAsciiError> {
     // Try all contexts for name resolution (anim nodes can carry any controller type)
     let name = controller_ascii_name(
         ctrl.controller_type,
@@ -817,59 +957,124 @@ fn write_anim_controller<W: Write>(w: &mut W, ctrl: &MdlController) -> Result<()
 
     let is_bezier = (ctrl.raw_column_count & CTRL_FLAG_BEZIER) != 0;
     let is_orientation = ctrl.controller_type == MdlControllerType::ORIENTATION;
+    let is_position = ctrl.controller_type == MdlControllerType::POSITION;
     let is_compressed = is_orientation && ctrl.raw_column_count == 2;
     let suffix = if is_bezier { "bezierkey" } else { "key" };
 
-    writeln!(w, "    {name}{suffix}")?;
+    writeln!(w, "      {name}{suffix}")?;
     for key in &ctrl.keys {
-        write!(w, "      {} ", format_float(key.time))?;
-        write_key_values(w, key, is_orientation, is_compressed)?;
+        write!(w, "        {} ", format_float(key.time))?;
+        if is_position && key.values.len() >= 3 {
+            // Add geometry rest position to convert delta -> absolute.
+            // For bezier keys, only offset the first 3 values (the position);
+            // control points (values 3..8) are written as-is.
+            let mut offset_key = key.clone();
+            offset_key.values[0] += geo_pos[0];
+            offset_key.values[1] += geo_pos[1];
+            offset_key.values[2] += geo_pos[2];
+            write_key_values(w, &offset_key, false, false)?;
+        } else {
+            write_key_values(w, key, is_orientation, is_compressed)?;
+        }
         writeln!(w)?;
     }
-    writeln!(w, "    endlist")?;
+    writeln!(w, "      endlist")?;
 
     Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Timestamp formatting
+// ---------------------------------------------------------------------------
+
+/// Formats the current time as a UTC timestamp string (YYYY-MM-DD HH:MM:SS).
+///
+/// Uses only `std::time` -- no external chrono dependency required.
+fn format_utc_timestamp() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+
+    // Civil time from Unix epoch seconds (no leap second handling needed).
+    let days = (secs / 86400) as i64;
+    let time_of_day = secs % 86400;
+    let hours = time_of_day / 3600;
+    let minutes = (time_of_day % 3600) / 60;
+    let seconds = time_of_day % 60;
+
+    // Days since 1970-01-01 to (year, month, day) -- civil_from_days algorithm
+    // (Howard Hinnant, public domain).
+    let z = days + 719_468;
+    let era = (if z >= 0 { z } else { z - 146_096 }) / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+
+    format!("{y:04}-{m:02}-{d:02} {hours:02}:{minutes:02}:{seconds:02}")
 }
 
 // ---------------------------------------------------------------------------
 // Float formatting
 // ---------------------------------------------------------------------------
 
-/// Formats an f32 with minimum digits for exact roundtrip.
+/// Formats an f32 for ASCII MDL output, matching mdledit conventions.
 ///
-/// Removes trailing zeros while preserving enough precision to uniquely
-/// identify the f32 value. Integer values print without a decimal point.
-/// Rust's standard library uses the Ryu algorithm internally for f32 Display,
-/// producing the shortest decimal that uniquely identifies the value.
+/// - Integers always get a `.0` suffix (e.g., `1.0`, `0.0`, `-5.0`)
+/// - Small values (|v| < 0.0001) use scientific notation (e.g., `7.84e-06`)
+/// - Trailing zeros are trimmed but at least one decimal digit is kept
+/// - Negative zero is normalized to `0.0`
 fn format_float(v: f32) -> String {
     if v == 0.0 {
-        // Avoid "-0"
-        return "0".to_string();
+        // Avoid "-0.0"
+        return "0.0".to_string();
+    }
+
+    let abs = v.abs();
+
+    // Small values get scientific notation (matches C %g behavior: exp < -4).
+    if abs < 1e-4 && abs > 0.0 {
+        // Format in scientific notation: mantissa e sign padded_exp
+        // e.g., 7.84e-06, -4.3e-07
+        let exp = abs.log10().floor() as i32;
+        let mantissa = v / 10.0_f32.powi(exp);
+        let m_str = trim_trailing_zeros_keep_one(&format!("{mantissa}"));
+        return format!("{m_str}e{exp:+03}");
     }
 
     let s = format!("{v}");
 
-    // Standard Display may output scientific notation (e.g., "1.5e2");
-    // convert to decimal since ASCII MDL doesn't support it.
-    if s.contains('e') || s.contains('E') {
-        let formatted = format!("{v:.9}");
-        return trim_trailing_zeros(&formatted);
+    // Rust's Display may output scientific notation for edge cases;
+    // normalize to our format.
+    if let Some(e_pos) = s.find('e') {
+        let mantissa = &s[..e_pos];
+        let exp_str = &s[e_pos + 1..];
+        let exp: i32 = exp_str.parse().unwrap_or(0);
+        let trimmed_m = trim_trailing_zeros_keep_one(mantissa);
+        return format!("{trimmed_m}e{exp:+03}");
     }
 
-    trim_trailing_zeros(&s)
+    trim_trailing_zeros_keep_one(&s)
 }
 
-/// Removes trailing zeros from a decimal string while keeping at least
-/// one digit after the decimal point if the decimal point is present.
-/// If the result is just an integer (e.g., "5.0" -> "5"), drops the decimal.
-fn trim_trailing_zeros(s: &str) -> String {
+/// Trims trailing zeros from a decimal string, keeping at least one digit
+/// after the decimal point. If no decimal point, appends `.0`.
+fn trim_trailing_zeros_keep_one(s: &str) -> String {
     if !s.contains('.') {
-        return s.to_string();
+        // Integer -- add .0
+        return format!("{s}.0");
     }
     let trimmed = s.trim_end_matches('0');
-    if let Some(stripped) = trimmed.strip_suffix('.') {
-        // Pure integer -- drop the decimal point
-        stripped.to_string()
+    if trimmed.ends_with('.') {
+        // e.g., "5." -> "5.0"
+        format!("{trimmed}0")
     } else {
         trimmed.to_string()
     }
@@ -881,15 +1086,15 @@ mod tests {
 
     #[test]
     fn format_float_integers() {
-        assert_eq!(format_float(0.0), "0");
-        assert_eq!(format_float(1.0), "1");
-        assert_eq!(format_float(-1.0), "-1");
-        assert_eq!(format_float(42.0), "42");
+        assert_eq!(format_float(0.0), "0.0");
+        assert_eq!(format_float(1.0), "1.0");
+        assert_eq!(format_float(-1.0), "-1.0");
+        assert_eq!(format_float(42.0), "42.0");
     }
 
     #[test]
     fn format_float_negative_zero() {
-        assert_eq!(format_float(-0.0), "0");
+        assert_eq!(format_float(-0.0), "0.0");
     }
 
     #[test]
@@ -903,7 +1108,16 @@ mod tests {
     fn format_float_no_trailing_zeros() {
         // 0.25 should not produce "0.250000..."
         let s = format_float(0.25);
-        assert!(!s.ends_with('0') || s == "0", "trailing zeros in: {s}");
+        // Should be "0.25" -- no unnecessary trailing zeros
+        assert_eq!(s, "0.25");
+    }
+
+    #[test]
+    fn format_float_scientific_notation() {
+        // Small values should use scientific notation
+        let v: f32 = 7.84e-06;
+        let s = format_float(v);
+        assert!(s.contains("e-"), "expected scientific notation: {s}");
     }
 
     #[test]
@@ -940,10 +1154,12 @@ mod tests {
         let ascii = write_mdl_ascii_to_string(&mdl).unwrap();
         assert!(ascii.contains("newmodel test_model"));
         assert!(ascii.contains("setsupermodel test_model NULL"));
-        assert!(ascii.contains("classification Other"));
+        assert!(ascii.contains("classification other"));
         assert!(ascii.contains("node dummy test_model"));
         assert!(ascii.contains("parent NULL"));
-        assert!(ascii.contains("orientation 0 0 0 0"));
+        // Identity orientation and zero position are omitted (matching mdledit).
+        assert!(!ascii.contains("orientation 0.0 0.0 0.0 0.0"));
+        assert!(!ascii.contains("position 0.0 0.0 0.0"));
         assert!(ascii.contains("endnode"));
         assert!(ascii.contains("endmodelgeom test_model"));
         assert!(ascii.contains("donemodel test_model"));
@@ -962,7 +1178,7 @@ mod tests {
         let ascii = write_mdl_ascii_to_string(&mdl).unwrap();
 
         // Basic structure checks
-        assert!(ascii.starts_with("newmodel "));
+        assert!(ascii.starts_with("# Exported from binary source with rakata v"));
         assert!(ascii.contains("beginmodelgeom"));
         assert!(ascii.contains("endmodelgeom"));
         assert!(ascii.contains("donemodel"));
@@ -1006,11 +1222,6 @@ mod tests {
             "p_bastilabb.mdl: {} bytes ASCII, skin={has_skin}, weights={has_weights}, anims={has_anim}",
             ascii.len()
         );
-
-        // Print first 40 lines for manual inspection
-        for line in ascii.lines().take(40) {
-            eprintln!("  {line}");
-        }
     }
 
     #[test]
@@ -1039,14 +1250,6 @@ mod tests {
             ascii.len(),
             anim_count
         );
-
-        // Find and print first animation block
-        if let Some(pos) = ascii.find("newanim ") {
-            let snippet = &ascii[pos..ascii.len().min(pos + 500)];
-            for line in snippet.lines().take(20) {
-                eprintln!("  {line}");
-            }
-        }
     }
 
     #[test]

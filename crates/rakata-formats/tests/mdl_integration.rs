@@ -352,6 +352,7 @@ fn create_test_model() -> Mdl {
         radius: 0.0,
         animation_scale: 1.0,
         animations: vec![],
+        anim_root_node: None,
     }
 }
 
@@ -737,6 +738,7 @@ fn test_mdx_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
         radius: 0.0,
         animation_scale: 1.0,
         animations: vec![],
+        anim_root_node: None,
     };
 
     // Write MDL + MDX
@@ -846,6 +848,7 @@ fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>>
         radius: 0.0,
         animation_scale: 1.0,
         animations: vec![],
+        anim_root_node: None,
     };
 
     // Expected stride: 12+12+4+8+8+8+8+36 = 96 bytes per vertex
@@ -958,6 +961,7 @@ fn test_mdx_source_payload_is_ignored_for_write() -> Result<(), Box<dyn std::err
         radius: 0.0,
         animation_scale: 1.0,
         animations: vec![],
+        anim_root_node: None,
     };
 
     let canonical = write_mdl_with_mdx_to_vec(&mdl)?;
@@ -1072,6 +1076,7 @@ fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
         radius: 0.0,
         animation_scale: 1.0,
         animations: vec![],
+        anim_root_node: None,
     };
 
     // Write MDL + MDX (writer uses non-skin-first: mesh_second data first,
@@ -1223,6 +1228,7 @@ fn test_aabb_tree_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
         radius: 0.0,
         animation_scale: 1.0,
         animations: vec![],
+        anim_root_node: None,
     };
 
     // Write → read

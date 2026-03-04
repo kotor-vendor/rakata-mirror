@@ -276,6 +276,25 @@ fn read_mdl_from_cursor<R: Read + Seek>(
     let anim_arr_count = read_u32(bytes, header_offsets::ANIMATION_ARR_COUNT)?;
     let animations = read_animations(bytes, anim_arr_ptr, anim_arr_count, &names)?;
 
+    // 7. Resolve off_anim_root (+0xA8).
+    // Head models point this to `neck_g` instead of the geometry root.
+    let off_anim_root_raw = read_u32(bytes, header_offsets::OFF_ANIM_ROOT)?;
+    let anim_root_node = if off_anim_root_raw != root_node_offset as u32 && off_anim_root_raw > 0 {
+        let ar_offset = off_anim_root_raw as usize;
+        if ar_offset + 6 <= bytes.len() {
+            let name_idx = read_u16(bytes, ar_offset + node_offsets::NODE_ID)? as usize;
+            if name_idx < names.len() {
+                Some(names[name_idx].clone())
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
     Ok(Mdl {
         root_node: root,
         geometry_fn_ptr1,
@@ -290,6 +309,7 @@ fn read_mdl_from_cursor<R: Read + Seek>(
         radius,
         animation_scale,
         animations,
+        anim_root_node,
     })
 }
 

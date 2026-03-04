@@ -1045,6 +1045,12 @@ pub struct Mdl {
     pub animation_scale: f32,
     /// Animations attached to this model.
     pub animations: Vec<MdlAnimation>,
+    /// Animation root node name, when different from the geometry root.
+    ///
+    /// Head models set this to `"neck_g"` so the engine applies head
+    /// animations from the neck bone rather than the model root. When
+    /// `None`, the writer uses the geometry root offset for +0xA8.
+    pub anim_root_node: Option<String>,
 }
 
 /// Result of writing an MDL model with its companion MDX vertex data.

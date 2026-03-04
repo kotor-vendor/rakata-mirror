@@ -80,6 +80,9 @@ struct MdlWriter {
     mdx_pre_align_pos: u64,
     /// Deferred MDX write entries, collected during DFS node traversal.
     deferred_mdx: Vec<DeferredMdxEntry>,
+    /// Map of geometry node name -> written content-relative offset.
+    /// Used to resolve `anim_root_node` during header backpatch.
+    node_offset_map: HashMap<String, u32>,
 }
 
 impl MdlWriter {
@@ -93,6 +96,7 @@ impl MdlWriter {
             name_string_offsets: Vec::new(),
             mdx_pre_align_pos: 0,
             deferred_mdx: Vec::new(),
+            node_offset_map: HashMap::new(),
         }
     }
 
@@ -106,6 +110,7 @@ impl MdlWriter {
             name_string_offsets: Vec::new(),
             mdx_pre_align_pos: 0,
             deferred_mdx: Vec::new(),
+            node_offset_map: HashMap::new(),
         }
     }
 
@@ -253,10 +258,17 @@ impl MdlWriter {
         self.buffer.write_all(&name_bytes[..write_len])?;
         self.buffer.write_all(&[0])?;
 
-        // off_anim_root at +0xA8: write root_node_offset (matches kotorblender default).
+        // off_anim_root at +0xA8: points to the animation root node.
+        // For most models this is the geometry root. Head models point to
+        // `neck_g` so the engine applies head animations from the neck bone.
+        let anim_root_offset = mdl
+            .anim_root_node
+            .as_ref()
+            .and_then(|name| self.node_offset_map.get(name).copied())
+            .unwrap_or(root_node_offset);
         self.buffer
             .set_position(header_start + header_offsets::OFF_ANIM_ROOT as u64);
-        write_u32(&mut self.buffer, root_node_offset)?;
+        write_u32(&mut self.buffer, anim_root_offset)?;
 
         // +0xAC: padding, stays zero.
 
@@ -635,6 +647,10 @@ impl MdlWriter {
     ) -> Result<u32, MdlError> {
         // Current position relative to wrapper end (byte 12 is offset 0)
         let node_start_offset = self.buffer.position() as u32 - 12;
+
+        // Record this node's written offset for anim_root_node resolution.
+        self.node_offset_map
+            .insert(node.name.clone(), node_start_offset);
 
         // Reserve Node Header (0x44 = 68 bytes)
         let header_pos = self.buffer.position();

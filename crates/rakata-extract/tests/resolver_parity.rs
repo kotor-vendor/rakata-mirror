@@ -543,6 +543,7 @@ fn sample_mdl_mdx_bytes() -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
         radius: 0.0,
         animation_scale: 1.0,
         animations: vec![],
+        anim_root_node: None,
     };
     let result = write_mdl_with_mdx_to_vec(&model)?;
     Ok((result.mdl_bytes, result.mdx_bytes))

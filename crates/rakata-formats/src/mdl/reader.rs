@@ -167,13 +167,11 @@ fn read_mdl_from_cursor<R: Read + Seek>(
     let animation_scale = read_f32(bytes, header_offsets::ANIMATION_SCALE)?;
 
     // Supermodel name: null-terminated string at +0x88, up to 32 bytes.
-    let supermodel_name = {
-        let start = header_offsets::SUPERMODEL_NAME;
-        let end = (start + header_offsets::SUPERMODEL_NAME_SIZE).min(bytes.len());
-        let slice = &bytes[start..end];
-        let nul_pos = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
-        String::from_utf8_lossy(&slice[..nul_pos]).into_owned()
-    };
+    let supermodel_name = read_fixed_string(
+        bytes,
+        header_offsets::SUPERMODEL_NAME,
+        header_offsets::SUPERMODEL_NAME_SIZE,
+    );
 
     let name_offsets_ptr = crate::binary::checked_to_usize(
         read_u32(bytes, header_offsets::NAME_OFFSETS_PTR)?,
@@ -500,13 +498,11 @@ fn read_animation(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAn
     let fn_ptr2 = read_u32(bytes, offset + anim_header_offsets::FN_PTR2)?;
 
     // Animation name (32-byte null-terminated).
-    let name = {
-        let start = offset + anim_header_offsets::NAME;
-        let end = (start + anim_header_offsets::NAME_SIZE).min(bytes.len());
-        let slice = &bytes[start..end];
-        let nul_pos = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
-        String::from_utf8_lossy(&slice[..nul_pos]).into_owned()
-    };
+    let name = read_fixed_string(
+        bytes,
+        offset + anim_header_offsets::NAME,
+        anim_header_offsets::NAME_SIZE,
+    );
 
     let root_node_ptr = crate::binary::checked_to_usize(
         read_u32(bytes, offset + anim_header_offsets::ROOT_NODE_PTR)?,
@@ -518,13 +514,11 @@ fn read_animation(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAn
     let transition_time = read_f32(bytes, offset + anim_header_offsets::TRANSITION)?;
 
     // Animation root name (32-byte null-terminated).
-    let anim_root = {
-        let start = offset + anim_header_offsets::ANIM_ROOT;
-        let end = (start + anim_header_offsets::ANIM_ROOT_SIZE).min(bytes.len());
-        let slice = &bytes[start..end];
-        let nul_pos = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
-        String::from_utf8_lossy(&slice[..nul_pos]).into_owned()
-    };
+    let anim_root = read_fixed_string(
+        bytes,
+        offset + anim_header_offsets::ANIM_ROOT,
+        anim_header_offsets::ANIM_ROOT_SIZE,
+    );
 
     // Event array
     let event_arr_ptr = read_u32(bytes, offset + anim_header_offsets::EVENT_ARR_PTR)?;
@@ -569,13 +563,7 @@ fn read_anim_events(
     for i in 0..event_arr_count as usize {
         let event_offset = arr_offset + i * ANIMATION_EVENT_SIZE;
         let time = read_f32(bytes, event_offset)?;
-        let name = {
-            let start = event_offset + 4;
-            let end = (start + 32).min(bytes.len());
-            let slice = &bytes[start..end];
-            let nul_pos = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
-            String::from_utf8_lossy(&slice[..nul_pos]).into_owned()
-        };
+        let name = read_fixed_string(bytes, event_offset + 4, 32);
         events.push(MdlAnimEvent { time, name });
     }
     Ok(events)
@@ -937,19 +925,16 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
     let transparency_hint = read_u32(bytes, offset + mesh_offsets::TRANSPARENCY_HINT)? as i32;
 
     // Texture names (null-terminated char[32]).
-    let read_texture_name = |tex_offset: usize| -> String {
-        let start = offset + tex_offset;
-        let end = start + mesh_offsets::TEXTURE_NAME_SIZE;
-        if end <= bytes.len() {
-            let raw = &bytes[start..end];
-            let nul = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
-            String::from_utf8_lossy(&raw[..nul]).into_owned()
-        } else {
-            String::new()
-        }
-    };
-    let texture_0 = read_texture_name(mesh_offsets::TEXTURE_0);
-    let texture_1 = read_texture_name(mesh_offsets::TEXTURE_1);
+    let texture_0 = read_fixed_string(
+        bytes,
+        offset + mesh_offsets::TEXTURE_0,
+        mesh_offsets::TEXTURE_NAME_SIZE,
+    );
+    let texture_1 = read_fixed_string(
+        bytes,
+        offset + mesh_offsets::TEXTURE_1,
+        mesh_offsets::TEXTURE_NAME_SIZE,
+    );
 
     // UV animation.
     let animate_uv = read_u32(bytes, offset + mesh_offsets::ANIMATE_UV)? as i32;
@@ -1431,6 +1416,89 @@ fn read_fixed_string(bytes: &[u8], offset: usize, max_len: usize) -> String {
     String::from_utf8_lossy(&slice[..nul_pos]).into_owned()
 }
 
+/// Reads a variable-length null-terminated string from the byte buffer.
+fn read_cstring(bytes: &[u8], offset: usize) -> String {
+    let end = bytes[offset..]
+        .iter()
+        .position(|&b| b == 0)
+        .unwrap_or(bytes.len() - offset);
+    String::from_utf8_lossy(&bytes[offset..offset + end]).into_owned()
+}
+
+/// Reads a CExoArrayList (ptr/count pair) with bounds checking and OOB warning.
+///
+/// Extracts the content-relative pointer and element count from the given field
+/// offsets, performs a bounds check, and delegates to `reader(bytes, ptr, count)`.
+/// Returns an empty vec if count is zero, ptr is null, or data is out of bounds.
+fn read_cexo_array<T>(
+    bytes: &[u8],
+    offset: usize,
+    ptr_field: usize,
+    count_field: usize,
+    element_size: usize,
+    label: &'static str,
+    reader: impl FnOnce(&[u8], usize, usize) -> Result<Vec<T>, MdlError>,
+) -> Result<Vec<T>, MdlError> {
+    let ptr = crate::binary::checked_to_usize(read_u32(bytes, offset + ptr_field)?, label)?;
+    let count = read_u32(bytes, offset + count_field)? as usize;
+
+    if count == 0 || ptr == 0 {
+        return Ok(Vec::new());
+    }
+
+    let byte_size = count * element_size;
+    if ptr + byte_size > bytes.len() {
+        crate::trace_warn!(
+            ptr,
+            count,
+            bytes_len = bytes.len(),
+            label,
+            "CExoArrayList extends beyond buffer"
+        );
+        return Ok(Vec::new());
+    }
+
+    reader(bytes, ptr, count)
+}
+
+/// Reads `count` sequential `f32` values starting at `ptr`.
+fn read_f32_array(bytes: &[u8], ptr: usize, count: usize) -> Result<Vec<f32>, MdlError> {
+    let mut result = Vec::with_capacity(count);
+    for i in 0..count {
+        result.push(read_f32(bytes, ptr + i * 4)?);
+    }
+    Ok(result)
+}
+
+/// Reads `count` sequential `[f32; 3]` vectors (12 bytes each) starting at `ptr`.
+fn read_vec3_array(bytes: &[u8], ptr: usize, count: usize) -> Result<Vec<[f32; 3]>, MdlError> {
+    let mut result = Vec::with_capacity(count);
+    for i in 0..count {
+        let base = ptr + i * 12;
+        result.push([
+            read_f32(bytes, base)?,
+            read_f32(bytes, base + 4)?,
+            read_f32(bytes, base + 8)?,
+        ]);
+    }
+    Ok(result)
+}
+
+/// Reads `count` sequential `[f32; 4]` quaternions (16 bytes each) starting at `ptr`.
+fn read_quat_array(bytes: &[u8], ptr: usize, count: usize) -> Result<Vec<[f32; 4]>, MdlError> {
+    let mut result = Vec::with_capacity(count);
+    for i in 0..count {
+        let base = ptr + i * 16;
+        result.push([
+            read_f32(bytes, base)?,
+            read_f32(bytes, base + 4)?,
+            read_f32(bytes, base + 8)?,
+            read_f32(bytes, base + 12)?,
+        ]);
+    }
+    Ok(result)
+}
+
 /// Reads a Reference node header (36 extra bytes after the base node header).
 ///
 /// Layout: `ref_model` (char[32]) + `reattachable` (i32).
@@ -1472,120 +1540,63 @@ fn read_light_header(bytes: &[u8], offset: usize) -> Result<MdlLight, MdlError> 
     ];
 
     // Flare sizes: CExoArrayList<float> at +0x10
-    let flare_sizes_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + light_offsets::FLARE_SIZES_PTR)?,
-        "flare_sizes_ptr",
+    let flare_sizes = read_cexo_array(
+        bytes,
+        offset,
+        light_offsets::FLARE_SIZES_PTR,
+        light_offsets::FLARE_SIZES_COUNT,
+        4,
+        "flare_sizes",
+        read_f32_array,
     )?;
-    let flare_sizes_count = read_u32(bytes, offset + light_offsets::FLARE_SIZES_COUNT)? as usize;
-    let mut flare_sizes = Vec::with_capacity(flare_sizes_count);
-    if flare_sizes_count > 0 && flare_sizes_ptr > 0 {
-        let byte_size = flare_sizes_count * 4;
-        if flare_sizes_ptr + byte_size <= bytes.len() {
-            for i in 0..flare_sizes_count {
-                flare_sizes.push(read_f32(bytes, flare_sizes_ptr + i * 4)?);
-            }
-        } else {
-            crate::trace_warn!(
-                flare_sizes_ptr,
-                flare_sizes_count,
-                bytes_len = bytes.len(),
-                "flare_sizes array extends beyond buffer"
-            );
-        }
-    }
 
     // Flare positions: CExoArrayList<float> at +0x1C
-    let flare_positions_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + light_offsets::FLARE_POSITIONS_PTR)?,
-        "flare_positions_ptr",
+    let flare_positions = read_cexo_array(
+        bytes,
+        offset,
+        light_offsets::FLARE_POSITIONS_PTR,
+        light_offsets::FLARE_POSITIONS_COUNT,
+        4,
+        "flare_positions",
+        read_f32_array,
     )?;
-    let flare_positions_count =
-        read_u32(bytes, offset + light_offsets::FLARE_POSITIONS_COUNT)? as usize;
-    let mut flare_positions = Vec::with_capacity(flare_positions_count);
-    if flare_positions_count > 0 && flare_positions_ptr > 0 {
-        let byte_size = flare_positions_count * 4;
-        if flare_positions_ptr + byte_size <= bytes.len() {
-            for i in 0..flare_positions_count {
-                flare_positions.push(read_f32(bytes, flare_positions_ptr + i * 4)?);
-            }
-        } else {
-            crate::trace_warn!(
-                flare_positions_ptr,
-                flare_positions_count,
-                bytes_len = bytes.len(),
-                "flare_positions array extends beyond buffer"
-            );
-        }
-    }
 
     // Flare color shifts: CExoArrayList<Vector> at +0x28
-    let flare_color_shifts_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + light_offsets::FLARE_COLOR_SHIFTS_PTR)?,
-        "flare_color_shifts_ptr",
+    let flare_color_shifts = read_cexo_array(
+        bytes,
+        offset,
+        light_offsets::FLARE_COLOR_SHIFTS_PTR,
+        light_offsets::FLARE_COLOR_SHIFTS_COUNT,
+        12,
+        "flare_color_shifts",
+        read_vec3_array,
     )?;
-    let flare_color_shifts_count =
-        read_u32(bytes, offset + light_offsets::FLARE_COLOR_SHIFTS_COUNT)? as usize;
-    let mut flare_color_shifts = Vec::with_capacity(flare_color_shifts_count);
-    if flare_color_shifts_count > 0 && flare_color_shifts_ptr > 0 {
-        let byte_size = flare_color_shifts_count * 12;
-        if flare_color_shifts_ptr + byte_size <= bytes.len() {
-            for i in 0..flare_color_shifts_count {
-                let base = flare_color_shifts_ptr + i * 12;
-                flare_color_shifts.push([
-                    read_f32(bytes, base)?,
-                    read_f32(bytes, base + 4)?,
-                    read_f32(bytes, base + 8)?,
-                ]);
-            }
-        } else {
-            crate::trace_warn!(
-                flare_color_shifts_ptr,
-                flare_color_shifts_count,
-                bytes_len = bytes.len(),
-                "flare_color_shifts array extends beyond buffer"
-            );
-        }
-    }
 
     // Flare texture names: CExoArrayList<char*> at +0x34
     // Each entry is a u32 content-relative offset to a null-terminated string.
-    let flare_tex_names_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + light_offsets::FLARE_TEX_NAMES_PTR)?,
-        "flare_tex_names_ptr",
-    )?;
-    let flare_tex_names_count =
-        read_u32(bytes, offset + light_offsets::FLARE_TEX_NAMES_COUNT)? as usize;
-    let mut flare_texture_names = Vec::with_capacity(flare_tex_names_count);
-    if flare_tex_names_count > 0 && flare_tex_names_ptr > 0 {
-        let ptr_array_size = flare_tex_names_count * 4;
-        if flare_tex_names_ptr + ptr_array_size <= bytes.len() {
-            for i in 0..flare_tex_names_count {
+    let flare_texture_names = read_cexo_array(
+        bytes,
+        offset,
+        light_offsets::FLARE_TEX_NAMES_PTR,
+        light_offsets::FLARE_TEX_NAMES_COUNT,
+        4,
+        "flare_tex_names",
+        |b, ptr, count| {
+            let mut names = Vec::with_capacity(count);
+            for i in 0..count {
                 let str_offset = crate::binary::checked_to_usize(
-                    read_u32(bytes, flare_tex_names_ptr + i * 4)?,
+                    read_u32(b, ptr + i * 4)?,
                     "flare_tex_name_str_ptr",
                 )?;
-                if str_offset > 0 && str_offset < bytes.len() {
-                    // Read null-terminated string
-                    let end = bytes[str_offset..]
-                        .iter()
-                        .position(|&b| b == 0)
-                        .unwrap_or(bytes.len() - str_offset);
-                    let name =
-                        String::from_utf8_lossy(&bytes[str_offset..str_offset + end]).into_owned();
-                    flare_texture_names.push(name);
+                if str_offset > 0 && str_offset < b.len() {
+                    names.push(read_cstring(b, str_offset));
                 } else {
-                    flare_texture_names.push(String::new());
+                    names.push(String::new());
                 }
             }
-        } else {
-            crate::trace_warn!(
-                flare_tex_names_ptr,
-                flare_tex_names_count,
-                bytes_len = bytes.len(),
-                "flare_tex_names array extends beyond buffer"
-            );
-        }
-    }
+            Ok(names)
+        },
+    )?;
 
     let priority = read_u32(bytes, offset + light_offsets::PRIORITY)? as i32;
     let num_dynamic_types = read_u32(bytes, offset + light_offsets::NUM_DYNAMIC_TYPES)? as i32;
@@ -1680,12 +1691,16 @@ fn read_emitter_header(bytes: &[u8], offset: usize) -> Result<super::types::MdlE
 fn read_dangly_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlDangly, MdlError> {
     check_slice_in_bounds(bytes, offset, DANGLY_EXTRA_SIZE, "dangly_extra")?;
 
-    // CExoArrayList<float> at +0x00: ptr, count, alloc
-    let constraints_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + dangly_offsets::CONSTRAINTS_PTR)?,
-        "dangly_constraints_ptr",
+    // CExoArrayList<float> at +0x00: per-vertex constraint weights.
+    let constraints = read_cexo_array(
+        bytes,
+        offset,
+        dangly_offsets::CONSTRAINTS_PTR,
+        dangly_offsets::CONSTRAINTS_COUNT,
+        4,
+        "dangly_constraints",
+        read_f32_array,
     )?;
-    let constraints_count = read_u32(bytes, offset + dangly_offsets::CONSTRAINTS_COUNT)? as usize;
 
     let displacement = read_f32(bytes, offset + dangly_offsets::DISPLACEMENT)?;
     let tightness = read_f32(bytes, offset + dangly_offsets::TIGHTNESS)?;
@@ -1698,37 +1713,13 @@ fn read_dangly_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlDa
         "dangly_verts_ptr",
     )?;
 
-    // Read constraint float array from the content blob.
-    let mut constraints = Vec::with_capacity(constraints_count);
-    if constraints_count > 0 && constraints_ptr > 0 {
-        if constraints_ptr + (constraints_count * 4) <= bytes.len() {
-            for i in 0..constraints_count {
-                constraints.push(read_f32(bytes, constraints_ptr + (i * 4))?);
-            }
-        } else {
-            crate::trace_warn!(
-                constraints_ptr,
-                constraints_count,
-                bytes_len = bytes.len(),
-                "dangly constraints array extends beyond buffer"
-            );
-        }
-    }
-
     // Read per-vertex dangly positions (vertex_count × vec3, 12 bytes each).
     let vert_count = mesh.vertex_count as usize;
     let mut dangly_vertices = Vec::with_capacity(vert_count);
     if vert_count > 0 && dangly_verts_ptr > 0 {
         let required = vert_count * 12;
         if dangly_verts_ptr + required <= bytes.len() {
-            for i in 0..vert_count {
-                let base = dangly_verts_ptr + (i * 12);
-                dangly_vertices.push([
-                    read_f32(bytes, base)?,
-                    read_f32(bytes, base + 4)?,
-                    read_f32(bytes, base + 8)?,
-                ]);
-            }
+            dangly_vertices = read_vec3_array(bytes, dangly_verts_ptr, vert_count)?;
         } else {
             crate::trace_warn!(
                 dangly_verts_ptr,
@@ -1799,88 +1790,43 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
     }
 
     // CExoArrayList<Quaternion> at +0x1C: inverse bind rotations
-    let qbone_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + skin_offsets::QBONE_REF_INV_PTR)?,
-        "skin_qbone_ref_inv_ptr",
+    let qbone_ref_inv = read_cexo_array(
+        bytes,
+        offset,
+        skin_offsets::QBONE_REF_INV_PTR,
+        skin_offsets::QBONE_REF_INV_COUNT,
+        16,
+        "skin_qbone_ref_inv",
+        read_quat_array,
     )?;
-    let qbone_count = read_u32(bytes, offset + skin_offsets::QBONE_REF_INV_COUNT)? as usize;
-
-    let mut qbone_ref_inv = Vec::with_capacity(qbone_count);
-    if qbone_count > 0 && qbone_ptr > 0 {
-        let qbone_byte_size = qbone_count * 16; // Quaternion = 4 × f32
-        if qbone_ptr + qbone_byte_size <= bytes.len() {
-            for i in 0..qbone_count {
-                let base = qbone_ptr + (i * 16);
-                qbone_ref_inv.push([
-                    read_f32(bytes, base)?,
-                    read_f32(bytes, base + 4)?,
-                    read_f32(bytes, base + 8)?,
-                    read_f32(bytes, base + 12)?,
-                ]);
-            }
-        } else {
-            crate::trace_warn!(
-                qbone_ptr,
-                qbone_count,
-                bytes_len = bytes.len(),
-                "skin qbone_ref_inv array extends beyond buffer"
-            );
-        }
-    }
 
     // CExoArrayList<Vector> at +0x28: inverse bind translations
-    let tbone_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + skin_offsets::TBONE_REF_INV_PTR)?,
-        "skin_tbone_ref_inv_ptr",
+    let tbone_ref_inv = read_cexo_array(
+        bytes,
+        offset,
+        skin_offsets::TBONE_REF_INV_PTR,
+        skin_offsets::TBONE_REF_INV_COUNT,
+        12,
+        "skin_tbone_ref_inv",
+        read_vec3_array,
     )?;
-    let tbone_count = read_u32(bytes, offset + skin_offsets::TBONE_REF_INV_COUNT)? as usize;
-
-    let mut tbone_ref_inv = Vec::with_capacity(tbone_count);
-    if tbone_count > 0 && tbone_ptr > 0 {
-        let tbone_byte_size = tbone_count * 12; // Vector = 3 × f32
-        if tbone_ptr + tbone_byte_size <= bytes.len() {
-            for i in 0..tbone_count {
-                let base = tbone_ptr + (i * 12);
-                tbone_ref_inv.push([
-                    read_f32(bytes, base)?,
-                    read_f32(bytes, base + 4)?,
-                    read_f32(bytes, base + 8)?,
-                ]);
-            }
-        } else {
-            crate::trace_warn!(
-                tbone_ptr,
-                tbone_count,
-                bytes_len = bytes.len(),
-                "skin tbone_ref_inv array extends beyond buffer"
-            );
-        }
-    }
 
     // CExoArrayList<int> at +0x34: bone constant indices
-    let bone_idx_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + skin_offsets::BONE_CONSTANT_INDICES_PTR)?,
-        "skin_bone_constant_indices_ptr",
-    )?;
-    let bone_idx_count =
-        read_u32(bytes, offset + skin_offsets::BONE_CONSTANT_INDICES_COUNT)? as usize;
-
-    let mut bone_constant_indices = Vec::with_capacity(bone_idx_count);
-    if bone_idx_count > 0 && bone_idx_ptr > 0 {
-        let bone_idx_byte_size = bone_idx_count * 4;
-        if bone_idx_ptr + bone_idx_byte_size <= bytes.len() {
-            for i in 0..bone_idx_count {
-                bone_constant_indices.push(read_u32(bytes, bone_idx_ptr + (i * 4))? as i32);
+    let bone_constant_indices = read_cexo_array(
+        bytes,
+        offset,
+        skin_offsets::BONE_CONSTANT_INDICES_PTR,
+        skin_offsets::BONE_CONSTANT_INDICES_COUNT,
+        4,
+        "skin_bone_constant_indices",
+        |b, ptr, count| {
+            let mut indices = Vec::with_capacity(count);
+            for i in 0..count {
+                indices.push(read_u32(b, ptr + (i * 4))? as i32);
             }
-        } else {
-            crate::trace_warn!(
-                bone_idx_ptr,
-                bone_idx_count,
-                bytes_len = bytes.len(),
-                "skin bone_constant_indices array extends beyond buffer"
-            );
-        }
-    }
+            Ok(indices)
+        },
+    )?;
 
     // bone_node_numbers: 16 × u16 at +0x40.
     let mut bone_node_numbers = [0u16; 16];
@@ -1924,63 +1870,26 @@ fn read_anim_mesh_extra(
     let sample_period = read_f32(bytes, offset + anim_mesh_offsets::SAMPLE_PERIOD)?;
 
     // CExoArrayList<Vector> at +0x04: animated vertex positions
-    let anim_verts_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + anim_mesh_offsets::ANIM_VERTS_PTR)?,
-        "anim_verts_ptr",
+    let anim_verts = read_cexo_array(
+        bytes,
+        offset,
+        anim_mesh_offsets::ANIM_VERTS_PTR,
+        anim_mesh_offsets::ANIM_VERTS_COUNT,
+        12,
+        "anim_verts",
+        read_vec3_array,
     )?;
-    let anim_verts_count = read_u32(bytes, offset + anim_mesh_offsets::ANIM_VERTS_COUNT)? as usize;
-
-    let mut anim_verts = Vec::with_capacity(anim_verts_count);
-    if anim_verts_count > 0 && anim_verts_ptr > 0 {
-        let byte_size = anim_verts_count * 12; // Vector = 3 × f32
-        if anim_verts_ptr + byte_size <= bytes.len() {
-            for i in 0..anim_verts_count {
-                let base = anim_verts_ptr + (i * 12);
-                anim_verts.push([
-                    read_f32(bytes, base)?,
-                    read_f32(bytes, base + 4)?,
-                    read_f32(bytes, base + 8)?,
-                ]);
-            }
-        } else {
-            crate::trace_warn!(
-                anim_verts_ptr,
-                anim_verts_count,
-                bytes_len = bytes.len(),
-                "anim_verts array extends beyond buffer"
-            );
-        }
-    }
 
     // CExoArrayList<Vector> at +0x10: animated texture coordinates
-    let anim_t_verts_ptr = crate::binary::checked_to_usize(
-        read_u32(bytes, offset + anim_mesh_offsets::ANIM_T_VERTS_PTR)?,
-        "anim_t_verts_ptr",
+    let anim_t_verts = read_cexo_array(
+        bytes,
+        offset,
+        anim_mesh_offsets::ANIM_T_VERTS_PTR,
+        anim_mesh_offsets::ANIM_T_VERTS_COUNT,
+        12,
+        "anim_t_verts",
+        read_vec3_array,
     )?;
-    let anim_t_verts_count =
-        read_u32(bytes, offset + anim_mesh_offsets::ANIM_T_VERTS_COUNT)? as usize;
-
-    let mut anim_t_verts = Vec::with_capacity(anim_t_verts_count);
-    if anim_t_verts_count > 0 && anim_t_verts_ptr > 0 {
-        let byte_size = anim_t_verts_count * 12;
-        if anim_t_verts_ptr + byte_size <= bytes.len() {
-            for i in 0..anim_t_verts_count {
-                let base = anim_t_verts_ptr + (i * 12);
-                anim_t_verts.push([
-                    read_f32(bytes, base)?,
-                    read_f32(bytes, base + 4)?,
-                    read_f32(bytes, base + 8)?,
-                ]);
-            }
-        } else {
-            crate::trace_warn!(
-                anim_t_verts_ptr,
-                anim_t_verts_count,
-                bytes_len = bytes.len(),
-                "anim_t_verts array extends beyond buffer"
-            );
-        }
-    }
 
     // Runtime-only fields at +0x1C..+0x37 (no ASCII parser names).
     // Always zero in authored files; preserved for roundtrip fidelity.
@@ -2126,14 +2035,7 @@ fn read_saber_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSab
     if verts_ptr > 0 {
         let byte_size = NUM_SABER_VERTS * 12;
         if verts_ptr + byte_size <= bytes.len() {
-            for i in 0..NUM_SABER_VERTS {
-                let base = verts_ptr + i * 12;
-                saber_verts.push([
-                    read_f32(bytes, base)?,
-                    read_f32(bytes, base + 4)?,
-                    read_f32(bytes, base + 8)?,
-                ]);
-            }
+            saber_verts = read_vec3_array(bytes, verts_ptr, NUM_SABER_VERTS)?;
         } else {
             crate::trace_warn!(
                 verts_ptr,
@@ -2168,14 +2070,7 @@ fn read_saber_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSab
     if normals_ptr > 0 {
         let byte_size = NUM_SABER_VERTS * 12;
         if normals_ptr + byte_size <= bytes.len() {
-            for i in 0..NUM_SABER_VERTS {
-                let base = normals_ptr + i * 12;
-                saber_normals.push([
-                    read_f32(bytes, base)?,
-                    read_f32(bytes, base + 4)?,
-                    read_f32(bytes, base + 8)?,
-                ]);
-            }
+            saber_normals = read_vec3_array(bytes, normals_ptr, NUM_SABER_VERTS)?;
         } else {
             crate::trace_warn!(
                 normals_ptr,

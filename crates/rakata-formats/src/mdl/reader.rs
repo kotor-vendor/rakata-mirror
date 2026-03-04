@@ -82,9 +82,6 @@ struct MdxMeshInfo {
     /// Per-mesh offset into the MDX file (mesh header +0x144).
     /// Used by the engine and community tools to seek to the correct
     /// position in the MDX buffer for each mesh's interleaved vertex data.
-    /// Not yet consumed by our cumulative-cursor MDX reader, but preserved
-    /// for validation and future per-mesh seeking support.
-    #[allow(dead_code)]
     mdx_data_offset: usize,
     /// Content-relative pointer to position-only vertex data (mesh header
     /// +0x148). Points to vertex_count * 12 bytes (3x f32) in the MDL
@@ -99,7 +96,8 @@ struct MdxMeshInfo {
     uv3_off: i32,
     uv4_off: i32,
     tangent_off: i32,
-    /// Whether this mesh belongs to a Skin node (affects MDX ordering).
+    /// Whether this mesh belongs to a Skin node.
+    #[allow(dead_code)] // kept for debugging context
     is_skin: bool,
     /// DFS traversal index among all mesh nodes (for mapping back to tree).
     #[allow(dead_code)] // kept for debugging context, not consumed by production code
@@ -1097,15 +1095,16 @@ fn read_mesh_header(
 }
 
 // ---------------------------------------------------------------------------
-// Pass 2: MDX vertex data population (non-skin-first ordering)
+// Pass 2: MDX vertex data population (per-mesh seeking via mdx_data_offset)
 // ---------------------------------------------------------------------------
 
-/// Reads MDX vertex data in non-skin-first ordering and applies it to the
-/// tree's mesh nodes.
+/// Reads MDX vertex data using each mesh's `mdx_data_offset` (+0x144) to seek
+/// directly to the correct position in the MDX buffer.
 ///
-/// Non-skin-first ordering: all non-skin meshes first in DFS order, then all
-/// skin meshes in DFS order. This matches BioWare's vanilla K1 MDX layout.
-/// The writer uses this same ordering via `write_deferred_mdx`.
+/// This matches how the engine and community tools (kotorblender, mdledit)
+/// consume MDX data -- each mesh's header stores the byte offset where its
+/// interleaved vertex data begins in the MDX file, so the reader does not
+/// need to assume any particular mesh ordering within the MDX buffer.
 fn populate_mdx_data(
     root: &mut MdlNode,
     mdx: &[u8],
@@ -1115,28 +1114,12 @@ fn populate_mdx_data(
         return Ok(());
     }
 
-    // Build non-skin-first ordering: non-skin indices first, then skin,
-    // both preserving DFS order within each partition.
-    let mut non_skin: Vec<usize> = Vec::new();
-    let mut skin: Vec<usize> = Vec::new();
-    for (i, info) in infos.iter().enumerate() {
-        if info.is_skin {
-            &mut skin
-        } else {
-            &mut non_skin
-        }
-        .push(i);
-    }
-    let ordered: Vec<usize> = non_skin.into_iter().chain(skin).collect();
-
-    // Read vertex data in non-skin-first order with cumulative cursor.
+    // Read vertex data for each mesh by seeking to its mdx_data_offset.
     let mut results: Vec<MdxVertexData> =
         (0..infos.len()).map(|_| MdxVertexData::default()).collect();
-    let mut mdx_cursor: usize = 0;
 
-    for &idx in &ordered {
-        let info = &infos[idx];
-        let data = read_mdx_vertices(mdx, info, &mut mdx_cursor)?;
+    for (idx, info) in infos.iter().enumerate() {
+        let data = read_mdx_vertices(mdx, info)?;
         results[idx] = data;
     }
 
@@ -1148,12 +1131,8 @@ fn populate_mdx_data(
 }
 
 /// Reads all vertex attributes for a single mesh from the MDX buffer,
-/// advancing the cumulative cursor past the data + terminator + alignment.
-fn read_mdx_vertices(
-    mdx: &[u8],
-    info: &MdxMeshInfo,
-    mdx_cursor: &mut usize,
-) -> Result<MdxVertexData, MdlError> {
+/// seeking directly to the mesh's `mdx_data_offset` position.
+fn read_mdx_vertices(mdx: &[u8], info: &MdxMeshInfo) -> Result<MdxVertexData, MdlError> {
     let mut data = MdxVertexData::default();
 
     if info.vertex_count == 0 || info.stride == 0 {
@@ -1161,7 +1140,7 @@ fn read_mdx_vertices(
     }
 
     let stride = info.stride as usize;
-    let mdx_base = *mdx_cursor;
+    let mdx_base = info.mdx_data_offset;
 
     for i in 0..info.vertex_count {
         let base = mdx_base + (i * stride);
@@ -1256,17 +1235,6 @@ fn read_mdx_vertices(
             ]);
         }
     }
-
-    // Advance MDX cursor past this mesh's vertex data and the
-    // per-mesh terminator row. BioWare's build tools emit one
-    // stride-sized terminator (sentinel floats + zeros) after each
-    // mesh, with 16-byte alignment padding between meshes.
-    // See evidence_log.md §MDX Per-Mesh Terminator Rows.
-    let data_end = mdx_base + (info.vertex_count * stride);
-    let after_terminator = data_end + stride;
-    // Align to 16 bytes. If this is the last mesh, the overshoot
-    // is harmless — no further reads occur.
-    *mdx_cursor = (after_terminator + 15) & !15;
 
     // Clamp vertex_count to actual vertex data length. Vanilla item models
     // may declare more vertices than the MDX buffer contains (shared buffer

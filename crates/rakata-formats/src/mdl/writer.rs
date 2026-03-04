@@ -366,9 +366,13 @@ impl MdlWriter {
 
     /// Collect mesh references from the node tree in pre-order DFS, matching
     /// the traversal order of `write_node`. Returns `(mesh_ref, is_skin)`.
+    ///
+    /// Saber nodes are excluded because they have no MDX vertex data (stride=0).
     fn collect_mesh_refs<'a>(node: &'a MdlNode, out: &mut Vec<(&'a super::MdlMesh, bool)>) {
-        if let Some(mesh) = node.node_data.mesh() {
-            out.push((mesh, node.is_skin()));
+        if !node.is_saber() {
+            if let Some(mesh) = node.node_data.mesh() {
+                out.push((mesh, node.is_skin()));
+            }
         }
         for child in &node.children {
             Self::collect_mesh_refs(child, out);
@@ -740,7 +744,11 @@ impl MdlWriter {
         // MDX data is written after all MDL nodes are complete, in canonical
         // order: non-skin meshes first, then skin meshes (both in DFS order).
         // See evidence_log.md §MDX Per-Mesh Terminator Rows (Finding 4).
-        if self.write_mdx {
+        //
+        // Saber nodes are excluded: they have stride=0 and no MDX vertex data.
+        // Saber vertex positions live in the MDL content blob (vert_array_offset),
+        // not in the MDX file.
+        if self.write_mdx && !node.is_saber() {
             if let Some(mhp) = mesh_header_pos {
                 if node.node_data.mesh().is_some() {
                     let dfs_index = self.deferred_mdx.len();

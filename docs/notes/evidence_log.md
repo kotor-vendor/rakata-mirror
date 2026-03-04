@@ -2595,3 +2595,26 @@ functional in-game models without them.
 animation node trees (matching community tool behavior). The 220 models are
 functionally identical but ~20-80 bytes shorter due to the missing dead names.
 This is a known harmless size delta, not a data parity issue.
+
+### Emitter Controller Code Verification (2026-03-04)
+
+**Function**: `MdlNodeEmitter::InternalParseField` at `0x004658b0` (10,149 bytes)
+**Caller**: `ParseFieldDispatch` at `0x0043fa5f`, case 5
+
+Independently verified all 48 emitter controller type codes against the engine
+binary via Ghidra decompilation. Each code was confirmed by locating the
+`__stricmp` call for the ASCII field name and tracing the corresponding
+controller type value stored on match.
+
+**Result**: All 48 codes from mdledit `ReturnControllerName` (MDL.cpp:1333-1399)
+match the engine exactly. No additional codes found in the engine, no missing
+codes in the mdledit reference.
+
+**Capitalization note**: Engine string for code 200 is `"lightningZigzag"` (camelCase Z).
+mdledit uses `"lightningzigzag"` (all lowercase). Functionally identical since the
+engine uses `__stricmp` (case-insensitive) for all field name comparisons. Updated
+`ascii_names.rs` to use the engine's canonical capitalization.
+
+**Address correction**: The plan referenced `0x00469700` for this function, but that
+address is actually `MdlNodeTriMesh::InternalParseField`. The emitter function is
+at `0x004658b0`.

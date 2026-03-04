@@ -16,7 +16,8 @@ use rakata_core::{ResourceType, ResourceTypeCode};
 use rakata_extract::Chitin;
 use rakata_formats::rim::read_rim_from_bytes;
 use rakata_formats::{
-    read_mdl_from_bytes, write_mdl_with_mdx_to_vec, Mdl, MdlAnimNode, MdlMesh, MdlNode, MdlNodeData,
+    read_mdl_from_bytes, write_mdl_ascii_to_string, write_mdl_with_mdx_to_vec, Mdl, MdlAnimNode,
+    MdlMesh, MdlNode, MdlNodeData,
 };
 
 fn main() {
@@ -57,6 +58,7 @@ fn main() {
             cmd_mdl_rewrite_all(&game_dir, &output_dir);
         }
         "mdl-anim-root-survey" => cmd_mdl_anim_root_survey(&game_dir),
+        "mdl-ascii-test" => cmd_mdl_ascii_test(&game_dir),
         "mdl-extract" => {
             if args.len() < 4 {
                 eprintln!(
@@ -94,6 +96,7 @@ fn print_usage(prog: &str) {
     );
     eprintln!("  {} mdl-rewrite-all <game-dir> <output-dir>", prog);
     eprintln!("  {} mdl-cexo-stats <game-dir>", prog);
+    eprintln!("  {} mdl-ascii-test <game-dir>", prog);
 }
 
 /// Read the name table from raw model data.
@@ -3612,5 +3615,262 @@ fn tally_meshes(
         );
 
         *pattern_dist.entry(pattern).or_insert(0) += 1;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// MDL ASCII write test: write every vanilla model to ASCII, report errors
+// ---------------------------------------------------------------------------
+
+fn cmd_mdl_ascii_test(game_dir: &Path) {
+    let mdl_type = ResourceType::Mdl.type_id();
+    let mdx_type = ResourceType::Mdx.type_id();
+
+    println!("=== MDL ASCII Write Corpus Test ===\n");
+
+    let modules_dir = game_dir.join("modules");
+
+    let mut total = 0u32;
+    let mut parse_ok = 0u32;
+    let mut ascii_ok = 0u32;
+    let mut parse_fail: Vec<(String, String)> = Vec::new();
+    let mut ascii_fail: Vec<(String, String)> = Vec::new();
+    let mut total_ascii_bytes = 0u64;
+
+    // Node type coverage
+    let mut has_trimesh = false;
+    let mut has_skin = false;
+    let mut has_dangly = false;
+    let mut has_aabb = false;
+    let mut has_saber = false;
+    let mut has_light = false;
+    let mut has_emitter = false;
+    let mut has_reference = false;
+    let mut has_animmesh = false;
+    let mut has_animations = false;
+
+    // Scan RIM files
+    if modules_dir.is_dir() {
+        let mut rim_paths: Vec<_> = fs::read_dir(&modules_dir)
+            .expect("Failed to read modules dir")
+            .filter_map(|e| e.ok())
+            .filter(|e| {
+                e.path()
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("rim"))
+            })
+            .map(|e| e.path())
+            .collect();
+        rim_paths.sort();
+
+        println!("Scanning {} RIM files...", rim_paths.len());
+
+        for rim_path in &rim_paths {
+            let rim_name = rim_path.file_name().unwrap().to_string_lossy().to_string();
+            let rim_bytes = match fs::read(rim_path) {
+                Ok(b) => b,
+                Err(_) => continue,
+            };
+            let rim = match read_rim_from_bytes(&rim_bytes) {
+                Ok(r) => r,
+                Err(_) => continue,
+            };
+
+            let mdl_resources: Vec<_> = rim
+                .resources
+                .iter()
+                .filter(|r| r.resource_type.raw_id() == mdl_type)
+                .collect();
+
+            for mdl_res in &mdl_resources {
+                total += 1;
+                let source = format!("{}/{}", rim_name, mdl_res.resref);
+
+                let mdx_data: Option<&[u8]> = rim
+                    .resources
+                    .iter()
+                    .find(|r| {
+                        r.resource_type.raw_id() == mdx_type
+                            && r.resref.eq_ignore_ascii_case(&mdl_res.resref)
+                    })
+                    .map(|r| r.data.as_slice());
+
+                let mdl = match read_mdl_from_bytes(&mdl_res.data, mdx_data) {
+                    Ok(m) => {
+                        parse_ok += 1;
+                        m
+                    }
+                    Err(e) => {
+                        parse_fail.push((source, format!("{e}")));
+                        continue;
+                    }
+                };
+
+                // Track node type coverage
+                check_node_types(
+                    &mdl.root_node,
+                    &mut has_trimesh,
+                    &mut has_skin,
+                    &mut has_dangly,
+                    &mut has_aabb,
+                    &mut has_saber,
+                    &mut has_light,
+                    &mut has_emitter,
+                    &mut has_reference,
+                    &mut has_animmesh,
+                );
+                if !mdl.animations.is_empty() {
+                    has_animations = true;
+                }
+
+                match write_mdl_ascii_to_string(&mdl) {
+                    Ok(ascii) => {
+                        ascii_ok += 1;
+                        total_ascii_bytes += ascii.len() as u64;
+                    }
+                    Err(e) => {
+                        ascii_fail.push((source, format!("{e}")));
+                    }
+                }
+            }
+        }
+    }
+
+    // Scan Override directory
+    let override_dir = game_dir.join("Override");
+    if override_dir.is_dir() {
+        let mut mdl_paths: Vec<_> = fs::read_dir(&override_dir)
+            .expect("Failed to read Override dir")
+            .filter_map(|e| e.ok())
+            .filter(|e| {
+                e.path()
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("mdl"))
+            })
+            .map(|e| e.path())
+            .collect();
+        mdl_paths.sort();
+
+        println!("Scanning {} Override MDL files...", mdl_paths.len());
+
+        for mdl_path in &mdl_paths {
+            total += 1;
+            let name = mdl_path.file_stem().unwrap().to_string_lossy().to_string();
+            let source = format!("Override/{name}");
+
+            let mdl_data = match fs::read(mdl_path) {
+                Ok(d) => d,
+                Err(_) => continue,
+            };
+
+            // Look for paired MDX
+            let mdx_path = mdl_path.with_extension("mdx");
+            let mdx_data = fs::read(&mdx_path).ok();
+
+            let mdl = match read_mdl_from_bytes(&mdl_data, mdx_data.as_deref()) {
+                Ok(m) => {
+                    parse_ok += 1;
+                    m
+                }
+                Err(e) => {
+                    parse_fail.push((source, format!("{e}")));
+                    continue;
+                }
+            };
+
+            check_node_types(
+                &mdl.root_node,
+                &mut has_trimesh,
+                &mut has_skin,
+                &mut has_dangly,
+                &mut has_aabb,
+                &mut has_saber,
+                &mut has_light,
+                &mut has_emitter,
+                &mut has_reference,
+                &mut has_animmesh,
+            );
+            if !mdl.animations.is_empty() {
+                has_animations = true;
+            }
+
+            match write_mdl_ascii_to_string(&mdl) {
+                Ok(ascii) => {
+                    ascii_ok += 1;
+                    total_ascii_bytes += ascii.len() as u64;
+                }
+                Err(e) => {
+                    ascii_fail.push((source, format!("{e}")));
+                }
+            }
+        }
+    }
+
+    // Report
+    println!("\n=== Results ===");
+    println!("Total models:    {total}");
+    println!("Parse OK:        {parse_ok}");
+    println!("ASCII write OK:  {ascii_ok}");
+    println!("Total ASCII:     {} MB", total_ascii_bytes / (1024 * 1024));
+
+    if !parse_fail.is_empty() {
+        println!("\nParse failures ({}):", parse_fail.len());
+        for (src, err) in &parse_fail {
+            println!("  {src}: {err}");
+        }
+    }
+
+    if !ascii_fail.is_empty() {
+        println!("\nASCII write failures ({}):", ascii_fail.len());
+        for (src, err) in &ascii_fail {
+            println!("  {src}: {err}");
+        }
+    }
+
+    println!("\nNode type coverage:");
+    println!("  trimesh:   {has_trimesh}");
+    println!("  skin:      {has_skin}");
+    println!("  danglymesh:{has_dangly}");
+    println!("  aabb:      {has_aabb}");
+    println!("  lightsaber:{has_saber}");
+    println!("  light:     {has_light}");
+    println!("  emitter:   {has_emitter}");
+    println!("  reference: {has_reference}");
+    println!("  animmesh:  {has_animmesh}");
+    println!("  animations:{has_animations}");
+
+    if ascii_fail.is_empty() && parse_fail.is_empty() {
+        println!("\nAll {total} models passed!");
+    }
+}
+
+fn check_node_types(
+    node: &MdlNode,
+    trimesh: &mut bool,
+    skin: &mut bool,
+    dangly: &mut bool,
+    aabb: &mut bool,
+    saber: &mut bool,
+    light: &mut bool,
+    emitter: &mut bool,
+    reference: &mut bool,
+    animmesh: &mut bool,
+) {
+    match &node.node_data {
+        MdlNodeData::Mesh(_) => *trimesh = true,
+        MdlNodeData::Skin(_) => *skin = true,
+        MdlNodeData::Dangly(_) => *dangly = true,
+        MdlNodeData::Aabb(_) => *aabb = true,
+        MdlNodeData::Saber(_) => *saber = true,
+        MdlNodeData::Light(_) => *light = true,
+        MdlNodeData::Emitter(_) => *emitter = true,
+        MdlNodeData::Reference(_) => *reference = true,
+        MdlNodeData::AnimMesh(_) => *animmesh = true,
+        MdlNodeData::Base | MdlNodeData::Camera(_) => {}
+    }
+    for child in &node.children {
+        check_node_types(
+            child, trimesh, skin, dangly, aabb, saber, light, emitter, reference, animmesh,
+        );
     }
 }

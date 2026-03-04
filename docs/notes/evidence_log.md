@@ -2551,9 +2551,9 @@ writes node_number at +0x02 and derives name_index (from name_map) for +0x04.
 (4, 5, 6, 7, 8, 10, 11...) match vanilla exactly. In-game: character
 animations now play correctly.
 
-**Remaining issues** (as of 2026-03-03):
-- Characters' heads detach when brandishing lightsabers (affects player + Juhani)
-- Geometry rendering issues on larger outdoor levels (Unknown World exterior)
+**Remaining issues** (as of 2026-03-03): **All resolved** (2026-03-04).
+- ~~Characters' heads detach when brandishing lightsabers~~ -- fixed by off_anim_root (see below)
+- ~~Geometry rendering issues on larger outdoor levels~~ -- fixed by MDX per-mesh seeking (see below)
 
 ### MDX Per-Mesh Seeking Fix (2026-03-04)
 

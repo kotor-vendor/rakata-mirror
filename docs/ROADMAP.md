@@ -50,6 +50,8 @@ Current release positioning: `v0.2.0` is the baseline release. Active work is mo
     *   Covers geometry, node hierarchy, controllers, and MDX vertex data.
     *   Non-skin-first MDX ordering matches vanilla; future: auto-detect ordering for files from mdlops/PyKotor to support reading and re-exporting modded assets with correct vanilla-format output.
     *   Ghidra audit complete: all node types, binary header layouts, and MDX data flow documented in `docs/notes/evidence_log.md`.
+    *   **In-game verified** (2026-03-04): 2832/2832 models parse + roundtrip; all models load, animate, and render correctly in K1.
+    *   **ASCII writer** complete: writes binary MDL to text format matching mdledit output. Cross-validated for all node types, controllers, and animations. Enables modder workflows and future ASCII reader testing.
 3.  **Resource linter (Priority: High)**:
     *   Validate mod GFF files against engine-derived field schemas. Goal: catch crash-causing errors in mods before they hit the engine.
     *   Phase 0: Ghidra audit of each `LoadFromGFF` function to build per-type field manifests (label, GFF type, required/optional, defaults, valid ranges).

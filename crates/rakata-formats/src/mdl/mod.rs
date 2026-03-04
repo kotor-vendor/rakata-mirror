@@ -26,7 +26,7 @@
 //! | Name Strings (null-term)     |
 //! +------------------------------+
 //! | Node Tree (recursive)        |
-//! | - Base header (64 bytes)     |
+//! | - Base header (80 bytes)     |
 //! | - Type-specific header       |
 //! | - Controllers                |
 //! | - Children array + recurse   |

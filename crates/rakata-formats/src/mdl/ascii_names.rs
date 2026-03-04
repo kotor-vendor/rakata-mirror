@@ -172,14 +172,14 @@ pub fn controller_from_ascii_name(name: &str, ctx: NodeTypeContext) -> Option<Md
 /// Values from the engine's classification enum, verified via mdledit
 /// `ReturnClassificationName` (MDL.cpp:1250).
 const CLASSIFICATIONS: &[(u8, &str)] = &[
-    (0, "Other"),
-    (1, "Effect"),
-    (2, "Tile"),
-    (4, "Character"),
-    (8, "Door"),
-    (16, "Lightsaber"),
-    (32, "Placeable"),
-    (64, "Flyer"),
+    (0, "other"),
+    (1, "effect"),
+    (2, "tile"),
+    (4, "character"),
+    (8, "door"),
+    (16, "lightsaber"),
+    (32, "placeable"),
+    (64, "flyer"),
 ];
 
 /// Returns the ASCII classification string for a classification byte.

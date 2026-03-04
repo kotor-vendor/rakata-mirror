@@ -2554,3 +2554,44 @@ animations now play correctly.
 **Remaining issues** (as of 2026-03-03):
 - Characters' heads detach when brandishing lightsabers (affects player + Juhani)
 - Geometry rendering issues on larger outdoor levels (Unknown World exterior)
+
+### MDX Per-Mesh Seeking Fix (2026-03-04)
+
+**Bug**: The MDX reader used a cumulative cursor with assumed non-skin-first
+ordering to read interleaved vertex data. Both kotorblender and mdledit use
+per-mesh seeking via `mdx_data_offset` (mesh header +0x144) -- a u32 byte
+offset into the MDX file that the engine uses to locate each mesh's vertex
+data. Our reader ignored this field (`#[allow(dead_code)]`).
+
+For the ~51% of vanilla models where the MDX layout doesn't match non-skin-first
+ordering, vertex data was being assigned to the wrong mesh nodes. Self-roundtrip
+tests couldn't detect this because the misassignment was consistent in both
+the read and write directions.
+
+**Fix**: Reader now seeks to `info.mdx_data_offset` for each mesh, matching
+how the engine and community tools consume MDX data. The non-skin-first
+ordering logic was removed from the reader (kept in the writer, which produces
+its own layout and correctly backpatches MDX_DATA_OFFSET).
+
+**Reference**: kotorblender reader.py seeks to `mdx_offset + i * mdx_data_size +
+field_offset`. mdledit binaryread.cpp does the same with `nOffsetIntoMdx`.
+
+### Name Table Extra Entries (2026-03-04)
+
+**Observation**: 220 vanilla K1 models have name tables containing entries not
+referenced by any geometry or animation node. These are walkmesh node names
+(e.g., `*_wok`, `*_pwk`, `*_dwk` variants) from BioWare's build pipeline,
+which apparently compiled MDL and WOK with a shared name table.
+
+**Engine behavior**: The engine only performs indexed lookups via `name_index`
+(node header +0x04, u16). It never iterates all names or validates the count.
+Extra unreferenced entries are harmless dead weight.
+
+**Community tools**: Neither kotorblender nor mdledit preserves these extra
+entries. Both build name tables solely from the node tree and produce fully
+functional in-game models without them.
+
+**Decision**: Not preserving. Our writer builds the name table from geometry +
+animation node trees (matching community tool behavior). The 220 models are
+functionally identical but ~20-80 bytes shorter due to the missing dead names.
+This is a known harmless size delta, not a data parity issue.

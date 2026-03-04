@@ -900,6 +900,34 @@ impl MdlWriter {
         Ok(())
     }
 
+    /// Writes a u16 at `header_pos + field_offset` without moving the cursor.
+    fn write_u16_at(
+        &mut self,
+        header_pos: u64,
+        field_offset: usize,
+        val: u16,
+    ) -> Result<(), MdlError> {
+        let save = self.buffer.position();
+        self.buffer.set_position(header_pos + field_offset as u64);
+        write_u16(&mut self.buffer, val)?;
+        self.buffer.set_position(save);
+        Ok(())
+    }
+
+    /// Writes a u8 at `header_pos + field_offset` without moving the cursor.
+    fn write_u8_at(
+        &mut self,
+        header_pos: u64,
+        field_offset: usize,
+        val: u8,
+    ) -> Result<(), MdlError> {
+        let save = self.buffer.position();
+        self.buffer.set_position(header_pos + field_offset as u64);
+        self.buffer.write_all(&[val])?;
+        self.buffer.set_position(save);
+        Ok(())
+    }
+
     /// Writes a 3×f32 vector at `header_pos + field_offset` without moving the cursor.
     fn write_vec3_at(
         &mut self,
@@ -977,13 +1005,11 @@ impl MdlWriter {
         self.write_vec3_at(header_pos, mesh_offsets::AMBIENT_COLOR, &mesh.ambient_color)?;
 
         // Transparency.
-        {
-            let save = self.buffer.position();
-            self.buffer
-                .set_position(header_pos + mesh_offsets::TRANSPARENCY_HINT as u64);
-            write_u32(&mut self.buffer, mesh.transparency_hint as u32)?;
-            self.buffer.set_position(save);
-        }
+        self.write_u32_at(
+            header_pos,
+            mesh_offsets::TRANSPARENCY_HINT,
+            mesh.transparency_hint as u32,
+        )?;
 
         // Texture names.
         self.write_string_at(
@@ -1012,13 +1038,7 @@ impl MdlWriter {
         }
 
         // UV animation.
-        {
-            let save = self.buffer.position();
-            self.buffer
-                .set_position(header_pos + mesh_offsets::ANIMATE_UV as u64);
-            write_u32(&mut self.buffer, mesh.animate_uv as u32)?;
-            self.buffer.set_position(save);
-        }
+        self.write_u32_at(header_pos, mesh_offsets::ANIMATE_UV, mesh.animate_uv as u32)?;
         self.write_f32_at(
             header_pos,
             mesh_offsets::UV_DIRECTION_X,
@@ -1037,41 +1057,32 @@ impl MdlWriter {
         )?;
 
         // Vertex count and channel count.
-        {
-            let save = self.buffer.position();
-            self.buffer
-                .set_position(header_pos + mesh_offsets::VERTEX_COUNT as u64);
-            write_u16(&mut self.buffer, mesh.vertex_count)?;
-            self.buffer
-                .set_position(header_pos + mesh_offsets::TEXTURE_CHANNEL_COUNT as u64);
-            write_u16(&mut self.buffer, mesh.texture_channel_count)?;
-            self.buffer.set_position(save);
-        }
+        self.write_u16_at(header_pos, mesh_offsets::VERTEX_COUNT, mesh.vertex_count)?;
+        self.write_u16_at(
+            header_pos,
+            mesh_offsets::TEXTURE_CHANNEL_COUNT,
+            mesh.texture_channel_count,
+        )?;
 
         // Boolean flags.
-        {
-            let save = self.buffer.position();
-            self.buffer
-                .set_position(header_pos + mesh_offsets::LIGHT_MAPPED as u64);
-            self.buffer.write_all(&[mesh.light_mapped as u8])?;
-            self.buffer
-                .set_position(header_pos + mesh_offsets::ROTATE_TEXTURE as u64);
-            self.buffer.write_all(&[mesh.rotate_texture as u8])?;
-            self.buffer
-                .set_position(header_pos + mesh_offsets::IS_BACKGROUND_GEOMETRY as u64);
-            self.buffer
-                .write_all(&[mesh.is_background_geometry as u8])?;
-            self.buffer
-                .set_position(header_pos + mesh_offsets::SHADOW as u64);
-            self.buffer.write_all(&[mesh.shadow as u8])?;
-            self.buffer
-                .set_position(header_pos + mesh_offsets::BEAMING as u64);
-            self.buffer.write_all(&[mesh.beaming as u8])?;
-            self.buffer
-                .set_position(header_pos + mesh_offsets::RENDER as u64);
-            self.buffer.write_all(&[mesh.render as u8])?;
-            self.buffer.set_position(save);
-        }
+        self.write_u8_at(
+            header_pos,
+            mesh_offsets::LIGHT_MAPPED,
+            mesh.light_mapped as u8,
+        )?;
+        self.write_u8_at(
+            header_pos,
+            mesh_offsets::ROTATE_TEXTURE,
+            mesh.rotate_texture as u8,
+        )?;
+        self.write_u8_at(
+            header_pos,
+            mesh_offsets::IS_BACKGROUND_GEOMETRY,
+            mesh.is_background_geometry as u8,
+        )?;
+        self.write_u8_at(header_pos, mesh_offsets::SHADOW, mesh.shadow as u8)?;
+        self.write_u8_at(header_pos, mesh_offsets::BEAMING, mesh.beaming as u8)?;
+        self.write_u8_at(header_pos, mesh_offsets::RENDER, mesh.render as u8)?;
 
         // Total surface area.
         self.write_f32_at(
@@ -1274,15 +1285,8 @@ impl MdlWriter {
             self.backpatch_mdx_offsets_data(mesh_header_pos, packed_ptr)?;
         }
 
-        // Preserve scalar fields in the same block.
-        let save_scalars = self.buffer.position();
-        self.buffer
-            .set_position(mesh_header_pos + mesh_offsets::SHARED_INDEX_OFFSET as u64);
-        write_u32(&mut self.buffer, mesh.shared_index_offset as u32)?;
-        write_u32(&mut self.buffer, mesh.shared_index_pool as u32)?;
-        write_u32(&mut self.buffer, mesh.shared_index_size as u32)?;
-        write_u32(&mut self.buffer, mesh.indices_per_face)?;
-        self.buffer.set_position(save_scalars);
+        // NOTE: shared_index_offset/pool/size/indices_per_face already written
+        // in write_mesh_header() — no need to repeat here.
 
         let embedded_pos_ptr = if can_embed_positions && vertex_indices_count_data_ptr > 0 {
             Some(vertex_indices_count_data_ptr.saturating_add(4))
@@ -2375,11 +2379,7 @@ impl MdlWriter {
             0
         };
 
-        let save = self.buffer.position();
-        self.buffer
-            .set_position(dangly_header_pos + dangly_offsets::DATA_PTR as u64);
-        write_u32(&mut self.buffer, ptr)?;
-        self.buffer.set_position(save);
+        self.write_u32_at(dangly_header_pos, dangly_offsets::DATA_PTR, ptr)?;
         Ok(())
     }
 
@@ -2555,22 +2555,24 @@ impl MdlWriter {
         };
 
         // Backpatch data pointers in the saber header.
-        let save = self.buffer.position();
         self.write_u32_at(saber_header_pos, saber_offsets::VERTS_PTR, verts_ptr)?;
         self.write_u32_at(saber_header_pos, saber_offsets::UVS_PTR, uvs_ptr)?;
         self.write_u32_at(saber_header_pos, saber_offsets::NORMALS_PTR, normals_ptr)?;
-        self.buffer.set_position(save);
 
         Ok(())
     }
 
     /// Writes a null-terminated string into a fixed-size field, zero-padded.
     fn write_fixed_string(&mut self, s: &str, field_size: usize) -> Result<(), MdlError> {
-        let mut buf = vec![0u8; field_size];
+        debug_assert!(
+            field_size <= 64,
+            "write_fixed_string: field_size {field_size} exceeds 64"
+        );
+        let mut buf = [0u8; 64];
         let bytes = s.as_bytes();
         let write_len = bytes.len().min(field_size - 1); // leave room for null terminator
         buf[..write_len].copy_from_slice(&bytes[..write_len]);
-        self.buffer.write_all(&buf)?;
+        self.buffer.write_all(&buf[..field_size])?;
         Ok(())
     }
 }

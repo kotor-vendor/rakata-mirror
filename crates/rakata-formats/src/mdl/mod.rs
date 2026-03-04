@@ -38,6 +38,8 @@
 
 /// MDL controller types and keyframe structures.
 pub mod controllers;
+/// Quaternion and axis-angle conversion utilities.
+pub mod orientation;
 /// MDL binary reader.
 pub mod reader;
 /// Node-specific data types.

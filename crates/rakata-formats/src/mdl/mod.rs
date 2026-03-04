@@ -36,6 +36,8 @@
 //! Binary format offsets verified against `swkotor.exe` via Ghidra
 //! decompilation - see `docs/notes/evidence_log.md` Model Formats.
 
+/// ASCII name registry for controllers, classifications, and node types.
+pub mod ascii_names;
 /// MDL controller types and keyframe structures.
 pub mod controllers;
 /// Quaternion and axis-angle conversion utilities.

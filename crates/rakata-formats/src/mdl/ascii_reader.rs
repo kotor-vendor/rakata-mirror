@@ -12,7 +12,9 @@
 use std::collections::HashMap;
 use std::io::BufRead;
 
-use super::ascii_names::{classification_from_ascii, controller_from_ascii_name, NodeTypeContext};
+use super::ascii_names::{
+    classification_from_ascii, controller_from_ascii_name, node_type_context, NodeTypeContext,
+};
 use super::ascii_writer::MdlAsciiError;
 use super::controllers::{MdlController, MdlControllerType, MdlKey, CTRL_FLAG_BEZIER};
 use super::orientation::axis_angle_to_quat;
@@ -20,7 +22,10 @@ use super::types::{
     AabbNode, MdlAabb, MdlAnimMesh, MdlDangly, MdlEmitter, MdlFace, MdlLight, MdlMesh, MdlNodeData,
     MdlReference, MdlSaber, MdlSkin,
 };
-use super::{Mdl, MdlAnimEvent, MdlAnimNode, MdlAnimation, MdlNode};
+use super::{
+    collect_geo_positions, count_anim_nodes, count_nodes, Mdl, MdlAnimEvent, MdlAnimNode,
+    MdlAnimation, MdlNode,
+};
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -313,7 +318,7 @@ fn parse_geometry_node(
         controllers: Vec::new(),
     };
 
-    let ctx = node_type_to_context(&flat.node_data);
+    let ctx = node_type_context(&flat.node_data);
 
     while let Some((ln, line)) = p.next_line() {
         let toks = tokens(&line);
@@ -436,20 +441,6 @@ fn node_data_from_type_str(s: &str) -> MdlNodeData {
     } else {
         // "dummy" or unknown -> Base
         MdlNodeData::Base
-    }
-}
-
-fn node_type_to_context(data: &MdlNodeData) -> NodeTypeContext {
-    match data {
-        MdlNodeData::Light(_) => NodeTypeContext::Light,
-        MdlNodeData::Emitter(_) => NodeTypeContext::Emitter,
-        MdlNodeData::Mesh(_)
-        | MdlNodeData::Skin(_)
-        | MdlNodeData::AnimMesh(_)
-        | MdlNodeData::Dangly(_)
-        | MdlNodeData::Aabb(_)
-        | MdlNodeData::Saber(_) => NodeTypeContext::Mesh,
-        _ => NodeTypeContext::Base,
     }
 }
 
@@ -1663,27 +1654,6 @@ fn assemble_anim_node_tree(flat_nodes: Vec<FlatAnimNode>) -> Result<MdlAnimNode,
 // Post-processing helpers
 // ---------------------------------------------------------------------------
 
-fn count_nodes(node: &MdlNode) -> u32 {
-    1 + node.children.iter().map(count_nodes).sum::<u32>()
-}
-
-fn count_anim_nodes(node: &super::MdlAnimNode) -> u32 {
-    1 + node.children.iter().map(count_anim_nodes).sum::<u32>()
-}
-
-fn collect_geo_positions(node: &MdlNode) -> HashMap<String, [f32; 3]> {
-    let mut map = HashMap::new();
-    collect_geo_pos_recursive(node, &mut map);
-    map
-}
-
-fn collect_geo_pos_recursive(node: &MdlNode, map: &mut HashMap<String, [f32; 3]>) {
-    map.insert(node.name.clone(), node.position);
-    for child in &node.children {
-        collect_geo_pos_recursive(child, map);
-    }
-}
-
 fn build_name_index_map(node: &MdlNode) -> HashMap<String, u16> {
     let mut map = HashMap::new();
     let mut idx = 0u16;
@@ -2176,11 +2146,19 @@ donemodel m
         }
     }
 
+    /// Returns the K1 Override directory from `KOTOR_GAME_DIR` env var,
+    /// or None if not set (tests should skip).
+    fn k1_override_dir() -> Option<String> {
+        std::env::var("KOTOR_GAME_DIR")
+            .ok()
+            .map(|d| format!("{d}/Override"))
+    }
+
     /// Full binary -> ASCII -> read back round-trip for a vanilla model.
     fn binary_ascii_roundtrip(mdl_path: &str, mdx_path: Option<&str>) {
         let mdl_data = match std::fs::read(mdl_path) {
             Ok(d) => d,
-            Err(_) => return, // Skip if game not available
+            Err(_) => return,
         };
         let mdx_data = mdx_path.and_then(|p| std::fs::read(p).ok());
         let original =
@@ -2228,7 +2206,10 @@ donemodel m
     #[test]
     fn roundtrip_vanilla_item() {
         // Item model with duplicate node names (root and child share same name).
-        let base = "/home/synchro/Games/Steam/common/swkotor.orig/Override";
+        let base = match k1_override_dir() {
+            Some(d) => d,
+            None => return,
+        };
         binary_ascii_roundtrip(
             &format!("{base}/i_adrnaline_001.mdl"),
             Some(&format!("{base}/i_adrnaline_001.mdx")),
@@ -2238,14 +2219,20 @@ donemodel m
     #[test]
     fn roundtrip_vanilla_placeable() {
         // 3dgui.mdl -- simple placeable, no MDX needed.
-        let base = "/home/synchro/Games/Steam/common/swkotor.orig/Override";
+        let base = match k1_override_dir() {
+            Some(d) => d,
+            None => return,
+        };
         binary_ascii_roundtrip(&format!("{base}/3dgui.mdl"), None);
     }
 
     #[test]
     fn roundtrip_vanilla_character() {
         // Character model with skins and animations.
-        let base = "/home/synchro/Games/Steam/common/swkotor.orig/Override";
+        let base = match k1_override_dir() {
+            Some(d) => d,
+            None => return,
+        };
         binary_ascii_roundtrip(
             &format!("{base}/p_bastilabb.mdl"),
             Some(&format!("{base}/p_bastilabb.mdx")),
@@ -2255,7 +2242,10 @@ donemodel m
     #[test]
     fn roundtrip_vanilla_supermodel() {
         // Supermodel with many animations.
-        let base = "/home/synchro/Games/Steam/common/swkotor.orig/Override";
+        let base = match k1_override_dir() {
+            Some(d) => d,
+            None => return,
+        };
         binary_ascii_roundtrip(
             &format!("{base}/s_female03.mdl"),
             Some(&format!("{base}/s_female03.mdx")),
@@ -2265,7 +2255,10 @@ donemodel m
     #[test]
     fn roundtrip_vanilla_effect() {
         // FX model with emitters/lights.
-        let base = "/home/synchro/Games/Steam/common/swkotor.orig/Override";
+        let base = match k1_override_dir() {
+            Some(d) => d,
+            None => return,
+        };
         binary_ascii_roundtrip(&format!("{base}/fx_carbref.mdl"), None);
     }
 }

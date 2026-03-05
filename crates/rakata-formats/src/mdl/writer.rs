@@ -490,10 +490,7 @@ impl MdlWriter {
         let root_node_offset = self.write_anim_node(&anim.root_node, anim_offset, None)?;
 
         // Count total animation nodes.
-        fn count_anim_nodes(node: &super::MdlAnimNode) -> u32 {
-            1 + node.children.iter().map(count_anim_nodes).sum::<u32>()
-        }
-        let total_nodes = count_anim_nodes(&anim.root_node);
+        let total_nodes = super::count_anim_nodes(&anim.root_node);
 
         // Backpatch animation header.
         let save_pos = self.buffer.position();

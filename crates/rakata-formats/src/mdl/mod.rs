@@ -63,7 +63,37 @@ pub use types::{
 };
 pub use writer::{write_mdl, write_mdl_to_vec, write_mdl_with_mdx_to_vec};
 
+use std::collections::HashMap;
+
 use crate::binary::{DecodeBinary, EncodeBinary};
+
+// ---------------------------------------------------------------------------
+// Shared tree helpers (used by reader, writer, and ASCII modules)
+// ---------------------------------------------------------------------------
+
+/// Counts all nodes in a geometry node tree (DFS).
+pub(crate) fn count_nodes(node: &MdlNode) -> u32 {
+    1 + node.children.iter().map(count_nodes).sum::<u32>()
+}
+
+/// Counts all nodes in an animation node tree (DFS).
+pub(crate) fn count_anim_nodes(node: &MdlAnimNode) -> u32 {
+    1 + node.children.iter().map(count_anim_nodes).sum::<u32>()
+}
+
+/// Collects geometry node positions by name (DFS). Used for animation
+/// position delta conversion (ASCII stores absolute, binary stores deltas).
+pub(crate) fn collect_geo_positions(node: &MdlNode) -> HashMap<String, [f32; 3]> {
+    let mut map = HashMap::new();
+    fn recurse(node: &MdlNode, map: &mut HashMap<String, [f32; 3]>) {
+        map.insert(node.name.clone(), node.position);
+        for child in &node.children {
+            recurse(child, map);
+        }
+    }
+    recurse(node, &mut map);
+    map
+}
 
 /// Animation header size in the binary format (136 bytes = 0x88).
 ///

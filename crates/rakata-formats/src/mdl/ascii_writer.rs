@@ -19,7 +19,7 @@ use super::ascii_names::{
 use super::controllers::{MdlController, MdlControllerType, MdlKey, CTRL_FLAG_BEZIER};
 use super::orientation::quat_to_axis_angle;
 use super::types::{AabbNode, MdlNodeData};
-use super::{Mdl, MdlAnimNode, MdlAnimation, MdlNode};
+use super::{collect_geo_positions, Mdl, MdlAnimNode, MdlAnimation, MdlNode};
 
 /// Errors specific to ASCII MDL serialization and parsing.
 #[derive(Debug)]
@@ -530,24 +530,6 @@ fn collect_names_recursive(node: &MdlNode, names: &mut Vec<String>) {
     names.push(node.name.clone());
     for child in &node.children {
         collect_names_recursive(child, names);
-    }
-}
-
-/// Builds a map from node name to geometry header position (rest pose).
-///
-/// Animation position controllers store deltas from the geometry rest pose.
-/// This map is used to convert those deltas to absolute positions when
-/// writing ASCII (matching mdledit's behavior).
-fn collect_geo_positions(node: &MdlNode) -> HashMap<String, [f32; 3]> {
-    let mut map = HashMap::new();
-    collect_geo_positions_recursive(node, &mut map);
-    map
-}
-
-fn collect_geo_positions_recursive(node: &MdlNode, map: &mut HashMap<String, [f32; 3]>) {
-    map.insert(node.name.clone(), node.position);
-    for child in &node.children {
-        collect_geo_positions_recursive(child, map);
     }
 }
 
@@ -1139,14 +1121,26 @@ mod tests {
         assert!(ascii.contains("donemodel test_model"));
     }
 
+    /// Returns the K1 Override directory from `KOTOR_GAME_DIR` env var,
+    /// or None if not set (tests should skip).
+    fn k1_override_dir() -> Option<String> {
+        std::env::var("KOTOR_GAME_DIR")
+            .ok()
+            .map(|d| format!("{d}/Override"))
+    }
+
     #[test]
     fn smoke_test_vanilla_model() {
         // Try to read a vanilla binary MDL and write it as ASCII.
-        // Skip if the game directory isn't available.
-        let path = "/home/synchro/Games/Steam/common/swkotor.orig/Override/3dgui.mdl";
-        let data = match std::fs::read(path) {
+        // Skip if KOTOR_GAME_DIR isn't set.
+        let base = match k1_override_dir() {
+            Some(d) => d,
+            None => return,
+        };
+        let path = format!("{base}/3dgui.mdl");
+        let data = match std::fs::read(&path) {
             Ok(d) => d,
-            Err(_) => return, // Skip if not available
+            Err(_) => return,
         };
         let mdl = super::super::reader::read_mdl_from_bytes(&data, None).unwrap();
         let ascii = write_mdl_ascii_to_string(&mdl).unwrap();
@@ -1172,7 +1166,10 @@ mod tests {
     #[test]
     fn smoke_test_character_model() {
         // Character model with skins, animations.
-        let base = "/home/synchro/Games/Steam/common/swkotor.orig/Override";
+        let base = match k1_override_dir() {
+            Some(d) => d,
+            None => return,
+        };
         let mdl_path = format!("{base}/p_bastilabb.mdl");
         let mdx_path = format!("{base}/p_bastilabb.mdx");
         let mdl_data = match std::fs::read(&mdl_path) {
@@ -1201,7 +1198,10 @@ mod tests {
     #[test]
     fn smoke_test_animated_model() {
         // Supermodel with animations.
-        let base = "/home/synchro/Games/Steam/common/swkotor.orig/Override";
+        let base = match k1_override_dir() {
+            Some(d) => d,
+            None => return,
+        };
         let mdl_path = format!("{base}/s_female03.mdl");
         let mdx_path = format!("{base}/s_female03.mdx");
         let mdl_data = match std::fs::read(&mdl_path) {
@@ -1229,7 +1229,10 @@ mod tests {
     #[test]
     fn smoke_test_effect_model() {
         // FX model with emitter nodes.
-        let base = "/home/synchro/Games/Steam/common/swkotor.orig/Override";
+        let base = match k1_override_dir() {
+            Some(d) => d,
+            None => return,
+        };
         let mdl_path = format!("{base}/fx_carbref.mdl");
         let mdl_data = match std::fs::read(&mdl_path) {
             Ok(d) => d,

@@ -195,34 +195,46 @@ pub fn has_aabb_node(node: &MdlNode) -> bool {
     node.children.iter().any(has_aabb_node)
 }
 
-/// Set boolean flags for each node type found in the tree.
-pub fn check_node_types(
-    node: &MdlNode,
-    trimesh: &mut bool,
-    skin: &mut bool,
-    dangly: &mut bool,
-    aabb: &mut bool,
-    saber: &mut bool,
-    light: &mut bool,
-    emitter: &mut bool,
-    reference: &mut bool,
-    animmesh: &mut bool,
-) {
-    match &node.node_data {
-        MdlNodeData::Mesh(_) => *trimesh = true,
-        MdlNodeData::Skin(_) => *skin = true,
-        MdlNodeData::Dangly(_) => *dangly = true,
-        MdlNodeData::Aabb(_) => *aabb = true,
-        MdlNodeData::Saber(_) => *saber = true,
-        MdlNodeData::Light(_) => *light = true,
-        MdlNodeData::Emitter(_) => *emitter = true,
-        MdlNodeData::Reference(_) => *reference = true,
-        MdlNodeData::AnimMesh(_) => *animmesh = true,
-        MdlNodeData::Base | MdlNodeData::Camera(_) => {}
-    }
-    for child in &node.children {
-        check_node_types(
-            child, trimesh, skin, dangly, aabb, saber, light, emitter, reference, animmesh,
-        );
+/// Tracks which node types have been seen in a tree walk.
+#[derive(Default)]
+pub struct NodeTypeCoverage {
+    /// Trimesh (plain mesh) node.
+    pub trimesh: bool,
+    /// Skin (skeletal mesh) node.
+    pub skin: bool,
+    /// Dangly mesh node.
+    pub dangly: bool,
+    /// AABB (walkmesh) node.
+    pub aabb: bool,
+    /// Lightsaber blade node.
+    pub saber: bool,
+    /// Light source node.
+    pub light: bool,
+    /// Particle emitter node.
+    pub emitter: bool,
+    /// Reference (attached model) node.
+    pub reference: bool,
+    /// Animated mesh node.
+    pub animmesh: bool,
+}
+
+impl NodeTypeCoverage {
+    /// Walk a node tree and set flags for each node type found.
+    pub fn collect(&mut self, node: &MdlNode) {
+        match &node.node_data {
+            MdlNodeData::Mesh(_) => self.trimesh = true,
+            MdlNodeData::Skin(_) => self.skin = true,
+            MdlNodeData::Dangly(_) => self.dangly = true,
+            MdlNodeData::Aabb(_) => self.aabb = true,
+            MdlNodeData::Saber(_) => self.saber = true,
+            MdlNodeData::Light(_) => self.light = true,
+            MdlNodeData::Emitter(_) => self.emitter = true,
+            MdlNodeData::Reference(_) => self.reference = true,
+            MdlNodeData::AnimMesh(_) => self.animmesh = true,
+            MdlNodeData::Base | MdlNodeData::Camera(_) => {}
+        }
+        for child in &node.children {
+            self.collect(child);
+        }
     }
 }

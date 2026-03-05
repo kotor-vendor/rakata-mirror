@@ -1,0 +1,228 @@
+//! MDL metric collection types and tree-walking helpers.
+
+use std::collections::BTreeMap;
+
+use rakata_formats::{Mdl, MdlAnimNode, MdlMesh, MdlNode, MdlNodeData};
+
+// ---------------------------------------------------------------------------
+// Vertex attribute statistics
+// ---------------------------------------------------------------------------
+
+/// Vertex attribute statistics for a single mesh node.
+pub struct MeshVertexStats {
+    pub vertex_count: u16,
+    pub has_positions: bool,
+    pub has_normals: bool,
+    pub has_vertex_colors: bool,
+    pub has_uv1: bool,
+    pub has_uv2: bool,
+    pub has_uv3: bool,
+    pub has_uv4: bool,
+    pub has_tangent_space: bool,
+}
+
+impl MeshVertexStats {
+    pub fn from_mesh(mesh: &MdlMesh) -> Self {
+        MeshVertexStats {
+            vertex_count: mesh.vertex_count,
+            has_positions: !mesh.positions.is_empty(),
+            has_normals: !mesh.normals.is_empty(),
+            has_vertex_colors: !mesh.vertex_colors.is_empty(),
+            has_uv1: !mesh.uv1.is_empty(),
+            has_uv2: !mesh.uv2.is_empty(),
+            has_uv3: !mesh.uv3.is_empty(),
+            has_uv4: !mesh.uv4.is_empty(),
+            has_tangent_space: !mesh.tangent_space.is_empty(),
+        }
+    }
+
+    /// Compute a vertex flags value from the populated attribute arrays.
+    pub fn effective_flags(&self) -> u32 {
+        let mut flags = 0u32;
+        if self.has_positions {
+            flags |= 0x01;
+        }
+        if self.has_uv1 {
+            flags |= 0x02;
+        }
+        if self.has_uv2 {
+            flags |= 0x04;
+        }
+        if self.has_uv3 {
+            flags |= 0x08;
+        }
+        if self.has_uv4 {
+            flags |= 0x10;
+        }
+        if self.has_normals {
+            flags |= 0x20;
+        }
+        if self.has_tangent_space {
+            flags |= 0x80;
+        }
+        flags
+    }
+}
+
+/// Collect mesh vertex stats and node type counts from a node tree.
+pub fn collect_mesh_stats(
+    node: &MdlNode,
+    stats: &mut Vec<MeshVertexStats>,
+    node_type_counts: &mut BTreeMap<String, u32>,
+) {
+    count_node_types(node, node_type_counts);
+    if let Some(mesh) = node.node_data.mesh() {
+        stats.push(MeshVertexStats::from_mesh(mesh));
+    }
+    for child in &node.children {
+        collect_mesh_stats(child, stats, node_type_counts);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// MDL extra stats (size deltas, orphan controller data)
+// ---------------------------------------------------------------------------
+
+/// Aggregate statistics for MDL size and orphan controller data.
+#[derive(Default)]
+pub struct MdlExtraStats {
+    /// Models where roundtrip MDL has the same size as original.
+    pub mdl_size_exact: u32,
+    /// Models where roundtrip MDL is shorter than original.
+    pub mdl_size_shorter: u32,
+    /// Models where roundtrip MDL is longer than original.
+    pub mdl_size_longer: u32,
+    /// Models where at least one node (geometry or animation) has orphan controller data.
+    pub orphan_data_models: u32,
+    /// Total orphan controller data floats across all models.
+    pub orphan_data_total_floats: u64,
+    /// Models where at least one animation node has orphan controller data.
+    pub orphan_data_anim_models: u32,
+    /// Total orphan controller data floats in animation nodes only.
+    pub orphan_data_anim_floats: u64,
+    /// Distribution of MDL size deltas (roundtrip - original) for non-zero deltas.
+    pub mdl_size_delta_dist: BTreeMap<i64, u32>,
+}
+
+impl MdlExtraStats {
+    /// Collect orphan controller data metrics from a parsed model.
+    pub fn collect_orphan_stats(&mut self, mdl: &Mdl) {
+        let (geo_floats, anim_floats) = count_orphan_floats(mdl);
+        if geo_floats + anim_floats > 0 {
+            self.orphan_data_models += 1;
+            self.orphan_data_total_floats += (geo_floats + anim_floats) as u64;
+        }
+        if anim_floats > 0 {
+            self.orphan_data_anim_models += 1;
+            self.orphan_data_anim_floats += anim_floats as u64;
+        }
+    }
+
+    /// Record MDL size delta from a roundtrip write.
+    pub fn record_size_delta(&mut self, delta: i64) {
+        if delta == 0 {
+            self.mdl_size_exact += 1;
+        } else if delta < 0 {
+            self.mdl_size_shorter += 1;
+            *self.mdl_size_delta_dist.entry(delta).or_insert(0) += 1;
+        } else {
+            self.mdl_size_longer += 1;
+            *self.mdl_size_delta_dist.entry(delta).or_insert(0) += 1;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Orphan controller data counting
+// ---------------------------------------------------------------------------
+
+/// Count total orphan controller data floats in geometry + animation trees.
+fn count_orphan_floats(mdl: &Mdl) -> (usize, usize) {
+    let geo = count_orphan_in_node(&mdl.root_node);
+    let mut anim = 0usize;
+    for animation in &mdl.animations {
+        anim += count_orphan_in_anim_node(&animation.root_node);
+    }
+    (geo, anim)
+}
+
+fn count_orphan_in_node(node: &MdlNode) -> usize {
+    let mut total = node.orphan_controller_data.len();
+    for child in &node.children {
+        total += count_orphan_in_node(child);
+    }
+    total
+}
+
+fn count_orphan_in_anim_node(node: &MdlAnimNode) -> usize {
+    let mut total = node.orphan_controller_data.len();
+    for child in &node.children {
+        total += count_orphan_in_anim_node(child);
+    }
+    total
+}
+
+// ---------------------------------------------------------------------------
+// Node type counting and detection
+// ---------------------------------------------------------------------------
+
+/// Count occurrences of each node type in a tree.
+pub fn count_node_types(node: &MdlNode, counts: &mut BTreeMap<String, u32>) {
+    let type_name = match &node.node_data {
+        MdlNodeData::Base => "Base",
+        MdlNodeData::Light(_) => "Light",
+        MdlNodeData::Emitter(_) => "Emitter",
+        MdlNodeData::Camera(_) => "Camera",
+        MdlNodeData::Reference(_) => "Reference",
+        MdlNodeData::Mesh(_) => "Mesh",
+        MdlNodeData::Skin(_) => "Skin",
+        MdlNodeData::AnimMesh(_) => "AnimMesh",
+        MdlNodeData::Dangly(_) => "Dangly",
+        MdlNodeData::Aabb(_) => "Aabb",
+        MdlNodeData::Saber(_) => "Saber",
+    };
+    *counts.entry(type_name.to_string()).or_insert(0) += 1;
+    for child in &node.children {
+        count_node_types(child, counts);
+    }
+}
+
+/// Check whether any node in the tree is an AABB node.
+pub fn has_aabb_node(node: &MdlNode) -> bool {
+    if matches!(&node.node_data, MdlNodeData::Aabb(_)) {
+        return true;
+    }
+    node.children.iter().any(has_aabb_node)
+}
+
+/// Set boolean flags for each node type found in the tree.
+pub fn check_node_types(
+    node: &MdlNode,
+    trimesh: &mut bool,
+    skin: &mut bool,
+    dangly: &mut bool,
+    aabb: &mut bool,
+    saber: &mut bool,
+    light: &mut bool,
+    emitter: &mut bool,
+    reference: &mut bool,
+    animmesh: &mut bool,
+) {
+    match &node.node_data {
+        MdlNodeData::Mesh(_) => *trimesh = true,
+        MdlNodeData::Skin(_) => *skin = true,
+        MdlNodeData::Dangly(_) => *dangly = true,
+        MdlNodeData::Aabb(_) => *aabb = true,
+        MdlNodeData::Saber(_) => *saber = true,
+        MdlNodeData::Light(_) => *light = true,
+        MdlNodeData::Emitter(_) => *emitter = true,
+        MdlNodeData::Reference(_) => *reference = true,
+        MdlNodeData::AnimMesh(_) => *animmesh = true,
+        MdlNodeData::Base | MdlNodeData::Camera(_) => {}
+    }
+    for child in &node.children {
+        check_node_types(
+            child, trimesh, skin, dangly, aabb, saber, light, emitter, reference, animmesh,
+        );
+    }
+}

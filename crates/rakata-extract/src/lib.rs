@@ -17,6 +17,8 @@ pub mod chitin;
 pub mod composite_module;
 /// Loose-file extraction primitives.
 pub mod file;
+/// Unified game-installation resource access (RIM + KEY/BIF).
+pub mod game_resources;
 /// KEY/BIF extraction primitives.
 pub mod keyfile;
 /// Shared ordered resource resolver across source families.
@@ -54,6 +56,10 @@ pub use file::FileResourceError;
 pub use file::ResourceFile;
 /// Loaded loose-file payload.
 pub use file::ResourceFileData;
+/// Unified resource accessor for a game installation directory.
+pub use game_resources::GameResources;
+/// Errors produced by game-wide resource access.
+pub use game_resources::GameResourcesError;
 /// Read-only KEY/BIF lookup wrapper.
 pub use keyfile::KeyFile;
 /// Errors returned by KEY/BIF primitives.

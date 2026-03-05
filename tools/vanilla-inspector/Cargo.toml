@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+clap.workspace = true
 rakata-core.workspace = true
 rakata-extract.workspace = true
 rakata-formats.workspace = true

@@ -20,7 +20,7 @@ use rakata_save::{
 };
 
 const REAL_SAVE_FIXTURE_ENV: &str = "KOTOR_SAVE_REAL_FIXTURE_DIR";
-const DEFAULT_REAL_SAVE_FIXTURE_DIR: &str = "/home/synchro/testsave/000232 - Game231";
+const DEFAULT_REAL_SAVE_FIXTURE_DIR: &str = "";
 
 #[test]
 fn gff_extraction_missing_optional_fields_is_supported() {

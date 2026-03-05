@@ -16,8 +16,8 @@ use rakata_core::{ResourceType, ResourceTypeCode};
 use rakata_extract::Chitin;
 use rakata_formats::rim::read_rim_from_bytes;
 use rakata_formats::{
-    read_mdl_from_bytes, write_mdl_ascii_to_string, write_mdl_with_mdx_to_vec, Mdl, MdlAnimNode,
-    MdlMesh, MdlNode, MdlNodeData,
+    read_mdl_ascii_from_str, read_mdl_from_bytes, write_mdl_ascii_to_string,
+    write_mdl_with_mdx_to_vec, Mdl, MdlAnimNode, MdlMesh, MdlNode, MdlNodeData,
 };
 
 fn main() {
@@ -59,6 +59,7 @@ fn main() {
         }
         "mdl-anim-root-survey" => cmd_mdl_anim_root_survey(&game_dir),
         "mdl-ascii-test" => cmd_mdl_ascii_test(&game_dir),
+        "mdl-ascii-roundtrip" => cmd_mdl_ascii_roundtrip(&game_dir),
         "mdl-extract" => {
             if args.len() < 4 {
                 eprintln!(
@@ -97,6 +98,7 @@ fn print_usage(prog: &str) {
     eprintln!("  {} mdl-rewrite-all <game-dir> <output-dir>", prog);
     eprintln!("  {} mdl-cexo-stats <game-dir>", prog);
     eprintln!("  {} mdl-ascii-test <game-dir>", prog);
+    eprintln!("  {} mdl-ascii-roundtrip <game-dir>", prog);
 }
 
 /// Read the name table from raw model data.
@@ -3842,6 +3844,279 @@ fn cmd_mdl_ascii_test(game_dir: &Path) {
     if ascii_fail.is_empty() && parse_fail.is_empty() {
         println!("\nAll {total} models passed!");
     }
+}
+
+/// Binary -> ASCII -> read_mdl_ascii -> compare for entire K1 corpus.
+fn cmd_mdl_ascii_roundtrip(game_dir: &Path) {
+    let mdl_type = ResourceType::Mdl.type_id();
+    let mdx_type = ResourceType::Mdx.type_id();
+
+    println!("=== MDL ASCII Round-trip Corpus Test ===\n");
+
+    let modules_dir = game_dir.join("modules");
+
+    let mut total = 0u32;
+    let mut parse_ok = 0u32;
+    let mut write_ok = 0u32;
+    let mut read_back_ok = 0u32;
+    let mut compare_ok = 0u32;
+    let mut parse_fail: Vec<(String, String)> = Vec::new();
+    let mut write_fail: Vec<(String, String)> = Vec::new();
+    let mut read_back_fail: Vec<(String, String)> = Vec::new();
+    let mut compare_fail: Vec<(String, String)> = Vec::new();
+
+    // Helper: process one model
+    let mut process_model = |source: &str, mdl: &Mdl| {
+        eprintln!("  {source}");
+        // Write to ASCII.
+        let ascii = match write_mdl_ascii_to_string(mdl) {
+            Ok(a) => {
+                write_ok += 1;
+                a
+            }
+            Err(e) => {
+                write_fail.push((source.to_string(), format!("{e}")));
+                return;
+            }
+        };
+
+        // Read back from ASCII.
+        let roundtripped = match read_mdl_ascii_from_str(&ascii) {
+            Ok(m) => {
+                read_back_ok += 1;
+                m
+            }
+            Err(e) => {
+                read_back_fail.push((source.to_string(), format!("{e}")));
+                return;
+            }
+        };
+
+        // Compare key fields.
+        if let Err(msg) = compare_roundtrip(mdl, &roundtripped) {
+            compare_fail.push((source.to_string(), msg));
+        } else {
+            compare_ok += 1;
+        }
+    };
+
+    // Scan RIM files.
+    if modules_dir.is_dir() {
+        let mut rim_paths: Vec<_> = fs::read_dir(&modules_dir)
+            .expect("Failed to read modules dir")
+            .filter_map(|e| e.ok())
+            .filter(|e| {
+                e.path()
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("rim"))
+            })
+            .map(|e| e.path())
+            .collect();
+        rim_paths.sort();
+
+        println!("Scanning {} RIM files...", rim_paths.len());
+
+        for rim_path in &rim_paths {
+            let rim_name = rim_path.file_name().unwrap().to_string_lossy().to_string();
+            let rim_bytes = match fs::read(rim_path) {
+                Ok(b) => b,
+                Err(_) => continue,
+            };
+            let rim = match read_rim_from_bytes(&rim_bytes) {
+                Ok(r) => r,
+                Err(_) => continue,
+            };
+
+            let mdl_resources: Vec<_> = rim
+                .resources
+                .iter()
+                .filter(|r| r.resource_type.raw_id() == mdl_type)
+                .collect();
+
+            for mdl_res in &mdl_resources {
+                total += 1;
+                let source = format!("{}/{}", rim_name, mdl_res.resref);
+
+                let mdx_data: Option<&[u8]> = rim
+                    .resources
+                    .iter()
+                    .find(|r| {
+                        r.resource_type.raw_id() == mdx_type
+                            && r.resref.eq_ignore_ascii_case(&mdl_res.resref)
+                    })
+                    .map(|r| r.data.as_slice());
+
+                let mdl = match read_mdl_from_bytes(&mdl_res.data, mdx_data) {
+                    Ok(m) => {
+                        parse_ok += 1;
+                        m
+                    }
+                    Err(e) => {
+                        parse_fail.push((source, format!("{e}")));
+                        continue;
+                    }
+                };
+
+                process_model(&source, &mdl);
+            }
+        }
+    }
+
+    // Scan Override directory.
+    let override_dir = game_dir.join("Override");
+    if override_dir.is_dir() {
+        let mut mdl_paths: Vec<_> = fs::read_dir(&override_dir)
+            .expect("Failed to read Override dir")
+            .filter_map(|e| e.ok())
+            .filter(|e| {
+                e.path()
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("mdl"))
+            })
+            .map(|e| e.path())
+            .collect();
+        mdl_paths.sort();
+
+        println!("Scanning {} Override MDL files...", mdl_paths.len());
+
+        for mdl_path in &mdl_paths {
+            total += 1;
+            let name = mdl_path.file_stem().unwrap().to_string_lossy().to_string();
+            let source = format!("Override/{name}");
+
+            let mdl_data = match fs::read(mdl_path) {
+                Ok(d) => d,
+                Err(_) => continue,
+            };
+
+            let mdx_path = mdl_path.with_extension("mdx");
+            let mdx_data = fs::read(&mdx_path).ok();
+
+            let mdl = match read_mdl_from_bytes(&mdl_data, mdx_data.as_deref()) {
+                Ok(m) => {
+                    parse_ok += 1;
+                    m
+                }
+                Err(e) => {
+                    parse_fail.push((source, format!("{e}")));
+                    continue;
+                }
+            };
+
+            process_model(&source, &mdl);
+        }
+    }
+
+    // Report.
+    println!("\n=== Results ===");
+    println!("Total models:     {total}");
+    println!("Binary parse OK:  {parse_ok}");
+    println!("ASCII write OK:   {write_ok}");
+    println!("ASCII read OK:    {read_back_ok}");
+    println!("Compare OK:       {compare_ok}");
+
+    if !parse_fail.is_empty() {
+        println!("\nBinary parse failures ({}):", parse_fail.len());
+        for (src, err) in &parse_fail[..parse_fail.len().min(10)] {
+            println!("  {src}: {err}");
+        }
+    }
+
+    if !write_fail.is_empty() {
+        println!("\nASCII write failures ({}):", write_fail.len());
+        for (src, err) in &write_fail[..write_fail.len().min(10)] {
+            println!("  {src}: {err}");
+        }
+    }
+
+    if !read_back_fail.is_empty() {
+        println!("\nASCII read-back failures ({}):", read_back_fail.len());
+        for (src, err) in &read_back_fail[..read_back_fail.len().min(10)] {
+            println!("  {src}: {err}");
+        }
+    }
+
+    if !compare_fail.is_empty() {
+        println!("\nComparison failures ({}):", compare_fail.len());
+        for (src, err) in &compare_fail[..compare_fail.len().min(20)] {
+            println!("  {src}: {err}");
+        }
+    }
+
+    if parse_fail.is_empty()
+        && write_fail.is_empty()
+        && read_back_fail.is_empty()
+        && compare_fail.is_empty()
+    {
+        println!("\nAll {total} models passed round-trip!");
+    }
+}
+
+/// Compare binary-parsed model against ASCII-roundtripped model.
+fn compare_roundtrip(original: &Mdl, roundtripped: &Mdl) -> Result<(), String> {
+    if original.root_node.name != roundtripped.root_node.name {
+        return Err(format!(
+            "root name: {} vs {}",
+            original.root_node.name, roundtripped.root_node.name
+        ));
+    }
+    if original.supermodel_name != roundtripped.supermodel_name {
+        return Err(format!(
+            "supermodel: {} vs {}",
+            original.supermodel_name, roundtripped.supermodel_name
+        ));
+    }
+    if original.classification != roundtripped.classification {
+        return Err(format!(
+            "classification: {} vs {}",
+            original.classification, roundtripped.classification
+        ));
+    }
+    if original.animations.len() != roundtripped.animations.len() {
+        return Err(format!(
+            "anim count: {} vs {}",
+            original.animations.len(),
+            roundtripped.animations.len()
+        ));
+    }
+
+    compare_node_tree(&original.root_node, &roundtripped.root_node, "root")
+}
+
+fn compare_node_tree(a: &MdlNode, b: &MdlNode, path: &str) -> Result<(), String> {
+    if a.name != b.name {
+        return Err(format!("{path}: name {} vs {}", a.name, b.name));
+    }
+    if std::mem::discriminant(&a.node_data) != std::mem::discriminant(&b.node_data) {
+        return Err(format!("{path}: node type mismatch"));
+    }
+    if let (Some(ma), Some(mb)) = (a.node_data.mesh(), b.node_data.mesh()) {
+        if ma.positions.len() != mb.positions.len() {
+            return Err(format!(
+                "{path}: verts {} vs {}",
+                ma.positions.len(),
+                mb.positions.len()
+            ));
+        }
+        if ma.faces.len() != mb.faces.len() {
+            return Err(format!(
+                "{path}: faces {} vs {}",
+                ma.faces.len(),
+                mb.faces.len()
+            ));
+        }
+    }
+    if a.children.len() != b.children.len() {
+        return Err(format!(
+            "{path}: children {} vs {}",
+            a.children.len(),
+            b.children.len()
+        ));
+    }
+    for (ca, cb) in a.children.iter().zip(b.children.iter()) {
+        compare_node_tree(ca, cb, &format!("{path}/{}", ca.name))?;
+    }
+    Ok(())
 }
 
 fn check_node_types(

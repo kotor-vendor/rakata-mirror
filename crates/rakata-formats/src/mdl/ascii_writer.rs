@@ -28,6 +28,13 @@ pub enum MdlAsciiError {
     Io(std::io::Error),
     /// Invalid data preventing serialization.
     InvalidData(String),
+    /// Parse error at a specific line.
+    Parse {
+        /// 1-based line number in the source text.
+        line: usize,
+        /// Description of the parse failure.
+        message: String,
+    },
 }
 
 impl std::fmt::Display for MdlAsciiError {
@@ -35,6 +42,7 @@ impl std::fmt::Display for MdlAsciiError {
         match self {
             Self::Io(e) => write!(f, "I/O error: {e}"),
             Self::InvalidData(msg) => write!(f, "invalid data: {msg}"),
+            Self::Parse { line, message } => write!(f, "line {line}: {message}"),
         }
     }
 }
@@ -43,7 +51,7 @@ impl std::error::Error for MdlAsciiError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io(e) => Some(e),
-            Self::InvalidData(_) => None,
+            Self::InvalidData(_) | Self::Parse { .. } => None,
         }
     }
 }
@@ -508,9 +516,7 @@ fn anim_node_has_compressed_quats(node: &MdlAnimNode) -> bool {
             return true;
         }
     }
-    node.children
-        .iter()
-        .any(anim_node_has_compressed_quats)
+    node.children.iter().any(anim_node_has_compressed_quats)
 }
 
 /// Collects all node names in DFS order from a geometry node tree.
@@ -986,6 +992,16 @@ fn write_anim_controller<W: Write>(
 /// - Trailing zeros are trimmed but at least one decimal digit is kept
 /// - Negative zero is normalized to `0.0`
 fn format_float(v: f32) -> String {
+    if v.is_nan() {
+        return "0.0".to_string();
+    }
+    if v.is_infinite() {
+        return if v > 0.0 {
+            "3.4028235e+38".to_string()
+        } else {
+            "-3.4028235e+38".to_string()
+        };
+    }
     if v == 0.0 {
         // Avoid "-0.0"
         return "0.0".to_string();
@@ -995,12 +1011,16 @@ fn format_float(v: f32) -> String {
 
     // Small values get scientific notation (matches C %g behavior: exp < -4).
     if abs < 1e-4 && abs > 0.0 {
-        // Format in scientific notation: mantissa e sign padded_exp
-        // e.g., 7.84e-06, -4.3e-07
-        let exp = abs.log10().floor() as i32;
-        let mantissa = v / 10.0_f32.powi(exp);
-        let m_str = trim_trailing_zeros_keep_one(&format!("{mantissa}"));
-        return format!("{m_str}e{exp:+03}");
+        // Use Rust's built-in {:e} and reformat. Manual log10/powi fails for
+        // subnormals (10^-39 underflows to 0, producing inf mantissa).
+        let raw = format!("{v:e}");
+        if let Some(e_pos) = raw.find('e') {
+            let mantissa = &raw[..e_pos];
+            let exp: i32 = raw[e_pos + 1..].parse().unwrap_or(0);
+            let trimmed_m = trim_trailing_zeros_keep_one(mantissa);
+            return format!("{trimmed_m}e{exp:+03}");
+        }
+        return raw;
     }
 
     let s = format!("{v}");

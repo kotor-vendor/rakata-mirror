@@ -54,7 +54,7 @@ pub fn run(game_dir: &Path) {
                 a
             }
             Err(e) => {
-                write_fail.push((source.to_string(), format!("{e}")));
+                write_fail.push((source.to_string(), e.to_string()));
                 return;
             }
         };
@@ -66,7 +66,7 @@ pub fn run(game_dir: &Path) {
                 m
             }
             Err(e) => {
-                read_back_fail.push((source.to_string(), format!("{e}")));
+                read_back_fail.push((source.to_string(), e.to_string()));
                 return;
             }
         };
@@ -91,7 +91,7 @@ pub fn run(game_dir: &Path) {
                     m
                 }
                 Err(e) => {
-                    parse_fail.push((source.to_string(), format!("{e}")));
+                    parse_fail.push((source.to_string(), e.to_string()));
                     return;
                 }
             };
@@ -136,7 +136,7 @@ pub fn run(game_dir: &Path) {
                     m
                 }
                 Err(e) => {
-                    parse_fail.push((source, format!("{e}")));
+                    parse_fail.push((source, e.to_string()));
                     continue;
                 }
             };
@@ -167,28 +167,28 @@ pub fn run(game_dir: &Path) {
 
     if !parse_fail.is_empty() {
         println!("\nBinary parse failures ({}):", parse_fail.len());
-        for (src, err) in &parse_fail[..parse_fail.len().min(10)] {
+        for (src, err) in parse_fail.iter().take(10) {
             println!("  {src}: {err}");
         }
     }
 
     if !write_fail.is_empty() {
         println!("\nASCII write failures ({}):", write_fail.len());
-        for (src, err) in &write_fail[..write_fail.len().min(10)] {
+        for (src, err) in write_fail.iter().take(10) {
             println!("  {src}: {err}");
         }
     }
 
     if !read_back_fail.is_empty() {
         println!("\nASCII read-back failures ({}):", read_back_fail.len());
-        for (src, err) in &read_back_fail[..read_back_fail.len().min(10)] {
+        for (src, err) in read_back_fail.iter().take(10) {
             println!("  {src}: {err}");
         }
     }
 
     if !compare_fail.is_empty() {
         println!("\nComparison failures ({}):", compare_fail.len());
-        for (src, err) in &compare_fail[..compare_fail.len().min(20)] {
+        for (src, err) in compare_fail.iter().take(20) {
             println!("  {src}: {err}");
         }
     }

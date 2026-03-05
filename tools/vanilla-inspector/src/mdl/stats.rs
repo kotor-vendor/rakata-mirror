@@ -38,29 +38,19 @@ impl MeshVertexStats {
 
     /// Compute a vertex flags value from the populated attribute arrays.
     pub fn effective_flags(&self) -> u32 {
-        let mut flags = 0u32;
-        if self.has_positions {
-            flags |= 0x01;
-        }
-        if self.has_uv1 {
-            flags |= 0x02;
-        }
-        if self.has_uv2 {
-            flags |= 0x04;
-        }
-        if self.has_uv3 {
-            flags |= 0x08;
-        }
-        if self.has_uv4 {
-            flags |= 0x10;
-        }
-        if self.has_normals {
-            flags |= 0x20;
-        }
-        if self.has_tangent_space {
-            flags |= 0x80;
-        }
-        flags
+        let pairs: &[(bool, u32)] = &[
+            (self.has_positions, 0x01),
+            (self.has_uv1, 0x02),
+            (self.has_uv2, 0x04),
+            (self.has_uv3, 0x08),
+            (self.has_uv4, 0x10),
+            (self.has_normals, 0x20),
+            (self.has_tangent_space, 0x80),
+        ];
+        pairs
+            .iter()
+            .filter(|(present, _)| *present)
+            .fold(0u32, |acc, (_, bit)| acc | bit)
     }
 }
 
@@ -139,27 +129,26 @@ impl MdlExtraStats {
 /// Count total orphan controller data floats in geometry + animation trees.
 fn count_orphan_floats(mdl: &Mdl) -> (usize, usize) {
     let geo = count_orphan_in_node(&mdl.root_node);
-    let mut anim = 0usize;
-    for animation in &mdl.animations {
-        anim += count_orphan_in_anim_node(&animation.root_node);
-    }
+    let anim: usize = mdl
+        .animations
+        .iter()
+        .map(|a| count_orphan_in_anim_node(&a.root_node))
+        .sum();
     (geo, anim)
 }
 
 fn count_orphan_in_node(node: &MdlNode) -> usize {
-    let mut total = node.orphan_controller_data.len();
-    for child in &node.children {
-        total += count_orphan_in_node(child);
-    }
-    total
+    node.orphan_controller_data.len()
+        + node.children.iter().map(count_orphan_in_node).sum::<usize>()
 }
 
 fn count_orphan_in_anim_node(node: &MdlAnimNode) -> usize {
-    let mut total = node.orphan_controller_data.len();
-    for child in &node.children {
-        total += count_orphan_in_anim_node(child);
-    }
-    total
+    node.orphan_controller_data.len()
+        + node
+            .children
+            .iter()
+            .map(count_orphan_in_anim_node)
+            .sum::<usize>()
 }
 
 // ---------------------------------------------------------------------------

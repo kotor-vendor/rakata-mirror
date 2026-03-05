@@ -94,7 +94,7 @@ fn process_model(s: &mut CorpusStats, source: &str, mdl_data: &[u8], mdx_data: O
     let mdl = match read_mdl_from_bytes(mdl_data, mdx_data) {
         Ok(m) => m,
         Err(e) => {
-            s.parse_fail.push((source.to_string(), format!("{}", e)));
+            s.parse_fail.push((source.to_string(), e.to_string()));
             return;
         }
     };

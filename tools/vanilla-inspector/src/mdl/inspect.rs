@@ -44,15 +44,12 @@ pub fn run(game_dir: &Path, resref: &str, output_dir: Option<&Path>) {
         mdx_data.as_deref().map_or(0, |d| d.len())
     );
 
-    // Show parsed anim_root_node if different from root.
-    {
-        let peek = read_mdl_from_bytes(&mdl_data, mdx_data.as_deref()).expect("peek parse");
-        if let Some(ref name) = peek.anim_root_node {
-            println!("anim_root_node: \"{}\" (head model)", name);
-        }
-    }
-
     let mdl = read_mdl_from_bytes(&mdl_data, mdx_data.as_deref()).expect("parse failed");
+
+    // Show parsed anim_root_node if different from root.
+    if let Some(ref name) = mdl.anim_root_node {
+        println!("anim_root_node: \"{}\" (head model)", name);
+    }
     let write_result = write_mdl_with_mdx_to_vec(&mdl).expect("write failed");
     println!(
         "Written sizes:  mdl={} mdx={}",
@@ -105,97 +102,61 @@ pub fn run(game_dir: &Path, resref: &str, output_dir: Option<&Path>) {
 // Mesh offset snapshot helpers (for diagnosing roundtrip diffs)
 // ---------------------------------------------------------------------------
 
-#[derive(Debug)]
-struct MeshOffsetSnapshot {
+/// Per-mesh snapshot for roundtrip diff diagnostics.
+struct MeshSnapshot {
     path: String,
     variant: &'static str,
-    mdx_data_off: u32,
-    v_idx_cnt_ptr: u32,
-    typed_vtx: u16,
+    vertex_count: u16,
     pos_len: usize,
     face_len: usize,
-    is_skin: bool,
-    skin_weights_ptr: u32,
-    skin_weights_count: u32,
-    skin_weights_len: usize,
-    skin_bonemap_count: u32,
-    skin_bonemap_len: usize,
-    dangly_constraints_len: usize,
+    bonemap_len: usize,
+    constraints_len: usize,
 }
 
-fn collect_mesh_offset_snapshots(
-    node: &MdlNode,
-    path: &str,
-    out: &mut Vec<MeshOffsetSnapshot>,
-) {
+impl MeshSnapshot {
+    /// Returns true if any field differs from `other`.
+    fn differs_from(&self, other: &Self) -> bool {
+        self.vertex_count != other.vertex_count
+            || self.pos_len != other.pos_len
+            || self.face_len != other.face_len
+            || self.bonemap_len != other.bonemap_len
+            || self.constraints_len != other.constraints_len
+    }
+}
+
+fn collect_mesh_snapshots(node: &MdlNode, path: &str, out: &mut Vec<MeshSnapshot>) {
     if let Some(mesh) = node.node_data.mesh() {
-        let mdx_data_off = 0u32;
-        let v_idx_cnt_ptr = 0u32;
-        let (
-            variant,
-            is_skin,
-            skin_weights_ptr,
-            skin_weights_count,
-            skin_weights_len,
-            skin_bonemap_count,
-            skin_bonemap_len,
-            dangly_constraints_len,
-        ) = if let MdlNodeData::Skin(skin) = &node.node_data {
-            (
-                "Skin",
-                true,
-                0u32,
-                0u32,
-                0usize,
-                skin.bonemap.len() as u32,
-                skin.bonemap.len() * 4,
-                0,
-            )
-        } else if let MdlNodeData::Dangly(dangly) = &node.node_data {
-            ("Dangly", false, 0, 0, 0, 0, 0, dangly.constraints.len())
-        } else if let MdlNodeData::AnimMesh(_) = &node.node_data {
-            ("AnimMesh", false, 0, 0, 0, 0, 0, 0)
-        } else if let MdlNodeData::Saber(_) = &node.node_data {
-            ("Saber", false, 0, 0, 0, 0, 0, 0)
-        } else if let MdlNodeData::Aabb(_) = &node.node_data {
-            ("Aabb", false, 0, 0, 0, 0, 0, 0)
-        } else {
-            ("Mesh", false, 0, 0, 0, 0, 0, 0)
+        let (variant, bonemap_len, constraints_len) = match &node.node_data {
+            MdlNodeData::Skin(skin) => ("Skin", skin.bonemap.len(), 0),
+            MdlNodeData::Dangly(dangly) => ("Dangly", 0, dangly.constraints.len()),
+            MdlNodeData::AnimMesh(_) => ("AnimMesh", 0, 0),
+            MdlNodeData::Saber(_) => ("Saber", 0, 0),
+            MdlNodeData::Aabb(_) => ("Aabb", 0, 0),
+            _ => ("Mesh", 0, 0),
         };
 
-        out.push(MeshOffsetSnapshot {
+        out.push(MeshSnapshot {
             path: path.to_string(),
             variant,
-            mdx_data_off,
-            v_idx_cnt_ptr,
-            typed_vtx: mesh.vertex_count,
+            vertex_count: mesh.vertex_count,
             pos_len: mesh.positions.len(),
             face_len: mesh.faces.len(),
-            is_skin,
-            skin_weights_ptr,
-            skin_weights_count,
-            skin_weights_len,
-            skin_bonemap_count,
-            skin_bonemap_len,
-            dangly_constraints_len,
+            bonemap_len,
+            constraints_len,
         });
     }
 
     for child in &node.children {
         let child_path = format!("{}/{}", path, child.name);
-        collect_mesh_offset_snapshots(child, &child_path, out);
+        collect_mesh_snapshots(child, &child_path, out);
     }
 }
 
-fn print_mesh_offset_deltas(
-    a: &rakata_formats::Mdl,
-    b: &rakata_formats::Mdl,
-    max_rows: usize,
-) {
+fn print_mesh_offset_deltas(a: &rakata_formats::Mdl, b: &rakata_formats::Mdl, max_rows: usize) {
     let mut left = Vec::new();
     let mut right = Vec::new();
-    collect_mesh_offset_snapshots(&a.root_node, "root", &mut left);
-    collect_mesh_offset_snapshots(&b.root_node, "root", &mut right);
+    collect_mesh_snapshots(&a.root_node, "root", &mut left);
+    collect_mesh_snapshots(&b.root_node, "root", &mut right);
 
     if left.len() != right.len() {
         println!(
@@ -206,79 +167,27 @@ fn print_mesh_offset_deltas(
         return;
     }
 
-    let first_diff_idx = left.iter().zip(right.iter()).position(|(la, lb)| {
-        la.mdx_data_off != lb.mdx_data_off || la.v_idx_cnt_ptr != lb.v_idx_cnt_ptr
-    });
-
-    if let Some(idx) = first_diff_idx {
-        if idx > 0 {
-            let prev_l = &left[idx - 1];
-            let prev_r = &right[idx - 1];
-            println!(
-                "  first-diff context prev: {} mdx_data_off=0x{:08X}/0x{:08X} v_idx_cnt_ptr=0x{:08X}/0x{:08X}",
-                prev_l.path,
-                prev_l.mdx_data_off,
-                prev_r.mdx_data_off,
-                prev_l.v_idx_cnt_ptr,
-                prev_r.v_idx_cnt_ptr
-            );
-        }
-        let cur_l = &left[idx];
-        let cur_r = &right[idx];
-        println!(
-            "  first-diff context curr: {} mdx_data_off=0x{:08X}/0x{:08X} v_idx_cnt_ptr=0x{:08X}/0x{:08X}",
-            cur_l.path,
-            cur_l.mdx_data_off,
-            cur_r.mdx_data_off,
-            cur_l.v_idx_cnt_ptr,
-            cur_r.v_idx_cnt_ptr
-        );
-    }
-
     let mut shown = 0usize;
     for (la, lb) in left.iter().zip(right.iter()) {
-        if la.mdx_data_off != lb.mdx_data_off || la.v_idx_cnt_ptr != lb.v_idx_cnt_ptr {
-            let mdx_delta = (lb.mdx_data_off as i64) - (la.mdx_data_off as i64);
-            let v_idx_delta = (lb.v_idx_cnt_ptr as i64) - (la.v_idx_cnt_ptr as i64);
+        if la.differs_from(lb) {
             let mut line = format!(
-                "  mesh delta: {} [{}] mdx_data_off=0x{:08X}->0x{:08X} ({:+}) v_idx_cnt_ptr=0x{:08X}->0x{:08X} ({:+}) typed_vtx={}/{} pos_len={}/{} face_len={}/{}",
-                la.path,
-                la.variant,
-                la.mdx_data_off,
-                lb.mdx_data_off,
-                mdx_delta,
-                la.v_idx_cnt_ptr,
-                lb.v_idx_cnt_ptr,
-                v_idx_delta,
-                la.typed_vtx,
-                lb.typed_vtx,
-                la.pos_len,
-                lb.pos_len,
-                la.face_len,
-                lb.face_len,
+                "  mesh delta: {} [{}] vtx={}/{} pos={}/{} faces={}/{}",
+                la.path, la.variant, la.vertex_count, lb.vertex_count, la.pos_len, lb.pos_len,
+                la.face_len, lb.face_len,
             );
-            if la.is_skin || lb.is_skin {
+            if la.bonemap_len > 0 || lb.bonemap_len > 0 {
                 line.push_str(&format!(
-                    " skin_weights ptr=0x{:08X}/0x{:08X} cnt={}/{} len={}/{} bonemap cnt={}/{} len={}/{}",
-                    la.skin_weights_ptr,
-                    lb.skin_weights_ptr,
-                    la.skin_weights_count,
-                    lb.skin_weights_count,
-                    la.skin_weights_len,
-                    lb.skin_weights_len,
-                    la.skin_bonemap_count,
-                    lb.skin_bonemap_count,
-                    la.skin_bonemap_len,
-                    lb.skin_bonemap_len,
+                    " bonemap={}/{}",
+                    la.bonemap_len, lb.bonemap_len,
                 ));
             }
-            if la.variant == "Dangly" || lb.variant == "Dangly" {
+            if la.constraints_len > 0 || lb.constraints_len > 0 {
                 line.push_str(&format!(
-                    " dangly_constraints={}/{}",
-                    la.dangly_constraints_len, lb.dangly_constraints_len
+                    " constraints={}/{}",
+                    la.constraints_len, lb.constraints_len,
                 ));
             }
-            println!("{}", line);
+            println!("{line}");
             shown += 1;
             if shown >= max_rows {
                 break;

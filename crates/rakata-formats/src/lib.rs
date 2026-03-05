@@ -302,6 +302,10 @@ pub use lyt::Vec3;
 pub use mdl::assign_inverted_counters;
 /// Reads MDL binary data from a reader.
 pub use mdl::read_mdl;
+/// Reads MDL ASCII data from a buffered reader.
+pub use mdl::read_mdl_ascii;
+/// Reads MDL ASCII data from a string.
+pub use mdl::read_mdl_ascii_from_str;
 /// Reads MDL binary data from bytes.
 pub use mdl::read_mdl_from_bytes;
 /// Writes MDL binary data to a writer.

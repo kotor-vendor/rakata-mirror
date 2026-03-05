@@ -1,4 +1,5 @@
 use std::fmt::{Display, Formatter};
+use std::str::FromStr;
 use thiserror::Error;
 
 /// Maximum number of ASCII characters for a KotOR resource reference.
@@ -87,6 +88,20 @@ impl TryFrom<String> for ResRef {
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::new(value)
+    }
+}
+
+impl Default for ResRef {
+    fn default() -> Self {
+        Self::blank()
+    }
+}
+
+impl FromStr for ResRef {
+    type Err = ResRefError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::new(s)
     }
 }
 

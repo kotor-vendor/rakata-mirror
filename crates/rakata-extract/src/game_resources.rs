@@ -15,6 +15,9 @@ use crate::chitin::ChitinError;
 use crate::keyfile::KeyFileError;
 use crate::Chitin;
 
+/// Result of [`GameResources::find_pair`]: `(primary_data, companion_data, source_label)`.
+pub type ResourcePair = (Vec<u8>, Option<Vec<u8>>, String);
+
 /// Errors produced by [`GameResources`] operations.
 #[derive(Debug, thiserror::Error)]
 pub enum GameResourcesError {
@@ -132,7 +135,7 @@ impl GameResources {
         resref: &str,
         primary_type: ResourceType,
         companion_type: ResourceType,
-    ) -> Result<Option<(Vec<u8>, Option<Vec<u8>>, String)>, GameResourcesError> {
+    ) -> Result<Option<ResourcePair>, GameResourcesError> {
         let primary_code = primary_type.into();
         let companion_code = companion_type.into();
 

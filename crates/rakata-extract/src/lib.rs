@@ -60,6 +60,8 @@ pub use file::ResourceFileData;
 pub use game_resources::GameResources;
 /// Errors produced by game-wide resource access.
 pub use game_resources::GameResourcesError;
+/// Result type for paired resource lookups.
+pub use game_resources::ResourcePair;
 /// Read-only KEY/BIF lookup wrapper.
 pub use keyfile::KeyFile;
 /// Errors returned by KEY/BIF primitives.

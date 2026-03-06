@@ -66,6 +66,10 @@ impl From<std::io::Error> for MdlAsciiError {
 ///
 /// The output follows the engine's native ASCII MDL grammar and is compatible
 /// with mdledit, kotorblender, and the engine's own text-mode parser.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(w, mdl))
+)]
 pub fn write_mdl_ascii<W: Write>(w: &mut W, mdl: &Mdl) -> Result<(), MdlAsciiError> {
     let name = &mdl.root_node.name;
     let super_name = if mdl.supermodel_name.is_empty() {
@@ -140,6 +144,7 @@ pub fn write_mdl_ascii<W: Write>(w: &mut W, mdl: &Mdl) -> Result<(), MdlAsciiErr
 }
 
 /// Serializes an MDL to an ASCII string.
+#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(mdl)))]
 pub fn write_mdl_ascii_to_string(mdl: &Mdl) -> Result<String, MdlAsciiError> {
     let mut buf = Vec::new();
     write_mdl_ascii(&mut buf, mdl)?;

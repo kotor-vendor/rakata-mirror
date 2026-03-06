@@ -32,6 +32,10 @@ use super::{
 // ---------------------------------------------------------------------------
 
 /// Reads an ASCII MDL model from a buffered reader.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(reader))
+)]
 pub fn read_mdl_ascii<R: BufRead>(reader: R) -> Result<Mdl, MdlAsciiError> {
     let mut raw_lines = Vec::new();
     for (i, line) in reader.lines().enumerate() {
@@ -49,6 +53,10 @@ pub fn read_mdl_ascii<R: BufRead>(reader: R) -> Result<Mdl, MdlAsciiError> {
 }
 
 /// Reads an ASCII MDL model from a string.
+#[cfg_attr(
+    feature = "tracing",
+    tracing::instrument(level = "debug", skip(s), fields(bytes_len = s.len()))
+)]
 pub fn read_mdl_ascii_from_str(s: &str) -> Result<Mdl, MdlAsciiError> {
     read_mdl_ascii(std::io::Cursor::new(s))
 }

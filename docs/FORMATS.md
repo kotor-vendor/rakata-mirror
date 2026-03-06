@@ -26,6 +26,7 @@ This table tracks the implementation status of KotOR file formats in `rakata-for
 | **TGA** | Full | Canonical | Reader normalizes to RGBA8888. Canonical mode rejects grayscale RLE. Lossless passthrough when source pixels are unmodified. |
 | **DDS** | Full | Canonical | Supports standard D3D headers and K1-specific `CResDDS` prefix (20-byte metadata). |
 | **WAV** | Full | Canonical | Standard RIFF + KotOR SFX/VO obfuscation wrappers. MP3-in-WAV unwrapping support. |
+| **MDL/MDX** | Full | Canonical | Binary reader/writer with full geometry, node hierarchy, controllers, and MDX vertex data. ASCII reader/writer for modder interop. In-game verified: 2832/2832 models roundtrip. |
 | **BWM/WOK**| Full | Canonical | `V1.0` binary tables (vertices, faces, materials, etc.). Strict bounds validation. |
 
 ## Missing / Deferred Formats
@@ -34,11 +35,10 @@ These formats are currently unimplemented in `rakata-formats`.
 
 | Format | Status | Notes |
 |---|---|---|
-| **MDL/MDX** | Partial | Writer implemented for hierarchy/controllers/mesh-headers. Full geometry/MDX deferred. |
-| **NCS** | Deferred | Compiled NWScript bytecode. Planned for Phase 8. |
+| **NCS** | Deferred | Compiled NWScript bytecode. |
 
 ## Provenance Policy
 
 *   **Target**: Canonical vanilla KotOR 1.
 *   **Verification**: Behaviors are locked via integration tests against `fixtures/` and mutation tests for stability.
-*   **Documentation**: Native reverse-engineering findings justifying these decisions are logged in `docs/notes/evidence_log.md`.
+*   **Documentation**: Native reverse-engineering findings justifying these decisions are logged in [`docs/notes/`](notes/README.md).

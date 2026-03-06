@@ -1467,7 +1467,10 @@ pub mod serde_json_fmt {
 
     impl From<&Gff> for GffDto {
         fn from(gff: &Gff) -> Self {
-            let file_type = String::from_utf8_lossy(&gff.file_type).to_string();
+            let file_type = rakata_core::text::decode_text(
+                &gff.file_type,
+                rakata_core::text::TextEncoding::Windows1252,
+            );
             Self {
                 file_type,
                 root: GffStructDto::from(&gff.root),

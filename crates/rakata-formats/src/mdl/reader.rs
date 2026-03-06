@@ -208,7 +208,10 @@ fn read_mdl_from_cursor<R: Read + Seek>(
                     name_bytes.push(b);
                     cursor += 1;
                 }
-                names.push(String::from_utf8_lossy(&name_bytes).into_owned());
+                names.push(rakata_core::text::decode_text(
+                    &name_bytes,
+                    rakata_core::text::TextEncoding::Windows1252,
+                ));
             } else {
                 crate::trace_warn!(
                     index = i,
@@ -1409,20 +1412,32 @@ fn apply_vertex_data(node: &mut MdlNode, results: &mut Vec<MdxVertexData>, count
 // ---------------------------------------------------------------------------
 
 /// Reads a fixed-size null-terminated string from the byte buffer.
+///
+/// Decodes using Windows-1252 (the engine's native codepage) via
+/// `rakata-core::text` for consistent text handling across all formats.
 fn read_fixed_string(bytes: &[u8], offset: usize, max_len: usize) -> String {
     let end = (offset + max_len).min(bytes.len());
     let slice = &bytes[offset..end];
     let nul_pos = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
-    String::from_utf8_lossy(&slice[..nul_pos]).into_owned()
+    rakata_core::text::decode_text(
+        &slice[..nul_pos],
+        rakata_core::text::TextEncoding::Windows1252,
+    )
 }
 
 /// Reads a variable-length null-terminated string from the byte buffer.
+///
+/// Decodes using Windows-1252 (the engine's native codepage) via
+/// `rakata-core::text` for consistent text handling across all formats.
 fn read_cstring(bytes: &[u8], offset: usize) -> String {
     let end = bytes[offset..]
         .iter()
         .position(|&b| b == 0)
         .unwrap_or(bytes.len() - offset);
-    String::from_utf8_lossy(&bytes[offset..offset + end]).into_owned()
+    rakata_core::text::decode_text(
+        &bytes[offset..offset + end],
+        rakata_core::text::TextEncoding::Windows1252,
+    )
 }
 
 /// Reads a CExoArrayList (ptr/count pair) with bounds checking and OOB warning.

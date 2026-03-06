@@ -18,7 +18,9 @@ This document defines the architectural contract for the `rakata-rs` workspace.
     *   Intentional semantic normalization (e.g. writing a canonical header value for a new file) is permitted where evidence-backed, and must be documented per-format.
 
 3.  **Strict Text Handling**
-    *   Use strict decode/encode paths in core format APIs via `rakata-core::text`.
+    *   All text decoding in format APIs goes through `rakata-core::text`.
+    *   Localized text (TLK entries, GFF CExoLocStrings) uses language-aware encodings (Windows-1252, Shift-JIS, etc.) via `decode_text_strict`/`encode_text`.
+    *   Binary format strings (model names, texture names, resource labels, node names) use `TextEncoding::Windows1252` -- the engine's native single-byte encoding. These are ASCII in practice but Windows-1252 is the engine's actual codepage.
     *   Do not silently replace unrepresentable characters.
 
 4.  **Deterministic Behavior**

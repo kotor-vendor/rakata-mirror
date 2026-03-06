@@ -177,7 +177,7 @@ pub struct Key {
     /// Header bytes 0x20..0x40 (32-byte reserved block).
     ///
     /// Not accessed by the K1 engine loader (`CExoKeyTable::AddKeyTableContents`
-    /// confirmed by Ghidra — see `docs/notes/evidence_log.md`).
+    /// confirmed by Ghidra — see `docs/notes/archive_formats.md`).
     /// New files should write zeros; roundtrips preserve whatever was read.
     pub reserved: [u8; 32],
 }

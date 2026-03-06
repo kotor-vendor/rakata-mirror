@@ -12,7 +12,7 @@
 /// across all node types.
 ///
 /// Base node controller codes verified via `MdlNode::InternalParseField`
-/// (`0x00465560`). See `docs/notes/evidence_log.md` §Model Formats.
+/// (`0x00465560`). See `docs/notes/mdl_mdx.md` §Model Formats.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MdlControllerType(u32);
 

@@ -171,7 +171,7 @@ impl MdlWriter {
 
         // 5b. Flush deferred MDX writes in canonical order:
         // non-skin meshes first (DFS order), then skin meshes (DFS order).
-        // See evidence_log.md §MDX Per-Mesh Terminator Rows (Finding 4).
+        // See mdl_mdx.md §MDX Per-Mesh Terminator Rows (Finding 4).
         if self.write_mdx && !self.deferred_mdx.is_empty() {
             self.write_deferred_mdx(&mdl.root_node)?;
         }
@@ -297,7 +297,7 @@ impl MdlWriter {
         // terminator. The MDX file ends right after the last terminator,
         // without alignment padding. The writer tracks the pre-alignment
         // position so we can truncate precisely.
-        // See evidence_log.md §MDX Per-Mesh Terminator Rows (Finding 3).
+        // See mdl_mdx.md §MDX Per-Mesh Terminator Rows (Finding 3).
         let trim_to = self.mdx_pre_align_pos as usize;
         if trim_to > 0 && trim_to < mdx_bytes.len() {
             mdx_bytes.truncate(trim_to);
@@ -666,7 +666,7 @@ impl MdlWriter {
                 self.write_emitter_header(emitter)?;
             }
             MdlNodeData::Camera(_) => {
-                // Camera: 0 extra bytes (Ghidra-verified, evidence_log.md Non-Mesh Node Type Structs)
+                // Camera: 0 extra bytes (Ghidra-verified, mdl_mdx.md Non-Mesh Node Type Structs)
             }
             MdlNodeData::Reference(reference) => {
                 self.write_reference_header(reference)?;
@@ -756,7 +756,7 @@ impl MdlWriter {
         // Phase 3: Defer MDX vertex data (if enabled).
         // MDX data is written after all MDL nodes are complete, in canonical
         // order: non-skin meshes first, then skin meshes (both in DFS order).
-        // See evidence_log.md §MDX Per-Mesh Terminator Rows (Finding 4).
+        // See mdl_mdx.md §MDX Per-Mesh Terminator Rows (Finding 4).
         //
         // Saber nodes are excluded: they have stride=0 and no MDX vertex data.
         // Saber vertex positions live in the MDL content blob (vert_array_offset),
@@ -820,7 +820,7 @@ impl MdlWriter {
         write_u32(&mut self.buffer, 0)?; // 0x08..0x0B
 
         // +0x0C: parent node offset (content-relative, relocated if non-zero).
-        // Root nodes have no parent (0). See evidence_log.md §MdlNode Binary Layout.
+        // Root nodes have no parent (0). See mdl_mdx.md §MdlNode Binary Layout.
         write_u32(&mut self.buffer, parent_node_offset.unwrap_or(0))?; // 0x0C..0x0F
 
         self.buffer
@@ -1346,7 +1346,7 @@ impl MdlWriter {
     /// content-relative offset (NOT an MDX file offset). The engine relocates
     /// this pointer against the MDL content base during Reset.
     ///
-    /// See `docs/notes/evidence_log.md` -- MDX Data Offset Semantics.
+    /// See `docs/notes/mdl_mdx.md` -- MDX Data Offset Semantics.
     fn write_mesh_content_positions(
         &mut self,
         mesh: &super::MdlMesh,
@@ -1581,7 +1581,7 @@ impl MdlWriter {
                     .all(|row| row.len() == stride_usize);
 
             // Use canonical offsets for the raw layout — all vanilla models use
-            // canonical attribute ordering (evidence_log §MDX Vertex Layout).
+            // canonical attribute ordering (mdl_mdx.md §MDX Vertex Layout).
             let layout = MdxLayout {
                 stride,
                 flags: canonical_layout.flags,
@@ -1785,7 +1785,7 @@ impl MdlWriter {
     /// boundary. Non-skin meshes use 10,000,000.0 as the sentinel; skin meshes
     /// use 1,000,000.0.
     ///
-    /// See `docs/notes/evidence_log.md` §MDX Per-Mesh Terminator Rows.
+    /// See `docs/notes/mdl_mdx.md` §MDX Per-Mesh Terminator Rows.
     fn write_mdx_terminator(&mut self, stride: u32, is_skin: bool) -> Result<(), MdlError> {
         if stride == 0 {
             return Ok(());

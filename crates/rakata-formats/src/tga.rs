@@ -14,7 +14,7 @@
 //!   header and raw image sections are re-emitted verbatim). For new files or
 //!   edited pixels, output is canonical uncompressed true-color (type `2`, 32-bit,
 //!   top-left origin). K1 ignores `image_type` and `image_descriptor` entirely
-//!   (confirmed Ghidra evidence — see `docs/notes/evidence_log.md`).
+//!   (confirmed Ghidra evidence — see `docs/notes/texture_formats.md`).
 //!
 //! ## Format Layout
 //! ```text

@@ -34,7 +34,7 @@
 //! ```
 //!
 //! Binary format offsets verified against `swkotor.exe` via Ghidra
-//! decompilation - see `docs/notes/evidence_log.md` Model Formats.
+//! decompilation - see `docs/notes/mdl_mdx.md` Model Formats.
 
 /// ASCII name registry for controllers, classifications, and node types.
 pub mod ascii_names;
@@ -175,7 +175,7 @@ pub(crate) const MDL_WRAPPER_SIZE: u64 = 12;
 /// `c_dewback.mdl` (Character=4), `dor_lhr01.mdl` (Door=8),
 /// and `m01aa_01a.mdl` (Other=0).
 ///
-/// See `docs/notes/evidence_log.md` Binary MDL Loading Pipeline.
+/// See `docs/notes/mdl_mdx.md` Binary MDL Loading Pipeline.
 pub(crate) mod header_offsets {
     // --- Geometry header (80 bytes, +0x00..+0x4F) ---
 
@@ -269,7 +269,7 @@ pub(crate) const NODE_HEADER_SIZE: usize = 0x50;
 /// Extra header size for Light nodes (92 bytes).
 ///
 /// Verified via Ghidra struct `MdlNodeLight` (172 total − 80 base = 92).
-/// See `docs/notes/evidence_log.md` Non-Mesh Node Type Structs.
+/// See `docs/notes/mdl_mdx.md` Non-Mesh Node Type Structs.
 pub(crate) const LIGHT_EXTRA_SIZE: usize = 0x5C;
 
 /// Offsets within a Light extra header (relative to light extra start,
@@ -277,7 +277,7 @@ pub(crate) const LIGHT_EXTRA_SIZE: usize = 0x5C;
 ///
 /// Verified via `InputBinary::ResetLight` (`0x004a05e0`) and
 /// `MdlNodeLight::InternalParseField` (`0x00469150`).
-/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
+/// See `docs/notes/mdl_mdx.md` §Non-Mesh Node Type Structs.
 pub(crate) mod light_offsets {
     /// Flare radius (f32). Extra +0x00.
     pub const FLARE_RADIUS: usize = 0x00;
@@ -326,14 +326,14 @@ pub(crate) mod light_offsets {
 /// Extra header size for Reference nodes (36 bytes = char[32] + i32).
 ///
 /// Verified via Ghidra struct `MdlNodeReference` (116 total − 80 base = 36).
-/// See `docs/notes/evidence_log.md` Non-Mesh Node Type Structs.
+/// See `docs/notes/mdl_mdx.md` Non-Mesh Node Type Structs.
 pub(crate) const REFERENCE_EXTRA_SIZE: usize = 0x24;
 
 /// Extra header size for Emitter nodes (224 bytes).
 ///
 /// All inline fixed-size data - no pointer relocation needed.
 /// Verified via Ghidra struct `MdlNodeEmitter` (304 total − 80 base = 224).
-/// See `docs/notes/evidence_log.md` Non-Mesh Node Type Structs.
+/// See `docs/notes/mdl_mdx.md` Non-Mesh Node Type Structs.
 pub(crate) const EMITTER_EXTRA_SIZE: usize = 0xE0;
 
 /// Offsets within a Node Header (0x50 = 80 bytes).
@@ -342,7 +342,7 @@ pub(crate) const EMITTER_EXTRA_SIZE: usize = 0xE0;
 /// count mirrors used count on disk and is ignored during reading.
 ///
 /// Empirically verified against `c_dewback.mdl` (102 nodes, vanilla K1).
-/// See `docs/notes/evidence_log.md` ResetMdlNodeParts.
+/// See `docs/notes/mdl_mdx.md` ResetMdlNodeParts.
 pub(crate) mod node_offsets {
     /// Node type flags (u16).
     pub const FLAGS: usize = 0x00;
@@ -375,21 +375,21 @@ pub(crate) mod node_offsets {
 ///
 /// MdlNodeTriMesh is 412 bytes total; the base MdlNode is 80 bytes.
 /// Verified via Ghidra struct `MdlNodeTriMesh` (412 bytes total).
-/// See `docs/notes/evidence_log.md` §MdlNodeTriMesh.
+/// See `docs/notes/mdl_mdx.md` §MdlNodeTriMesh.
 pub(crate) const MESH_EXTRA_SIZE: usize = 0x14C;
 
 /// Extra header size for Skin nodes beyond TriMesh (100 bytes = 0x64).
 ///
 /// MdlNodeSkin is 512 bytes total (412 TriMesh + 100 extra).
 /// Verified via Ghidra struct `MdlNodeSkin` and `InputBinary::ResetSkin`
-/// (`0x004a01b0`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// (`0x004a01b0`). See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 pub(crate) const SKIN_EXTRA_SIZE: usize = 0x64;
 
 /// Extra header size for AnimMesh nodes beyond TriMesh (56 bytes = 0x38).
 ///
 /// MdlNodeAnimMesh is 468 bytes total (412 TriMesh + 56 extra).
 /// Verified via Ghidra struct `MdlNodeAnimMesh` and `InputBinary::ResetAnim`
-/// (`0x004a0060`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// (`0x004a0060`). See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 pub(crate) const ANIM_MESH_EXTRA_SIZE: usize = 0x38;
 
 /// Extra header size for AABB nodes beyond TriMesh (4 bytes).
@@ -399,7 +399,7 @@ pub(crate) const ANIM_MESH_EXTRA_SIZE: usize = 0x38;
 /// which is stored inline in the MDL content blob as a flattened binary tree.
 ///
 /// Verified via `ResetMdlNode` inline processing and `ResetAABBTree`
-/// (`0x004a0260`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// (`0x004a0260`). See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 pub(crate) const AABB_EXTRA_SIZE: usize = 0x04;
 
 /// Extra header size for Saber nodes beyond TriMesh (20 bytes = 0x14).
@@ -409,14 +409,14 @@ pub(crate) const AABB_EXTRA_SIZE: usize = 0x04;
 ///
 /// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`) and
 /// `ParseNode` allocation (`operator_new(0x1B0)`).
-/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 pub(crate) const SABER_EXTRA_SIZE: usize = 0x14;
 
 /// Extra header size for DanglyMesh nodes beyond TriMesh (28 bytes = 0x1C).
 ///
 /// MdlNodeDanglyMesh is 440 bytes total (412 TriMesh + 28 extra).
 /// Verified via Ghidra struct `MdlNodeDanglyMesh` and `InputBinary::ResetDangly`
-/// (`0x004a0100`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// (`0x004a0100`). See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 pub(crate) const DANGLY_EXTRA_SIZE: usize = 0x1C;
 
 /// Size of a single MaxFace entry in the face array (32 bytes).
@@ -426,7 +426,7 @@ pub(crate) const DANGLY_EXTRA_SIZE: usize = 0x1C;
 ///
 /// Verified via Ghidra struct `MaxFace` (32 bytes) and the `0x1A` vertex-index
 /// offset constant in `InternalGenVertices` functions.
-/// See `docs/notes/evidence_log.md` §MdlNodeTriMesh.
+/// See `docs/notes/mdl_mdx.md` §MdlNodeTriMesh.
 pub(crate) const MAX_FACE_SIZE: usize = 32;
 
 /// Offsets within a TriMesh extra header (relative to mesh extra start, i.e.
@@ -434,7 +434,7 @@ pub(crate) const MAX_FACE_SIZE: usize = 32;
 ///
 /// Verified against `InputBinary::ResetTriMeshParts` (`0x004a0c00`)
 /// and Ghidra struct `MdlNodeTriMesh` (412 bytes).
-/// See `docs/notes/evidence_log.md` §MdlNodeTriMesh.
+/// See `docs/notes/mdl_mdx.md` §MdlNodeTriMesh.
 pub(crate) mod mesh_offsets {
     /// `gen_vertices` function pointer stub (u32). Extra +0x00.
     ///
@@ -591,7 +591,7 @@ pub(crate) mod mesh_offsets {
     /// MDL content blob. This is the embedded vertex position array, always
     /// present in vanilla files even when MDX data exists.
     ///
-    /// See `docs/notes/evidence_log.md` -- MDX Data Offset Semantics.
+    /// See `docs/notes/mdl_mdx.md` -- MDX Data Offset Semantics.
     pub const VERT_ARRAY_OFFSET: usize = 0x148;
 
     // --- MDX vertex attribute layout fields ---
@@ -599,7 +599,7 @@ pub(crate) mod mesh_offsets {
     // companion file and where each attribute sits within each vertex's stride.
     //
     // Verified via Ghidra struct `MdlNodeTriMesh` and vanilla K1 hex dumps.
-    // See `docs/notes/evidence_log.md` §MDX Vertex Layout.
+    // See `docs/notes/mdl_mdx.md` §MDX Vertex Layout.
 
     /// MDX vertex attribute flags bitfield (u32). Extra +0x100.
     ///
@@ -642,7 +642,7 @@ pub(crate) mod mesh_offsets {
 ///
 /// Verified via `InputBinary::ResetSkin` (`0x004a01b0`) and Ghidra struct
 /// `MdlNodeSkin` (512 bytes total).
-/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 pub(crate) mod skin_offsets {
     /// Weights CExoArrayList header start (12 bytes). Extra +0x00.
     ///
@@ -704,7 +704,7 @@ pub(crate) mod skin_offsets {
 ///
 /// Verified via `InputBinary::ResetAnim` (`0x004a0060`) and Ghidra struct
 /// `MdlNodeAnimMesh` (468 bytes total).
-/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 pub(crate) mod anim_mesh_offsets {
     /// Animation sampling period (f32). Extra +0x00.
     pub const SAMPLE_PERIOD: usize = 0x00;
@@ -757,7 +757,7 @@ pub(crate) mod anim_mesh_offsets {
 /// i.e. byte 0x19C from the node base, immediately after the TriMesh header).
 ///
 /// Verified via `ResetMdlNode` inline processing and `ResetAABBTree`
-/// (`0x004a0260`). See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// (`0x004a0260`). See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 pub(crate) mod aabb_offsets {
     /// Root AABB tree pointer (u32, relocated). Extra +0x00.
     pub const TREE_PTR: usize = 0x00;
@@ -768,7 +768,7 @@ pub(crate) mod aabb_offsets {
 ///
 /// Verified via `InputBinary::ResetDangly` (`0x004a0100`) and Ghidra struct
 /// `MdlNodeDanglyMesh` (440 bytes total).
-/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 pub(crate) mod dangly_offsets {
     /// Per-vertex constraint values CExoArrayList pointer (u32, relocated). Extra +0x00.
     pub const CONSTRAINTS_PTR: usize = 0x00;
@@ -793,7 +793,7 @@ pub(crate) mod dangly_offsets {
 ///
 /// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`).
 /// Semantic names from kotorblender (`reader.py` saber reading path).
-/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 pub(crate) mod saber_offsets {
     /// Saber vertex positions pointer (u32, relocated). Extra +0x00.
     ///
@@ -824,7 +824,7 @@ pub(crate) const NUM_SABER_VERTS: usize = 176;
 ///
 /// Node type constants verified at `0x00740a18` in `swkotor.exe`:
 /// `0x01, 0x03, 0x05, 0x09, 0x11, 0x21, 0x61, 0xA1, 0x121, 0x221, 0x401, 0x821`.
-/// See `docs/notes/evidence_log.md` ResetMdlNode.
+/// See `docs/notes/mdl_mdx.md` ResetMdlNode.
 pub mod node_flags {
     /// Node has a header (always set).
     pub const HEADER: u32 = 0x0001;
@@ -915,7 +915,7 @@ pub struct MdlNode {
     ///
     /// The fields at +0x08 (name pointer) and +0x0C (parent pointer) are
     /// relocated pointers handled by the writer; they are not stored here.
-    /// See `docs/notes/evidence_log.md` §MdlNode Binary Layout.
+    /// See `docs/notes/mdl_mdx.md` §MdlNode Binary Layout.
     pub header_padding_06: [u8; 2],
 }
 

@@ -249,7 +249,7 @@ bounding_max = [max of all positions[i][0], max of [1], max of [2]]
 **What it is**: Minimum bounding sphere enclosing all vertices. Used by the
 engine for frustum culling (`PartTriMesh::GetMinimumSphere` at `0x00443330`).
 
-**Engine algorithm** (from Ghidra, confirmed in evidence_log.md):
+**Engine algorithm** (from Ghidra, confirmed in mdl_mdx.md):
 ```
 center = average of all vertex positions (centroid)
 radius = max distance from center to any vertex
@@ -281,7 +281,7 @@ node splits space along an axis; leaf nodes reference a single face.
 **When needed**: Only for `MdlNodeData::Aabb` nodes (walkmesh-like collision
 geometry). Regular render meshes don't have AABB trees.
 
-**Node layout**: 40 bytes (see evidence_log.md and MEMORY.md for full struct).
+**Node layout**: 40 bytes (see mdl_mdx.md for full struct).
 
 **Build algorithm**: Recursive spatial partition:
 1. Compute AABB of all face centroids.

@@ -34,7 +34,7 @@ Current release positioning: `v0.2.0` is the baseline release. Active work is mo
 *   **MDL inspection spike**: Initial binary MDL reader/inspector
 
 ### Phase 8: Observability & Backend Hardening
-*   **Roundtrip parity audit**: Byte-exact roundtrip assertions for all 17 format modules. Reserved fields preserved verbatim across ERF, RIM, TLK, KEY, TGA, and others. Engine behavior cross-referenced via Ghidra evidence log (`docs/notes/evidence_log.md`).
+*   **Roundtrip parity audit**: Byte-exact roundtrip assertions for all 17 format modules. Reserved fields preserved verbatim across ERF, RIM, TLK, KEY, TGA, and others. Engine behavior cross-referenced via Ghidra evidence notes (`docs/notes/`).
 *   **Tracing instrumentation**: All `rakata-formats` public APIs instrumented with `tracing::instrument` spans behind the optional `tracing` feature gate. Structured `bytes_len` field on every `from_bytes` entry point. Zero cost when feature is disabled.
 
 ## Active Development
@@ -49,7 +49,7 @@ Current release positioning: `v0.2.0` is the baseline release. Active work is mo
     *   Full binary reader/writer graduating from the Phase 7 inspection spike.
     *   Covers geometry, node hierarchy, controllers, and MDX vertex data.
     *   Non-skin-first MDX ordering matches vanilla; future: auto-detect ordering for files from mdlops/PyKotor to support reading and re-exporting modded assets with correct vanilla-format output.
-    *   Ghidra audit complete: all node types, binary header layouts, and MDX data flow documented in `docs/notes/evidence_log.md`.
+    *   Ghidra audit complete: all node types, binary header layouts, and MDX data flow documented in `docs/notes/mdl_mdx.md`.
     *   **In-game verified** (2026-03-04): 2832/2832 models parse + roundtrip; all models load, animate, and render correctly in K1.
     *   **ASCII I/O** complete: writer emits text format matching mdledit output; reader parses ASCII back to `Mdl` struct for full binary-ASCII round-trip. Cross-validated for all node types, controllers, and animations. Enables modder workflows and interop with mdledit/kotorblender.
 3.  **Resource linter (Priority: High)**:

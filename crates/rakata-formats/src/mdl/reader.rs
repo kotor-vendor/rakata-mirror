@@ -722,7 +722,7 @@ fn read_node(
         current_offset += EMITTER_EXTRA_SIZE;
     }
     // Camera: 0 extra bytes beyond the base node header (Ghidra-verified,
-    // see evidence_log.md: Non-Mesh Node Type Structs).
+    // see mdl_mdx.md: Non-Mesh Node Type Structs).
     // No offset adjustment needed.
     if (flags & node_flags::REFERENCE) != 0 {
         current_offset += REFERENCE_EXTRA_SIZE;
@@ -1502,7 +1502,7 @@ fn read_quat_array(bytes: &[u8], ptr: usize, count: usize) -> Result<Vec<[f32; 4
 /// Reads a Reference node header (36 extra bytes after the base node header).
 ///
 /// Layout: `ref_model` (char[32]) + `reattachable` (i32).
-/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
+/// See `docs/notes/mdl_mdx.md` §Non-Mesh Node Type Structs.
 fn read_reference_header(bytes: &[u8], offset: usize) -> Result<MdlReference, MdlError> {
     check_slice_in_bounds(bytes, offset, REFERENCE_EXTRA_SIZE, "reference_header")?;
 
@@ -1519,13 +1519,13 @@ fn read_reference_header(bytes: &[u8], offset: usize) -> Result<MdlReference, Md
 ///
 /// Scalar fields are parsed into typed fields. Array headers (5 × 12 bytes)
 /// are preserved as raw bytes since they contain file-relative pointers.
-/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
+/// See `docs/notes/mdl_mdx.md` §Non-Mesh Node Type Structs.
 /// Reads Light extension fields (92 extra bytes after the base node header).
 ///
 /// Parses scalar fields and follows CExoArrayList pointers for flare data:
 /// sizes, positions, color shifts, and texture names.
 ///
-/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
+/// See `docs/notes/mdl_mdx.md` §Non-Mesh Node Type Structs.
 fn read_light_header(bytes: &[u8], offset: usize) -> Result<MdlLight, MdlError> {
     check_slice_in_bounds(bytes, offset, LIGHT_EXTRA_SIZE, "light_header")?;
 
@@ -1626,7 +1626,7 @@ fn read_light_header(bytes: &[u8], offset: usize) -> Result<MdlLight, MdlError> 
 /// Reads an Emitter node header (224 extra bytes after the base node header).
 ///
 /// All fields are inline fixed-size data — no pointer relocation needed.
-/// See `docs/notes/evidence_log.md` §Non-Mesh Node Type Structs.
+/// See `docs/notes/mdl_mdx.md` §Non-Mesh Node Type Structs.
 fn read_emitter_header(bytes: &[u8], offset: usize) -> Result<super::types::MdlEmitter, MdlError> {
     check_slice_in_bounds(bytes, offset, EMITTER_EXTRA_SIZE, "emitter_header")?;
 
@@ -1687,7 +1687,7 @@ fn read_emitter_header(bytes: &[u8], offset: usize) -> Result<super::types::MdlE
 /// MDL content blob. At runtime, `PartDanglyMesh` (`0x00447980`) copies these
 /// into a GL vertex pool for the dangly physics simulation.
 ///
-/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 fn read_dangly_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlDangly, MdlError> {
     check_slice_in_bounds(bytes, offset, DANGLY_EXTRA_SIZE, "dangly_extra")?;
 
@@ -1748,7 +1748,7 @@ fn read_dangly_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlDa
 ///
 /// All fields are fully typed — no raw blob is preserved.
 ///
-/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin, MdlError> {
     check_slice_in_bounds(bytes, offset, SKIN_EXTRA_SIZE, "skin_extra")?;
 
@@ -1859,7 +1859,7 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
 /// - Runtime fields at +0x1C..+0x37: always zero in authored files, preserved
 ///   for roundtrip fidelity.
 ///
-/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 fn read_anim_mesh_extra(
     bytes: &[u8],
     offset: usize,
@@ -1924,7 +1924,7 @@ fn read_anim_mesh_extra(
 /// pointers — each node is 40 bytes containing bounding box, child
 /// pointers, face index, and split direction flags.
 ///
-/// See `docs/notes/evidence_log.md` §AABB Tree Node Layout.
+/// See `docs/notes/mdl_mdx.md` §AABB Tree Node Layout.
 fn read_aabb_extra(
     bytes: &[u8],
     offset: usize,
@@ -1952,7 +1952,7 @@ fn read_aabb_extra(
 /// Each node is 40 bytes on disk. Child pointers are content-blob-relative
 /// offsets (0 = no child / leaf). The tree is followed depth-first.
 ///
-/// See `docs/notes/evidence_log.md` §AABB Tree Node Layout.
+/// See `docs/notes/mdl_mdx.md` §AABB Tree Node Layout.
 fn read_aabb_tree(bytes: &[u8], ptr: usize) -> Result<AabbNode, MdlError> {
     const AABB_NODE_SIZE: usize = 40;
 
@@ -2002,7 +2002,7 @@ fn read_aabb_tree(bytes: &[u8], ptr: usize) -> Result<AabbNode, MdlError> {
 /// GL pool IDs. All fields are preserved as raw bytes — the data pointers
 /// contain file-relative offsets and the GL pool IDs are runtime-only values.
 ///
-/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 /// Reads Saber extension fields (20 extra bytes after the TriMesh header).
 ///
 /// Structurally parses the three saber vertex arrays (positions, UVs, normals)
@@ -2011,7 +2011,7 @@ fn read_aabb_tree(bytes: &[u8], ptr: usize) -> Result<AabbNode, MdlError> {
 /// Semantic names from kotorblender: `off_saber_verts`, `off_saber_uv`,
 /// `off_saber_normals`.
 ///
-/// See `docs/notes/evidence_log.md` §Mesh Subtype Structs.
+/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 fn read_saber_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSaber, MdlError> {
     check_slice_in_bounds(bytes, offset, SABER_EXTRA_SIZE, "saber_extra")?;
 

@@ -17,7 +17,7 @@ To minimize derivative risk and ensure long-term maintainability (see [`docs/LEG
 4.  **Reverse Engineering**:
     *   Behavior verification via disassembly tools (e.g., Ghidra) is allowed for interoperability analysis.
     *   Do not copy decompiled code into source files.
-    *   Record findings as paraphrased behavior notes in [`docs/notes/evidence_log.md`](notes/evidence_log.md).
+    *   Record findings as paraphrased behavior notes in the appropriate file under [`docs/notes/`](notes/README.md).
 
 ### What belongs in the evidence log
 

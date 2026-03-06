@@ -13,14 +13,15 @@ use std::collections::HashMap;
 use std::io::BufRead;
 
 use super::ascii_names::{
-    classification_from_ascii, controller_from_ascii_name, node_type_context, NodeTypeContext,
+    classification_from_ascii, controller_from_ascii_name, is_non_controller_keyword,
+    node_data_from_ascii_name, node_type_context, NodeTypeContext,
 };
 use super::ascii_writer::MdlAsciiError;
 use super::controllers::{MdlController, MdlControllerType, MdlKey, CTRL_FLAG_BEZIER};
 use super::orientation::axis_angle_to_quat;
 use super::types::{
     AabbNode, MdlAabb, MdlAnimMesh, MdlDangly, MdlEmitter, MdlFace, MdlLight, MdlMesh, MdlNodeData,
-    MdlReference, MdlSaber, MdlSkin,
+    MdlReference, MdlSkin,
 };
 use super::{
     collect_geo_positions, count_anim_nodes, count_nodes, Mdl, MdlAnimEvent, MdlAnimNode,
@@ -390,66 +391,7 @@ fn parse_geometry_node(
 }
 
 fn node_data_from_type_str(s: &str) -> MdlNodeData {
-    if eq_ci(s, "trimesh") {
-        MdlNodeData::Mesh(MdlMesh::default())
-    } else if eq_ci(s, "skin") {
-        MdlNodeData::Skin(MdlSkin {
-            mesh: MdlMesh::default(),
-            mdx_bone_weights_offset: -1,
-            mdx_bone_indices_offset: -1,
-            bonemap: Vec::new(),
-            qbone_ref_inv: Vec::new(),
-            tbone_ref_inv: Vec::new(),
-            bone_constant_indices: Vec::new(),
-            bone_node_numbers: [0u16; 16],
-        })
-    } else if eq_ci(s, "danglymesh") {
-        MdlNodeData::Dangly(MdlDangly {
-            mesh: MdlMesh::default(),
-            constraints: Vec::new(),
-            displacement: 0.0,
-            tightness: 0.0,
-            period: 0.0,
-            dangly_vertices: Vec::new(),
-        })
-    } else if eq_ci(s, "aabb") {
-        MdlNodeData::Aabb(MdlAabb {
-            mesh: MdlMesh::default(),
-            aabb_tree: None,
-        })
-    } else if eq_ci(s, "lightsaber") {
-        MdlNodeData::Saber(MdlSaber {
-            mesh: MdlMesh::default(),
-            saber_verts: Vec::new(),
-            saber_uvs: Vec::new(),
-            saber_normals: Vec::new(),
-            gl_pool_vert: 0,
-            gl_pool_index: 0,
-        })
-    } else if eq_ci(s, "light") {
-        MdlNodeData::Light(MdlLight::default())
-    } else if eq_ci(s, "emitter") {
-        MdlNodeData::Emitter(MdlEmitter::default())
-    } else if eq_ci(s, "reference") {
-        MdlNodeData::Reference(MdlReference::default())
-    } else if eq_ci(s, "animmesh") {
-        MdlNodeData::AnimMesh(MdlAnimMesh {
-            mesh: MdlMesh::default(),
-            sample_period: 0.0,
-            anim_verts: Vec::new(),
-            anim_t_verts: Vec::new(),
-            data_ptr_1: 0,
-            data_count_1: 0,
-            padding_24: 0,
-            anim_vertices_ptr: 0,
-            anim_tex_vertices_ptr: 0,
-            anim_vertices_count: 0,
-            anim_tex_vertices_count: 0,
-        })
-    } else {
-        // "dummy" or unknown -> Base
-        MdlNodeData::Base
-    }
+    node_data_from_ascii_name(s)
 }
 
 // ---------------------------------------------------------------------------
@@ -638,125 +580,6 @@ fn resolve_controller_type_optional(name: &str, ctx: NodeTypeContext) -> Option<
         }
     }
     None
-}
-
-/// Returns true for keywords that should NOT be interpreted as inline
-/// controllers, even if they could parse as float values.
-fn is_non_controller_keyword(name: &str) -> bool {
-    // This list covers all mesh, light, emitter, dangly, aabb, skin,
-    // animmesh, reference fields that could collide with controller names.
-    const KEYWORDS: &[&str] = &[
-        "parent",
-        "bitmap",
-        "bitmap2",
-        "texture0",
-        "texture1",
-        "diffuse",
-        "ambient",
-        "transparencyhint",
-        "animateuv",
-        "uvdirectionx",
-        "uvdirectiony",
-        "uvjitter",
-        "uvjitterspeed",
-        "lightmapped",
-        "rotatetexture",
-        "m_bisbackgroundgeometry",
-        "shadow",
-        "beaming",
-        "render",
-        "verts",
-        "faces",
-        "tverts",
-        "tverts0",
-        "tverts1",
-        "tverts2",
-        "tverts3",
-        "colors",
-        "tangentspace",
-        "dirt_enabled",
-        "dirt_texture",
-        "dirt_worldspace",
-        "hologram_donotdraw",
-        "inv_count",
-        "weights",
-        "skinweights",
-        "constraints",
-        "displacement",
-        "tightness",
-        "period",
-        "aabb",
-        "lightpriority",
-        "ambientonly",
-        "ndynamictype",
-        "affectdynamic",
-        "generateflare",
-        "fadinglight",
-        "flareradius",
-        "lensflares",
-        "texturenames",
-        "flarepositions",
-        "flaresizes",
-        "flarecolorshifts",
-        "deadspace",
-        "blastradius",
-        "blastlength",
-        "numbranches",
-        "controlptsmoothing",
-        "xgrid",
-        "ygrid",
-        "spawntype",
-        "update",
-        "blend",
-        "texture",
-        "chunkname",
-        "twosidedtex",
-        "loop",
-        "renderorder",
-        "m_bframeblending",
-        "m_sdepthtexturename",
-        "p2p",
-        "p2p_sel",
-        "affectedbywind",
-        "m_istinted",
-        "bounce",
-        "random",
-        "inherit",
-        "inheritvel",
-        "inherit_local",
-        "splat",
-        "inherit_part",
-        "depth_texture",
-        "refmodel",
-        "reattachable",
-        "sampleperiod",
-        "animverts",
-        "animtverts",
-        "bmin",
-        "bmax",
-        "endnode",
-        "endmodelgeom",
-        "donemodel",
-        "doneanim",
-        "beginmodelgeom",
-        "newmodel",
-        "newanim",
-        "node",
-        "endlist",
-        "compress_quaternions",
-        "headlink",
-        "setanimationscale",
-        "ignorefog",
-        "classification",
-        "classification_unk1",
-        "setsupermodel",
-        "length",
-        "transtime",
-        "animroot",
-        "event",
-    ];
-    let lower = name.to_ascii_lowercase();
-    KEYWORDS.contains(&lower.as_str())
 }
 
 // ---------------------------------------------------------------------------

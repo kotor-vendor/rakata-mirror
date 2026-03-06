@@ -12,7 +12,10 @@
 //! against `MdlNodeEmitter::InternalParseField` at `0x004658b0` via Ghidra.
 
 use super::controllers::MdlControllerType;
-use super::types::MdlNodeData;
+use super::types::{
+    MdlAabb, MdlAnimMesh, MdlDangly, MdlEmitter, MdlLight, MdlNodeData, MdlReference, MdlSaber,
+    MdlSkin,
+};
 
 /// Node type context for disambiguating controller names.
 ///
@@ -243,6 +246,155 @@ pub fn node_type_context(data: &MdlNodeData) -> NodeTypeContext {
         | MdlNodeData::Saber(_)
         | MdlNodeData::Reference(_) => NodeTypeContext::Mesh,
     }
+}
+
+/// Returns the default [`MdlNodeData`] variant for an ASCII node type string.
+///
+/// Case-insensitive. Unrecognized strings (including `"dummy"`) produce
+/// [`MdlNodeData::Base`].
+pub fn node_data_from_ascii_name(name: &str) -> MdlNodeData {
+    if name.eq_ignore_ascii_case("trimesh") {
+        MdlNodeData::Mesh(Default::default())
+    } else if name.eq_ignore_ascii_case("skin") {
+        MdlNodeData::Skin(MdlSkin::default())
+    } else if name.eq_ignore_ascii_case("danglymesh") {
+        MdlNodeData::Dangly(MdlDangly::default())
+    } else if name.eq_ignore_ascii_case("aabb") {
+        MdlNodeData::Aabb(MdlAabb::default())
+    } else if name.eq_ignore_ascii_case("lightsaber") {
+        MdlNodeData::Saber(MdlSaber::default())
+    } else if name.eq_ignore_ascii_case("light") {
+        MdlNodeData::Light(MdlLight::default())
+    } else if name.eq_ignore_ascii_case("emitter") {
+        MdlNodeData::Emitter(MdlEmitter::default())
+    } else if name.eq_ignore_ascii_case("reference") {
+        MdlNodeData::Reference(MdlReference::default())
+    } else if name.eq_ignore_ascii_case("animmesh") {
+        MdlNodeData::AnimMesh(MdlAnimMesh::default())
+    } else {
+        MdlNodeData::Base
+    }
+}
+
+/// Returns true for ASCII MDL keywords that should NOT be interpreted as
+/// inline controllers, even if they could parse as float values.
+///
+/// This list covers all mesh, light, emitter, dangly, aabb, skin, animmesh,
+/// and reference fields, plus structural keywords (node/endnode, model
+/// header directives, animation directives).
+pub fn is_non_controller_keyword(name: &str) -> bool {
+    const KEYWORDS: &[&str] = &[
+        "parent",
+        "bitmap",
+        "bitmap2",
+        "texture0",
+        "texture1",
+        "diffuse",
+        "ambient",
+        "transparencyhint",
+        "animateuv",
+        "uvdirectionx",
+        "uvdirectiony",
+        "uvjitter",
+        "uvjitterspeed",
+        "lightmapped",
+        "rotatetexture",
+        "m_bisbackgroundgeometry",
+        "shadow",
+        "beaming",
+        "render",
+        "verts",
+        "faces",
+        "tverts",
+        "tverts0",
+        "tverts1",
+        "tverts2",
+        "tverts3",
+        "colors",
+        "tangentspace",
+        "dirt_enabled",
+        "dirt_texture",
+        "dirt_worldspace",
+        "hologram_donotdraw",
+        "inv_count",
+        "weights",
+        "skinweights",
+        "constraints",
+        "displacement",
+        "tightness",
+        "period",
+        "aabb",
+        "lightpriority",
+        "ambientonly",
+        "ndynamictype",
+        "affectdynamic",
+        "generateflare",
+        "fadinglight",
+        "flareradius",
+        "lensflares",
+        "texturenames",
+        "flarepositions",
+        "flaresizes",
+        "flarecolorshifts",
+        "deadspace",
+        "blastradius",
+        "blastlength",
+        "numbranches",
+        "controlptsmoothing",
+        "xgrid",
+        "ygrid",
+        "spawntype",
+        "update",
+        "blend",
+        "texture",
+        "chunkname",
+        "twosidedtex",
+        "loop",
+        "renderorder",
+        "m_bframeblending",
+        "m_sdepthtexturename",
+        "p2p",
+        "p2p_sel",
+        "affectedbywind",
+        "m_istinted",
+        "bounce",
+        "random",
+        "inherit",
+        "inheritvel",
+        "inherit_local",
+        "splat",
+        "inherit_part",
+        "depth_texture",
+        "refmodel",
+        "reattachable",
+        "sampleperiod",
+        "animverts",
+        "animtverts",
+        "bmin",
+        "bmax",
+        "endnode",
+        "endmodelgeom",
+        "donemodel",
+        "doneanim",
+        "beginmodelgeom",
+        "newmodel",
+        "newanim",
+        "node",
+        "endlist",
+        "compress_quaternions",
+        "headlink",
+        "setanimationscale",
+        "ignorefog",
+        "classification",
+        "classification_unk1",
+        "setsupermodel",
+        "length",
+        "transtime",
+        "animroot",
+        "event",
+    ];
+    let lower = name.to_ascii_lowercase();
+    KEYWORDS.contains(&lower.as_str())
 }
 
 #[cfg(test)]

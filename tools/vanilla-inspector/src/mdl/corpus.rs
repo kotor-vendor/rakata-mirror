@@ -420,9 +420,21 @@ fn print_report(s: &CorpusStats) {
 
     // MDL diff-byte histogram
     if !s.mdl_diff_sizes.is_empty() {
-        let bucket_1_4 = s.mdl_diff_sizes.iter().filter(|&&n| (1..=4).contains(&n)).count();
-        let bucket_5_20 = s.mdl_diff_sizes.iter().filter(|&&n| (5..=20).contains(&n)).count();
-        let bucket_21_100 = s.mdl_diff_sizes.iter().filter(|&&n| (21..=100).contains(&n)).count();
+        let bucket_1_4 = s
+            .mdl_diff_sizes
+            .iter()
+            .filter(|&&n| (1..=4).contains(&n))
+            .count();
+        let bucket_5_20 = s
+            .mdl_diff_sizes
+            .iter()
+            .filter(|&&n| (5..=20).contains(&n))
+            .count();
+        let bucket_21_100 = s
+            .mdl_diff_sizes
+            .iter()
+            .filter(|&&n| (21..=100).contains(&n))
+            .count();
         let bucket_101_1000 = s
             .mdl_diff_sizes
             .iter()

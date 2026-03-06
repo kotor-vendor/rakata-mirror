@@ -115,10 +115,11 @@ impl GameResources {
         }
 
         // Fall back to KEY/BIF.
-        if let Some(data) = self.chitin.key_file().resource(
-            &resref.parse().unwrap_or_default(),
-            type_code,
-        )? {
+        if let Some(data) = self
+            .chitin
+            .key_file()
+            .resource(&resref.parse().unwrap_or_default(), type_code)?
+        {
             return Ok(Some((data, "KEY/BIF".to_string())));
         }
 
@@ -153,8 +154,10 @@ impl GameResources {
 
         // Fall back to KEY/BIF.
         let resref_parsed = resref.parse().unwrap_or_default();
-        if let Some(primary_data) =
-            self.chitin.key_file().resource(&resref_parsed, primary_code)?
+        if let Some(primary_data) = self
+            .chitin
+            .key_file()
+            .resource(&resref_parsed, primary_code)?
         {
             let companion_data = self
                 .chitin
@@ -228,7 +231,14 @@ impl GameResources {
         for rim_path in &self.rim_paths {
             let rim = read_rim_file(rim_path)?;
             let label = rim_label(rim_path);
-            for_each_pair_in_rim(&rim, primary_code, companion_code, &label, &mut seen, &mut f);
+            for_each_pair_in_rim(
+                &rim,
+                primary_code,
+                companion_code,
+                &label,
+                &mut seen,
+                &mut f,
+            );
         }
 
         // KEY/BIF resources.

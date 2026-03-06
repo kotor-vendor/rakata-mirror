@@ -139,7 +139,11 @@ fn count_orphan_floats(mdl: &Mdl) -> (usize, usize) {
 
 fn count_orphan_in_node(node: &MdlNode) -> usize {
     node.orphan_controller_data.len()
-        + node.children.iter().map(count_orphan_in_node).sum::<usize>()
+        + node
+            .children
+            .iter()
+            .map(count_orphan_in_node)
+            .sum::<usize>()
 }
 
 fn count_orphan_in_anim_node(node: &MdlAnimNode) -> usize {

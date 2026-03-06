@@ -29,6 +29,9 @@ fn main() {
             } => mdl::inspect::run(&game_dir, &resref, output.as_deref()),
             mdl::MdlCommand::Corpus { game_dir } => mdl::corpus::run(&game_dir),
             mdl::MdlCommand::AsciiCorpus { game_dir } => mdl::ascii_corpus::run(&game_dir),
+            mdl::MdlCommand::RewriteAll { game_dir, output } => {
+                mdl::rewrite_all::run(&game_dir, &output);
+            }
         },
     }
 }

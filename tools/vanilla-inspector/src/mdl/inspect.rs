@@ -5,9 +5,7 @@ use std::path::Path;
 
 use rakata_core::ResourceType;
 use rakata_extract::GameResources;
-use rakata_formats::{
-    read_mdl_from_bytes, write_mdl_with_mdx_to_vec, MdlNode, MdlNodeData,
-};
+use rakata_formats::{read_mdl_from_bytes, write_mdl_with_mdx_to_vec, MdlNode, MdlNodeData};
 
 use crate::mdl::compare;
 
@@ -23,19 +21,18 @@ pub fn run(game_dir: &Path, resref: &str, output_dir: Option<&Path>) {
 
     let target = resref.to_lowercase();
 
-    let (mdl_data, mdx_data, source) = match game
-        .find_pair(&target, ResourceType::Mdl, ResourceType::Mdx)
-    {
-        Ok(Some(result)) => result,
-        Ok(None) => {
-            eprintln!("Model '{}' not found", resref);
-            std::process::exit(1);
-        }
-        Err(e) => {
-            eprintln!("Error searching archives: {}", e);
-            std::process::exit(1);
-        }
-    };
+    let (mdl_data, mdx_data, source) =
+        match game.find_pair(&target, ResourceType::Mdl, ResourceType::Mdx) {
+            Ok(Some(result)) => result,
+            Ok(None) => {
+                eprintln!("Model '{}' not found", resref);
+                std::process::exit(1);
+            }
+            Err(e) => {
+                eprintln!("Error searching archives: {}", e);
+                std::process::exit(1);
+            }
+        };
 
     println!("Source: {}", source);
     println!(
@@ -90,10 +87,8 @@ pub fn run(game_dir: &Path, resref: &str, output_dir: Option<&Path>) {
         if let Some(orig_mdx) = mdx_data.as_deref() {
             fs::write(&orig_mdx_path, orig_mdx).expect("failed to write orig mdx");
         }
-        fs::write(&written_mdl_path, &write_result.mdl_bytes)
-            .expect("failed to write written mdl");
-        fs::write(&written_mdx_path, &write_result.mdx_bytes)
-            .expect("failed to write written mdx");
+        fs::write(&written_mdl_path, &write_result.mdl_bytes).expect("failed to write written mdl");
+        fs::write(&written_mdx_path, &write_result.mdx_bytes).expect("failed to write written mdx");
         println!("Wrote roundtrip artifacts to {}", dir.display());
     }
 }
@@ -172,14 +167,17 @@ fn print_mesh_offset_deltas(a: &rakata_formats::Mdl, b: &rakata_formats::Mdl, ma
         if la.differs_from(lb) {
             let mut line = format!(
                 "  mesh delta: {} [{}] vtx={}/{} pos={}/{} faces={}/{}",
-                la.path, la.variant, la.vertex_count, lb.vertex_count, la.pos_len, lb.pos_len,
-                la.face_len, lb.face_len,
+                la.path,
+                la.variant,
+                la.vertex_count,
+                lb.vertex_count,
+                la.pos_len,
+                lb.pos_len,
+                la.face_len,
+                lb.face_len,
             );
             if la.bonemap_len > 0 || lb.bonemap_len > 0 {
-                line.push_str(&format!(
-                    " bonemap={}/{}",
-                    la.bonemap_len, lb.bonemap_len,
-                ));
+                line.push_str(&format!(" bonemap={}/{}", la.bonemap_len, lb.bonemap_len,));
             }
             if la.constraints_len > 0 || lb.constraints_len > 0 {
                 line.push_str(&format!(

@@ -1005,7 +1005,7 @@ fn format_float(v: f32) -> String {
         return raw;
     }
 
-    let s = format!("{v}");
+    let s = v.to_string();
 
     // Rust's Display may output scientific notation for edge cases;
     // normalize to our format.

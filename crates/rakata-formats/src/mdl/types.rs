@@ -320,16 +320,16 @@ impl MdlMesh {
             cz += pos[2] as f64;
         }
         let center = [(cx / n) as f32, (cy / n) as f32, (cz / n) as f32];
-        let mut max_dist_sq = 0.0f32;
-        for pos in &self.positions {
-            let dx = pos[0] - center[0];
-            let dy = pos[1] - center[1];
-            let dz = pos[2] - center[2];
-            let dist_sq = dx * dx + dy * dy + dz * dz;
-            if dist_sq > max_dist_sq {
-                max_dist_sq = dist_sq;
-            }
-        }
+        let max_dist_sq = self
+            .positions
+            .iter()
+            .map(|pos| {
+                let dx = pos[0] - center[0];
+                let dy = pos[1] - center[1];
+                let dz = pos[2] - center[2];
+                dx * dx + dy * dy + dz * dz
+            })
+            .fold(0.0f32, f32::max);
         Some((center, max_dist_sq.sqrt()))
     }
 
@@ -342,24 +342,27 @@ impl MdlMesh {
         if positions.is_empty() {
             return 0.0;
         }
-        let mut total = 0.0f64;
-        for face in &self.faces {
-            let v0 = face.vertex_indices[0] as usize;
-            let v1 = face.vertex_indices[1] as usize;
-            let v2 = face.vertex_indices[2] as usize;
-            if v0 >= positions.len() || v1 >= positions.len() || v2 >= positions.len() {
-                continue;
-            }
-            let p0 = positions[v0];
-            let p1 = positions[v1];
-            let p2 = positions[v2];
-            let e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
-            let e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
-            let cx = (e1[1] as f64) * (e2[2] as f64) - (e1[2] as f64) * (e2[1] as f64);
-            let cy = (e1[2] as f64) * (e2[0] as f64) - (e1[0] as f64) * (e2[2] as f64);
-            let cz = (e1[0] as f64) * (e2[1] as f64) - (e1[1] as f64) * (e2[0] as f64);
-            total += (cx * cx + cy * cy + cz * cz).sqrt() * 0.5;
-        }
+        let total: f64 = self
+            .faces
+            .iter()
+            .filter_map(|face| {
+                let v0 = face.vertex_indices[0] as usize;
+                let v1 = face.vertex_indices[1] as usize;
+                let v2 = face.vertex_indices[2] as usize;
+                if v0 >= positions.len() || v1 >= positions.len() || v2 >= positions.len() {
+                    return None;
+                }
+                let p0 = positions[v0];
+                let p1 = positions[v1];
+                let p2 = positions[v2];
+                let e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+                let e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+                let cx = (e1[1] as f64) * (e2[2] as f64) - (e1[2] as f64) * (e2[1] as f64);
+                let cy = (e1[2] as f64) * (e2[0] as f64) - (e1[0] as f64) * (e2[2] as f64);
+                let cz = (e1[0] as f64) * (e2[1] as f64) - (e1[1] as f64) * (e2[0] as f64);
+                Some((cx * cx + cy * cy + cz * cz).sqrt() * 0.5)
+            })
+            .sum();
         total as f32
     }
 

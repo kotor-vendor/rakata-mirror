@@ -36,9 +36,9 @@ pub fn read_mdl_ascii<R: BufRead>(reader: R) -> Result<Mdl, MdlAsciiError> {
     let mut raw_lines = Vec::new();
     for (i, line) in reader.lines().enumerate() {
         let line = line.map_err(MdlAsciiError::Io)?;
-        let trimmed = line.trim().to_string();
+        let trimmed = line.trim();
         if !trimmed.is_empty() && !trimmed.starts_with('#') {
-            raw_lines.push((i + 1, trimmed));
+            raw_lines.push((i + 1, trimmed.to_string()));
         }
     }
     let mut parser = AsciiParser {

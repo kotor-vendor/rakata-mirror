@@ -347,17 +347,8 @@ impl MdlWriter {
         // DFS order is preserved because `deferred_mdx` was populated in DFS
         // order and we use a stable partition.
         let entries: Vec<DeferredMdxEntry> = std::mem::take(&mut self.deferred_mdx);
-        let mut non_skin: Vec<usize> = Vec::new();
-        let mut skin: Vec<usize> = Vec::new();
-        for (i, entry) in entries.iter().enumerate() {
-            if entry.is_skin {
-                &mut skin
-            } else {
-                &mut non_skin
-            }
-            .push(i);
-        }
-
+        let (non_skin, skin): (Vec<usize>, Vec<usize>) =
+            (0..entries.len()).partition(|&i| !entries[i].is_skin);
         let ordered: Vec<usize> = non_skin.into_iter().chain(skin).collect();
 
         for idx in &ordered {

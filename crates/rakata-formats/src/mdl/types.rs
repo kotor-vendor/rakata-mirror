@@ -799,6 +799,22 @@ pub struct MdlSkin {
     pub bone_node_numbers: [u16; 16],
 }
 
+impl Default for MdlSkin {
+    /// Defaults with MDX bone offsets set to -1 (not present).
+    fn default() -> Self {
+        Self {
+            mesh: MdlMesh::default(),
+            mdx_bone_weights_offset: -1,
+            mdx_bone_indices_offset: -1,
+            bonemap: Vec::new(),
+            qbone_ref_inv: Vec::new(),
+            tbone_ref_inv: Vec::new(),
+            bone_constant_indices: Vec::new(),
+            bone_node_numbers: [0u16; 16],
+        }
+    }
+}
+
 /// Animated mesh with per-frame vertex sets.
 ///
 /// Extends [`MdlMesh`] with animated vertex positions and texture coordinates
@@ -811,7 +827,7 @@ pub struct MdlSkin {
 /// Verified via `InputBinary::ResetAnim` (`0x004a0060`) and Ghidra struct
 /// `MdlNodeAnimMesh` (468 bytes total = 412 TriMesh + 56 extra).
 /// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct MdlAnimMesh {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
@@ -855,7 +871,7 @@ pub struct MdlAnimMesh {
 /// Verified via `InputBinary::ResetDangly` (`0x004a0100`) and Ghidra struct
 /// `MdlNodeDanglyMesh` (440 bytes total = 412 TriMesh + 28 extra).
 /// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct MdlDangly {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
@@ -896,7 +912,7 @@ pub struct MdlDangly {
 ///
 /// Verified via `ResetMdlNode` inline processing and `ResetAABBTree`
 /// (`0x004a0260`). See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct MdlAabb {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
@@ -961,7 +977,7 @@ pub struct AabbNode {
 /// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`) and
 /// `ParseNode` allocation (`operator_new(0x1B0)`).
 /// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct MdlSaber {
     /// The base triangle mesh.
     pub mesh: MdlMesh,

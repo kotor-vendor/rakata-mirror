@@ -10,20 +10,28 @@ Rakata is free and open-source software (FOSS), licensed under GPL-3.0-or-later.
 
 ## Workspace Structure
 
-The workspace is organized into focused crates:
+The workspace is organized into focused crates and tools:
+
+### Libraries (`crates/`)
 
 - **`rakata-core`**: Foundational primitives (`ResRef`, `ResourceType`, `ResourceId`) and core utilities (encoding, filesystem, detection).
-- **`rakata-formats`**: Binary and text format readers/writers (GFF, ERF, RIM, KEY/BIF, TPC, TGA, etc.). Implementation-focused and deterministic.
-- **`rakata-generics`**: Higher-level typed wrappers around GFF-backed resources (`ARE`, `UTC`, `UTI`, etc.) with loss-aware conversion.
-- **`rakata-extract`**: Resource resolution logic, composite module handling (`.mod` + `_s.rim` + `_dlg.erf`), and file system abstraction.
+- **`rakata-formats`**: Binary and text format readers/writers for 19 KotOR formats including GFF, ERF, RIM, KEY/BIF, MDL/MDX, TPC, TGA, and more. See [FORMATS.md](docs/FORMATS.md).
+- **`rakata-generics`**: Typed wrappers around GFF-backed resources (all 13 types: UTW, UTC, UTI, etc.) with loss-aware conversion.
+- **`rakata-extract`**: Resource resolution logic, composite module handling (`.mod` + `_s.rim` + `_dlg.erf`), and game-wide resource access (`GameResources`).
+- **`rakata-lint`**: GFF resource validation against engine-derived field schemas. Catches crash-causing mod errors before they hit the engine.
 - **`rakata-save`**: Save game parsing and modification logic.
+- **`rakata`**: Facade crate re-exporting the ecosystem.
+
+### Tools (`tools/`)
+
 - **`rakata-saveeditor`**: Desktop GUI application for editing save games.
+- **`vanilla-inspector`**: Corpus validation tool for testing format implementations against all vanilla game assets.
 
 ## Status & Philosophy
 
 - **Canonical First**: Default behavior targets vanilla K1 compatibility. Non-canonical extensions are explicit opt-ins.
 - **Rust-Centric**: Idiomatic Rust patterns (traits, typed errors, ownership) are preferred over porting Python/C++ class hierarchies.
-- **Release Track**: `v0.2.0` is the stabilization baseline; new feature expansion targets `v0.3.0`.
+- **Format Coverage**: 19 formats with Full/Canonical status, including MDL/MDX (in-game verified with 2832 models).
 
 ## Documentation
 
@@ -32,8 +40,6 @@ The workspace is organized into focused crates:
 - **[Roadmap](docs/ROADMAP.md)**: Implementation phases and future goals.
 - **[Contributing](docs/CONTRIBUTING.md)**: Licensing, clean-room policy, and testing standards.
 - **[Legal & Compliance](docs/LEGAL.md)**: Interoperability statutes and project intent.
-
-See also [TODO](TODO.md) for active tasks.
 
 ## License
 

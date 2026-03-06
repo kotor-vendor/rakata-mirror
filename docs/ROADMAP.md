@@ -54,16 +54,13 @@ Current release positioning: `v0.2.0` is the baseline release. Active work is mo
     *   **ASCII I/O** complete: writer emits text format matching mdledit output; reader parses ASCII back to `Mdl` struct for full binary-ASCII round-trip. Cross-validated for all node types, controllers, and animations. Enables modder workflows and interop with mdledit/kotorblender.
 3.  **Resource linter (Priority: High)**:
     *   Validate mod GFF files against engine-derived field schemas. Goal: catch crash-causing errors in mods before they hit the engine.
-    *   Phase 0: Ghidra audit of each `LoadFromGFF` function to build per-type field manifests (label, GFF type, required/optional, defaults, valid ranges).
-        *   **Complete**: UTW, UTS, UTT, UTM, UTI, UTD, UTP, UTC, ARE (9 types).
-        *   **Planned**: GIT, DLG, UTE, IFO (4 additional types).
-    *   Phase 1: Schema validation (field types, required fields). **Complete** for 9 types.
-    *   Phase 2: Range and reference validation (ResRef format, numeric range, dead data, context rules). Sub-list schema wiring. Covers all 13 types after Phase 0 audits complete.
+    *   Phase 0: Ghidra audit of each `LoadFromGFF` function to build per-type field manifests (label, GFF type, required/optional, defaults, valid ranges). **Complete** for all 13 types (UTW, UTM, UTS, UTT, UTI, UTD, UTP, UTC, ARE, UTE, GIT, DLG, IFO).
+    *   Phase 1: Schema validation (field types, required fields, recursive sub-list validation). **Complete** for all 13 types.
+    *   Phase 2: Range and reference validation (ResRef format, numeric range, dead data, context rules). Sub-list schema wiring.
     *   Phase 3: Cross-resource consistency (linked tags, inventory items, conversations, 2DA index validation).
 4.  **Typed generics expansion (`rakata-generics`)**:
-    *   Add typed read/write models for GIT, DLG, UTE, IFO — matching the existing 9-type coverage (UTW through ARE).
-    *   Depends on Phase 0 audit findings for field manifests.
-    *   `rakata-formats` GFF reader/writer is already type-agnostic; no format-level changes needed.
+    *   **Complete**: All 13 GFF types have typed read/write models (UTW, UTM, UTS, UTT, UTI, UTD, UTP, UTC, ARE, UTE, GIT, DLG, IFO).
+    *   `rakata-formats` GFF reader/writer is type-agnostic; no format-level changes needed.
 5.  **CLI tools / extractors**:
     *   Archive inspection and extraction (ERF, BIF/KEY, RIM).
     *   Format conversion (2DA CSV/JSON round-trips, TGA/DDS export, TLK JSON dump).

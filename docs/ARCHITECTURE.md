@@ -35,12 +35,14 @@ This document defines the architectural contract for the `rakata-rs` workspace.
 The workspace is organized into a one-way dependency chain:
 
 *   **`rakata-core`**: Foundational primitives (`ResRef`, `ResourceType`, `ResourceId`) and core utilities (`fs`, `text`).
-*   **`rakata-formats`**: Binary format parsers/writers (GFF, ERF, RIM, KEY/BIF, etc.). Implementation-focused.
-*   **`rakata-generics`**: Higher-level typed wrappers around GFF-backed resources (`ARE`, `UTC`, `UTI`, etc.).
-*   **`rakata-extract`**: Resource resolution logic, composite module handling (`.mod` + `_s.rim`), and file system abstraction.
+*   **`rakata-formats`**: Binary and text format parsers/writers (GFF, ERF, RIM, KEY/BIF, MDL/MDX, TPC, TGA, etc.). Implementation-focused.
+*   **`rakata-generics`**: Typed wrappers around GFF-backed resources (all 13 types: UTW through IFO).
+*   **`rakata-extract`**: Resource resolution logic, composite module handling (`.mod` + `_s.rim`), and game-wide resource access.
+*   **`rakata-lint`**: GFF resource validation against engine-derived field schemas.
 *   **`rakata-save`**: Save-domain read/write orchestration over canonical formats.
 *   **`rakata`**: Facade crate re-exporting the ecosystem.
-*   **`rakata-saveeditor`**: Application layer (GUI) consuming `rakata-save`.
+*   **`rakata-saveeditor`** (tool): Desktop GUI for save game editing.
+*   **`vanilla-inspector`** (tool): Corpus validation against vanilla game assets.
 
 ## Format API Contract
 

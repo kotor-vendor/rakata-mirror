@@ -952,12 +952,7 @@ impl MdlWriter {
     ) -> Result<(), MdlError> {
         let save = self.buffer.position();
         self.buffer.set_position(header_pos + field_offset as u64);
-        let bytes = s.as_bytes();
-        let write_len = bytes.len().min(max_len - 1); // leave room for null
-        self.buffer.write_all(&bytes[..write_len])?;
-        // Pad remainder with zeros (including null terminator)
-        let pad = max_len - write_len;
-        self.buffer.write_all(&vec![0u8; pad])?;
+        crate::binary::write_fixed_c_string(&mut self.buffer, s, max_len)?;
         self.buffer.set_position(save);
         Ok(())
     }
@@ -2561,15 +2556,7 @@ impl MdlWriter {
 
     /// Writes a null-terminated string into a fixed-size field, zero-padded.
     fn write_fixed_string(&mut self, s: &str, field_size: usize) -> Result<(), MdlError> {
-        debug_assert!(
-            field_size <= 64,
-            "write_fixed_string: field_size {field_size} exceeds 64"
-        );
-        let mut buf = [0u8; 64];
-        let bytes = s.as_bytes();
-        let write_len = bytes.len().min(field_size - 1); // leave room for null terminator
-        buf[..write_len].copy_from_slice(&bytes[..write_len]);
-        self.buffer.write_all(&buf[..field_size])?;
+        crate::binary::write_fixed_c_string(&mut self.buffer, s, field_size)?;
         Ok(())
     }
 }

@@ -161,6 +161,52 @@ pub fn write_fourcc<W: Write>(writer: &mut W, tag: [u8; 4]) -> std::io::Result<(
     writer.write_all(&tag)
 }
 
+/// Reads a null-terminated string from a fixed-size field in a byte buffer.
+///
+/// Scans up to `max_len` bytes starting at `offset` for the first null byte,
+/// then decodes the preceding bytes as Windows-1252 (the engine's native
+/// codepage). If no null byte is found, the entire `max_len` slice is decoded.
+///
+/// This is the standard binary format string primitive used across KotOR
+/// formats (model names, texture names, resource labels, etc.).
+pub fn read_fixed_c_string(bytes: &[u8], offset: usize, max_len: usize) -> String {
+    let end = (offset + max_len).min(bytes.len());
+    let slice = &bytes[offset..end];
+    let nul_pos = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
+    rakata_core::text::decode_text(&slice[..nul_pos], TextEncoding::Windows1252)
+}
+
+/// Reads a variable-length null-terminated string from a byte buffer.
+///
+/// Scans from `offset` to the first null byte (or end of buffer), then
+/// decodes the preceding bytes as Windows-1252.
+pub fn read_c_string(bytes: &[u8], offset: usize) -> String {
+    let end = bytes[offset..]
+        .iter()
+        .position(|&b| b == 0)
+        .unwrap_or(bytes.len() - offset);
+    rakata_core::text::decode_text(&bytes[offset..offset + end], TextEncoding::Windows1252)
+}
+
+/// Writes a null-terminated string into a fixed-size field, zero-padded.
+///
+/// Truncates `s` to `field_size - 1` bytes to guarantee a null terminator.
+/// The remaining bytes are filled with zeros.
+pub fn write_fixed_c_string<W: Write>(
+    writer: &mut W,
+    s: &str,
+    field_size: usize,
+) -> std::io::Result<()> {
+    let bytes = s.as_bytes();
+    let write_len = bytes.len().min(field_size.saturating_sub(1));
+    writer.write_all(&bytes[..write_len])?;
+    let pad = field_size - write_len;
+    for _ in 0..pad {
+        writer.write_all(&[0])?;
+    }
+    Ok(())
+}
+
 /// Encodes `text` as Windows-1252 and writes it to `writer`.
 ///
 /// Format modules can pass a format-specific mapper for text-encoding failures,

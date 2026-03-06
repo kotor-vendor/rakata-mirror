@@ -198,20 +198,7 @@ fn read_mdl_from_cursor<R: Read + Seek>(
                 crate::binary::checked_to_usize(read_u32(bytes, ptr_offset)?, "name_ptr")?;
 
             if name_offset < bytes.len() {
-                let mut name_bytes = Vec::new();
-                let mut cursor = name_offset;
-                while cursor < bytes.len() {
-                    let b = bytes[cursor];
-                    if b == 0 {
-                        break;
-                    }
-                    name_bytes.push(b);
-                    cursor += 1;
-                }
-                names.push(rakata_core::text::decode_text(
-                    &name_bytes,
-                    rakata_core::text::TextEncoding::Windows1252,
-                ));
+                names.push(crate::binary::read_c_string(bytes, name_offset));
             } else {
                 crate::trace_warn!(
                     index = i,
@@ -1412,32 +1399,13 @@ fn apply_vertex_data(node: &mut MdlNode, results: &mut Vec<MdxVertexData>, count
 // ---------------------------------------------------------------------------
 
 /// Reads a fixed-size null-terminated string from the byte buffer.
-///
-/// Decodes using Windows-1252 (the engine's native codepage) via
-/// `rakata-core::text` for consistent text handling across all formats.
 fn read_fixed_string(bytes: &[u8], offset: usize, max_len: usize) -> String {
-    let end = (offset + max_len).min(bytes.len());
-    let slice = &bytes[offset..end];
-    let nul_pos = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
-    rakata_core::text::decode_text(
-        &slice[..nul_pos],
-        rakata_core::text::TextEncoding::Windows1252,
-    )
+    crate::binary::read_fixed_c_string(bytes, offset, max_len)
 }
 
 /// Reads a variable-length null-terminated string from the byte buffer.
-///
-/// Decodes using Windows-1252 (the engine's native codepage) via
-/// `rakata-core::text` for consistent text handling across all formats.
 fn read_cstring(bytes: &[u8], offset: usize) -> String {
-    let end = bytes[offset..]
-        .iter()
-        .position(|&b| b == 0)
-        .unwrap_or(bytes.len() - offset);
-    rakata_core::text::decode_text(
-        &bytes[offset..offset + end],
-        rakata_core::text::TextEncoding::Windows1252,
-    )
+    crate::binary::read_c_string(bytes, offset)
 }
 
 /// Reads a CExoArrayList (ptr/count pair) with bounds checking and OOB warning.

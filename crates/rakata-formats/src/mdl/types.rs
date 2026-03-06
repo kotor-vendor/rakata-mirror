@@ -1,27 +1,41 @@
-//! Node-specific data types for the MDL hierarchy.
+//! Node-specific data types for the MDL format.
 //!
 //! Each MDL node carries a base header (name, transform, controllers) plus
 //! type-specific data determined by the node's bitflags. This module defines
 //! the [`MdlNodeData`] enum that discriminates between node types, along with
 //! the concrete structs for each variant.
 //!
-//! ## Node Type Hierarchy
+//! ## Rust Representation
 //!
-//! The engine uses a class hierarchy rooted at `MdlNode`:
-//! - `MdlNode` (base) → `MdlNodeData::Base`
-//! - `MdlNodeLight` → `MdlNodeData::Light`
-//! - `MdlNodeEmitter` → `MdlNodeData::Emitter`
-//! - `MdlNodeCamera` → `MdlNodeData::Camera`
-//! - `MdlNodeReference` → `MdlNodeData::Reference`
-//! - `MdlNodeTriMesh` → `MdlNodeData::Mesh`
-//! - `MdlNodeSkin` (extends TriMesh) → `MdlNodeData::Skin`
-//! - `MdlNodeAnimMesh` (extends TriMesh) → `MdlNodeData::AnimMesh`
-//! - `MdlNodeDanglyMesh` (extends TriMesh) → `MdlNodeData::Dangly`
-//! - `MdlNodeAABB` (extends TriMesh) → `MdlNodeData::Aabb`
-//! - `MdlNodeSaber` (extends TriMesh) → `MdlNodeData::Saber`
+//! The engine's C++ code uses an inheritance hierarchy (`MdlNodeSkin` extends
+//! `MdlNodeTriMesh` extends `MdlNode`). We represent this as a flat enum
+//! with composition -- mesh-derived variants contain an [`MdlMesh`] field
+//! rather than inheriting from a base class. This is idiomatic Rust: the
+//! enum discriminant replaces the C++ vtable, and shared mesh data is
+//! accessed through the composed struct.
 //!
-//! See `docs/notes/mdl_mdx.md` §Model Formats for Ghidra-verified
-//! allocation sizes and field layouts.
+//! ```text
+//! MdlNodeData (enum)
+//!  |-- Base                        (no extra data)
+//!  |-- Light(MdlLight)             (92 extra bytes)
+//!  |-- Emitter(MdlEmitter)         (224 extra bytes)
+//!  |-- Camera(MdlCamera)           (no extra data)
+//!  |-- Reference(MdlReference)     (36 extra bytes)
+//!  |-- Mesh(MdlMesh)               (332 extra bytes)
+//!  |-- Skin(MdlSkin)               (332 + 100 extra bytes)
+//!  |     `-- contains MdlMesh      (composition, not inheritance)
+//!  |-- AnimMesh(MdlAnimMesh)       (332 + 56 extra bytes)
+//!  |     `-- contains MdlMesh
+//!  |-- Dangly(MdlDangly)           (332 + 28 extra bytes)
+//!  |     `-- contains MdlMesh
+//!  |-- Aabb(MdlAabb)               (332 + 4 extra bytes)
+//!  |     `-- contains MdlMesh
+//!  `-- Saber(MdlSaber)             (332 + 20 extra bytes)
+//!        `-- contains MdlMesh
+//! ```
+//!
+//! See [`super`] module docs for the binary format layout and
+//! `docs/notes/mdl_mdx.md` for Ghidra-verified allocation sizes.
 
 /// Type-specific payload for an MDL node.
 ///

@@ -11,10 +11,11 @@ This document defines the architectural contract for the `rakata-rs` workspace.
     *   Scope gate: new parser/writer behavior requires canonical evidence or is rejected.
 
 2.  **Lossless by Default**
-    *   Every byte present in a source file must survive a read→write roundtrip unchanged.
-    *   Reserved and padding fields are stored in structs and re-emitted verbatim. This is not an optional mode — it is the baseline correctness requirement.
+    *   Semantic fidelity is the hard requirement: the engine must consume our output identically to the original.
+    *   Byte-exact roundtrip is the target for container and data formats (GFF, ERF, RIM, KEY, TLK, etc.) and is achieved for all of them.
+    *   Complex formats (MDL/MDX) may have documented, engine-harmless divergences where byte-exact roundtrip is structurally impractical (e.g., MDX vertex block ordering, unreferenced name table entries). These are tracked per-format.
+    *   Reserved and padding fields are stored in structs and re-emitted verbatim. Writers that drop such fields have a bug, not a design choice.
     *   Intentional semantic normalization (e.g. writing a canonical header value for a new file) is permitted where evidence-backed, and must be documented per-format.
-    *   Writers avoid dropping information that was present in source data.
 
 3.  **Strict Text Handling**
     *   Use strict decode/encode paths in core format APIs via `rakata-core::text`.
@@ -48,7 +49,7 @@ The workspace is organized into a one-way dependency chain:
 
 *   **Explicit I/O**: `read_*`, `read_*_from_bytes`, `write_*`, `write_*_to_vec`.
 *   **Separation of Concerns**: Keep container parsing separate from higher-level resolution logic.
-*   **Preservation**: Every struct field corresponding to a reserved or padding region must be stored and re-emitted. Writers that drop such fields have a bug, not a design choice.
+*   **Preservation**: Reserved and padding fields must be stored and re-emitted verbatim. Known divergences in complex formats (see principle 2) must be documented in the format's evidence notes.
 
 ## Resolver Contract
 

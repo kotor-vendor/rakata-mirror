@@ -1,211 +1,21 @@
-//! DDS (DirectDraw Surface) reader and writer.
-//!
-//! This module provides container-level support for KotOR-era DDS files.
-//! Parsing and serialization are backed by `ddsfile`, but the public API is kept
-//! focused on D3D9-era headers and formats that KotOR actually uses.
-//!
-//! ## KotOR Notes
-//! - Reader support includes:
-//!   - standard `DDS ` containers (D3D9-era headers; canonical compressed formats are DXT1/DXT5).
-//!   - a `CResDDS` prefix-header container variant used by vanilla resource paths.
-//! - Canonical KotOR compressed paths currently target DXT1 and DXT5.
-//! - Writer support currently emits standard `DDS ` containers only.
-//!
-//! ## Format Layout
-//! ```text
-//! Standard DDS:
-//! +------------------------------+ 0x0000
-//! | Magic "DDS " (4 bytes)      |
-//! +------------------------------+
-//! | Header (124 bytes)           |
-//! +------------------------------+
-//! | Surface payload bytes        |
-//! +------------------------------+
-//!
-//! CResDDS prefix-header variant:
-//! +------------------------------+ 0x0000
-//! | Prefix metadata (20 bytes)   |
-//! +------------------------------+
-//! | Surface payload bytes        |
-//! +------------------------------+
-//!
-//! Prefix metadata layout (`0x14` bytes):
-//! - `+0x00` `u32`: width
-//! - `+0x04` `u32`: height
-//! - `+0x08` `u8`: bytes-per-pixel code
-//! - `+0x09..+0x0B`: reserved gap bytes
-//! - `+0x0C` `u32`: base-level payload size
-//! - `+0x10` `f32`: alpha-mean metadata float
-//! ```
+//! DDS binary reader.
 
-use std::io::{Cursor, Read, Write};
-use thiserror::Error;
+use std::io::{Cursor, Read};
 
-use ddsfile::{Caps2, D3DFormat, Dds as DdsFile, Error, Header, NewD3dParams};
+use ddsfile::{D3DFormat, Dds as DdsFile, NewD3dParams};
 
-use crate::binary::{write_f32, write_u32, write_u8, DecodeBinary, EncodeBinary};
+use crate::binary;
 
-/// DDS D3D-format enum re-export.
-pub type DdsD3dFormat = D3DFormat;
-/// DDS caps2 bitflag re-export.
-pub type DdsCaps2 = Caps2;
-/// Constructor parameter set for D3D-style DDS creation.
-pub type DdsNewD3dParams = NewD3dParams;
+use super::{
+    validate_canonical_standard_d3d_format, CResDdsHeader, Dds, DdsBinaryError, DdsSourceFlavor,
+};
 
-/// In-memory DDS container.
-#[derive(Debug, Clone)]
-pub struct Dds {
-    /// Standard DDS header.
-    pub header: Header,
-    /// Raw surface payload bytes.
-    pub data: Vec<u8>,
-    /// Source container flavor used on decode.
-    pub source_flavor: DdsSourceFlavor,
-}
-
-/// DDS source container flavor.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum DdsSourceFlavor {
-    /// Standard `DDS ` container.
-    Standard,
-    /// CResDDS compressed-raster prefix container used by vanilla resource paths.
-    ///
-    /// Observed in `swkotor.exe` `CResDDS::OnResourceServiced` (`0x00710f30`) and
-    /// `CResDDS::GetDDSAttrib` (`0x00710ee0`): a 20-byte metadata header precedes
-    /// surface payload bytes.
-    CResDds(CResDdsHeader),
-}
-
-/// Parsed `CResDDS` prefix metadata header.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct CResDdsHeader {
-    /// Base width in pixels.
-    pub width: u32,
-    /// Base height in pixels.
-    pub height: u32,
-    /// Prefix bytes-per-pixel code as stored on disk.
-    ///
-    /// Canonically observed values:
-    /// - `3` => DXT1 payload sizing
-    /// - `4` => 16-byte block-family payload sizing (modeled as DXT5 here)
-    pub bytes_per_pixel_code: u8,
-    /// Reserved bytes from offsets `+0x09..+0x0B`.
-    ///
-    /// Native K1 attribute-read paths do not consume these bytes, but they are
-    /// retained for loss-aware inspection/debugging.
-    pub reserved_gap_bytes: [u8; 3],
-    /// Base-level payload size field from header.
-    pub base_level_data_size: u32,
-    /// Prefix alpha-mean metadata float (`+0x10`).
-    ///
-    /// Native K1 attribute-read paths surface this value directly as part of the
-    /// compressed-texture attribute tuple and route it into texture alpha-mean
-    /// handling.
-    pub alpha_mean: f32,
-}
-
-impl Dds {
-    /// Creates a DDS container with a D3D format.
-    pub fn new_d3d(params: DdsNewD3dParams) -> Result<Self, DdsBinaryError> {
-        validate_canonical_standard_d3d_format(params.format)?;
-        let dds = DdsFile::new_d3d(params).map_err(DdsBinaryError::from)?;
-        Ok(Self::from_ddsfile(dds))
-    }
-
-    /// Returns the image width from the DDS header.
-    pub fn width(&self) -> u32 {
-        self.header.width
-    }
-
-    /// Returns the image height from the DDS header.
-    pub fn height(&self) -> u32 {
-        self.header.height
-    }
-
-    /// Returns depth for 3D textures; defaults to `1` for 2D textures.
-    pub fn depth(&self) -> u32 {
-        self.header.depth.unwrap_or(1)
-    }
-
-    /// Returns the mipmap level count (at least `1`).
-    pub fn mipmap_levels(&self) -> u32 {
-        self.header.mip_map_count.unwrap_or(1)
-    }
-
-    /// Returns the array-layer count derived from headers.
-    pub fn array_layers(&self) -> u32 {
-        if self.header.caps2.contains(Caps2::CUBEMAP) {
-            6
-        } else {
-            1
-        }
-    }
-
-    /// Returns whether the container is marked as a cubemap.
-    pub fn is_cubemap(&self) -> bool {
-        self.header.caps2.contains(Caps2::CUBEMAP)
-    }
-
-    /// Returns the parsed D3D format when representable from pixel format fields.
-    pub fn d3d_format(&self) -> Option<DdsD3dFormat> {
-        D3DFormat::try_from_pixel_format(&self.header.spf)
-    }
-
-    fn from_ddsfile(dds: DdsFile) -> Self {
-        Self {
-            header: dds.header,
-            data: dds.data,
-            source_flavor: DdsSourceFlavor::Standard,
-        }
-    }
-
-    fn to_ddsfile(&self) -> DdsFile {
-        DdsFile {
-            header: self.header.clone(),
-            header10: None,
-            data: self.data.clone(),
-        }
-    }
-}
-
-impl DecodeBinary for Dds {
-    type Error = DdsBinaryError;
-
-    fn decode_binary(bytes: &[u8]) -> Result<Self, Self::Error> {
-        read_dds_from_bytes(bytes)
-    }
-}
-
-impl EncodeBinary for Dds {
-    type Error = DdsBinaryError;
-
-    fn encode_binary(&self) -> Result<Vec<u8>, Self::Error> {
-        write_dds_to_vec(self)
-    }
-}
-
-/// Errors produced while parsing or serializing DDS data.
-#[derive(Debug, Error)]
-pub enum DdsBinaryError {
-    /// I/O read/write failure.
-    #[error(transparent)]
-    Io(#[from] std::io::Error),
-    /// DDS parser/writer error from `ddsfile`.
-    #[error("DDS parse/write error: {0}")]
-    Ddsfile(#[source] Error),
-    /// Header/body layout is invalid.
-    #[error("invalid DDS header: {0}")]
-    InvalidHeader(String),
-}
-
-impl From<Error> for DdsBinaryError {
-    fn from(value: Error) -> Self {
-        match value {
-            Error::Io(error) => Self::Io(error),
-            other => Self::Ddsfile(other),
-        }
-    }
-}
+const DDS_DDPF_FLAGS_OFFSET: usize = 84;
+const DDS_DDPF_FOURCC_OFFSET: usize = 88;
+const DDPF_FOURCC_FLAG: u32 = 0x4;
+const CRESDDS_HEADER_SIZE: usize = 20;
+const CRESDDS_DXT1_CODE: u8 = 3;
+const CRESDDS_DXT5_CODE: u8 = 4;
 
 /// Reads DDS data from a reader.
 #[cfg_attr(
@@ -247,80 +57,6 @@ pub fn read_dds_from_bytes(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
     Ok(parsed)
 }
 
-/// Writes DDS data to a writer.
-///
-/// Dispatches on `source_flavor`: if the container was decoded from a
-/// `CResDDS` prefix header, the output is re-emitted in that format
-/// (20-byte prefix + raw payload).  Otherwise the standard `DDS `
-/// container is written.
-#[cfg_attr(
-    feature = "tracing",
-    tracing::instrument(level = "debug", skip(writer, dds))
-)]
-pub fn write_dds<W: Write>(writer: &mut W, dds: &Dds) -> Result<(), DdsBinaryError> {
-    match &dds.source_flavor {
-        DdsSourceFlavor::CResDds(cresdds) => write_cresdds_prefix(writer, dds, cresdds),
-        DdsSourceFlavor::Standard => {
-            if let Some(format) = dds.d3d_format() {
-                validate_canonical_standard_d3d_format(format)?;
-            }
-            dds.to_ddsfile().write(writer).map_err(DdsBinaryError::from)
-        }
-    }
-}
-
-/// Writes the 20-byte CResDDS prefix header followed by the raw surface payload.
-///
-/// Format (`0x14` bytes):
-/// - `+0x00` `u32 LE`: width
-/// - `+0x04` `u32 LE`: height
-/// - `+0x08` `u8`: bytes-per-pixel code (`3`=DXT1, `4`=DXT5)
-/// - `+0x09..+0x0B` `[u8; 3]`: reserved gap bytes (preserved verbatim)
-/// - `+0x0C` `u32 LE`: base-level payload size
-/// - `+0x10` `f32 LE`: alpha-mean metadata
-///
-/// Ghidra evidence: `CResDDS::OnResourceServiced` (`0x00710f30`),
-/// `CResDDS::GetDDSAttrib` (`0x00710ee0`).
-fn write_cresdds_prefix<W: Write>(
-    writer: &mut W,
-    dds: &Dds,
-    cresdds: &CResDdsHeader,
-) -> Result<(), DdsBinaryError> {
-    write_u32(writer, cresdds.width)?;
-    write_u32(writer, cresdds.height)?;
-    write_u8(writer, cresdds.bytes_per_pixel_code)?;
-    writer.write_all(&cresdds.reserved_gap_bytes)?;
-    write_u32(writer, cresdds.base_level_data_size)?;
-    write_f32(writer, cresdds.alpha_mean)?;
-    writer.write_all(&dds.data)?;
-    Ok(())
-}
-
-/// Serializes DDS data to a byte vector.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(dds)))]
-pub fn write_dds_to_vec(dds: &Dds) -> Result<Vec<u8>, DdsBinaryError> {
-    let mut cursor = Cursor::new(Vec::new());
-    write_dds(&mut cursor, dds)?;
-    Ok(cursor.into_inner())
-}
-
-const DDS_DDPF_FLAGS_OFFSET: usize = 84;
-const DDS_DDPF_FOURCC_OFFSET: usize = 88;
-const DDPF_FOURCC_FLAG: u32 = 0x4;
-const CRESDDS_HEADER_SIZE: usize = 20;
-const CRESDDS_DXT1_CODE: u8 = 3;
-const CRESDDS_DXT5_CODE: u8 = 4;
-
-fn validate_canonical_standard_d3d_format(format: D3DFormat) -> Result<(), DdsBinaryError> {
-    if format == D3DFormat::DXT3 {
-        return Err(DdsBinaryError::InvalidHeader(
-            "DXT3 is non-canonical for vanilla KotOR DDS handling; canonical support is DXT1/DXT5"
-                .to_string(),
-        ));
-    }
-    Ok(())
-}
-
 fn has_dx10_extension_header(bytes: &[u8]) -> bool {
     if bytes.len() < DDS_DDPF_FOURCC_OFFSET + 4 {
         return false;
@@ -344,8 +80,8 @@ fn read_cresdds_header(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
         ));
     }
 
-    let width = read_u32_le(bytes, 0);
-    let height = read_u32_le(bytes, 4);
+    let width = binary::read_u32(bytes, 0)?;
+    let height = binary::read_u32(bytes, 4)?;
     if width == 0 || height == 0 {
         return Err(DdsBinaryError::InvalidHeader(
             "CResDDS prefix dimensions must be non-zero".to_string(),
@@ -370,7 +106,7 @@ fn read_cresdds_header(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
         }
     };
 
-    let base_level_data_size = read_u32_le(bytes, 12);
+    let base_level_data_size = binary::read_u32(bytes, 12)?;
     let expected_base_level_size = compressed_mipmap_size(width, height, format)?;
     if base_level_data_size != expected_base_level_size {
         return Err(DdsBinaryError::InvalidHeader(format!(
@@ -378,7 +114,7 @@ fn read_cresdds_header(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
         )));
     }
 
-    let alpha_mean = f32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+    let alpha_mean = binary::read_f32(bytes, 16)?;
     let payload = &bytes[CRESDDS_HEADER_SIZE..];
     let mipmap_levels = infer_compressed_mipmap_count(payload.len(), width, height, format)?;
 
@@ -474,18 +210,13 @@ fn compressed_mipmap_size(
         .ok_or_else(|| DdsBinaryError::InvalidHeader("prefix mip size overflow".to_string()))
 }
 
-fn read_u32_le(bytes: &[u8], offset: usize) -> u32 {
-    u32::from_le_bytes([
-        bytes[offset],
-        bytes[offset + 1],
-        bytes[offset + 2],
-        bytes[offset + 3],
-    ])
-}
-
 #[cfg(test)]
 mod tests {
+    use ddsfile::{Caps2, D3DFormat, Dds as DdsFile, NewD3dParams};
+
     use super::*;
+    use crate::binary::{DecodeBinary, EncodeBinary};
+    use crate::dds::{write_dds_to_vec, DdsNewD3dParams, DdsSourceFlavor};
 
     #[test]
     fn roundtrip_synthetic_d3d_dxt1_dds() {
@@ -563,7 +294,7 @@ mod tests {
         })
         .expect("create DXT3 DDS via backend");
         dds.data.fill(0xAB);
-        let mut cursor = Cursor::new(Vec::new());
+        let mut cursor = std::io::Cursor::new(Vec::new());
         dds.write(&mut cursor).expect("serialize backend DDS");
         let bytes = cursor.into_inner();
 

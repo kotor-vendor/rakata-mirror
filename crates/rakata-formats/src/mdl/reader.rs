@@ -197,8 +197,7 @@ fn read_mdl_from_cursor<R: Read + Seek>(
                 break;
             }
 
-            let name_offset =
-                checked_to_usize(read_u32(bytes, ptr_offset)?, "name_ptr")?;
+            let name_offset = checked_to_usize(read_u32(bytes, ptr_offset)?, "name_ptr")?;
 
             if name_offset < bytes.len() {
                 names.push(crate::binary::read_c_string(bytes, name_offset));
@@ -265,7 +264,8 @@ fn read_mdl_from_cursor<R: Read + Seek>(
     // Head models point this to `neck_g` instead of the geometry root.
     let off_anim_root_raw = read_u32(bytes, header_offsets::OFF_ANIM_ROOT)?;
     let anim_root_node = if off_anim_root_raw
-        != u32::try_from(root_node_offset).map_err(|_| MdlError::ValueOverflow("root_node_offset"))?
+        != u32::try_from(root_node_offset)
+            .map_err(|_| MdlError::ValueOverflow("root_node_offset"))?
         && off_anim_root_raw > 0
     {
         let ar_offset = checked_to_usize(off_anim_root_raw, "off_anim_root")?;
@@ -473,10 +473,7 @@ fn read_animations(
     // Read the array of content-relative offsets to animation headers.
     let mut anim_offsets = Vec::with_capacity(anim_count);
     for i in 0..anim_count {
-        let off = checked_to_usize(
-            read_u32(bytes, arr_offset + i * 4)?,
-            "anim_header_offset",
-        )?;
+        let off = checked_to_usize(read_u32(bytes, arr_offset + i * 4)?, "anim_header_offset")?;
         anim_offsets.push(off);
     }
 
@@ -628,10 +625,8 @@ fn read_anim_node(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAn
     if child_count > 0 && child_offset_ptr > 0 && child_offset_ptr + child_count * 4 <= bytes.len()
     {
         for i in 0..child_count {
-            let child_ptr = checked_to_usize(
-                read_u32(bytes, child_offset_ptr + i * 4)?,
-                "anim_child_ptr",
-            )?;
+            let child_ptr =
+                checked_to_usize(read_u32(bytes, child_offset_ptr + i * 4)?, "anim_child_ptr")?;
             children.push(read_anim_node(bytes, child_ptr, names)?);
         }
     }
@@ -798,8 +793,7 @@ fn read_node(
         let mut child_ptrs = Vec::with_capacity(child_count);
         for i in 0..child_count {
             let ptr_loc = child_offset_ptr + (i * 4);
-            let child_ptr =
-                checked_to_usize(read_u32(bytes, ptr_loc)?, "child_ptr")?;
+            let child_ptr = checked_to_usize(read_u32(bytes, ptr_loc)?, "child_ptr")?;
             child_ptrs.push(child_ptr);
         }
 
@@ -1604,10 +1598,8 @@ fn read_light_header(bytes: &[u8], offset: usize) -> Result<MdlLight, MdlError> 
         |b, ptr, count| {
             let mut names = Vec::with_capacity(count);
             for i in 0..count {
-                let str_offset = checked_to_usize(
-                    read_u32(b, ptr + i * 4)?,
-                    "flare_tex_name_str_ptr",
-                )?;
+                let str_offset =
+                    checked_to_usize(read_u32(b, ptr + i * 4)?, "flare_tex_name_str_ptr")?;
                 if str_offset > 0 && str_offset < b.len() {
                     names.push(read_cstring(b, str_offset));
                 } else {
@@ -1778,10 +1770,8 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
     // Weights CExoArrayList at +0x00: always zeros in binary — writer emits zeros.
 
     // MDX per-vertex bone weight/index offsets at +0x0C/+0x10.
-    let mdx_bone_weights_offset =
-        read_i32(bytes, offset + skin_offsets::MDX_BONE_WEIGHTS_OFFSET)?;
-    let mdx_bone_indices_offset =
-        read_i32(bytes, offset + skin_offsets::MDX_BONE_INDICES_OFFSET)?;
+    let mdx_bone_weights_offset = read_i32(bytes, offset + skin_offsets::MDX_BONE_WEIGHTS_OFFSET)?;
+    let mdx_bone_indices_offset = read_i32(bytes, offset + skin_offsets::MDX_BONE_INDICES_OFFSET)?;
 
     // Bonemap pointer + count at +0x14/+0x18.
     let bonemap_ptr = checked_to_usize(
@@ -1989,8 +1979,7 @@ fn read_aabb_tree(bytes: &[u8], ptr: usize) -> Result<AabbNode, MdlError> {
         read_f32(bytes, ptr + 20)?,
     ];
     // Note: right_child at +0x18, left_child at +0x1C (Ghidra struct order).
-    let right_ptr =
-        checked_to_usize(read_u32(bytes, ptr + 24)?, "aabb_right_child")?;
+    let right_ptr = checked_to_usize(read_u32(bytes, ptr + 24)?, "aabb_right_child")?;
     let left_ptr = checked_to_usize(read_u32(bytes, ptr + 28)?, "aabb_left_child")?;
     let face_index = read_i32(bytes, ptr + 32)?;
     let split_direction_flags = read_u32(bytes, ptr + 36)?;

@@ -2121,7 +2121,12 @@ impl MdlWriter {
             for &val in orphan_data {
                 write_f32(&mut self.buffer, val)?;
             }
-            return Ok((0, 0, data_ptr, count_u32(orphan_data.len(), "orphan_data_count")?));
+            return Ok((
+                0,
+                0,
+                data_ptr,
+                count_u32(orphan_data.len(), "orphan_data_count")?,
+            ));
         }
 
         let key_ptr = self.content_position()?;
@@ -2238,21 +2243,13 @@ impl MdlWriter {
             light.affectdynamic,
         )?;
         self.write_i32_at(header_pos, light_offsets::SHADOW, light.shadow)?;
-        self.write_i32_at(
-            header_pos,
-            light_offsets::AMBIENTONLY,
-            light.ambientonly,
-        )?;
+        self.write_i32_at(header_pos, light_offsets::AMBIENTONLY, light.ambientonly)?;
         self.write_i32_at(
             header_pos,
             light_offsets::GENERATEFLARE,
             light.generateflare,
         )?;
-        self.write_i32_at(
-            header_pos,
-            light_offsets::FADING_LIGHT,
-            light.fading_light,
-        )?;
+        self.write_i32_at(header_pos, light_offsets::FADING_LIGHT, light.fading_light)?;
 
         Ok(header_pos)
     }
@@ -2332,7 +2329,7 @@ impl MdlWriter {
             // Phase 2: Write each string and backpatch its pointer
             for (i, name) in light.flare_texture_names.iter().enumerate() {
                 let str_ptr = self.content_position()?; // content-relative
-                // Write null-terminated string
+                                                        // Write null-terminated string
                 self.buffer.write_all(name.as_bytes())?;
                 self.buffer.write_all(&[0])?; // null terminator
 

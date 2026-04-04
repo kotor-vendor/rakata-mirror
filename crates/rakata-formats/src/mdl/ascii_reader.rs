@@ -464,8 +464,10 @@ fn try_parse_controller_line(
     }
 
     let col_count = if let Some(first_key) = keys.first() {
-        u8::try_from(first_key.values.len())
-            .map_err(|_| MdlAsciiError::Parse { line: ln, message: "column count exceeds u8".into() })?
+        u8::try_from(first_key.values.len()).map_err(|_| MdlAsciiError::Parse {
+            line: ln,
+            message: "column count exceeds u8".into(),
+        })?
     } else {
         0
     };
@@ -535,8 +537,10 @@ fn try_parse_inline_controller(
         values[3] = q[0];
     }
 
-    let raw_column_count = u8::try_from(values.len())
-        .map_err(|_| MdlAsciiError::Parse { line: ln, message: "column count exceeds u8".into() })?;
+    let raw_column_count = u8::try_from(values.len()).map_err(|_| MdlAsciiError::Parse {
+        line: ln,
+        message: "column count exceeds u8".into(),
+    })?;
 
     controllers.push(MdlController {
         controller_type: ctrl_type,
@@ -897,12 +901,11 @@ fn parse_skin_weights(
     let indices_offset: usize = 16;
     let stride: usize = 32;
 
-    skin.mdx_bone_weights_offset = i32::try_from(weights_offset)
-        .expect("weights_offset is 0, which fits i32");
-    skin.mdx_bone_indices_offset = i32::try_from(indices_offset)
-        .expect("indices_offset is 16, which fits i32");
-    skin.mesh.mdx_source_stride = u32::try_from(stride)
-        .expect("stride is 32, which fits u32");
+    skin.mdx_bone_weights_offset =
+        i32::try_from(weights_offset).expect("weights_offset is 0, which fits i32");
+    skin.mdx_bone_indices_offset =
+        i32::try_from(indices_offset).expect("indices_offset is 16, which fits i32");
+    skin.mesh.mdx_source_stride = u32::try_from(stride).expect("stride is 32, which fits u32");
 
     let mut rows = Vec::with_capacity(count);
     for vw in &vertex_weights {

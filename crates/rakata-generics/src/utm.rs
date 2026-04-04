@@ -211,12 +211,9 @@ impl UtmInventoryItem {
     }
 
     fn to_struct(&self, index: usize) -> GffStruct {
-        let mut structure = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(
-                i32::try_from(index).expect("store item index fits i32"),
-            ));
+        let mut structure = self.source_struct.clone().unwrap_or_else(|| {
+            GffStruct::new(i32::try_from(index).expect("store item index fits i32"))
+        });
 
         upsert_field(
             &mut structure,

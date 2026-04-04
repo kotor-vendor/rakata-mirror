@@ -1,283 +1,13 @@
-//! TGA (Targa) reader and writer.
-//!
-//! This module provides a Rust-centric TGA API for KotOR texture workflows:
-//! - parse many TGA source variants into a normalized top-left RGBA8 buffer,
-//! - write lossless-passthrough or canonical output.
-//!
-//! Parsing is backed by `tinytga` for robust header/color-map/RLE handling.
-//!
-//! ## KotOR Notes
-//! - Reader defaults target canonical vanilla KotOR (K1) image types
-//!   (`1`, `2`, `3`, `9`, `10`) and reject non-canonical variants such as
-//!   grayscale RLE (`type 11`) unless compatibility mode is explicitly enabled.
-//! - Writer default: lossless passthrough when pixels are unmodified (the 18-byte
-//!   header and raw image sections are re-emitted verbatim). For new files or
-//!   edited pixels, output is canonical uncompressed true-color (type `2`, 32-bit,
-//!   top-left origin). K1 ignores `image_type` and `image_descriptor` entirely
-//!   (confirmed Ghidra evidence — see `docs/notes/texture_formats.md`).
-//!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (18 bytes)            |
-//! +------------------------------+
-//! | Image ID (id_len bytes)      |
-//! +------------------------------+
-//! | Optional color map           |
-//! +------------------------------+
-//! | Pixel data                   |
-//! +------------------------------+
-//! | Optional footer/extensions   |
-//! +------------------------------+
-//! ```
+//! TGA (Targa) reader.
 
-use std::io::{Cursor, Read, Write};
-use thiserror::Error;
+use std::io::Read;
 
-use tinytga::{Bpp, Compression, DataType, ImageOrigin, ParseError, RawTga};
+use tinytga::{Bpp, Compression, DataType, ImageOrigin, RawTga};
 
-use crate::binary::{write_u16, write_u8, DecodeBinary, EncodeBinary};
-
-/// Parsed TGA data category from the source header.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TgaDataType {
-    /// No image data.
-    NoData,
-    /// Color-mapped image data.
-    ColorMapped,
-    /// True-color image data.
-    TrueColor,
-    /// Black-and-white (grayscale) image data.
-    BlackAndWhite,
-}
-
-/// Source TGA compression mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TgaCompression {
-    /// Uncompressed image data.
-    Uncompressed,
-    /// Run-length encoded image data.
-    Rle,
-}
-
-/// Source TGA image origin.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TgaOrigin {
-    /// Origin at bottom-left.
-    BottomLeft,
-    /// Origin at bottom-right.
-    BottomRight,
-    /// Origin at top-left.
-    TopLeft,
-    /// Origin at top-right.
-    TopRight,
-}
-
-/// Source TGA bit depth.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TgaBitsPerPixel {
-    /// 8 bits per pixel.
-    Bits8,
-    /// 16 bits per pixel.
-    Bits16,
-    /// 24 bits per pixel.
-    Bits24,
-    /// 32 bits per pixel.
-    Bits32,
-}
-
-impl TgaBitsPerPixel {
-    fn try_from_tinytga(value: Bpp) -> Result<Self, TgaBinaryError> {
-        match value {
-            Bpp::Bits8 => Ok(Self::Bits8),
-            Bpp::Bits16 => Ok(Self::Bits16),
-            Bpp::Bits24 => Ok(Self::Bits24),
-            Bpp::Bits32 => Ok(Self::Bits32),
-            _ => Err(TgaBinaryError::InvalidHeader(
-                "unsupported bits-per-pixel value in source header".to_string(),
-            )),
-        }
-    }
-
-    /// Returns the numeric bit depth.
-    pub fn bits(self) -> u8 {
-        match self {
-            Self::Bits8 => 8,
-            Self::Bits16 => 16,
-            Self::Bits24 => 24,
-            Self::Bits32 => 32,
-        }
-    }
-}
-
-/// Source TGA header metadata captured during parsing.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct TgaHeader {
-    /// Image ID length field.
-    pub id_len: u8,
-    /// Whether the source declared a color map.
-    pub has_color_map: bool,
-    /// Source data type.
-    pub data_type: TgaDataType,
-    /// Source compression mode.
-    pub compression: TgaCompression,
-    /// Source color-map start index.
-    pub color_map_start: u16,
-    /// Source color-map entry count.
-    pub color_map_len: u16,
-    /// Source color-map entry depth.
-    pub color_map_depth: Option<TgaBitsPerPixel>,
-    /// Source X origin.
-    pub x_origin: u16,
-    /// Source Y origin.
-    pub y_origin: u16,
-    /// Image width in pixels.
-    pub width: u16,
-    /// Image height in pixels.
-    pub height: u16,
-    /// Source pixel depth for image data entries.
-    pub pixel_depth: TgaBitsPerPixel,
-    /// Source origin interpretation.
-    pub image_origin: TgaOrigin,
-    /// Source alpha channel depth field.
-    pub alpha_channel_depth: u8,
-}
-
-/// Raw source sections captured from parsed TGA bytes.
-///
-/// These fields enable lossless passthrough: when pixel content has not been
-/// edited since parse time (detected via `rgba_snapshot`), the writer re-emits
-/// the raw source sections verbatim, producing byte-identical output.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TgaSourceSections {
-    /// Raw 18-byte TGA header captured verbatim from the source file.
-    pub raw_header: [u8; 18],
-    /// Raw color-map payload bytes from the source file.
-    pub color_map_bytes: Vec<u8>,
-    /// Raw encoded source image-data bytes.
-    pub image_data_bytes: Vec<u8>,
-    /// Raw trailing bytes after image data (extension/developer/footer blocks).
-    pub trailer_bytes: Vec<u8>,
-    /// Normalized RGBA snapshot captured at parse time.
-    ///
-    /// Used to detect whether pixel content was edited after parsing.
-    /// If `rgba_snapshot == tga.rgba_pixels` at write time, the raw sections
-    /// are re-emitted verbatim (lossless passthrough).
-    pub rgba_snapshot: Vec<u8>,
-}
-
-/// In-memory TGA image.
-///
-/// Pixel data is always normalized to top-left RGBA8888 row-major order.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Tga {
-    /// Source header metadata.
-    pub header: TgaHeader,
-    /// Source image ID bytes.
-    pub image_id: Vec<u8>,
-    /// Normalized RGBA8888 pixel buffer.
-    pub rgba_pixels: Vec<u8>,
-    /// Optional raw source sections retained from parse-time bytes.
-    pub source_sections: Option<TgaSourceSections>,
-}
-
-impl Tga {
-    /// Creates a canonical RGBA image.
-    pub fn new_rgba(width: u16, height: u16, rgba_pixels: Vec<u8>) -> Result<Self, TgaBinaryError> {
-        validate_rgba_len(width, height, &rgba_pixels)?;
-
-        Ok(Self {
-            header: TgaHeader {
-                id_len: 0,
-                has_color_map: false,
-                data_type: TgaDataType::TrueColor,
-                compression: TgaCompression::Uncompressed,
-                color_map_start: 0,
-                color_map_len: 0,
-                color_map_depth: None,
-                x_origin: 0,
-                y_origin: 0,
-                width,
-                height,
-                pixel_depth: TgaBitsPerPixel::Bits32,
-                image_origin: TgaOrigin::TopLeft,
-                alpha_channel_depth: 8,
-            },
-            image_id: Vec::new(),
-            rgba_pixels,
-            source_sections: None,
-        })
-    }
-}
-
-impl DecodeBinary for Tga {
-    type Error = TgaBinaryError;
-
-    fn decode_binary(bytes: &[u8]) -> Result<Self, Self::Error> {
-        read_tga_from_bytes(bytes)
-    }
-}
-
-impl EncodeBinary for Tga {
-    type Error = TgaBinaryError;
-
-    fn encode_binary(&self) -> Result<Vec<u8>, Self::Error> {
-        write_tga_to_vec(self)
-    }
-}
-
-/// Errors produced while parsing or serializing TGA data.
-#[derive(Debug, Error)]
-pub enum TgaBinaryError {
-    /// I/O read/write failure.
-    #[error(transparent)]
-    Io(#[from] std::io::Error),
-    /// TGA parser-level error from `tinytga`.
-    #[error("TGA parse error: {0:?}")]
-    Parse(ParseError),
-    /// Invalid or unsupported source header/data relationship.
-    #[error("invalid TGA header: {0}")]
-    InvalidHeader(String),
-    /// Invalid image data body.
-    #[error("invalid TGA data: {0}")]
-    InvalidData(String),
-    /// Value cannot fit target integer width.
-    #[error("value overflow while handling field `{0}`")]
-    ValueOverflow(&'static str),
-}
-
-impl From<ParseError> for TgaBinaryError {
-    fn from(value: ParseError) -> Self {
-        Self::Parse(value)
-    }
-}
-
-/// TGA reader option set.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct TgaReadOptions {
-    /// Input policy for accepted source variants.
-    pub input: TgaReadMode,
-}
-
-impl Default for TgaReadOptions {
-    fn default() -> Self {
-        Self {
-            input: TgaReadMode::CanonicalK1,
-        }
-    }
-}
-
-/// TGA reader input policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TgaReadMode {
-    /// Accept only vanilla-safe K1 source variants.
-    ///
-    /// This mode admits image types `1`, `2`, `3`, `9`, and `10` and keeps
-    /// true-color RLE constrained to 24/32-bit payloads.
-    CanonicalK1,
-    /// Accept broader TGA variants for tooling compatibility.
-    Compatibility,
-}
+use super::{
+    checked_pixel_count, Tga, TgaBinaryError, TgaBitsPerPixel, TgaCompression, TgaDataType,
+    TgaHeader, TgaOrigin, TgaReadMode, TgaReadOptions, TgaSourceSections,
+};
 
 /// Reads TGA data from a reader.
 #[cfg_attr(
@@ -325,13 +55,13 @@ pub fn read_tga_from_bytes_with_options(
 
     if source_header.width == 0 || source_header.height == 0 {
         return Err(TgaBinaryError::InvalidHeader(
-            "width/height must be non-zero".to_string(),
+            "width/height must be non-zero".into(),
         ));
     }
 
     if matches!(source_header.data_type, DataType::NoData) {
         return Err(TgaBinaryError::InvalidHeader(
-            "image declares no pixel data".to_string(),
+            "image declares no pixel data".into(),
         ));
     }
 
@@ -344,16 +74,14 @@ pub fn read_tga_from_bytes_with_options(
     let mut rgba = vec![0_u8; pixel_count * 4];
 
     for raw_pixel in raw.pixels() {
-        let mut x = usize::try_from(raw_pixel.position.x).map_err(|_| {
-            TgaBinaryError::InvalidData("pixel x position out of range".to_string())
-        })?;
-        let y = usize::try_from(raw_pixel.position.y).map_err(|_| {
-            TgaBinaryError::InvalidData("pixel y position out of range".to_string())
-        })?;
+        let mut x = usize::try_from(raw_pixel.position.x)
+            .map_err(|_| TgaBinaryError::InvalidData("pixel x position out of range".into()))?;
+        let y = usize::try_from(raw_pixel.position.y)
+            .map_err(|_| TgaBinaryError::InvalidData("pixel y position out of range".into()))?;
 
         if x >= width || y >= height {
             return Err(TgaBinaryError::InvalidData(
-                "pixel position outside declared bounds".to_string(),
+                "pixel position outside declared bounds".into(),
             ));
         }
 
@@ -407,13 +135,13 @@ fn validate_read_header_mode(
     );
     if !supported_type {
         return Err(TgaBinaryError::InvalidHeader(
-            "canonical K1 reader rejects unsupported TGA image type".to_string(),
+            "canonical K1 reader rejects unsupported TGA image type".into(),
         ));
     }
 
     if !matches!(header.pixel_depth, Bpp::Bits8 | Bpp::Bits24 | Bpp::Bits32) {
         return Err(TgaBinaryError::InvalidHeader(
-            "canonical K1 reader only supports 8/24/32-bit source pixel depth".to_string(),
+            "canonical K1 reader only supports 8/24/32-bit source pixel depth".into(),
         ));
     }
 
@@ -423,46 +151,11 @@ fn validate_read_header_mode(
     ) && !matches!(header.pixel_depth, Bpp::Bits24 | Bpp::Bits32)
     {
         return Err(TgaBinaryError::InvalidHeader(
-            "canonical K1 reader requires true-color RLE payloads to be 24 or 32-bit".to_string(),
+            "canonical K1 reader requires true-color RLE payloads to be 24 or 32-bit".into(),
         ));
     }
 
     Ok(())
-}
-
-/// Writes TGA data to a writer.
-///
-/// If parse-time source sections are available and pixels are unmodified,
-/// the 18-byte header and all raw image sections are re-emitted verbatim
-/// (lossless passthrough). Otherwise output is canonicalized to uncompressed
-/// true-color 32-bit BGRA with top-left origin and 8-bit alpha.
-#[cfg_attr(
-    feature = "tracing",
-    tracing::instrument(level = "debug", skip(writer, tga))
-)]
-pub fn write_tga<W: Write>(writer: &mut W, tga: &Tga) -> Result<(), TgaBinaryError> {
-    validate_rgba_len(tga.header.width, tga.header.height, &tga.rgba_pixels)?;
-
-    if let Some(sections) = &tga.source_sections {
-        if sections.rgba_snapshot == tga.rgba_pixels {
-            writer.write_all(&sections.raw_header)?;
-            writer.write_all(&tga.image_id)?;
-            writer.write_all(&sections.color_map_bytes)?;
-            writer.write_all(&sections.image_data_bytes)?;
-            writer.write_all(&sections.trailer_bytes)?;
-            return Ok(());
-        }
-    }
-
-    write_tga_canonical(writer, tga)
-}
-
-/// Serializes TGA data into a byte vector.
-#[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(tga)))]
-pub fn write_tga_to_vec(tga: &Tga) -> Result<Vec<u8>, TgaBinaryError> {
-    let mut cursor = Cursor::new(Vec::new());
-    write_tga(&mut cursor, tga)?;
-    Ok(cursor.into_inner())
 }
 
 fn map_header(source: tinytga::TgaHeader) -> Result<TgaHeader, TgaBinaryError> {
@@ -518,7 +211,7 @@ fn source_color_map_len_from_tinytga(header: &tinytga::TgaHeader) -> Result<usiz
     }
     let depth = header.color_map_depth.ok_or_else(|| {
         TgaBinaryError::InvalidHeader(
-            "source header declares color map but omits color-map depth".to_string(),
+            "source header declares color map but omits color-map depth".into(),
         )
     })?;
     usize::from(header.color_map_len)
@@ -536,7 +229,7 @@ fn extract_source_sections(
 
     if bytes.len() < TGA_HEADER_LEN {
         return Err(TgaBinaryError::InvalidData(
-            "source too short to extract 18-byte header".to_string(),
+            "source too short to extract 18-byte header".into(),
         ));
     }
     let mut raw_header = [0u8; 18];
@@ -555,7 +248,7 @@ fn extract_source_sections(
 
     if image_data_end > bytes.len() || color_map_end > bytes.len() || id_end > bytes.len() {
         return Err(TgaBinaryError::InvalidData(
-            "source layout offsets exceed source byte length".to_string(),
+            "source layout offsets exceed source byte length".into(),
         ));
     }
 
@@ -568,45 +261,6 @@ fn extract_source_sections(
     })
 }
 
-fn write_tga_canonical<W: Write>(writer: &mut W, tga: &Tga) -> Result<(), TgaBinaryError> {
-    let id_len = u8::try_from(tga.image_id.len()).map_err(|_| {
-        TgaBinaryError::InvalidHeader("image_id is longer than 255 bytes".to_string())
-    })?;
-
-    write_u8(writer, id_len)?;
-    write_u8(writer, 0)?; // no color map
-    write_u8(writer, 2)?; // uncompressed true-color
-
-    write_u16(writer, 0)?; // color_map_start
-    write_u16(writer, 0)?; // color_map_len
-    write_u8(writer, 0)?; // color_map_depth
-
-    write_u16(writer, 0)?; // x_origin
-    write_u16(writer, 0)?; // y_origin
-    write_u16(writer, tga.header.width)?;
-    write_u16(writer, tga.header.height)?;
-    write_u8(writer, 32)?; // pixel depth
-    write_u8(writer, 0x20 | 0x08)?; // top-left origin + 8-bit alpha
-    writer.write_all(&tga.image_id)?;
-    write_truecolor_uncompressed(writer, &tga.rgba_pixels, true)?;
-    Ok(())
-}
-
-fn write_truecolor_uncompressed<W: Write>(
-    writer: &mut W,
-    rgba_pixels: &[u8],
-    include_alpha: bool,
-) -> Result<(), TgaBinaryError> {
-    for rgba in rgba_pixels.chunks_exact(4) {
-        if include_alpha {
-            writer.write_all(&[rgba[2], rgba[1], rgba[0], rgba[3]])?;
-        } else {
-            writer.write_all(&[rgba[2], rgba[1], rgba[0]])?;
-        }
-    }
-    Ok(())
-}
-
 fn resolve_raw_pixel_color(
     raw: &RawTga<'_>,
     source_header: &tinytga::TgaHeader,
@@ -617,7 +271,7 @@ fn resolve_raw_pixel_color(
     };
 
     let raw_index = usize::try_from(raw_color)
-        .map_err(|_| TgaBinaryError::InvalidData("color-map index overflow".to_string()))?;
+        .map_err(|_| TgaBinaryError::InvalidData("color-map index overflow".into()))?;
     let start = usize::from(source_header.color_map_start);
     let length = usize::from(source_header.color_map_len);
 
@@ -675,35 +329,13 @@ fn decode_raw_color(
             ((raw_color >> 24) & 0xFF) as u8,
         ]),
         _ => Err(TgaBinaryError::InvalidData(
-            "unsupported bits-per-pixel value in decoded source data".to_string(),
+            "unsupported bits-per-pixel value in decoded source data".into(),
         )),
     }
 }
 
 fn expand_5bit(value: u8) -> u8 {
     (value << 3) | (value >> 2)
-}
-
-fn checked_pixel_count(width: usize, height: usize) -> Result<usize, TgaBinaryError> {
-    width
-        .checked_mul(height)
-        .ok_or(TgaBinaryError::ValueOverflow("pixel count"))
-}
-
-fn validate_rgba_len(width: u16, height: u16, rgba: &[u8]) -> Result<(), TgaBinaryError> {
-    let pixel_count = checked_pixel_count(usize::from(width), usize::from(height))?;
-    let expected_len = pixel_count
-        .checked_mul(4)
-        .ok_or(TgaBinaryError::ValueOverflow("rgba length"))?;
-
-    if expected_len != rgba.len() {
-        return Err(TgaBinaryError::InvalidData(format!(
-            "RGBA length mismatch: expected {expected_len}, got {}",
-            rgba.len()
-        )));
-    }
-
-    Ok(())
 }
 
 fn validate_uncompressed_source_size(raw: &RawTga<'_>) -> Result<(), TgaBinaryError> {
@@ -735,8 +367,10 @@ fn validate_uncompressed_source_size(raw: &RawTga<'_>) -> Result<(), TgaBinaryEr
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tga::write_tga_to_vec;
 
-    const PYKOTOR_CUBE_TGA: &[u8] = include_bytes!("../../../fixtures/textures/cube/cm_506ond.tga");
+    const PYKOTOR_CUBE_TGA: &[u8] =
+        include_bytes!("../../../../fixtures/textures/cube/cm_506ond.tga");
 
     struct TestHeaderSpec {
         color_map_type: u8,
@@ -974,7 +608,7 @@ mod tests {
         src_bytes.extend_from_slice(&[0, 0, 255]); // one pixel: blue BGR
 
         let tga = read_tga_from_bytes(&src_bytes).expect("parse should succeed");
-        // Pixels unmodified — writer must emit source bytes verbatim.
+        // Pixels unmodified -- writer must emit source bytes verbatim.
         let written = write_tga_to_vec(&tga).expect("write should succeed");
         assert_eq!(
             written, src_bytes,
@@ -999,7 +633,7 @@ mod tests {
         src_bytes.extend_from_slice(&[0, 0, 255]);
 
         let mut tga = read_tga_from_bytes(&src_bytes).expect("parse should succeed");
-        tga.rgba_pixels[0] = 0; // edit pixel — triggers canonical output
+        tga.rgba_pixels[0] = 0; // edit pixel -- triggers canonical output
 
         let written = write_tga_to_vec(&tga).expect("write should succeed");
         // Canonical: image_type=2, pixel_depth=32, descriptor=0x28 (top-left, 8-bit alpha).
@@ -1070,7 +704,7 @@ mod tests {
             },
         )
         .expect("compat parse should succeed");
-        tga.rgba_pixels[0] ^= 1; // edit a pixel — triggers canonical output
+        tga.rgba_pixels[0] ^= 1; // edit a pixel -- triggers canonical output
 
         let written = write_tga_to_vec(&tga).expect("write should succeed");
         assert_eq!(written[2], 2, "canonical output must use true-color type 2");

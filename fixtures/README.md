@@ -16,13 +16,13 @@ This directory contains test data used by workspace test code. Fixtures are eith
 
 | Fixture Path | Provenance | Rust Consumer(s) | Purpose |
 |---|---|---|---|
-| `test.gff` | PyKotor | `rakata-formats/src/gff.rs` | GFF reader parity smoke test |
-| `test.erf` | PyKotor | `rakata-formats/src/erf.rs` | ERF parser/roundtrip validation |
-| `capsule.mod` | PyKotor | `rakata-formats/src/erf.rs` | MOD flavor parsing coverage |
-| `test.rim` | PyKotor | `rakata-formats/src/rim.rs` | RIM parser/roundtrip validation |
-| `capsule.rim` | PyKotor | `rakata-formats/src/rim.rs` | Alternate RIM fixture coverage |
-| `test_corrupted.rim` | PyKotor | `rakata-formats/src/rim.rs` | RIM error handling coverage |
-| `k1_player.bif` | PyKotor | `rakata-formats/src/bif.rs` | BIF parser/entry-table coverage |
+| `test.gff` | PyKotor | `rakata-formats/src/gff/reader.rs` | GFF reader parity smoke test |
+| `test.erf` | PyKotor | `rakata-formats/src/erf/reader.rs` | ERF parser/roundtrip validation |
+| `capsule.mod` | PyKotor | `rakata-formats/src/erf/reader.rs` | MOD flavor parsing coverage |
+| `test.rim` | PyKotor | `rakata-formats/src/rim/reader.rs` | RIM parser/roundtrip validation |
+| `capsule.rim` | PyKotor | `rakata-formats/src/rim/reader.rs` | Alternate RIM fixture coverage |
+| `test_corrupted.rim` | PyKotor | `rakata-formats/src/rim/reader.rs` | RIM error handling coverage |
+| `k1_player.bif` | PyKotor | `rakata-formats/src/bif/reader.rs` | BIF parser/entry-table coverage |
 | `test.key` | Synthetic | `rakata-formats/tests/fixture_integration.rs` | KEY byte-exact roundtrip (3 BIFs, 8 resources, K1-style `drives=1`) |
 | `test.2da` | Synthetic | `rakata-formats/tests/fixture_integration.rs` | 2DA byte-exact roundtrip |
 | `test.tlk` | PyKotor | `rakata-formats/tests/fixture_integration.rs` | TLK roundtrip and JSON serde tests |
@@ -31,11 +31,11 @@ This directory contains test data used by workspace test code. Fixtures are eith
 
 | Fixture Path | Provenance | Rust Consumer(s) | Purpose |
 |---|---|---|---|
-| `test.lip` | PyKotor | `rakata-formats/src/lip.rs` | LIP parser/roundtrip validation |
-| `test_corrupted.lip` | PyKotor | `rakata-formats/src/lip.rs` | LIP error handling coverage |
-| `test.ssf` | PyKotor | `rakata-formats/src/ssf.rs` | SSF parser/roundtrip validation |
-| `n_ithorian.ssf` | PyKotor | `rakata-formats/src/ssf.rs` | Additional SSF fixture coverage |
-| `test_corrupted.ssf` | PyKotor | `rakata-formats/src/ssf.rs` | SSF error handling coverage |
+| `test.lip` | PyKotor | `rakata-formats/src/lip/reader.rs` | LIP parser/roundtrip validation |
+| `test_corrupted.lip` | PyKotor | `rakata-formats/src/lip/reader.rs` | LIP error handling coverage |
+| `test.ssf` | PyKotor | `rakata-formats/src/ssf/reader.rs` | SSF parser/roundtrip validation |
+| `n_ithorian.ssf` | PyKotor | `rakata-formats/src/ssf/reader.rs` | Additional SSF fixture coverage |
+| `test_corrupted.ssf` | PyKotor | `rakata-formats/src/ssf/reader.rs` | SSF error handling coverage |
 | `test_wav_mono_22k_16bit.wav` | PyKotor | `rakata-formats/tests/fixture_integration.rs` | WAV (mono 22kHz 16-bit) byte-exact roundtrip |
 
 ### Layout and visual formats (rakata-formats)
@@ -43,20 +43,20 @@ This directory contains test data used by workspace test code. Fixtures are eith
 | Fixture Path | Provenance | Rust Consumer(s) | Purpose |
 |---|---|---|---|
 | `test.lyt` | Synthetic | `rakata-formats/tests/fixture_integration.rs` | LYT byte-exact roundtrip (CRLF, fmt_f32 conventions) |
-| `test_lyt_vanilla.lyt` | Synthetic | `rakata-formats/src/lyt.rs` | Game-format LYT for parser unit tests (preamble lines, irregular whitespace, synthetic resrefs) |
-| `test_corrupted.lyt` | Synthetic | `rakata-formats/src/lyt.rs` | Malformed LYT (`roomcount 5`, only 2 entries) for error handling tests |
-| `test.vis` | PyKotor | `rakata-formats/src/vis.rs` | VIS parser/roundtrip validation |
-| `test_corrupted.vis` | PyKotor | `rakata-formats/src/vis.rs` | VIS error handling coverage |
-| `test.wok` | PyKotor | `rakata-formats/src/bwm.rs` | BWM/WOK parser/roundtrip validation |
-| `zio006j.wok` | PyKotor | `rakata-formats/src/bwm.rs` | Additional WOK coverage |
+| `test_lyt_vanilla.lyt` | Synthetic | `rakata-formats/src/lyt/reader.rs` | Game-format LYT for parser unit tests (preamble lines, irregular whitespace, synthetic resrefs) |
+| `test_corrupted.lyt` | Synthetic | `rakata-formats/src/lyt/reader.rs` | Malformed LYT (`roomcount 5`, only 2 entries) for error handling tests |
+| `test.vis` | PyKotor | `rakata-formats/src/vis/reader.rs` | VIS parser/roundtrip validation |
+| `test_corrupted.vis` | PyKotor | `rakata-formats/src/vis/reader.rs` | VIS error handling coverage |
+| `test.wok` | PyKotor | `rakata-formats/src/bwm/reader.rs` | BWM/WOK parser/roundtrip validation |
+| `zio006j.wok` | PyKotor | `rakata-formats/src/bwm/reader.rs` | Additional WOK coverage |
 
 ### Texture formats (rakata-formats)
 
 | Fixture Path | Provenance | Rust Consumer(s) | Purpose |
 |---|---|---|---|
-| `textures/cube/cm_506ond.tga` | PyKotor | `rakata-formats/src/tga.rs` | TGA parser fixture coverage |
-| `textures/lbl_menudarr.txi` | PyKotor | `rakata-formats/src/txi.rs` | TXI parser fixture coverage (`mipmap`) |
-| `textures/cube/cm_506ond.txi` | PyKotor | `rakata-formats/src/txi.rs` | TXI parser fixture coverage (`cube`) |
+| `textures/cube/cm_506ond.tga` | PyKotor | `rakata-formats/src/tga/reader.rs` | TGA parser fixture coverage |
+| `textures/lbl_menudarr.txi` | PyKotor | `rakata-formats/src/txi/reader.rs` | TXI parser fixture coverage (`mipmap`) |
+| `textures/cube/cm_506ond.txi` | PyKotor | `rakata-formats/src/txi/reader.rs` | TXI parser fixture coverage (`cube`) |
 | `test.tpc` | Synthetic | `rakata-formats/tests/fixture_integration.rs` | TPC byte-exact roundtrip |
 | `test.ltr` | Synthetic | `rakata-formats/tests/fixture_integration.rs` | LTR byte-exact roundtrip |
 | `test.dds` | Synthetic | `rakata-formats/tests/fixture_integration.rs` | CResDDS prefix byte-exact roundtrip (4×4 DXT1, single mip) |

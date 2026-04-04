@@ -38,7 +38,7 @@ This guarantees parent list index layout is stable even when nested lists write 
 
 ## Implementation Status
 In this repository:
-- `rakata-formats/src/gff.rs` reserves list index slots and backfills them.
+- `rakata-formats/src/gff/writer.rs` reserves list index slots and backfills them.
 - Regression tests cover:
   - synthetic list order + struct-id stability
   - UTC fixture roundtrip stability on lists like `FeatList`, `ItemList`, `ClassList`.

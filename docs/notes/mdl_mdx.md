@@ -816,7 +816,7 @@ All 80 bytes are now accounted for. No truly unknown fields remain — +0x04 is 
 | +0x100 | +0x150 | 4 | `mdx_vertex_flags` | u32 | **Confirmed** | Bitfield controlling which vertex components are present. Constructor init: 0. Built by `InternalPostProcess` via OR operations: 0x01=position, 0x20=normal (always `|= 0x21`), 0x02=UV1, 0x04=UV2, 0x08=UV3, 0x10=UV4, 0x80=tangent (bump map). Observed vanilla patterns: 0x21 (pos+norm), 0x23 (+UV1), 0x27 (+UV1+UV2+UV3), 0xA7 (+tangent). |
 | +0x104 | +0x154 | 4 | `mdx_position_offset` | i32 | **Confirmed** | Byte offset of position (3×f32) within MDX vertex. Init: -1. Confirmed by `LightPartTriMesh` line 112: reads 3×f32, applies world transform (quaternion rotation + translation). |
 | +0x108 | +0x158 | 4 | `mdx_normal_offset` | i32 | **Confirmed** | Byte offset of normal (3×f32) within MDX vertex. Init: -1. Confirmed by `LightPartTriMesh` line 116: reads 3×f32, applies rotation only (no translation), used in lighting dot product. |
-| +0x10C | +0x15C | 4 | `mdx_color_offset` | i32 | **Confirmed** | Byte offset of vertex color (4×u8 RGBA) within MDX vertex. Init: -1. Confirmed by `LightPartTriMesh` line 195: checked != -1, reads 4 bytes scaled by 1/255.0. |
+| +0x10C | +0x15C | 4 | `mdx_color_offset` | i32 | **Confirmed** | Byte offset of vertex color (4×u8 RGBA) within MDX vertex. Init: -1. Confirmed by `LightPartTriMesh` line 195: checked != -1, reads 3 bytes (RGB only, offsets +0/+1/+2) scaled by 1/255.0 as lighting tint. Byte [3] (alpha) is stored but **not read** by the engine -- lighting output hardcodes alpha to 0xFF. Field is 4 bytes wide for alignment. |
 | +0x110 | +0x160 | 4 | `mdx_uv1_offset` | i32 | **Confirmed** | Byte offset of primary UV coords (2×f32) within MDX vertex. Init: -1. Confirmed by `PartTriMesh` lines 69-76: reads 2×f32 per vertex. |
 | +0x114 | +0x164 | 4 | `mdx_uv2_offset` | i32 | **Likely** | Byte offset of secondary UV coords (2×f32). Init: -1. Structural analogy: `InternalGenVertices` confirms `tverts1` (secondary UVs) as a distinct component. |
 | +0x118 | +0x168 | 4 | `mdx_uv3_offset` | i32 | **Likely** | Byte offset of tertiary UV coords (2×f32). Init: -1. Structural analogy: `InternalGenVertices` confirms `tverts2`. |
@@ -873,9 +873,22 @@ via OR operations. Flag bits confirmed via decompilation:
 - `0x20` = normal (3×f32, 12B) — always set (line 61: `|= 0x21`)
 - `0x80` = tangent space (3×3×f32, 36B) — line 115: `|= 0x80` when HasBumpMap && !IsLinear
 
-Vertex colors (4×u8 RGBA, 4B) have **no flag bit**. The color offset slot at
+Vertex colors (4×u8, 4B) have **no flag bit**. The color offset slot at
 +0x10C is initialized to -1 by the constructor and is NOT set by `InternalPostProcess`.
 Color presence is determined solely by offset != -1 (read by `LightPartTriMesh` line 195).
+
+**Vertex color alpha is unused by the K1 engine** (confirmed 2026-04-04 via Ghidra MCP):
+- `LightPartTriMesh` (`0x0046a9e0`) reads only bytes [0], [1], [2] (RGB) from the MDX
+  vertex color slot (lines 198-203). Byte [3] (alpha) is never read.
+- Each byte is cast to float and scaled by `__255th` (1/255.0), then multiplied with the
+  accumulated lighting result as a per-vertex tint.
+- The output color is packed as `0xFFBBGGRR` (lines 232-240) -- alpha is hardcoded to 0xFF.
+- `InternalGenVertices` and `NodeVertex::NodeVertex` store colors as 3-component `Vector`
+  (RGB floats), confirming only RGB is used in the in-memory vertex pipeline.
+- `GLRender::RenderObjectsVCUP` does call `glColor4ubv` / `glColorPointer(4, GL_UNSIGNED_BYTE, ...)`
+  with 4-byte colors, but this path is only used for stencil shadow rendering (via
+  `RenderStencilShadowsForThisLight`), not for mesh vertex colors.
+- The 4th byte exists in the MDX file for alignment but has no visual effect in K1.
 
 Observed bit patterns in vanilla K1:
 - `0x21` = position + normals only (24B stride)
@@ -893,7 +906,7 @@ is UV2/tverts1, not vertex colors. Vertex colors have no flag bit.
 |------|-------------|-------------|-----------|-----------|----------|
 | 0 | +0x104 | +0x154 | position | 3×f32 (12B) | **Confirmed**: `LightPartTriMesh` reads 3×f32, applies quaternion rotation + translation (world transform) |
 | 1 | +0x108 | +0x158 | normal | 3×f32 (12B) | **Confirmed**: `LightPartTriMesh` reads 3×f32, applies rotation only (no translation), used in lighting N·L dot product |
-| 2 | +0x10C | +0x15C | vertex_color | 4×u8 (4B) | **Confirmed**: `LightPartTriMesh` checks != -1, reads 4 bytes, scales each by 1/255.0 to get RGBA float |
+| 2 | +0x10C | +0x15C | vertex_color | 4×u8 (4B) | **Confirmed**: `LightPartTriMesh` checks != -1, reads 3 bytes (RGB only), scales each by 1/255.0 as lighting tint. Byte [3] (alpha) stored but unused -- output alpha hardcoded to 0xFF. |
 | 3 | +0x110 | +0x160 | uv1 | 2×f32 (8B) | **Confirmed**: `PartTriMesh` reads 2×f32 per vertex (primary texture coordinates) |
 | 4 | +0x114 | +0x164 | uv2 | 2×f32 (8B) | **Likely**: `InternalGenVertices` confirms `tverts1` as distinct UV set |
 | 5 | +0x118 | +0x168 | uv3 | 2×f32 (8B) | **Likely**: `InternalGenVertices` confirms `tverts2` |

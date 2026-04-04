@@ -220,11 +220,15 @@ impl KeyFile {
             });
         }
 
-        let var_count = u32::from_le_bytes(header[8..12].try_into().unwrap()) as usize;
-        let var_table_offset = u32::from_le_bytes(header[16..20].try_into().unwrap());
+        let var_count = u32::from_le_bytes(
+            header[8..12].try_into().expect("4-byte slice is [u8; 4]"),
+        );
+        let var_table_offset = u32::from_le_bytes(
+            header[16..20].try_into().expect("4-byte slice is [u8; 4]"),
+        );
 
         // Seek to variable table and scan for matching resource_id
-        file.seek(SeekFrom::Start(var_table_offset as u64))
+        file.seek(SeekFrom::Start(u64::from(var_table_offset)))
             .map_err(|source| KeyFileError::Io {
                 path: path.clone(),
                 source,
@@ -256,13 +260,17 @@ impl KeyFile {
         })?;
 
         // Seek to data and read
-        file.seek(SeekFrom::Start(data_offset as u64))
+        file.seek(SeekFrom::Start(u64::from(data_offset)))
             .map_err(|source| KeyFileError::Io {
                 path: path.clone(),
                 source,
             })?;
 
-        let mut data = vec![0u8; data_size as usize];
+        let data_len = usize::try_from(data_size).map_err(|_| KeyFileError::MissingBifResource {
+            bif_index,
+            resource_id: target_id,
+        })?;
+        let mut data = vec![0u8; data_len];
         file.read_exact(&mut data)
             .map_err(|source| KeyFileError::Io {
                 path: path.clone(),

@@ -12,7 +12,7 @@
 use std::collections::HashMap;
 use std::io::{Cursor, Write};
 
-use crate::binary::{write_f32, write_u16, write_u32};
+use crate::binary::{write_f32, write_i32, write_u16, write_u32};
 
 use super::controllers::MdlController;
 use super::types::MdlNodeData;
@@ -897,6 +897,20 @@ impl MdlWriter {
         Ok(())
     }
 
+    /// Writes an i32 at `header_pos + field_offset` without moving the cursor.
+    fn write_i32_at(
+        &mut self,
+        header_pos: u64,
+        field_offset: usize,
+        val: i32,
+    ) -> Result<(), MdlError> {
+        let save = self.buffer.position();
+        self.buffer.set_position(header_pos + field_offset as u64);
+        write_i32(&mut self.buffer, val)?;
+        self.buffer.set_position(save);
+        Ok(())
+    }
+
     /// Writes a u16 at `header_pos + field_offset` without moving the cursor.
     fn write_u16_at(
         &mut self,
@@ -997,10 +1011,10 @@ impl MdlWriter {
         self.write_vec3_at(header_pos, mesh_offsets::AMBIENT_COLOR, &mesh.ambient_color)?;
 
         // Transparency.
-        self.write_u32_at(
+        self.write_i32_at(
             header_pos,
             mesh_offsets::TRANSPARENCY_HINT,
-            mesh.transparency_hint as u32,
+            mesh.transparency_hint,
         )?;
 
         // Texture names.
@@ -1022,15 +1036,15 @@ impl MdlWriter {
             let save = self.buffer.position();
             self.buffer
                 .set_position(header_pos + mesh_offsets::SHARED_INDEX_OFFSET as u64);
-            write_u32(&mut self.buffer, mesh.shared_index_offset as u32)?;
-            write_u32(&mut self.buffer, mesh.shared_index_pool as u32)?;
-            write_u32(&mut self.buffer, mesh.shared_index_size as u32)?;
+            write_i32(&mut self.buffer, mesh.shared_index_offset)?;
+            write_i32(&mut self.buffer, mesh.shared_index_pool)?;
+            write_i32(&mut self.buffer, mesh.shared_index_size)?;
             write_u32(&mut self.buffer, mesh.indices_per_face)?;
             self.buffer.set_position(save);
         }
 
         // UV animation.
-        self.write_u32_at(header_pos, mesh_offsets::ANIMATE_UV, mesh.animate_uv as u32)?;
+        self.write_i32_at(header_pos, mesh_offsets::ANIMATE_UV, mesh.animate_uv)?;
         self.write_f32_at(
             header_pos,
             mesh_offsets::UV_DIRECTION_X,
@@ -1060,21 +1074,21 @@ impl MdlWriter {
         self.write_u8_at(
             header_pos,
             mesh_offsets::LIGHT_MAPPED,
-            mesh.light_mapped as u8,
+            u8::from(mesh.light_mapped),
         )?;
         self.write_u8_at(
             header_pos,
             mesh_offsets::ROTATE_TEXTURE,
-            mesh.rotate_texture as u8,
+            u8::from(mesh.rotate_texture),
         )?;
         self.write_u8_at(
             header_pos,
             mesh_offsets::IS_BACKGROUND_GEOMETRY,
-            mesh.is_background_geometry as u8,
+            u8::from(mesh.is_background_geometry),
         )?;
-        self.write_u8_at(header_pos, mesh_offsets::SHADOW, mesh.shadow as u8)?;
-        self.write_u8_at(header_pos, mesh_offsets::BEAMING, mesh.beaming as u8)?;
-        self.write_u8_at(header_pos, mesh_offsets::RENDER, mesh.render as u8)?;
+        self.write_u8_at(header_pos, mesh_offsets::SHADOW, u8::from(mesh.shadow))?;
+        self.write_u8_at(header_pos, mesh_offsets::BEAMING, u8::from(mesh.beaming))?;
+        self.write_u8_at(header_pos, mesh_offsets::RENDER, u8::from(mesh.render))?;
 
         // Total surface area.
         self.write_f32_at(
@@ -1756,14 +1770,14 @@ impl MdlWriter {
         // Per-attribute byte offsets at +0x104..+0x120 (contiguous)
         self.buffer
             .set_position(mesh_header_pos + mesh_offsets::MDX_POSITION_OFFSET as u64);
-        write_u32(&mut self.buffer, layout.pos_off as u32)?;
-        write_u32(&mut self.buffer, layout.norm_off as u32)?;
-        write_u32(&mut self.buffer, layout.color_off as u32)?;
-        write_u32(&mut self.buffer, layout.uv1_off as u32)?;
-        write_u32(&mut self.buffer, layout.uv2_off as u32)?;
-        write_u32(&mut self.buffer, layout.uv3_off as u32)?;
-        write_u32(&mut self.buffer, layout.uv4_off as u32)?;
-        write_u32(&mut self.buffer, layout.tangent_off as u32)?;
+        write_i32(&mut self.buffer, layout.pos_off)?;
+        write_i32(&mut self.buffer, layout.norm_off)?;
+        write_i32(&mut self.buffer, layout.color_off)?;
+        write_i32(&mut self.buffer, layout.uv1_off)?;
+        write_i32(&mut self.buffer, layout.uv2_off)?;
+        write_i32(&mut self.buffer, layout.uv3_off)?;
+        write_i32(&mut self.buffer, layout.uv4_off)?;
+        write_i32(&mut self.buffer, layout.tangent_off)?;
 
         // NOTE: mdx_data_offset (+0x148) is backpatched by write_deferred_mdx()
         // with the MDX file offset, not set here. When not writing MDX, it's
@@ -1829,15 +1843,15 @@ impl MdlWriter {
         let save = self.buffer.position();
 
         // MDX bone weight/index offsets at +0x0C/+0x10.
-        self.write_u32_at(
+        self.write_i32_at(
             header_pos,
             skin_offsets::MDX_BONE_WEIGHTS_OFFSET,
-            skin.mdx_bone_weights_offset as u32,
+            skin.mdx_bone_weights_offset,
         )?;
-        self.write_u32_at(
+        self.write_i32_at(
             header_pos,
             skin_offsets::MDX_BONE_INDICES_OFFSET,
-            skin.mdx_bone_indices_offset as u32,
+            skin.mdx_bone_indices_offset,
         )?;
 
         // bone_node_numbers: 16 × u16 at +0x40.
@@ -1901,7 +1915,7 @@ impl MdlWriter {
         if bone_idx_count > 0 {
             bone_idx_ptr = self.buffer.position() as u32 - 12;
             for &idx in &skin.bone_constant_indices {
-                write_u32(&mut self.buffer, idx as u32)?;
+                write_i32(&mut self.buffer, idx)?;
             }
         }
 
@@ -2155,32 +2169,32 @@ impl MdlWriter {
         // CExoArrayList headers at +0x10..+0x3F left as zeros (backpatched in write_light_arrays)
 
         // Scalar fields at +0x40..+0x5C
-        self.write_u32_at(header_pos, light_offsets::PRIORITY, light.priority as u32)?;
-        self.write_u32_at(
+        self.write_i32_at(header_pos, light_offsets::PRIORITY, light.priority)?;
+        self.write_i32_at(
             header_pos,
             light_offsets::NUM_DYNAMIC_TYPES,
-            light.num_dynamic_types as u32,
+            light.num_dynamic_types,
         )?;
-        self.write_u32_at(
+        self.write_i32_at(
             header_pos,
             light_offsets::AFFECTDYNAMIC,
-            light.affectdynamic as u32,
+            light.affectdynamic,
         )?;
-        self.write_u32_at(header_pos, light_offsets::SHADOW, light.shadow as u32)?;
-        self.write_u32_at(
+        self.write_i32_at(header_pos, light_offsets::SHADOW, light.shadow)?;
+        self.write_i32_at(
             header_pos,
             light_offsets::AMBIENTONLY,
-            light.ambientonly as u32,
+            light.ambientonly,
         )?;
-        self.write_u32_at(
+        self.write_i32_at(
             header_pos,
             light_offsets::GENERATEFLARE,
-            light.generateflare as u32,
+            light.generateflare,
         )?;
-        self.write_u32_at(
+        self.write_i32_at(
             header_pos,
             light_offsets::FADING_LIGHT,
-            light.fading_light as u32,
+            light.fading_light,
         )?;
 
         Ok(header_pos)
@@ -2288,7 +2302,7 @@ impl MdlWriter {
         // ref_model: char[32] at +0x00
         self.write_fixed_string(&reference.ref_model, 32)?;
         // reattachable: i32 at +0x20
-        write_u32(&mut self.buffer, reference.reattachable as u32)?;
+        write_i32(&mut self.buffer, reference.reattachable)?;
         Ok(())
     }
 
@@ -2298,11 +2312,11 @@ impl MdlWriter {
         write_f32(&mut self.buffer, emitter.deadspace)?;
         write_f32(&mut self.buffer, emitter.blast_radius)?;
         write_f32(&mut self.buffer, emitter.blast_length)?;
-        write_u32(&mut self.buffer, emitter.num_branches as u32)?;
-        write_u32(&mut self.buffer, emitter.control_pt_smoothing as u32)?;
-        write_u32(&mut self.buffer, emitter.x_grid as u32)?;
-        write_u32(&mut self.buffer, emitter.y_grid as u32)?;
-        write_u32(&mut self.buffer, emitter.spawn_type as u32)?;
+        write_i32(&mut self.buffer, emitter.num_branches)?;
+        write_i32(&mut self.buffer, emitter.control_pt_smoothing)?;
+        write_i32(&mut self.buffer, emitter.x_grid)?;
+        write_i32(&mut self.buffer, emitter.y_grid)?;
+        write_i32(&mut self.buffer, emitter.spawn_type)?;
 
         // Strings: 4 × char[32] + 1 × char[16] = 144 bytes
         self.write_fixed_string(&emitter.update, 32)?; // +0x20
@@ -2312,8 +2326,8 @@ impl MdlWriter {
         self.write_fixed_string(&emitter.chunk_name, 16)?; // +0xA0
 
         // Trailing scalars: +0xB0..+0xBB (10 bytes)
-        write_u32(&mut self.buffer, emitter.two_sided_tex as u32)?;
-        write_u32(&mut self.buffer, emitter.loop_emitter as u32)?;
+        write_i32(&mut self.buffer, emitter.two_sided_tex)?;
+        write_i32(&mut self.buffer, emitter.loop_emitter)?;
         write_u16(&mut self.buffer, emitter.render_order)?;
         self.buffer
             .write_all(&[if emitter.frame_blending { 1 } else { 0 }])?;
@@ -2455,7 +2469,7 @@ impl MdlWriter {
         write_u32(&mut self.buffer, 0)?;
 
         // Face index and split direction flags
-        write_u32(&mut self.buffer, node.face_index as u32)?;
+        write_i32(&mut self.buffer, node.face_index)?;
         write_u32(&mut self.buffer, node.split_direction_flags)?;
 
         // Recurse left child, backpatch pointer

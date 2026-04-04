@@ -22,7 +22,7 @@
 
 use std::io::{Cursor, Read, Seek, SeekFrom};
 
-use crate::binary::{check_slice_in_bounds, read_f32, read_u16, read_u32, read_u8};
+use crate::binary::{check_slice_in_bounds, read_f32, read_i32, read_u16, read_u32, read_u8};
 
 use super::controllers::{MdlController, MdlControllerType, MdlKey};
 use super::types::{
@@ -863,9 +863,9 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
     let _index_buffer_pools_alloc =
         read_u32(bytes, offset + mesh_offsets::INDEX_BUFFER_POOLS_ARRAY_ALLOC)?;
 
-    let shared_index_offset = read_u32(bytes, offset + mesh_offsets::SHARED_INDEX_OFFSET)? as i32;
-    let shared_index_pool = read_u32(bytes, offset + mesh_offsets::SHARED_INDEX_POOL)? as i32;
-    let shared_index_size = read_u32(bytes, offset + mesh_offsets::SHARED_INDEX_SIZE)? as i32;
+    let shared_index_offset = read_i32(bytes, offset + mesh_offsets::SHARED_INDEX_OFFSET)?;
+    let shared_index_pool = read_i32(bytes, offset + mesh_offsets::SHARED_INDEX_POOL)?;
+    let shared_index_size = read_i32(bytes, offset + mesh_offsets::SHARED_INDEX_SIZE)?;
     let indices_per_face = read_u32(bytes, offset + mesh_offsets::INDICES_PER_FACE)?;
 
     // Vertex info from Ghidra-verified offsets.
@@ -912,7 +912,7 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
         read_f32(bytes, offset + mesh_offsets::AMBIENT_COLOR + 4)?,
         read_f32(bytes, offset + mesh_offsets::AMBIENT_COLOR + 8)?,
     ];
-    let transparency_hint = read_u32(bytes, offset + mesh_offsets::TRANSPARENCY_HINT)? as i32;
+    let transparency_hint = read_i32(bytes, offset + mesh_offsets::TRANSPARENCY_HINT)?;
 
     // Texture names (null-terminated char[32]).
     let texture_0 = read_fixed_string(
@@ -927,7 +927,7 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
     );
 
     // UV animation.
-    let animate_uv = read_u32(bytes, offset + mesh_offsets::ANIMATE_UV)? as i32;
+    let animate_uv = read_i32(bytes, offset + mesh_offsets::ANIMATE_UV)?;
     let uv_direction_x = read_f32(bytes, offset + mesh_offsets::UV_DIRECTION_X)?;
     let uv_direction_y = read_f32(bytes, offset + mesh_offsets::UV_DIRECTION_Y)?;
     let uv_jitter = read_f32(bytes, offset + mesh_offsets::UV_JITTER)?;
@@ -1002,14 +1002,14 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
 
     // Read per-attribute byte offsets from mesh header (+0x104..+0x120).
     // Each is an i32; value -1 (0xFFFFFFFF) means not present.
-    let pos_off = read_u32(bytes, offset + mesh_offsets::MDX_POSITION_OFFSET)? as i32;
-    let norm_off = read_u32(bytes, offset + mesh_offsets::MDX_NORMAL_OFFSET)? as i32;
-    let color_off = read_u32(bytes, offset + mesh_offsets::MDX_COLOR_OFFSET)? as i32;
-    let uv1_off = read_u32(bytes, offset + mesh_offsets::MDX_UV1_OFFSET)? as i32;
-    let uv2_off = read_u32(bytes, offset + mesh_offsets::MDX_UV2_OFFSET)? as i32;
-    let uv3_off = read_u32(bytes, offset + mesh_offsets::MDX_UV3_OFFSET)? as i32;
-    let uv4_off = read_u32(bytes, offset + mesh_offsets::MDX_UV4_OFFSET)? as i32;
-    let tangent_off = read_u32(bytes, offset + mesh_offsets::MDX_TANGENT_SPACE_OFFSET)? as i32;
+    let pos_off = read_i32(bytes, offset + mesh_offsets::MDX_POSITION_OFFSET)?;
+    let norm_off = read_i32(bytes, offset + mesh_offsets::MDX_NORMAL_OFFSET)?;
+    let color_off = read_i32(bytes, offset + mesh_offsets::MDX_COLOR_OFFSET)?;
+    let uv1_off = read_i32(bytes, offset + mesh_offsets::MDX_UV1_OFFSET)?;
+    let uv2_off = read_i32(bytes, offset + mesh_offsets::MDX_UV2_OFFSET)?;
+    let uv3_off = read_i32(bytes, offset + mesh_offsets::MDX_UV3_OFFSET)?;
+    let uv4_off = read_i32(bytes, offset + mesh_offsets::MDX_UV4_OFFSET)?;
+    let tangent_off = read_i32(bytes, offset + mesh_offsets::MDX_TANGENT_SPACE_OFFSET)?;
 
     let info = MdxMeshInfo {
         stride: vertex_stride,
@@ -1490,7 +1490,7 @@ fn read_reference_header(bytes: &[u8], offset: usize) -> Result<MdlReference, Md
     check_slice_in_bounds(bytes, offset, REFERENCE_EXTRA_SIZE, "reference_header")?;
 
     let ref_model = read_fixed_string(bytes, offset, 32);
-    let reattachable = read_u32(bytes, offset + 0x20)? as i32;
+    let reattachable = read_i32(bytes, offset + 0x20)?;
 
     Ok(MdlReference {
         ref_model,
@@ -1581,13 +1581,13 @@ fn read_light_header(bytes: &[u8], offset: usize) -> Result<MdlLight, MdlError> 
         },
     )?;
 
-    let priority = read_u32(bytes, offset + light_offsets::PRIORITY)? as i32;
-    let num_dynamic_types = read_u32(bytes, offset + light_offsets::NUM_DYNAMIC_TYPES)? as i32;
-    let affectdynamic = read_u32(bytes, offset + light_offsets::AFFECTDYNAMIC)? as i32;
-    let shadow = read_u32(bytes, offset + light_offsets::SHADOW)? as i32;
-    let ambientonly = read_u32(bytes, offset + light_offsets::AMBIENTONLY)? as i32;
-    let generateflare = read_u32(bytes, offset + light_offsets::GENERATEFLARE)? as i32;
-    let fading_light = read_u32(bytes, offset + light_offsets::FADING_LIGHT)? as i32;
+    let priority = read_i32(bytes, offset + light_offsets::PRIORITY)?;
+    let num_dynamic_types = read_i32(bytes, offset + light_offsets::NUM_DYNAMIC_TYPES)?;
+    let affectdynamic = read_i32(bytes, offset + light_offsets::AFFECTDYNAMIC)?;
+    let shadow = read_i32(bytes, offset + light_offsets::SHADOW)?;
+    let ambientonly = read_i32(bytes, offset + light_offsets::AMBIENTONLY)?;
+    let generateflare = read_i32(bytes, offset + light_offsets::GENERATEFLARE)?;
+    let fading_light = read_i32(bytes, offset + light_offsets::FADING_LIGHT)?;
 
     Ok(MdlLight {
         flare_radius,
@@ -1616,11 +1616,11 @@ fn read_emitter_header(bytes: &[u8], offset: usize) -> Result<super::types::MdlE
     let deadspace = read_f32(bytes, offset)?;
     let blast_radius = read_f32(bytes, offset + 0x04)?;
     let blast_length = read_f32(bytes, offset + 0x08)?;
-    let num_branches = read_u32(bytes, offset + 0x0C)? as i32;
-    let control_pt_smoothing = read_u32(bytes, offset + 0x10)? as i32;
-    let x_grid = read_u32(bytes, offset + 0x14)? as i32;
-    let y_grid = read_u32(bytes, offset + 0x18)? as i32;
-    let spawn_type = read_u32(bytes, offset + 0x1C)? as i32;
+    let num_branches = read_i32(bytes, offset + 0x0C)?;
+    let control_pt_smoothing = read_i32(bytes, offset + 0x10)?;
+    let x_grid = read_i32(bytes, offset + 0x14)?;
+    let y_grid = read_i32(bytes, offset + 0x18)?;
+    let spawn_type = read_i32(bytes, offset + 0x1C)?;
 
     let update = read_fixed_string(bytes, offset + 0x20, 32);
     let render = read_fixed_string(bytes, offset + 0x40, 32);
@@ -1628,8 +1628,8 @@ fn read_emitter_header(bytes: &[u8], offset: usize) -> Result<super::types::MdlE
     let texture = read_fixed_string(bytes, offset + 0x80, 32);
     let chunk_name = read_fixed_string(bytes, offset + 0xA0, 16);
 
-    let two_sided_tex = read_u32(bytes, offset + 0xB0)? as i32;
-    let loop_emitter = read_u32(bytes, offset + 0xB4)? as i32;
+    let two_sided_tex = read_i32(bytes, offset + 0xB0)?;
+    let loop_emitter = read_i32(bytes, offset + 0xB4)?;
     let render_order = read_u16(bytes, offset + 0xB8)?;
     let frame_blending = read_u8(bytes, offset + 0xBA)? != 0;
     let depth_texture_name = read_fixed_string(bytes, offset + 0xBB, 16);
@@ -1742,9 +1742,9 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
 
     // MDX per-vertex bone weight/index offsets at +0x0C/+0x10.
     let mdx_bone_weights_offset =
-        read_u32(bytes, offset + skin_offsets::MDX_BONE_WEIGHTS_OFFSET)? as i32;
+        read_i32(bytes, offset + skin_offsets::MDX_BONE_WEIGHTS_OFFSET)?;
     let mdx_bone_indices_offset =
-        read_u32(bytes, offset + skin_offsets::MDX_BONE_INDICES_OFFSET)? as i32;
+        read_i32(bytes, offset + skin_offsets::MDX_BONE_INDICES_OFFSET)?;
 
     // Bonemap pointer + count at +0x14/+0x18.
     let bonemap_ptr = crate::binary::checked_to_usize(
@@ -1805,7 +1805,7 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
         |b, ptr, count| {
             let mut indices = Vec::with_capacity(count);
             for i in 0..count {
-                indices.push(read_u32(b, ptr + (i * 4))? as i32);
+                indices.push(read_i32(b, ptr + (i * 4))?);
             }
             Ok(indices)
         },
@@ -1955,7 +1955,7 @@ fn read_aabb_tree(bytes: &[u8], ptr: usize) -> Result<AabbNode, MdlError> {
     let right_ptr =
         crate::binary::checked_to_usize(read_u32(bytes, ptr + 24)?, "aabb_right_child")?;
     let left_ptr = crate::binary::checked_to_usize(read_u32(bytes, ptr + 28)?, "aabb_left_child")?;
-    let face_index = read_u32(bytes, ptr + 32)? as i32;
+    let face_index = read_i32(bytes, ptr + 32)?;
     let split_direction_flags = read_u32(bytes, ptr + 36)?;
 
     let left = if left_ptr > 0 {

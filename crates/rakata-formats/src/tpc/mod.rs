@@ -34,7 +34,13 @@
 //! 0x0E..0x80  reserved       (114 bytes)
 //! ```
 
-use std::io::{Cursor, Read, Write};
+mod reader;
+mod writer;
+
+pub use reader::{read_tpc, read_tpc_from_bytes};
+pub use writer::{write_tpc, write_tpc_to_vec};
+
+use std::io::Write;
 use thiserror::Error;
 
 use rakata_core::{encode_text, DecodeTextError, EncodeTextError, TextEncoding};
@@ -101,18 +107,6 @@ pub struct TpcPixelFormatCode {
 impl TpcPixelFormatCode {
     /// Returns known format mapping when this code is currently supported.
     pub const fn known_format(self) -> Option<TpcHeaderPixelFormat> {
-        // K1 engine evidence confirms header flag-byte mapping:
-        // - bit0 -> code 1
-        // - bit1 -> code 3
-        // - bit2 -> code 4
-        // (`CAuroraProcessedTexture::ReadProcessedTextureHeader`,
-        //  `CResTPC::GetTPCAttrib` in `swkotor.exe`).
-        //
-        // Supported matrix is intentionally explicit and canonical-K1 scoped:
-        // - uncompressed: pixel_type 1/2/4
-        // - compressed: pixel_type 2/4
-        // Unknown values are rejected to avoid silent misclassification;
-        // expand only when new fixture/native evidence is available.
         match (self.compressed, self.pixel_type) {
             (false, 1) => Some(TpcHeaderPixelFormat::Greyscale),
             (false, 2) => Some(TpcHeaderPixelFormat::Rgb),
@@ -253,106 +247,17 @@ pub enum TpcBinaryError {
     ValueOverflow(&'static str),
 }
 
-/// Reads TPC data from a reader.
-#[cfg_attr(
-    feature = "tracing",
-    tracing::instrument(level = "debug", skip(reader))
-)]
-pub fn read_tpc<R: Read>(reader: &mut R) -> Result<Tpc, TpcBinaryError> {
-    let mut bytes = Vec::new();
-    reader.read_to_end(&mut bytes)?;
-    crate::trace_debug!(bytes_len = bytes.len(), "read tpc bytes from reader");
-    read_tpc_from_bytes(&bytes)
-}
-
-/// Reads TPC data from bytes.
-#[cfg_attr(
-    feature = "tracing",
-    tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
-)]
-pub fn read_tpc_from_bytes(bytes: &[u8]) -> Result<Tpc, TpcBinaryError> {
-    if bytes.len() < FILE_HEADER_SIZE {
-        return Err(TpcBinaryError::InvalidHeader(
-            "file smaller than TPC header".into(),
-        ));
+impl From<binary::BinaryLayoutError> for TpcBinaryError {
+    fn from(error: binary::BinaryLayoutError) -> Self {
+        Self::InvalidHeader(error.to_string())
     }
-
-    let header = read_header(bytes)?;
-    let remaining = &bytes[FILE_HEADER_SIZE..];
-    let payload_size = expected_payload_size(&header)?;
-
-    if payload_size > remaining.len() {
-        return Err(TpcBinaryError::InvalidHeader(format!(
-            "payload exceeds file bounds: expected {payload_size} bytes, available {}",
-            remaining.len()
-        )));
-    }
-
-    let payload = remaining[..payload_size].to_vec();
-    let txi_footer = remaining[payload_size..].to_vec();
-
-    let tpc = Tpc::new(header, payload, txi_footer);
-    crate::trace_debug!(
-        pixel_type = tpc.header.pixel_type,
-        mipmap_count = tpc.header.mipmap_count,
-        payload_len = tpc.payload.len(),
-        txi_footer_len = tpc.txi_footer.len(),
-        "parsed tpc from bytes"
-    );
-    Ok(tpc)
-}
-
-/// Writes TPC data to a writer.
-#[cfg_attr(
-    feature = "tracing",
-    tracing::instrument(
-        level = "debug",
-        skip(writer, tpc),
-        fields(pixel_type = tpc.header.pixel_type, mipmap_count = tpc.header.mipmap_count)
-    )
-)]
-pub fn write_tpc<W: Write>(writer: &mut W, tpc: &Tpc) -> Result<(), TpcBinaryError> {
-    let expected_payload_size = expected_payload_size(&tpc.header)?;
-    if expected_payload_size != tpc.payload.len() {
-        return Err(TpcBinaryError::InvalidData(format!(
-            "payload length mismatch: expected {expected_payload_size}, got {}",
-            tpc.payload.len()
-        )));
-    }
-
-    write_header(writer, &tpc.header)?;
-    writer.write_all(&tpc.payload)?;
-    writer.write_all(&tpc.txi_footer)?;
-    crate::trace_debug!(
-        payload_len = tpc.payload.len(),
-        txi_footer_len = tpc.txi_footer.len(),
-        "wrote tpc to writer"
-    );
-    Ok(())
-}
-
-/// Serializes TPC data to a byte vector.
-#[cfg_attr(
-    feature = "tracing",
-    tracing::instrument(
-        level = "debug",
-        skip(tpc),
-        fields(pixel_type = tpc.header.pixel_type, mipmap_count = tpc.header.mipmap_count)
-    )
-)]
-pub fn write_tpc_to_vec(tpc: &Tpc) -> Result<Vec<u8>, TpcBinaryError> {
-    let mut cursor = Cursor::new(Vec::new());
-    write_tpc(&mut cursor, tpc)?;
-    let bytes = cursor.into_inner();
-    crate::trace_debug!(bytes_len = bytes.len(), "serialized tpc to vec");
-    Ok(bytes)
 }
 
 fn read_header(bytes: &[u8]) -> Result<TpcHeader, TpcBinaryError> {
-    let data_size = binary::read_u32(bytes, 0).map_err(layout_error_as_header)?;
-    let alpha_test = binary::read_f32(bytes, 4).map_err(layout_error_as_header)?;
-    let width = binary::read_u16(bytes, 8).map_err(layout_error_as_header)?;
-    let height = binary::read_u16(bytes, 10).map_err(layout_error_as_header)?;
+    let data_size = binary::read_u32(bytes, 0)?;
+    let alpha_test = binary::read_f32(bytes, 4)?;
+    let width = binary::read_u16(bytes, 8)?;
+    let height = binary::read_u16(bytes, 10)?;
     let pixel_type = bytes[12];
     let mipmap_count = bytes[13];
     let mut reserved = [0_u8; RESERVED_SIZE];
@@ -469,210 +374,4 @@ fn checked_uncompressed_level_size(
         .checked_mul(height)
         .and_then(|pixels| pixels.checked_mul(bytes_per_pixel))
         .ok_or(TpcBinaryError::ValueOverflow("uncompressed level size"))
-}
-
-fn layout_error_as_header(error: binary::BinaryLayoutError) -> TpcBinaryError {
-    TpcBinaryError::InvalidHeader(error.to_string())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn make_header(
-        data_size: u32,
-        width: u16,
-        height: u16,
-        pixel_type: u8,
-        mipmap_count: u8,
-    ) -> TpcHeader {
-        TpcHeader {
-            data_size,
-            alpha_test: 0.5,
-            width,
-            height,
-            pixel_type,
-            mipmap_count,
-            reserved: [0_u8; RESERVED_SIZE],
-        }
-    }
-
-    #[test]
-    fn roundtrip_synthetic_uncompressed_tpc_with_txi_footer() {
-        let header = make_header(0, 4, 2, 4, 1);
-        let payload: Vec<u8> = (0_u8..32).collect();
-        let txi_footer = b"mipmap 0\ncube 1".to_vec();
-        let tpc = Tpc::new(header, payload, txi_footer);
-
-        let bytes = write_tpc_to_vec(&tpc).expect("write should succeed");
-        let parsed = read_tpc_from_bytes(&bytes).expect("read should succeed");
-
-        assert_eq!(parsed, tpc);
-        assert_eq!(parsed.txi_text(), "mipmap 0\ncube 1");
-        assert_eq!(
-            parsed.known_pixel_format(),
-            Some(TpcHeaderPixelFormat::Rgba)
-        );
-    }
-
-    #[test]
-    fn writer_is_deterministic_for_synthetic_tpc() {
-        let header = make_header(0, 4, 2, 4, 1);
-        let payload: Vec<u8> = (0_u8..32).collect();
-        let txi_footer = b"mipmap 0\ncube 1".to_vec();
-        let tpc = Tpc::new(header, payload, txi_footer);
-
-        let first = write_tpc_to_vec(&tpc).expect("first write should succeed");
-        let second = write_tpc_to_vec(&tpc).expect("second write should succeed");
-        assert_eq!(first, second, "canonical TPC writer output drifted");
-    }
-
-    #[test]
-    fn parses_compressed_cubemap_payload() {
-        let header = make_header(8, 4, 24, 2, 1);
-        let payload = vec![0xAA; 48];
-        let tpc = Tpc::new(header, payload, Vec::new());
-
-        let bytes = write_tpc_to_vec(&tpc).expect("write should succeed");
-        let parsed = read_tpc_from_bytes(&bytes).expect("read should succeed");
-
-        assert!(parsed.is_cube_map());
-        assert_eq!(parsed.payload.len(), 48);
-        assert_eq!(
-            parsed.known_pixel_format(),
-            Some(TpcHeaderPixelFormat::Dxt1)
-        );
-    }
-
-    #[test]
-    fn rejects_unknown_pixel_type() {
-        let header = make_header(0, 4, 4, 9, 1);
-        let mut bytes = Vec::new();
-        write_header(&mut bytes, &header).expect("header write");
-        bytes.extend_from_slice(&[0_u8; 16]);
-
-        let err = read_tpc_from_bytes(&bytes).expect_err("must fail");
-        assert!(matches!(err, TpcBinaryError::UnsupportedPixelType(_)));
-    }
-
-    #[test]
-    fn rejects_uncompressed_pixel_type_twelve() {
-        let header = make_header(0, 4, 4, 12, 1);
-        let mut bytes = Vec::new();
-        write_header(&mut bytes, &header).expect("header write");
-        bytes.extend_from_slice(&[0_u8; 64]);
-
-        let err = read_tpc_from_bytes(&bytes).expect_err("must fail");
-        assert!(matches!(err, TpcBinaryError::UnsupportedPixelType(_)));
-    }
-
-    #[test]
-    fn rejects_truncated_header_or_payload() {
-        let err = read_tpc_from_bytes(&[]).expect_err("must fail");
-        assert!(matches!(err, TpcBinaryError::InvalidHeader(_)));
-        let err = read_tpc_from_bytes(&[0_u8; FILE_HEADER_SIZE - 1]).expect_err("must fail");
-        assert!(matches!(err, TpcBinaryError::InvalidHeader(_)));
-
-        let header = make_header(0, 4, 4, 4, 1);
-        let tpc = Tpc::new(header, vec![0_u8; 63], Vec::new());
-        let err = write_tpc_to_vec(&tpc).expect_err("must fail");
-        assert!(matches!(err, TpcBinaryError::InvalidData(_)));
-    }
-
-    #[test]
-    fn writer_validates_payload_size() {
-        let header = make_header(8, 4, 4, 2, 2);
-        let tpc = Tpc::new(header, vec![0_u8; 8], Vec::new());
-        let err = write_tpc_to_vec(&tpc).expect_err("must fail");
-        assert!(matches!(err, TpcBinaryError::InvalidData(_)));
-    }
-
-    #[test]
-    fn pixel_format_code_mapping_matches_supported_matrix() {
-        let supported = [
-            ((false, 1_u8), TpcHeaderPixelFormat::Greyscale),
-            ((false, 2_u8), TpcHeaderPixelFormat::Rgb),
-            ((false, 4_u8), TpcHeaderPixelFormat::Rgba),
-            ((true, 2_u8), TpcHeaderPixelFormat::Dxt1),
-            ((true, 4_u8), TpcHeaderPixelFormat::Dxt5),
-        ];
-
-        for ((compressed, pixel_type), expected) in supported {
-            let code = TpcPixelFormatCode {
-                compressed,
-                pixel_type,
-            };
-            assert_eq!(code.known_format(), Some(expected));
-        }
-
-        let unsupported = [
-            (false, 12_u8),
-            (true, 1_u8),
-            (true, 12_u8),
-            (false, 9_u8),
-            (true, 9_u8),
-        ];
-        for (compressed, pixel_type) in unsupported {
-            let code = TpcPixelFormatCode {
-                compressed,
-                pixel_type,
-            };
-            assert_eq!(code.known_format(), None);
-        }
-    }
-
-    #[test]
-    fn compressed_pixel_type_four_maps_to_dxt5() {
-        let header = make_header(16, 4, 4, 4, 1);
-        let tpc = Tpc::new(header, vec![0_u8; 16], Vec::new());
-        let bytes = write_tpc_to_vec(&tpc).expect("write should succeed");
-        let parsed = read_tpc_from_bytes(&bytes).expect("read should succeed");
-        assert_eq!(
-            parsed.known_pixel_format(),
-            Some(TpcHeaderPixelFormat::Dxt5)
-        );
-    }
-
-    #[test]
-    fn uncompressed_shifted_zero_mips_contribute_no_extra_bytes() {
-        let header = make_header(0, 1, 1, 1, 4);
-        // K1 behavior: 1x1 base contributes 1 byte, later shifted mip levels
-        // become 0x0 and contribute 0 bytes.
-        let tpc = Tpc::new(header, vec![0_u8; 1], Vec::new());
-        let bytes = write_tpc_to_vec(&tpc).expect("write should succeed");
-        let parsed = read_tpc_from_bytes(&bytes).expect("read should succeed");
-        assert_eq!(parsed.payload.len(), 1);
-    }
-
-    #[test]
-    fn compressed_shifted_zero_mips_contribute_no_extra_blocks() {
-        let header = make_header(8, 4, 4, 2, 4);
-        // K1 behavior for DXT1 with 4 mips and 4x4 base:
-        // base=8, mip1(2x2)=8, mip2(1x1)=8, mip3(0x0)=0 => total 24.
-        let tpc = Tpc::new(header, vec![0_u8; 24], Vec::new());
-        let bytes = write_tpc_to_vec(&tpc).expect("write should succeed");
-        let parsed = read_tpc_from_bytes(&bytes).expect("read should succeed");
-        assert_eq!(parsed.payload.len(), 24);
-    }
-
-    #[test]
-    fn rejects_additional_unknown_pixel_type_values() {
-        for (compressed, pixel_type) in [
-            (false, 0_u8),
-            (false, 3_u8),
-            (false, 5_u8),
-            (false, 8_u8),
-            (true, 0_u8),
-            (true, 1_u8),
-            (true, 3_u8),
-            (true, 5_u8),
-            (true, 12_u8),
-        ] {
-            let code = TpcPixelFormatCode {
-                compressed,
-                pixel_type,
-            };
-            assert_eq!(code.known_format(), None);
-        }
-    }
 }

@@ -126,6 +126,11 @@ pub fn read_u64(bytes: &[u8], offset: usize) -> Result<u64, BinaryLayoutError> {
     Ok(u64::from_le_bytes(read_array::<8>(bytes, offset, "u64")?))
 }
 
+/// Reads little-endian `i32` at `offset`.
+pub fn read_i32(bytes: &[u8], offset: usize) -> Result<i32, BinaryLayoutError> {
+    Ok(i32::from_le_bytes(read_array::<4>(bytes, offset, "i32")?))
+}
+
 /// Reads little-endian `f32` at `offset`.
 pub fn read_f32(bytes: &[u8], offset: usize) -> Result<f32, BinaryLayoutError> {
     Ok(f32::from_le_bytes(read_array::<4>(bytes, offset, "f32")?))
@@ -143,6 +148,11 @@ pub fn write_u16<W: Write>(writer: &mut W, value: u16) -> std::io::Result<()> {
 
 /// Writes little-endian `u32`.
 pub fn write_u32<W: Write>(writer: &mut W, value: u32) -> std::io::Result<()> {
+    writer.write_all(&value.to_le_bytes())
+}
+
+/// Writes little-endian `i32`.
+pub fn write_i32<W: Write>(writer: &mut W, value: i32) -> std::io::Result<()> {
     writer.write_all(&value.to_le_bytes())
 }
 

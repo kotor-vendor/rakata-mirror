@@ -631,7 +631,8 @@ fn read_required_u32(
 ) -> Result<u32, SaveEditorError> {
     match root.field(field) {
         Some(GffValue::UInt32(value)) => Ok(*value),
-        Some(GffValue::Int32(value)) if *value >= 0 => Ok(*value as u32),
+        Some(GffValue::Int32(value)) if *value >= 0 => Ok(u32::try_from(*value)
+            .expect("non-negative i32 fits u32")),
         Some(other) => Err(invalid_type(resource, field, "UInt32", other)),
         None => Err(SaveEditorError::MissingField { resource, field }),
     }
@@ -644,7 +645,8 @@ fn read_optional_u32(
 ) -> Result<Option<u32>, SaveEditorError> {
     match root.field(field) {
         Some(GffValue::UInt32(value)) => Ok(Some(*value)),
-        Some(GffValue::Int32(value)) if *value >= 0 => Ok(Some(*value as u32)),
+        Some(GffValue::Int32(value)) if *value >= 0 => Ok(Some(u32::try_from(*value)
+            .expect("non-negative i32 fits u32"))),
         Some(other) => Err(invalid_type(resource, field, "UInt32", other)),
         None => Ok(None),
     }
@@ -667,7 +669,8 @@ fn read_optional_u16(
                     actual: "UInt32(out_of_range)",
                 })
         }
-        Some(GffValue::Int32(value)) if *value >= 0 => u16::try_from(*value as u32)
+        Some(GffValue::Int32(value)) if *value >= 0 => u16::try_from(
+            u32::try_from(*value).expect("non-negative i32 fits u32"))
             .map(Some)
             .map_err(|_| SaveEditorError::InvalidFieldType {
                 resource,

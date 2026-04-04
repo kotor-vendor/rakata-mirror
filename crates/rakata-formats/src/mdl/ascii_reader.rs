@@ -367,7 +367,8 @@ fn parse_geometry_node(
 
     // Post-process mesh derived fields.
     if let Some(mesh) = flat.node_data.mesh_mut() {
-        mesh.vertex_count = mesh.positions.len() as u16;
+        mesh.vertex_count = u16::try_from(mesh.positions.len())
+            .map_err(|_| MdlAsciiError::InvalidData("vertex count exceeds u16".into()))?;
         mesh.indices_per_face = 3;
         // Count UV channels present.
         let mut tc: u16 = 0;
@@ -463,7 +464,8 @@ fn try_parse_controller_line(
     }
 
     let col_count = if let Some(first_key) = keys.first() {
-        first_key.values.len() as u8
+        u8::try_from(first_key.values.len())
+            .map_err(|_| MdlAsciiError::Parse { line: ln, message: "column count exceeds u8".into() })?
     } else {
         0
     };
@@ -487,7 +489,7 @@ fn try_parse_controller_line(
 /// Attempts to parse a single-value inline controller (e.g., "scale 1.0").
 fn try_parse_inline_controller(
     toks: &[&str],
-    _ln: usize,
+    ln: usize,
     ctx: NodeTypeContext,
     controllers: &mut Vec<MdlController>,
 ) -> Result<bool, MdlAsciiError> {
@@ -533,7 +535,8 @@ fn try_parse_inline_controller(
         values[3] = q[0];
     }
 
-    let raw_column_count = values.len() as u8;
+    let raw_column_count = u8::try_from(values.len())
+        .map_err(|_| MdlAsciiError::Parse { line: ln, message: "column count exceeds u8".into() })?;
 
     controllers.push(MdlController {
         controller_type: ctrl_type,
@@ -890,9 +893,12 @@ fn parse_skin_weights(
     let indices_offset: usize = 16;
     let stride: usize = 32;
 
-    skin.mdx_bone_weights_offset = weights_offset as i32;
-    skin.mdx_bone_indices_offset = indices_offset as i32;
-    skin.mesh.mdx_source_stride = stride as u32;
+    skin.mdx_bone_weights_offset = i32::try_from(weights_offset)
+        .expect("weights_offset is 0, which fits i32");
+    skin.mdx_bone_indices_offset = i32::try_from(indices_offset)
+        .expect("indices_offset is 16, which fits i32");
+    skin.mesh.mdx_source_stride = u32::try_from(stride)
+        .expect("stride is 32, which fits u32");
 
     let mut rows = Vec::with_capacity(count);
     for vw in &vertex_weights {

@@ -22,7 +22,9 @@
 
 use std::io::{Cursor, Read, Seek, SeekFrom};
 
-use crate::binary::{check_slice_in_bounds, read_f32, read_i32, read_u16, read_u32, read_u8};
+use crate::binary::{
+    check_slice_in_bounds, checked_to_usize, read_f32, read_i32, read_u16, read_u32, read_u8,
+};
 
 use super::controllers::{MdlController, MdlControllerType, MdlKey};
 use super::types::{
@@ -146,7 +148,7 @@ fn read_mdl_from_cursor<R: Read + Seek>(
     // --- Geometry header fields ---
     let geometry_fn_ptr1 = read_u32(bytes, header_offsets::FN_PTR1)?;
     let geometry_fn_ptr2 = read_u32(bytes, header_offsets::FN_PTR2)?;
-    let root_node_offset = crate::binary::checked_to_usize(
+    let root_node_offset = checked_to_usize(
         read_u32(bytes, header_offsets::ROOT_NODE_PTR)?,
         "root_offset",
     )?;
@@ -173,7 +175,7 @@ fn read_mdl_from_cursor<R: Read + Seek>(
         header_offsets::SUPERMODEL_NAME_SIZE,
     );
 
-    let name_offsets_ptr = crate::binary::checked_to_usize(
+    let name_offsets_ptr = checked_to_usize(
         read_u32(bytes, header_offsets::NAME_OFFSETS_PTR)?,
         "name_offsets",
     )?;
@@ -182,8 +184,9 @@ fn read_mdl_from_cursor<R: Read + Seek>(
     // 3. Name Resolution
     let mut names = Vec::new();
     if name_offsets_ptr > 0 && name_offsets_ptr < bytes.len() {
+        let name_count = checked_to_usize(name_count, "name_count")?;
         for i in 0..name_count {
-            let ptr_offset = name_offsets_ptr + (i as usize * 4);
+            let ptr_offset = name_offsets_ptr + (i * 4);
             if ptr_offset + 4 > bytes.len() {
                 crate::trace_warn!(
                     index = i,
@@ -195,7 +198,7 @@ fn read_mdl_from_cursor<R: Read + Seek>(
             }
 
             let name_offset =
-                crate::binary::checked_to_usize(read_u32(bytes, ptr_offset)?, "name_ptr")?;
+                checked_to_usize(read_u32(bytes, ptr_offset)?, "name_ptr")?;
 
             if name_offset < bytes.len() {
                 names.push(crate::binary::read_c_string(bytes, name_offset));
@@ -261,8 +264,11 @@ fn read_mdl_from_cursor<R: Read + Seek>(
     // 7. Resolve off_anim_root (+0xA8).
     // Head models point this to `neck_g` instead of the geometry root.
     let off_anim_root_raw = read_u32(bytes, header_offsets::OFF_ANIM_ROOT)?;
-    let anim_root_node = if off_anim_root_raw != root_node_offset as u32 && off_anim_root_raw > 0 {
-        let ar_offset = off_anim_root_raw as usize;
+    let anim_root_node = if off_anim_root_raw
+        != u32::try_from(root_node_offset).map_err(|_| MdlError::ValueOverflow("root_node_offset"))?
+        && off_anim_root_raw > 0
+    {
+        let ar_offset = checked_to_usize(off_anim_root_raw, "off_anim_root")?;
         if ar_offset + 6 <= bytes.len() {
             let name_idx = usize::from(read_u16(bytes, ar_offset + node_offsets::NODE_ID)?);
             if name_idx < names.len() {
@@ -373,7 +379,7 @@ fn read_controllers(
                     // We read it as f32 (bit pattern preserved for roundtrip).
                     1
                 } else {
-                    let base = (raw_column_count & 0x0F) as usize;
+                    let base = usize::from(raw_column_count & 0x0F);
                     let has_bezier = (raw_column_count & super::controllers::CTRL_FLAG_BEZIER) != 0;
                     if has_bezier {
                         base * 3
@@ -456,17 +462,18 @@ fn read_animations(
         return Ok(Vec::new());
     }
 
-    let arr_offset = crate::binary::checked_to_usize(anim_arr_ptr, "anim_arr_ptr")?;
-    if arr_offset + (anim_arr_count as usize * 4) > bytes.len() {
+    let arr_offset = checked_to_usize(anim_arr_ptr, "anim_arr_ptr")?;
+    let anim_count = checked_to_usize(anim_arr_count, "anim_count")?;
+    if arr_offset + (anim_count * 4) > bytes.len() {
         return Err(MdlError::InvalidData(format!(
             "animation offset array at {arr_offset} with {anim_arr_count} entries exceeds content"
         )));
     }
 
     // Read the array of content-relative offsets to animation headers.
-    let mut anim_offsets = Vec::with_capacity(anim_arr_count as usize);
-    for i in 0..anim_arr_count as usize {
-        let off = crate::binary::checked_to_usize(
+    let mut anim_offsets = Vec::with_capacity(anim_count);
+    for i in 0..anim_count {
+        let off = checked_to_usize(
             read_u32(bytes, arr_offset + i * 4)?,
             "anim_header_offset",
         )?;
@@ -494,7 +501,7 @@ fn read_animation(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAn
         anim_header_offsets::NAME_SIZE,
     );
 
-    let root_node_ptr = crate::binary::checked_to_usize(
+    let root_node_ptr = checked_to_usize(
         read_u32(bytes, offset + anim_header_offsets::ROOT_NODE_PTR)?,
         "anim_root_node_ptr",
     )?;
@@ -541,16 +548,17 @@ fn read_anim_events(
         return Ok(Vec::new());
     }
 
-    let arr_offset = crate::binary::checked_to_usize(event_arr_ptr, "event_arr_ptr")?;
-    let total_size = event_arr_count as usize * ANIMATION_EVENT_SIZE;
+    let arr_offset = checked_to_usize(event_arr_ptr, "event_arr_ptr")?;
+    let event_count = checked_to_usize(event_arr_count, "event_count")?;
+    let total_size = event_count * ANIMATION_EVENT_SIZE;
     if arr_offset + total_size > bytes.len() {
         return Err(MdlError::InvalidData(format!(
             "event array at {arr_offset} with {event_arr_count} events exceeds content"
         )));
     }
 
-    let mut events = Vec::with_capacity(event_arr_count as usize);
-    for i in 0..event_arr_count as usize {
+    let mut events = Vec::with_capacity(event_count);
+    for i in 0..event_count {
         let event_offset = arr_offset + i * ANIMATION_EVENT_SIZE;
         let time = read_f32(bytes, event_offset)?;
         let name = read_fixed_string(bytes, event_offset + 4, 32);
@@ -579,23 +587,32 @@ fn read_anim_node(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAn
     };
 
     // Children array.
-    let child_offset_ptr = crate::binary::checked_to_usize(
+    let child_offset_ptr = checked_to_usize(
         read_u32(bytes, offset + node_offsets::CHILD_ARRAY_PTR)?,
         "anim_child_offset_ptr",
     )?;
-    let child_count = read_u32(bytes, offset + node_offsets::CHILD_COUNT)? as usize;
+    let child_count = checked_to_usize(
+        read_u32(bytes, offset + node_offsets::CHILD_COUNT)?,
+        "anim_child_count",
+    )?;
 
     // Controller arrays.
-    let ctrl_key_ptr = crate::binary::checked_to_usize(
+    let ctrl_key_ptr = checked_to_usize(
         read_u32(bytes, offset + node_offsets::CONTROLLER_KEY_PTR)?,
         "anim_ctrl_key_ptr",
     )?;
-    let ctrl_key_count = read_u32(bytes, offset + node_offsets::CONTROLLER_KEY_COUNT)? as usize;
-    let ctrl_data_ptr = crate::binary::checked_to_usize(
+    let ctrl_key_count = checked_to_usize(
+        read_u32(bytes, offset + node_offsets::CONTROLLER_KEY_COUNT)?,
+        "anim_ctrl_key_count",
+    )?;
+    let ctrl_data_ptr = checked_to_usize(
         read_u32(bytes, offset + node_offsets::CONTROLLER_DATA_PTR)?,
         "anim_ctrl_data_ptr",
     )?;
-    let ctrl_data_count = read_u32(bytes, offset + node_offsets::CONTROLLER_DATA_COUNT)? as usize;
+    let ctrl_data_count = checked_to_usize(
+        read_u32(bytes, offset + node_offsets::CONTROLLER_DATA_COUNT)?,
+        "anim_ctrl_data_count",
+    )?;
 
     // Parse controllers (reusing same infrastructure as geometry nodes).
     let ctrl_result = read_controllers(
@@ -611,7 +628,7 @@ fn read_anim_node(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAn
     if child_count > 0 && child_offset_ptr > 0 && child_offset_ptr + child_count * 4 <= bytes.len()
     {
         for i in 0..child_count {
-            let child_ptr = crate::binary::checked_to_usize(
+            let child_ptr = checked_to_usize(
                 read_u32(bytes, child_offset_ptr + i * 4)?,
                 "anim_child_ptr",
             )?;
@@ -665,25 +682,32 @@ fn read_node(
     let ry = read_f32(bytes, offset + node_offsets::ORIENTATION_W + 8)?;
     let rz = read_f32(bytes, offset + node_offsets::ORIENTATION_W + 12)?;
 
-    let child_offset_ptr = crate::binary::checked_to_usize(
+    let child_offset_ptr = checked_to_usize(
         read_u32(bytes, offset + node_offsets::CHILD_ARRAY_PTR)?,
         "child_offset",
     )?;
-    let child_count = read_u32(bytes, offset + node_offsets::CHILD_COUNT)? as usize;
+    let child_count = checked_to_usize(
+        read_u32(bytes, offset + node_offsets::CHILD_COUNT)?,
+        "child_count",
+    )?;
 
-    let controller_key_ptr = crate::binary::checked_to_usize(
+    let controller_key_ptr = checked_to_usize(
         read_u32(bytes, offset + node_offsets::CONTROLLER_KEY_PTR)?,
         "controller_key_ptr",
     )?;
-    let controller_key_count =
-        read_u32(bytes, offset + node_offsets::CONTROLLER_KEY_COUNT)? as usize;
+    let controller_key_count = checked_to_usize(
+        read_u32(bytes, offset + node_offsets::CONTROLLER_KEY_COUNT)?,
+        "controller_key_count",
+    )?;
 
-    let controller_data_ptr = crate::binary::checked_to_usize(
+    let controller_data_ptr = checked_to_usize(
         read_u32(bytes, offset + node_offsets::CONTROLLER_DATA_PTR)?,
         "controller_data_ptr",
     )?;
-    let controller_data_count =
-        read_u32(bytes, offset + node_offsets::CONTROLLER_DATA_COUNT)? as usize;
+    let controller_data_count = checked_to_usize(
+        read_u32(bytes, offset + node_offsets::CONTROLLER_DATA_COUNT)?,
+        "controller_data_count",
+    )?;
 
     let name = if node_id < names.len() {
         names[node_id].clone()
@@ -775,7 +799,7 @@ fn read_node(
         for i in 0..child_count {
             let ptr_loc = child_offset_ptr + (i * 4);
             let child_ptr =
-                crate::binary::checked_to_usize(read_u32(bytes, ptr_loc)?, "child_ptr")?;
+                checked_to_usize(read_u32(bytes, ptr_loc)?, "child_ptr")?;
             child_ptrs.push(child_ptr);
         }
 
@@ -795,7 +819,7 @@ fn read_node(
                 bytes,
                 child_ptr,
                 names,
-                Some(node_id as u16),
+                u16::try_from(node_id).ok(),
                 child_end_hint,
                 mdx_infos,
                 dfs_mesh_counter,
@@ -828,16 +852,19 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
     // Full mesh extra header is 332 bytes (MdlNodeTriMesh 0x50..0x19C).
     check_slice_in_bounds(bytes, offset, MESH_EXTRA_SIZE, "mesh_header")?;
 
-    let face_offset = crate::binary::checked_to_usize(
+    let face_offset = checked_to_usize(
         read_u32(bytes, offset + mesh_offsets::FACE_ARRAY_OFFSET)?,
         "face_offset",
     )?;
-    let face_count = read_u32(bytes, offset + mesh_offsets::FACE_COUNT)? as usize;
+    let face_count = checked_to_usize(
+        read_u32(bytes, offset + mesh_offsets::FACE_COUNT)?,
+        "face_count",
+    )?;
 
     // +0x98: vertex_indices — dead field, skipped.
     // +0xA4: left_over_faces — always empty, skipped.
 
-    let vertex_indices_count_ptr = crate::binary::checked_to_usize(
+    let vertex_indices_count_ptr = checked_to_usize(
         read_u32(bytes, offset + mesh_offsets::VERTEX_INDICES_COUNT_ARRAY_PTR)?,
         "vertex_indices_count_ptr",
     )?;
@@ -854,7 +881,7 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
     let _mdx_offsets_count = read_u32(bytes, offset + mesh_offsets::MDX_OFFSETS_ARRAY_COUNT)?;
     let _mdx_offsets_alloc = read_u32(bytes, offset + mesh_offsets::MDX_OFFSETS_ARRAY_ALLOC)?;
 
-    let index_buffer_pools_ptr = crate::binary::checked_to_usize(
+    let index_buffer_pools_ptr = checked_to_usize(
         read_u32(bytes, offset + mesh_offsets::INDEX_BUFFER_POOLS_ARRAY_PTR)?,
         "index_buffer_pools_ptr",
     )?;
@@ -870,8 +897,14 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
 
     // Vertex info from Ghidra-verified offsets.
     let vertex_count = usize::from(read_u16(bytes, offset + mesh_offsets::VERTEX_COUNT)?);
-    let mdx_data_offset = read_u32(bytes, offset + mesh_offsets::MDX_DATA_OFFSET)? as usize;
-    let vert_array_offset = read_u32(bytes, offset + mesh_offsets::VERT_ARRAY_OFFSET)? as usize;
+    let mdx_data_offset = checked_to_usize(
+        read_u32(bytes, offset + mesh_offsets::MDX_DATA_OFFSET)?,
+        "mdx_data_offset",
+    )?;
+    let vert_array_offset = checked_to_usize(
+        read_u32(bytes, offset + mesh_offsets::VERT_ARRAY_OFFSET)?,
+        "vert_array_offset",
+    )?;
     let vertex_stride = read_u32(bytes, offset + mesh_offsets::VERTEX_STRUCT_SIZE)?;
 
     // Render/shadow flags from Ghidra-verified offsets.
@@ -1066,7 +1099,8 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
         shared_index_pool,
         shared_index_size,
         indices_per_face,
-        vertex_count: vertex_count as u16,
+        vertex_count: u16::try_from(vertex_count)
+            .map_err(|_| MdlError::ValueOverflow("vertex_count"))?,
         render,
         shadow,
     };
@@ -1119,7 +1153,7 @@ fn read_mdx_vertices(mdx: &[u8], info: &MdxMeshInfo) -> Result<MdxVertexData, Md
         return Ok(data);
     }
 
-    let stride = info.stride as usize;
+    let stride = checked_to_usize(info.stride, "vertex_stride")?;
     let mdx_base = info.mdx_data_offset;
 
     for i in 0..info.vertex_count {
@@ -1139,8 +1173,8 @@ fn read_mdx_vertices(mdx: &[u8], info: &MdxMeshInfo) -> Result<MdxVertexData, Md
         data.mdx_rows_raw.push(mdx[base..base + stride].to_vec());
 
         // Position (3×f32 = 12 bytes)
-        if info.pos_off >= 0 {
-            let o = base + info.pos_off as usize;
+        if let Ok(off) = usize::try_from(info.pos_off) {
+            let o = base + off;
             data.positions.push([
                 read_f32(mdx, o)?,
                 read_f32(mdx, o + 4)?,
@@ -1149,8 +1183,8 @@ fn read_mdx_vertices(mdx: &[u8], info: &MdxMeshInfo) -> Result<MdxVertexData, Md
         }
 
         // Normal (3×f32 = 12 bytes)
-        if info.norm_off >= 0 {
-            let o = base + info.norm_off as usize;
+        if let Ok(off) = usize::try_from(info.norm_off) {
+            let o = base + off;
             data.normals.push([
                 read_f32(mdx, o)?,
                 read_f32(mdx, o + 4)?,
@@ -1159,8 +1193,8 @@ fn read_mdx_vertices(mdx: &[u8], info: &MdxMeshInfo) -> Result<MdxVertexData, Md
         }
 
         // Vertex color (4×u8 = 4 bytes)
-        if info.color_off >= 0 {
-            let o = base + info.color_off as usize;
+        if let Ok(off) = usize::try_from(info.color_off) {
+            let o = base + off;
             data.vertex_colors.push([
                 read_u8(mdx, o)?,
                 read_u8(mdx, o + 1)?,
@@ -1170,32 +1204,32 @@ fn read_mdx_vertices(mdx: &[u8], info: &MdxMeshInfo) -> Result<MdxVertexData, Md
         }
 
         // UV1 (2×f32 = 8 bytes)
-        if info.uv1_off >= 0 {
-            let o = base + info.uv1_off as usize;
+        if let Ok(off) = usize::try_from(info.uv1_off) {
+            let o = base + off;
             data.uv1.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
         }
 
         // UV2 (2×f32 = 8 bytes)
-        if info.uv2_off >= 0 {
-            let o = base + info.uv2_off as usize;
+        if let Ok(off) = usize::try_from(info.uv2_off) {
+            let o = base + off;
             data.uv2.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
         }
 
         // UV3 (2×f32 = 8 bytes)
-        if info.uv3_off >= 0 {
-            let o = base + info.uv3_off as usize;
+        if let Ok(off) = usize::try_from(info.uv3_off) {
+            let o = base + off;
             data.uv3.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
         }
 
         // UV4 (2×f32 = 8 bytes)
-        if info.uv4_off >= 0 {
-            let o = base + info.uv4_off as usize;
+        if let Ok(off) = usize::try_from(info.uv4_off) {
+            let o = base + off;
             data.uv4.push([read_f32(mdx, o)?, read_f32(mdx, o + 4)?]);
         }
 
         // Tangent space (3×3×f32 = 36 bytes)
-        if info.tangent_off >= 0 {
-            let o = base + info.tangent_off as usize;
+        if let Ok(off) = usize::try_from(info.tangent_off) {
+            let o = base + off;
             data.tangent_space.push([
                 [
                     read_f32(mdx, o)?,
@@ -1234,7 +1268,10 @@ fn read_mdx_vertices(mdx: &[u8], info: &MdxMeshInfo) -> Result<MdxVertexData, Md
         .max(data.tangent_space.len());
 
     if actual_vertex_count > 0 && actual_vertex_count < info.vertex_count {
-        data.clamped_vertex_count = Some(actual_vertex_count as u16);
+        data.clamped_vertex_count = Some(
+            u16::try_from(actual_vertex_count)
+                .map_err(|_| MdlError::ValueOverflow("actual_vertex_count"))?,
+        );
     }
 
     Ok(data)
@@ -1422,8 +1459,8 @@ fn read_cexo_array<T>(
     label: &'static str,
     reader: impl FnOnce(&[u8], usize, usize) -> Result<Vec<T>, MdlError>,
 ) -> Result<Vec<T>, MdlError> {
-    let ptr = crate::binary::checked_to_usize(read_u32(bytes, offset + ptr_field)?, label)?;
-    let count = read_u32(bytes, offset + count_field)? as usize;
+    let ptr = checked_to_usize(read_u32(bytes, offset + ptr_field)?, label)?;
+    let count = checked_to_usize(read_u32(bytes, offset + count_field)?, label)?;
 
     if count == 0 || ptr == 0 {
         return Ok(Vec::new());
@@ -1567,7 +1604,7 @@ fn read_light_header(bytes: &[u8], offset: usize) -> Result<MdlLight, MdlError> 
         |b, ptr, count| {
             let mut names = Vec::with_capacity(count);
             for i in 0..count {
-                let str_offset = crate::binary::checked_to_usize(
+                let str_offset = checked_to_usize(
                     read_u32(b, ptr + i * 4)?,
                     "flare_tex_name_str_ptr",
                 )?;
@@ -1691,7 +1728,7 @@ fn read_dangly_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlDa
 
     // Conditional data pointer at +0x18: vertex_count × vec3 positions.
     // Relocated against MDL content base when vertex_count > 0 (ResetDangly).
-    let dangly_verts_ptr = crate::binary::checked_to_usize(
+    let dangly_verts_ptr = checked_to_usize(
         read_u32(bytes, offset + dangly_offsets::DATA_PTR)?,
         "dangly_verts_ptr",
     )?;
@@ -1747,7 +1784,7 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
         read_i32(bytes, offset + skin_offsets::MDX_BONE_INDICES_OFFSET)?;
 
     // Bonemap pointer + count at +0x14/+0x18.
-    let bonemap_ptr = crate::binary::checked_to_usize(
+    let bonemap_ptr = checked_to_usize(
         read_u32(bytes, offset + skin_offsets::BONEMAP_PTR)?,
         "skin_bonemap_ptr",
     )?;
@@ -1755,7 +1792,7 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
 
     let mut bonemap = Vec::new();
     if bonemap_count > 0 && bonemap_ptr > 0 {
-        let entry_count = bonemap_count as usize;
+        let entry_count = checked_to_usize(bonemap_count, "bonemap_count")?;
         let byte_len = entry_count.checked_mul(4).unwrap_or(0);
         if byte_len > 0 && bonemap_ptr + byte_len <= bytes.len() {
             bonemap.reserve(entry_count);
@@ -1916,7 +1953,7 @@ fn read_aabb_extra(
 ) -> Result<MdlAabb, MdlError> {
     check_slice_in_bounds(bytes, offset, AABB_EXTRA_SIZE, "aabb_extra")?;
 
-    let aabb_tree_ptr = crate::binary::checked_to_usize(
+    let aabb_tree_ptr = checked_to_usize(
         read_u32(bytes, offset + aabb_offsets::TREE_PTR)?,
         "aabb_tree_ptr",
     )?;
@@ -1953,8 +1990,8 @@ fn read_aabb_tree(bytes: &[u8], ptr: usize) -> Result<AabbNode, MdlError> {
     ];
     // Note: right_child at +0x18, left_child at +0x1C (Ghidra struct order).
     let right_ptr =
-        crate::binary::checked_to_usize(read_u32(bytes, ptr + 24)?, "aabb_right_child")?;
-    let left_ptr = crate::binary::checked_to_usize(read_u32(bytes, ptr + 28)?, "aabb_left_child")?;
+        checked_to_usize(read_u32(bytes, ptr + 24)?, "aabb_right_child")?;
+    let left_ptr = checked_to_usize(read_u32(bytes, ptr + 28)?, "aabb_left_child")?;
     let face_index = read_i32(bytes, ptr + 32)?;
     let split_direction_flags = read_u32(bytes, ptr + 36)?;
 
@@ -1998,15 +2035,15 @@ fn read_aabb_tree(bytes: &[u8], ptr: usize) -> Result<AabbNode, MdlError> {
 fn read_saber_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSaber, MdlError> {
     check_slice_in_bounds(bytes, offset, SABER_EXTRA_SIZE, "saber_extra")?;
 
-    let verts_ptr = crate::binary::checked_to_usize(
+    let verts_ptr = checked_to_usize(
         read_u32(bytes, offset + saber_offsets::VERTS_PTR)?,
         "saber_verts_ptr",
     )?;
-    let uvs_ptr = crate::binary::checked_to_usize(
+    let uvs_ptr = checked_to_usize(
         read_u32(bytes, offset + saber_offsets::UVS_PTR)?,
         "saber_uvs_ptr",
     )?;
-    let normals_ptr = crate::binary::checked_to_usize(
+    let normals_ptr = checked_to_usize(
         read_u32(bytes, offset + saber_offsets::NORMALS_PTR)?,
         "saber_normals_ptr",
     )?;

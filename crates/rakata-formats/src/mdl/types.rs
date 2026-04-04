@@ -515,7 +515,8 @@ impl MdlMesh {
 
                 if let Some(adj) = best {
                     if adj <= 0xFFFE {
-                        adjacency[fi][ei] = adj as u16;
+                        adjacency[fi][ei] = u16::try_from(adj)
+                            .expect("adj <= 0xFFFE guarantees it fits u16");
                     }
                 }
             }

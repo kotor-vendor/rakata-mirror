@@ -144,6 +144,8 @@ pub(crate) fn get_u32_extended_signed(structure: &GffStruct, label: &str) -> Opt
 pub(crate) fn get_f32(structure: &GffStruct, label: &str) -> Option<f32> {
     match structure.field(label) {
         Some(GffValue::Single(value)) => Some(*value),
+        // Intentional precision loss: caller requested f32 from a Double field.
+        #[allow(clippy::cast_possible_truncation)]
         Some(GffValue::Double(value)) => Some(*value as f32),
         _ => None,
     }

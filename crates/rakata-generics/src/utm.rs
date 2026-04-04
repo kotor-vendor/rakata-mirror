@@ -214,7 +214,9 @@ impl UtmInventoryItem {
         let mut structure = self
             .source_struct
             .clone()
-            .unwrap_or_else(|| GffStruct::new(index as i32));
+            .unwrap_or_else(|| GffStruct::new(
+                i32::try_from(index).expect("store item index fits i32"),
+            ));
 
         upsert_field(
             &mut structure,

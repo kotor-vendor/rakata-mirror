@@ -64,6 +64,16 @@ pub fn write_mdl_with_mdx_to_vec(mdl: &Mdl) -> Result<super::MdlWriteResult, Mdl
     })
 }
 
+/// Checked narrowing cast from `usize` to `u32`.
+fn count_u32(len: usize, field: &'static str) -> Result<u32, MdlError> {
+    u32::try_from(len).map_err(|_| MdlError::ValueOverflow(field))
+}
+
+/// Checked narrowing cast from `usize` to `u16`.
+fn count_u16(len: usize, field: &'static str) -> Result<u16, MdlError> {
+    u16::try_from(len).map_err(|_| MdlError::ValueOverflow(field))
+}
+
 /// Entry for deferred MDX writing. Collected during the node DFS traversal,
 /// then flushed in non-skin-first/skin-second order to match the BioWare
 /// engine's canonical MDX layout.
@@ -123,6 +133,22 @@ impl MdlWriter {
         }
     }
 
+    /// Returns current buffer position as content-relative u32 offset.
+    /// Content byte 0 = on-disk byte 12 (after the 12-byte MDL wrapper).
+    fn content_position(&self) -> Result<u32, MdlError> {
+        let pos = self.buffer.position();
+        let content = pos
+            .checked_sub(MDL_WRAPPER_SIZE)
+            .ok_or(MdlError::ValueOverflow("content_position underflow"))?;
+        u32::try_from(content).map_err(|_| MdlError::ValueOverflow("content_position"))
+    }
+
+    /// Returns current MDX buffer position as u32.
+    fn mdx_position(&self) -> Result<u32, MdlError> {
+        u32::try_from(self.mdx_buffer.position())
+            .map_err(|_| MdlError::ValueOverflow("mdx_position"))
+    }
+
     fn write(mut self, mdl: &Mdl) -> Result<(Vec<u8>, Vec<u8>), MdlError> {
         // 1. Gather Names via DFS tree walk (geometry + animation nodes).
         self.collect_names(&mdl.root_node);
@@ -138,8 +164,8 @@ impl MdlWriter {
         self.buffer.write_all(&[0u8; 196])?;
 
         // 4. Write Name Table.
-        let name_offsets_ptr = self.buffer.position() as u32 - 12;
-        let name_count = self.names.len() as u32;
+        let name_offsets_ptr = self.content_position()?;
+        let name_count = count_u32(self.names.len(), "name_count")?;
 
         // Reserve name offsets array.
         let name_offsets_start = self.buffer.position();
@@ -151,7 +177,7 @@ impl MdlWriter {
         self.name_string_offsets = Vec::with_capacity(self.names.len());
         let mut current_offset_pos = name_offsets_start;
         for name in &self.names {
-            let str_start = self.buffer.position() as u32 - 12;
+            let str_start = self.content_position()?;
             self.name_string_offsets.push(str_start);
 
             // Go back and write the offset for this string.
@@ -357,7 +383,7 @@ impl MdlWriter {
 
             // Record MDX file offset BEFORE writing vertex data -- this is
             // where the engine will find this mesh's vertices in the MDX buffer.
-            let mdx_offset = self.mdx_buffer.position() as u32;
+            let mdx_offset = self.mdx_position()?;
 
             let stride = self.write_mesh_mdx_data(mesh, entry.mesh_header_pos)?;
             self.write_mdx_terminator(stride, *is_skin)?;
@@ -393,7 +419,8 @@ impl MdlWriter {
 
     fn collect_names(&mut self, node: &MdlNode) {
         if !self.name_map.contains_key(&node.name) {
-            let index = self.names.len() as u16;
+            let index = count_u16(self.names.len(), "name_index")
+                .expect("name table must not exceed u16::MAX entries during collect_names");
             self.name_map.insert(node.name.clone(), index);
             self.names.push(node.name.clone());
         }
@@ -404,7 +431,8 @@ impl MdlWriter {
 
     fn collect_anim_names(&mut self, node: &super::MdlAnimNode) {
         if !self.name_map.contains_key(&node.name) {
-            let index = self.names.len() as u16;
+            let index = count_u16(self.names.len(), "name_index")
+                .expect("name table must not exceed u16::MAX entries during collect_anim_names");
             self.name_map.insert(node.name.clone(), index);
             self.names.push(node.name.clone());
         }
@@ -428,8 +456,8 @@ impl MdlWriter {
         }
 
         // Write the offset array (one u32 per animation, content-relative).
-        let arr_ptr = self.buffer.position() as u32 - 12;
-        let arr_count = animations.len() as u32;
+        let arr_ptr = self.content_position()?;
+        let arr_count = count_u32(animations.len(), "animation_count")?;
 
         // Reserve the offset array, backpatch after writing each animation.
         let arr_start = self.buffer.position();
@@ -457,7 +485,7 @@ impl MdlWriter {
     /// Writes a single animation: header (136 bytes) + events + node tree.
     /// Returns the content-relative offset of the animation header.
     fn write_animation(&mut self, anim: &super::MdlAnimation) -> Result<u32, MdlError> {
-        let anim_offset = self.buffer.position() as u32 - 12;
+        let anim_offset = self.content_position()?;
 
         // Reserve 136-byte animation header (backpatched below).
         let header_pos = self.buffer.position();
@@ -468,14 +496,14 @@ impl MdlWriter {
         let events_ptr = if anim.events.is_empty() {
             0u32
         } else {
-            let ptr = self.buffer.position() as u32 - 12;
+            let ptr = self.content_position()?;
             for event in &anim.events {
                 write_f32(&mut self.buffer, event.time)?;
                 self.write_fixed_string(&event.name, 32)?;
             }
             ptr
         };
-        let event_count = anim.events.len() as u32;
+        let event_count = count_u32(anim.events.len(), "event_count")?;
 
         // Write animation node tree recursively.
         let root_node_offset = self.write_anim_node(&anim.root_node, anim_offset, None)?;
@@ -539,7 +567,7 @@ impl MdlWriter {
         anim_header_offset: u32,
         parent_node_offset: Option<u32>,
     ) -> Result<u32, MdlError> {
-        let node_offset = self.buffer.position() as u32 - 12;
+        let node_offset = self.content_position()?;
 
         // Reserve 80-byte node header.
         let header_pos = self.buffer.position();
@@ -549,7 +577,7 @@ impl MdlWriter {
         let child_arr_ptr = if node.children.is_empty() {
             0u32
         } else {
-            let ptr = self.buffer.position() as u32 - 12;
+            let ptr = self.content_position()?;
             // Reserve child offset array.
             let children_start = self.buffer.position();
             for _ in 0..node.children.len() {
@@ -574,7 +602,7 @@ impl MdlWriter {
 
             ptr
         };
-        let child_count = node.children.len() as u32;
+        let child_count = count_u32(node.children.len(), "anim_child_count")?;
 
         // Write controllers.
         let (ctrl_key_ptr, ctrl_key_count, ctrl_data_ptr, ctrl_data_count) =
@@ -585,7 +613,11 @@ impl MdlWriter {
         self.buffer.set_position(header_pos);
 
         // +0x00: type_flags (u16) -- animation nodes are always NODE_BASE (0x0001)
-        write_u16(&mut self.buffer, super::node_flags::HEADER as u16)?;
+        write_u16(
+            &mut self.buffer,
+            u16::try_from(super::node_flags::HEADER)
+                .map_err(|_| MdlError::ValueOverflow("anim_node_flags"))?,
+        )?;
 
         // +0x02: node_number (u16) -- maps to the geometry node index
         write_u16(&mut self.buffer, node.node_number)?;
@@ -643,7 +675,7 @@ impl MdlWriter {
         parent_node_offset: Option<u32>,
     ) -> Result<u32, MdlError> {
         // Current position relative to wrapper end (byte 12 is offset 0)
-        let node_start_offset = self.buffer.position() as u32 - 12;
+        let node_start_offset = self.content_position()?;
 
         // Record this node's written offset for anim_root_node resolution.
         self.node_offset_map
@@ -776,13 +808,13 @@ impl MdlWriter {
 
         // Write Children (pointer table + recursive child payloads) before
         // controller arrays to match vanilla binary node packing.
-        let child_count = node.children.len() as u32;
+        let child_count = count_u32(node.children.len(), "child_count")?;
         let mut child_array_ptr = 0;
 
         if child_count > 0 {
             // Reserve Child Pointer Array
             let array_start = self.buffer.position();
-            child_array_ptr = array_start as u32 - 12;
+            child_array_ptr = self.content_position()?;
             self.buffer
                 .write_all(&vec![0u8; (child_count * 4) as usize])?;
 
@@ -792,7 +824,8 @@ impl MdlWriter {
 
                 // Backpatch pointer
                 let save = self.buffer.position();
-                self.buffer.set_position(array_start + (i as u64 * 4));
+                // i is bounded by child_count (verified to fit u32 above).
+                self.buffer.set_position(array_start + i as u64 * 4);
                 write_u32(&mut self.buffer, child_offset)?;
                 self.buffer.set_position(save);
             }
@@ -806,7 +839,11 @@ impl MdlWriter {
         let save_end = self.buffer.position();
         self.buffer.set_position(header_pos);
 
-        write_u16(&mut self.buffer, node.node_data.flags() as u16)?; // 0x00
+        write_u16(
+            &mut self.buffer,
+            u16::try_from(node.node_data.flags())
+                .map_err(|_| MdlError::ValueOverflow("node_flags"))?,
+        )?; // 0x00
         self.buffer.write_all(&node.header_padding_02)?; // 0x02..0x03
 
         let node_id = *self.name_map.get(&node.name).unwrap_or(&0);
@@ -1132,11 +1169,11 @@ impl MdlWriter {
         mesh: &super::MdlMesh,
         mesh_header_pos: u64,
     ) -> Result<Option<u32>, MdlError> {
-        let face_count = mesh.faces.len() as u32;
+        let face_count = count_u32(mesh.faces.len(), "face_count")?;
         let mut face_offset = 0u32;
 
         if face_count > 0 {
-            face_offset = self.buffer.position() as u32 - 12;
+            face_offset = self.content_position()?;
             for face in &mesh.faces {
                 write_f32(&mut self.buffer, face.plane_normal[0])?;
                 write_f32(&mut self.buffer, face.plane_normal[1])?;
@@ -1201,7 +1238,7 @@ impl MdlWriter {
 
         // +0xB0: vertex_indices_count — single u32 (face_count*3) or embedded positions.
         if can_embed_positions {
-            let ptr = self.buffer.position() as u32 - 12;
+            let ptr = self.content_position()?;
             vertex_indices_count_data_ptr = ptr;
             write_u32(&mut self.buffer, face_count * 3)?;
             for pos in mesh.positions.iter().take(vertex_count) {
@@ -1217,7 +1254,7 @@ impl MdlWriter {
                 1,
             )?;
         } else if face_count > 0 {
-            let ptr = self.buffer.position() as u32 - 12;
+            let ptr = self.content_position()?;
             vertex_indices_count_data_ptr = ptr;
             write_u32(&mut self.buffer, face_count * 3)?;
             self.backpatch_cexolist(
@@ -1239,7 +1276,7 @@ impl MdlWriter {
 
         // +0xBC: mdx_offsets — single u32 content pointer to packed u16 face indices.
         if face_count > 0 {
-            let ptr = self.buffer.position() as u32 - 12;
+            let ptr = self.content_position()?;
             write_u32(&mut self.buffer, 0)?; // placeholder, backpatched below
             self.backpatch_cexolist(
                 mesh_header_pos,
@@ -1260,7 +1297,7 @@ impl MdlWriter {
 
         // +0xC8: index_buffer_pools — inverted counter value.
         if mesh.inverted_counter > 0 || face_count > 0 {
-            let ptr = self.buffer.position() as u32 - 12;
+            let ptr = self.content_position()?;
             write_u32(&mut self.buffer, mesh.inverted_counter)?;
             self.backpatch_cexolist(
                 mesh_header_pos,
@@ -1282,7 +1319,7 @@ impl MdlWriter {
         // Write packed u16 face indices after all CExoArrayList payloads,
         // then backpatch the mdx_offsets placeholder to point here.
         if face_count > 0 {
-            let packed_ptr = self.buffer.position() as u32 - 12;
+            let packed_ptr = self.content_position()?;
             for face in &mesh.faces {
                 write_u16(&mut self.buffer, face.vertex_indices[0])?;
                 write_u16(&mut self.buffer, face.vertex_indices[1])?;
@@ -1340,7 +1377,8 @@ impl MdlWriter {
         let data_ptr = u32::from_le_bytes(ptr_bytes);
         if data_ptr > 0 {
             // Backpatch the placeholder u32 at the data location.
-            self.buffer.set_position(data_ptr as u64 + 12);
+            self.buffer
+                .set_position(u64::from(data_ptr) + MDL_WRAPPER_SIZE);
             write_u32(&mut self.buffer, packed_ptr)?;
         }
         self.buffer.set_position(save);
@@ -1376,7 +1414,7 @@ impl MdlWriter {
         }
 
         // Write position data into MDL content buffer.
-        let pos_start = self.buffer.position() as u32 - 12; // content-relative
+        let pos_start = self.content_position()?; // content-relative
 
         for pos in &mesh.positions {
             write_f32(&mut self.buffer, pos[0])?;
@@ -1480,56 +1518,64 @@ impl MdlWriter {
         let mut current_byte = 0u32;
 
         let pos_off: i32 = if has_pos {
-            let o = current_byte as i32;
+            let o = i32::try_from(current_byte)
+                .map_err(|_| MdlError::ValueOverflow("mdx_attribute_offset"))?;
             current_byte += 12;
             o
         } else {
             -1
         };
         let norm_off: i32 = if has_norm {
-            let o = current_byte as i32;
+            let o = i32::try_from(current_byte)
+                .map_err(|_| MdlError::ValueOverflow("mdx_attribute_offset"))?;
             current_byte += 12;
             o
         } else {
             -1
         };
         let color_off: i32 = if has_color {
-            let o = current_byte as i32;
+            let o = i32::try_from(current_byte)
+                .map_err(|_| MdlError::ValueOverflow("mdx_attribute_offset"))?;
             current_byte += 4;
             o
         } else {
             -1
         };
         let uv1_off: i32 = if has_uv1 {
-            let o = current_byte as i32;
+            let o = i32::try_from(current_byte)
+                .map_err(|_| MdlError::ValueOverflow("mdx_attribute_offset"))?;
             current_byte += 8;
             o
         } else {
             -1
         };
         let uv2_off: i32 = if has_uv2 {
-            let o = current_byte as i32;
+            let o = i32::try_from(current_byte)
+                .map_err(|_| MdlError::ValueOverflow("mdx_attribute_offset"))?;
             current_byte += 8;
             o
         } else {
             -1
         };
         let uv3_off: i32 = if has_uv3 {
-            let o = current_byte as i32;
+            let o = i32::try_from(current_byte)
+                .map_err(|_| MdlError::ValueOverflow("mdx_attribute_offset"))?;
             current_byte += 8;
             o
         } else {
             -1
         };
         let uv4_off: i32 = if has_uv4 {
-            let o = current_byte as i32;
+            let o = i32::try_from(current_byte)
+                .map_err(|_| MdlError::ValueOverflow("mdx_attribute_offset"))?;
             current_byte += 8;
             o
         } else {
             -1
         };
         let tangent_off: i32 = if has_tangent {
-            let o = current_byte as i32;
+            let o = i32::try_from(current_byte)
+                .map_err(|_| MdlError::ValueOverflow("mdx_attribute_offset"))?;
             current_byte += 36;
             o
         } else {
@@ -1875,20 +1921,20 @@ impl MdlWriter {
         skin_header_pos: u64,
     ) -> Result<(), MdlError> {
         // Write bonemap (+0x14 pointer, +0x18 count).
-        let bonemap_count = skin.bonemap.len() as u32;
+        let bonemap_count = count_u32(skin.bonemap.len(), "bonemap_count")?;
         let mut bonemap_ptr = 0u32;
         if bonemap_count > 0 {
-            bonemap_ptr = self.buffer.position() as u32 - 12;
+            bonemap_ptr = self.content_position()?;
             for &idx in &skin.bonemap {
                 write_u32(&mut self.buffer, idx)?;
             }
         }
 
         // Write qbone_ref_inv (Quaternion = 4 × f32 each)
-        let qbone_count = skin.qbone_ref_inv.len() as u32;
+        let qbone_count = count_u32(skin.qbone_ref_inv.len(), "qbone_count")?;
         let mut qbone_ptr = 0u32;
         if qbone_count > 0 {
-            qbone_ptr = self.buffer.position() as u32 - 12;
+            qbone_ptr = self.content_position()?;
             for q in &skin.qbone_ref_inv {
                 write_f32(&mut self.buffer, q[0])?;
                 write_f32(&mut self.buffer, q[1])?;
@@ -1898,10 +1944,10 @@ impl MdlWriter {
         }
 
         // Write tbone_ref_inv (Vector = 3 × f32 each)
-        let tbone_count = skin.tbone_ref_inv.len() as u32;
+        let tbone_count = count_u32(skin.tbone_ref_inv.len(), "tbone_count")?;
         let mut tbone_ptr = 0u32;
         if tbone_count > 0 {
-            tbone_ptr = self.buffer.position() as u32 - 12;
+            tbone_ptr = self.content_position()?;
             for t in &skin.tbone_ref_inv {
                 write_f32(&mut self.buffer, t[0])?;
                 write_f32(&mut self.buffer, t[1])?;
@@ -1910,10 +1956,10 @@ impl MdlWriter {
         }
 
         // Write bone_constant_indices (i32 each)
-        let bone_idx_count = skin.bone_constant_indices.len() as u32;
+        let bone_idx_count = count_u32(skin.bone_constant_indices.len(), "bone_idx_count")?;
         let mut bone_idx_ptr = 0u32;
         if bone_idx_count > 0 {
-            bone_idx_ptr = self.buffer.position() as u32 - 12;
+            bone_idx_ptr = self.content_position()?;
             for &idx in &skin.bone_constant_indices {
                 write_i32(&mut self.buffer, idx)?;
             }
@@ -2015,10 +2061,10 @@ impl MdlWriter {
         anim_header_pos: u64,
     ) -> Result<(), MdlError> {
         // Write anim_verts (Vector = 3 × f32 each)
-        let anim_verts_count = anim.anim_verts.len() as u32;
+        let anim_verts_count = count_u32(anim.anim_verts.len(), "anim_verts_count")?;
         let mut anim_verts_ptr = 0u32;
         if anim_verts_count > 0 {
-            anim_verts_ptr = self.buffer.position() as u32 - 12;
+            anim_verts_ptr = self.content_position()?;
             for v in &anim.anim_verts {
                 write_f32(&mut self.buffer, v[0])?;
                 write_f32(&mut self.buffer, v[1])?;
@@ -2027,10 +2073,10 @@ impl MdlWriter {
         }
 
         // Write anim_t_verts (Vector = 3 × f32 each)
-        let anim_t_verts_count = anim.anim_t_verts.len() as u32;
+        let anim_t_verts_count = count_u32(anim.anim_t_verts.len(), "anim_t_verts_count")?;
         let mut anim_t_verts_ptr = 0u32;
         if anim_t_verts_count > 0 {
-            anim_t_verts_ptr = self.buffer.position() as u32 - 12;
+            anim_t_verts_ptr = self.content_position()?;
             for v in &anim.anim_t_verts {
                 write_f32(&mut self.buffer, v[0])?;
                 write_f32(&mut self.buffer, v[1])?;
@@ -2071,15 +2117,15 @@ impl MdlWriter {
         // Orphan data: key_count=0 but data_count>0. Write the data array
         // only so the engine sees the same data_ptr/data_count header values.
         if controllers.is_empty() {
-            let data_ptr = self.buffer.position() as u32 - 12;
+            let data_ptr = self.content_position()?;
             for &val in orphan_data {
                 write_f32(&mut self.buffer, val)?;
             }
-            return Ok((0, 0, data_ptr, orphan_data.len() as u32));
+            return Ok((0, 0, data_ptr, count_u32(orphan_data.len(), "orphan_data_count")?));
         }
 
-        let key_ptr = self.buffer.position() as u32 - 12;
-        let key_count = controllers.len() as u32;
+        let key_ptr = self.content_position()?;
+        let key_count = count_u32(controllers.len(), "controller_count")?;
 
         // Reserve headers
         let headers_start = self.buffer.position();
@@ -2108,19 +2154,24 @@ impl MdlWriter {
         let data_start_pos = headers_start + (key_count as u64 * 16);
         self.buffer.set_position(data_start_pos);
 
-        let real_data_ptr = data_start_pos as u32 - 12;
+        let real_data_ptr = u32::try_from(
+            data_start_pos
+                .checked_sub(MDL_WRAPPER_SIZE)
+                .ok_or(MdlError::ValueOverflow("ctrl_data_position underflow"))?,
+        )
+        .map_err(|_| MdlError::ValueOverflow("ctrl_data_position"))?;
 
         for val in &master_float_data {
             write_f32(&mut self.buffer, *val)?;
         }
-        let real_data_count = master_float_data.len() as u32;
+        let real_data_count = count_u32(master_float_data.len(), "controller_data_count")?;
 
         // Fill Headers
         let final_end = self.buffer.position();
         self.buffer.set_position(headers_start);
 
         for (i, c) in controllers.iter().enumerate() {
-            let row_count = c.keys.len() as u16;
+            let row_count = count_u16(c.keys.len(), "key_row_count")?;
             let (t_idx, d_idx) = controller_indices[i];
 
             write_u32(&mut self.buffer, c.controller_type.raw())?; // 0x00
@@ -2130,8 +2181,14 @@ impl MdlWriter {
             write_u16(&mut self.buffer, row_count)?;
 
             // 0x08: TimeIndex(2) + DataIndex(2)
-            write_u16(&mut self.buffer, t_idx as u16)?;
-            write_u16(&mut self.buffer, d_idx as u16)?;
+            write_u16(
+                &mut self.buffer,
+                u16::try_from(t_idx).map_err(|_| MdlError::ValueOverflow("time_index"))?,
+            )?;
+            write_u16(
+                &mut self.buffer,
+                u16::try_from(d_idx).map_err(|_| MdlError::ValueOverflow("data_index"))?,
+            )?;
 
             // 0x0C: ColumnCount(1) + Unknown(3)
             // Use the raw column_count byte (preserves Bezier flag and
@@ -2229,9 +2286,9 @@ impl MdlWriter {
         };
 
         // Flare sizes: CExoArrayList<float> at +0x10
-        let count = light.flare_sizes.len() as u32;
+        let count = count_u32(light.flare_sizes.len(), "flare_sizes_count")?;
         if count > 0 {
-            let data_ptr = self.buffer.position() as u32 - 12; // content-relative
+            let data_ptr = self.content_position()?; // content-relative
             for &size in &light.flare_sizes {
                 write_f32(&mut self.buffer, size)?;
             }
@@ -2239,9 +2296,9 @@ impl MdlWriter {
         }
 
         // Flare positions: CExoArrayList<float> at +0x1C
-        let count = light.flare_positions.len() as u32;
+        let count = count_u32(light.flare_positions.len(), "flare_positions_count")?;
         if count > 0 {
-            let data_ptr = self.buffer.position() as u32 - 12; // content-relative
+            let data_ptr = self.content_position()?; // content-relative
             for &pos in &light.flare_positions {
                 write_f32(&mut self.buffer, pos)?;
             }
@@ -2249,9 +2306,9 @@ impl MdlWriter {
         }
 
         // Flare color shifts: CExoArrayList<Vector> at +0x28
-        let count = light.flare_color_shifts.len() as u32;
+        let count = count_u32(light.flare_color_shifts.len(), "flare_color_shifts_count")?;
         if count > 0 {
-            let data_ptr = self.buffer.position() as u32 - 12; // content-relative
+            let data_ptr = self.content_position()?; // content-relative
             for shift in &light.flare_color_shifts {
                 write_f32(&mut self.buffer, shift[0])?;
                 write_f32(&mut self.buffer, shift[1])?;
@@ -2262,11 +2319,11 @@ impl MdlWriter {
 
         // Flare texture names: CExoArrayList<char*> at +0x34
         // Each entry is a u32 content-relative pointer to a null-terminated string.
-        let count = light.flare_texture_names.len() as u32;
+        let count = count_u32(light.flare_texture_names.len(), "flare_tex_names_count")?;
         if count > 0 {
             // Phase 1: Write the pointer array (u32 per name)
             let ptr_array_pos = self.buffer.position();
-            let ptr_array_content_rel = ptr_array_pos as u32 - 12;
+            let ptr_array_content_rel = self.content_position()?;
             // Write placeholder pointers
             for _ in 0..count {
                 write_u32(&mut self.buffer, 0)?;
@@ -2274,8 +2331,8 @@ impl MdlWriter {
 
             // Phase 2: Write each string and backpatch its pointer
             for (i, name) in light.flare_texture_names.iter().enumerate() {
-                let str_ptr = self.buffer.position() as u32 - 12; // content-relative
-                                                                  // Write null-terminated string
+                let str_ptr = self.content_position()?; // content-relative
+                // Write null-terminated string
                 self.buffer.write_all(name.as_bytes())?;
                 self.buffer.write_all(&[0])?; // null terminator
 
@@ -2374,7 +2431,7 @@ impl MdlWriter {
         dangly_header_pos: u64,
     ) -> Result<(), MdlError> {
         let ptr = if !dangly.dangly_vertices.is_empty() {
-            let p = self.buffer.position() as u32 - 12;
+            let p = self.content_position()?;
             for v in &dangly.dangly_vertices {
                 write_f32(&mut self.buffer, v[0])?;
                 write_f32(&mut self.buffer, v[1])?;
@@ -2395,11 +2452,11 @@ impl MdlWriter {
         dangly: &super::MdlDangly,
         dangly_header_pos: u64,
     ) -> Result<(), MdlError> {
-        let constraints_count = dangly.constraints.len() as u32;
+        let constraints_count = count_u32(dangly.constraints.len(), "constraints_count")?;
         let mut constraints_ptr = 0u32;
 
         if constraints_count > 0 {
-            constraints_ptr = self.buffer.position() as u32 - 12;
+            constraints_ptr = self.content_position()?;
             for &val in &dangly.constraints {
                 write_f32(&mut self.buffer, val)?;
             }
@@ -2452,7 +2509,7 @@ impl MdlWriter {
     /// Returns the content-relative offset of the written node. Child pointers
     /// are backpatched after each subtree is written.
     fn write_aabb_tree(&mut self, node: &super::AabbNode) -> Result<u32, MdlError> {
-        let node_ptr = self.buffer.position() as u32 - 12; // content-relative
+        let node_ptr = self.content_position()?; // content-relative
 
         // Bounding box (24 bytes)
         for &v in &node.box_min {
@@ -2524,7 +2581,7 @@ impl MdlWriter {
     ) -> Result<(), MdlError> {
         // Write saber_verts (vec3 × N)
         let verts_ptr = if !saber.saber_verts.is_empty() {
-            let p = self.buffer.position() as u32 - 12;
+            let p = self.content_position()?;
             for v in &saber.saber_verts {
                 write_f32(&mut self.buffer, v[0])?;
                 write_f32(&mut self.buffer, v[1])?;
@@ -2537,7 +2594,7 @@ impl MdlWriter {
 
         // Write saber_uvs (vec2 × N)
         let uvs_ptr = if !saber.saber_uvs.is_empty() {
-            let p = self.buffer.position() as u32 - 12;
+            let p = self.content_position()?;
             for v in &saber.saber_uvs {
                 write_f32(&mut self.buffer, v[0])?;
                 write_f32(&mut self.buffer, v[1])?;
@@ -2549,7 +2606,7 @@ impl MdlWriter {
 
         // Write saber_normals (vec3 × N)
         let normals_ptr = if !saber.saber_normals.is_empty() {
-            let p = self.buffer.position() as u32 - 12;
+            let p = self.content_position()?;
             for v in &saber.saber_normals {
                 write_f32(&mut self.buffer, v[0])?;
                 write_f32(&mut self.buffer, v[1])?;

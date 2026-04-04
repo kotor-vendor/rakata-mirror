@@ -329,9 +329,9 @@ impl MdlMesh {
         let mut cy = 0.0f64;
         let mut cz = 0.0f64;
         for pos in &self.positions {
-            cx += pos[0] as f64;
-            cy += pos[1] as f64;
-            cz += pos[2] as f64;
+            cx += f64::from(pos[0]);
+            cy += f64::from(pos[1]);
+            cz += f64::from(pos[2]);
         }
         let center = [(cx / n) as f32, (cy / n) as f32, (cz / n) as f32];
         let max_dist_sq = self
@@ -360,9 +360,9 @@ impl MdlMesh {
             .faces
             .iter()
             .filter_map(|face| {
-                let v0 = face.vertex_indices[0] as usize;
-                let v1 = face.vertex_indices[1] as usize;
-                let v2 = face.vertex_indices[2] as usize;
+                let v0 = usize::from(face.vertex_indices[0]);
+                let v1 = usize::from(face.vertex_indices[1]);
+                let v2 = usize::from(face.vertex_indices[2]);
                 if v0 >= positions.len() || v1 >= positions.len() || v2 >= positions.len() {
                     return None;
                 }
@@ -371,9 +371,9 @@ impl MdlMesh {
                 let p2 = positions[v2];
                 let e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
                 let e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
-                let cx = (e1[1] as f64) * (e2[2] as f64) - (e1[2] as f64) * (e2[1] as f64);
-                let cy = (e1[2] as f64) * (e2[0] as f64) - (e1[0] as f64) * (e2[2] as f64);
-                let cz = (e1[0] as f64) * (e2[1] as f64) - (e1[1] as f64) * (e2[0] as f64);
+                let cx = f64::from(e1[1]) * f64::from(e2[2]) - f64::from(e1[2]) * f64::from(e2[1]);
+                let cy = f64::from(e1[2]) * f64::from(e2[0]) - f64::from(e1[0]) * f64::from(e2[2]);
+                let cz = f64::from(e1[0]) * f64::from(e2[1]) - f64::from(e1[1]) * f64::from(e2[0]);
                 Some((cx * cx + cy * cy + cz * cz).sqrt() * 0.5)
             })
             .sum();
@@ -391,9 +391,9 @@ impl MdlMesh {
     pub fn recompute_face_planes(&mut self) {
         let positions = &self.positions;
         for face in &mut self.faces {
-            let v0 = face.vertex_indices[0] as usize;
-            let v1 = face.vertex_indices[1] as usize;
-            let v2 = face.vertex_indices[2] as usize;
+            let v0 = usize::from(face.vertex_indices[0]);
+            let v1 = usize::from(face.vertex_indices[1]);
+            let v2 = usize::from(face.vertex_indices[2]);
             if v0 >= positions.len() || v1 >= positions.len() || v2 >= positions.len() {
                 face.plane_normal = [0.0; 3];
                 face.plane_distance = 0.0;
@@ -456,7 +456,7 @@ impl MdlMesh {
         let mut vertex_to_faces: HashMap<usize, Vec<usize>> = HashMap::new();
         for (fi, face) in self.faces.iter().enumerate() {
             for &vi in &face.vertex_indices {
-                vertex_to_faces.entry(vi as usize).or_default().push(fi);
+                vertex_to_faces.entry(usize::from(vi)).or_default().push(fi);
             }
         }
 
@@ -484,9 +484,9 @@ impl MdlMesh {
         for (fi, face) in self.faces.iter().enumerate() {
             let vis = face.vertex_indices;
             let edges = [
-                (vis[0] as usize, vis[1] as usize),
-                (vis[1] as usize, vis[2] as usize),
-                (vis[2] as usize, vis[0] as usize),
+                (usize::from(vis[0]), usize::from(vis[1])),
+                (usize::from(vis[1]), usize::from(vis[2])),
+                (usize::from(vis[2]), usize::from(vis[0])),
             ];
             for (ei, &(va, vb)) in edges.iter().enumerate() {
                 let faces_a = face_set_for_vertex(va);

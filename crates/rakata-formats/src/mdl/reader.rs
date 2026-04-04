@@ -264,7 +264,7 @@ fn read_mdl_from_cursor<R: Read + Seek>(
     let anim_root_node = if off_anim_root_raw != root_node_offset as u32 && off_anim_root_raw > 0 {
         let ar_offset = off_anim_root_raw as usize;
         if ar_offset + 6 <= bytes.len() {
-            let name_idx = read_u16(bytes, ar_offset + node_offsets::NODE_ID)? as usize;
+            let name_idx = usize::from(read_u16(bytes, ar_offset + node_offsets::NODE_ID)?);
             if name_idx < names.len() {
                 Some(names[name_idx].clone())
             } else {
@@ -350,9 +350,9 @@ fn read_controllers(
             let mut key_unknown_04 = [0u8; 2];
             key_unknown_04.copy_from_slice(&bytes[key_offset + 4..key_offset + 6]);
 
-            let row_count = read_u16(bytes, key_offset + 6)? as usize;
-            let time_index = read_u16(bytes, key_offset + 8)? as usize;
-            let data_index = read_u16(bytes, key_offset + 10)? as usize;
+            let row_count = usize::from(read_u16(bytes, key_offset + 6)?);
+            let time_index = usize::from(read_u16(bytes, key_offset + 8)?);
+            let data_index = usize::from(read_u16(bytes, key_offset + 10)?);
             let raw_column_count = read_u8(bytes, key_offset + 12)?;
 
             let mut key_unknown_0d = [0u8; 3];
@@ -571,7 +571,7 @@ fn read_anim_node(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAn
     let node_number = read_u16(bytes, offset + 0x02)?;
 
     // +0x04: name_index — index into the model's name table.
-    let name_index = read_u16(bytes, offset + node_offsets::NODE_ID)? as usize;
+    let name_index = usize::from(read_u16(bytes, offset + node_offsets::NODE_ID)?);
     let name = if name_index < names.len() {
         names[name_index].clone()
     } else {
@@ -644,13 +644,13 @@ fn read_node(
     // Basic Node Header check (0x44 = 68 bytes)
     check_slice_in_bounds(bytes, offset, NODE_HEADER_SIZE, "node_header")?;
 
-    let flags = read_u16(bytes, offset + node_offsets::FLAGS)? as u32;
+    let flags = u32::from(read_u16(bytes, offset + node_offsets::FLAGS)?);
 
     // Preserve unknown bytes for roundtrip fidelity (reserved field rule).
     let mut header_padding_02 = [0u8; 2];
     header_padding_02.copy_from_slice(&bytes[offset + 0x02..offset + 0x04]);
 
-    let node_id = read_u16(bytes, offset + node_offsets::NODE_ID)? as usize;
+    let node_id = usize::from(read_u16(bytes, offset + node_offsets::NODE_ID)?);
 
     let mut header_padding_06 = [0u8; 2];
     header_padding_06.copy_from_slice(&bytes[offset + 0x06..offset + 0x08]);
@@ -869,7 +869,7 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
     let indices_per_face = read_u32(bytes, offset + mesh_offsets::INDICES_PER_FACE)?;
 
     // Vertex info from Ghidra-verified offsets.
-    let vertex_count = read_u16(bytes, offset + mesh_offsets::VERTEX_COUNT)? as usize;
+    let vertex_count = usize::from(read_u16(bytes, offset + mesh_offsets::VERTEX_COUNT)?);
     let mdx_data_offset = read_u32(bytes, offset + mesh_offsets::MDX_DATA_OFFSET)? as usize;
     let vert_array_offset = read_u32(bytes, offset + mesh_offsets::VERT_ARRAY_OFFSET)? as usize;
     let vertex_stride = read_u32(bytes, offset + mesh_offsets::VERTEX_STRUCT_SIZE)?;
@@ -1697,7 +1697,7 @@ fn read_dangly_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlDa
     )?;
 
     // Read per-vertex dangly positions (vertex_count × vec3, 12 bytes each).
-    let vert_count = mesh.vertex_count as usize;
+    let vert_count = usize::from(mesh.vertex_count);
     let mut dangly_vertices = Vec::with_capacity(vert_count);
     if vert_count > 0 && dangly_verts_ptr > 0 {
         let required = vert_count * 12;

@@ -2,10 +2,10 @@
 //!
 //! UTI resources are GFF-backed item templates.
 //!
-//! ## Scope of this first slice
-//! - Typed access for high-value item identity/metadata fields.
+//! ## Scope
+//! - Typed access for all engine-read and toolset item fields.
 //! - Typed handling for `PropertiesList` item-property entries.
-//! - Loss-aware conversion by preserving unmodeled fields through source templates.
+//! - Lossless typed roundtrip - all fields are written unconditionally.
 //!
 //! ## Field Layout (simplified)
 //! ```text
@@ -29,7 +29,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
-    remove_field, upsert_field,
+    upsert_field,
 };
 use rakata_core::StrRef;
 use rakata_formats::{
@@ -113,7 +113,6 @@ pub struct Uti {
     pub upgrades: u32,
     /// Item property entries (`PropertiesList`).
     pub properties: Vec<UtiProperty>,
-    source_root: Option<GffStruct>,
 }
 
 impl Default for Uti {
@@ -146,7 +145,6 @@ impl Default for Uti {
             deleting: false,
             upgrades: 0,
             properties: Vec::new(),
-            source_root: None,
         }
     }
 }
@@ -224,19 +222,12 @@ impl Uti {
             deleting: get_bool(root, "DELETING").unwrap_or(false),
             upgrades: get_u32(root, "Upgrades").unwrap_or(0),
             properties,
-            source_root: Some(root.clone()),
         })
     }
 
     /// Converts this typed UTI value into a GFF container.
-    ///
-    /// If this value originated from [`Self::from_gff`], unmodeled fields are
-    /// preserved by mutating a cloned source template.
     pub fn to_gff(&self) -> Gff {
-        let mut root = self
-            .source_root
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(-1));
+        let mut root = GffStruct::new(-1);
 
         upsert_field(
             &mut root,
@@ -359,7 +350,6 @@ pub struct UtiProperty {
     pub uses_per_day: Option<u8>,
     /// Upgrade type (`UpgradeType`, optional).
     pub upgrade_type: Option<u8>,
-    source_struct: Option<GffStruct>,
 }
 
 impl UtiProperty {
@@ -375,15 +365,11 @@ impl UtiProperty {
             useable: get_bool(structure, "Useable"),
             uses_per_day: get_u8(structure, "UsesPerDay"),
             upgrade_type: get_u8(structure, "UpgradeType"),
-            source_struct: Some(structure.clone()),
         }
     }
 
     fn to_struct(&self) -> GffStruct {
-        let mut structure = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut structure = GffStruct::new(0);
 
         upsert_field(
             &mut structure,
@@ -412,20 +398,14 @@ impl UtiProperty {
             "ChanceAppear",
             GffValue::UInt8(self.chance_appear),
         );
-        match self.useable {
-            Some(value) => {
-                upsert_field(&mut structure, "Useable", GffValue::UInt8(u8::from(value)))
-            }
-            None => remove_field(&mut structure, "Useable"),
+        if let Some(value) = self.useable {
+            upsert_field(&mut structure, "Useable", GffValue::UInt8(u8::from(value)));
         }
-        match self.uses_per_day {
-            Some(value) => upsert_field(&mut structure, "UsesPerDay", GffValue::UInt8(value)),
-            None => remove_field(&mut structure, "UsesPerDay"),
+        if let Some(value) = self.uses_per_day {
+            upsert_field(&mut structure, "UsesPerDay", GffValue::UInt8(value));
         }
-
-        match self.upgrade_type {
-            Some(value) => upsert_field(&mut structure, "UpgradeType", GffValue::UInt8(value)),
-            None => remove_field(&mut structure, "UpgradeType"),
+        if let Some(value) = self.upgrade_type {
+            upsert_field(&mut structure, "UpgradeType", GffValue::UInt8(value));
         }
 
         structure
@@ -789,19 +769,11 @@ mod tests {
     }
 
     #[test]
-    fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(TEST_UTI).expect("fixture must parse");
-        gff.root
-            .push_field("RustUnmodeledField", GffValue::UInt32(123_456));
-
-        let uti = Uti::from_gff(&gff).expect("typed parse");
-        let rebuilt = uti.to_gff();
-
-        let extra = rebuilt
-            .root
-            .field("RustUnmodeledField")
-            .expect("unmodeled field must remain");
-        assert_eq!(extra, &GffValue::UInt32(123_456));
+    fn all_fields_survive_typed_roundtrip() {
+        let uti = read_uti_from_bytes(TEST_UTI).expect("fixture must parse");
+        let bytes = write_uti_to_vec(&uti).expect("write succeeds");
+        let reparsed = read_uti_from_bytes(&bytes).expect("reparse succeeds");
+        assert_eq!(reparsed, uti);
     }
 
     #[test]

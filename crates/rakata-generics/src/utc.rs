@@ -2013,11 +2013,14 @@ impl GffSchema for Utc {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTC: &[u8] = include_bytes!("../../../fixtures/test.utc");
+    const TEST_UTC: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.utc"
+    ));
 
     #[test]
     fn reads_core_utc_fields_from_fixture() {
-        let utc = read_utc_from_bytes(PYKOTOR_TEST_UTC).expect("fixture must parse");
+        let utc = read_utc_from_bytes(TEST_UTC).expect("fixture must parse");
 
         assert_eq!(utc.template_resref, "n_minecoorta");
         assert_eq!(utc.tag, "Coorta");
@@ -2135,7 +2138,7 @@ mod tests {
 
     #[test]
     fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let utc = read_utc_from_bytes(PYKOTOR_TEST_UTC).expect("fixture must parse");
+        let utc = read_utc_from_bytes(TEST_UTC).expect("fixture must parse");
         let rebuilt = utc.to_gff();
 
         // Not currently modeled in `Utc`, should be preserved via source template.
@@ -2151,7 +2154,7 @@ mod tests {
 
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
-        let mut utc = read_utc_from_bytes(PYKOTOR_TEST_UTC).expect("fixture must parse");
+        let mut utc = read_utc_from_bytes(TEST_UTC).expect("fixture must parse");
         utc.tag = "Coorta_Mod".to_string();
         utc.on_spawn = "k_new_spawn".to_string();
         utc.skills.persuade = 12;
@@ -2220,7 +2223,7 @@ mod tests {
 
     #[test]
     fn no_op_rebuild_preserves_list_order_and_struct_ids() {
-        let utc = read_utc_from_bytes(PYKOTOR_TEST_UTC).expect("fixture must parse");
+        let utc = read_utc_from_bytes(TEST_UTC).expect("fixture must parse");
         let rebuilt = utc.to_gff();
 
         assert_eq!(
@@ -2250,9 +2253,9 @@ mod tests {
 
     #[test]
     fn read_utc_from_reader_matches_bytes_path() {
-        let mut cursor = Cursor::new(PYKOTOR_TEST_UTC);
+        let mut cursor = Cursor::new(TEST_UTC);
         let via_reader = read_utc(&mut cursor).expect("reader parse");
-        let via_bytes = read_utc_from_bytes(PYKOTOR_TEST_UTC).expect("bytes parse");
+        let via_bytes = read_utc_from_bytes(TEST_UTC).expect("bytes parse");
         assert_eq!(via_reader.template_resref, via_bytes.template_resref);
         assert_eq!(via_reader.classes.len(), via_bytes.classes.len());
     }
@@ -2320,7 +2323,7 @@ mod tests {
 
     #[test]
     fn write_utc_matches_direct_gff_writer() {
-        let utc = read_utc_from_bytes(PYKOTOR_TEST_UTC).expect("fixture parse");
+        let utc = read_utc_from_bytes(TEST_UTC).expect("fixture parse");
         let from_utc = write_utc_to_vec(&utc).expect("utc encode");
 
         let gff = utc.to_gff();

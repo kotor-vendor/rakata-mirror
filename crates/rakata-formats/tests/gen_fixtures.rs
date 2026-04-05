@@ -1201,3 +1201,312 @@ fn generate_test_utp() {
 
     write_gff_fixture(b"UTP ", root, "test.utp");
 }
+
+/// Regenerates `fixtures/test.are` from a synthetic ARE area definition.
+///
+/// Covers scalar fields (int, float, string, resref), localized strings,
+/// nested structs (Map), and lists (Rooms, Expansion_List) including empty
+/// sub-lists (PartSounds).
+#[test]
+#[ignore]
+fn generate_test_are() {
+    use rakata_core::StrRef;
+
+    let mut root = GffStruct::new(-1);
+
+    root.push_field("ID", GffValue::Int32(0));
+    root.push_field("Creator_ID", GffValue::Int32(0));
+    root.push_field("Version", GffValue::UInt32(88));
+    root.push_field("Tag", GffValue::String("Untitled".into()));
+    root.push_field(
+        "Name",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(75_101))),
+    );
+    root.push_field("Comments", GffValue::String("comments".into()));
+    root.push_field("AlphaTest", GffValue::Single(0.2));
+    root.push_field("CameraStyle", GffValue::Int32(1));
+    root.push_field("DefaultEnvMap", GffValue::ResRef("defaultenvmap".into()));
+    root.push_field("Grass_TexName", GffValue::ResRef("grasstexture".into()));
+    root.push_field("Grass_Density", GffValue::Single(1.0));
+    root.push_field("Grass_QuadSize", GffValue::Single(1.0));
+    root.push_field("Grass_Prob_LL", GffValue::Single(0.25));
+    root.push_field("Grass_Prob_LR", GffValue::Single(0.25));
+    root.push_field("Grass_Prob_UL", GffValue::Single(0.25));
+    root.push_field("Grass_Prob_UR", GffValue::Single(0.25));
+
+    root.push_field("SunAmbientColor", GffValue::UInt32(16_777_215));
+    root.push_field("SunDiffuseColor", GffValue::UInt32(16_777_215));
+    root.push_field("DynAmbientColor", GffValue::UInt32(16_777_215));
+    root.push_field("SunFogColor", GffValue::UInt32(16_777_215));
+    root.push_field("Grass_Ambient", GffValue::UInt32(16_777_215));
+    root.push_field("Grass_Diffuse", GffValue::UInt32(16_777_215));
+    root.push_field("Grass_Emissive", GffValue::UInt32(16_777_215));
+
+    root.push_field("SunFogOn", GffValue::UInt8(1));
+    root.push_field("SunFogNear", GffValue::Single(99.0));
+    root.push_field("SunFogFar", GffValue::Single(100.0));
+    root.push_field("SunShadows", GffValue::UInt8(1));
+    root.push_field("ShadowOpacity", GffValue::UInt8(205));
+    root.push_field("WindPower", GffValue::Int32(1));
+
+    root.push_field("Unescapable", GffValue::UInt8(1));
+    root.push_field("DisableTransit", GffValue::UInt8(1));
+    root.push_field("StealthXPEnabled", GffValue::UInt8(1));
+    root.push_field("StealthXPLoss", GffValue::UInt32(25));
+    root.push_field("StealthXPMax", GffValue::UInt32(25));
+
+    root.push_field("OnEnter", GffValue::ResRef("k_on_enter".into()));
+    root.push_field("OnExit", GffValue::ResRef("onexit".into()));
+    root.push_field("OnHeartbeat", GffValue::ResRef("onheartbeat".into()));
+    root.push_field("OnUserDefined", GffValue::ResRef("onuserdefined".into()));
+
+    root.push_field("Flags", GffValue::UInt32(0));
+    root.push_field("ChanceRain", GffValue::Int32(99));
+    root.push_field("ChanceSnow", GffValue::Int32(99));
+    root.push_field("ChanceLightning", GffValue::Int32(99));
+
+    root.push_field("ModSpotCheck", GffValue::Int32(0));
+    root.push_field("ModListenCheck", GffValue::Int32(0));
+
+    root.push_field("MoonAmbientColor", GffValue::UInt32(0));
+    root.push_field("MoonDiffuseColor", GffValue::UInt32(0));
+    root.push_field("MoonFogColor", GffValue::UInt32(0));
+    root.push_field("MoonFogOn", GffValue::UInt8(0));
+    root.push_field("MoonFogNear", GffValue::Single(99.0));
+    root.push_field("MoonFogFar", GffValue::Single(100.0));
+    root.push_field("MoonShadows", GffValue::UInt8(0));
+
+    root.push_field("DirtyARGBOne", GffValue::Int32(123));
+    root.push_field("DirtySizeOne", GffValue::Int32(1));
+    root.push_field("DirtyFormulaOne", GffValue::Int32(1));
+    root.push_field("DirtyFuncOne", GffValue::Int32(1));
+
+    root.push_field("DirtyARGBTwo", GffValue::Int32(1234));
+    root.push_field("DirtySizeTwo", GffValue::Int32(1));
+    root.push_field("DirtyFormulaTwo", GffValue::Int32(1));
+    root.push_field("DirtyFuncTwo", GffValue::Int32(1));
+
+    root.push_field("DirtyARGBThree", GffValue::Int32(12_345));
+    root.push_field("DirtySizeThree", GffValue::Int32(1));
+    // Note: truncated label (GFF labels are max 16 chars).
+    root.push_field("DirtyFormulaThre", GffValue::Int32(1));
+    root.push_field("DirtyFuncThree", GffValue::Int32(1));
+
+    root.push_field("IsNight", GffValue::UInt8(0));
+    root.push_field("LightingScheme", GffValue::UInt8(0));
+    root.push_field("DayNightCycle", GffValue::UInt8(0));
+    root.push_field("NoRest", GffValue::UInt8(0));
+    root.push_field("NoHangBack", GffValue::UInt8(0));
+    root.push_field("PlayerOnly", GffValue::UInt8(0));
+    root.push_field("PlayerVsPlayer", GffValue::UInt8(3));
+
+    // Map struct (struct_id 14)
+    let mut map = GffStruct::new(14);
+    map.push_field("MapZoom", GffValue::Int32(1));
+    map.push_field("MapResX", GffValue::Int32(18));
+    root.push_field("Map", GffValue::Struct(Box::new(map)));
+
+    // Rooms list
+    let mut room0 = GffStruct::new(6);
+    room0.push_field("RoomName", GffValue::String("002ebo".into()));
+    room0.push_field("DisableWeather", GffValue::UInt8(1));
+    room0.push_field("PartSounds", GffValue::List(vec![]));
+
+    let mut room1 = GffStruct::new(6);
+    room1.push_field("RoomName", GffValue::String("002ebo_lava".into()));
+    room1.push_field("DisableWeather", GffValue::UInt8(0));
+    room1.push_field("PartSounds", GffValue::List(vec![]));
+
+    root.push_field("Rooms", GffValue::List(vec![room0, room1]));
+    root.push_field("Expansion_List", GffValue::List(vec![]));
+
+    write_gff_fixture(b"ARE ", root, "test.are");
+}
+
+/// Regenerates `fixtures/test.utc` from a synthetic UTC creature template.
+///
+/// Covers ability scores, skill ranks, dual-class with force powers,
+/// equipment slots (body + creature hide), inventory with optional position
+/// fields, feat lists, and all standard script hooks.
+#[test]
+#[ignore]
+fn generate_test_utc() {
+    use rakata_core::StrRef;
+
+    let mut root = GffStruct::new(-1);
+
+    root.push_field("TemplateResRef", GffValue::ResRef("n_minecoorta".into()));
+    root.push_field("Tag", GffValue::String("Coorta".into()));
+    root.push_field("Comment", GffValue::String("comment".into()));
+    root.push_field("Conversation", GffValue::ResRef("coorta".into()));
+
+    root.push_field(
+        "FirstName",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(76_046))),
+    );
+    root.push_field(
+        "LastName",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(123))),
+    );
+    root.push_field(
+        "Description",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(123))),
+    );
+
+    root.push_field("Appearance_Type", GffValue::UInt16(636));
+    root.push_field("Gender", GffValue::UInt8(2));
+    root.push_field("Race", GffValue::UInt8(6));
+    root.push_field("FactionID", GffValue::UInt16(5));
+    root.push_field("PerceptionRange", GffValue::UInt8(11));
+    root.push_field("WalkRate", GffValue::Int32(7));
+    root.push_field("SoundSetFile", GffValue::UInt16(46));
+    root.push_field("PortraitId", GffValue::UInt16(1));
+    root.push_field("Portrait", GffValue::ResRef("".into()));
+
+    root.push_field("SaveWill", GffValue::UInt8(0));
+    root.push_field("SaveFortitude", GffValue::UInt8(0));
+    root.push_field("Morale", GffValue::UInt8(0));
+    root.push_field("MoraleRecovery", GffValue::UInt8(0));
+    root.push_field("MoraleBreakpoint", GffValue::UInt8(0));
+
+    root.push_field("GoodEvil", GffValue::UInt8(50));
+    root.push_field("ChallengeRating", GffValue::Single(1.0));
+    root.push_field("BlindSpot", GffValue::Single(120.0));
+    root.push_field("NaturalAC", GffValue::UInt8(1));
+
+    root.push_field("refbonus", GffValue::Int16(1));
+    root.push_field("willbonus", GffValue::Int16(1));
+    root.push_field("fortbonus", GffValue::Int16(1));
+
+    root.push_field("Str", GffValue::UInt8(10));
+    root.push_field("Dex", GffValue::UInt8(10));
+    root.push_field("Con", GffValue::UInt8(10));
+    root.push_field("Int", GffValue::UInt8(10));
+    root.push_field("Wis", GffValue::UInt8(10));
+    root.push_field("Cha", GffValue::UInt8(10));
+
+    root.push_field("CurrentHitPoints", GffValue::Int16(8));
+    root.push_field("MaxHitPoints", GffValue::Int16(8));
+    root.push_field("HitPoints", GffValue::Int16(8));
+    root.push_field("CurrentForce", GffValue::Int16(1));
+    root.push_field("ForcePoints", GffValue::Int16(1));
+
+    root.push_field("NotReorienting", GffValue::UInt8(1));
+    root.push_field("PartyInteract", GffValue::UInt8(1));
+    root.push_field("NoPermDeath", GffValue::UInt8(1));
+    root.push_field("Min1HP", GffValue::UInt8(1));
+    root.push_field("Plot", GffValue::UInt8(1));
+    root.push_field("Interruptable", GffValue::UInt8(1));
+    root.push_field("IsPC", GffValue::UInt8(1));
+    root.push_field("Disarmable", GffValue::UInt8(1));
+    root.push_field("IgnoreCrePath", GffValue::UInt8(1));
+    root.push_field("Hologram", GffValue::UInt8(1));
+
+    root.push_field("LawfulChaotic", GffValue::UInt8(0));
+    root.push_field("Phenotype", GffValue::Int32(0));
+    root.push_field("Deity", GffValue::String("".into()));
+    root.push_field("Subrace", GffValue::String("".into()));
+
+    // Script hooks
+    root.push_field(
+        "ScriptAttacked",
+        GffValue::ResRef("k_def_attacked01".into()),
+    );
+    root.push_field("ScriptDamaged", GffValue::ResRef("k_def_damage01".into()));
+    root.push_field("ScriptDeath", GffValue::ResRef("k_def_death01".into()));
+    root.push_field(
+        "ScriptDialogue",
+        GffValue::ResRef("k_def_dialogue01".into()),
+    );
+    root.push_field(
+        "ScriptDisturbed",
+        GffValue::ResRef("k_def_disturb01".into()),
+    );
+    root.push_field("ScriptEndDialogu", GffValue::ResRef("k_def_endconv".into()));
+    root.push_field("ScriptEndRound", GffValue::ResRef("k_def_combend01".into()));
+    root.push_field(
+        "ScriptHeartbeat",
+        GffValue::ResRef("k_def_heartbt01".into()),
+    );
+    root.push_field(
+        "ScriptOnBlocked",
+        GffValue::ResRef("k_def_blocked01".into()),
+    );
+    root.push_field("ScriptOnNotice", GffValue::ResRef("k_def_percept01".into()));
+    root.push_field("ScriptSpawn", GffValue::ResRef("k_def_spawn01".into()));
+    root.push_field("ScriptSpellAt", GffValue::ResRef("k_def_spellat01".into()));
+    root.push_field(
+        "ScriptUserDefine",
+        GffValue::ResRef("k_def_userdef01".into()),
+    );
+
+    // SkillList: 8 skills with ranks 1..=8
+    let skills: Vec<GffStruct> = (1..=8u8)
+        .map(|rank| {
+            let mut s = GffStruct::new(0);
+            s.push_field("Rank", GffValue::UInt8(rank));
+            s
+        })
+        .collect();
+    root.push_field("SkillList", GffValue::List(skills));
+
+    // ClassList: two classes
+    let mut class0 = GffStruct::new(2);
+    class0.push_field("Class", GffValue::Int32(0));
+    class0.push_field("ClassLevel", GffValue::Int16(1));
+
+    let mut class1 = GffStruct::new(2);
+    class1.push_field("Class", GffValue::Int32(1));
+    class1.push_field("ClassLevel", GffValue::Int16(3));
+
+    let mut power0 = GffStruct::new(3);
+    power0.push_field("Spell", GffValue::UInt16(9));
+    let mut power1 = GffStruct::new(3);
+    power1.push_field("Spell", GffValue::UInt16(11));
+    class1.push_field("KnownList0", GffValue::List(vec![power0, power1]));
+
+    root.push_field("ClassList", GffValue::List(vec![class0, class1]));
+
+    // FeatList
+    let mut feat0 = GffStruct::new(1);
+    feat0.push_field("Feat", GffValue::UInt16(93));
+    let mut feat1 = GffStruct::new(1);
+    feat1.push_field("Feat", GffValue::UInt16(94));
+    root.push_field("FeatList", GffValue::List(vec![feat0, feat1]));
+
+    // Equip_ItemList: body (struct_id 2) and creature hide (struct_id 131072)
+    let mut equip0 = GffStruct::new(2);
+    equip0.push_field("EquippedRes", GffValue::ResRef("mineruniform".into()));
+    equip0.push_field("Dropable", GffValue::UInt8(1));
+
+    let mut equip1 = GffStruct::new(131_072);
+    equip1.push_field("EquippedRes", GffValue::ResRef("g_i_crhide008".into()));
+    equip1.push_field("Dropable", GffValue::UInt8(0));
+
+    root.push_field("Equip_ItemList", GffValue::List(vec![equip0, equip1]));
+
+    // ItemList: 4 inventory items
+    let mut inv0 = GffStruct::new(0);
+    inv0.push_field("InventoryRes", GffValue::ResRef("g_w_thermldet01".into()));
+    inv0.push_field("Dropable", GffValue::UInt8(1));
+
+    let mut inv1 = GffStruct::new(1);
+    inv1.push_field("InventoryRes", GffValue::ResRef("g_w_thermldet01".into()));
+    inv1.push_field("Dropable", GffValue::UInt8(0));
+
+    let mut inv2 = GffStruct::new(2);
+    inv2.push_field("InventoryRes", GffValue::ResRef("g_w_thermldet01".into()));
+
+    let mut inv3 = GffStruct::new(3);
+    inv3.push_field("InventoryRes", GffValue::ResRef("g_w_thermldet02".into()));
+    inv3.push_field("Repos_PosX", GffValue::UInt16(3));
+    inv3.push_field("Repos_Posy", GffValue::UInt16(0));
+
+    root.push_field("ItemList", GffValue::List(vec![inv0, inv1, inv2, inv3]));
+
+    // Unmodeled field preserved via source_root in the typed layer.
+    // The `preserves_unmodeled_fields_when_rebuilding_gff` test expects this.
+    root.push_field("TemplateList", GffValue::List(Vec::new()));
+
+    write_gff_fixture(b"UTC ", root, "test.utc");
+}

@@ -28,8 +28,14 @@ fn unrecognized_fields(bytes: &[u8]) -> Vec<LintDiagnostic> {
 
 // ---- UTW ----
 
-const TEST_UTW: &[u8] = include_bytes!("../../../fixtures/test.utw");
-const TAR05_UTW: &[u8] = include_bytes!("../../../fixtures/tar05_sw05aa10.utw");
+const TEST_UTW: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/test.utw"
+));
+const TAR05_UTW: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/tar05_sw05aa10.utw"
+));
 
 #[test]
 fn utw_test_no_type_errors() {
@@ -57,8 +63,14 @@ fn utw_unrecognized_fields_are_info() {
 
 // ---- UTS ----
 
-const TEST_UTS: &[u8] = include_bytes!("../../../fixtures/test.uts");
-const TEST_K1_UTS: &[u8] = include_bytes!("../../../fixtures/test_k1.uts");
+const TEST_UTS: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/test.uts"
+));
+const TEST_K1_UTS: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/test_k1.uts"
+));
 
 #[test]
 fn uts_test_no_type_errors() {
@@ -74,7 +86,10 @@ fn uts_k1_no_type_errors() {
 
 // ---- UTD ----
 
-const TEST_UTD: &[u8] = include_bytes!("../../../fixtures/test.utd");
+const TEST_UTD: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/test.utd"
+));
 
 #[test]
 fn utd_test_no_type_errors() {
@@ -84,7 +99,10 @@ fn utd_test_no_type_errors() {
 
 // ---- UTM ----
 
-const TEST_UTM: &[u8] = include_bytes!("../../../fixtures/test.utm");
+const TEST_UTM: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/test.utm"
+));
 
 #[test]
 fn utm_test_no_type_errors() {
@@ -94,7 +112,10 @@ fn utm_test_no_type_errors() {
 
 // ---- UTI ----
 
-const TEST_UTI: &[u8] = include_bytes!("../../../fixtures/test.uti");
+const TEST_UTI: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/test.uti"
+));
 
 #[test]
 fn uti_test_no_type_errors() {
@@ -104,8 +125,14 @@ fn uti_test_no_type_errors() {
 
 // ---- UTT ----
 
-const TEST_UTT: &[u8] = include_bytes!("../../../fixtures/test.utt");
-const NEWTRANSITION_UTT: &[u8] = include_bytes!("../../../fixtures/newtransition9.utt");
+const TEST_UTT: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/test.utt"
+));
+const NEWTRANSITION_UTT: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/newtransition9.utt"
+));
 
 #[test]
 fn utt_test_no_type_errors() {
@@ -124,7 +151,10 @@ fn utt_newtransition_no_type_errors() {
 
 // ---- UTP ----
 
-const TEST_UTP: &[u8] = include_bytes!("../../../fixtures/test.utp");
+const TEST_UTP: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/test.utp"
+));
 
 #[test]
 fn utp_test_no_type_errors() {
@@ -134,7 +164,10 @@ fn utp_test_no_type_errors() {
 
 // ---- UTC ----
 
-const TEST_UTC: &[u8] = include_bytes!("../../../fixtures/test.utc");
+const TEST_UTC: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/test.utc"
+));
 
 #[test]
 fn utc_test_no_type_errors() {
@@ -144,7 +177,10 @@ fn utc_test_no_type_errors() {
 
 // ---- ARE ----
 
-const TEST_ARE: &[u8] = include_bytes!("../../../fixtures/test.are");
+const TEST_ARE: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/test.are"
+));
 
 #[test]
 fn are_test_no_type_errors() {
@@ -154,8 +190,14 @@ fn are_test_no_type_errors() {
 
 // ---- GIT ----
 
-const TEST_GIT: &[u8] = include_bytes!("../../../fixtures/test.git");
-const K1_GIT: &[u8] = include_bytes!("../../../fixtures/k1_same_git_test.git");
+const TEST_GIT: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/test.git"
+));
+const K1_GIT: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/k1_same_git_test.git"
+));
 
 #[test]
 fn git_test_no_type_errors() {

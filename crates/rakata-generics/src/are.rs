@@ -1702,11 +1702,14 @@ impl GffSchema for Are {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_ARE: &[u8] = include_bytes!("../../../fixtures/test.are");
+    const TEST_ARE: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.are"
+    ));
 
     #[test]
     fn reads_core_are_fields_from_fixture() {
-        let are = read_are_from_bytes(PYKOTOR_TEST_ARE).expect("fixture must parse");
+        let are = read_are_from_bytes(TEST_ARE).expect("fixture must parse");
 
         assert_eq!(are.unused_id, 0);
         assert_eq!(are.creator_id, 0);
@@ -1789,7 +1792,7 @@ mod tests {
 
     #[test]
     fn preserves_expansion_list_through_roundtrip() {
-        let are = read_are_from_bytes(PYKOTOR_TEST_ARE).expect("fixture must parse");
+        let are = read_are_from_bytes(TEST_ARE).expect("fixture must parse");
         let rebuilt = are.to_gff();
 
         let expansion_list = rebuilt
@@ -1804,7 +1807,7 @@ mod tests {
 
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
-        let mut are = read_are_from_bytes(PYKOTOR_TEST_ARE).expect("fixture must parse");
+        let mut are = read_are_from_bytes(TEST_ARE).expect("fixture must parse");
         are.tag = "m01aa".to_string();
         are.on_enter = "k_on_newenter".to_string();
         are.grass_texture = "new_grass".to_string();
@@ -1866,9 +1869,9 @@ mod tests {
 
     #[test]
     fn read_are_from_reader_matches_bytes_path() {
-        let mut cursor = Cursor::new(PYKOTOR_TEST_ARE);
+        let mut cursor = Cursor::new(TEST_ARE);
         let via_reader = read_are(&mut cursor).expect("reader parse");
-        let via_bytes = read_are_from_bytes(PYKOTOR_TEST_ARE).expect("bytes parse");
+        let via_bytes = read_are_from_bytes(TEST_ARE).expect("bytes parse");
         assert_eq!(via_reader.tag, via_bytes.tag);
         assert_eq!(via_reader.rooms.len(), via_bytes.rooms.len());
     }
@@ -1957,7 +1960,7 @@ mod tests {
 
     #[test]
     fn write_are_matches_direct_gff_writer() {
-        let are = read_are_from_bytes(PYKOTOR_TEST_ARE).expect("fixture parse");
+        let are = read_are_from_bytes(TEST_ARE).expect("fixture parse");
         let from_are = write_are_to_vec(&are).expect("are encode");
 
         let gff = are.to_gff();

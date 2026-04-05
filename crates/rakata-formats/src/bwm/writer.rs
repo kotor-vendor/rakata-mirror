@@ -3,7 +3,7 @@
 use std::io::{Cursor, Write};
 
 use super::{
-    binary::{write_f32, write_u32},
+    binary::{write_f32, write_i32, write_u32},
     checked_add, checked_mul, usize_to_u32, Bwm, BwmBinaryError, BwmVec3, AABB_ENTRY_SIZE,
     ADJACENCY_ENTRY_SIZE, BWM_MAGIC, BWM_VERSION_V10, DISTANCE_ENTRY_SIZE, EDGE_ENTRY_SIZE,
     FACE_INDEX_ENTRY_SIZE, FILE_HEADER_SIZE, MATERIAL_ENTRY_SIZE, NORMAL_ENTRY_SIZE,
@@ -127,14 +127,13 @@ pub fn write_bwm<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBinaryErr
 
     // --- Write adjacency, edge, and perimeter tables ---
     for adjacency in &bwm.adjacencies {
-        // i32 -> u32 cast preserves LE bit pattern for signed edge references
-        write_u32(writer, adjacency.edge_refs[0] as u32)?;
-        write_u32(writer, adjacency.edge_refs[1] as u32)?;
-        write_u32(writer, adjacency.edge_refs[2] as u32)?;
+        write_i32(writer, adjacency.edge_refs[0])?;
+        write_i32(writer, adjacency.edge_refs[1])?;
+        write_i32(writer, adjacency.edge_refs[2])?;
     }
     for edge in &bwm.edges {
-        write_u32(writer, edge.edge_index as u32)?;
-        write_u32(writer, edge.transition as u32)?;
+        write_i32(writer, edge.edge_index)?;
+        write_i32(writer, edge.transition)?;
     }
     for perimeter in &bwm.perimeters {
         write_u32(writer, *perimeter)?;

@@ -33,13 +33,13 @@ pub fn decode_pcm_as_float(wav: &Wav) -> Result<Vec<f32>, PcmError> {
         return Err(PcmError::UnsupportedEncoding(encoding));
     }
 
-    let channels = wav.channels as usize;
+    let channels = usize::from(wav.channels);
     if channels == 0 {
         return Ok(Vec::new());
     }
 
     let bits = wav.bits_per_sample;
-    let bytes_per_sample = (bits / 8) as usize;
+    let bytes_per_sample = usize::from(bits / 8);
     let block_align = channels * bytes_per_sample;
 
     if !wav.data.len().is_multiple_of(block_align) {
@@ -54,7 +54,7 @@ pub fn decode_pcm_as_float(wav: &Wav) -> Result<Vec<f32>, PcmError> {
             // 8-bit PCM is unsigned: 0..255, silence at 128.
             // Range: [0, 255] -> [-1.0, 1.0]
             for &byte in &wav.data {
-                let sample = (byte as f32 - 128.0) / 128.0;
+                let sample = (f32::from(byte) - 128.0) / 128.0;
                 samples.push(sample);
             }
         }
@@ -63,7 +63,7 @@ pub fn decode_pcm_as_float(wav: &Wav) -> Result<Vec<f32>, PcmError> {
             // Range: [-32768, 32767] -> [-1.0, 1.0]
             for chunk in wav.data.chunks_exact(2) {
                 let sample_i16 = i16::from_le_bytes([chunk[0], chunk[1]]);
-                let sample = sample_i16 as f32 / 32768.0;
+                let sample = f32::from(sample_i16) / 32768.0;
                 samples.push(sample);
             }
         }
@@ -85,7 +85,7 @@ mod tests {
                 encoding: WavEncodingCode::from(WavEncoding::Pcm),
                 channels: 1,
                 sample_rate: 44100,
-                bytes_per_sec: 44100 * (bits as u32 / 8),
+                bytes_per_sec: 44100 * (u32::from(bits) / 8),
                 block_align: bits / 8,
                 bits_per_sample: bits,
             },

@@ -3,23 +3,21 @@
 //! UTS resources are GFF-backed ambient sound templates.
 //!
 //! ## Scope of this slice
-//! - Typed access for high-value sound identity/configuration fields.
+//! - Typed access for all sound identity/configuration fields.
 //! - Typed handling for the `Sounds` list entries.
-//! - Loss-aware conversion by preserving unmodeled fields through source templates.
 //!
-//! ## Field Layout (simplified)
+//! ## Field Layout
 //! ```text
 //! UTS root struct
 //! +-- TemplateResRef / Tag / LocName / Comment
 //! +-- Active / Continuous / Looping / Positional / RandomPosition / Random
 //! +-- Elevation / MinDistance / MaxDistance
 //! +-- RandomRangeX / RandomRangeY
-//! +-- Interval / IntervalVrtn / PitchVariation
+//! +-- Interval / IntervalVrtn / PitchVariation / FixedVariance
 //! +-- Priority / Volume / VolumeVrtn
 //! +-- Hours / Times / PaletteID
 //! +-- Sounds                          (List<Struct>)
-//! |   `-- Sound
-//! `-- additional fields preserved via source template
+//!     `-- Sound
 //! ```
 
 use std::io::{Cursor, Read, Write};
@@ -87,9 +85,10 @@ pub struct Uts {
     pub times: u8,
     /// Palette ID (`PaletteID`).
     pub palette_id: u8,
+    /// Fixed variance (`FixedVariance`).
+    pub fixed_variance: f32,
     /// Sound entries (`Sounds`).
     pub sounds: Vec<UtsSound>,
-    source_root: Option<GffStruct>,
 }
 
 impl Default for Uts {
@@ -119,8 +118,8 @@ impl Default for Uts {
             hours: 0,
             times: 0,
             palette_id: 0,
+            fixed_variance: 0.0,
             sounds: Vec::new(),
-            source_root: None,
         }
     }
 }
@@ -192,20 +191,14 @@ impl Uts {
                 None => 0,
             },
             palette_id: get_u8(root, "PaletteID").unwrap_or(0),
+            fixed_variance: get_f32(root, "FixedVariance").unwrap_or(0.0),
             sounds,
-            source_root: Some(root.clone()),
         })
     }
 
     /// Converts this typed UTS value into a GFF container.
-    ///
-    /// If this value originated from [`Self::from_gff`], unmodeled fields are
-    /// preserved by mutating a cloned source template.
     pub fn to_gff(&self) -> Gff {
-        let mut root = self
-            .source_root
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(-1));
+        let mut root = GffStruct::new(-1);
 
         upsert_field(
             &mut root,
@@ -280,6 +273,11 @@ impl Uts {
             "PitchVariation",
             GffValue::Single(self.pitch_variation),
         );
+        upsert_field(
+            &mut root,
+            "FixedVariance",
+            GffValue::Single(self.fixed_variance),
+        );
 
         upsert_field(&mut root, "Priority", GffValue::UInt8(self.priority));
         upsert_field(&mut root, "Volume", GffValue::UInt8(self.volume));
@@ -310,21 +308,18 @@ impl Uts {
 pub struct UtsSound {
     /// Sound resref (`Sound`).
     pub sound: String,
-    source_struct: Option<GffStruct>,
 }
 
 impl UtsSound {
     fn from_struct(structure: &GffStruct) -> Self {
         Self {
             sound: get_resref(structure, "Sound").unwrap_or_default(),
-            source_struct: Some(structure.clone()),
         }
     }
 
     fn to_struct(&self, index: usize) -> GffStruct {
-        let mut structure = self.source_struct.clone().unwrap_or_else(|| {
-            GffStruct::new(i32::try_from(index).expect("sound entry index fits i32"))
-        });
+        let mut structure =
+            GffStruct::new(i32::try_from(index).expect("sound entry index fits i32"));
         upsert_field(
             &mut structure,
             "Sound",
@@ -670,19 +665,11 @@ mod tests {
     }
 
     #[test]
-    fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(TEST_UTS).expect("fixture must parse");
-        gff.root
-            .push_field("RustUnmodeledField", GffValue::UInt32(777_888));
-
-        let uts = Uts::from_gff(&gff).expect("typed parse");
-        let rebuilt = uts.to_gff();
-
-        let extra = rebuilt
-            .root
-            .field("RustUnmodeledField")
-            .expect("unmodeled field must remain");
-        assert_eq!(extra, &GffValue::UInt32(777_888));
+    fn all_fields_survive_typed_roundtrip() {
+        let uts = read_uts_from_bytes(TEST_UTS).expect("fixture must parse");
+        let bytes = write_uts_to_vec(&uts).expect("write succeeds");
+        let reparsed = read_uts_from_bytes(&bytes).expect("reparse succeeds");
+        assert_eq!(reparsed, uts);
     }
 
     #[test]

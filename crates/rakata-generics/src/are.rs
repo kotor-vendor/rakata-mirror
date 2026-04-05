@@ -2,10 +2,10 @@
 //!
 //! ARE resources are GFF-backed area metadata containers.
 //!
-//! ## Scope of this first slice
-//! - Typed access for high-value area fields (identity, scripts, map, core flags).
-//! - Loss-aware conversion by preserving unmodeled fields through source templates.
-//! - Deterministic conversion back to `Gff`.
+//! ## Scope
+//! - Typed access for all engine-read area fields (identity, scripts, map, core flags,
+//!   weather, lighting, grass, stealth/transition save-state, and MiniGame struct).
+//! - Deterministic lossless conversion back to [`Gff`].
 //!
 //! ## Field Layout (simplified)
 //! ```text
@@ -16,14 +16,18 @@
 //! +-- AlphaTest        (FLOAT)
 //! +-- CameraStyle      (INT)
 //! +-- DefaultEnvMap    (CResRef)
+//! +-- RestrictMode     (BYTE)
 //! +-- OnEnter/Exit/... (CResRef)
 //! +-- Flags            (DWORD)
 //! +-- Version          (DWORD)
 //! +-- LoadScreenID     (WORD)
-//! +-- ChanceRain/...   (INT, K2)
+//! +-- ChanceRain/Snow/Lightning/Fog (INT)
+//! +-- StealthXPCurrent (DWORD)
+//! +-- TransPending/TransPendNextID/TransPendCurrID (BYTE)
 //! +-- Expansion_List   (List<Struct>)
 //! |   +-- Expansion_Name (CExoLocString)
 //! |   `-- Expansion_ID   (INT)
+//! +-- MiniGame         (Struct, opaque)
 //! +-- Map              (Struct)
 //! |   +-- NorthAxis / MapZoom / MapResX
 //! |   +-- MapPt{1,2}{X,Y} / WorldPt{1,2}{X,Y}
@@ -68,6 +72,8 @@ pub struct Are {
     pub camera_style: i32,
     /// Default environment map resref (`DefaultEnvMap`).
     pub default_envmap: String,
+    /// Restrict mode (`RestrictMode`) - triggers `UnstealthParty` on non-zero change.
+    pub restrict_mode: u8,
     /// Grass texture resref (`Grass_TexName`).
     pub grass_texture: String,
     /// Grass density (`Grass_Density`).
@@ -104,6 +110,8 @@ pub struct Are {
     pub stealth_xp_loss: u32,
     /// Stealth XP max (`StealthXPMax`).
     pub stealth_xp_max: u32,
+    /// Current stealth XP counter (`StealthXPCurrent`, save-state).
+    pub stealth_xp_current: u32,
     /// Enter script resref (`OnEnter`).
     pub on_enter: String,
     /// Exit script resref (`OnExit`).
@@ -122,6 +130,8 @@ pub struct Are {
     pub chance_snow: i32,
     /// Chance of lightning (`ChanceLightning`, K2).
     pub chance_lightning: i32,
+    /// Chance of fog (`ChanceFog`).
+    pub chance_fog: i32,
     /// Mod spot-check modifier (`ModSpotCheck`).
     pub mod_spot_check: i32,
     /// Mod listen-check modifier (`ModListenCheck`).
@@ -192,13 +202,23 @@ pub struct Are {
     pub player_only: bool,
     /// Player-vs-player mode (`PlayerVsPlayer`).
     pub player_vs_player: u8,
+    /// Transition pending flag (`TransPending`, save-state).
+    pub trans_pending: u8,
+    /// Transition pending next ID (`TransPendNextID`, save-state).
+    pub trans_pend_next_id: u8,
+    /// Transition pending current ID (`TransPendCurrID`, save-state).
+    pub trans_pend_curr_id: u8,
     /// Embedded map metadata (`Map` struct).
     pub map: AreMap,
     /// Embedded room metadata (`Rooms` list).
     pub rooms: Vec<AreRoom>,
     /// Area expansion entries (`Expansion_List` list).
     pub expansion_list: Vec<AreExpansionEntry>,
-    source_root: Option<GffStruct>,
+    /// MiniGame struct (`MiniGame`).
+    ///
+    // TODO: Model MiniGame sub-fields once full field documentation is available.
+    // For now this is preserved as a raw GFF struct.
+    pub mini_game: Option<GffStruct>,
 }
 
 impl Default for Are {
@@ -213,6 +233,7 @@ impl Default for Are {
             alpha_test: 0.0,
             camera_style: 0,
             default_envmap: String::new(),
+            restrict_mode: 0,
             grass_texture: String::new(),
             grass_density: 0.0,
             grass_size: 0.0,
@@ -231,6 +252,7 @@ impl Default for Are {
             stealth_xp: false,
             stealth_xp_loss: 0,
             stealth_xp_max: 0,
+            stealth_xp_current: 0,
             on_enter: String::new(),
             on_exit: String::new(),
             on_heartbeat: String::new(),
@@ -240,6 +262,7 @@ impl Default for Are {
             chance_rain: 0,
             chance_snow: 0,
             chance_lightning: 0,
+            chance_fog: 0,
             mod_spot_check: 0,
             mod_listen_check: 0,
             moon_ambient_color: 0,
@@ -275,10 +298,13 @@ impl Default for Are {
             no_hang_back: false,
             player_only: false,
             player_vs_player: 0,
+            trans_pending: 0,
+            trans_pend_next_id: 0,
+            trans_pend_curr_id: 0,
             map: AreMap::default(),
             rooms: Vec::new(),
             expansion_list: Vec::new(),
-            source_root: None,
+            mini_game: None,
         }
     }
 }
@@ -336,6 +362,17 @@ impl Are {
             None => Vec::new(),
         };
 
+        let mini_game = match root.field("MiniGame") {
+            Some(GffValue::Struct(s)) => Some(s.as_ref().clone()),
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "MiniGame",
+                    expected: "Struct",
+                });
+            }
+            None => None,
+        };
+
         Ok(Self {
             unused_id: get_i32(root, "ID").unwrap_or(0),
             creator_id: get_i32(root, "Creator_ID").unwrap_or(0),
@@ -348,6 +385,7 @@ impl Are {
             alpha_test: get_f32(root, "AlphaTest").unwrap_or(0.0),
             camera_style: get_i32(root, "CameraStyle").unwrap_or(0),
             default_envmap: get_resref(root, "DefaultEnvMap").unwrap_or_default(),
+            restrict_mode: get_u8(root, "RestrictMode").unwrap_or(0),
             grass_texture: get_resref(root, "Grass_TexName").unwrap_or_default(),
             grass_density: get_f32(root, "Grass_Density").unwrap_or(0.0),
             grass_size: get_f32(root, "Grass_QuadSize").unwrap_or(0.0),
@@ -366,6 +404,7 @@ impl Are {
             stealth_xp: get_bool(root, "StealthXPEnabled").unwrap_or(false),
             stealth_xp_loss: get_u32(root, "StealthXPLoss").unwrap_or(0),
             stealth_xp_max: get_u32(root, "StealthXPMax").unwrap_or(0),
+            stealth_xp_current: get_u32(root, "StealthXPCurrent").unwrap_or(0),
             on_enter: get_resref(root, "OnEnter").unwrap_or_default(),
             on_exit: get_resref(root, "OnExit").unwrap_or_default(),
             on_heartbeat: get_resref(root, "OnHeartbeat").unwrap_or_default(),
@@ -375,6 +414,7 @@ impl Are {
             chance_rain: get_i32(root, "ChanceRain").unwrap_or(0),
             chance_snow: get_i32(root, "ChanceSnow").unwrap_or(0),
             chance_lightning: get_i32(root, "ChanceLightning").unwrap_or(0),
+            chance_fog: get_i32(root, "ChanceFog").unwrap_or(0),
             mod_spot_check: get_i32(root, "ModSpotCheck").unwrap_or(0),
             mod_listen_check: get_i32(root, "ModListenCheck").unwrap_or(0),
             moon_ambient_color: get_u32(root, "MoonAmbientColor").unwrap_or(0),
@@ -410,22 +450,19 @@ impl Are {
             no_hang_back: get_bool(root, "NoHangBack").unwrap_or(false),
             player_only: get_bool(root, "PlayerOnly").unwrap_or(false),
             player_vs_player: get_u8(root, "PlayerVsPlayer").unwrap_or(0),
+            trans_pending: get_u8(root, "TransPending").unwrap_or(0),
+            trans_pend_next_id: get_u8(root, "TransPendNextID").unwrap_or(0),
+            trans_pend_curr_id: get_u8(root, "TransPendCurrID").unwrap_or(0),
             map,
             rooms,
             expansion_list,
-            source_root: Some(root.clone()),
+            mini_game,
         })
     }
 
     /// Converts this typed ARE value into a GFF container.
-    ///
-    /// If this value originated from [`Self::from_gff`], unmodeled fields are
-    /// preserved by mutating a cloned source template.
     pub fn to_gff(&self) -> Gff {
-        let mut root = self
-            .source_root
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(-1));
+        let mut root = GffStruct::new(-1);
 
         upsert_field(&mut root, "ID", GffValue::Int32(self.unused_id));
         upsert_field(&mut root, "Creator_ID", GffValue::Int32(self.creator_id));
@@ -447,6 +484,11 @@ impl Are {
             &mut root,
             "DefaultEnvMap",
             GffValue::ResRef(self.default_envmap.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "RestrictMode",
+            GffValue::UInt8(self.restrict_mode),
         );
         upsert_field(
             &mut root,
@@ -528,6 +570,11 @@ impl Are {
         );
         upsert_field(
             &mut root,
+            "StealthXPCurrent",
+            GffValue::UInt32(self.stealth_xp_current),
+        );
+        upsert_field(
+            &mut root,
             "OnEnter",
             GffValue::ResRef(self.on_enter.clone()),
         );
@@ -555,6 +602,7 @@ impl Are {
             "ChanceLightning",
             GffValue::Int32(self.chance_lightning),
         );
+        upsert_field(&mut root, "ChanceFog", GffValue::Int32(self.chance_fog));
         upsert_field(
             &mut root,
             "ModSpotCheck",
@@ -722,6 +770,21 @@ impl Are {
             "PlayerVsPlayer",
             GffValue::UInt8(self.player_vs_player),
         );
+        upsert_field(
+            &mut root,
+            "TransPending",
+            GffValue::UInt8(self.trans_pending),
+        );
+        upsert_field(
+            &mut root,
+            "TransPendNextID",
+            GffValue::UInt8(self.trans_pend_next_id),
+        );
+        upsert_field(
+            &mut root,
+            "TransPendCurrID",
+            GffValue::UInt8(self.trans_pend_curr_id),
+        );
 
         let map_struct = self.map.to_struct();
         upsert_field(&mut root, "Map", GffValue::Struct(Box::new(map_struct)));
@@ -742,6 +805,14 @@ impl Are {
             "Expansion_List",
             GffValue::List(expansion_structs),
         );
+
+        if let Some(mg) = &self.mini_game {
+            upsert_field(
+                &mut root,
+                "MiniGame",
+                GffValue::Struct(Box::new(mg.clone())),
+            );
+        }
 
         Gff::new(*b"ARE ", root)
     }
@@ -764,7 +835,6 @@ pub struct AreMap {
     pub world_point_1: [f32; 2],
     /// World point 2 (`WorldPt2X`, `WorldPt2Y`).
     pub world_point_2: [f32; 2],
-    source_struct: Option<GffStruct>,
 }
 
 impl Default for AreMap {
@@ -777,7 +847,6 @@ impl Default for AreMap {
             map_point_2: [0.0, 0.0],
             world_point_1: [0.0, 0.0],
             world_point_2: [0.0, 0.0],
-            source_struct: None,
         }
     }
 }
@@ -804,15 +873,11 @@ impl AreMap {
                 get_f32(structure, "WorldPt2X").unwrap_or(0.0),
                 get_f32(structure, "WorldPt2Y").unwrap_or(0.0),
             ],
-            source_struct: Some(structure.clone()),
         }
     }
 
     fn to_struct(&self) -> GffStruct {
-        let mut structure = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut structure = GffStruct::new(0);
         upsert_field(
             &mut structure,
             "NorthAxis",
@@ -879,7 +944,6 @@ pub struct AreRoom {
     pub disable_weather: bool,
     /// Per-room part sound definitions (`PartSounds` list).
     pub part_sounds: Vec<ArePartSound>,
-    source_struct: Option<GffStruct>,
 }
 
 impl AreRoom {
@@ -905,15 +969,11 @@ impl AreRoom {
             force_rating: get_i32(structure, "ForceRating").unwrap_or(0),
             disable_weather: get_bool(structure, "DisableWeather").unwrap_or(false),
             part_sounds,
-            source_struct: Some(structure.clone()),
         })
     }
 
     fn to_struct(&self) -> GffStruct {
-        let mut structure = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut structure = GffStruct::new(0);
         upsert_field(
             &mut structure,
             "RoomName",
@@ -956,7 +1016,6 @@ pub struct AreExpansionEntry {
     pub expansion_name: GffLocalizedString,
     /// Expansion identifier (`Expansion_ID`).
     pub expansion_id: i32,
-    source_struct: Option<GffStruct>,
 }
 
 impl AreExpansionEntry {
@@ -975,15 +1034,11 @@ impl AreExpansionEntry {
         Ok(Self {
             expansion_name,
             expansion_id: get_i32(structure, "Expansion_ID").unwrap_or(0),
-            source_struct: Some(structure.clone()),
         })
     }
 
     fn to_struct(&self) -> GffStruct {
-        let mut structure = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut structure = GffStruct::new(0);
         upsert_field(
             &mut structure,
             "Expansion_Name",
@@ -1009,7 +1064,6 @@ pub struct ArePartSound {
     pub omen_event: String,
     /// Sound resref (`Sound`).
     pub sound: String,
-    source_struct: Option<GffStruct>,
 }
 
 impl ArePartSound {
@@ -1035,15 +1089,11 @@ impl ArePartSound {
             model_part: get_string(structure, "ModelPart").unwrap_or_default(),
             omen_event: get_string(structure, "OmenEvent").unwrap_or_default(),
             sound: get_resref(structure, "Sound").unwrap_or_default(),
-            source_struct: Some(structure.clone()),
         })
     }
 
     fn to_struct(&self) -> GffStruct {
-        let mut structure = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut structure = GffStruct::new(0);
         upsert_field(
             &mut structure,
             "Looping",
@@ -1693,6 +1743,79 @@ impl GffSchema for Are {
                 required: false,
                 children: None,
             },
+            // ===== Dirty overlays (12) =====
+            FieldSchema {
+                label: "DirtyARGBOne",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DirtySizeOne",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DirtyFormulaOne",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DirtyFuncOne",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DirtyARGBTwo",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DirtySizeTwo",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DirtyFormulaTwo",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DirtyFuncTwo",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DirtyARGBThree",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DirtySizeThree",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DirtyFormulaThre",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
+            FieldSchema {
+                label: "DirtyFuncThree",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+            },
         ];
         SCHEMA
     }
@@ -1791,45 +1914,42 @@ mod tests {
     }
 
     #[test]
-    fn preserves_expansion_list_through_roundtrip() {
+    fn all_fields_survive_typed_roundtrip() {
         let are = read_are_from_bytes(TEST_ARE).expect("fixture must parse");
-        let rebuilt = are.to_gff();
-
-        let expansion_list = rebuilt
-            .root
-            .field("Expansion_List")
-            .expect("typed root field must remain");
-        match expansion_list {
-            GffValue::List(entries) => assert!(entries.is_empty()),
-            _ => panic!("Expansion_List must remain a list"),
-        }
+        let encoded = write_are_to_vec(&are).expect("encode must succeed");
+        let reparsed = read_are_from_bytes(&encoded).expect("decode must succeed");
+        assert_eq!(are, reparsed);
     }
 
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut are = read_are_from_bytes(TEST_ARE).expect("fixture must parse");
-        are.tag = "m01aa".to_string();
-        are.on_enter = "k_on_newenter".to_string();
-        are.grass_texture = "new_grass".to_string();
+        are.tag = "m01aa".into();
+        are.on_enter = "k_on_newenter".into();
+        are.grass_texture = "new_grass".into();
         are.fog_enabled = false;
         are.fog_near = 50.0;
         are.shadow_opacity = 180;
         are.stealth_xp_loss = 33;
         are.dirty_formula_three = 9;
         are.player_vs_player = 2;
+        are.restrict_mode = 1;
+        are.chance_fog = 42;
+        are.stealth_xp_current = 10;
+        are.trans_pending = 1;
+        are.trans_pend_next_id = 3;
+        are.trans_pend_curr_id = 2;
         are.map.map_zoom = 7;
         are.rooms[0].ambient_scale = 0.5;
         are.expansion_list.push(AreExpansionEntry {
             expansion_name: GffLocalizedString::new(StrRef::from_raw(321)),
             expansion_id: 42,
-            source_struct: None,
         });
         are.rooms[0].part_sounds.push(ArePartSound {
             looping: true,
-            model_part: "ROOM_A".to_string(),
-            omen_event: "ON_ENTER".to_string(),
-            sound: "amb_rooma".to_string(),
-            source_struct: None,
+            model_part: "ROOM_A".into(),
+            omen_event: "ON_ENTER".into(),
+            sound: "amb_rooma".into(),
         });
 
         let encoded = write_are_to_vec(&are).expect("encode");
@@ -1844,6 +1964,12 @@ mod tests {
         assert_eq!(reparsed.stealth_xp_loss, 33);
         assert_eq!(reparsed.dirty_formula_three, 9);
         assert_eq!(reparsed.player_vs_player, 2);
+        assert_eq!(reparsed.restrict_mode, 1);
+        assert_eq!(reparsed.chance_fog, 42);
+        assert_eq!(reparsed.stealth_xp_current, 10);
+        assert_eq!(reparsed.trans_pending, 1);
+        assert_eq!(reparsed.trans_pend_next_id, 3);
+        assert_eq!(reparsed.trans_pend_curr_id, 2);
         assert_eq!(reparsed.map.map_zoom, 7);
         assert_eq!(reparsed.rooms[0].ambient_scale, 0.5);
         assert_eq!(reparsed.expansion_list.len(), 1);
@@ -1944,7 +2070,7 @@ mod tests {
         let mut root = GffStruct::new(-1);
         let mut room = GffStruct::new(0);
         let mut part_sound = GffStruct::new(0);
-        part_sound.push_field("Looping", GffValue::String("yes".to_string()));
+        part_sound.push_field("Looping", GffValue::String("yes".into()));
         room.push_field("PartSounds", GffValue::List(vec![part_sound]));
         root.push_field("Rooms", GffValue::List(vec![room]));
         let gff = Gff::new(*b"ARE ", root);
@@ -1970,7 +2096,7 @@ mod tests {
 
     #[test]
     fn schema_field_count() {
-        assert_eq!(Are::schema().len(), 69);
+        assert_eq!(Are::schema().len(), 81);
     }
 
     #[test]
@@ -1985,15 +2111,63 @@ mod tests {
 
     #[test]
     fn schema_rooms_has_children() {
-        let rooms = Are::schema().iter().find(|f| f.label == "Rooms").unwrap();
+        let rooms = Are::schema()
+            .iter()
+            .find(|f| f.label == "Rooms")
+            .expect("Rooms field must exist in schema");
         assert!(rooms.children.is_some());
-        assert_eq!(rooms.children.unwrap().len(), 5);
+        assert_eq!(
+            rooms
+                .children
+                .expect("Rooms children must be present")
+                .len(),
+            5
+        );
     }
 
     #[test]
     fn schema_map_has_children() {
-        let map = Are::schema().iter().find(|f| f.label == "Map").unwrap();
+        let map = Are::schema()
+            .iter()
+            .find(|f| f.label == "Map")
+            .expect("Map field must exist in schema");
         assert!(map.children.is_some());
-        assert_eq!(map.children.unwrap().len(), 11);
+        assert_eq!(
+            map.children.expect("Map children must be present").len(),
+            11
+        );
+    }
+
+    #[test]
+    fn type_mismatch_on_mini_game_field_is_error() {
+        let mut root = GffStruct::new(-1);
+        root.push_field("MiniGame", GffValue::UInt32(7));
+        let gff = Gff::new(*b"ARE ", root);
+        let err = Are::from_gff(&gff).expect_err("must fail");
+        assert!(matches!(
+            err,
+            AreError::TypeMismatch {
+                field: "MiniGame",
+                expected: "Struct"
+            }
+        ));
+    }
+
+    #[test]
+    fn mini_game_struct_roundtrips() {
+        let mut mg = GffStruct::new(0);
+        mg.push_field("SomeField", GffValue::Int32(42));
+
+        let mut are = Are::new();
+        are.mini_game = Some(mg);
+
+        let encoded = write_are_to_vec(&are).expect("encode");
+        let reparsed = read_are_from_bytes(&encoded).expect("decode");
+
+        let mg_out = reparsed.mini_game.expect("MiniGame must survive roundtrip");
+        match mg_out.field("SomeField") {
+            Some(GffValue::Int32(v)) => assert_eq!(*v, 42),
+            other => panic!("expected Int32(42), got {other:?}"),
+        }
     }
 }

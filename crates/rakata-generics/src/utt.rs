@@ -863,8 +863,11 @@ mod tests {
         let geometry = Utt::schema()
             .iter()
             .find(|f| f.label == "Geometry")
-            .unwrap();
+            .expect("test fixture must be valid");
         assert!(geometry.children.is_some());
-        assert_eq!(geometry.children.unwrap().len(), 3);
+        assert_eq!(
+            geometry.children.expect("test fixture must be valid").len(),
+            3
+        );
     }
 }

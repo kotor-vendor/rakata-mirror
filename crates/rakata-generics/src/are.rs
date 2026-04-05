@@ -1131,11 +1131,11 @@ fn get_map_point_f32(structure: &GffStruct, label: &str) -> Option<f32> {
         Some(GffValue::Single(value)) => Some(*value),
         // Intentional precision loss: GFF fields may store coordinates as
         // Double/Int32/UInt32 but map points are always f32 in practice.
-        #[allow(clippy::cast_possible_truncation)]
+        #[allow(clippy::cast_possible_truncation, clippy::as_conversions)]
         Some(GffValue::Double(value)) => Some(*value as f32),
-        #[allow(clippy::cast_precision_loss)]
+        #[allow(clippy::cast_precision_loss, clippy::as_conversions)]
         Some(GffValue::Int32(value)) => Some(*value as f32),
-        #[allow(clippy::cast_precision_loss)]
+        #[allow(clippy::cast_precision_loss, clippy::as_conversions)]
         Some(GffValue::UInt32(value)) => Some(*value as f32),
         Some(GffValue::Int16(value)) => Some(f32::from(*value)),
         Some(GffValue::UInt16(value)) => Some(f32::from(*value)),

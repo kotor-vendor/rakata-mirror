@@ -294,6 +294,16 @@ fn resolve_raw_pixel_color(
     })
 }
 
+/// Extracts bits `[shift .. shift+8)` from a `u32` as a `u8`.
+fn byte_at(value: u32, shift: u32) -> u8 {
+    u8::try_from((value >> shift) & 0xFF).expect("masked to 8 bits")
+}
+
+/// Extracts bits `[shift .. shift+5)` from a `u16` as a `u8`.
+fn bits5_at(value: u16, shift: u16) -> u8 {
+    u8::try_from((value >> shift) & 0x1F).expect("masked to 5 bits")
+}
+
 fn decode_raw_color(
     raw_color: u32,
     bpp: Bpp,
@@ -301,14 +311,14 @@ fn decode_raw_color(
 ) -> Result<[u8; 4], TgaBinaryError> {
     match bpp {
         Bpp::Bits8 => {
-            let v = (raw_color & 0xFF) as u8;
+            let v = byte_at(raw_color, 0);
             Ok([v, v, v, 255])
         }
         Bpp::Bits16 => {
-            let value = raw_color as u16;
-            let blue = expand_5bit((value & 0x1F) as u8);
-            let green = expand_5bit(((value >> 5) & 0x1F) as u8);
-            let red = expand_5bit(((value >> 10) & 0x1F) as u8);
+            let value = u16::try_from(raw_color & 0xFFFF).expect("masked to 16 bits");
+            let blue = expand_5bit(bits5_at(value, 0));
+            let green = expand_5bit(bits5_at(value, 5));
+            let red = expand_5bit(bits5_at(value, 10));
             let alpha = if alpha_channel_depth > 0 && (value & 0x8000) == 0 {
                 0
             } else {
@@ -317,16 +327,16 @@ fn decode_raw_color(
             Ok([red, green, blue, alpha])
         }
         Bpp::Bits24 => Ok([
-            ((raw_color >> 16) & 0xFF) as u8,
-            ((raw_color >> 8) & 0xFF) as u8,
-            (raw_color & 0xFF) as u8,
+            byte_at(raw_color, 16),
+            byte_at(raw_color, 8),
+            byte_at(raw_color, 0),
             255,
         ]),
         Bpp::Bits32 => Ok([
-            ((raw_color >> 16) & 0xFF) as u8,
-            ((raw_color >> 8) & 0xFF) as u8,
-            (raw_color & 0xFF) as u8,
-            ((raw_color >> 24) & 0xFF) as u8,
+            byte_at(raw_color, 16),
+            byte_at(raw_color, 8),
+            byte_at(raw_color, 0),
+            byte_at(raw_color, 24),
         ]),
         _ => Err(TgaBinaryError::InvalidData(
             "unsupported bits-per-pixel value in decoded source data".into(),

@@ -181,11 +181,21 @@ impl<'a> GffParser<'a> {
             .clone();
 
         let value = match field_type {
-            FieldType::UInt8 => GffValue::UInt8((data_or_offset & 0xFF) as u8),
-            FieldType::Int8 => GffValue::Int8(i8::from_le_bytes([(data_or_offset & 0xFF) as u8])),
-            FieldType::UInt16 => GffValue::UInt16((data_or_offset & 0xFFFF) as u16),
+            FieldType::UInt8 => {
+                GffValue::UInt8(u8::try_from(data_or_offset & 0xFF).expect("masked to 8 bits"))
+            }
+            FieldType::Int8 => {
+                GffValue::Int8(i8::from_le_bytes([
+                    u8::try_from(data_or_offset & 0xFF).expect("masked to 8 bits")
+                ]))
+            }
+            FieldType::UInt16 => {
+                GffValue::UInt16(u16::try_from(data_or_offset & 0xFFFF).expect("masked to 16 bits"))
+            }
             FieldType::Int16 => GffValue::Int16(i16::from_le_bytes(
-                ((data_or_offset & 0xFFFF) as u16).to_le_bytes(),
+                u16::try_from(data_or_offset & 0xFFFF)
+                    .expect("masked to 16 bits")
+                    .to_le_bytes(),
             )),
             FieldType::UInt32 => GffValue::UInt32(data_or_offset),
             FieldType::Int32 => GffValue::Int32(i32::from_le_bytes(data_or_offset.to_le_bytes())),
@@ -832,8 +842,10 @@ mod tests {
     #[test]
     fn rejects_unknown_field_type() {
         let mut bytes = TEST_GFF.to_vec();
-        let field_offset =
-            u32::from_le_bytes(bytes[16..20].try_into().expect("field offset bytes")) as usize;
+        let field_offset = usize::try_from(u32::from_le_bytes(
+            bytes[16..20].try_into().expect("field offset bytes"),
+        ))
+        .expect("offset fits in usize");
         bytes[field_offset..field_offset + 4].copy_from_slice(&99_u32.to_le_bytes());
 
         let err = read_gff_from_bytes(&bytes).expect_err("must fail");

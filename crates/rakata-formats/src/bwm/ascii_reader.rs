@@ -188,9 +188,15 @@ pub fn read_bwm_ascii<R: Read>(reader: &mut R) -> Result<Bwm, BwmAsciiError> {
 
     for (v1, v2, v3, mat_id) in faces_raw {
         let (normal, planar_distance) = match (
-            bwm.vertices.get(v1 as usize).copied(),
-            bwm.vertices.get(v2 as usize).copied(),
-            bwm.vertices.get(v3 as usize).copied(),
+            bwm.vertices
+                .get(usize::try_from(v1).expect("vertex index fits in usize"))
+                .copied(),
+            bwm.vertices
+                .get(usize::try_from(v2).expect("vertex index fits in usize"))
+                .copied(),
+            bwm.vertices
+                .get(usize::try_from(v3).expect("vertex index fits in usize"))
+                .copied(),
         ) {
             (Some(a), Some(b), Some(c)) => face_normal_and_distance(a, b, c),
             _ => (BwmVec3::new(0.0, 0.0, 1.0), 0.0),
@@ -231,7 +237,7 @@ pub fn read_bwm_ascii<R: Read>(reader: &mut R) -> Result<Bwm, BwmAsciiError> {
         bwm.aabb_nodes.push(BwmAabbNode {
             bb_min: min,
             bb_max: max,
-            face_index: face_idx as u32,
+            face_index: u32::try_from(face_idx).expect("AABB face index is non-negative"),
             unknown: 4,
             split_axis: 0,
             left_child: 0xFFFFFFFF,

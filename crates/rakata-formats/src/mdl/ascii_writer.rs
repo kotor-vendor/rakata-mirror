@@ -980,18 +980,18 @@ fn write_anim_controller<W: Write>(
 /// - Negative zero is normalized to `0.0`
 fn format_float(v: f32) -> String {
     if v.is_nan() {
-        return "0.0".to_string();
+        return "0.0".into();
     }
     if v.is_infinite() {
         return if v > 0.0 {
-            "3.4028235e+38".to_string()
+            "3.4028235e+38".into()
         } else {
-            "-3.4028235e+38".to_string()
+            "-3.4028235e+38".into()
         };
     }
     if v == 0.0 {
         // Avoid "-0.0"
-        return "0.0".to_string();
+        return "0.0".into();
     }
 
     let abs = v.abs();
@@ -1041,7 +1041,7 @@ fn trim_trailing_zeros_keep_one(s: &str) -> String {
         // e.g., "5." -> "5.0"
         format!("{trimmed}0")
     } else {
-        trimmed.to_string()
+        trimmed.into()
     }
 }
 

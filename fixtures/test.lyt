@@ -8,5 +8,5 @@ beginlayout
       test_obs_01 25.5 25.5 0.0
    doorhookcount 2
       test_room_01 door_00 0 10.0 0.0 0.0 0.0 0.0 0.0 1.0
-      test_room_02 door_01 0 75.25 150.5 0.0 0.707107 0.0 0.0 0.707107
+      test_room_02 door_01 0 75.25 150.5 0.0 0.70710677 0.0 0.0 0.70710677
 donelayout

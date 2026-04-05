@@ -260,8 +260,16 @@ mod tests {
         let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
         bytes[0..4].copy_from_slice(&KEY_MAGIC);
         bytes[4..8].copy_from_slice(&KEY_VERSION_V11);
-        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
-        bytes[20..24].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+        bytes[16..20].copy_from_slice(
+            &u32::try_from(FILE_HEADER_SIZE)
+                .expect("FILE_HEADER_SIZE fits in u32")
+                .to_le_bytes(),
+        );
+        bytes[20..24].copy_from_slice(
+            &u32::try_from(FILE_HEADER_SIZE)
+                .expect("FILE_HEADER_SIZE fits in u32")
+                .to_le_bytes(),
+        );
 
         let key = read_key_from_bytes_with_options(
             &bytes,
@@ -279,8 +287,16 @@ mod tests {
         let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
         bytes[0..4].copy_from_slice(&KEY_MAGIC);
         bytes[4..8].copy_from_slice(&KEY_VERSION_V11);
-        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
-        bytes[20..24].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+        bytes[16..20].copy_from_slice(
+            &u32::try_from(FILE_HEADER_SIZE)
+                .expect("FILE_HEADER_SIZE fits in u32")
+                .to_le_bytes(),
+        );
+        bytes[20..24].copy_from_slice(
+            &u32::try_from(FILE_HEADER_SIZE)
+                .expect("FILE_HEADER_SIZE fits in u32")
+                .to_le_bytes(),
+        );
 
         let err = read_key_from_bytes(&bytes).expect_err("canonical mode must fail");
         assert!(matches!(err, KeyBinaryError::InvalidVersion(_)));
@@ -317,8 +333,16 @@ mod tests {
         bytes[0..4].copy_from_slice(&KEY_MAGIC);
         bytes[4..8].copy_from_slice(&KEY_VERSION_V10);
         bytes[8..12].copy_from_slice(&1_u32.to_le_bytes());
-        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
-        bytes[20..24].copy_from_slice(&((FILE_HEADER_SIZE + FILE_ENTRY_SIZE) as u32).to_le_bytes());
+        bytes[16..20].copy_from_slice(
+            &u32::try_from(FILE_HEADER_SIZE)
+                .expect("FILE_HEADER_SIZE fits in u32")
+                .to_le_bytes(),
+        );
+        bytes[20..24].copy_from_slice(
+            &u32::try_from(FILE_HEADER_SIZE + FILE_ENTRY_SIZE)
+                .expect("header + entry size fits in u32")
+                .to_le_bytes(),
+        );
 
         // File entry 0.
         let base = FILE_HEADER_SIZE;

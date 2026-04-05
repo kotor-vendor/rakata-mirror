@@ -325,7 +325,7 @@ fn decode_bzf_payload(payload: &[u8], expected_size: usize) -> Result<Vec<u8>, B
 fn decode_bzf_payload_raw(payload: &[u8], expected_size: usize) -> Result<Vec<u8>, BifBinaryError> {
     let mut reader = LzmaReader::new(
         Cursor::new(payload),
-        expected_size as u64,
+        u64::try_from(expected_size).expect("expected_size fits in u64"),
         LzmaOptions::LC_DEFAULT,
         LzmaOptions::LP_DEFAULT,
         LzmaOptions::PB_DEFAULT,
@@ -459,12 +459,19 @@ mod tests {
         bytes[0..4].copy_from_slice(&BIF_MAGIC);
         bytes[4..8].copy_from_slice(&BIF_VERSION_V10);
         bytes[12..16].copy_from_slice(&1_u32.to_le_bytes()); // fixed_count
-        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+        bytes[16..20].copy_from_slice(
+            &u32::try_from(FILE_HEADER_SIZE)
+                .expect("FILE_HEADER_SIZE fits in u32")
+                .to_le_bytes(),
+        );
 
         let fixed_base = FILE_HEADER_SIZE;
         bytes[fixed_base..fixed_base + 4].copy_from_slice(&0x0010_4000_u32.to_le_bytes()); // id
-        bytes[fixed_base + 4..fixed_base + 8]
-            .copy_from_slice(&((FILE_HEADER_SIZE + FIXED_ENTRY_SIZE) as u32).to_le_bytes()); // offset
+        bytes[fixed_base + 4..fixed_base + 8].copy_from_slice(
+            &u32::try_from(FILE_HEADER_SIZE + FIXED_ENTRY_SIZE)
+                .expect("header + entry size fits in u32")
+                .to_le_bytes(),
+        ); // offset
         bytes[fixed_base + 8..fixed_base + 12].copy_from_slice(&2_u32.to_le_bytes()); // part_count
         bytes[fixed_base + 12..fixed_base + 16].copy_from_slice(&4_u32.to_le_bytes()); // size
         bytes[fixed_base + 16..fixed_base + 20].copy_from_slice(&2027_u32.to_le_bytes()); // type
@@ -496,7 +503,11 @@ mod tests {
         bytes[0..4].copy_from_slice(&BIF_MAGIC);
         bytes[4..8].copy_from_slice(&BIF_VERSION_V10);
         bytes[12..16].copy_from_slice(&1_u32.to_le_bytes()); // fixed_count
-        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+        bytes[16..20].copy_from_slice(
+            &u32::try_from(FILE_HEADER_SIZE)
+                .expect("FILE_HEADER_SIZE fits in u32")
+                .to_le_bytes(),
+        );
 
         let bif = read_bif_from_bytes(&bytes).expect("canonical mode should parse");
         assert_eq!(bif.resources.len(), 0);
@@ -508,7 +519,11 @@ mod tests {
         bytes[0..4].copy_from_slice(&BIF_MAGIC);
         bytes[4..8].copy_from_slice(&BIF_VERSION_V10);
         bytes[12..16].copy_from_slice(&1_u32.to_le_bytes()); // fixed_count
-        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+        bytes[16..20].copy_from_slice(
+            &u32::try_from(FILE_HEADER_SIZE)
+                .expect("FILE_HEADER_SIZE fits in u32")
+                .to_le_bytes(),
+        );
 
         let bif = read_bif_from_bytes(&bytes).expect("canonical mode should ignore fixed table");
         assert_eq!(bif.resources.len(), 0);
@@ -528,7 +543,11 @@ mod tests {
         let mut bytes = vec![0_u8; FILE_HEADER_SIZE];
         bytes[0..4].copy_from_slice(&BIF_MAGIC);
         bytes[4..8].copy_from_slice(&BIF_VERSION_V11);
-        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+        bytes[16..20].copy_from_slice(
+            &u32::try_from(FILE_HEADER_SIZE)
+                .expect("FILE_HEADER_SIZE fits in u32")
+                .to_le_bytes(),
+        );
 
         let bif = read_bif_from_bytes_with_options(
             &bytes,
@@ -616,7 +635,11 @@ mod tests {
         bytes[0..4].copy_from_slice(&BIF_MAGIC);
         bytes[4..8].copy_from_slice(&BIF_VERSION_V10);
         bytes[8..12].copy_from_slice(&1_u32.to_le_bytes());
-        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+        bytes[16..20].copy_from_slice(
+            &u32::try_from(FILE_HEADER_SIZE)
+                .expect("FILE_HEADER_SIZE fits in u32")
+                .to_le_bytes(),
+        );
 
         let base = FILE_HEADER_SIZE;
         bytes[base..base + 4].copy_from_slice(&1_u32.to_le_bytes());

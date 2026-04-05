@@ -114,7 +114,7 @@ fn write_bif_impl<W: Write>(writer: &mut W, bif: &Bif, as_bzf: bool) -> Result<(
     #[cfg(feature = "bzf")]
     for (index, resource) in variable_resources.iter().enumerate() {
         let target = if let Some(source) = resource.source_data_offset {
-            source as usize
+            usize::try_from(source).expect("source offset fits in usize")
         } else {
             align_to_four(next_data_offset)
                 .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?
@@ -132,7 +132,7 @@ fn write_bif_impl<W: Write>(writer: &mut W, bif: &Bif, as_bzf: bool) -> Result<(
     #[cfg(not(feature = "bzf"))]
     for resource in &variable_resources {
         let target = if let Some(source) = resource.source_data_offset {
-            source as usize
+            usize::try_from(source).expect("source offset fits in usize")
         } else {
             align_to_four(next_data_offset)
                 .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?
@@ -146,7 +146,7 @@ fn write_bif_impl<W: Write>(writer: &mut W, bif: &Bif, as_bzf: bool) -> Result<(
     #[cfg(feature = "bzf")]
     for (index, resource) in fixed_resources.iter().enumerate() {
         let target = if let Some(source) = resource.source_data_offset {
-            source as usize
+            usize::try_from(source).expect("source offset fits in usize")
         } else {
             align_to_four(next_data_offset)
                 .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?
@@ -164,7 +164,7 @@ fn write_bif_impl<W: Write>(writer: &mut W, bif: &Bif, as_bzf: bool) -> Result<(
     #[cfg(not(feature = "bzf"))]
     for resource in &fixed_resources {
         let target = if let Some(source) = resource.source_data_offset {
-            source as usize
+            usize::try_from(source).expect("source offset fits in usize")
         } else {
             align_to_four(next_data_offset)
                 .ok_or(BifBinaryError::ValueOverflow("data_offset_alignment"))?

@@ -312,7 +312,7 @@ mod tests {
     use rakata_core::{LanguageId, StrRef};
 
     const TEST_ERF: &[u8] = include_bytes!("../../../../fixtures/test.erf");
-    const CAPSULE_MOD: &[u8] = include_bytes!("../../../../fixtures/capsule.mod");
+    const TEST_MOD: &[u8] = include_bytes!("../../../../fixtures/capsule.mod");
 
     #[test]
     fn parses_erf_fixture() {
@@ -325,8 +325,8 @@ mod tests {
     }
 
     #[test]
-    fn parses_real_mod_fixture() {
-        let erf = read_erf_from_bytes(CAPSULE_MOD).expect("fixture should parse");
+    fn parses_mod_fixture() {
+        let erf = read_erf_from_bytes(TEST_MOD).expect("fixture should parse");
         assert_eq!(erf.file_type, ErfFileType::Mod);
         assert_eq!(erf.resources.len(), 3);
         assert_eq!(erf.resources[0].resref, "001ebo");

@@ -255,6 +255,25 @@ fn generate_test_dds() {
     println!("wrote {} bytes to {}", out.len(), path.display());
 }
 
+/// Regenerates `fixtures/capsule.mod` from a synthetic MOD archive.
+///
+/// Three resources all named "001ebo" with KotOR module resource types
+/// (ARE=2012, GIT=2023, IFO=3003) containing short placeholder payloads.
+/// No localized strings.
+#[test]
+#[ignore]
+fn generate_capsule_mod() {
+    let mut erf = Erf::new(ErfFileType::Mod);
+    erf.push_resource("001ebo", 2012, b"are-placeholder".to_vec());
+    erf.push_resource("001ebo", 2023, b"git-placeholder".to_vec());
+    erf.push_resource("001ebo", 3003, b"ifo-placeholder".to_vec());
+
+    let bytes = write_erf_to_vec(&erf).expect("write should succeed");
+    let path = fixtures_dir().join("capsule.mod");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
 /// Regenerates `fixtures/test.erf` from a synthetic ERF archive.
 ///
 /// Three resources with resrefs "1", "2", "3" (type id 10) containing

@@ -2,27 +2,20 @@
 //!
 //! UTM resources are GFF-backed merchant/store templates.
 //!
-//! ## Scope of this slice
-//! - Typed access for high-value merchant identity/pricing/script fields.
-//! - Typed handling for `ItemList` inventory entries.
-//! - Loss-aware conversion by preserving unmodeled fields through source templates.
-//!
-//! ## Field Layout (simplified)
+//! ## Field Layout
 //! ```text
 //! UTM root struct
 //! +-- ResRef / Tag / LocName / Comment
-//! +-- MarkUp / MarkDown / OnOpenStore / BuySellFlag
+//! +-- MarkUp / MarkDown / OnOpenStore / BuySellFlag / ID
 //! +-- ItemList                         (List<Struct>)
-//! |   +-- InventoryRes / Infinite / Dropable
-//! |   `-- Repos_PosX / Repos_PosY
-//! `-- additional fields preserved via source template
+//!     +-- InventoryRes / Infinite / Dropable
+//!     +-- Repos_PosX / Repos_PosY
 //! ```
 
 use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
-    get_bool, get_i32, get_locstring, get_resref, get_string, get_u16, get_u8, remove_field,
-    upsert_field,
+    get_bool, get_i32, get_locstring, get_resref, get_string, get_u16, get_u8, upsert_field,
 };
 use crate::shared::InventoryGridPosition;
 use rakata_core::StrRef;
@@ -60,7 +53,6 @@ pub struct Utm {
     pub buy_sell_unknown_bits: u8,
     /// Inventory entries (`ItemList`).
     pub inventory: Vec<UtmInventoryItem>,
-    source_root: Option<GffStruct>,
 }
 
 impl Default for Utm {
@@ -78,7 +70,6 @@ impl Default for Utm {
             can_sell: false,
             buy_sell_unknown_bits: 0,
             inventory: Vec::new(),
-            source_root: None,
         }
     }
 }
@@ -130,19 +121,12 @@ impl Utm {
             can_sell: (buy_sell_flag & 0b0000_0010) != 0,
             buy_sell_unknown_bits: buy_sell_flag & !0b0000_0011,
             inventory,
-            source_root: Some(root.clone()),
         })
     }
 
     /// Converts this typed UTM value into a GFF container.
-    ///
-    /// If this value originated from [`Self::from_gff`], unmodeled fields are
-    /// preserved by mutating a cloned source template.
     pub fn to_gff(&self) -> Gff {
-        let mut root = self
-            .source_root
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(-1));
+        let mut root = GffStruct::new(-1);
 
         upsert_field(&mut root, "ResRef", GffValue::ResRef(self.resref.clone()));
         upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
@@ -159,14 +143,11 @@ impl Utm {
             GffValue::ResRef(self.on_open_store.clone()),
         );
         upsert_field(&mut root, "Comment", GffValue::String(self.comment.clone()));
+        upsert_field(&mut root, "ID", GffValue::UInt8(self.id));
 
         let buy_sell_flag =
             self.buy_sell_unknown_bits | u8::from(self.can_buy) | (u8::from(self.can_sell) << 1);
         upsert_field(&mut root, "BuySellFlag", GffValue::UInt8(buy_sell_flag));
-
-        if root.field("ID").is_some() || self.id != 0 {
-            upsert_field(&mut root, "ID", GffValue::UInt8(self.id));
-        }
 
         let item_structs = self
             .inventory
@@ -191,9 +172,8 @@ pub struct UtmInventoryItem {
     pub droppable: bool,
     /// Repository position X (`Repos_PosX`).
     pub repos_pos_x: u16,
-    /// Repository position Y (`Repos_PosY` or legacy `Repos_Posy`).
+    /// Repository position Y (`Repos_PosY`).
     pub repos_pos_y: u16,
-    source_struct: Option<GffStruct>,
 }
 
 impl UtmInventoryItem {
@@ -203,55 +183,42 @@ impl UtmInventoryItem {
             infinite: get_bool(structure, "Infinite").unwrap_or(false),
             droppable: get_bool(structure, "Dropable").unwrap_or(false),
             repos_pos_x: get_u16(structure, "Repos_PosX").unwrap_or(0),
+            // Normalize legacy `Repos_Posy` (lowercase y) to canonical `Repos_PosY`.
             repos_pos_y: get_u16(structure, "Repos_PosY")
                 .or_else(|| get_u16(structure, "Repos_Posy"))
                 .unwrap_or(0),
-            source_struct: Some(structure.clone()),
         }
     }
 
     fn to_struct(&self, index: usize) -> GffStruct {
-        let mut structure = self.source_struct.clone().unwrap_or_else(|| {
-            GffStruct::new(i32::try_from(index).expect("store item index fits i32"))
-        });
+        let mut structure =
+            GffStruct::new(i32::try_from(index).expect("store item index fits i32"));
 
         upsert_field(
             &mut structure,
             "InventoryRes",
             GffValue::ResRef(self.inventory_res.clone()),
         );
-
-        if structure.field("Repos_PosX").is_some() || self.repos_pos_x != 0 {
-            upsert_field(
-                &mut structure,
-                "Repos_PosX",
-                GffValue::UInt16(self.repos_pos_x),
-            );
-        }
-
-        if structure.field("Repos_PosY").is_some()
-            || structure.field("Repos_Posy").is_some()
-            || self.repos_pos_y != 0
-        {
-            upsert_field(
-                &mut structure,
-                "Repos_PosY",
-                GffValue::UInt16(self.repos_pos_y),
-            );
-        }
-        remove_field(&mut structure, "Repos_Posy");
-
-        if self.droppable {
-            upsert_field(&mut structure, "Dropable", GffValue::UInt8(1));
-        } else {
-            remove_field(&mut structure, "Dropable");
-        }
-
-        if self.infinite {
-            upsert_field(&mut structure, "Infinite", GffValue::UInt8(1));
-        } else {
-            remove_field(&mut structure, "Infinite");
-        }
+        upsert_field(
+            &mut structure,
+            "Repos_PosX",
+            GffValue::UInt16(self.repos_pos_x),
+        );
+        upsert_field(
+            &mut structure,
+            "Repos_PosY",
+            GffValue::UInt16(self.repos_pos_y),
+        );
+        upsert_field(
+            &mut structure,
+            "Dropable",
+            GffValue::UInt8(u8::from(self.droppable)),
+        );
+        upsert_field(
+            &mut structure,
+            "Infinite",
+            GffValue::UInt8(u8::from(self.infinite)),
+        );
 
         structure
     }
@@ -484,19 +451,12 @@ mod tests {
     }
 
     #[test]
-    fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(TEST_UTM).expect("fixture must parse");
-        gff.root
-            .push_field("RustUnmodeledField", GffValue::UInt32(444_555));
+    fn all_fields_survive_typed_roundtrip() {
+        let utm = read_utm_from_bytes(TEST_UTM).expect("fixture must parse");
+        let bytes = write_utm_to_vec(&utm).expect("write succeeds");
+        let reparsed = read_utm_from_bytes(&bytes).expect("reparse succeeds");
 
-        let utm = Utm::from_gff(&gff).expect("typed parse");
-        let rebuilt = utm.to_gff();
-
-        let extra = rebuilt
-            .root
-            .field("RustUnmodeledField")
-            .expect("unmodeled field must remain");
-        assert_eq!(extra, &GffValue::UInt32(444_555));
+        assert_eq!(reparsed, utm);
     }
 
     #[test]

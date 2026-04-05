@@ -41,26 +41,9 @@ const LOWER_RIGHT_COORDS_COMMAND: &str = "lowerrightcoords";
 const DECAL1_ALIAS: &str = "decal1";
 const DECAL_COMMAND: &str = "decal";
 
-/// TXI command-token handling mode for parsing and serialization.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum TxiCommandMode {
-    /// Policy-default mode:
-    /// - command tokens are normalized to lowercase,
-    /// - `decal1` is normalized to `decal`.
-    #[default]
-    PolicyNormalized,
-    /// Source-preserving mode:
-    /// - command token spelling is retained as provided.
-    ///
-    /// Parsing still uses case-insensitive command recognition.
-    SourcePreserving,
-}
-
 /// Reader options for TXI parsing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct TxiReadOptions {
-    /// Command-token handling mode for parsed entries.
-    pub command_mode: TxiCommandMode,
     /// Enables compatibility aliasing of `decal1` to `decal 1`.
     ///
     /// Native K1 TXI parse paths match `decal` but do not expose a `decal1`
@@ -68,29 +51,9 @@ pub struct TxiReadOptions {
     pub compatibility_decal1_alias: bool,
 }
 
-impl Default for TxiReadOptions {
-    fn default() -> Self {
-        Self {
-            command_mode: TxiCommandMode::PolicyNormalized,
-            compatibility_decal1_alias: false,
-        }
-    }
-}
-
 /// Writer options for TXI serialization.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct TxiWriteOptions {
-    /// Command-token handling mode for emitted entries.
-    pub command_mode: TxiCommandMode,
-}
-
-impl Default for TxiWriteOptions {
-    fn default() -> Self {
-        Self {
-            command_mode: TxiCommandMode::PolicyNormalized,
-        }
-    }
-}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct TxiWriteOptions {}
 
 /// One TXI UV coordinate entry.
 #[derive(Debug, Clone, PartialEq)]
@@ -221,15 +184,4 @@ pub enum TxiError {
         #[source]
         source: DecodeTextError,
     },
-}
-
-/// Returns the stored command token according to the requested mode.
-///
-/// `PolicyNormalized` lowercases the token; `SourcePreserving` keeps the
-/// original spelling.
-fn apply_command_mode(raw: &str, mode: TxiCommandMode) -> String {
-    match mode {
-        TxiCommandMode::PolicyNormalized => raw.to_ascii_lowercase(),
-        TxiCommandMode::SourcePreserving => raw.to_string(),
-    }
 }

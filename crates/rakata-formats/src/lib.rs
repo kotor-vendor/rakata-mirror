@@ -499,8 +499,6 @@ pub use txi::write_txi_to_vec_with_options;
 pub use txi::write_txi_with_options;
 /// In-memory TXI container type.
 pub use txi::Txi;
-/// TXI command-token handling mode.
-pub use txi::TxiCommandMode;
 /// One TXI UV coordinate entry.
 pub use txi::TxiCoordinate;
 /// One TXI coordinate block command.

@@ -4,7 +4,7 @@ use std::io::{Cursor, Write};
 
 use crate::binary;
 
-use super::{apply_command_mode, Txi, TxiEntry, TxiError, TxiWriteOptions};
+use super::{Txi, TxiEntry, TxiError, TxiWriteOptions};
 
 /// Writes TXI data to a writer.
 #[cfg_attr(
@@ -18,27 +18,26 @@ pub fn write_txi<W: Write>(writer: &mut W, txi: &Txi) -> Result<(), TxiError> {
 /// Writes TXI data to a writer with explicit serialization options.
 #[cfg_attr(
     feature = "tracing",
-    tracing::instrument(level = "debug", skip(writer, txi, options))
+    tracing::instrument(level = "debug", skip(writer, txi, _options))
 )]
 pub fn write_txi_with_options<W: Write>(
     writer: &mut W,
     txi: &Txi,
-    options: TxiWriteOptions,
+    _options: TxiWriteOptions,
 ) -> Result<(), TxiError> {
     let mut lines = Vec::new();
 
     for entry in &txi.entries {
         match entry {
             TxiEntry::Directive(directive) => {
-                let command = apply_command_mode(&directive.command, options.command_mode);
                 if directive.arguments.is_empty() {
-                    lines.push(command);
+                    lines.push(directive.command.clone());
                 } else {
-                    lines.push(format!("{command} {}", directive.arguments));
+                    lines.push(format!("{} {}", directive.command, directive.arguments));
                 }
             }
             TxiEntry::CoordinateBlock(block) => {
-                let command = apply_command_mode(&block.command, options.command_mode);
+                let command = &block.command;
                 let declared_count = block.declared_count;
                 lines.push(format!("{command} {declared_count}"));
                 for coordinate in &block.coordinates {

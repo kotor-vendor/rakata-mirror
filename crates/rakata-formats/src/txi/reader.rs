@@ -5,9 +5,8 @@ use std::io::Read;
 use rakata_core::{decode_text_strict, TextEncoding};
 
 use super::{
-    Txi, TxiCommandMode, TxiCoordinate, TxiCoordinateBlock, TxiDirective, TxiEntry, TxiError,
-    TxiReadOptions, DECAL1_ALIAS, DECAL_COMMAND, LOWER_RIGHT_COORDS_COMMAND,
-    UPPER_LEFT_COORDS_COMMAND,
+    Txi, TxiCoordinate, TxiCoordinateBlock, TxiDirective, TxiEntry, TxiError, TxiReadOptions,
+    DECAL1_ALIAS, DECAL_COMMAND, LOWER_RIGHT_COORDS_COMMAND, UPPER_LEFT_COORDS_COMMAND,
 };
 
 /// Reads TXI data from a reader.
@@ -72,19 +71,14 @@ pub fn read_txi_from_bytes_with_options(
         let (raw_command, raw_args) = split_command_arguments(parsed_line);
         let mut lowered = raw_command.to_ascii_lowercase();
         let mut arguments = raw_args.to_string();
-        if options.compatibility_decal1_alias
-            && matches!(options.command_mode, TxiCommandMode::PolicyNormalized)
-            && lowered == DECAL1_ALIAS
-        {
+        if options.compatibility_decal1_alias && lowered == DECAL1_ALIAS {
             lowered = DECAL_COMMAND.to_string();
             if arguments.is_empty() {
                 arguments = "1".into();
             }
         }
-        let command = match options.command_mode {
-            TxiCommandMode::PolicyNormalized => lowered.clone(),
-            TxiCommandMode::SourcePreserving => raw_command.to_string(),
-        };
+        // Always normalize to lowercase.
+        let command = lowered.clone();
 
         if is_coordinate_block_command(&lowered) {
             let declared_count = match arguments.parse::<usize>() {
@@ -241,7 +235,7 @@ fn parse_coordinate_line(line: &str) -> Option<TxiCoordinate> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::txi::{write_txi_to_vec, write_txi_to_vec_with_options, TxiWriteOptions};
+    use crate::txi::write_txi_to_vec;
 
     const MENU_FONT_TXI: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -300,7 +294,6 @@ mod tests {
             b"decal1",
             TxiReadOptions {
                 compatibility_decal1_alias: true,
-                ..TxiReadOptions::default()
             },
         )
         .expect("must parse");
@@ -318,23 +311,6 @@ mod tests {
         assert!(matches!(
             &txi.entries[0],
             TxiEntry::Directive(TxiDirective { command, arguments }) if command == "decal1" && arguments.is_empty()
-        ));
-    }
-
-    #[test]
-    fn source_preserving_mode_keeps_command_spelling() {
-        let txi = read_txi_from_bytes_with_options(
-            b"DeCaL1",
-            TxiReadOptions {
-                command_mode: TxiCommandMode::SourcePreserving,
-                ..TxiReadOptions::default()
-            },
-        )
-        .expect("must parse");
-        assert_eq!(txi.entries.len(), 1);
-        assert!(matches!(
-            &txi.entries[0],
-            TxiEntry::Directive(TxiDirective { command, arguments }) if command == "DeCaL1" && arguments.is_empty()
         ));
     }
 
@@ -393,41 +369,6 @@ mod tests {
         let first = write_txi_to_vec(&txi).expect("first write should succeed");
         let second = write_txi_to_vec(&txi).expect("second write should succeed");
         assert_eq!(first, second);
-    }
-
-    #[test]
-    fn source_preserving_writer_keeps_command_tokens() {
-        let txi = Txi {
-            entries: vec![
-                TxiEntry::Directive(TxiDirective {
-                    command: "DeCaL1".to_string(),
-                    arguments: String::new(),
-                }),
-                TxiEntry::CoordinateBlock(TxiCoordinateBlock {
-                    command: "UpperLeftCoords".to_string(),
-                    declared_count: 1,
-                    coordinates: vec![TxiCoordinate {
-                        u: 0.0,
-                        v: 0.0,
-                        w: 0,
-                    }],
-                }),
-            ],
-        };
-
-        let source_bytes = write_txi_to_vec_with_options(
-            &txi,
-            TxiWriteOptions {
-                command_mode: TxiCommandMode::SourcePreserving,
-            },
-        )
-        .expect("source-preserving write should succeed");
-        let normalized_bytes = write_txi_to_vec(&txi).expect("policy-default write should succeed");
-
-        assert!(String::from_utf8_lossy(&source_bytes).starts_with("DeCaL1\nUpperLeftCoords 1\n"));
-        assert!(
-            String::from_utf8_lossy(&normalized_bytes).starts_with("decal1\nupperleftcoords 1\n")
-        );
     }
 
     #[test]

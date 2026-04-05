@@ -1789,13 +1789,13 @@ static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
     },
     FieldSchema {
         label: "Position",
-        expected_type: GffType::Binary,
+        expected_type: GffType::Vector3,
         required: false,
         children: None,
     },
     FieldSchema {
         label: "Orientation",
-        expected_type: GffType::Binary,
+        expected_type: GffType::Vector4,
         required: false,
         children: None,
     },

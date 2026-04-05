@@ -955,8 +955,11 @@ mod tests {
         let props = Uti::schema()
             .iter()
             .find(|f| f.label == "PropertiesList")
-            .unwrap();
+            .expect("test fixture must be valid");
         assert!(props.children.is_some());
-        assert_eq!(props.children.unwrap().len(), 10);
+        assert_eq!(
+            props.children.expect("test fixture must be valid").len(),
+            10
+        );
     }
 }

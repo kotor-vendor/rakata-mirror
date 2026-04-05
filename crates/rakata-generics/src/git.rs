@@ -2254,8 +2254,14 @@ mod tests {
 
     // --- Fixture tests ---
 
-    const TEST_GIT: &[u8] = include_bytes!("../../../fixtures/test.git");
-    const K1_GIT: &[u8] = include_bytes!("../../../fixtures/k1_same_git_test.git");
+    const TEST_GIT: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.git"
+    ));
+    const K1_GIT: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/k1_same_git_test.git"
+    ));
 
     #[test]
     fn parses_test_git_fixture() {

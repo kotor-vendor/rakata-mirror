@@ -1510,3 +1510,98 @@ fn generate_test_utc() {
 
     write_gff_fixture(b"UTC ", root, "test.utc");
 }
+
+/// Regenerates `fixtures/test.git` from a synthetic GIT instance file.
+///
+/// A minimal GIT with one creature, one waypoint, and empty lists for
+/// all other instance types. Used as a "wrong module" fixture in door
+/// parsing tests.
+#[test]
+#[ignore]
+fn generate_test_git() {
+    let mut root = GffStruct::new(-1);
+
+    // One creature so instance total > 0
+    let mut creature = GffStruct::new(4);
+    creature.push_field("TemplateResRef", GffValue::ResRef("test_creature".into()));
+    creature.push_field("XPosition", GffValue::Single(1.0));
+    creature.push_field("YPosition", GffValue::Single(2.0));
+    creature.push_field("ZPosition", GffValue::Single(0.0));
+    creature.push_field("XOrientation", GffValue::Single(0.0));
+    creature.push_field("YOrientation", GffValue::Single(1.0));
+    creature.push_field("ZOrientation", GffValue::Single(0.0));
+    root.push_field("Creature List", GffValue::List(vec![creature]));
+
+    // One waypoint
+    let mut waypoint = GffStruct::new(5);
+    waypoint.push_field("XPosition", GffValue::Single(5.0));
+    waypoint.push_field("YPosition", GffValue::Single(5.0));
+    waypoint.push_field("ZPosition", GffValue::Single(0.0));
+    root.push_field("WaypointList", GffValue::List(vec![waypoint]));
+
+    // Empty lists for remaining instance types
+    root.push_field("List", GffValue::List(Vec::new())); // items
+    root.push_field("Door List", GffValue::List(Vec::new()));
+    root.push_field("Placeable List", GffValue::List(Vec::new()));
+    root.push_field("SoundList", GffValue::List(Vec::new()));
+    root.push_field("TriggerList", GffValue::List(Vec::new()));
+    root.push_field("StoreList", GffValue::List(Vec::new()));
+    root.push_field("Encounter List", GffValue::List(Vec::new()));
+    root.push_field("CameraList", GffValue::List(Vec::new()));
+
+    write_gff_fixture(b"GIT ", root, "test.git");
+}
+
+/// Regenerates `fixtures/k1_same_git_test.git` from a synthetic GIT.
+///
+/// A GIT with one door (tag "ldr_static"), one creature, and one placeable
+/// to exercise door-parsing and leader-matching in rakata-save integration
+/// tests. The door tag is specifically tested.
+#[test]
+#[ignore]
+fn generate_k1_git() {
+    let mut root = GffStruct::new(-1);
+
+    // Door with tag "ldr_static" (asserted in io_integration tests)
+    let mut door = GffStruct::new(8);
+    door.push_field("Tag", GffValue::String("ldr_static".into()));
+    door.push_field("TemplateResRef", GffValue::ResRef("ldr_door001".into()));
+    door.push_field("Bearing", GffValue::Single(0.0));
+    door.push_field("X", GffValue::Single(10.0));
+    door.push_field("Y", GffValue::Single(20.0));
+    door.push_field("Z", GffValue::Single(0.0));
+    door.push_field("Locked", GffValue::UInt8(0));
+    door.push_field("OpenState", GffValue::UInt8(0));
+    root.push_field("Door List", GffValue::List(vec![door]));
+
+    // One creature so instance total > 0
+    let mut creature = GffStruct::new(4);
+    creature.push_field("TemplateResRef", GffValue::ResRef("n_testcreature".into()));
+    creature.push_field("XPosition", GffValue::Single(5.0));
+    creature.push_field("YPosition", GffValue::Single(5.0));
+    creature.push_field("ZPosition", GffValue::Single(0.0));
+    creature.push_field("XOrientation", GffValue::Single(0.0));
+    creature.push_field("YOrientation", GffValue::Single(1.0));
+    creature.push_field("ZOrientation", GffValue::Single(0.0));
+    root.push_field("Creature List", GffValue::List(vec![creature]));
+
+    // One placeable
+    let mut placeable = GffStruct::new(9);
+    placeable.push_field("TemplateResRef", GffValue::ResRef("plc_footlckr".into()));
+    placeable.push_field("Bearing", GffValue::Single(0.0));
+    placeable.push_field("X", GffValue::Single(15.0));
+    placeable.push_field("Y", GffValue::Single(15.0));
+    placeable.push_field("Z", GffValue::Single(0.0));
+    root.push_field("Placeable List", GffValue::List(vec![placeable]));
+
+    // Empty lists for remaining instance types
+    root.push_field("List", GffValue::List(Vec::new())); // items
+    root.push_field("WaypointList", GffValue::List(Vec::new()));
+    root.push_field("SoundList", GffValue::List(Vec::new()));
+    root.push_field("TriggerList", GffValue::List(Vec::new()));
+    root.push_field("StoreList", GffValue::List(Vec::new()));
+    root.push_field("Encounter List", GffValue::List(Vec::new()));
+    root.push_field("CameraList", GffValue::List(Vec::new()));
+
+    write_gff_fixture(b"GIT ", root, "k1_same_git_test.git");
+}

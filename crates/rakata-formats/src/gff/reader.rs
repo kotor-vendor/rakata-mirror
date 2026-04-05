@@ -654,8 +654,14 @@ mod tests {
     use super::*;
     use crate::gff::write_gff_to_vec;
 
-    const PYKOTOR_TEST_GFF: &[u8] = include_bytes!("../../../../fixtures/test.gff");
-    const PYKOTOR_TEST_UTC: &[u8] = include_bytes!("../../../../fixtures/test.utc");
+    const TEST_GFF: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.gff"
+    ));
+    const TEST_UTC: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.utc"
+    ));
 
     #[test]
     fn roundtrip_gff_binary_with_all_core_field_variants() {
@@ -707,8 +713,8 @@ mod tests {
     }
 
     #[test]
-    fn parses_pykotor_binary_fixture() {
-        let gff = read_gff_from_bytes(PYKOTOR_TEST_GFF).expect("fixture should parse");
+    fn parses_gff_fixture() {
+        let gff = read_gff_from_bytes(TEST_GFF).expect("fixture should parse");
         assert_eq!(gff.file_type, *b"GFF ");
 
         assert_eq!(find_field(&gff.root, "uint8"), &GffValue::UInt8(255));
@@ -742,7 +748,7 @@ mod tests {
 
     #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
-        let parsed = read_gff_from_bytes(PYKOTOR_TEST_GFF).expect("read should succeed");
+        let parsed = read_gff_from_bytes(TEST_GFF).expect("read should succeed");
         let bytes = write_gff_to_vec(&parsed).expect("write should succeed");
         let reparsed = read_gff_from_bytes(&bytes).expect("re-read should succeed");
         assert_eq!(reparsed, parsed);
@@ -750,7 +756,7 @@ mod tests {
 
     #[test]
     fn writer_is_deterministic_for_parsed_fixture() {
-        let parsed = read_gff_from_bytes(PYKOTOR_TEST_GFF).expect("fixture should parse");
+        let parsed = read_gff_from_bytes(TEST_GFF).expect("fixture should parse");
         let first = write_gff_to_vec(&parsed).expect("first write should succeed");
         let second = write_gff_to_vec(&parsed).expect("second write should succeed");
         assert_eq!(first, second, "canonical GFF writer output drifted");
@@ -781,7 +787,7 @@ mod tests {
 
     #[test]
     fn utc_fixture_roundtrip_preserves_list_indices_and_values() {
-        let parsed = read_gff_from_bytes(PYKOTOR_TEST_UTC).expect("fixture should parse");
+        let parsed = read_gff_from_bytes(TEST_UTC).expect("fixture should parse");
         let bytes = write_gff_to_vec(&parsed).expect("write should succeed");
         let reparsed = read_gff_from_bytes(&bytes).expect("re-read should succeed");
 
@@ -825,7 +831,7 @@ mod tests {
 
     #[test]
     fn rejects_unknown_field_type() {
-        let mut bytes = PYKOTOR_TEST_GFF.to_vec();
+        let mut bytes = TEST_GFF.to_vec();
         let field_offset =
             u32::from_le_bytes(bytes[16..20].try_into().expect("field offset bytes")) as usize;
         bytes[field_offset..field_offset + 4].copy_from_slice(&99_u32.to_le_bytes());

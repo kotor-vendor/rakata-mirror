@@ -8,11 +8,12 @@
 //! Run this whenever the on-disk binary format changes or a new fixture is needed.
 
 use rakata_formats::{
-    pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_erf_to_vec, write_key_to_vec,
-    write_lip_to_vec, write_ltr_to_vec, write_lyt_to_vec, write_rim_to_vec, write_ssf_to_vec,
-    write_tlk_to_vec, write_tpc_to_vec, write_twoda_to_vec, write_vis_to_vec, write_wav_to_vec,
-    Erf, ErfFileType, Key, Lip, Ltr, Lyt, LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion,
-    Rim, Ssf, SsfSoundSlot, Tlk, TlkEntry, Tpc, TpcHeader, Vec3, Vis, Wav, WavEncoding,
+    pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_erf_to_vec, write_gff_to_vec,
+    write_key_to_vec, write_lip_to_vec, write_ltr_to_vec, write_lyt_to_vec, write_rim_to_vec,
+    write_ssf_to_vec, write_tlk_to_vec, write_tpc_to_vec, write_twoda_to_vec, write_vis_to_vec,
+    write_wav_to_vec, Erf, ErfFileType, Gff, GffLocalizedString, GffLocalizedSubstring, GffStruct,
+    GffValue, Key, Lip, Ltr, Lyt, LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion, Rim,
+    Ssf, SsfSoundSlot, Tlk, TlkEntry, Tpc, TpcHeader, Vec3, Vis, Wav, WavEncoding,
     WavEncodingCode, WavType, WavWaveMetadata,
 };
 
@@ -574,3 +575,65 @@ fn generate_test_wav() {
     std::fs::write(&path, &bytes).expect("write fixture to disk");
     println!("wrote {} bytes to {}", bytes.len(), path.display());
 }
+
+/// Regenerates `fixtures/test.gff` from a synthetic GFF with all core field types.
+///
+/// The root struct contains one field of every GFF value variant (UInt8 through
+/// Vector4), a child struct, and a two-element list. Values match the assertions
+/// in `parses_gff_fixture`.
+#[test]
+#[ignore]
+fn generate_test_gff() {
+    use rakata_core::StrRef;
+
+    let mut root = GffStruct::new(-1);
+    root.push_field("uint8", GffValue::UInt8(255));
+    root.push_field("int8", GffValue::Int8(-127));
+    root.push_field("uint16", GffValue::UInt16(65535));
+    root.push_field("int16", GffValue::Int16(-32768));
+    root.push_field("uint32", GffValue::UInt32(u32::MAX));
+    root.push_field("int32", GffValue::Int32(i32::MIN));
+    root.push_field("uint64", GffValue::UInt64(4_294_967_296));
+    root.push_field("int64", GffValue::Int64(2_147_483_647));
+    root.push_field("single", GffValue::Single(12.34567));
+    root.push_field("double", GffValue::Double(12.345678901234));
+    root.push_field(
+        "string",
+        GffValue::String("abcdefghij123456789".into()),
+    );
+    root.push_field("resref", GffValue::ResRef("resref01".into()));
+    root.push_field(
+        "locstring",
+        GffValue::LocalizedString(GffLocalizedString {
+            string_ref: StrRef::invalid(),
+            substrings: vec![
+                GffLocalizedSubstring {
+                    string_id: 0,
+                    text: "male_eng".into(),
+                },
+                GffLocalizedSubstring {
+                    string_id: 5,
+                    text: "fem_german".into(),
+                },
+            ],
+        }),
+    );
+    root.push_field("binary", GffValue::Binary(b"binarydata".to_vec()));
+    root.push_field("orientation", GffValue::Vector4([1.0, 2.0, 3.0, 4.0]));
+    root.push_field("position", GffValue::Vector3([11.0, 22.0, 33.0]));
+
+    let mut child = GffStruct::new(0);
+    child.push_field("child_uint8", GffValue::UInt8(4));
+    root.push_field("child_struct", GffValue::Struct(Box::new(child)));
+    root.push_field(
+        "list",
+        GffValue::List(vec![GffStruct::new(1), GffStruct::new(2)]),
+    );
+
+    let gff = Gff::generic(root);
+    let bytes = write_gff_to_vec(&gff).expect("write should succeed");
+    let path = fixtures_dir().join("test.gff");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+

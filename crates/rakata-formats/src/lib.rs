@@ -4,6 +4,7 @@
 //! deterministic roundtrip behavior.
 
 #![forbid(unsafe_code)]
+#![warn(clippy::as_conversions)]
 #![deny(missing_docs)]
 
 #[cfg(feature = "tracing")]

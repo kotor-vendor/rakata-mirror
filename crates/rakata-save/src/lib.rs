@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+#![warn(clippy::as_conversions)]
 
 //! K1 save-domain backend APIs.
 //!

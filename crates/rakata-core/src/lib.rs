@@ -6,6 +6,8 @@
 //! It is intentionally dependency-light, serving as the foundational layer for
 //! the workspace.
 
+#![warn(clippy::as_conversions)]
+
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 

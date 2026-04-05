@@ -113,7 +113,8 @@ pub fn print_byte_diff_summary(label: &str, original: &[u8], written: &[u8], max
         println!(
             "{}: length delta = {} bytes",
             label,
-            written.len() as isize - original.len() as isize
+            isize::try_from(written.len()).expect("len fits in isize")
+                - isize::try_from(original.len()).expect("len fits in isize")
         );
     }
 }

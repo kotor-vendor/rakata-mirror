@@ -325,7 +325,7 @@ impl MdlMesh {
             return None;
         }
         // Precision loss impossible: KotOR vertex counts fit easily in f64's 53-bit mantissa.
-        #[allow(clippy::cast_precision_loss)]
+        #[allow(clippy::cast_precision_loss, clippy::as_conversions)]
         let n = self.positions.len() as f64;
         let mut cx = 0.0f64;
         let mut cy = 0.0f64;
@@ -337,7 +337,7 @@ impl MdlMesh {
         }
         // Intentional f64->f32 narrowing: geometry averaging is computed in double
         // precision but stored as f32 per the MDL format.
-        #[allow(clippy::cast_possible_truncation)]
+        #[allow(clippy::cast_possible_truncation, clippy::as_conversions)]
         let center = [(cx / n) as f32, (cy / n) as f32, (cz / n) as f32];
         let max_dist_sq = self
             .positions
@@ -382,7 +382,7 @@ impl MdlMesh {
             .sum();
         // Intentional f64->f32 narrowing: cross-product magnitude sums are computed
         // in double precision but the result is stored as f32.
-        #[allow(clippy::cast_possible_truncation)]
+        #[allow(clippy::cast_possible_truncation, clippy::as_conversions)]
         let result = total as f32;
         result
     }

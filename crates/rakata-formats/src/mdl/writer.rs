@@ -163,8 +163,10 @@ impl MdlWriter {
         }
 
         // 2. Write Wrapper placeholder (12 bytes, backpatched at end).
+        #[allow(clippy::as_conversions)]
         const WRAPPER_BYTES: usize = MDL_WRAPPER_SIZE as usize;
         // Static assert: MDL_WRAPPER_SIZE fits in usize without truncation.
+        #[allow(clippy::as_conversions)]
         const _: () = assert!(MDL_WRAPPER_SIZE == WRAPPER_BYTES as u64);
         self.buffer.write_all(&[0u8; WRAPPER_BYTES])?;
 

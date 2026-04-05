@@ -826,11 +826,11 @@ fn parse_color_block(p: &mut AsciiParser, count: usize) -> Result<Vec<[u8; 4]>, 
             return Err(p.parse_err(ln, "expected 3 floats in color line"));
         }
         // Clamped to [0, 255] before cast -- truncation is impossible.
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::as_conversions)]
         let r = (parse_f32(toks[0], ln)? * 255.0).round().clamp(0.0, 255.0) as u8;
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::as_conversions)]
         let g = (parse_f32(toks[1], ln)? * 255.0).round().clamp(0.0, 255.0) as u8;
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::as_conversions)]
         let b = (parse_f32(toks[2], ln)? * 255.0).round().clamp(0.0, 255.0) as u8;
         colors.push([r, g, b, 255]);
     }
@@ -922,7 +922,7 @@ fn parse_skin_weights(
             let i_off = indices_offset + j * 4;
             // MDX stores bone indices as f32 (engine convention). KotOR bone
             // counts are always < 256, so usize->f32 is lossless in practice.
-            #[allow(clippy::cast_precision_loss)]
+            #[allow(clippy::cast_precision_loss, clippy::as_conversions)]
             let idx_f32 = idx as f32;
             row[i_off..i_off + 4].copy_from_slice(&idx_f32.to_le_bytes());
         }
@@ -1010,7 +1010,7 @@ fn parse_aabb_field(
                     box_max: [v[3], v[4], v[5]],
                     // AABB face indices are small non-negative integers stored as f32
                     // in ASCII MDL. Truncation to i32 is intentional and lossless.
-                    #[allow(clippy::cast_possible_truncation)]
+                    #[allow(clippy::cast_possible_truncation, clippy::as_conversions)]
                     face_index: v[6] as i32,
                 });
             }

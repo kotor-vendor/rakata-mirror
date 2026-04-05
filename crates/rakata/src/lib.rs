@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+#![warn(clippy::as_conversions)]
 
 /// Re-export of `rakata-core`.
 pub use rakata_core as core;

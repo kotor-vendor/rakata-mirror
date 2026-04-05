@@ -8,6 +8,7 @@
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+#![warn(clippy::as_conversions)]
 
 /// Capsule archive (`ERF`/`RIM`) extraction primitives.
 pub mod capsule;

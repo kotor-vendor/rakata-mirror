@@ -36,7 +36,8 @@ macro_rules! define_resource_types {
             pub const fn type_id(self) -> u16 {
                 // CAST SAFETY: #[repr(u16)] guarantees this is a lossless
                 // bit-preserving conversion. Cannot use .into() in const fn.
-                self as u16
+                #[allow(clippy::as_conversions)]
+                { self as u16 }
             }
 
             /// Maps a numeric resource type ID to a known [`ResourceType`].

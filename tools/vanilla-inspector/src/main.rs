@@ -1,5 +1,7 @@
 //! Vanilla game corpus inspection and validation tool.
 
+#![warn(clippy::as_conversions)]
+
 mod mdl;
 
 use clap::Parser;

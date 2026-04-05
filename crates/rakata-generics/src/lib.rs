@@ -4,6 +4,7 @@
 //! `ARE`, `UTC`, and related conversion helpers.
 
 #![forbid(unsafe_code)]
+#![warn(clippy::as_conversions)]
 #![deny(missing_docs)]
 
 mod gff_helpers;

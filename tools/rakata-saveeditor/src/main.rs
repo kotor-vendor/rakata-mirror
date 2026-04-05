@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+#![warn(clippy::as_conversions)]
 
 //! Desktop KotOR 1 save editor application entrypoint.
 //!

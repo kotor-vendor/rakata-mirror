@@ -311,12 +311,12 @@ mod tests {
     };
     use rakata_core::{LanguageId, StrRef};
 
-    const PYKOTOR_TEST_ERF: &[u8] = include_bytes!("../../../../fixtures/test.erf");
-    const PYKOTOR_CAPSULE_MOD: &[u8] = include_bytes!("../../../../fixtures/capsule.mod");
+    const TEST_ERF: &[u8] = include_bytes!("../../../../fixtures/test.erf");
+    const CAPSULE_MOD: &[u8] = include_bytes!("../../../../fixtures/capsule.mod");
 
     #[test]
-    fn parses_pykotor_erf_fixture() {
-        let erf = read_erf_from_bytes(PYKOTOR_TEST_ERF).expect("fixture should parse");
+    fn parses_erf_fixture() {
+        let erf = read_erf_from_bytes(TEST_ERF).expect("fixture should parse");
         assert_eq!(erf.file_type, ErfFileType::Erf);
         assert_eq!(erf.resources.len(), 3);
         assert_eq!(erf.resource("1", 10), Some(b"abc".as_slice()));
@@ -326,7 +326,7 @@ mod tests {
 
     #[test]
     fn parses_real_mod_fixture() {
-        let erf = read_erf_from_bytes(PYKOTOR_CAPSULE_MOD).expect("fixture should parse");
+        let erf = read_erf_from_bytes(CAPSULE_MOD).expect("fixture should parse");
         assert_eq!(erf.file_type, ErfFileType::Mod);
         assert_eq!(erf.resources.len(), 3);
         assert_eq!(erf.resources[0].resref, "001ebo");
@@ -373,19 +373,19 @@ mod tests {
 
     #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
-        let parsed = read_erf_from_bytes(PYKOTOR_TEST_ERF).expect("fixture should parse");
+        let parsed = read_erf_from_bytes(TEST_ERF).expect("fixture should parse");
         let bytes = write_erf_to_vec(&parsed).expect("write should succeed");
         let reparsed = read_erf_from_bytes(&bytes).expect("re-read should succeed");
         assert_eq!(reparsed, parsed);
     }
 
     #[test]
-    fn byte_exact_roundtrip_pykotor_erf_fixture() {
-        let parsed = read_erf_from_bytes(PYKOTOR_TEST_ERF).expect("fixture should parse");
+    fn byte_exact_roundtrip_erf_fixture() {
+        let parsed = read_erf_from_bytes(TEST_ERF).expect("fixture should parse");
         let bytes = write_erf_to_vec(&parsed).expect("write should succeed");
         assert_eq!(
             bytes.as_slice(),
-            PYKOTOR_TEST_ERF,
+            TEST_ERF,
             "ERF roundtrip is not byte-exact"
         );
     }
@@ -407,7 +407,7 @@ mod tests {
 
     #[test]
     fn writer_is_deterministic_for_parsed_fixture() {
-        let parsed = read_erf_from_bytes(PYKOTOR_TEST_ERF).expect("fixture should parse");
+        let parsed = read_erf_from_bytes(TEST_ERF).expect("fixture should parse");
         let first = write_erf_to_vec(&parsed).expect("first write should succeed");
         let second = write_erf_to_vec(&parsed).expect("second write should succeed");
         assert_eq!(first, second, "canonical ERF writer output drifted");
@@ -455,7 +455,7 @@ mod tests {
 
     #[test]
     fn rejects_out_of_range_resource_id() {
-        let mut bytes = PYKOTOR_TEST_ERF.to_vec();
+        let mut bytes = TEST_ERF.to_vec();
         let key_offset = u32::from_le_bytes(bytes[24..28].try_into().expect("key offset")) as usize;
         bytes[key_offset + 16..key_offset + 20].copy_from_slice(&9_u32.to_le_bytes());
 
@@ -465,7 +465,7 @@ mod tests {
 
     #[test]
     fn fallback_offsets_handle_zero_header_offsets() {
-        let mut bytes = PYKOTOR_TEST_ERF.to_vec();
+        let mut bytes = TEST_ERF.to_vec();
         bytes[24..28].copy_from_slice(&0_u32.to_le_bytes());
         bytes[28..32].copy_from_slice(&0_u32.to_le_bytes());
 

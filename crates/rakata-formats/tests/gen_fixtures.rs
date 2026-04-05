@@ -8,9 +8,10 @@
 //! Run this whenever the on-disk binary format changes or a new fixture is needed.
 
 use rakata_formats::{
-    pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_key_to_vec, write_ltr_to_vec,
-    write_lyt_to_vec, write_tpc_to_vec, write_twoda_to_vec, write_vis_to_vec, Key, Ltr, Lyt,
-    LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion, Tpc, TpcHeader, Vec3, Vis,
+    pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_erf_to_vec, write_key_to_vec,
+    write_ltr_to_vec, write_lyt_to_vec, write_tpc_to_vec, write_twoda_to_vec, write_vis_to_vec,
+    Erf, ErfFileType, Key, Ltr, Lyt, LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion, Tpc,
+    TpcHeader, Vec3, Vis,
 };
 
 fn fixtures_dir() -> std::path::PathBuf {
@@ -252,4 +253,22 @@ fn generate_test_dds() {
     let path = fixtures_dir().join("test.dds");
     std::fs::write(&path, &out).expect("write fixture to disk");
     println!("wrote {} bytes to {}", out.len(), path.display());
+}
+
+/// Regenerates `fixtures/test.erf` from a synthetic ERF archive.
+///
+/// Three resources with resrefs "1", "2", "3" (type id 10) containing
+/// payloads "abc", "def", "ghi". No localized strings.
+#[test]
+#[ignore]
+fn generate_test_erf() {
+    let mut erf = Erf::new(ErfFileType::Erf);
+    erf.push_resource("1", 10, b"abc".to_vec());
+    erf.push_resource("2", 10, b"def".to_vec());
+    erf.push_resource("3", 10, b"ghi".to_vec());
+
+    let bytes = write_erf_to_vec(&erf).expect("write should succeed");
+    let path = fixtures_dir().join("test.erf");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
 }

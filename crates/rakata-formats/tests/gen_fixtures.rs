@@ -10,10 +10,11 @@
 use rakata_formats::{
     pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_erf_to_vec, write_gff_to_vec,
     write_key_to_vec, write_lip_to_vec, write_ltr_to_vec, write_lyt_to_vec, write_rim_to_vec,
-    write_ssf_to_vec, write_tlk_to_vec, write_tpc_to_vec, write_twoda_to_vec, write_vis_to_vec,
+    write_ssf_to_vec, write_tga_to_vec, write_tlk_to_vec, write_tpc_to_vec, write_twoda_to_vec,
+    write_vis_to_vec,
     write_wav_to_vec, Erf, ErfFileType, Gff, GffLocalizedString, GffLocalizedSubstring, GffStruct,
     GffValue, Key, Lip, Ltr, Lyt, LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion, Rim,
-    Ssf, SsfSoundSlot, Tlk, TlkEntry, Tpc, TpcHeader, Vec3, Vis, Wav, WavEncoding,
+    Ssf, SsfSoundSlot, Tga, Tlk, TlkEntry, Tpc, TpcHeader, Vec3, Vis, Wav, WavEncoding,
     WavEncodingCode, WavType, WavWaveMetadata,
 };
 
@@ -633,6 +634,30 @@ fn generate_test_gff() {
     let gff = Gff::generic(root);
     let bytes = write_gff_to_vec(&gff).expect("write should succeed");
     let path = fixtures_dir().join("test.gff");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/textures/cube/cm_506ond.tga` from a synthetic 4x4 RGBA TGA.
+///
+/// A small uncompressed TGA image with a gradient pattern. Replaces the
+/// original 64x384 cube-map game asset with a compact synthetic fixture.
+#[test]
+#[ignore]
+fn generate_cube_tga() {
+    // 4x4 RGBA: 64 bytes of pixel data with a simple gradient
+    let mut pixels = Vec::with_capacity(4 * 4 * 4);
+    for y in 0..4u8 {
+        for x in 0..4u8 {
+            pixels.extend_from_slice(&[x * 64, y * 64, 128, 255]);
+        }
+    }
+    let tga = Tga::new_rgba(4, 4, pixels).expect("create tga");
+    let bytes = write_tga_to_vec(&tga).expect("write should succeed");
+
+    let dir = fixtures_dir().join("textures/cube");
+    std::fs::create_dir_all(&dir).expect("create textures/cube dir");
+    let path = dir.join("cm_506ond.tga");
     std::fs::write(&path, &bytes).expect("write fixture to disk");
     println!("wrote {} bytes to {}", bytes.len(), path.display());
 }

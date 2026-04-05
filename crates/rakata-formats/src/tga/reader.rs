@@ -369,8 +369,10 @@ mod tests {
     use super::*;
     use crate::tga::write_tga_to_vec;
 
-    const PYKOTOR_CUBE_TGA: &[u8] =
-        include_bytes!("../../../../fixtures/textures/cube/cm_506ond.tga");
+    const CUBE_TGA: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/textures/cube/cm_506ond.tga"
+    ));
 
     struct TestHeaderSpec {
         color_map_type: u8,
@@ -402,12 +404,12 @@ mod tests {
     }
 
     #[test]
-    fn parses_pykotor_tga_fixture() {
-        let tga = read_tga_from_bytes(PYKOTOR_CUBE_TGA).expect("fixture should parse");
+    fn parses_tga_fixture() {
+        let tga = read_tga_from_bytes(CUBE_TGA).expect("fixture should parse");
 
-        assert_eq!(tga.header.width, 64);
-        assert_eq!(tga.header.height, 384);
-        assert_eq!(tga.rgba_pixels.len(), 64 * 384 * 4);
+        assert_eq!(tga.header.width, 4);
+        assert_eq!(tga.header.height, 4);
+        assert_eq!(tga.rgba_pixels.len(), 4 * 4 * 4);
     }
 
     #[test]

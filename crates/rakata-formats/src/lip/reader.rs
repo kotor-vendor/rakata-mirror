@@ -78,12 +78,18 @@ mod tests {
     use super::*;
     use crate::lip::{write_lip_to_vec, LipShape};
 
-    const PYKOTOR_TEST_LIP: &[u8] = include_bytes!("../../../../fixtures/test.lip");
-    const PYKOTOR_CORRUPTED_LIP: &[u8] = include_bytes!("../../../../fixtures/test_corrupted.lip");
+    const TEST_LIP: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.lip"
+    ));
+    const CORRUPTED_LIP: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test_corrupted.lip"
+    ));
 
     #[test]
-    fn parses_pykotor_lip_fixture() {
-        let lip = read_lip_from_bytes(PYKOTOR_TEST_LIP).expect("fixture should parse");
+    fn parses_lip_fixture() {
+        let lip = read_lip_from_bytes(TEST_LIP).expect("fixture should parse");
         assert!((lip.length - 1.5).abs() < f32::EPSILON);
         assert_eq!(lip.keyframes.len(), 3);
 
@@ -125,7 +131,7 @@ mod tests {
 
     #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
-        let parsed = read_lip_from_bytes(PYKOTOR_TEST_LIP).expect("fixture should parse");
+        let parsed = read_lip_from_bytes(TEST_LIP).expect("fixture should parse");
         let bytes = write_lip_to_vec(&parsed).expect("write should succeed");
         let reparsed = read_lip_from_bytes(&bytes).expect("re-read should succeed");
         assert_eq!(reparsed, parsed);
@@ -160,7 +166,7 @@ mod tests {
 
     #[test]
     fn rejects_truncated_or_corrupted_fixture() {
-        let err = read_lip_from_bytes(PYKOTOR_CORRUPTED_LIP).expect_err("must fail");
+        let err = read_lip_from_bytes(CORRUPTED_LIP).expect_err("must fail");
         assert!(matches!(
             err,
             LipBinaryError::InvalidHeader(_) | LipBinaryError::InvalidData(_)

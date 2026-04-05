@@ -9,9 +9,9 @@
 
 use rakata_formats::{
     pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_erf_to_vec, write_key_to_vec,
-    write_ltr_to_vec, write_lyt_to_vec, write_rim_to_vec, write_tpc_to_vec, write_twoda_to_vec,
-    write_vis_to_vec, Erf, ErfFileType, Key, Ltr, Lyt, LytDoorHook, LytObstacle, LytRoom, LytTrack,
-    Quaternion, Rim, Tpc, TpcHeader, Vec3, Vis,
+    write_lip_to_vec, write_ltr_to_vec, write_lyt_to_vec, write_rim_to_vec, write_tpc_to_vec,
+    write_twoda_to_vec, write_vis_to_vec, Erf, ErfFileType, Key, Lip, Ltr, Lyt, LytDoorHook,
+    LytObstacle, LytRoom, LytTrack, Quaternion, Rim, Tpc, TpcHeader, Vec3, Vis,
 };
 
 fn fixtures_dir() -> std::path::PathBuf {
@@ -347,4 +347,45 @@ fn generate_corrupted_rim() {
     let path = fixtures_dir().join("test_corrupted.rim");
     std::fs::write(&path, &header).expect("write fixture to disk");
     println!("wrote {} bytes to {}", header.len(), path.display());
+}
+
+/// Regenerates `fixtures/test.lip` from a synthetic LIP animation.
+///
+/// Three keyframes at times 0.0, 0.7777, and 1.25 with shape IDs 0, 5,
+/// and 10 respectively. Total animation length is 1.5 seconds.
+#[test]
+#[ignore]
+fn generate_test_lip() {
+    let mut lip = Lip::new();
+    lip.length = 1.5;
+    lip.push_keyframe(0.0, 0);
+    lip.push_keyframe(0.7777, 5);
+    lip.push_keyframe(1.25, 10);
+
+    let bytes = write_lip_to_vec(&lip).expect("write should succeed");
+    let path = fixtures_dir().join("test.lip");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/test_corrupted.lip` with a truncated keyframe table.
+///
+/// The header claims 3 keyframes but the file is truncated after the header
+/// plus one partial keyframe entry, causing the reader to reject it.
+#[test]
+#[ignore]
+fn generate_corrupted_lip() {
+    let mut data = vec![0u8; 16]; // LIP header size
+    data[0..4].copy_from_slice(b"LIP ");
+    data[4..8].copy_from_slice(b"V1.0");
+    // length = 1.0
+    data[8..12].copy_from_slice(&1.0f32.to_le_bytes());
+    // entry_count = 3 (but we only provide partial data)
+    data[12..16].copy_from_slice(&3u32.to_le_bytes());
+    // Append one partial keyframe (5 bytes instead of 8)
+    data.extend_from_slice(&[0u8; 5]);
+
+    let path = fixtures_dir().join("test_corrupted.lip");
+    std::fs::write(&path, &data).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", data.len(), path.display());
 }

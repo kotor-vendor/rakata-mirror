@@ -430,6 +430,9 @@ fn write_skin_fields<W: Write>(
     for (tree_pos, &raw) in skin.bonemap.iter().enumerate() {
         let mdx_bone_idx_f = f32::from_bits(raw);
         if mdx_bone_idx_f >= 0.0 {
+            // MDX bone indices are small non-negative integers stored as f32
+            // by engine convention. No safe f32->usize path exists in std.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
             let mdx_bone_idx = mdx_bone_idx_f as usize;
             if mdx_bone_idx >= bone_index_to_name.len() {
                 bone_index_to_name.resize(mdx_bone_idx + 1, None);
@@ -447,8 +450,8 @@ fn write_skin_fields<W: Write>(
 
     writeln!(w, "  weights {vert_count}")?;
     for row in &skin.mesh.mdx_rows_raw {
-        let w_off = weights_off as usize;
-        let i_off = indices_off as usize;
+        let w_off = usize::try_from(weights_off).expect("weights_off checked non-negative above");
+        let i_off = usize::try_from(indices_off).expect("indices_off checked non-negative above");
         if w_off + 16 > row.len() || i_off + 16 > row.len() {
             writeln!(w, "    ")?;
             continue;
@@ -470,6 +473,9 @@ fn write_skin_fields<W: Write>(
             ]);
 
             if weight > 0.0 && bone_idx_f >= 0.0 {
+                // MDX bone indices are small non-negative f32 by engine convention.
+                // No safe f32->usize path exists in std.
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
                 let bone_idx = bone_idx_f as usize;
                 let bone_name = bone_index_to_name
                     .get(bone_idx)

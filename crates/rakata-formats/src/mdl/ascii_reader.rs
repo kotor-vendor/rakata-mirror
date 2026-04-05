@@ -718,25 +718,25 @@ fn parse_mesh_field(
     } else if eq_ci(kw, "inv_count") && toks.len() >= 2 {
         mesh.inverted_counter = parse_u32(toks[1], ln)?;
     } else if eq_ci(kw, "verts") && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         mesh.positions = parse_vec3_block(p, count)?;
     } else if eq_ci(kw, "faces") && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         mesh.faces = parse_face_block(p, count)?;
     } else if (eq_ci(kw, "tverts") || eq_ci(kw, "tverts0")) && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         mesh.uv1 = parse_uv_block(p, count)?;
     } else if eq_ci(kw, "tverts1") && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         mesh.uv2 = parse_uv_block(p, count)?;
     } else if eq_ci(kw, "tverts2") && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         mesh.uv3 = parse_uv_block(p, count)?;
     } else if eq_ci(kw, "tverts3") && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         mesh.uv4 = parse_uv_block(p, count)?;
     } else if eq_ci(kw, "colors") && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         mesh.vertex_colors = parse_color_block(p, count)?;
     } else if eq_ci(kw, "tangentspace")
         || eq_ci(kw, "dirt_enabled")
@@ -849,7 +849,7 @@ fn parse_skin_field(
 ) -> Result<bool, MdlAsciiError> {
     let kw = toks[0];
     if (eq_ci(kw, "weights") || eq_ci(kw, "skinweights")) && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         parse_skin_weights(p, count, skin)?;
         Ok(true)
     } else {
@@ -956,7 +956,7 @@ fn parse_dangly_field(
     } else if eq_ci(kw, "period") && toks.len() >= 2 {
         dangly.period = parse_f32(toks[1], ln)?;
     } else if eq_ci(kw, "constraints") && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         dangly.constraints = parse_float_block(p, count)?;
     } else {
         return Ok(false);
@@ -1142,16 +1142,16 @@ fn parse_light_field(
     } else if eq_ci(kw, "lensflares") {
         // Count-only header, no data lines.
     } else if eq_ci(kw, "texturenames") && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         light.flare_texture_names = parse_string_block(p, count)?;
     } else if eq_ci(kw, "flarepositions") && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         light.flare_positions = parse_float_block(p, count)?;
     } else if eq_ci(kw, "flaresizes") && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         light.flare_sizes = parse_float_block(p, count)?;
     } else if eq_ci(kw, "flarecolorshifts") && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         light.flare_color_shifts = parse_vec3_block(p, count)?;
     } else {
         return Ok(false);
@@ -1275,10 +1275,10 @@ fn parse_animmesh_field(
     if eq_ci(kw, "sampleperiod") && toks.len() >= 2 {
         am.sample_period = parse_f32(toks[1], ln)?;
     } else if eq_ci(kw, "animverts") && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         am.anim_verts = parse_vec3_block(p, count)?;
     } else if eq_ci(kw, "animtverts") && toks.len() >= 2 {
-        let count = parse_u32(toks[1], ln)? as usize;
+        let count = usize::try_from(parse_u32(toks[1], ln)?).expect("count fits in usize");
         am.anim_t_verts = parse_vec3_block(p, count)?;
     } else {
         return Ok(false);

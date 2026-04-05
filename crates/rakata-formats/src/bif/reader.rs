@@ -355,11 +355,14 @@ mod tests {
     use crate::bif::{write_bif_to_vec, BifReadMode};
     use rakata_core::ResourceId;
 
-    const PYKOTOR_K1_PLAYER_BIF: &[u8] = include_bytes!("../../../../fixtures/k1_player.bif");
+    const K1_PLAYER_BIF: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/k1_player.bif"
+    ));
 
     #[test]
     fn parses_pykotor_bif_fixture() {
-        let bif = read_bif_from_bytes(PYKOTOR_K1_PLAYER_BIF).expect("fixture should parse");
+        let bif = read_bif_from_bytes(K1_PLAYER_BIF).expect("fixture should parse");
         assert_eq!(bif.resources.len(), 126);
 
         let first = &bif.resources[0];

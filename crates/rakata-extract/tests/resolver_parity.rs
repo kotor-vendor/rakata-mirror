@@ -16,8 +16,14 @@ use rakata_formats::{
     Key, Mdl, MdlMesh, MdlNode, MdlNodeData, Rim, Tga, Tpc, TpcHeader,
 };
 
-const FIXTURE_TXI_CUBE: &[u8] = include_bytes!("../../../fixtures/textures/cube/cm_506ond.txi");
-const FIXTURE_TXI_LABEL: &[u8] = include_bytes!("../../../fixtures/textures/lbl_menudarr.txi");
+const FIXTURE_TXI_CUBE: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/textures/cube/cm_506ond.txi"
+));
+const FIXTURE_TXI_LABEL: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../fixtures/textures/lbl_menudarr.txi"
+));
 
 #[derive(Debug, Clone, Copy)]
 struct QueryCase {

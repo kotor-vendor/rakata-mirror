@@ -213,9 +213,15 @@ mod tests {
 
     // Synthetic game-format fixture: mimics NWNmax exporter output (preamble lines,
     // irregular whitespace) but uses invented resrefs -- no real game data.
-    const GAME_FORMAT_LYT: &[u8] = include_bytes!("../../../../fixtures/test_lyt_vanilla.lyt");
+    const GAME_FORMAT_LYT: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test_lyt_vanilla.lyt"
+    ));
     // Synthetic corrupted fixture: roomcount declares 5 rooms but only 2 are present.
-    const CORRUPTED_LYT: &[u8] = include_bytes!("../../../../fixtures/test_corrupted.lyt");
+    const CORRUPTED_LYT: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test_corrupted.lyt"
+    ));
 
     #[test]
     fn parses_game_format_lyt_fixture() {

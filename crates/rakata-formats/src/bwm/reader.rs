@@ -217,8 +217,14 @@ mod tests {
     use super::*;
     use crate::bwm::{write_bwm_to_vec, BwmType};
 
-    const PYKOTOR_TEST_WOK: &[u8] = include_bytes!("../../../../fixtures/test.wok");
-    const PYKOTOR_TOOLSET_WOK: &[u8] = include_bytes!("../../../../fixtures/zio006j.wok");
+    const TEST_WOK: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.wok"
+    ));
+    const TOOLSET_WOK: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/zio006j.wok"
+    ));
 
     fn synthetic_bwm() -> Bwm {
         Bwm {
@@ -278,7 +284,7 @@ mod tests {
 
     #[test]
     fn parses_pykotor_wok_fixture() {
-        let bwm = read_bwm_from_bytes(PYKOTOR_TEST_WOK).expect("fixture should parse");
+        let bwm = read_bwm_from_bytes(TEST_WOK).expect("fixture should parse");
         assert_eq!(bwm.walkmesh_type.known(), Some(BwmType::AreaModel));
         assert_eq!(bwm.vertices.len(), 114);
         assert_eq!(bwm.faces.len(), 195);
@@ -287,7 +293,7 @@ mod tests {
 
     #[test]
     fn parses_toolset_wok_fixture() {
-        let bwm = read_bwm_from_bytes(PYKOTOR_TOOLSET_WOK).expect("fixture should parse");
+        let bwm = read_bwm_from_bytes(TOOLSET_WOK).expect("fixture should parse");
         assert_eq!(bwm.walkmesh_type.known(), Some(BwmType::AreaModel));
         assert!(!bwm.vertices.is_empty());
         assert!(!bwm.faces.is_empty());
@@ -295,7 +301,7 @@ mod tests {
 
     #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
-        let parsed = read_bwm_from_bytes(PYKOTOR_TEST_WOK).expect("fixture should parse");
+        let parsed = read_bwm_from_bytes(TEST_WOK).expect("fixture should parse");
         let bytes = write_bwm_to_vec(&parsed).expect("write should succeed");
         let reparsed = read_bwm_from_bytes(&bytes).expect("re-read should succeed");
         assert_eq!(reparsed, parsed);

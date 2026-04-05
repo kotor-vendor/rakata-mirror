@@ -10,9 +10,9 @@
 use rakata_formats::{
     pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_erf_to_vec, write_key_to_vec,
     write_lip_to_vec, write_ltr_to_vec, write_lyt_to_vec, write_rim_to_vec, write_ssf_to_vec,
-    write_tpc_to_vec, write_twoda_to_vec, write_vis_to_vec, Erf, ErfFileType, Key, Lip, Ltr, Lyt,
-    LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion, Rim, Ssf, SsfSoundSlot, Tpc,
-    TpcHeader, Vec3, Vis,
+    write_tlk_to_vec, write_tpc_to_vec, write_twoda_to_vec, write_vis_to_vec, Erf, ErfFileType,
+    Key, Lip, Ltr, Lyt, LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion, Rim, Ssf,
+    SsfSoundSlot, Tlk, TlkEntry, Tpc, TpcHeader, Vec3, Vis,
 };
 
 fn fixtures_dir() -> std::path::PathBuf {
@@ -500,4 +500,52 @@ fn generate_cube_txi() {
     let path = dir.join("cm_506ond.txi");
     std::fs::write(&path, content).expect("write fixture to disk");
     println!("wrote {} bytes to {}", content.len(), path.display());
+}
+
+/// Regenerates `fixtures/test.tlk` from a synthetic TLK string table.
+///
+/// Three entries with resrefs and text payloads. All flags set to
+/// text+sound+sound_length for entries with resrefs, matching the
+/// original fixture's flags=0x7 convention.
+#[test]
+#[ignore]
+fn generate_test_tlk() {
+    use rakata_core::{LanguageId, ResRef};
+
+    let mut tlk = Tlk::new(LanguageId::from_raw(0));
+    tlk.entries.push(TlkEntry {
+        text: "abcdef".into(),
+        voiceover: ResRef::new("resref01").expect("valid resref"),
+        text_present: true,
+        sound_present: true,
+        sound_length_present: true,
+        sound_length: 0.0,
+        volume_var: 0,
+        pitch_var: 0,
+    });
+    tlk.entries.push(TlkEntry {
+        text: "ghijklmnop".into(),
+        voiceover: ResRef::new("resref02").expect("valid resref"),
+        text_present: true,
+        sound_present: true,
+        sound_length_present: true,
+        sound_length: 0.0,
+        volume_var: 0,
+        pitch_var: 0,
+    });
+    tlk.entries.push(TlkEntry {
+        text: "qrstuvwxyz".into(),
+        voiceover: ResRef::blank(),
+        text_present: true,
+        sound_present: true,
+        sound_length_present: true,
+        sound_length: 0.0,
+        volume_var: 0,
+        pitch_var: 0,
+    });
+
+    let bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
+    let path = fixtures_dir().join("test.tlk");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
 }

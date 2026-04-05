@@ -9,9 +9,10 @@
 
 use rakata_formats::{
     pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_erf_to_vec, write_key_to_vec,
-    write_lip_to_vec, write_ltr_to_vec, write_lyt_to_vec, write_rim_to_vec, write_tpc_to_vec,
-    write_twoda_to_vec, write_vis_to_vec, Erf, ErfFileType, Key, Lip, Ltr, Lyt, LytDoorHook,
-    LytObstacle, LytRoom, LytTrack, Quaternion, Rim, Tpc, TpcHeader, Vec3, Vis,
+    write_lip_to_vec, write_ltr_to_vec, write_lyt_to_vec, write_rim_to_vec, write_ssf_to_vec,
+    write_tpc_to_vec, write_twoda_to_vec, write_vis_to_vec, Erf, ErfFileType, Key, Lip, Ltr, Lyt,
+    LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion, Rim, Ssf, SsfSoundSlot, Tpc,
+    TpcHeader, Vec3, Vis,
 };
 
 fn fixtures_dir() -> std::path::PathBuf {
@@ -388,4 +389,63 @@ fn generate_corrupted_lip() {
     let path = fixtures_dir().join("test_corrupted.lip");
     std::fs::write(&path, &data).expect("write fixture to disk");
     println!("wrote {} bytes to {}", data.len(), path.display());
+}
+
+/// Regenerates `fixtures/test.ssf` from a synthetic SSF sound set.
+///
+/// Populates BattleCry1 (123075), BattleCry6 (123070), Select1 (123069),
+/// and Poisoned (123048) with specific StrRef values matching the test
+/// assertions. All other slots and reserved entries are left invalid.
+#[test]
+#[ignore]
+fn generate_test_ssf() {
+    use rakata_core::StrRef;
+
+    let mut ssf = Ssf::new();
+    ssf.set(SsfSoundSlot::BattleCry1, StrRef::from_raw(123_075));
+    ssf.set(SsfSoundSlot::BattleCry6, StrRef::from_raw(123_070));
+    ssf.set(SsfSoundSlot::Select1, StrRef::from_raw(123_069));
+    ssf.set(SsfSoundSlot::Poisoned, StrRef::from_raw(123_048));
+
+    let bytes = write_ssf_to_vec(&ssf).expect("write should succeed");
+    let path = fixtures_dir().join("test.ssf");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/n_ithorian.ssf` from a synthetic SSF sound set.
+///
+/// A second SSF fixture with different StrRef values to exercise the
+/// parser on multiple inputs. Uses Select1 (50000) and Dead (50001).
+#[test]
+#[ignore]
+fn generate_ithorian_ssf() {
+    use rakata_core::StrRef;
+
+    let mut ssf = Ssf::new();
+    ssf.set(SsfSoundSlot::Select1, StrRef::from_raw(50_000));
+    ssf.set(SsfSoundSlot::Dead, StrRef::from_raw(50_001));
+
+    let bytes = write_ssf_to_vec(&ssf).expect("write should succeed");
+    let path = fixtures_dir().join("n_ithorian.ssf");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/test_corrupted.ssf` with a bogus sound-table offset.
+///
+/// Valid SSF magic and version but the sound-table offset field points
+/// well past end-of-file, causing the reader to reject it.
+#[test]
+#[ignore]
+fn generate_corrupted_ssf() {
+    let mut header = vec![0u8; 12]; // SSF header: magic(4) + version(4) + offset(4)
+    header[0..4].copy_from_slice(b"SSF ");
+    header[4..8].copy_from_slice(b"V1.1");
+    // sound_table_offset = 0xFFFF_0000 (well past EOF)
+    header[8..12].copy_from_slice(&0xFFFF_0000u32.to_le_bytes());
+
+    let path = fixtures_dir().join("test_corrupted.ssf");
+    std::fs::write(&path, &header).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", header.len(), path.display());
 }

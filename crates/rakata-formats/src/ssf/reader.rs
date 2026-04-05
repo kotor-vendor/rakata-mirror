@@ -97,13 +97,22 @@ mod tests {
         write_ssf_to_vec, SsfSoundSlot, CANONICAL_RESERVED_ENTRY_COUNT, SOUND_SLOT_COUNT,
     };
 
-    const PYKOTOR_TEST_SSF: &[u8] = include_bytes!("../../../../fixtures/test.ssf");
-    const PYKOTOR_ITHORIAN_SSF: &[u8] = include_bytes!("../../../../fixtures/n_ithorian.ssf");
-    const PYKOTOR_CORRUPTED_SSF: &[u8] = include_bytes!("../../../../fixtures/test_corrupted.ssf");
+    const TEST_SSF: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.ssf"
+    ));
+    const ITHORIAN_SSF: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/n_ithorian.ssf"
+    ));
+    const CORRUPTED_SSF: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test_corrupted.ssf"
+    ));
 
     #[test]
-    fn parses_pykotor_ssf_fixture() {
-        let ssf = read_ssf_from_bytes(PYKOTOR_TEST_SSF).expect("fixture should parse");
+    fn parses_ssf_fixture() {
+        let ssf = read_ssf_from_bytes(TEST_SSF).expect("fixture should parse");
 
         assert_eq!(ssf.sound_table_offset, 12);
         assert_eq!(ssf.sounds.len(), SOUND_SLOT_COUNT);
@@ -117,8 +126,8 @@ mod tests {
     }
 
     #[test]
-    fn parses_real_ssf_fixture() {
-        let ssf = read_ssf_from_bytes(PYKOTOR_ITHORIAN_SSF).expect("fixture should parse");
+    fn parses_ithorian_ssf_fixture() {
+        let ssf = read_ssf_from_bytes(ITHORIAN_SSF).expect("fixture should parse");
         assert_eq!(ssf.sounds.len(), SOUND_SLOT_COUNT);
         assert_eq!(ssf.reserved_entries.len(), CANONICAL_RESERVED_ENTRY_COUNT);
     }
@@ -155,7 +164,7 @@ mod tests {
 
     #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
-        let parsed = read_ssf_from_bytes(PYKOTOR_TEST_SSF).expect("fixture should parse");
+        let parsed = read_ssf_from_bytes(TEST_SSF).expect("fixture should parse");
         let bytes = write_ssf_to_vec(&parsed).expect("write should succeed");
         let reparsed = read_ssf_from_bytes(&bytes).expect("re-read should succeed");
         assert_eq!(reparsed, parsed);
@@ -190,7 +199,7 @@ mod tests {
 
     #[test]
     fn rejects_corrupted_fixture() {
-        let err = read_ssf_from_bytes(PYKOTOR_CORRUPTED_SSF).expect_err("must fail");
+        let err = read_ssf_from_bytes(CORRUPTED_SSF).expect_err("must fail");
         assert!(matches!(
             err,
             SsfBinaryError::InvalidHeader(_) | SsfBinaryError::InvalidData(_)

@@ -850,7 +850,7 @@ fn write_animation<W: Write>(
     w: &mut W,
     anim: &MdlAnimation,
     model_name: &str,
-    geo_positions: &HashMap<String, [f32; 3]>,
+    geo_positions: &HashMap<&str, [f32; 3]>,
 ) -> Result<(), MdlAsciiError> {
     writeln!(w, "newanim {} {model_name}", anim.name)?;
     writeln!(w, "  length {}", format_float(anim.length))?;
@@ -874,7 +874,7 @@ fn write_anim_node<W: Write>(
     w: &mut W,
     node: &MdlAnimNode,
     parent_name: Option<&str>,
-    geo_positions: &HashMap<String, [f32; 3]>,
+    geo_positions: &HashMap<&str, [f32; 3]>,
 ) -> Result<(), MdlAsciiError> {
     let parent_str = parent_name.unwrap_or("NULL");
     writeln!(w, "    node dummy {}", node.name)?;
@@ -884,7 +884,7 @@ fn write_anim_node<W: Write>(
     // animation node. Position controller values in binary are deltas
     // from this rest pose.
     let geo_pos = geo_positions
-        .get(&node.name)
+        .get(node.name.as_str())
         .copied()
         .unwrap_or([0.0, 0.0, 0.0]);
 

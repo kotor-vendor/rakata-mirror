@@ -1525,9 +1525,9 @@ fn build_name_idx_recursive(node: &MdlNode, map: &mut HashMap<String, u16>, idx:
 
 fn subtract_geo_positions_from_anim(
     node: &mut MdlAnimNode,
-    geo_positions: &HashMap<String, [f32; 3]>,
+    geo_positions: &HashMap<&str, [f32; 3]>,
 ) {
-    if let Some(geo_pos) = geo_positions.get(&node.name) {
+    if let Some(geo_pos) = geo_positions.get(node.name.as_str()) {
         for ctrl in &mut node.controllers {
             if ctrl.controller_type == MdlControllerType::POSITION {
                 for key in &mut ctrl.keys {

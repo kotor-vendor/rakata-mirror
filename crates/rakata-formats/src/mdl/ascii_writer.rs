@@ -148,8 +148,8 @@ pub fn write_mdl_ascii<W: Write>(w: &mut W, mdl: &Mdl) -> Result<(), MdlAsciiErr
 pub fn write_mdl_ascii_to_string(mdl: &Mdl) -> Result<String, MdlAsciiError> {
     let mut buf = Vec::new();
     write_mdl_ascii(&mut buf, mdl)?;
-    // ASCII MDL is always valid UTF-8 since we control all output.
-    Ok(String::from_utf8(buf).expect("ASCII MDL output should be valid UTF-8"))
+    String::from_utf8(buf)
+        .map_err(|e| MdlAsciiError::InvalidData(format!("output is not valid UTF-8: {e}")))
 }
 
 // ---------------------------------------------------------------------------

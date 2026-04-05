@@ -1003,7 +1003,9 @@ fn format_float(v: f32) -> String {
         let raw = format!("{v:e}");
         if let Some(e_pos) = raw.find('e') {
             let mantissa = &raw[..e_pos];
-            let exp: i32 = raw[e_pos + 1..].parse().unwrap_or(0);
+            let exp: i32 = raw[e_pos + 1..]
+                .parse()
+                .expect("Rust {:e} formatting always produces a valid exponent");
             let trimmed_m = trim_trailing_zeros_keep_one(mantissa);
             return format!("{trimmed_m}e{exp:+03}");
         }
@@ -1017,7 +1019,9 @@ fn format_float(v: f32) -> String {
     if let Some(e_pos) = s.find('e') {
         let mantissa = &s[..e_pos];
         let exp_str = &s[e_pos + 1..];
-        let exp: i32 = exp_str.parse().unwrap_or(0);
+        let exp: i32 = exp_str
+            .parse()
+            .expect("Rust Display formatting always produces a valid exponent");
         let trimmed_m = trim_trailing_zeros_keep_one(mantissa);
         return format!("{trimmed_m}e{exp:+03}");
     }

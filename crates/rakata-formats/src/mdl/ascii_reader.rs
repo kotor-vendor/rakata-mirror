@@ -72,12 +72,15 @@ struct AsciiParser {
 }
 
 impl AsciiParser {
-    /// Advances and returns the (line_number, content) pair as owned strings.
+    /// Advances and returns the (line_number, content) pair.
+    ///
+    /// Takes ownership of the line string via `mem::take`, avoiding a clone.
+    /// The parser only moves forward so consumed lines are never revisited.
     fn next_line(&mut self) -> Option<(usize, String)> {
         if self.pos < self.lines.len() {
-            let (ln, ref s) = self.lines[self.pos];
+            let (ln, ref mut s) = self.lines[self.pos];
             self.pos += 1;
-            Some((ln, s.clone()))
+            Some((ln, std::mem::take(s)))
         } else {
             None
         }

@@ -2,24 +2,22 @@
 //!
 //! UTW resources are GFF-backed waypoint templates.
 //!
-//! ## Scope of this slice
-//! - Typed access for high-value waypoint identity/map-note fields.
-//! - Canonical field widths for map-note/appearance/palette bytes.
-//! - Loss-aware conversion by preserving unmodeled fields through source templates.
-//!
-//! ## Field Layout (simplified)
+//! ## Field Layout
 //! ```text
 //! UTW root struct
 //! +-- TemplateResRef / Tag / LocalizedName
 //! +-- Appearance / PaletteID / Comment
 //! +-- HasMapNote / MapNoteEnabled / MapNote
 //! +-- Description / LinkedTo
-//! `-- additional fields preserved via source template
+//! +-- XPosition / YPosition / ZPosition
+//! +-- XOrientation / YOrientation / ZOrientation
 //! ```
 
 use std::io::{Cursor, Read, Write};
 
-use crate::gff_helpers::{get_bool, get_locstring, get_resref, get_string, get_u8, upsert_field};
+use crate::gff_helpers::{
+    get_bool, get_f32, get_locstring, get_resref, get_string, get_u8, upsert_field,
+};
 use rakata_core::StrRef;
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
@@ -53,7 +51,18 @@ pub struct Utw {
     pub linked_to: String,
     /// Deprecated localized description (`Description`).
     pub description: GffLocalizedString,
-    source_root: Option<GffStruct>,
+    /// World X position (`XPosition`).
+    pub x_position: f32,
+    /// World Y position (`YPosition`).
+    pub y_position: f32,
+    /// World Z position (`ZPosition`).
+    pub z_position: f32,
+    /// Facing X component (`XOrientation`).
+    pub x_orientation: f32,
+    /// Facing Y component (`YOrientation`).
+    pub y_orientation: f32,
+    /// Facing Z component (`ZOrientation`).
+    pub z_orientation: f32,
 }
 
 impl Default for Utw {
@@ -70,7 +79,12 @@ impl Default for Utw {
             comment: String::new(),
             linked_to: String::new(),
             description: GffLocalizedString::new(StrRef::invalid()),
-            source_root: None,
+            x_position: 0.0,
+            y_position: 0.0,
+            z_position: 0.0,
+            x_orientation: 0.0,
+            y_orientation: 0.0,
+            z_orientation: 0.0,
         }
     }
 }
@@ -129,26 +143,19 @@ impl Utw {
             map_note_enabled: get_bool(root, "MapNoteEnabled").unwrap_or(false),
             palette_id: get_u8(root, "PaletteID").unwrap_or(0),
             comment: get_string(root, "Comment").unwrap_or_default(),
-            source_root: Some(root.clone()),
+            x_position: get_f32(root, "XPosition").unwrap_or(0.0),
+            y_position: get_f32(root, "YPosition").unwrap_or(0.0),
+            z_position: get_f32(root, "ZPosition").unwrap_or(0.0),
+            x_orientation: get_f32(root, "XOrientation").unwrap_or(0.0),
+            y_orientation: get_f32(root, "YOrientation").unwrap_or(0.0),
+            z_orientation: get_f32(root, "ZOrientation").unwrap_or(0.0),
         })
     }
 
     /// Converts this typed UTW value into a GFF container.
-    ///
-    /// If this value originated from [`Self::from_gff`], unmodeled fields are
-    /// preserved by mutating a cloned source template.
     pub fn to_gff(&self) -> Gff {
-        let mut root = self
-            .source_root
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(-1));
+        let mut root = GffStruct::new(-1);
 
-        upsert_field(&mut root, "Appearance", GffValue::UInt8(self.appearance_id));
-        upsert_field(
-            &mut root,
-            "LinkedTo",
-            GffValue::String(self.linked_to.clone()),
-        );
         upsert_field(
             &mut root,
             "TemplateResRef",
@@ -160,11 +167,7 @@ impl Utw {
             "LocalizedName",
             GffValue::LocalizedString(self.name.clone()),
         );
-        upsert_field(
-            &mut root,
-            "Description",
-            GffValue::LocalizedString(self.description.clone()),
-        );
+        upsert_field(&mut root, "Appearance", GffValue::UInt8(self.appearance_id));
         upsert_field(
             &mut root,
             "HasMapNote",
@@ -172,16 +175,44 @@ impl Utw {
         );
         upsert_field(
             &mut root,
-            "MapNote",
-            GffValue::LocalizedString(self.map_note.clone()),
-        );
-        upsert_field(
-            &mut root,
             "MapNoteEnabled",
             GffValue::UInt8(u8::from(self.map_note_enabled)),
         );
+        upsert_field(
+            &mut root,
+            "MapNote",
+            GffValue::LocalizedString(self.map_note.clone()),
+        );
         upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
         upsert_field(&mut root, "Comment", GffValue::String(self.comment.clone()));
+        upsert_field(
+            &mut root,
+            "LinkedTo",
+            GffValue::String(self.linked_to.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "Description",
+            GffValue::LocalizedString(self.description.clone()),
+        );
+        upsert_field(&mut root, "XPosition", GffValue::Single(self.x_position));
+        upsert_field(&mut root, "YPosition", GffValue::Single(self.y_position));
+        upsert_field(&mut root, "ZPosition", GffValue::Single(self.z_position));
+        upsert_field(
+            &mut root,
+            "XOrientation",
+            GffValue::Single(self.x_orientation),
+        );
+        upsert_field(
+            &mut root,
+            "YOrientation",
+            GffValue::Single(self.y_orientation),
+        );
+        upsert_field(
+            &mut root,
+            "ZOrientation",
+            GffValue::Single(self.z_orientation),
+        );
 
         Gff::new(*b"UTW ", root)
     }
@@ -405,19 +436,12 @@ mod tests {
     }
 
     #[test]
-    fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(TEST_UTW).expect("fixture must parse");
-        gff.root
-            .push_field("RustUnmodeledField", GffValue::UInt32(777_666));
+    fn all_fields_survive_typed_roundtrip() {
+        let utw = read_utw_from_bytes(TEST_UTW).expect("fixture must parse");
+        let bytes = write_utw_to_vec(&utw).expect("write succeeds");
+        let reparsed = read_utw_from_bytes(&bytes).expect("reparse succeeds");
 
-        let utw = Utw::from_gff(&gff).expect("typed parse");
-        let rebuilt = utw.to_gff();
-
-        let extra = rebuilt
-            .root
-            .field("RustUnmodeledField")
-            .expect("unmodeled field must remain");
-        assert_eq!(extra, &GffValue::UInt32(777_666));
+        assert_eq!(reparsed, utw);
     }
 
     #[test]

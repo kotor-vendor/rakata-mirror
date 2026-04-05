@@ -149,6 +149,12 @@ impl MdlWriter {
             .map_err(|_| MdlError::ValueOverflow("mdx_position"))
     }
 
+    /// Seeks the MDL buffer to `base + offset`.
+    fn seek_to(&mut self, base: u64, offset: usize) {
+        self.buffer
+            .set_position(base + u64::try_from(offset).expect("offset fits in u64"));
+    }
+
     fn write(mut self, mdl: &Mdl) -> Result<(Vec<u8>, Vec<u8>), MdlError> {
         // 1. Gather Names via DFS tree walk (geometry + animation nodes).
         self.collect_names(&mdl.root_node);
@@ -157,7 +163,10 @@ impl MdlWriter {
         }
 
         // 2. Write Wrapper placeholder (12 bytes, backpatched at end).
-        self.buffer.write_all(&[0u8; MDL_WRAPPER_SIZE as usize])?;
+        const WRAPPER_BYTES: usize = MDL_WRAPPER_SIZE as usize;
+        // Static assert: MDL_WRAPPER_SIZE fits in usize without truncation.
+        const _: () = assert!(MDL_WRAPPER_SIZE == WRAPPER_BYTES as u64);
+        self.buffer.write_all(&[0u8; WRAPPER_BYTES])?;
 
         // 3. Reserve Header (196 bytes: 80-byte geometry + 116-byte model).
         let header_start = self.buffer.position();
@@ -208,58 +217,48 @@ impl MdlWriter {
         // 6. Backpatch Header — write all fields explicitly.
 
         // --- Geometry header (+0x00..+0x4F) ---
-        self.buffer
-            .set_position(header_start + header_offsets::FN_PTR1 as u64);
+        self.seek_to(header_start, header_offsets::FN_PTR1);
         write_u32(&mut self.buffer, mdl.geometry_fn_ptr1)?;
 
-        self.buffer
-            .set_position(header_start + header_offsets::FN_PTR2 as u64);
+        self.seek_to(header_start, header_offsets::FN_PTR2);
         write_u32(&mut self.buffer, mdl.geometry_fn_ptr2)?;
 
         // Model name at +0x08 (32-byte null-terminated, same as root node name).
-        self.buffer
-            .set_position(header_start + header_offsets::MODEL_NAME as u64);
+        self.seek_to(header_start, header_offsets::MODEL_NAME);
         let model_name = mdl.root_node.name.as_bytes();
         let model_name_len = model_name.len().min(header_offsets::MODEL_NAME_SIZE - 1);
         self.buffer.write_all(&model_name[..model_name_len])?;
         self.buffer.write_all(&[0])?;
 
-        self.buffer
-            .set_position(header_start + header_offsets::ROOT_NODE_PTR as u64);
+        self.seek_to(header_start, header_offsets::ROOT_NODE_PTR);
         write_u32(&mut self.buffer, root_node_offset)?;
 
-        self.buffer
-            .set_position(header_start + header_offsets::NODE_COUNT as u64);
+        self.seek_to(header_start, header_offsets::NODE_COUNT);
         write_u32(&mut self.buffer, mdl.node_count)?;
 
         // Runtime arrays at +0x30..+0x47 stay zero (written at init).
         // ref_count at +0x48 stays zero.
 
         // Model type at +0x4C (always 2 for geometry models).
-        self.buffer
-            .set_position(header_start + header_offsets::MODEL_TYPE as u64);
+        self.seek_to(header_start, header_offsets::MODEL_TYPE);
         self.buffer.write_all(&[mdl.model_type])?;
 
         // --- Model header (+0x50..+0xC3) ---
-        self.buffer
-            .set_position(header_start + header_offsets::CLASSIFICATION as u64);
+        self.seek_to(header_start, header_offsets::CLASSIFICATION);
         self.buffer.write_all(&[mdl.classification])?;
 
-        self.buffer
-            .set_position(header_start + header_offsets::SUBCLASSIFICATION as u64);
+        self.seek_to(header_start, header_offsets::SUBCLASSIFICATION);
         self.buffer.write_all(&[mdl.subclassification])?;
 
         // +0x52: unknown byte, stays zero.
 
-        self.buffer
-            .set_position(header_start + header_offsets::AFFECTED_BY_FOG as u64);
+        self.seek_to(header_start, header_offsets::AFFECTED_BY_FOG);
         self.buffer.write_all(&[mdl.affected_by_fog])?;
 
         // num_child_models at +0x54: always 0 (stays zero from init).
 
         // Animation array CExoArrayList at +0x58 (ptr/count/alloc).
-        self.buffer
-            .set_position(header_start + header_offsets::ANIMATION_ARR_PTR as u64);
+        self.seek_to(header_start, header_offsets::ANIMATION_ARR_PTR);
         write_u32(&mut self.buffer, anim_arr_ptr)?;
         write_u32(&mut self.buffer, anim_arr_count)?;
         write_u32(&mut self.buffer, anim_arr_count)?; // alloc mirrors count
@@ -267,25 +266,21 @@ impl MdlWriter {
         // supermodel_ref at +0x64: always 0 (stays zero from init).
 
         // Bounding box at +0x68 (6 floats).
-        self.buffer
-            .set_position(header_start + header_offsets::BOUNDING_BOX_MIN as u64);
+        self.seek_to(header_start, header_offsets::BOUNDING_BOX_MIN);
         for &val in &mdl.bounding_box {
             write_f32(&mut self.buffer, val)?;
         }
 
         // Radius at +0x80.
-        self.buffer
-            .set_position(header_start + header_offsets::RADIUS as u64);
+        self.seek_to(header_start, header_offsets::RADIUS);
         write_f32(&mut self.buffer, mdl.radius)?;
 
         // Animation scale at +0x84.
-        self.buffer
-            .set_position(header_start + header_offsets::ANIMATION_SCALE as u64);
+        self.seek_to(header_start, header_offsets::ANIMATION_SCALE);
         write_f32(&mut self.buffer, mdl.animation_scale)?;
 
         // Supermodel name at +0x88 (null-terminated, 32-byte field).
-        self.buffer
-            .set_position(header_start + header_offsets::SUPERMODEL_NAME as u64);
+        self.seek_to(header_start, header_offsets::SUPERMODEL_NAME);
         let name_bytes = mdl.supermodel_name.as_bytes();
         let write_len = name_bytes
             .len()
@@ -301,19 +296,16 @@ impl MdlWriter {
             .as_ref()
             .and_then(|name| self.node_offset_map.get(name).copied())
             .unwrap_or(root_node_offset);
-        self.buffer
-            .set_position(header_start + header_offsets::OFF_ANIM_ROOT as u64);
+        self.seek_to(header_start, header_offsets::OFF_ANIM_ROOT);
         write_u32(&mut self.buffer, anim_root_offset)?;
 
         // +0xAC: padding, stays zero.
 
         // Name array at +0xB8.
-        self.buffer
-            .set_position(header_start + header_offsets::NAME_OFFSETS_PTR as u64);
+        self.seek_to(header_start, header_offsets::NAME_OFFSETS_PTR);
         write_u32(&mut self.buffer, name_offsets_ptr)?;
 
-        self.buffer
-            .set_position(header_start + header_offsets::NAME_COUNT as u64);
+        self.seek_to(header_start, header_offsets::NAME_COUNT);
         write_u32(&mut self.buffer, name_count)?;
 
         let mut mdl_bytes = self.buffer.into_inner();
@@ -324,19 +316,17 @@ impl MdlWriter {
         // without alignment padding. The writer tracks the pre-alignment
         // position so we can truncate precisely.
         // See mdl_mdx.md §MDX Per-Mesh Terminator Rows (Finding 3).
-        let trim_to = self.mdx_pre_align_pos as usize;
+        let trim_to =
+            usize::try_from(self.mdx_pre_align_pos).expect("mdx_pre_align_pos fits in usize");
         if trim_to > 0 && trim_to < mdx_bytes.len() {
             mdx_bytes.truncate(trim_to);
         }
 
         // Backpatch wrapper sizes:
         // +0x00 zero marker (always 0), +0x04 MDL content size, +0x08 MDX file size.
-        let mdl_content_size = mdl_bytes
-            .len()
-            .checked_sub(MDL_WRAPPER_SIZE as usize)
-            .ok_or_else(|| {
-                MdlError::InvalidData("serialized MDL shorter than wrapper".to_string())
-            })?;
+        let mdl_content_size = mdl_bytes.len().checked_sub(WRAPPER_BYTES).ok_or_else(|| {
+            MdlError::InvalidData("serialized MDL shorter than wrapper".to_string())
+        })?;
         let mdl_content_size_u32 = u32::try_from(mdl_content_size)
             .map_err(|_| MdlError::ValueOverflow("mdl_content_size"))?;
         let mdx_size_u32 =
@@ -346,7 +336,7 @@ impl MdlWriter {
         mdl_bytes[8..12].copy_from_slice(&mdx_size_u32.to_le_bytes());
 
         // Backpatch MDX size in model header (+0xB0).
-        let mdx_size_offset = MDL_WRAPPER_SIZE as usize + header_offsets::MDX_SIZE;
+        let mdx_size_offset = WRAPPER_BYTES + header_offsets::MDX_SIZE;
         mdl_bytes[mdx_size_offset..mdx_size_offset + 4]
             .copy_from_slice(&mdx_size_u32.to_le_bytes());
 
@@ -393,8 +383,7 @@ impl MdlWriter {
             // engine uses it to locate per-mesh vertex data within the bulk
             // MDX GL vertex buffer.
             let save = self.buffer.position();
-            self.buffer
-                .set_position(entry.mesh_header_pos + mesh_offsets::MDX_DATA_OFFSET as u64);
+            self.seek_to(entry.mesh_header_pos, mesh_offsets::MDX_DATA_OFFSET);
             write_u32(&mut self.buffer, mdx_offset)?;
             self.buffer.set_position(save);
         }
@@ -818,8 +807,9 @@ impl MdlWriter {
             // Reserve Child Pointer Array
             let array_start = self.buffer.position();
             child_array_ptr = self.content_position()?;
-            self.buffer
-                .write_all(&vec![0u8; (child_count * 4) as usize])?;
+            let child_arr_bytes =
+                usize::try_from(child_count).expect("child_count fits in usize") * 4;
+            self.buffer.write_all(&vec![0u8; child_arr_bytes])?;
 
             // Recurse for each child
             for (i, child) in node.children.iter().enumerate() {
@@ -828,7 +818,7 @@ impl MdlWriter {
                 // Backpatch pointer
                 let save = self.buffer.position();
                 // i is bounded by child_count (verified to fit u32 above).
-                self.buffer.set_position(array_start + i as u64 * 4);
+                self.seek_to(array_start, i * 4);
                 write_u32(&mut self.buffer, child_offset)?;
                 self.buffer.set_position(save);
             }
@@ -863,23 +853,20 @@ impl MdlWriter {
         // Root nodes have no parent (0). See mdl_mdx.md §MdlNode Binary Layout.
         write_u32(&mut self.buffer, parent_node_offset.unwrap_or(0))?; // 0x0C..0x0F
 
-        self.buffer
-            .set_position(header_pos + node_offsets::POS_X as u64);
+        self.seek_to(header_pos, node_offsets::POS_X);
         write_f32(&mut self.buffer, node.position[0])?;
         write_f32(&mut self.buffer, node.position[1])?;
         write_f32(&mut self.buffer, node.position[2])?;
 
         // Orientation quaternion (w, x, y, z) — direct, no swizzle
-        self.buffer
-            .set_position(header_pos + node_offsets::ORIENTATION_W as u64);
+        self.seek_to(header_pos, node_offsets::ORIENTATION_W);
         write_f32(&mut self.buffer, node.rotation[0])?; // w
         write_f32(&mut self.buffer, node.rotation[1])?; // x
         write_f32(&mut self.buffer, node.rotation[2])?; // y
         write_f32(&mut self.buffer, node.rotation[3])?; // z
 
         // 3-field arrays: ptr, count_used, count_allocated (alloc = used on disk)
-        self.buffer
-            .set_position(header_pos + node_offsets::CHILD_ARRAY_PTR as u64);
+        self.seek_to(header_pos, node_offsets::CHILD_ARRAY_PTR);
         let child_ptr_field = if child_count > 0 {
             child_array_ptr
         } else if key_count > 0 {
@@ -893,14 +880,12 @@ impl MdlWriter {
         write_u32(&mut self.buffer, child_count)?; // used
         write_u32(&mut self.buffer, child_count)?; // allocated
 
-        self.buffer
-            .set_position(header_pos + node_offsets::CONTROLLER_KEY_PTR as u64);
+        self.seek_to(header_pos, node_offsets::CONTROLLER_KEY_PTR);
         write_u32(&mut self.buffer, key_ptr)?;
         write_u32(&mut self.buffer, key_count)?; // used
         write_u32(&mut self.buffer, key_count)?; // allocated
 
-        self.buffer
-            .set_position(header_pos + node_offsets::CONTROLLER_DATA_PTR as u64);
+        self.seek_to(header_pos, node_offsets::CONTROLLER_DATA_PTR);
         write_u32(&mut self.buffer, data_ptr)?;
         write_u32(&mut self.buffer, data_count)?; // used
         write_u32(&mut self.buffer, data_count)?; // allocated
@@ -917,7 +902,7 @@ impl MdlWriter {
         val: f32,
     ) -> Result<(), MdlError> {
         let save = self.buffer.position();
-        self.buffer.set_position(header_pos + field_offset as u64);
+        self.seek_to(header_pos, field_offset);
         write_f32(&mut self.buffer, val)?;
         self.buffer.set_position(save);
         Ok(())
@@ -931,7 +916,7 @@ impl MdlWriter {
         val: u32,
     ) -> Result<(), MdlError> {
         let save = self.buffer.position();
-        self.buffer.set_position(header_pos + field_offset as u64);
+        self.seek_to(header_pos, field_offset);
         write_u32(&mut self.buffer, val)?;
         self.buffer.set_position(save);
         Ok(())
@@ -945,7 +930,7 @@ impl MdlWriter {
         val: i32,
     ) -> Result<(), MdlError> {
         let save = self.buffer.position();
-        self.buffer.set_position(header_pos + field_offset as u64);
+        self.seek_to(header_pos, field_offset);
         write_i32(&mut self.buffer, val)?;
         self.buffer.set_position(save);
         Ok(())
@@ -959,7 +944,7 @@ impl MdlWriter {
         val: u16,
     ) -> Result<(), MdlError> {
         let save = self.buffer.position();
-        self.buffer.set_position(header_pos + field_offset as u64);
+        self.seek_to(header_pos, field_offset);
         write_u16(&mut self.buffer, val)?;
         self.buffer.set_position(save);
         Ok(())
@@ -973,7 +958,7 @@ impl MdlWriter {
         val: u8,
     ) -> Result<(), MdlError> {
         let save = self.buffer.position();
-        self.buffer.set_position(header_pos + field_offset as u64);
+        self.seek_to(header_pos, field_offset);
         self.buffer.write_all(&[val])?;
         self.buffer.set_position(save);
         Ok(())
@@ -987,7 +972,7 @@ impl MdlWriter {
         v: &[f32; 3],
     ) -> Result<(), MdlError> {
         let save = self.buffer.position();
-        self.buffer.set_position(header_pos + field_offset as u64);
+        self.seek_to(header_pos, field_offset);
         write_f32(&mut self.buffer, v[0])?;
         write_f32(&mut self.buffer, v[1])?;
         write_f32(&mut self.buffer, v[2])?;
@@ -1005,7 +990,7 @@ impl MdlWriter {
         max_len: usize,
     ) -> Result<(), MdlError> {
         let save = self.buffer.position();
-        self.buffer.set_position(header_pos + field_offset as u64);
+        self.seek_to(header_pos, field_offset);
         crate::binary::write_fixed_c_string(&mut self.buffer, s, max_len)?;
         self.buffer.set_position(save);
         Ok(())
@@ -1074,8 +1059,7 @@ impl MdlWriter {
         // Shared index scalars.
         {
             let save = self.buffer.position();
-            self.buffer
-                .set_position(header_pos + mesh_offsets::SHARED_INDEX_OFFSET as u64);
+            self.seek_to(header_pos, mesh_offsets::SHARED_INDEX_OFFSET);
             write_i32(&mut self.buffer, mesh.shared_index_offset)?;
             write_i32(&mut self.buffer, mesh.shared_index_pool)?;
             write_i32(&mut self.buffer, mesh.shared_index_size)?;
@@ -1146,8 +1130,7 @@ impl MdlWriter {
             let save = self.buffer.position();
             // 8 active attribute offset slots (+0x104..+0x120) default to -1.
             // write_mesh_mdx_data overwrites the ones it uses.
-            self.buffer
-                .set_position(header_pos + mesh_offsets::MDX_POSITION_OFFSET as u64);
+            self.seek_to(header_pos, mesh_offsets::MDX_POSITION_OFFSET);
             for _ in 0..8 {
                 write_u32(&mut self.buffer, 0xFFFF_FFFF)?;
             }
@@ -1194,8 +1177,7 @@ impl MdlWriter {
 
         // Backpatch face CExoArrayList: ptr, count, alloc
         let save_end = self.buffer.position();
-        self.buffer
-            .set_position(mesh_header_pos + mesh_offsets::FACE_ARRAY_OFFSET as u64);
+        self.seek_to(mesh_header_pos, mesh_offsets::FACE_ARRAY_OFFSET);
         write_u32(&mut self.buffer, face_offset)?;
         write_u32(&mut self.buffer, face_count)?;
         write_u32(&mut self.buffer, face_count)?; // alloc = count on disk
@@ -1232,7 +1214,7 @@ impl MdlWriter {
         )?;
 
         // Write the 3 active CExoArrayList data payloads in canonical order.
-        let vertex_count = mesh.vertex_count as usize;
+        let vertex_count = usize::from(mesh.vertex_count);
         let can_embed_positions = mesh.has_embedded_positions
             && !mesh.positions.is_empty()
             && mesh.positions.len() >= vertex_count;
@@ -1353,7 +1335,7 @@ impl MdlWriter {
         alloc: u32,
     ) -> Result<(), MdlError> {
         let save = self.buffer.position();
-        self.buffer.set_position(mesh_header_pos + ptr_field as u64);
+        self.seek_to(mesh_header_pos, ptr_field);
         write_u32(&mut self.buffer, ptr)?;
         write_u32(&mut self.buffer, count)?;
         write_u32(&mut self.buffer, alloc)?;
@@ -1373,8 +1355,7 @@ impl MdlWriter {
     ) -> Result<(), MdlError> {
         // Read the mdx_offsets data pointer from the header.
         let save = self.buffer.position();
-        self.buffer
-            .set_position(mesh_header_pos + mesh_offsets::MDX_OFFSETS_ARRAY_PTR as u64);
+        self.seek_to(mesh_header_pos, mesh_offsets::MDX_OFFSETS_ARRAY_PTR);
         let mut ptr_bytes = [0u8; 4];
         std::io::Read::read_exact(&mut self.buffer, &mut ptr_bytes)?;
         let data_ptr = u32::from_le_bytes(ptr_bytes);
@@ -1405,8 +1386,7 @@ impl MdlWriter {
     ) -> Result<(), MdlError> {
         if let Some(pos_ptr) = embedded_pos_ptr {
             let save = self.buffer.position();
-            self.buffer
-                .set_position(mesh_header_pos + mesh_offsets::VERT_ARRAY_OFFSET as u64);
+            self.seek_to(mesh_header_pos, mesh_offsets::VERT_ARRAY_OFFSET);
             write_u32(&mut self.buffer, pos_ptr)?;
             self.buffer.set_position(save);
             return Ok(());
@@ -1427,8 +1407,7 @@ impl MdlWriter {
 
         // Backpatch vert_array_offset at mesh header +0x148.
         let save = self.buffer.position();
-        self.buffer
-            .set_position(mesh_header_pos + mesh_offsets::VERT_ARRAY_OFFSET as u64);
+        self.seek_to(mesh_header_pos, mesh_offsets::VERT_ARRAY_OFFSET);
         write_u32(&mut self.buffer, pos_start)?;
         self.buffer.set_position(save);
 
@@ -1462,7 +1441,7 @@ impl MdlWriter {
             tangent_off: i32,
         }
 
-        let vertex_count = mesh.vertex_count as usize;
+        let vertex_count = usize::from(mesh.vertex_count);
         if vertex_count == 0 {
             return Ok(0);
         }
@@ -1630,7 +1609,7 @@ impl MdlWriter {
         // data while preserving any opaque trailing bytes in the rows.
         let raw_layout = if mesh.mdx_source_stride > 0 {
             let stride = mesh.mdx_source_stride;
-            let stride_usize = stride as usize;
+            let stride_usize = usize::try_from(stride).expect("u32 stride fits in usize");
             let rows_match = effective_vertex_count > 0
                 && mesh.mdx_rows_raw.len() == effective_vertex_count
                 && mesh
@@ -1657,7 +1636,11 @@ impl MdlWriter {
                 if !present {
                     return true;
                 }
-                off >= 0 && ((off as usize).saturating_add(size) <= stride_usize)
+                off >= 0
+                    && usize::try_from(off)
+                        .ok()
+                        .and_then(|o| o.checked_add(size))
+                        .is_some_and(|end| end <= stride_usize)
             };
 
             if stride > 0
@@ -1690,7 +1673,8 @@ impl MdlWriter {
                 if off < 0 {
                     return Ok(());
                 }
-                let start = off as usize;
+                // off is non-negative (checked above).
+                let start = usize::try_from(off).expect("off is non-negative after guard");
                 let end = start + bytes.len();
                 if end > row.len() {
                     return Err(MdlError::InvalidData(
@@ -1807,18 +1791,15 @@ impl MdlWriter {
         let save = self.buffer.position();
 
         // Stride at +0xFC
-        self.buffer
-            .set_position(mesh_header_pos + mesh_offsets::VERTEX_STRUCT_SIZE as u64);
+        self.seek_to(mesh_header_pos, mesh_offsets::VERTEX_STRUCT_SIZE);
         write_u32(&mut self.buffer, layout.stride)?;
 
         // Flags at +0x100
-        self.buffer
-            .set_position(mesh_header_pos + mesh_offsets::MDX_VERTEX_FLAGS as u64);
+        self.seek_to(mesh_header_pos, mesh_offsets::MDX_VERTEX_FLAGS);
         write_u32(&mut self.buffer, layout.flags)?;
 
         // Per-attribute byte offsets at +0x104..+0x120 (contiguous)
-        self.buffer
-            .set_position(mesh_header_pos + mesh_offsets::MDX_POSITION_OFFSET as u64);
+        self.seek_to(mesh_header_pos, mesh_offsets::MDX_POSITION_OFFSET);
         write_i32(&mut self.buffer, layout.pos_off)?;
         write_i32(&mut self.buffer, layout.norm_off)?;
         write_i32(&mut self.buffer, layout.color_off)?;
@@ -1849,7 +1830,7 @@ impl MdlWriter {
             return Ok(());
         }
 
-        let stride = stride as usize;
+        let stride = usize::try_from(stride).expect("u32 stride fits in usize");
         let sentinel: f32 = if is_skin { 1_000_000.0 } else { 10_000_000.0 };
 
         // Write 3× sentinel float (position-like xyz), then zero-fill remaining bytes.
@@ -1869,7 +1850,8 @@ impl MdlWriter {
         self.mdx_pre_align_pos = self.mdx_buffer.position();
 
         // Pad to 16-byte alignment (will be trimmed for the last mesh).
-        let pos = self.mdx_buffer.position() as usize;
+        let pos =
+            usize::try_from(self.mdx_buffer.position()).expect("mdx buffer position fits in usize");
         let aligned = (pos + 15) & !15;
         let pad = aligned - pos;
         if pad > 0 {
@@ -1904,8 +1886,7 @@ impl MdlWriter {
         )?;
 
         // bone_node_numbers: 16 × u16 at +0x40.
-        self.buffer
-            .set_position(header_pos + skin_offsets::BONE_NODE_NUMBERS as u64);
+        self.seek_to(header_pos, skin_offsets::BONE_NODE_NUMBERS);
         for &n in &skin.bone_node_numbers {
             write_u16(&mut self.buffer, n)?;
         }
@@ -1974,28 +1955,24 @@ impl MdlWriter {
         // Weights CExoArrayList at +0x00: always zeros in binary files (already zeroed from init).
 
         // bonemap pointer/count at +0x14/+0x18
-        self.buffer
-            .set_position(skin_header_pos + skin_offsets::BONEMAP_PTR as u64);
+        self.seek_to(skin_header_pos, skin_offsets::BONEMAP_PTR);
         write_u32(&mut self.buffer, bonemap_ptr)?;
         write_u32(&mut self.buffer, bonemap_count)?;
 
         // qbone_ref_inv at skin extra +0x1C
-        self.buffer
-            .set_position(skin_header_pos + skin_offsets::QBONE_REF_INV_PTR as u64);
+        self.seek_to(skin_header_pos, skin_offsets::QBONE_REF_INV_PTR);
         write_u32(&mut self.buffer, qbone_ptr)?;
         write_u32(&mut self.buffer, qbone_count)?;
         write_u32(&mut self.buffer, qbone_count)?; // alloc = count on disk
 
         // tbone_ref_inv at skin extra +0x28
-        self.buffer
-            .set_position(skin_header_pos + skin_offsets::TBONE_REF_INV_PTR as u64);
+        self.seek_to(skin_header_pos, skin_offsets::TBONE_REF_INV_PTR);
         write_u32(&mut self.buffer, tbone_ptr)?;
         write_u32(&mut self.buffer, tbone_count)?;
         write_u32(&mut self.buffer, tbone_count)?; // alloc = count on disk
 
         // bone_constant_indices at skin extra +0x34
-        self.buffer
-            .set_position(skin_header_pos + skin_offsets::BONE_CONSTANT_INDICES_PTR as u64);
+        self.seek_to(skin_header_pos, skin_offsets::BONE_CONSTANT_INDICES_PTR);
         write_u32(&mut self.buffer, bone_idx_ptr)?;
         write_u32(&mut self.buffer, bone_idx_count)?;
         write_u32(&mut self.buffer, bone_idx_count)?; // alloc = count on disk
@@ -2091,15 +2068,13 @@ impl MdlWriter {
         let save_end = self.buffer.position();
 
         // anim_verts at anim extra +0x04
-        self.buffer
-            .set_position(anim_header_pos + anim_mesh_offsets::ANIM_VERTS_PTR as u64);
+        self.seek_to(anim_header_pos, anim_mesh_offsets::ANIM_VERTS_PTR);
         write_u32(&mut self.buffer, anim_verts_ptr)?;
         write_u32(&mut self.buffer, anim_verts_count)?;
         write_u32(&mut self.buffer, anim_verts_count)?; // alloc = count on disk
 
         // anim_t_verts at anim extra +0x10
-        self.buffer
-            .set_position(anim_header_pos + anim_mesh_offsets::ANIM_T_VERTS_PTR as u64);
+        self.seek_to(anim_header_pos, anim_mesh_offsets::ANIM_T_VERTS_PTR);
         write_u32(&mut self.buffer, anim_t_verts_ptr)?;
         write_u32(&mut self.buffer, anim_t_verts_count)?;
         write_u32(&mut self.buffer, anim_t_verts_count)?; // alloc = count on disk
@@ -2137,8 +2112,12 @@ impl MdlWriter {
 
         // Reserve headers
         let headers_start = self.buffer.position();
-        self.buffer
-            .write_all(&vec![0u8; (key_count * 16) as usize])?;
+        self.buffer.write_all(&vec![
+            0u8;
+            usize::try_from(key_count)
+                .expect("key_count fits in usize")
+                * 16
+        ])?;
 
         // Build flat data array
         let mut master_float_data = Vec::new();
@@ -2159,7 +2138,7 @@ impl MdlWriter {
         }
 
         // Write Float Data
-        let data_start_pos = headers_start + (key_count as u64 * 16);
+        let data_start_pos = headers_start + u64::from(key_count) * 16;
         self.buffer.set_position(data_start_pos);
 
         let real_data_ptr = u32::try_from(
@@ -2338,7 +2317,7 @@ impl MdlWriter {
 
                 // Backpatch the pointer
                 let save = self.buffer.position();
-                self.buffer.set_position(ptr_array_pos + (i as u64 * 4));
+                self.seek_to(ptr_array_pos, i * 4);
                 write_u32(&mut self.buffer, str_ptr)?;
                 self.buffer.set_position(save);
             }
@@ -2411,8 +2390,7 @@ impl MdlWriter {
         self.buffer.write_all(&[0u8; DANGLY_EXTRA_SIZE])?;
 
         let save = self.buffer.position();
-        self.buffer
-            .set_position(header_pos + dangly_offsets::DISPLACEMENT as u64);
+        self.seek_to(header_pos, dangly_offsets::DISPLACEMENT);
         write_f32(&mut self.buffer, dangly.displacement)?;
         write_f32(&mut self.buffer, dangly.tightness)?;
         write_f32(&mut self.buffer, dangly.period)?;
@@ -2464,8 +2442,7 @@ impl MdlWriter {
 
         // Backpatch CExoArrayList: ptr, count, alloc
         let save_end = self.buffer.position();
-        self.buffer
-            .set_position(dangly_header_pos + dangly_offsets::CONSTRAINTS_PTR as u64);
+        self.seek_to(dangly_header_pos, dangly_offsets::CONSTRAINTS_PTR);
         write_u32(&mut self.buffer, constraints_ptr)?;
         write_u32(&mut self.buffer, constraints_count)?;
         write_u32(&mut self.buffer, constraints_count)?; // alloc = count on disk
@@ -2497,8 +2474,7 @@ impl MdlWriter {
         };
 
         let save = self.buffer.position();
-        self.buffer
-            .set_position(aabb_header_pos + aabb_offsets::TREE_PTR as u64);
+        self.seek_to(aabb_header_pos, aabb_offsets::TREE_PTR);
         write_u32(&mut self.buffer, ptr)?;
         self.buffer.set_position(save);
         Ok(())

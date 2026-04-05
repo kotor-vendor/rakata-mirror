@@ -129,8 +129,18 @@ pub use ifo::write_ifo;
 pub use ifo::write_ifo_to_vec;
 /// Typed IFO model.
 pub use ifo::Ifo;
+/// Typed IFO area list entry model.
+pub use ifo::IfoArea;
+/// Typed IFO cutscene list entry model.
+pub use ifo::IfoCutScene;
 /// Errors produced while reading/writing typed IFO data.
 pub use ifo::IfoError;
+/// Typed IFO expansion list entry model.
+pub use ifo::IfoExpansion;
+/// Typed IFO player list entry model.
+pub use ifo::IfoPlayer;
+/// Typed IFO token entry model.
+pub use ifo::IfoToken;
 /// Shared script hook bundle for door/placeable trap-related scripts.
 pub use shared::CommonTrapScripts;
 /// Shared inventory grid/repository position.

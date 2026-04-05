@@ -4,28 +4,35 @@
 //! identity, entry point, time settings, scripts, and area list.
 //!
 //! ## Scope
-//! - Typed access for module identity, entry point, time/day-night, XP scale.
-//! - Typed area list (`Mod_Area_list`) with per-entry area name.
+//! - Typed access for all root fields from the Ghidra audit.
+//! - Save-game-only fields (calendar state, ID counters, player list, tokens).
+//! - Typed area list (`Mod_Area_list`) with per-entry area name and object ID.
 //! - Typed script hooks (15 module-level event scripts).
-//! - Loss-aware conversion via `source_root` preserves save-game-only fields
-//!   (calendar state, ID counters, player list, tokens, variable tables).
+//! - Typed expansion, cutscene, player, and token lists.
 //!
 //! ## Field Layout (simplified)
 //! ```text
 //! IFO root struct
+//! +-- Mod_IsSaveGame / Mod_IsNWMFile / Mod_NWMResName
+//! +-- Mod_ID / Mod_Creator_ID / Mod_Version
 //! +-- Mod_Tag / Mod_Name / Mod_Description
 //! +-- Mod_Entry_Area / Mod_Entry_X / Mod_Entry_Y / Mod_Entry_Z
 //! +-- Mod_Entry_Dir_X / Mod_Entry_Dir_Y / Mod_StartMovie
 //! +-- Mod_MinPerHour / Mod_DawnHour / Mod_DuskHour / Mod_XPScale
 //! +-- Mod_On* (15 script hooks)
 //! +-- Mod_Area_list[]
-//! |   +-- Area_Name
-//! `-- additional fields preserved via source template
+//! |   +-- Area_Name / ObjectId (save-only)
+//! +-- Mod_Expan_List[] / Mod_CutSceneList[]
+//! +-- Mod_PlayerList[] (save-only) / Mod_Tokens[] (save-only)
+//! +-- Save-game calendar state / ID counters / Mod_Hak
 //! ```
 
 use std::io::{Cursor, Read, Write};
 
-use crate::gff_helpers::{get_f32, get_locstring, get_resref, get_string, get_u8, upsert_field};
+use crate::gff_helpers::{
+    get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u64,
+    get_u8, upsert_field,
+};
 use rakata_core::StrRef;
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
@@ -34,10 +41,73 @@ use rakata_formats::{
 };
 use thiserror::Error;
 
+/// Typed IFO area list entry (`Mod_Area_list`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct IfoArea {
+    /// Area resref (`Area_Name`).
+    pub area_name: String,
+    /// Object ID assigned at runtime in save games (`ObjectId`).
+    pub object_id: u32,
+}
+
+/// Typed IFO expansion list entry (`Mod_Expan_List`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct IfoExpansion {
+    /// Localized expansion name (`Expansion_Name`).
+    pub expansion_name: GffLocalizedString,
+    /// Expansion ID (`Expansion_ID`).
+    pub expansion_id: i32,
+}
+
+/// Typed IFO cutscene list entry (`Mod_CutSceneList`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct IfoCutScene {
+    /// Cutscene resref (`CutScene_Name`).
+    pub cutscene_name: String,
+    /// Cutscene ID (`CutScene_ID`).
+    pub cutscene_id: u32,
+}
+
+/// Typed IFO player list entry (`Mod_PlayerList`, save-only).
+#[derive(Debug, Clone, PartialEq)]
+pub struct IfoPlayer {
+    /// Community name (`Mod_CommntyName`).
+    pub community_name: String,
+    /// Localized first name (`Mod_FirstName`).
+    pub first_name: GffLocalizedString,
+    /// Localized last name (`Mod_LastName`).
+    pub last_name: GffLocalizedString,
+    /// Whether this is the primary player (`Mod_IsPrimaryPlr`).
+    pub is_primary_player: bool,
+}
+
+/// Typed IFO token entry (`Mod_Tokens`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct IfoToken {
+    /// Token number (`Mod_TokensNumber`).
+    pub token_number: u32,
+    /// Token value (`Mod_TokensValue`).
+    pub token_value: String,
+}
+
 /// Typed IFO model built from/to [`Gff`] data.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ifo {
-    // --- Identity ---
+    // --- Root flags ---
+    /// Whether this is a save game (`Mod_IsSaveGame`).
+    pub is_save_game: bool,
+    /// Whether this is an NWM file (`Mod_IsNWMFile`).
+    pub is_nwm_file: bool,
+    /// NWM resource name, only meaningful when `is_nwm_file` is true (`Mod_NWMResName`).
+    pub nwm_res_name: String,
+
+    // --- Module identity ---
+    /// 32-byte module ID blob (`Mod_ID`).
+    pub module_id: Vec<u8>,
+    /// Creator ID (`Mod_Creator_ID`).
+    pub creator_id: i32,
+    /// Module version (`Mod_Version`).
+    pub version: u32,
     /// Module tag (`Mod_Tag`).
     pub tag: String,
     /// Localized module name (`Mod_Name`).
@@ -71,6 +141,44 @@ pub struct Ifo {
     /// XP scale multiplier (`Mod_XPScale`).
     pub xp_scale: u8,
 
+    // --- Save-game-only: calendar state ---
+    /// Game calendar year (`Mod_StartYear`, save-only, default 1340).
+    pub start_year: u32,
+    /// Calendar month (`Mod_StartMonth`, save-only, default 6).
+    pub start_month: u8,
+    /// Calendar day (`Mod_StartDay`, save-only, default 1).
+    pub start_day: u8,
+    /// Calendar hour (`Mod_StartHour`, save-only, default 23).
+    pub start_hour: u8,
+    /// Calendar minute (`Mod_StartMinute`, save-only, default 0).
+    pub start_minute: u16,
+    /// Calendar second (`Mod_StartSecond`, save-only, default 0).
+    pub start_second: u16,
+    /// Calendar millisecond (`Mod_StartMiliSec`, save-only, default 0).
+    pub start_millisecond: u16,
+    /// Transition state (`Mod_Transition`, save-only, default 0).
+    pub transition: u32,
+    /// Paused time-of-day in milliseconds (`Mod_PauseTime`, save-only, default 0).
+    pub pause_time: u32,
+    /// Paused calendar day (`Mod_PauseDay`, save-only, default 0).
+    pub pause_day: u32,
+
+    // --- Save-game-only: ID counters ---
+    /// Next effect ID counter (`Mod_Effect_NxtId`, save-only).
+    pub effect_next_id: u64,
+    /// Next character ID low word (`Mod_NextCharId0`, save-only).
+    pub next_char_id_0: u32,
+    /// Next character ID high word (`Mod_NextCharId1`, save-only).
+    pub next_char_id_1: u32,
+    /// Next object ID low word (`Mod_NextObjId0`, save-only).
+    pub next_obj_id_0: u32,
+    /// Next object ID high word (`Mod_NextObjId1`, save-only).
+    pub next_obj_id_1: u32,
+
+    // --- Save-game-only: Mod_Hak (written but not read by engine) ---
+    /// Hak pack name (`Mod_Hak`, save-only).
+    pub hak: String,
+
     // --- Scripts (15) ---
     /// On-heartbeat script (`Mod_OnHeartbeat`).
     pub on_heartbeat: String,
@@ -103,16 +211,28 @@ pub struct Ifo {
     /// On-equip-item script (`Mod_OnEquipItem`).
     pub on_equip_item: String,
 
-    // --- Area list ---
-    /// Module areas (`Mod_Area_list`). Each entry is an area resref.
-    pub areas: Vec<String>,
-
-    source_root: Option<GffStruct>,
+    // --- Lists ---
+    /// Module areas (`Mod_Area_list`).
+    pub areas: Vec<IfoArea>,
+    /// Expansion list (`Mod_Expan_List`).
+    pub expansion_list: Vec<IfoExpansion>,
+    /// Cutscene list (`Mod_CutSceneList`).
+    pub cutscene_list: Vec<IfoCutScene>,
+    /// Player list (`Mod_PlayerList`, save-only).
+    pub player_list: Vec<IfoPlayer>,
+    /// Token list (`Mod_Tokens`).
+    pub tokens: Vec<IfoToken>,
 }
 
 impl Default for Ifo {
     fn default() -> Self {
         Self {
+            is_save_game: false,
+            is_nwm_file: false,
+            nwm_res_name: String::new(),
+            module_id: Vec::new(),
+            creator_id: 0,
+            version: 0,
             tag: String::new(),
             name: GffLocalizedString::new(StrRef::invalid()),
             description: GffLocalizedString::new(StrRef::invalid()),
@@ -127,6 +247,22 @@ impl Default for Ifo {
             dawn_hour: 6,
             dusk_hour: 18,
             xp_scale: 10,
+            start_year: 1340,
+            start_month: 6,
+            start_day: 1,
+            start_hour: 23,
+            start_minute: 0,
+            start_second: 0,
+            start_millisecond: 0,
+            transition: 0,
+            pause_time: 0,
+            pause_day: 0,
+            effect_next_id: 0,
+            next_char_id_0: 0,
+            next_char_id_1: 0,
+            next_obj_id_0: 0,
+            next_obj_id_1: 0,
+            hak: String::new(),
             on_heartbeat: String::new(),
             on_user_defined: String::new(),
             on_mod_load: String::new(),
@@ -143,7 +279,10 @@ impl Default for Ifo {
             on_player_level_up: String::new(),
             on_equip_item: String::new(),
             areas: Vec::new(),
-            source_root: None,
+            expansion_list: Vec::new(),
+            cutscene_list: Vec::new(),
+            player_list: Vec::new(),
+            tokens: Vec::new(),
         }
     }
 }
@@ -162,15 +301,89 @@ impl Ifo {
 
         let root = &gff.root;
 
+        let is_save_game = get_bool(root, "Mod_IsSaveGame").unwrap_or(false);
+        let is_nwm_file = get_bool(root, "Mod_IsNWMFile").unwrap_or(false);
+        let nwm_res_name = if is_nwm_file {
+            get_string(root, "Mod_NWMResName").unwrap_or_default()
+        } else {
+            String::new()
+        };
+
+        let module_id = match root.field("Mod_ID") {
+            Some(GffValue::Binary(data)) => data.clone(),
+            _ => Vec::new(),
+        };
+
         let areas = match root.field("Mod_Area_list") {
             Some(GffValue::List(elements)) => elements
                 .iter()
-                .filter_map(|s| get_resref(s, "Area_Name"))
+                .map(|s| IfoArea {
+                    area_name: get_resref(s, "Area_Name").unwrap_or_default(),
+                    object_id: get_u32(s, "ObjectId").unwrap_or(0),
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+
+        let expansion_list = match root.field("Mod_Expan_List") {
+            Some(GffValue::List(elements)) => elements
+                .iter()
+                .map(|s| IfoExpansion {
+                    expansion_name: get_locstring(s, "Expansion_Name")
+                        .cloned()
+                        .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
+                    expansion_id: get_i32(s, "Expansion_ID").unwrap_or(0),
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+
+        let cutscene_list = match root.field("Mod_CutSceneList") {
+            Some(GffValue::List(elements)) => elements
+                .iter()
+                .map(|s| IfoCutScene {
+                    cutscene_name: get_resref(s, "CutScene_Name").unwrap_or_default(),
+                    cutscene_id: get_u32(s, "CutScene_ID").unwrap_or(0),
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+
+        let player_list = match root.field("Mod_PlayerList") {
+            Some(GffValue::List(elements)) => elements
+                .iter()
+                .map(|s| IfoPlayer {
+                    community_name: get_string(s, "Mod_CommntyName").unwrap_or_default(),
+                    first_name: get_locstring(s, "Mod_FirstName")
+                        .cloned()
+                        .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
+                    last_name: get_locstring(s, "Mod_LastName")
+                        .cloned()
+                        .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
+                    is_primary_player: get_bool(s, "Mod_IsPrimaryPlr").unwrap_or(false),
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+
+        let tokens_list = match root.field("Mod_Tokens") {
+            Some(GffValue::List(elements)) => elements
+                .iter()
+                .map(|s| IfoToken {
+                    token_number: get_u32(s, "Mod_TokensNumber").unwrap_or(0),
+                    token_value: get_string(s, "Mod_TokensValue").unwrap_or_default(),
+                })
                 .collect(),
             _ => Vec::new(),
         };
 
         Ok(Self {
+            is_save_game,
+            is_nwm_file,
+            nwm_res_name,
+            module_id,
+            creator_id: get_i32(root, "Mod_Creator_ID").unwrap_or(0),
+            version: get_u32(root, "Mod_Version").unwrap_or(0),
             tag: get_string(root, "Mod_Tag").unwrap_or_default(),
             name: get_locstring(root, "Mod_Name")
                 .cloned()
@@ -189,6 +402,22 @@ impl Ifo {
             dawn_hour: get_u8(root, "Mod_DawnHour").unwrap_or(6),
             dusk_hour: get_u8(root, "Mod_DuskHour").unwrap_or(18),
             xp_scale: get_u8(root, "Mod_XPScale").unwrap_or(10),
+            start_year: get_u32(root, "Mod_StartYear").unwrap_or(1340),
+            start_month: get_u8(root, "Mod_StartMonth").unwrap_or(6),
+            start_day: get_u8(root, "Mod_StartDay").unwrap_or(1),
+            start_hour: get_u8(root, "Mod_StartHour").unwrap_or(23),
+            start_minute: get_u16(root, "Mod_StartMinute").unwrap_or(0),
+            start_second: get_u16(root, "Mod_StartSecond").unwrap_or(0),
+            start_millisecond: get_u16(root, "Mod_StartMiliSec").unwrap_or(0),
+            transition: get_u32(root, "Mod_Transition").unwrap_or(0),
+            pause_time: get_u32(root, "Mod_PauseTime").unwrap_or(0),
+            pause_day: get_u32(root, "Mod_PauseDay").unwrap_or(0),
+            effect_next_id: get_u64(root, "Mod_Effect_NxtId").unwrap_or(0),
+            next_char_id_0: get_u32(root, "Mod_NextCharId0").unwrap_or(0),
+            next_char_id_1: get_u32(root, "Mod_NextCharId1").unwrap_or(0),
+            next_obj_id_0: get_u32(root, "Mod_NextObjId0").unwrap_or(0),
+            next_obj_id_1: get_u32(root, "Mod_NextObjId1").unwrap_or(0),
+            hak: get_string(root, "Mod_Hak").unwrap_or_default(),
             on_heartbeat: get_resref(root, "Mod_OnHeartbeat").unwrap_or_default(),
             on_user_defined: get_resref(root, "Mod_OnUsrDefined").unwrap_or_default(),
             on_mod_load: get_resref(root, "Mod_OnModLoad").unwrap_or_default(),
@@ -205,20 +434,52 @@ impl Ifo {
             on_player_level_up: get_resref(root, "Mod_OnPlrLvlUp").unwrap_or_default(),
             on_equip_item: get_resref(root, "Mod_OnEquipItem").unwrap_or_default(),
             areas,
-            source_root: Some(root.clone()),
+            expansion_list,
+            cutscene_list,
+            player_list,
+            tokens: tokens_list,
         })
     }
 
     /// Converts this typed IFO value into a GFF container.
     ///
-    /// If this value originated from [`Self::from_gff`], unmodeled fields are
-    /// preserved by mutating a cloned source template.
+    /// Builds the GFF root from scratch using only modeled fields.
     pub fn to_gff(&self) -> Gff {
-        let mut root = self
-            .source_root
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(-1));
+        let mut root = GffStruct::new(-1);
 
+        // --- Root flags ---
+        upsert_field(
+            &mut root,
+            "Mod_IsSaveGame",
+            GffValue::UInt8(u8::from(self.is_save_game)),
+        );
+        upsert_field(
+            &mut root,
+            "Mod_IsNWMFile",
+            GffValue::UInt8(u8::from(self.is_nwm_file)),
+        );
+        if self.is_nwm_file {
+            upsert_field(
+                &mut root,
+                "Mod_NWMResName",
+                GffValue::String(self.nwm_res_name.clone()),
+            );
+        }
+
+        // --- Module identity ---
+        if !self.module_id.is_empty() {
+            upsert_field(
+                &mut root,
+                "Mod_ID",
+                GffValue::Binary(self.module_id.clone()),
+            );
+        }
+        upsert_field(
+            &mut root,
+            "Mod_Creator_ID",
+            GffValue::Int32(self.creator_id),
+        );
+        upsert_field(&mut root, "Mod_Version", GffValue::UInt32(self.version));
         upsert_field(&mut root, "Mod_Tag", GffValue::String(self.tag.clone()));
         upsert_field(
             &mut root,
@@ -230,6 +491,8 @@ impl Ifo {
             "Mod_Description",
             GffValue::LocalizedString(self.description.clone()),
         );
+
+        // --- Entry point ---
         upsert_field(
             &mut root,
             "Mod_StartMovie",
@@ -253,6 +516,8 @@ impl Ifo {
             "Mod_Entry_Dir_Y",
             GffValue::Single(self.entry_dir_y),
         );
+
+        // --- Time / day-night ---
         upsert_field(
             &mut root,
             "Mod_MinPerHour",
@@ -262,7 +527,79 @@ impl Ifo {
         upsert_field(&mut root, "Mod_DuskHour", GffValue::UInt8(self.dusk_hour));
         upsert_field(&mut root, "Mod_XPScale", GffValue::UInt8(self.xp_scale));
 
-        // Scripts
+        // --- Save-game-only: calendar state ---
+        upsert_field(
+            &mut root,
+            "Mod_StartYear",
+            GffValue::UInt32(self.start_year),
+        );
+        upsert_field(
+            &mut root,
+            "Mod_StartMonth",
+            GffValue::UInt8(self.start_month),
+        );
+        upsert_field(&mut root, "Mod_StartDay", GffValue::UInt8(self.start_day));
+        upsert_field(&mut root, "Mod_StartHour", GffValue::UInt8(self.start_hour));
+        upsert_field(
+            &mut root,
+            "Mod_StartMinute",
+            GffValue::UInt16(self.start_minute),
+        );
+        upsert_field(
+            &mut root,
+            "Mod_StartSecond",
+            GffValue::UInt16(self.start_second),
+        );
+        upsert_field(
+            &mut root,
+            "Mod_StartMiliSec",
+            GffValue::UInt16(self.start_millisecond),
+        );
+        upsert_field(
+            &mut root,
+            "Mod_Transition",
+            GffValue::UInt32(self.transition),
+        );
+        upsert_field(
+            &mut root,
+            "Mod_PauseTime",
+            GffValue::UInt32(self.pause_time),
+        );
+        upsert_field(&mut root, "Mod_PauseDay", GffValue::UInt32(self.pause_day));
+
+        // --- Save-game-only: ID counters ---
+        upsert_field(
+            &mut root,
+            "Mod_Effect_NxtId",
+            GffValue::UInt64(self.effect_next_id),
+        );
+        upsert_field(
+            &mut root,
+            "Mod_NextCharId0",
+            GffValue::UInt32(self.next_char_id_0),
+        );
+        upsert_field(
+            &mut root,
+            "Mod_NextCharId1",
+            GffValue::UInt32(self.next_char_id_1),
+        );
+        upsert_field(
+            &mut root,
+            "Mod_NextObjId0",
+            GffValue::UInt32(self.next_obj_id_0),
+        );
+        upsert_field(
+            &mut root,
+            "Mod_NextObjId1",
+            GffValue::UInt32(self.next_obj_id_1),
+        );
+
+        // --- Save-game-only: Mod_Hak ---
+        if !self.hak.is_empty() {
+            upsert_field(&mut root, "Mod_Hak", GffValue::String(self.hak.clone()));
+        }
+
+        // --- Scripts ---
         upsert_field(
             &mut root,
             "Mod_OnHeartbeat",
@@ -339,18 +676,101 @@ impl Ifo {
             GffValue::ResRef(self.on_equip_item.clone()),
         );
 
-        // Area list — rebuild from typed data. We only model the area name;
-        // ObjectId is save-game-only and not present in template IFO files.
+        // --- Area list ---
         let area_structs: Vec<GffStruct> = self
             .areas
             .iter()
-            .map(|name| {
+            .map(|area| {
                 let mut s = GffStruct::new(6);
-                s.push_field("Area_Name", GffValue::ResRef(name.clone()));
+                s.push_field("Area_Name", GffValue::ResRef(area.area_name.clone()));
+                if area.object_id != 0 {
+                    s.push_field("ObjectId", GffValue::UInt32(area.object_id));
+                }
                 s
             })
             .collect();
         upsert_field(&mut root, "Mod_Area_list", GffValue::List(area_structs));
+
+        // --- Expansion list ---
+        let expansion_structs: Vec<GffStruct> = self
+            .expansion_list
+            .iter()
+            .map(|exp| {
+                let mut s = GffStruct::new(0);
+                s.push_field(
+                    "Expansion_Name",
+                    GffValue::LocalizedString(exp.expansion_name.clone()),
+                );
+                s.push_field("Expansion_ID", GffValue::Int32(exp.expansion_id));
+                s
+            })
+            .collect();
+        upsert_field(
+            &mut root,
+            "Mod_Expan_List",
+            GffValue::List(expansion_structs),
+        );
+
+        // --- Cutscene list ---
+        let cutscene_structs: Vec<GffStruct> = self
+            .cutscene_list
+            .iter()
+            .map(|cs| {
+                let mut s = GffStruct::new(1);
+                s.push_field("CutScene_Name", GffValue::ResRef(cs.cutscene_name.clone()));
+                s.push_field("CutScene_ID", GffValue::UInt32(cs.cutscene_id));
+                s
+            })
+            .collect();
+        upsert_field(
+            &mut root,
+            "Mod_CutSceneList",
+            GffValue::List(cutscene_structs),
+        );
+
+        // --- Player list ---
+        if !self.player_list.is_empty() {
+            let player_structs: Vec<GffStruct> = self
+                .player_list
+                .iter()
+                .map(|p| {
+                    let mut s = GffStruct::new(0);
+                    s.push_field(
+                        "Mod_CommntyName",
+                        GffValue::String(p.community_name.clone()),
+                    );
+                    s.push_field(
+                        "Mod_FirstName",
+                        GffValue::LocalizedString(p.first_name.clone()),
+                    );
+                    s.push_field(
+                        "Mod_LastName",
+                        GffValue::LocalizedString(p.last_name.clone()),
+                    );
+                    s.push_field(
+                        "Mod_IsPrimaryPlr",
+                        GffValue::UInt8(u8::from(p.is_primary_player)),
+                    );
+                    s
+                })
+                .collect();
+            upsert_field(&mut root, "Mod_PlayerList", GffValue::List(player_structs));
+        }
+
+        // --- Tokens ---
+        if !self.tokens.is_empty() {
+            let token_structs: Vec<GffStruct> = self
+                .tokens
+                .iter()
+                .map(|t| {
+                    let mut s = GffStruct::new(7);
+                    s.push_field("Mod_TokensNumber", GffValue::UInt32(t.token_number));
+                    s.push_field("Mod_TokensValue", GffValue::String(t.token_value.clone()));
+                    s
+                })
+                .collect();
+            upsert_field(&mut root, "Mod_Tokens", GffValue::List(token_structs));
+        }
 
         Gff::new(*b"IFO ", root)
     }
@@ -870,6 +1290,11 @@ mod tests {
     /// Build a minimal IFO GFF for testing.
     fn make_test_ifo_gff() -> Gff {
         let mut root = GffStruct::new(-1);
+        root.push_field("Mod_IsSaveGame", GffValue::UInt8(0));
+        root.push_field("Mod_IsNWMFile", GffValue::UInt8(0));
+        root.push_field("Mod_ID", GffValue::Binary(vec![0xAB; 32]));
+        root.push_field("Mod_Creator_ID", GffValue::Int32(42));
+        root.push_field("Mod_Version", GffValue::UInt32(3));
         root.push_field("Mod_Tag", GffValue::String("end_m01aa".into()));
         root.push_field(
             "Mod_Name",
@@ -914,7 +1339,103 @@ mod tests {
         a2.push_field("Area_Name", GffValue::ResRef("m01ab".into()));
         root.push_field("Mod_Area_list", GffValue::List(vec![a1, a2]));
 
+        // Empty expansion and cutscene lists.
+        root.push_field("Mod_Expan_List", GffValue::List(Vec::new()));
+        root.push_field("Mod_CutSceneList", GffValue::List(Vec::new()));
+
         Gff::new(*b"IFO ", root)
+    }
+
+    /// Build a save-game IFO GFF with all fields populated.
+    fn make_save_game_ifo_gff() -> Gff {
+        let mut gff = make_test_ifo_gff();
+        // Flip save-game flag.
+        for field in &mut gff.root.fields {
+            if field.label == "Mod_IsSaveGame" {
+                field.value = GffValue::UInt8(1);
+            }
+        }
+
+        // Save-game calendar state.
+        gff.root.push_field("Mod_StartYear", GffValue::UInt32(1340));
+        gff.root.push_field("Mod_StartMonth", GffValue::UInt8(6));
+        gff.root.push_field("Mod_StartDay", GffValue::UInt8(1));
+        gff.root.push_field("Mod_StartHour", GffValue::UInt8(23));
+        gff.root.push_field("Mod_StartMinute", GffValue::UInt16(30));
+        gff.root.push_field("Mod_StartSecond", GffValue::UInt16(15));
+        gff.root
+            .push_field("Mod_StartMiliSec", GffValue::UInt16(500));
+        gff.root.push_field("Mod_Transition", GffValue::UInt32(1));
+        gff.root.push_field("Mod_PauseTime", GffValue::UInt32(1000));
+        gff.root.push_field("Mod_PauseDay", GffValue::UInt32(5));
+
+        // ID counters.
+        gff.root
+            .push_field("Mod_Effect_NxtId", GffValue::UInt64(999));
+        gff.root.push_field("Mod_NextCharId0", GffValue::UInt32(10));
+        gff.root.push_field("Mod_NextCharId1", GffValue::UInt32(20));
+        gff.root.push_field("Mod_NextObjId0", GffValue::UInt32(100));
+        gff.root.push_field("Mod_NextObjId1", GffValue::UInt32(200));
+
+        // Hak.
+        gff.root
+            .push_field("Mod_Hak", GffValue::String("my_hak".into()));
+
+        // Area with ObjectId.
+        gff.root.fields.retain(|f| f.label != "Mod_Area_list");
+        let mut a1 = GffStruct::new(6);
+        a1.push_field("Area_Name", GffValue::ResRef("m01aa".into()));
+        a1.push_field("ObjectId", GffValue::UInt32(0x7F00_0001));
+        gff.root
+            .push_field("Mod_Area_list", GffValue::List(vec![a1]));
+
+        // Player list.
+        let mut player = GffStruct::new(0);
+        player.push_field("Mod_CommntyName", GffValue::String("TestPlayer".into()));
+        use rakata_formats::GffLocalizedSubstring;
+        let first = GffLocalizedString {
+            string_ref: StrRef::invalid(),
+            substrings: vec![GffLocalizedSubstring {
+                string_id: 0,
+                text: "Revan".into(),
+            }],
+        };
+        player.push_field("Mod_FirstName", GffValue::LocalizedString(first));
+        player.push_field(
+            "Mod_LastName",
+            GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
+        );
+        player.push_field("Mod_IsPrimaryPlr", GffValue::UInt8(1));
+        gff.root
+            .push_field("Mod_PlayerList", GffValue::List(vec![player]));
+
+        // Tokens.
+        let mut token = GffStruct::new(7);
+        token.push_field("Mod_TokensNumber", GffValue::UInt32(0));
+        token.push_field("Mod_TokensValue", GffValue::String("Revan".into()));
+        gff.root
+            .push_field("Mod_Tokens", GffValue::List(vec![token]));
+
+        // Expansion list.
+        gff.root.fields.retain(|f| f.label != "Mod_Expan_List");
+        let mut exp = GffStruct::new(0);
+        exp.push_field(
+            "Expansion_Name",
+            GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(100))),
+        );
+        exp.push_field("Expansion_ID", GffValue::Int32(1));
+        gff.root
+            .push_field("Mod_Expan_List", GffValue::List(vec![exp]));
+
+        // Cutscene list.
+        gff.root.fields.retain(|f| f.label != "Mod_CutSceneList");
+        let mut cs = GffStruct::new(1);
+        cs.push_field("CutScene_Name", GffValue::ResRef("cs_intro".into()));
+        cs.push_field("CutScene_ID", GffValue::UInt32(0));
+        gff.root
+            .push_field("Mod_CutSceneList", GffValue::List(vec![cs]));
+
+        gff
     }
 
     #[test]
@@ -936,6 +1457,19 @@ mod tests {
         assert_eq!(ifo.dawn_hour, 6);
         assert_eq!(ifo.dusk_hour, 18);
         assert_eq!(ifo.xp_scale, 10);
+    }
+
+    #[test]
+    fn reads_root_identity_fields() {
+        let gff = make_test_ifo_gff();
+        let ifo = Ifo::from_gff(&gff).expect("must parse");
+
+        assert!(!ifo.is_save_game);
+        assert!(!ifo.is_nwm_file);
+        assert!(ifo.nwm_res_name.is_empty());
+        assert_eq!(ifo.module_id, vec![0xAB; 32]);
+        assert_eq!(ifo.creator_id, 42);
+        assert_eq!(ifo.version, 3);
     }
 
     #[test]
@@ -965,30 +1499,96 @@ mod tests {
         let gff = make_test_ifo_gff();
         let ifo = Ifo::from_gff(&gff).expect("must parse");
 
-        assert_eq!(ifo.areas, vec!["m01aa", "m01ab"]);
+        assert_eq!(ifo.areas.len(), 2);
+        assert_eq!(ifo.areas[0].area_name, "m01aa");
+        assert_eq!(ifo.areas[0].object_id, 0);
+        assert_eq!(ifo.areas[1].area_name, "m01ab");
+        assert_eq!(ifo.areas[1].object_id, 0);
     }
 
     #[test]
-    fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = make_test_ifo_gff();
-        gff.root.push_field("Mod_StartYear", GffValue::UInt32(2003));
-        gff.root
-            .push_field("RustUnmodeledField", GffValue::UInt32(555_444));
+    fn reads_save_game_fields() {
+        let gff = make_save_game_ifo_gff();
+        let ifo = Ifo::from_gff(&gff).expect("must parse");
 
+        assert!(ifo.is_save_game);
+        assert_eq!(ifo.start_year, 1340);
+        assert_eq!(ifo.start_month, 6);
+        assert_eq!(ifo.start_day, 1);
+        assert_eq!(ifo.start_hour, 23);
+        assert_eq!(ifo.start_minute, 30);
+        assert_eq!(ifo.start_second, 15);
+        assert_eq!(ifo.start_millisecond, 500);
+        assert_eq!(ifo.transition, 1);
+        assert_eq!(ifo.pause_time, 1000);
+        assert_eq!(ifo.pause_day, 5);
+        assert_eq!(ifo.effect_next_id, 999);
+        assert_eq!(ifo.next_char_id_0, 10);
+        assert_eq!(ifo.next_char_id_1, 20);
+        assert_eq!(ifo.next_obj_id_0, 100);
+        assert_eq!(ifo.next_obj_id_1, 200);
+        assert_eq!(ifo.hak, "my_hak");
+    }
+
+    #[test]
+    fn reads_area_object_id() {
+        let gff = make_save_game_ifo_gff();
+        let ifo = Ifo::from_gff(&gff).expect("must parse");
+
+        assert_eq!(ifo.areas.len(), 1);
+        assert_eq!(ifo.areas[0].area_name, "m01aa");
+        assert_eq!(ifo.areas[0].object_id, 0x7F00_0001);
+    }
+
+    #[test]
+    fn reads_player_list() {
+        let gff = make_save_game_ifo_gff();
+        let ifo = Ifo::from_gff(&gff).expect("must parse");
+
+        assert_eq!(ifo.player_list.len(), 1);
+        assert_eq!(ifo.player_list[0].community_name, "TestPlayer");
+        assert!(ifo.player_list[0].is_primary_player);
+        assert_eq!(ifo.player_list[0].first_name.substrings[0].text, "Revan");
+    }
+
+    #[test]
+    fn reads_tokens() {
+        let gff = make_save_game_ifo_gff();
+        let ifo = Ifo::from_gff(&gff).expect("must parse");
+
+        assert_eq!(ifo.tokens.len(), 1);
+        assert_eq!(ifo.tokens[0].token_number, 0);
+        assert_eq!(ifo.tokens[0].token_value, "Revan");
+    }
+
+    #[test]
+    fn reads_expansion_list() {
+        let gff = make_save_game_ifo_gff();
+        let ifo = Ifo::from_gff(&gff).expect("must parse");
+
+        assert_eq!(ifo.expansion_list.len(), 1);
+        assert_eq!(ifo.expansion_list[0].expansion_name.string_ref.raw(), 100);
+        assert_eq!(ifo.expansion_list[0].expansion_id, 1);
+    }
+
+    #[test]
+    fn reads_cutscene_list() {
+        let gff = make_save_game_ifo_gff();
+        let ifo = Ifo::from_gff(&gff).expect("must parse");
+
+        assert_eq!(ifo.cutscene_list.len(), 1);
+        assert_eq!(ifo.cutscene_list[0].cutscene_name, "cs_intro");
+        assert_eq!(ifo.cutscene_list[0].cutscene_id, 0);
+    }
+
+    #[test]
+    fn all_fields_survive_typed_roundtrip() {
+        let gff = make_save_game_ifo_gff();
         let ifo = Ifo::from_gff(&gff).expect("typed parse");
-        let rebuilt = ifo.to_gff();
+        let bytes = write_ifo_to_vec(&ifo).expect("write succeeds");
+        let reparsed = read_ifo_from_bytes(&bytes).expect("reparse succeeds");
 
-        let year = rebuilt
-            .root
-            .field("Mod_StartYear")
-            .expect("save-game field must remain");
-        assert_eq!(year, &GffValue::UInt32(2003));
-
-        let extra = rebuilt
-            .root
-            .field("RustUnmodeledField")
-            .expect("unmodeled field must remain");
-        assert_eq!(extra, &GffValue::UInt32(555_444));
+        assert_eq!(ifo, reparsed);
     }
 
     #[test]
@@ -998,7 +1598,10 @@ mod tests {
         ifo.tag = "end_m01ab".to_string();
         ifo.entry_area = "m01ab".to_string();
         ifo.entry_x = 50.0;
-        ifo.areas.push("m01ac".to_string());
+        ifo.areas.push(IfoArea {
+            area_name: "m01ac".into(),
+            object_id: 0,
+        });
 
         let bytes = write_ifo_to_vec(&ifo).expect("write succeeds");
         let reparsed = read_ifo_from_bytes(&bytes).expect("reparse succeeds");
@@ -1006,7 +1609,8 @@ mod tests {
         assert_eq!(reparsed.tag, "end_m01ab");
         assert_eq!(reparsed.entry_area, "m01ab");
         assert_eq!(reparsed.entry_x, 50.0);
-        assert_eq!(reparsed.areas, vec!["m01aa", "m01ab", "m01ac"]);
+        assert_eq!(reparsed.areas.len(), 3);
+        assert_eq!(reparsed.areas[2].area_name, "m01ac");
     }
 
     #[test]
@@ -1014,7 +1618,7 @@ mod tests {
         let gff = make_test_ifo_gff();
         let bytes = {
             let mut c = Cursor::new(Vec::new());
-            write_gff(&mut c, &gff).unwrap();
+            write_gff(&mut c, &gff).expect("test fixture must be valid");
             c.into_inner()
         };
 
@@ -1077,18 +1681,59 @@ mod tests {
     #[test]
     fn schema_lists_have_children() {
         let schema = Ifo::schema();
-        let expan = schema.iter().find(|f| f.label == "Mod_Expan_List").unwrap();
-        assert_eq!(expan.children.unwrap().len(), 2);
+        let expan = schema
+            .iter()
+            .find(|f| f.label == "Mod_Expan_List")
+            .expect("test fixture must be valid");
+        assert_eq!(expan.children.expect("test fixture must be valid").len(), 2);
         let cutscene = schema
             .iter()
             .find(|f| f.label == "Mod_CutSceneList")
-            .unwrap();
-        assert_eq!(cutscene.children.unwrap().len(), 2);
-        let area = schema.iter().find(|f| f.label == "Mod_Area_list").unwrap();
-        assert_eq!(area.children.unwrap().len(), 2);
-        let player = schema.iter().find(|f| f.label == "Mod_PlayerList").unwrap();
-        assert_eq!(player.children.unwrap().len(), 4);
-        let tokens = schema.iter().find(|f| f.label == "Mod_Tokens").unwrap();
-        assert_eq!(tokens.children.unwrap().len(), 2);
+            .expect("test fixture must be valid");
+        assert_eq!(
+            cutscene.children.expect("test fixture must be valid").len(),
+            2
+        );
+        let area = schema
+            .iter()
+            .find(|f| f.label == "Mod_Area_list")
+            .expect("test fixture must be valid");
+        assert_eq!(area.children.expect("test fixture must be valid").len(), 2);
+        let player = schema
+            .iter()
+            .find(|f| f.label == "Mod_PlayerList")
+            .expect("test fixture must be valid");
+        assert_eq!(
+            player.children.expect("test fixture must be valid").len(),
+            4
+        );
+        let tokens = schema
+            .iter()
+            .find(|f| f.label == "Mod_Tokens")
+            .expect("test fixture must be valid");
+        assert_eq!(
+            tokens.children.expect("test fixture must be valid").len(),
+            2
+        );
+    }
+
+    #[test]
+    fn nwm_res_name_only_read_when_nwm_file() {
+        let mut gff = make_test_ifo_gff();
+        gff.root
+            .push_field("Mod_NWMResName", GffValue::String("some_nwm".into()));
+
+        // With IsNWMFile=0, nwm_res_name should be empty.
+        let ifo = Ifo::from_gff(&gff).expect("must parse");
+        assert!(ifo.nwm_res_name.is_empty());
+
+        // Set IsNWMFile=1.
+        for field in &mut gff.root.fields {
+            if field.label == "Mod_IsNWMFile" {
+                field.value = GffValue::UInt8(1);
+            }
+        }
+        let ifo = Ifo::from_gff(&gff).expect("must parse");
+        assert_eq!(ifo.nwm_res_name, "some_nwm");
     }
 }

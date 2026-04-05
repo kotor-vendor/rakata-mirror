@@ -151,6 +151,19 @@ pub(crate) fn get_f32(structure: &GffStruct, label: &str) -> Option<f32> {
     }
 }
 
+/// Reads a `u64` from compatible integer field encodings.
+pub(crate) fn get_u64(structure: &GffStruct, label: &str) -> Option<u64> {
+    match structure.field(label) {
+        Some(GffValue::UInt64(value)) => Some(*value),
+        Some(GffValue::UInt32(value)) => Some(u64::from(*value)),
+        Some(GffValue::Int64(value)) => u64::try_from(*value).ok(),
+        Some(GffValue::Int32(value)) => u64::try_from(*value).ok(),
+        Some(GffValue::UInt16(value)) => Some(u64::from(*value)),
+        Some(GffValue::UInt8(value)) => Some(u64::from(*value)),
+        _ => None,
+    }
+}
+
 /// Reads a boolean from numeric fields (non-zero is true).
 pub(crate) fn get_bool(structure: &GffStruct, label: &str) -> Option<bool> {
     match structure.field(label) {

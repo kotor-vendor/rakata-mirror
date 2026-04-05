@@ -3,9 +3,9 @@
 //! UTD resources are GFF-backed door templates.
 //!
 //! ## Scope of this slice
-//! - Typed access for high-value door identity/state/script/link fields.
+//! - Typed access for all door identity/state/script/link fields.
 //! - K1-aligned read defaults for door booleans observed in `LoadDoor`.
-//! - Loss-aware conversion by preserving unmodeled fields through source templates.
+//! - Superset-correct: all fields are modeled, no passthrough needed.
 //!
 //! ## Field Layout (simplified)
 //! ```text
@@ -15,7 +15,6 @@
 //! +-- Lock + trap + durability fields
 //! +-- Script hooks (OnClosed/OnDamaged/...)
 //! +-- Transition fields (LinkedTo/LinkedToFlags/LinkedToModule/TransitionDestination)
-//! `-- additional fields preserved via source template
 //! ```
 
 use std::io::{Cursor, Read, Write};
@@ -162,7 +161,6 @@ pub struct Utd {
     pub transition_destination: GffLocalizedString,
     /// Load screen id (`LoadScreenID`).
     pub loadscreen_id: u16,
-    source_root: Option<GffStruct>,
 }
 
 impl Default for Utd {
@@ -231,7 +229,6 @@ impl Default for Utd {
             linked_to_module: String::new(),
             transition_destination: GffLocalizedString::new(StrRef::invalid()),
             loadscreen_id: 0,
-            source_root: None,
         }
     }
 }
@@ -403,19 +400,12 @@ impl Utd {
                 .cloned()
                 .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
             loadscreen_id: get_u16(root, "LoadScreenID").unwrap_or(0),
-            source_root: Some(root.clone()),
         })
     }
 
     /// Converts this typed UTD value into a GFF container.
-    ///
-    /// If this value originated from [`Self::from_gff`], unmodeled fields are
-    /// preserved by mutating a cloned source template.
     pub fn to_gff(&self) -> Gff {
-        let mut root = self
-            .source_root
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(-1));
+        let mut root = GffStruct::new(-1);
 
         upsert_field(
             &mut root,
@@ -1127,19 +1117,11 @@ mod tests {
     }
 
     #[test]
-    fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(TEST_UTD).expect("fixture must parse");
-        gff.root
-            .push_field("RustUnmodeledField", GffValue::UInt32(654_321));
-
-        let utd = Utd::from_gff(&gff).expect("typed parse");
-        let rebuilt = utd.to_gff();
-
-        let extra = rebuilt
-            .root
-            .field("RustUnmodeledField")
-            .expect("unmodeled field must remain");
-        assert_eq!(extra, &GffValue::UInt32(654_321));
+    fn all_fields_survive_typed_roundtrip() {
+        let utd = read_utd_from_bytes(TEST_UTD).expect("fixture must parse");
+        let bytes = write_utd_to_vec(&utd).expect("write succeeds");
+        let reparsed = read_utd_from_bytes(&bytes).expect("reparse succeeds");
+        assert_eq!(reparsed, utd);
     }
 
     #[test]

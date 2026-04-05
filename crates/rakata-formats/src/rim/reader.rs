@@ -164,13 +164,22 @@ mod tests {
     use super::*;
     use crate::rim::write_rim_to_vec;
 
-    const PYKOTOR_TEST_RIM: &[u8] = include_bytes!("../../../../fixtures/test.rim");
-    const PYKOTOR_CAPSULE_RIM: &[u8] = include_bytes!("../../../../fixtures/capsule.rim");
-    const PYKOTOR_CORRUPTED_RIM: &[u8] = include_bytes!("../../../../fixtures/test_corrupted.rim");
+    const TEST_RIM: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.rim"
+    ));
+    const CAPSULE_RIM: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/capsule.rim"
+    ));
+    const CORRUPTED_RIM: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test_corrupted.rim"
+    ));
 
     #[test]
-    fn parses_pykotor_rim_fixture() {
-        let rim = read_rim_from_bytes(PYKOTOR_TEST_RIM).expect("fixture should parse");
+    fn parses_rim_fixture() {
+        let rim = read_rim_from_bytes(TEST_RIM).expect("fixture should parse");
         assert_eq!(rim.resources.len(), 3);
         assert_eq!(rim.resource("1", 10), Some(b"abc".as_slice()));
         assert_eq!(rim.resource("2", 10), Some(b"def".as_slice()));
@@ -178,8 +187,8 @@ mod tests {
     }
 
     #[test]
-    fn parses_real_rim_fixture() {
-        let rim = read_rim_from_bytes(PYKOTOR_CAPSULE_RIM).expect("fixture should parse");
+    fn parses_capsule_rim_fixture() {
+        let rim = read_rim_from_bytes(CAPSULE_RIM).expect("fixture should parse");
         assert_eq!(rim.resources.len(), 3);
         assert_eq!(rim.resources[0].resref, "m13aa");
         assert!(!rim.resources[0].data.is_empty());
@@ -214,7 +223,7 @@ mod tests {
 
     #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
-        let parsed = read_rim_from_bytes(PYKOTOR_TEST_RIM).expect("fixture should parse");
+        let parsed = read_rim_from_bytes(TEST_RIM).expect("fixture should parse");
         let bytes = write_rim_to_vec(&parsed).expect("write should succeed");
         let reparsed = read_rim_from_bytes(&bytes).expect("re-read should succeed");
         assert_eq!(reparsed, parsed);
@@ -222,7 +231,7 @@ mod tests {
 
     #[test]
     fn writer_is_deterministic_for_parsed_fixture() {
-        let parsed = read_rim_from_bytes(PYKOTOR_TEST_RIM).expect("fixture should parse");
+        let parsed = read_rim_from_bytes(TEST_RIM).expect("fixture should parse");
         let first = write_rim_to_vec(&parsed).expect("first write should succeed");
         let second = write_rim_to_vec(&parsed).expect("second write should succeed");
         assert_eq!(first, second, "canonical RIM writer output drifted");
@@ -255,7 +264,7 @@ mod tests {
 
     #[test]
     fn canonical_mode_falls_back_when_keys_offset_is_zero() {
-        let mut bytes = PYKOTOR_TEST_RIM.to_vec();
+        let mut bytes = TEST_RIM.to_vec();
         bytes[16..20].copy_from_slice(&0_u32.to_le_bytes());
 
         let rim = read_rim_from_bytes_with_options(
@@ -271,7 +280,7 @@ mod tests {
 
     #[test]
     fn strict_mode_rejects_zero_keys_offset() {
-        let mut bytes = PYKOTOR_TEST_RIM.to_vec();
+        let mut bytes = TEST_RIM.to_vec();
         bytes[16..20].copy_from_slice(&0_u32.to_le_bytes());
 
         let err = read_rim_from_bytes_with_options(
@@ -286,7 +295,7 @@ mod tests {
 
     #[test]
     fn rejects_malformed_fixture_with_invalid_key_offset() {
-        let err = read_rim_from_bytes(PYKOTOR_CORRUPTED_RIM).expect_err("must fail");
+        let err = read_rim_from_bytes(CORRUPTED_RIM).expect_err("must fail");
         assert!(matches!(
             err,
             RimBinaryError::InvalidHeader(_) | RimBinaryError::InvalidData(_)

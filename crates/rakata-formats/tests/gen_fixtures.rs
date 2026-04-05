@@ -9,9 +9,9 @@
 
 use rakata_formats::{
     pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_erf_to_vec, write_key_to_vec,
-    write_ltr_to_vec, write_lyt_to_vec, write_tpc_to_vec, write_twoda_to_vec, write_vis_to_vec,
-    Erf, ErfFileType, Key, Ltr, Lyt, LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion, Tpc,
-    TpcHeader, Vec3, Vis,
+    write_ltr_to_vec, write_lyt_to_vec, write_rim_to_vec, write_tpc_to_vec, write_twoda_to_vec,
+    write_vis_to_vec, Erf, ErfFileType, Key, Ltr, Lyt, LytDoorHook, LytObstacle, LytRoom, LytTrack,
+    Quaternion, Rim, Tpc, TpcHeader, Vec3, Vis,
 };
 
 fn fixtures_dir() -> std::path::PathBuf {
@@ -290,4 +290,61 @@ fn generate_test_erf() {
     let path = fixtures_dir().join("test.erf");
     std::fs::write(&path, &bytes).expect("write fixture to disk");
     println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/test.rim` from a synthetic RIM archive.
+///
+/// Three resources with resrefs "1", "2", "3" (type id 10) containing
+/// payloads "abc", "def", "ghi". Same structure as `test.erf` but in RIM
+/// format.
+#[test]
+#[ignore]
+fn generate_test_rim() {
+    let mut rim = Rim::new();
+    rim.push_resource("1", 10, b"abc".to_vec());
+    rim.push_resource("2", 10, b"def".to_vec());
+    rim.push_resource("3", 10, b"ghi".to_vec());
+
+    let bytes = write_rim_to_vec(&rim).expect("write should succeed");
+    let path = fixtures_dir().join("test.rim");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/capsule.rim` from a synthetic RIM archive.
+///
+/// Three resources named "m13aa" with KotOR module resource types
+/// (ARE=2012, GIT=2023, IFO=2014) containing short placeholder payloads.
+#[test]
+#[ignore]
+fn generate_capsule_rim() {
+    let mut rim = Rim::new();
+    rim.push_resource("m13aa", 2012, b"are-placeholder".to_vec());
+    rim.push_resource("m13aa", 2023, b"git-placeholder".to_vec());
+    rim.push_resource("module", 2014, b"ifo-placeholder".to_vec());
+
+    let bytes = write_rim_to_vec(&rim).expect("write should succeed");
+    let path = fixtures_dir().join("capsule.rim");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/test_corrupted.rim` with an invalid key-table offset.
+///
+/// The file has a valid RIM magic and version but the keys-offset field
+/// points well past end-of-file, causing the reader to reject it.
+#[test]
+#[ignore]
+fn generate_corrupted_rim() {
+    let mut header = vec![0u8; 120]; // RIM header size
+    header[0..4].copy_from_slice(b"RIM ");
+    header[4..8].copy_from_slice(b"V1.0");
+    // entry_count = 3
+    header[12..16].copy_from_slice(&3u32.to_le_bytes());
+    // keys_offset = 0xFFFF_0000 (well past EOF)
+    header[16..20].copy_from_slice(&0xFFFF_0000u32.to_le_bytes());
+
+    let path = fixtures_dir().join("test_corrupted.rim");
+    std::fs::write(&path, &header).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", header.len(), path.display());
 }

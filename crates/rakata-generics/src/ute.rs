@@ -7,20 +7,32 @@
 //! - Typed access for encounter identity, spawn config, difficulty, and scripts.
 //! - Typed creature list (`CreatureList`) with per-entry template, CR, and
 //!   single-spawn flag.
-//! - Loss-aware conversion via `source_root` preserves instance-level fields
-//!   (position, geometry, spawn points) and save-game runtime state.
+//! - Position, runtime state, area tracking, geometry, spawn points, area list,
+//!   and spawn list are all fully modeled.
 //!
-//! ## Field Layout (simplified)
+//! ## Field Layout
 //! ```text
 //! UTE root struct
 //! +-- TemplateResRef / Tag / LocalizedName / Comment / PaletteID
 //! +-- Active / Reset / ResetTime / Respawns / SpawnOption
 //! +-- MaxCreatures / RecCreatures / PlayerOnly / Faction
 //! +-- DifficultyIndex / Difficulty
+//! +-- XPosition / YPosition / ZPosition
 //! +-- OnEntered / OnExit / OnHeartbeat / OnExhausted / OnUserDefined
+//! +-- NumberSpawned / HeartbeatDay / HeartbeatTime / LastSpawnDay
+//! +-- LastSpawnTime / LastEntered / LastLeft / Started / Exhausted
+//! +-- CurrentSpawns / CustomScriptId
+//! +-- AreaListMaxSize / SpawnPoolActive / AreaPoints
 //! +-- CreatureList[]
 //! |   +-- ResRef / CR / SingleSpawn
-//! `-- additional fields preserved via source template
+//! +-- Geometry[]
+//! |   +-- X / Y / Z
+//! +-- SpawnPointList[]
+//! |   +-- X / Y / Z / Orientation
+//! +-- AreaList[]
+//! |   +-- AreaObject
+//! +-- SpawnList[]
+//!     +-- SpawnResRef / SpawnCR
 //! ```
 
 use std::io::{Cursor, Read, Write};
@@ -37,6 +49,122 @@ use rakata_formats::{
 };
 use thiserror::Error;
 
+// ---------------------------------------------------------------------------
+// Sub-struct types
+// ---------------------------------------------------------------------------
+
+/// A single vertex in the encounter's boundary geometry (`Geometry` list).
+#[derive(Debug, Clone, PartialEq)]
+pub struct UteGeometryVertex {
+    /// X coordinate.
+    pub x: f32,
+    /// Y coordinate.
+    pub y: f32,
+    /// Z coordinate.
+    pub z: f32,
+}
+
+impl UteGeometryVertex {
+    fn from_gff_struct(s: &GffStruct) -> Self {
+        Self {
+            x: get_f32(s, "X").unwrap_or(0.0),
+            y: get_f32(s, "Y").unwrap_or(0.0),
+            z: get_f32(s, "Z").unwrap_or(0.0),
+        }
+    }
+
+    fn to_gff_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        s.push_field("X", GffValue::Single(self.x));
+        s.push_field("Y", GffValue::Single(self.y));
+        s.push_field("Z", GffValue::Single(self.z));
+        s
+    }
+}
+
+/// A spawn point in the encounter (`SpawnPointList` list).
+#[derive(Debug, Clone, PartialEq)]
+pub struct UteSpawnPoint {
+    /// X coordinate.
+    pub x: f32,
+    /// Y coordinate.
+    pub y: f32,
+    /// Z coordinate.
+    pub z: f32,
+    /// Facing orientation in radians.
+    pub orientation: f32,
+}
+
+impl UteSpawnPoint {
+    fn from_gff_struct(s: &GffStruct) -> Self {
+        Self {
+            x: get_f32(s, "X").unwrap_or(0.0),
+            y: get_f32(s, "Y").unwrap_or(0.0),
+            z: get_f32(s, "Z").unwrap_or(0.0),
+            orientation: get_f32(s, "Orientation").unwrap_or(0.0),
+        }
+    }
+
+    fn to_gff_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        s.push_field("X", GffValue::Single(self.x));
+        s.push_field("Y", GffValue::Single(self.y));
+        s.push_field("Z", GffValue::Single(self.z));
+        s.push_field("Orientation", GffValue::Single(self.orientation));
+        s
+    }
+}
+
+/// An entry in the encounter's area tracking list (`AreaList` list).
+#[derive(Debug, Clone, PartialEq)]
+pub struct UteAreaEntry {
+    /// Area object identifier (`AreaObject`).
+    pub area_object: u32,
+}
+
+impl UteAreaEntry {
+    fn from_gff_struct(s: &GffStruct) -> Self {
+        Self {
+            area_object: get_u32(s, "AreaObject").unwrap_or(0),
+        }
+    }
+
+    fn to_gff_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        s.push_field("AreaObject", GffValue::UInt32(self.area_object));
+        s
+    }
+}
+
+/// An entry in the encounter's spawn resource list (`SpawnList` list).
+#[derive(Debug, Clone, PartialEq)]
+pub struct UteSpawnEntry {
+    /// Spawn creature resref (`SpawnResRef`).
+    pub spawn_resref: String,
+    /// Spawn challenge rating (`SpawnCR`).
+    pub spawn_cr: f32,
+}
+
+impl UteSpawnEntry {
+    fn from_gff_struct(s: &GffStruct) -> Self {
+        Self {
+            spawn_resref: get_resref(s, "SpawnResRef").unwrap_or_default(),
+            spawn_cr: get_f32(s, "SpawnCR").unwrap_or(0.0),
+        }
+    }
+
+    fn to_gff_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        s.push_field("SpawnResRef", GffValue::ResRef(self.spawn_resref.clone()));
+        s.push_field("SpawnCR", GffValue::Single(self.spawn_cr));
+        s
+    }
+}
+
+// ---------------------------------------------------------------------------
+// UteCreature
+// ---------------------------------------------------------------------------
+
 /// A single entry in the encounter's creature table.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UteCreature {
@@ -46,7 +174,6 @@ pub struct UteCreature {
     pub cr: f32,
     /// Single-spawn flag (`SingleSpawn`).
     pub single_spawn: bool,
-    source_struct: Option<GffStruct>,
 }
 
 impl Default for UteCreature {
@@ -55,7 +182,6 @@ impl Default for UteCreature {
             resref: String::new(),
             cr: 0.0,
             single_spawn: false,
-            source_struct: None,
         }
     }
 }
@@ -66,25 +192,21 @@ impl UteCreature {
             resref: get_resref(s, "ResRef").unwrap_or_default(),
             cr: get_f32(s, "CR").unwrap_or(0.0),
             single_spawn: get_bool(s, "SingleSpawn").unwrap_or(false),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
-        upsert_field(&mut s, "ResRef", GffValue::ResRef(self.resref.clone()));
-        upsert_field(&mut s, "CR", GffValue::Single(self.cr));
-        upsert_field(
-            &mut s,
-            "SingleSpawn",
-            GffValue::UInt8(u8::from(self.single_spawn)),
-        );
+        let mut s = GffStruct::new(0);
+        s.push_field("ResRef", GffValue::ResRef(self.resref.clone()));
+        s.push_field("CR", GffValue::Single(self.cr));
+        s.push_field("SingleSpawn", GffValue::UInt8(u8::from(self.single_spawn)));
         s
     }
 }
+
+// ---------------------------------------------------------------------------
+// Ute
+// ---------------------------------------------------------------------------
 
 /// Typed UTE model built from/to [`Gff`] data.
 #[derive(Debug, Clone, PartialEq)]
@@ -127,6 +249,14 @@ pub struct Ute {
     /// Difficulty value (`Difficulty`).
     pub difficulty: i32,
 
+    // --- Position ---
+    /// X position in area (`XPosition`).
+    pub x_position: f32,
+    /// Y position in area (`YPosition`).
+    pub y_position: f32,
+    /// Z position in area (`ZPosition`).
+    pub z_position: f32,
+
     // --- Scripts ---
     /// On-entered script (`OnEntered`).
     pub on_entered: String,
@@ -139,11 +269,57 @@ pub struct Ute {
     /// On-user-defined script (`OnUserDefined`).
     pub on_user_defined: String,
 
+    // --- Runtime state ---
+    /// Number of creatures spawned so far (`NumberSpawned`).
+    pub number_spawned: i32,
+    /// Heartbeat day counter (`HeartbeatDay`).
+    pub heartbeat_day: u32,
+    /// Heartbeat time counter (`HeartbeatTime`).
+    pub heartbeat_time: u32,
+    /// Day of last spawn (`LastSpawnDay`).
+    pub last_spawn_day: u32,
+    /// Time of last spawn (`LastSpawnTime`).
+    pub last_spawn_time: u32,
+    /// Last-entered object ID (`LastEntered`).
+    pub last_entered: u32,
+    /// Last-left object ID (`LastLeft`).
+    pub last_left: u32,
+    /// Whether the encounter has started (`Started`).
+    pub started: bool,
+    /// Whether the encounter is exhausted (`Exhausted`).
+    pub exhausted: bool,
+    /// Current live spawn count (`CurrentSpawns`).
+    pub current_spawns: i32,
+    /// Custom script identifier (`CustomScriptId`).
+    pub custom_script_id: i32,
+
+    // --- Area tracking ---
+    /// Maximum size of the area list (`AreaListMaxSize`).
+    pub area_list_max_size: i32,
+    /// Active spawn pool value (`SpawnPoolActive`).
+    pub spawn_pool_active: f32,
+    /// Area points value (`AreaPoints`).
+    pub area_points: f32,
+
     // --- Creature list ---
     /// Creatures that can spawn in this encounter (`CreatureList`).
     pub creatures: Vec<UteCreature>,
 
-    source_root: Option<GffStruct>,
+    // --- Geometry ---
+    /// Boundary geometry vertices (`Geometry`).
+    pub geometry: Vec<UteGeometryVertex>,
+
+    // --- Spawn points ---
+    /// Spawn point positions (`SpawnPointList`).
+    pub spawn_points: Vec<UteSpawnPoint>,
+
+    // --- Area list ---
+    /// Area tracking entries (`AreaList`).
+    pub area_list: Vec<UteAreaEntry>,
+
+    // --- Spawn list ---
+    /// Spawn resource entries (`SpawnList`).
+    pub spawn_list: Vec<UteSpawnEntry>,
 }
 
 impl Default for Ute {
@@ -165,13 +341,33 @@ impl Default for Ute {
             faction_id: 0,
             difficulty_index: 0,
             difficulty: 0,
+            x_position: 0.0,
+            y_position: 0.0,
+            z_position: 0.0,
             on_entered: String::new(),
             on_exit: String::new(),
             on_heartbeat: String::new(),
             on_exhausted: String::new(),
             on_user_defined: String::new(),
+            number_spawned: 0,
+            heartbeat_day: 0,
+            heartbeat_time: 0,
+            last_spawn_day: 0,
+            last_spawn_time: 0,
+            last_entered: 0,
+            last_left: 0,
+            started: false,
+            exhausted: false,
+            current_spawns: 0,
+            custom_script_id: 0,
+            area_list_max_size: 0,
+            spawn_pool_active: 0.0,
+            area_points: 0.0,
             creatures: Vec::new(),
-            source_root: None,
+            geometry: Vec::new(),
+            spawn_points: Vec::new(),
+            area_list: Vec::new(),
+            spawn_list: Vec::new(),
         }
     }
 }
@@ -205,6 +401,35 @@ impl Ute {
             _ => Vec::new(),
         };
 
+        let geometry = match root.field("Geometry") {
+            Some(GffValue::List(structs)) => structs
+                .iter()
+                .map(UteGeometryVertex::from_gff_struct)
+                .collect(),
+            _ => Vec::new(),
+        };
+
+        let spawn_points = match root.field("SpawnPointList") {
+            Some(GffValue::List(structs)) => {
+                structs.iter().map(UteSpawnPoint::from_gff_struct).collect()
+            }
+            _ => Vec::new(),
+        };
+
+        let area_list = match root.field("AreaList") {
+            Some(GffValue::List(structs)) => {
+                structs.iter().map(UteAreaEntry::from_gff_struct).collect()
+            }
+            _ => Vec::new(),
+        };
+
+        let spawn_list = match root.field("SpawnList") {
+            Some(GffValue::List(structs)) => {
+                structs.iter().map(UteSpawnEntry::from_gff_struct).collect()
+            }
+            _ => Vec::new(),
+        };
+
         Ok(Self {
             template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
             tag: get_string(root, "Tag").unwrap_or_default(),
@@ -224,25 +449,41 @@ impl Ute {
             faction_id: get_u32(root, "Faction").unwrap_or(0),
             difficulty_index: get_i32(root, "DifficultyIndex").unwrap_or(0),
             difficulty: get_i32(root, "Difficulty").unwrap_or(0),
+            x_position: get_f32(root, "XPosition").unwrap_or(0.0),
+            y_position: get_f32(root, "YPosition").unwrap_or(0.0),
+            z_position: get_f32(root, "ZPosition").unwrap_or(0.0),
             on_entered: get_resref(root, "OnEntered").unwrap_or_default(),
             on_exit: get_resref(root, "OnExit").unwrap_or_default(),
             on_heartbeat: get_resref(root, "OnHeartbeat").unwrap_or_default(),
             on_exhausted: get_resref(root, "OnExhausted").unwrap_or_default(),
             on_user_defined: get_resref(root, "OnUserDefined").unwrap_or_default(),
+            number_spawned: get_i32(root, "NumberSpawned").unwrap_or(0),
+            heartbeat_day: get_u32(root, "HeartbeatDay").unwrap_or(0),
+            heartbeat_time: get_u32(root, "HeartbeatTime").unwrap_or(0),
+            last_spawn_day: get_u32(root, "LastSpawnDay").unwrap_or(0),
+            last_spawn_time: get_u32(root, "LastSpawnTime").unwrap_or(0),
+            last_entered: get_u32(root, "LastEntered").unwrap_or(0),
+            last_left: get_u32(root, "LastLeft").unwrap_or(0),
+            started: get_bool(root, "Started").unwrap_or(false),
+            exhausted: get_bool(root, "Exhausted").unwrap_or(false),
+            current_spawns: get_i32(root, "CurrentSpawns").unwrap_or(0),
+            custom_script_id: get_i32(root, "CustomScriptId").unwrap_or(0),
+            area_list_max_size: get_i32(root, "AreaListMaxSize").unwrap_or(0),
+            spawn_pool_active: get_f32(root, "SpawnPoolActive").unwrap_or(0.0),
+            area_points: get_f32(root, "AreaPoints").unwrap_or(0.0),
             creatures,
-            source_root: Some(root.clone()),
+            geometry,
+            spawn_points,
+            area_list,
+            spawn_list,
         })
     }
 
     /// Converts this typed UTE value into a GFF container.
     ///
-    /// If this value originated from [`Self::from_gff`], unmodeled fields are
-    /// preserved by mutating a cloned source template.
+    /// All fields are written from scratch - no source template is retained.
     pub fn to_gff(&self) -> Gff {
-        let mut root = self
-            .source_root
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(-1));
+        let mut root = GffStruct::new(-1);
 
         upsert_field(
             &mut root,
@@ -287,6 +528,10 @@ impl Ute {
         );
         upsert_field(&mut root, "Difficulty", GffValue::Int32(self.difficulty));
 
+        upsert_field(&mut root, "XPosition", GffValue::Single(self.x_position));
+        upsert_field(&mut root, "YPosition", GffValue::Single(self.y_position));
+        upsert_field(&mut root, "ZPosition", GffValue::Single(self.z_position));
+
         upsert_field(
             &mut root,
             "OnEntered",
@@ -309,9 +554,96 @@ impl Ute {
             GffValue::ResRef(self.on_user_defined.clone()),
         );
 
+        upsert_field(
+            &mut root,
+            "NumberSpawned",
+            GffValue::Int32(self.number_spawned),
+        );
+        upsert_field(
+            &mut root,
+            "HeartbeatDay",
+            GffValue::UInt32(self.heartbeat_day),
+        );
+        upsert_field(
+            &mut root,
+            "HeartbeatTime",
+            GffValue::UInt32(self.heartbeat_time),
+        );
+        upsert_field(
+            &mut root,
+            "LastSpawnDay",
+            GffValue::UInt32(self.last_spawn_day),
+        );
+        upsert_field(
+            &mut root,
+            "LastSpawnTime",
+            GffValue::UInt32(self.last_spawn_time),
+        );
+        upsert_field(
+            &mut root,
+            "LastEntered",
+            GffValue::UInt32(self.last_entered),
+        );
+        upsert_field(&mut root, "LastLeft", GffValue::UInt32(self.last_left));
+        upsert_field(
+            &mut root,
+            "Started",
+            GffValue::UInt8(u8::from(self.started)),
+        );
+        upsert_field(
+            &mut root,
+            "Exhausted",
+            GffValue::UInt8(u8::from(self.exhausted)),
+        );
+        upsert_field(
+            &mut root,
+            "CurrentSpawns",
+            GffValue::Int32(self.current_spawns),
+        );
+        upsert_field(
+            &mut root,
+            "CustomScriptId",
+            GffValue::Int32(self.custom_script_id),
+        );
+
+        upsert_field(
+            &mut root,
+            "AreaListMaxSize",
+            GffValue::Int32(self.area_list_max_size),
+        );
+        upsert_field(
+            &mut root,
+            "SpawnPoolActive",
+            GffValue::Single(self.spawn_pool_active),
+        );
+        upsert_field(&mut root, "AreaPoints", GffValue::Single(self.area_points));
+
         let creature_structs: Vec<GffStruct> =
             self.creatures.iter().map(|c| c.to_gff_struct()).collect();
         upsert_field(&mut root, "CreatureList", GffValue::List(creature_structs));
+
+        let geometry_structs: Vec<GffStruct> =
+            self.geometry.iter().map(|v| v.to_gff_struct()).collect();
+        upsert_field(&mut root, "Geometry", GffValue::List(geometry_structs));
+
+        let spawn_point_structs: Vec<GffStruct> = self
+            .spawn_points
+            .iter()
+            .map(|p| p.to_gff_struct())
+            .collect();
+        upsert_field(
+            &mut root,
+            "SpawnPointList",
+            GffValue::List(spawn_point_structs),
+        );
+
+        let area_list_structs: Vec<GffStruct> =
+            self.area_list.iter().map(|a| a.to_gff_struct()).collect();
+        upsert_field(&mut root, "AreaList", GffValue::List(area_list_structs));
+
+        let spawn_list_structs: Vec<GffStruct> =
+            self.spawn_list.iter().map(|e| e.to_gff_struct()).collect();
+        upsert_field(&mut root, "SpawnList", GffValue::List(spawn_list_structs));
 
         Gff::new(*b"UTE ", root)
     }
@@ -794,6 +1126,105 @@ mod tests {
         Gff::new(*b"UTE ", root)
     }
 
+    /// Build a fully-populated UTE GFF with all typed fields for roundtrip testing.
+    fn make_full_ute_gff() -> Gff {
+        let mut root = GffStruct::new(-1);
+
+        // Identity
+        root.push_field("Tag", GffValue::String("FullEncounter".into()));
+        root.push_field("TemplateResRef", GffValue::ResRef("enc_full001".into()));
+        root.push_field(
+            "LocalizedName",
+            GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(99999))),
+        );
+        root.push_field("Comment", GffValue::String("full test".into()));
+        root.push_field("PaletteID", GffValue::UInt8(7));
+
+        // Spawn config
+        root.push_field("Active", GffValue::UInt8(1));
+        root.push_field("Reset", GffValue::UInt8(0));
+        root.push_field("ResetTime", GffValue::Int32(60));
+        root.push_field("Respawns", GffValue::Int32(3));
+        root.push_field("SpawnOption", GffValue::Int32(2));
+        root.push_field("MaxCreatures", GffValue::Int32(6));
+        root.push_field("RecCreatures", GffValue::Int32(3));
+        root.push_field("PlayerOnly", GffValue::UInt8(1));
+        root.push_field("Faction", GffValue::UInt32(42));
+
+        // Difficulty
+        root.push_field("DifficultyIndex", GffValue::Int32(5));
+        root.push_field("Difficulty", GffValue::Int32(4));
+
+        // Position
+        root.push_field("XPosition", GffValue::Single(10.5));
+        root.push_field("YPosition", GffValue::Single(20.25));
+        root.push_field("ZPosition", GffValue::Single(-3.0));
+
+        // Scripts
+        root.push_field("OnEntered", GffValue::ResRef("s_enter".into()));
+        root.push_field("OnExit", GffValue::ResRef("s_exit".into()));
+        root.push_field("OnHeartbeat", GffValue::ResRef("s_hb".into()));
+        root.push_field("OnExhausted", GffValue::ResRef("s_exhaust".into()));
+        root.push_field("OnUserDefined", GffValue::ResRef("s_ud".into()));
+
+        // Runtime state
+        root.push_field("NumberSpawned", GffValue::Int32(12));
+        root.push_field("HeartbeatDay", GffValue::UInt32(100));
+        root.push_field("HeartbeatTime", GffValue::UInt32(200));
+        root.push_field("LastSpawnDay", GffValue::UInt32(101));
+        root.push_field("LastSpawnTime", GffValue::UInt32(201));
+        root.push_field("LastEntered", GffValue::UInt32(555));
+        root.push_field("LastLeft", GffValue::UInt32(444));
+        root.push_field("Started", GffValue::UInt8(1));
+        root.push_field("Exhausted", GffValue::UInt8(0));
+        root.push_field("CurrentSpawns", GffValue::Int32(3));
+        root.push_field("CustomScriptId", GffValue::Int32(77));
+
+        // Area tracking
+        root.push_field("AreaListMaxSize", GffValue::Int32(10));
+        root.push_field("SpawnPoolActive", GffValue::Single(1.5));
+        root.push_field("AreaPoints", GffValue::Single(2.75));
+
+        // Creature list
+        let mut c1 = GffStruct::new(0);
+        c1.push_field("ResRef", GffValue::ResRef("cr_sith01".into()));
+        c1.push_field("CR", GffValue::Single(4.0));
+        c1.push_field("SingleSpawn", GffValue::UInt8(1));
+        root.push_field("CreatureList", GffValue::List(vec![c1]));
+
+        // Geometry
+        let mut g1 = GffStruct::new(0);
+        g1.push_field("X", GffValue::Single(1.0));
+        g1.push_field("Y", GffValue::Single(2.0));
+        g1.push_field("Z", GffValue::Single(3.0));
+        let mut g2 = GffStruct::new(0);
+        g2.push_field("X", GffValue::Single(4.0));
+        g2.push_field("Y", GffValue::Single(5.0));
+        g2.push_field("Z", GffValue::Single(6.0));
+        root.push_field("Geometry", GffValue::List(vec![g1, g2]));
+
+        // SpawnPointList
+        let mut sp = GffStruct::new(0);
+        sp.push_field("X", GffValue::Single(11.0));
+        sp.push_field("Y", GffValue::Single(22.0));
+        sp.push_field("Z", GffValue::Single(33.0));
+        sp.push_field("Orientation", GffValue::Single(1.57));
+        root.push_field("SpawnPointList", GffValue::List(vec![sp]));
+
+        // AreaList
+        let mut ae = GffStruct::new(0);
+        ae.push_field("AreaObject", GffValue::UInt32(9001));
+        root.push_field("AreaList", GffValue::List(vec![ae]));
+
+        // SpawnList
+        let mut se = GffStruct::new(0);
+        se.push_field("SpawnResRef", GffValue::ResRef("sp_ref01".into()));
+        se.push_field("SpawnCR", GffValue::Single(2.5));
+        root.push_field("SpawnList", GffValue::List(vec![se]));
+
+        Gff::new(*b"UTE ", root)
+    }
+
     #[test]
     fn reads_core_ute_fields() {
         let gff = make_test_ute_gff();
@@ -837,19 +1268,75 @@ mod tests {
     }
 
     #[test]
-    fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = make_test_ute_gff();
-        gff.root
-            .push_field("RustUnmodeledField", GffValue::UInt32(999_888));
+    fn all_fields_survive_typed_roundtrip() {
+        let gff = make_full_ute_gff();
+        let ute = Ute::from_gff(&gff).expect("must parse full GFF");
 
-        let ute = Ute::from_gff(&gff).expect("typed parse");
-        let rebuilt = ute.to_gff();
+        // Verify all scalar fields read correctly.
+        assert_eq!(ute.tag, "FullEncounter");
+        assert_eq!(ute.template_resref, "enc_full001");
+        assert_eq!(ute.name.string_ref.raw(), 99999);
+        assert_eq!(ute.comment, "full test");
+        assert_eq!(ute.palette_id, 7);
+        assert!(ute.active);
+        assert!(!ute.reset);
+        assert_eq!(ute.reset_time, 60);
+        assert_eq!(ute.respawns, 3);
+        assert_eq!(ute.spawn_option, 2);
+        assert_eq!(ute.max_creatures, 6);
+        assert_eq!(ute.rec_creatures, 3);
+        assert!(ute.player_only);
+        assert_eq!(ute.faction_id, 42);
+        assert_eq!(ute.difficulty_index, 5);
+        assert_eq!(ute.difficulty, 4);
+        assert_eq!(ute.x_position, 10.5);
+        assert_eq!(ute.y_position, 20.25);
+        assert_eq!(ute.z_position, -3.0);
+        assert_eq!(ute.on_entered, "s_enter");
+        assert_eq!(ute.on_exit, "s_exit");
+        assert_eq!(ute.on_heartbeat, "s_hb");
+        assert_eq!(ute.on_exhausted, "s_exhaust");
+        assert_eq!(ute.on_user_defined, "s_ud");
+        assert_eq!(ute.number_spawned, 12);
+        assert_eq!(ute.heartbeat_day, 100);
+        assert_eq!(ute.heartbeat_time, 200);
+        assert_eq!(ute.last_spawn_day, 101);
+        assert_eq!(ute.last_spawn_time, 201);
+        assert_eq!(ute.last_entered, 555);
+        assert_eq!(ute.last_left, 444);
+        assert!(ute.started);
+        assert!(!ute.exhausted);
+        assert_eq!(ute.current_spawns, 3);
+        assert_eq!(ute.custom_script_id, 77);
+        assert_eq!(ute.area_list_max_size, 10);
+        assert_eq!(ute.spawn_pool_active, 1.5);
+        assert_eq!(ute.area_points, 2.75);
 
-        let extra = rebuilt
-            .root
-            .field("RustUnmodeledField")
-            .expect("unmodeled field must remain");
-        assert_eq!(extra, &GffValue::UInt32(999_888));
+        // Verify lists.
+        assert_eq!(ute.creatures.len(), 1);
+        assert_eq!(ute.creatures[0].resref, "cr_sith01");
+        assert_eq!(ute.creatures[0].cr, 4.0);
+        assert!(ute.creatures[0].single_spawn);
+
+        assert_eq!(ute.geometry.len(), 2);
+        assert_eq!(ute.geometry[0].x, 1.0);
+        assert_eq!(ute.geometry[1].y, 5.0);
+
+        assert_eq!(ute.spawn_points.len(), 1);
+        assert_eq!(ute.spawn_points[0].x, 11.0);
+        assert_eq!(ute.spawn_points[0].orientation, 1.57);
+
+        assert_eq!(ute.area_list.len(), 1);
+        assert_eq!(ute.area_list[0].area_object, 9001);
+
+        assert_eq!(ute.spawn_list.len(), 1);
+        assert_eq!(ute.spawn_list[0].spawn_resref, "sp_ref01");
+        assert_eq!(ute.spawn_list[0].spawn_cr, 2.5);
+
+        // Write and re-read - all typed fields must survive.
+        let bytes = write_ute_to_vec(&ute).expect("write succeeds");
+        let reparsed = read_ute_from_bytes(&bytes).expect("reparse succeeds");
+        assert_eq!(ute, reparsed);
     }
 
     #[test]
@@ -936,33 +1423,6 @@ mod tests {
 
         let ute = Ute::from_gff(&gff).expect("must parse");
         assert!(ute.creatures.is_empty());
-    }
-
-    #[test]
-    fn creature_source_struct_preserved() {
-        let mut gff = make_test_ute_gff();
-        // Add an unmodeled field to a creature entry.
-        if let Some(GffValue::List(ref mut elements)) = gff
-            .root
-            .fields
-            .iter_mut()
-            .find(|f| f.label == "CreatureList")
-            .map(|f| &mut f.value)
-        {
-            elements[0].push_field("ExtraCreatureField", GffValue::UInt32(777));
-        }
-
-        let ute = Ute::from_gff(&gff).expect("must parse");
-        let rebuilt = ute.to_gff();
-
-        if let Some(GffValue::List(elements)) = rebuilt.root.field("CreatureList") {
-            let extra = elements[0]
-                .field("ExtraCreatureField")
-                .expect("unmodeled creature field must remain");
-            assert_eq!(extra, &GffValue::UInt32(777));
-        } else {
-            panic!("CreatureList missing from rebuilt GFF");
-        }
     }
 
     #[test]

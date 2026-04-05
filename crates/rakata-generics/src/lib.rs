@@ -175,10 +175,18 @@ pub use ute::write_ute;
 pub use ute::write_ute_to_vec;
 /// Typed UTE model.
 pub use ute::Ute;
+/// Typed UTE area list entry model.
+pub use ute::UteAreaEntry;
 /// Typed UTE creature entry model.
 pub use ute::UteCreature;
 /// Errors produced while reading/writing typed UTE data.
 pub use ute::UteError;
+/// Typed UTE geometry vertex model.
+pub use ute::UteGeometryVertex;
+/// Typed UTE spawn entry model.
+pub use ute::UteSpawnEntry;
+/// Typed UTE spawn point model.
+pub use ute::UteSpawnPoint;
 /// Reads typed UTI data from a reader.
 pub use uti::read_uti;
 /// Reads typed UTI data from bytes.

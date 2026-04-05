@@ -100,11 +100,13 @@ impl MdlExtraStats {
         let (geo_floats, anim_floats) = count_orphan_floats(mdl);
         if geo_floats + anim_floats > 0 {
             self.orphan_data_models += 1;
-            self.orphan_data_total_floats += (geo_floats + anim_floats) as u64;
+            self.orphan_data_total_floats +=
+                u64::try_from(geo_floats + anim_floats).expect("orphan float count fits in u64");
         }
         if anim_floats > 0 {
             self.orphan_data_anim_models += 1;
-            self.orphan_data_anim_floats += anim_floats as u64;
+            self.orphan_data_anim_floats +=
+                u64::try_from(anim_floats).expect("anim orphan float count fits in u64");
         }
     }
 

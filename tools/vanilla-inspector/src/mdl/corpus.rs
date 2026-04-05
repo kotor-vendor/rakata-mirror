@@ -102,7 +102,7 @@ fn process_model(s: &mut CorpusStats, source: &str, mdl_data: &[u8], mdx_data: O
 
     if !mdl.animations.is_empty() {
         s.models_with_anims += 1;
-        s.total_anims += mdl.animations.len() as u32;
+        s.total_anims += u32::try_from(mdl.animations.len()).expect("animation count fits in u32");
     }
 
     // Collect orphan controller data metrics.
@@ -114,7 +114,7 @@ fn process_model(s: &mut CorpusStats, source: &str, mdl_data: &[u8], mdx_data: O
 
     for stat in &mesh_stats {
         s.total_mesh_nodes += 1;
-        s.total_verts += stat.vertex_count as u64;
+        s.total_verts += u64::from(stat.vertex_count);
         if stat.has_positions {
             s.meshes_with_positions += 1;
         }
@@ -160,7 +160,9 @@ fn process_model(s: &mut CorpusStats, source: &str, mdl_data: &[u8], mdx_data: O
         }
     };
 
-    let mdl_delta = write_result.mdl_bytes.len() as i64 - mdl_data.len() as i64;
+    let mdl_delta = i64::try_from(write_result.mdl_bytes.len())
+        .expect("written MDL byte count fits in i64")
+        - i64::try_from(mdl_data.len()).expect("original MDL byte count fits in i64");
     s.extra.record_size_delta(mdl_delta);
 
     // MDL byte comparison

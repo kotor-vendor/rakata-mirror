@@ -1358,10 +1358,7 @@ fn fill_missing_positions(
         let idx = *counter;
         *counter += 1;
 
-        if idx < infos.len() {
-            let info = &infos[idx];
-            let mesh = node.node_data.mesh_mut().unwrap();
-
+        if let (Some(info), Some(mesh)) = (infos.get(idx), node.node_data.mesh_mut()) {
             if mesh.positions.is_empty() && info.vertex_count > 0 && info.vert_array_offset > 0 {
                 let pos_end = info.vert_array_offset + (info.vertex_count * 12);
                 if pos_end <= bytes.len() {

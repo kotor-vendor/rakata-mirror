@@ -311,8 +311,14 @@ mod tests {
     };
     use rakata_core::{LanguageId, StrRef};
 
-    const TEST_ERF: &[u8] = include_bytes!("../../../../fixtures/test.erf");
-    const TEST_MOD: &[u8] = include_bytes!("../../../../fixtures/capsule.mod");
+    const TEST_ERF: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.erf"
+    ));
+    const TEST_MOD: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/capsule.mod"
+    ));
 
     #[test]
     fn parses_erf_fixture() {

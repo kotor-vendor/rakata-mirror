@@ -376,9 +376,7 @@ impl MdlMesh {
                 let p2 = positions[v2];
                 let e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
                 let e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
-                let cx = f64::from(e1[1]) * f64::from(e2[2]) - f64::from(e1[2]) * f64::from(e2[1]);
-                let cy = f64::from(e1[2]) * f64::from(e2[0]) - f64::from(e1[0]) * f64::from(e2[2]);
-                let cz = f64::from(e1[0]) * f64::from(e2[1]) - f64::from(e1[1]) * f64::from(e2[0]);
+                let [cx, cy, cz] = cross_f32_as_f64(e1, e2);
                 Some((cx * cx + cy * cy + cz * cz).sqrt() * 0.5)
             })
             .sum();
@@ -413,9 +411,7 @@ impl MdlMesh {
             let p2 = positions[v2];
             let e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
             let e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
-            let nx = e1[1] * e2[2] - e1[2] * e2[1];
-            let ny = e1[2] * e2[0] - e1[0] * e2[2];
-            let nz = e1[0] * e2[1] - e1[1] * e2[0];
+            let [nx, ny, nz] = cross_f32(e1, e2);
             let len = (nx * nx + ny * ny + nz * nz).sqrt();
             if len > 0.0 {
                 face.plane_normal = [nx / len, ny / len, nz / len];
@@ -1015,4 +1011,22 @@ pub struct MdlSaber {
     pub gl_pool_vert: u32,
     /// GL index pool ID (runtime-only, stale in binary). Saber extra +0x10.
     pub gl_pool_index: u32,
+}
+
+/// Cross product of two 3D vectors in f32.
+fn cross_f32(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+/// Cross product of two f32 vectors computed in f64 precision.
+fn cross_f32_as_f64(a: [f32; 3], b: [f32; 3]) -> [f64; 3] {
+    [
+        f64::from(a[1]) * f64::from(b[2]) - f64::from(a[2]) * f64::from(b[1]),
+        f64::from(a[2]) * f64::from(b[0]) - f64::from(a[0]) * f64::from(b[2]),
+        f64::from(a[0]) * f64::from(b[1]) - f64::from(a[1]) * f64::from(b[0]),
+    ]
 }

@@ -152,6 +152,7 @@ impl SsfSoundSlot {
     ];
 
     /// Returns the slot index inside the core table.
+    #[allow(clippy::as_conversions)] // Enum discriminant (0..=27) always fits in usize.
     pub const fn index(self) -> usize {
         self as usize
     }

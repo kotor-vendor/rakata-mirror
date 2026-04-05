@@ -300,7 +300,11 @@ mod tests {
         bytes[4..8].copy_from_slice(&TLK_VERSION_V3);
         bytes[8..12].copy_from_slice(&70_u32.to_le_bytes());
         bytes[12..16].copy_from_slice(&0_u32.to_le_bytes());
-        bytes[16..20].copy_from_slice(&(FILE_HEADER_SIZE as u32).to_le_bytes());
+        bytes[16..20].copy_from_slice(
+            &u32::try_from(FILE_HEADER_SIZE)
+                .expect("FILE_HEADER_SIZE fits in u32")
+                .to_le_bytes(),
+        );
 
         let err = read_tlk_from_bytes(&bytes).expect_err("read must fail");
         assert!(matches!(

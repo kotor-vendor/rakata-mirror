@@ -24,7 +24,10 @@ pub fn write_rim<W: Write>(writer: &mut W, rim: &Rim) -> Result<(), RimBinaryErr
     let mut next_data_offset = keys_offset
         .checked_add(
             entry_count
-                .checked_mul(KEY_ENTRY_SIZE as u32)
+                .checked_mul(
+                    u32::try_from(KEY_ENTRY_SIZE)
+                        .map_err(|_| RimBinaryError::ValueOverflow("KEY_ENTRY_SIZE"))?,
+                )
                 .ok_or(RimBinaryError::ValueOverflow("data_offset"))?,
         )
         .ok_or(RimBinaryError::ValueOverflow("data_offset"))?;

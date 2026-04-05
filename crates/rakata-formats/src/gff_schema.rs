@@ -12,38 +12,42 @@ use crate::gff::GffValue;
 /// Expected GFF field type, mirroring the variants of [`GffValue`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GffType {
-    /// `BYTE` — unsigned 8-bit integer.
+    /// `BYTE` - unsigned 8-bit integer.
     UInt8,
-    /// `CHAR` — signed 8-bit integer.
+    /// `CHAR` - signed 8-bit integer.
     Int8,
-    /// `WORD` — unsigned 16-bit integer.
+    /// `WORD` - unsigned 16-bit integer.
     UInt16,
-    /// `SHORT` — signed 16-bit integer.
+    /// `SHORT` - signed 16-bit integer.
     Int16,
-    /// `DWORD` — unsigned 32-bit integer.
+    /// `DWORD` - unsigned 32-bit integer.
     UInt32,
-    /// `INT` — signed 32-bit integer.
+    /// `INT` - signed 32-bit integer.
     Int32,
-    /// `DWORD64` — unsigned 64-bit integer.
+    /// `DWORD64` - unsigned 64-bit integer.
     UInt64,
-    /// `INT64` — signed 64-bit integer.
+    /// `INT64` - signed 64-bit integer.
     Int64,
-    /// `FLOAT` — 32-bit float.
+    /// `FLOAT` - 32-bit float.
     Single,
-    /// `DOUBLE` — 64-bit float.
+    /// `DOUBLE` - 64-bit float.
     Double,
-    /// `CExoString` — variable-length string.
+    /// `CExoString` - variable-length string.
     String,
-    /// `CResRef` — resource reference (max 16 chars).
+    /// `CResRef` - resource reference (max 16 chars).
     ResRef,
-    /// `CExoLocString` — localized string with optional StrRef.
+    /// `CExoLocString` - localized string with optional StrRef.
     LocalizedString,
-    /// `VOID` — raw binary data.
+    /// `VOID` - raw binary data.
     Binary,
     /// Nested struct.
     Struct,
     /// List of structs.
     List,
+    /// Vector3 - 3 packed f32 values (position).
+    Vector3,
+    /// Vector4 - 4 packed f32 values (orientation/quaternion).
+    Vector4,
 }
 
 impl GffType {
@@ -66,6 +70,8 @@ impl GffType {
             GffType::Binary => "VOID",
             GffType::Struct => "Struct",
             GffType::List => "List",
+            GffType::Vector3 => "Vector",
+            GffType::Vector4 => "Quaternion",
         }
     }
 }
@@ -95,7 +101,7 @@ pub struct FieldSchema {
 /// Trait providing the engine-derived field schema for a GFF resource type.
 ///
 /// Implemented by typed generics (e.g., `Utw`, `Utc`) to expose the full
-/// engine schema — including fields not modeled as struct fields. The schema
+/// engine schema - including fields not modeled as struct fields. The schema
 /// is the single source of truth for GFF field validation.
 ///
 /// # Example
@@ -129,8 +135,9 @@ pub trait GffSchema {
 ///
 /// Extension variants not part of the standard GFF V3.2 type set are mapped
 /// to their logical equivalents:
-/// - [`GffValue::Vector3`] / [`GffValue::Vector4`] → [`GffType::Binary`]
-/// - [`GffValue::StrRef`] → [`GffType::UInt32`]
+/// - [`GffValue::Vector3`] -> [`GffType::Vector3`]
+/// - [`GffValue::Vector4`] -> [`GffType::Vector4`]
+/// - [`GffValue::StrRef`] -> [`GffType::UInt32`]
 pub fn gff_value_type(value: &GffValue) -> GffType {
     match value {
         GffValue::UInt8(_) => GffType::UInt8,
@@ -149,8 +156,8 @@ pub fn gff_value_type(value: &GffValue) -> GffType {
         GffValue::Binary(_) => GffType::Binary,
         GffValue::Struct(_) => GffType::Struct,
         GffValue::List(_) => GffType::List,
-        GffValue::Vector4(_) => GffType::Binary,
-        GffValue::Vector3(_) => GffType::Binary,
+        GffValue::Vector4(_) => GffType::Vector4,
+        GffValue::Vector3(_) => GffType::Vector3,
         GffValue::StrRef(_) => GffType::UInt32,
     }
 }
@@ -196,11 +203,11 @@ mod tests {
     fn gff_value_type_maps_extension_types() {
         assert_eq!(
             gff_value_type(&GffValue::Vector3([0.0; 3])),
-            GffType::Binary
+            GffType::Vector3
         );
         assert_eq!(
             gff_value_type(&GffValue::Vector4([0.0; 4])),
-            GffType::Binary
+            GffType::Vector4
         );
         assert_eq!(
             gff_value_type(&GffValue::StrRef(StrRef::invalid())),

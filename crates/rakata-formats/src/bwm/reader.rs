@@ -283,11 +283,11 @@ mod tests {
     }
 
     #[test]
-    fn parses_pykotor_wok_fixture() {
+    fn parses_wok_fixture() {
         let bwm = read_bwm_from_bytes(TEST_WOK).expect("fixture should parse");
         assert_eq!(bwm.walkmesh_type.known(), Some(BwmType::AreaModel));
-        assert_eq!(bwm.vertices.len(), 114);
-        assert_eq!(bwm.faces.len(), 195);
+        assert_eq!(bwm.vertices.len(), 6);
+        assert_eq!(bwm.faces.len(), 4);
         assert!(!bwm.aabb_nodes.is_empty());
     }
 
@@ -295,8 +295,8 @@ mod tests {
     fn parses_toolset_wok_fixture() {
         let bwm = read_bwm_from_bytes(TOOLSET_WOK).expect("fixture should parse");
         assert_eq!(bwm.walkmesh_type.known(), Some(BwmType::AreaModel));
-        assert!(!bwm.vertices.is_empty());
-        assert!(!bwm.faces.is_empty());
+        assert_eq!(bwm.vertices.len(), 4);
+        assert_eq!(bwm.faces.len(), 2);
     }
 
     #[test]

@@ -8,13 +8,14 @@
 //! Run this whenever the on-disk binary format changes or a new fixture is needed.
 
 use rakata_formats::{
-    pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_erf_to_vec, write_gff_to_vec,
-    write_key_to_vec, write_lip_to_vec, write_ltr_to_vec, write_lyt_to_vec, write_rim_to_vec,
-    write_ssf_to_vec, write_tga_to_vec, write_tlk_to_vec, write_tpc_to_vec, write_twoda_to_vec,
-    write_vis_to_vec, write_wav_to_vec, Erf, ErfFileType, Gff, GffLocalizedString,
-    GffLocalizedSubstring, GffStruct, GffValue, Key, Lip, Ltr, Lyt, LytDoorHook, LytObstacle,
-    LytRoom, LytTrack, Quaternion, Rim, Ssf, SsfSoundSlot, Tga, Tlk, TlkEntry, Tpc, TpcHeader,
-    Vec3, Vis, Wav, WavEncoding, WavEncodingCode, WavType, WavWaveMetadata,
+    pack_resource_id, read_dds_from_bytes, write_bif_to_vec, write_dds_to_vec, write_erf_to_vec,
+    write_gff_to_vec, write_key_to_vec, write_lip_to_vec, write_ltr_to_vec, write_lyt_to_vec,
+    write_rim_to_vec, write_ssf_to_vec, write_tga_to_vec, write_tlk_to_vec, write_tpc_to_vec,
+    write_twoda_to_vec, write_vis_to_vec, write_wav_to_vec, Bif, Erf, ErfFileType, Gff,
+    GffLocalizedString, GffLocalizedSubstring, GffStruct, GffValue, Key, Lip, Ltr, Lyt,
+    LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion, Rim, Ssf, SsfSoundSlot, Tga, Tlk,
+    TlkEntry, Tpc, TpcHeader, Vec3, Vis, Wav, WavEncoding, WavEncodingCode, WavType,
+    WavWaveMetadata,
 };
 
 fn fixtures_dir() -> std::path::PathBuf {
@@ -58,6 +59,25 @@ fn generate_test_key() {
 
     let bytes = write_key_to_vec(&key).expect("write should succeed");
     let path = fixtures_dir().join("test.key");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/k1_player.bif` from a synthetic BIF archive.
+///
+/// Three resources with K1-style resource IDs (BIF index 20, offsets 0-2)
+/// and representative type IDs. Replaces the original 4.8 MB game asset
+/// with a compact synthetic fixture.
+#[test]
+#[ignore]
+fn generate_k1_player_bif() {
+    let mut bif = Bif::new();
+    bif.push_resource(0x0140_0000, 2002, b"mdl-placeholder".to_vec());
+    bif.push_resource(0x0140_0001, 3008, b"mdx-placeholder".to_vec());
+    bif.push_resource(0x0140_0002, 2017, b"twoda-placeholder".to_vec());
+
+    let bytes = write_bif_to_vec(&bif).expect("write should succeed");
+    let path = fixtures_dir().join("k1_player.bif");
     std::fs::write(&path, &bytes).expect("write fixture to disk");
     println!("wrote {} bytes to {}", bytes.len(), path.display());
 }
@@ -1509,6 +1529,223 @@ fn generate_test_utc() {
     root.push_field("TemplateList", GffValue::List(Vec::new()));
 
     write_gff_fixture(b"UTC ", root, "test.utc");
+}
+
+/// Regenerates `fixtures/test_lyt_vanilla.lyt` with NWNmax-style preamble and
+/// irregular whitespace mimicking real exporter output.
+#[test]
+#[ignore]
+fn generate_lyt_vanilla() {
+    let content = "\
+#SYNTHETIC_LYT ASCII\n\
+   filedependancy syn.max\n\
+beginlayout\n\
+     roomcount    2\n\
+           syn_room_01a    100.0   100.0 0.0\n\
+         syn_room_01b 150.0  200.0 0.0\n\
+   trackcount 2\n\
+      syn_mgt01   0.0 0.0 0.0\n\
+         syn_mgt02 112.047 209.04 0.0\n\
+   obstaclecount 2\n\
+      syn_mgo01 103.309 3691.61 0.0\n\
+         syn_mgo02 118.969 3688.0 0.0\n\
+     doorhookcount 2\n\
+      syn_room_01a door_01 0 170.475 66.375 0.0 0.707107 0.0 0.0 -0.707107\n\
+         syn_room_01b door_06 0 90.0 129.525 0.0 1.0 0.0 0.0 0.0\n\
+    donelayout\n";
+
+    let path = fixtures_dir().join("test_lyt_vanilla.lyt");
+    std::fs::write(&path, content).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", content.len(), path.display());
+}
+
+/// Regenerates `fixtures/test_corrupted.lyt` with a roomcount mismatch.
+///
+/// The header claims 5 rooms but only 2 follow, causing the parser to
+/// reject the file.
+#[test]
+#[ignore]
+fn generate_corrupted_lyt() {
+    let content = "\
+#SYNTHETIC_LYT ASCII\n\
+   filedependancy syn.max\n\
+beginlayout\n\
+     roomcount    5\n\
+           syn_room_01a    100.0   100.0 0.0\n\
+         syn_room_01b 100.0  100.0 0.0\n\
+   trackcount 2\n\
+      syn_mgt01   0.0 0.0 0.0\n\
+         syn_mgt02 112.047 209.04 0.0\n\
+   obstaclecount 2\n\
+      syn_mgo01 103.309 3691.61 0.0\n\
+         syn_mgo02 118.969 3688.0 0.0\n\
+     doorhookcount 2\n\
+      syn_room_01a door_01 0 170.475 66.375 0.0 0.707107 0.0 0.0 -0.707107\n\
+         syn_room_01b door_06 0 90.0 129.525 0.0 1.0 0.0 0.0 0.0\n\
+    donelayout\n";
+
+    let path = fixtures_dir().join("test_corrupted.lyt");
+    std::fs::write(&path, content).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", content.len(), path.display());
+}
+
+/// Regenerates `fixtures/test.wok` from a synthetic BWM walkmesh.
+///
+/// A 4-triangle walkmesh (6 vertices) with an AABB tree, adjacency data,
+/// and edges. Replaces the original 114-vertex game asset.
+#[test]
+#[ignore]
+fn generate_test_wok() {
+    use rakata_formats::{
+        write_bwm_to_vec, Bwm, BwmAabbNode, BwmAdjacency, BwmEdge, BwmFace, BwmType, BwmTypeCode,
+        BwmVec3,
+    };
+
+    let bwm = Bwm {
+        walkmesh_type: BwmTypeCode::from(BwmType::AreaModel),
+        relative_hook1: BwmVec3::new(0.0, 0.0, 0.0),
+        relative_hook2: BwmVec3::new(0.0, 0.0, 0.0),
+        absolute_hook1: BwmVec3::new(0.0, 0.0, 0.0),
+        absolute_hook2: BwmVec3::new(0.0, 0.0, 0.0),
+        position: BwmVec3::new(0.0, 0.0, 0.0),
+        unknown: 4,
+        vertices: vec![
+            BwmVec3::new(0.0, 0.0, 0.0),
+            BwmVec3::new(10.0, 0.0, 0.0),
+            BwmVec3::new(10.0, 10.0, 0.0),
+            BwmVec3::new(0.0, 10.0, 0.0),
+            BwmVec3::new(5.0, 5.0, 1.0),
+            BwmVec3::new(5.0, 0.0, 0.5),
+        ],
+        faces: vec![
+            BwmFace {
+                vertex_indices: [0, 1, 5],
+                material_id: 1,
+                normal: BwmVec3::new(0.0, 0.0, 1.0),
+                planar_distance: 0.0,
+            },
+            BwmFace {
+                vertex_indices: [1, 2, 4],
+                material_id: 1,
+                normal: BwmVec3::new(0.0, 0.0, 1.0),
+                planar_distance: 0.0,
+            },
+            BwmFace {
+                vertex_indices: [2, 3, 4],
+                material_id: 2,
+                normal: BwmVec3::new(0.0, 0.0, 1.0),
+                planar_distance: 0.0,
+            },
+            BwmFace {
+                vertex_indices: [3, 0, 4],
+                material_id: 2,
+                normal: BwmVec3::new(0.0, 0.0, 1.0),
+                planar_distance: 0.0,
+            },
+        ],
+        aabb_nodes: vec![BwmAabbNode {
+            bb_min: BwmVec3::new(0.0, 0.0, 0.0),
+            bb_max: BwmVec3::new(10.0, 10.0, 1.0),
+            face_index: 0,
+            unknown: 4,
+            split_axis: 0,
+            left_child: 0xFFFF_FFFF,
+            right_child: 0xFFFF_FFFF,
+        }],
+        adjacencies: vec![
+            BwmAdjacency {
+                edge_refs: [-1, -1, -1],
+            },
+            BwmAdjacency {
+                edge_refs: [-1, -1, -1],
+            },
+            BwmAdjacency {
+                edge_refs: [-1, -1, -1],
+            },
+            BwmAdjacency {
+                edge_refs: [-1, -1, -1],
+            },
+        ],
+        edges: vec![BwmEdge {
+            edge_index: 0,
+            transition: -1,
+        }],
+        perimeters: vec![1],
+    };
+
+    let bytes = write_bwm_to_vec(&bwm).expect("write should succeed");
+    let path = fixtures_dir().join("test.wok");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/zio006j.wok` from a synthetic BWM walkmesh.
+///
+/// A simple 2-triangle walkmesh representing a "toolset-exported" WOK.
+#[test]
+#[ignore]
+fn generate_toolset_wok() {
+    use rakata_formats::{
+        write_bwm_to_vec, Bwm, BwmAabbNode, BwmAdjacency, BwmEdge, BwmFace, BwmType, BwmTypeCode,
+        BwmVec3,
+    };
+
+    let bwm = Bwm {
+        walkmesh_type: BwmTypeCode::from(BwmType::AreaModel),
+        relative_hook1: BwmVec3::new(0.0, 0.0, 0.0),
+        relative_hook2: BwmVec3::new(0.0, 0.0, 0.0),
+        absolute_hook1: BwmVec3::new(0.0, 0.0, 0.0),
+        absolute_hook2: BwmVec3::new(0.0, 0.0, 0.0),
+        position: BwmVec3::new(0.0, 0.0, 0.0),
+        unknown: 4,
+        vertices: vec![
+            BwmVec3::new(0.0, 0.0, 0.0),
+            BwmVec3::new(5.0, 0.0, 0.0),
+            BwmVec3::new(5.0, 5.0, 0.0),
+            BwmVec3::new(0.0, 5.0, 0.0),
+        ],
+        faces: vec![
+            BwmFace {
+                vertex_indices: [0, 1, 2],
+                material_id: 1,
+                normal: BwmVec3::new(0.0, 0.0, 1.0),
+                planar_distance: 0.0,
+            },
+            BwmFace {
+                vertex_indices: [0, 2, 3],
+                material_id: 1,
+                normal: BwmVec3::new(0.0, 0.0, 1.0),
+                planar_distance: 0.0,
+            },
+        ],
+        aabb_nodes: vec![BwmAabbNode {
+            bb_min: BwmVec3::new(0.0, 0.0, 0.0),
+            bb_max: BwmVec3::new(5.0, 5.0, 0.0),
+            face_index: 0,
+            unknown: 4,
+            split_axis: 0,
+            left_child: 0xFFFF_FFFF,
+            right_child: 0xFFFF_FFFF,
+        }],
+        adjacencies: vec![
+            BwmAdjacency {
+                edge_refs: [-1, -1, -1],
+            },
+            BwmAdjacency {
+                edge_refs: [-1, -1, -1],
+            },
+        ],
+        edges: vec![BwmEdge {
+            edge_index: 0,
+            transition: -1,
+        }],
+        perimeters: vec![1],
+    };
+
+    let bytes = write_bwm_to_vec(&bwm).expect("write should succeed");
+    let path = fixtures_dir().join("zio006j.wok");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
 }
 
 /// Regenerates `fixtures/test.git` from a synthetic GIT instance file.

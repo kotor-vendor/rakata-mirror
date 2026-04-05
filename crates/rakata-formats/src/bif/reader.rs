@@ -361,19 +361,17 @@ mod tests {
     ));
 
     #[test]
-    fn parses_pykotor_bif_fixture() {
+    fn parses_bif_fixture() {
         let bif = read_bif_from_bytes(K1_PLAYER_BIF).expect("fixture should parse");
-        assert_eq!(bif.resources.len(), 126);
+        assert_eq!(bif.resources.len(), 3);
 
         let first = &bif.resources[0];
-        assert_eq!(first.resource_id, ResourceId::from_raw(20_971_520));
+        assert_eq!(first.resource_id, ResourceId::from_raw(0x0140_0000));
         assert_eq!(first.resource_type.raw_id(), 2002);
-        assert_eq!(first.data.len(), 182_290);
 
         let second = &bif.resources[1];
-        assert_eq!(second.resource_id, ResourceId::from_raw(20_971_521));
+        assert_eq!(second.resource_id, ResourceId::from_raw(0x0140_0001));
         assert_eq!(second.resource_type.raw_id(), 3008);
-        assert_eq!(second.data.len(), 144_384);
     }
 
     #[test]

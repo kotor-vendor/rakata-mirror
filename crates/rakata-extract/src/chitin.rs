@@ -103,7 +103,11 @@ mod tests {
         let bif_bytes = write_bif_to_vec(&bif).expect("write bif");
 
         let mut key = Key::new();
-        key.push_bif_entry("data\\templates.bif", bif_bytes.len() as u32, 0);
+        key.push_bif_entry(
+            "data\\templates.bif",
+            u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
+            0,
+        );
         key.push_resource_with_type("p_bastila", resource_type, resource_id);
         let key_bytes = write_key_to_vec(&key).expect("write key");
 
@@ -134,7 +138,11 @@ mod tests {
         let bif_bytes = write_bif_to_vec(&bif).expect("write bif");
 
         let mut key = Key::new();
-        key.push_bif_entry("data\\templates.bif", bif_bytes.len() as u32, 0);
+        key.push_bif_entry(
+            "data\\templates.bif",
+            u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
+            0,
+        );
         key.push_resource_with_type("p_bastila", resource_type, resource_id);
         let key_bytes = write_key_to_vec(&key).expect("write key");
 

@@ -419,7 +419,11 @@ fn resolver_key_file_seek_source_resolves_from_disk() -> Result<(), Box<dyn Erro
     let bif_bytes = write_bif_to_vec(&bif)?;
 
     let mut key = Key::new();
-    key.push_bif_entry("data\\test.bif", bif_bytes.len() as u32, 0);
+    key.push_bif_entry(
+        "data\\test.bif",
+        u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
+        0,
+    );
     key.push_resource_with_type("module", dlg_type, resource_id);
     let key_bytes = write_key_to_vec(&key)?;
 
@@ -465,7 +469,11 @@ fn resolver_key_file_respects_source_precedence_with_override() -> Result<(), Bo
     let bif_bytes = write_bif_to_vec(&bif)?;
 
     let mut key = Key::new();
-    key.push_bif_entry("data\\test.bif", bif_bytes.len() as u32, 0);
+    key.push_bif_entry(
+        "data\\test.bif",
+        u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
+        0,
+    );
     key.push_resource_with_type("module", dlg_type, resource_id);
     let key_bytes = write_key_to_vec(&key)?;
 

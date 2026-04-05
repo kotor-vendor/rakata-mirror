@@ -782,8 +782,14 @@ mod tests {
 
     #[test]
     fn schema_sounds_has_children() {
-        let sounds = Uts::schema().iter().find(|f| f.label == "Sounds").unwrap();
+        let sounds = Uts::schema()
+            .iter()
+            .find(|f| f.label == "Sounds")
+            .expect("test fixture must be valid");
         assert!(sounds.children.is_some());
-        assert_eq!(sounds.children.unwrap().len(), 1);
+        assert_eq!(
+            sounds.children.expect("test fixture must be valid").len(),
+            1
+        );
     }
 }

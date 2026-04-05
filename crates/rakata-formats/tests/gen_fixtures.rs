@@ -10,9 +10,10 @@
 use rakata_formats::{
     pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_erf_to_vec, write_key_to_vec,
     write_lip_to_vec, write_ltr_to_vec, write_lyt_to_vec, write_rim_to_vec, write_ssf_to_vec,
-    write_tlk_to_vec, write_tpc_to_vec, write_twoda_to_vec, write_vis_to_vec, Erf, ErfFileType,
-    Key, Lip, Ltr, Lyt, LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion, Rim, Ssf,
-    SsfSoundSlot, Tlk, TlkEntry, Tpc, TpcHeader, Vec3, Vis,
+    write_tlk_to_vec, write_tpc_to_vec, write_twoda_to_vec, write_vis_to_vec, write_wav_to_vec,
+    Erf, ErfFileType, Key, Lip, Ltr, Lyt, LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion,
+    Rim, Ssf, SsfSoundSlot, Tlk, TlkEntry, Tpc, TpcHeader, Vec3, Vis, Wav, WavEncoding,
+    WavEncodingCode, WavType, WavWaveMetadata,
 };
 
 fn fixtures_dir() -> std::path::PathBuf {
@@ -546,6 +547,30 @@ fn generate_test_tlk() {
 
     let bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
     let path = fixtures_dir().join("test.tlk");
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/test_wav_mono_22k_16bit.wav` from a synthetic WAV.
+///
+/// Mono 22050 Hz 16-bit PCM, 1 second of audio data (22050 samples).
+/// The sample payload is all zeros (silence).
+#[test]
+#[ignore]
+fn generate_test_wav() {
+    let metadata = WavWaveMetadata {
+        encoding: WavEncodingCode::from(WavEncoding::Pcm),
+        channels: 1,
+        sample_rate: 22050,
+        bytes_per_sec: 44100,
+        block_align: 2,
+        bits_per_sample: 16,
+    };
+    // 22050 samples * 2 bytes/sample = 44100 bytes (1 second of silence)
+    let wav = Wav::new_wave(WavType::Standard, metadata, vec![0u8; 44100]);
+
+    let bytes = write_wav_to_vec(&wav).expect("write should succeed");
+    let path = fixtures_dir().join("test_wav_mono_22k_16bit.wav");
     std::fs::write(&path, &bytes).expect("write fixture to disk");
     println!("wrote {} bytes to {}", bytes.len(), path.display());
 }

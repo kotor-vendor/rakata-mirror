@@ -55,6 +55,18 @@ pub use are::Are;
 pub use are::AreError;
 /// Typed nested map model for ARE resources.
 pub use are::AreMap;
+/// Typed mini-game model for ARE resources.
+pub use are::AreMiniGame;
+/// Typed mini-game enemy model for ARE resources.
+pub use are::AreMiniGameEnemy;
+/// Typed mini-game model entry for ARE resources.
+pub use are::AreMiniGameModel;
+/// Typed mini-game mouse settings for ARE resources.
+pub use are::AreMiniGameMouse;
+/// Typed mini-game obstacle model for ARE resources.
+pub use are::AreMiniGameObstacle;
+/// Typed mini-game player model for ARE resources.
+pub use are::AreMiniGamePlayer;
 /// Typed nested room model for ARE resources.
 pub use are::AreRoom;
 /// Reads typed DLG data from a reader.

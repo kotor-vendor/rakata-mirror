@@ -27,7 +27,16 @@
 //! +-- Expansion_List   (List<Struct>)
 //! |   +-- Expansion_Name (CExoLocString)
 //! |   `-- Expansion_ID   (INT)
-//! +-- MiniGame         (Struct, opaque)
+//! +-- MiniGame         (Struct -> AreMiniGame)
+//! |   +-- Type / MovementPerSec / LateralAccel / Bump_Plane
+//! |   +-- DoBumping / UseInertia / DOF / Music
+//! |   +-- Far_Clip / Near_Clip / CameraViewAngle
+//! |   `-- Player        (Struct -> AreMiniGamePlayer)
+//! |       +-- Models    (List<AreMiniGameModel>)
+//! |       +-- Track / Camera / CameraRotate
+//! |       +-- Mouse     (Struct -> AreMiniGameMouse)
+//! |       +-- Enemies   (List<AreMiniGameEnemy>)
+//! |       `-- Obstacles (List<AreMiniGameObstacle>)
 //! +-- Map              (Struct)
 //! |   +-- NorthAxis / MapZoom / MapResX
 //! |   +-- MapPt{1,2}{X,Y} / WorldPt{1,2}{X,Y}
@@ -215,10 +224,389 @@ pub struct Are {
     /// Area expansion entries (`Expansion_List` list).
     pub expansion_list: Vec<AreExpansionEntry>,
     /// MiniGame struct (`MiniGame`).
-    ///
-    // TODO: Model MiniGame sub-fields once full field documentation is available.
-    // For now this is preserved as a raw GFF struct.
-    pub mini_game: Option<GffStruct>,
+    pub mini_game: Option<AreMiniGame>,
+}
+
+/// Typed view over the ARE `MiniGame` nested struct.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AreMiniGame {
+    /// Mini-game type (`Type`): 1 = swoop, 2 = turret.
+    pub mini_game_type: u32,
+    /// Movement speed (`MovementPerSec`).
+    pub movement_per_sec: f32,
+    /// Lateral acceleration (`LateralAccel`).
+    pub lateral_accel: f32,
+    /// Bump plane index (`Bump_Plane`).
+    pub bump_plane: u32,
+    /// Bumping enabled (`DoBumping`).
+    pub do_bumping: bool,
+    /// Inertia enabled (`UseInertia`).
+    pub use_inertia: bool,
+    /// Degrees of freedom (`DOF`).
+    pub dof: u32,
+    /// Music resref (`Music`).
+    pub music: String,
+    /// Far clip distance (`Far_Clip`).
+    pub far_clip: f32,
+    /// Near clip distance (`Near_Clip`).
+    pub near_clip: f32,
+    /// Camera view angle (`CameraViewAngle`).
+    pub camera_view_angle: f32,
+    /// Player sub-struct (`Player`).
+    pub player: Option<AreMiniGamePlayer>,
+}
+
+impl Default for AreMiniGame {
+    fn default() -> Self {
+        Self {
+            mini_game_type: 0,
+            movement_per_sec: 0.0,
+            lateral_accel: 60.0,
+            bump_plane: 0,
+            do_bumping: false,
+            use_inertia: false,
+            dof: 0,
+            music: String::new(),
+            far_clip: 100.0,
+            near_clip: 0.1,
+            camera_view_angle: 65.0,
+            player: None,
+        }
+    }
+}
+
+impl AreMiniGame {
+    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
+        let player = match structure.field("Player") {
+            Some(GffValue::Struct(s)) => Some(AreMiniGamePlayer::from_struct(s)?),
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "MiniGame.Player",
+                    expected: "Struct",
+                });
+            }
+            None => None,
+        };
+
+        Ok(Self {
+            mini_game_type: get_u32(structure, "Type").unwrap_or(0),
+            movement_per_sec: get_f32(structure, "MovementPerSec").unwrap_or(0.0),
+            lateral_accel: get_f32(structure, "LateralAccel").unwrap_or(60.0),
+            bump_plane: get_u32(structure, "Bump_Plane").unwrap_or(0),
+            do_bumping: get_bool(structure, "DoBumping").unwrap_or(false),
+            use_inertia: get_bool(structure, "UseInertia").unwrap_or(false),
+            dof: get_u32(structure, "DOF").unwrap_or(0),
+            music: get_resref(structure, "Music").unwrap_or_default(),
+            far_clip: get_f32(structure, "Far_Clip").unwrap_or(100.0),
+            near_clip: get_f32(structure, "Near_Clip").unwrap_or(0.1),
+            camera_view_angle: get_f32(structure, "CameraViewAngle").unwrap_or(65.0),
+            player,
+        })
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        upsert_field(&mut s, "Type", GffValue::UInt32(self.mini_game_type));
+        upsert_field(
+            &mut s,
+            "MovementPerSec",
+            GffValue::Single(self.movement_per_sec),
+        );
+        upsert_field(&mut s, "LateralAccel", GffValue::Single(self.lateral_accel));
+        upsert_field(&mut s, "Bump_Plane", GffValue::UInt32(self.bump_plane));
+        upsert_field(
+            &mut s,
+            "DoBumping",
+            GffValue::UInt8(u8::from(self.do_bumping)),
+        );
+        upsert_field(
+            &mut s,
+            "UseInertia",
+            GffValue::UInt8(u8::from(self.use_inertia)),
+        );
+        upsert_field(&mut s, "DOF", GffValue::UInt32(self.dof));
+        upsert_field(&mut s, "Music", GffValue::ResRef(self.music.clone()));
+        upsert_field(&mut s, "Far_Clip", GffValue::Single(self.far_clip));
+        upsert_field(&mut s, "Near_Clip", GffValue::Single(self.near_clip));
+        upsert_field(
+            &mut s,
+            "CameraViewAngle",
+            GffValue::Single(self.camera_view_angle),
+        );
+        if let Some(player) = &self.player {
+            upsert_field(
+                &mut s,
+                "Player",
+                GffValue::Struct(Box::new(player.to_struct())),
+            );
+        }
+        s
+    }
+}
+
+/// Typed view over the `MiniGame.Player` sub-struct.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AreMiniGamePlayer {
+    /// Player model list (`Models`).
+    pub models: Vec<AreMiniGameModel>,
+    /// Track resref (`Track`).
+    pub track: String,
+    /// Camera resref (`Camera`) - only used for turret type (type 2).
+    pub camera: String,
+    /// Camera rotation flag (`CameraRotate`).
+    pub camera_rotate: bool,
+    /// Mouse axis settings (`Mouse`).
+    pub mouse: AreMiniGameMouse,
+    /// Enemy list (`Enemies`).
+    pub enemies: Vec<AreMiniGameEnemy>,
+    /// Obstacle list (`Obstacles`).
+    pub obstacles: Vec<AreMiniGameObstacle>,
+}
+
+impl AreMiniGamePlayer {
+    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
+        let models = match structure.field("Models") {
+            Some(GffValue::List(items)) => items
+                .iter()
+                .map(AreMiniGameModel::from_struct)
+                .collect::<Vec<_>>(),
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "MiniGame.Player.Models",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        let mouse = match structure.field("Mouse") {
+            Some(GffValue::Struct(s)) => AreMiniGameMouse::from_struct(s),
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "MiniGame.Player.Mouse",
+                    expected: "Struct",
+                });
+            }
+            None => AreMiniGameMouse::default(),
+        };
+
+        let enemies = match structure.field("Enemies") {
+            Some(GffValue::List(items)) => items
+                .iter()
+                .map(AreMiniGameEnemy::from_struct)
+                .collect::<Result<Vec<_>, _>>()?,
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "MiniGame.Player.Enemies",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        let obstacles = match structure.field("Obstacles") {
+            Some(GffValue::List(items)) => items
+                .iter()
+                .map(AreMiniGameObstacle::from_struct)
+                .collect::<Vec<_>>(),
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "MiniGame.Player.Obstacles",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        Ok(Self {
+            models,
+            track: get_resref(structure, "Track").unwrap_or_default(),
+            camera: get_resref(structure, "Camera").unwrap_or_default(),
+            camera_rotate: get_bool(structure, "CameraRotate").unwrap_or(false),
+            mouse,
+            enemies,
+            obstacles,
+        })
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        let model_structs: Vec<GffStruct> = self
+            .models
+            .iter()
+            .map(AreMiniGameModel::to_struct)
+            .collect();
+        upsert_field(&mut s, "Models", GffValue::List(model_structs));
+        upsert_field(&mut s, "Track", GffValue::ResRef(self.track.clone()));
+        upsert_field(&mut s, "Camera", GffValue::ResRef(self.camera.clone()));
+        upsert_field(
+            &mut s,
+            "CameraRotate",
+            GffValue::UInt8(u8::from(self.camera_rotate)),
+        );
+        upsert_field(
+            &mut s,
+            "Mouse",
+            GffValue::Struct(Box::new(self.mouse.to_struct())),
+        );
+        let enemy_structs: Vec<GffStruct> = self
+            .enemies
+            .iter()
+            .map(AreMiniGameEnemy::to_struct)
+            .collect();
+        upsert_field(&mut s, "Enemies", GffValue::List(enemy_structs));
+        let obstacle_structs: Vec<GffStruct> = self
+            .obstacles
+            .iter()
+            .map(AreMiniGameObstacle::to_struct)
+            .collect();
+        upsert_field(&mut s, "Obstacles", GffValue::List(obstacle_structs));
+        s
+    }
+}
+
+/// Typed view over one model entry in a mini-game model list.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AreMiniGameModel {
+    /// Model resref (`Model`).
+    pub model: String,
+    /// Whether the model rotates (`RotatingModel`).
+    pub rotating_model: bool,
+}
+
+impl Default for AreMiniGameModel {
+    fn default() -> Self {
+        Self {
+            model: String::new(),
+            rotating_model: true,
+        }
+    }
+}
+
+impl AreMiniGameModel {
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            model: get_resref(structure, "Model").unwrap_or_default(),
+            rotating_model: get_bool(structure, "RotatingModel").unwrap_or(true),
+        }
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        upsert_field(&mut s, "Model", GffValue::ResRef(self.model.clone()));
+        upsert_field(
+            &mut s,
+            "RotatingModel",
+            GffValue::UInt8(u8::from(self.rotating_model)),
+        );
+        s
+    }
+}
+
+/// Typed view over the `MiniGame.Player.Mouse` sub-struct.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AreMiniGameMouse {
+    /// X axis index (`AxisX`).
+    pub axis_x: u32,
+    /// Y axis index (`AxisY`).
+    pub axis_y: u32,
+    /// Flip X axis (`FlipAxisX`).
+    pub flip_axis_x: bool,
+    /// Flip Y axis (`FlipAxisY`).
+    pub flip_axis_y: bool,
+}
+
+impl AreMiniGameMouse {
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            axis_x: get_u32(structure, "AxisX").unwrap_or(0),
+            axis_y: get_u32(structure, "AxisY").unwrap_or(0),
+            flip_axis_x: get_bool(structure, "FlipAxisX").unwrap_or(false),
+            flip_axis_y: get_bool(structure, "FlipAxisY").unwrap_or(false),
+        }
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        upsert_field(&mut s, "AxisX", GffValue::UInt32(self.axis_x));
+        upsert_field(&mut s, "AxisY", GffValue::UInt32(self.axis_y));
+        upsert_field(
+            &mut s,
+            "FlipAxisX",
+            GffValue::UInt8(u8::from(self.flip_axis_x)),
+        );
+        upsert_field(
+            &mut s,
+            "FlipAxisY",
+            GffValue::UInt8(u8::from(self.flip_axis_y)),
+        );
+        s
+    }
+}
+
+/// Typed view over one enemy entry in `MiniGame.Player.Enemies`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AreMiniGameEnemy {
+    /// Enemy model list (`Models`).
+    pub models: Vec<AreMiniGameModel>,
+    /// Enemy track resref (`Track`).
+    pub track: String,
+}
+
+impl AreMiniGameEnemy {
+    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
+        let models = match structure.field("Models") {
+            Some(GffValue::List(items)) => items
+                .iter()
+                .map(AreMiniGameModel::from_struct)
+                .collect::<Vec<_>>(),
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "MiniGame.Player.Enemies[].Models",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        Ok(Self {
+            models,
+            track: get_resref(structure, "Track").unwrap_or_default(),
+        })
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        let model_structs: Vec<GffStruct> = self
+            .models
+            .iter()
+            .map(AreMiniGameModel::to_struct)
+            .collect();
+        upsert_field(&mut s, "Models", GffValue::List(model_structs));
+        upsert_field(&mut s, "Track", GffValue::ResRef(self.track.clone()));
+        s
+    }
+}
+
+/// Typed view over one obstacle entry in `MiniGame.Player.Obstacles`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AreMiniGameObstacle {
+    /// Obstacle name resref (`Name`).
+    pub name: String,
+}
+
+impl AreMiniGameObstacle {
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            name: get_resref(structure, "Name").unwrap_or_default(),
+        }
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        upsert_field(&mut s, "Name", GffValue::ResRef(self.name.clone()));
+        s
+    }
 }
 
 impl Default for Are {
@@ -363,7 +751,7 @@ impl Are {
         };
 
         let mini_game = match root.field("MiniGame") {
-            Some(GffValue::Struct(s)) => Some(s.as_ref().clone()),
+            Some(GffValue::Struct(s)) => Some(AreMiniGame::from_struct(s)?),
             Some(_) => {
                 return Err(AreError::TypeMismatch {
                     field: "MiniGame",
@@ -810,7 +1198,7 @@ impl Are {
             upsert_field(
                 &mut root,
                 "MiniGame",
-                GffValue::Struct(Box::new(mg.clone())),
+                GffValue::Struct(Box::new(mg.to_struct())),
             );
         }
 
@@ -1315,6 +1703,82 @@ static EXPANSION_LIST_CHILDREN: &[FieldSchema] = &[
     },
 ];
 
+/// ARE `MiniGame` struct child schema.
+static MINI_GAME_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Type",
+        expected_type: GffType::UInt32,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "MovementPerSec",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "LateralAccel",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Bump_Plane",
+        expected_type: GffType::UInt32,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "DoBumping",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "UseInertia",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "DOF",
+        expected_type: GffType::UInt32,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Music",
+        expected_type: GffType::ResRef,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Far_Clip",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Near_Clip",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "CameraViewAngle",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+    },
+    FieldSchema {
+        label: "Player",
+        expected_type: GffType::Struct,
+        required: false,
+        children: None,
+    },
+];
+
 impl GffSchema for Are {
     fn schema() -> &'static [FieldSchema] {
         static SCHEMA: &[FieldSchema] = &[
@@ -1710,7 +2174,7 @@ impl GffSchema for Are {
                 label: "MiniGame",
                 expected_type: GffType::Struct,
                 required: false,
-                children: None,
+                children: Some(MINI_GAME_CHILDREN),
             },
             // ===== Toolset / K2 / NWN fields =====
             FieldSchema {
@@ -2155,8 +2619,41 @@ mod tests {
 
     #[test]
     fn mini_game_struct_roundtrips() {
-        let mut mg = GffStruct::new(0);
-        mg.push_field("SomeField", GffValue::Int32(42));
+        let mg = AreMiniGame {
+            mini_game_type: 1,
+            movement_per_sec: 25.0,
+            lateral_accel: 45.0,
+            bump_plane: 2,
+            do_bumping: true,
+            use_inertia: true,
+            dof: 3,
+            music: "mus_swoop".into(),
+            far_clip: 200.0,
+            near_clip: 0.5,
+            camera_view_angle: 70.0,
+            player: Some(AreMiniGamePlayer {
+                models: vec![AreMiniGameModel {
+                    model: "swoopbike".into(),
+                    rotating_model: false,
+                }],
+                track: "trk_race01".into(),
+                camera: "cam_swoop".into(),
+                camera_rotate: true,
+                mouse: AreMiniGameMouse {
+                    axis_x: 1,
+                    axis_y: 2,
+                    flip_axis_x: true,
+                    flip_axis_y: false,
+                },
+                enemies: vec![AreMiniGameEnemy {
+                    models: Vec::new(),
+                    track: "trk_enemy01".into(),
+                }],
+                obstacles: vec![AreMiniGameObstacle {
+                    name: "obs_rock".into(),
+                }],
+            }),
+        };
 
         let mut are = Are::new();
         are.mini_game = Some(mg);
@@ -2165,9 +2662,33 @@ mod tests {
         let reparsed = read_are_from_bytes(&encoded).expect("decode");
 
         let mg_out = reparsed.mini_game.expect("MiniGame must survive roundtrip");
-        match mg_out.field("SomeField") {
-            Some(GffValue::Int32(v)) => assert_eq!(*v, 42),
-            other => panic!("expected Int32(42), got {other:?}"),
-        }
+        assert_eq!(mg_out.mini_game_type, 1);
+        assert!((mg_out.movement_per_sec - 25.0).abs() < f32::EPSILON);
+        assert!((mg_out.lateral_accel - 45.0).abs() < f32::EPSILON);
+        assert_eq!(mg_out.bump_plane, 2);
+        assert!(mg_out.do_bumping);
+        assert!(mg_out.use_inertia);
+        assert_eq!(mg_out.dof, 3);
+        assert_eq!(mg_out.music, "mus_swoop");
+        assert!((mg_out.far_clip - 200.0).abs() < f32::EPSILON);
+        assert!((mg_out.near_clip - 0.5).abs() < f32::EPSILON);
+        assert!((mg_out.camera_view_angle - 70.0).abs() < f32::EPSILON);
+
+        let player = mg_out.player.expect("Player must survive roundtrip");
+        assert_eq!(player.models.len(), 1);
+        assert_eq!(player.models[0].model, "swoopbike");
+        assert!(!player.models[0].rotating_model);
+        assert_eq!(player.track, "trk_race01");
+        assert_eq!(player.camera, "cam_swoop");
+        assert!(player.camera_rotate);
+        assert_eq!(player.mouse.axis_x, 1);
+        assert_eq!(player.mouse.axis_y, 2);
+        assert!(player.mouse.flip_axis_x);
+        assert!(!player.mouse.flip_axis_y);
+        assert_eq!(player.enemies.len(), 1);
+        assert!(player.enemies[0].models.is_empty());
+        assert_eq!(player.enemies[0].track, "trk_enemy01");
+        assert_eq!(player.obstacles.len(), 1);
+        assert_eq!(player.obstacles[0].name, "obs_rock");
     }
 }

@@ -400,7 +400,31 @@ Most complex generic type — split across 5 load functions.
 
 **Stealth/Transition (save-state)**: `StealthXPMax` (DWORD, clamps current), `StealthXPCurrent` (DWORD, default=max), `StealthXPLoss` (DWORD), `StealthXPEnabled` (BYTE), `TransPending`/`TransPendNextID`/`TransPendCurrID` (BYTE).
 
-**Other**: `LoadScreenID` (WORD, 0), `MiniGame` (GetStructFromStruct, not ReadField).
+**Other**: `LoadScreenID` (WORD, 0), `MiniGame` (GetStructFromStruct, see below).
+
+**MiniGame struct** (read via `CSWMiniGame::Load` at 0x006723d0, 1380 bytes):
+
+Root fields:
+- `Type` (DWORD, default 0) - minigame type: 1 = swoop racing, 2 = turret
+- `MovementPerSec` (FLOAT, default: 6.0 if Type==1, 90.0 if Type==2, 0.0 otherwise)
+- `LateralAccel` (FLOAT, default 60.0)
+- `Bump_Plane` (DWORD, default 0, clamped to 0..3)
+- `DoBumping` (BYTE, default 0)
+- `UseInertia` (BYTE, default 0)
+- `DOF` (DWORD, default 0, masked to low 3 bits)
+- `Music` (CResRef, default "")
+- `Far_Clip` (FLOAT, default 100.0)
+- `Near_Clip` (FLOAT, default 0.1)
+- `CameraViewAngle` (FLOAT, default 65.0)
+
+`Player` sub-struct (GetStructFromStruct):
+- `Models` list - per entry: `Model` (CResRef), `RotatingModel` (BYTE, default 1)
+- `Track` (CResRef)
+- `Camera` (CResRef, Type==2 only)
+- `CameraRotate` (BYTE, default 0, Type==2 only)
+- `Mouse` sub-struct: `AxisX` (DWORD, 0), `AxisY` (DWORD, 0), `FlipAxisX` (BYTE, 0), `FlipAxisY` (BYTE, 0)
+- `Enemies` list - per enemy: `Models` list (Model/RotatingModel), `Track` (CResRef)
+- `Obstacles` list - per obstacle: `Name` (CResRef)
 
 **Rooms list**: Per room: `RoomName` (CExoString), `EnvAudio` (INT, 0), `AmbientScale` (FLOAT, 0.0); nested `PartSounds`: `Looping` (BYTE, 0), `ModelPart` (CExoString), `OmenEvent` (CExoString), `Sound` (CResRef).
 

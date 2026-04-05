@@ -181,9 +181,10 @@ fn encoding_rs_codec(encoding: TextEncoding) -> &'static Encoding {
 }
 
 fn first_unencodable(input: &str, codec: &'static Encoding) -> (usize, char) {
+    let mut buf = [0u8; 4];
     for (char_index, ch) in input.chars().enumerate() {
-        let as_str = ch.to_string();
-        let (_encoded, _actual, had_errors) = codec.encode(&as_str);
+        let s = ch.encode_utf8(&mut buf);
+        let (_encoded, _actual, had_errors) = codec.encode(s);
         if had_errors {
             return (char_index, ch);
         }

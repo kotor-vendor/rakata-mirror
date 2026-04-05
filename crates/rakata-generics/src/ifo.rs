@@ -103,7 +103,7 @@ pub struct Ifo {
 
     // --- Module identity ---
     /// 32-byte module ID blob (`Mod_ID`).
-    pub module_id: Vec<u8>,
+    pub module_id: [u8; 32],
     /// Creator ID (`Mod_Creator_ID`).
     pub creator_id: i32,
     /// Module version (`Mod_Version`).
@@ -230,7 +230,7 @@ impl Default for Ifo {
             is_save_game: false,
             is_nwm_file: false,
             nwm_res_name: String::new(),
-            module_id: Vec::new(),
+            module_id: [0u8; 32],
             creator_id: 0,
             version: 0,
             tag: String::new(),
@@ -310,8 +310,10 @@ impl Ifo {
         };
 
         let module_id = match root.field("Mod_ID") {
-            Some(GffValue::Binary(data)) => data.clone(),
-            _ => Vec::new(),
+            Some(GffValue::Binary(data)) if data.len() == 32 => {
+                <[u8; 32]>::try_from(data.as_slice()).expect("length verified above")
+            }
+            _ => [0u8; 32],
         };
 
         let areas = match root.field("Mod_Area_list") {
@@ -467,13 +469,11 @@ impl Ifo {
         }
 
         // --- Module identity ---
-        if !self.module_id.is_empty() {
-            upsert_field(
-                &mut root,
-                "Mod_ID",
-                GffValue::Binary(self.module_id.clone()),
-            );
-        }
+        upsert_field(
+            &mut root,
+            "Mod_ID",
+            GffValue::Binary(self.module_id.to_vec()),
+        );
         upsert_field(
             &mut root,
             "Mod_Creator_ID",
@@ -1467,7 +1467,7 @@ mod tests {
         assert!(!ifo.is_save_game);
         assert!(!ifo.is_nwm_file);
         assert!(ifo.nwm_res_name.is_empty());
-        assert_eq!(ifo.module_id, vec![0xAB; 32]);
+        assert_eq!(ifo.module_id, [0xAB; 32]);
         assert_eq!(ifo.creator_id, 42);
         assert_eq!(ifo.version, 3);
     }

@@ -23,6 +23,16 @@ use super::{
     NODE_HEADER_SIZE, SABER_EXTRA_SIZE, SKIN_EXTRA_SIZE,
 };
 
+/// Mesh reference collected during DFS traversal for deferred MDX writing.
+struct MeshRef<'a> {
+    /// The base mesh data.
+    mesh: &'a super::MdlMesh,
+    /// Skin wrapper (if this is a skin node), carrying bone weight/index data.
+    skin: Option<&'a super::MdlSkin>,
+    /// Whether this node is a skin mesh.
+    is_skin: bool,
+}
+
 /// Writes an MDL file structure to a writer.
 #[cfg_attr(
     feature = "tracing",
@@ -80,6 +90,8 @@ fn count_u16(len: usize, field: &'static str) -> Result<u16, MdlError> {
 struct DeferredMdxEntry {
     /// Position of the mesh extra header in the MDL buffer (for backpatching).
     mesh_header_pos: u64,
+    /// Position of the skin extra header (for backpatching bone offsets), if skin.
+    skin_header_pos: Option<u64>,
     /// Whether this mesh belongs to a Skin node.
     is_skin: bool,
     /// DFS encounter index (for stable sort within each group).
@@ -355,7 +367,7 @@ impl MdlWriter {
     /// in the same pre-order traversal used by `write_node`.
     fn write_deferred_mdx(&mut self, root: &MdlNode) -> Result<(), MdlError> {
         // Collect mesh node references in DFS order.
-        let mut mesh_refs: Vec<(&super::MdlMesh, bool)> = Vec::new();
+        let mut mesh_refs: Vec<MeshRef<'_>> = Vec::new();
         Self::collect_mesh_refs(root, &mut mesh_refs);
 
         // Sanity check: deferred entries must match mesh refs 1:1.
@@ -371,14 +383,19 @@ impl MdlWriter {
 
         for idx in &ordered {
             let entry = &entries[*idx];
-            let (mesh, is_skin) = &mesh_refs[entry.dfs_index];
+            let mesh_ref = &mesh_refs[entry.dfs_index];
 
             // Record MDX file offset BEFORE writing vertex data -- this is
             // where the engine will find this mesh's vertices in the MDX buffer.
             let mdx_offset = self.mdx_position()?;
 
-            let stride = self.write_mesh_mdx_data(mesh, entry.mesh_header_pos)?;
-            self.write_mdx_terminator(stride, *is_skin)?;
+            let stride = self.write_mesh_mdx_data(
+                mesh_ref.mesh,
+                mesh_ref.skin,
+                entry.mesh_header_pos,
+                entry.skin_header_pos,
+            )?;
+            self.write_mdx_terminator(stride, mesh_ref.is_skin)?;
 
             // Backpatch mesh header +0x144 with the MDX file offset.
             // Community tools (mdlops, kotorblender) write this value and the
@@ -394,13 +411,23 @@ impl MdlWriter {
     }
 
     /// Collect mesh references from the node tree in pre-order DFS, matching
-    /// the traversal order of `write_node`. Returns `(mesh_ref, is_skin)`.
+    /// the traversal order of `write_node`. Returns mesh, optional skin, and
+    /// whether the node is a skin.
     ///
     /// Saber nodes are excluded because they have no MDX vertex data (stride=0).
-    fn collect_mesh_refs<'a>(node: &'a MdlNode, out: &mut Vec<(&'a super::MdlMesh, bool)>) {
+    fn collect_mesh_refs<'a>(node: &'a MdlNode, out: &mut Vec<MeshRef<'a>>) {
         if !node.is_saber() {
             if let Some(mesh) = node.node_data.mesh() {
-                out.push((mesh, node.is_skin()));
+                let skin = if let MdlNodeData::Skin(s) = &node.node_data {
+                    Some(s)
+                } else {
+                    None
+                };
+                out.push(MeshRef {
+                    mesh,
+                    skin,
+                    is_skin: node.is_skin(),
+                });
             }
         }
         for child in &node.children {
@@ -793,6 +820,7 @@ impl MdlWriter {
                     let dfs_index = self.deferred_mdx.len();
                     self.deferred_mdx.push(DeferredMdxEntry {
                         mesh_header_pos: mhp,
+                        skin_header_pos,
                         is_skin: node.is_skin(),
                         dfs_index,
                     });
@@ -1427,7 +1455,9 @@ impl MdlWriter {
     fn write_mesh_mdx_data(
         &mut self,
         mesh: &super::MdlMesh,
+        skin: Option<&super::MdlSkin>,
         mesh_header_pos: u64,
+        skin_header_pos: Option<u64>,
     ) -> Result<u32, MdlError> {
         #[derive(Clone, Copy)]
         struct MdxLayout {
@@ -1441,6 +1471,8 @@ impl MdlWriter {
             uv3_off: i32,
             uv4_off: i32,
             tangent_off: i32,
+            bone_weights_off: i32,
+            bone_indices_off: i32,
         }
 
         let vertex_count = usize::from(mesh.vertex_count);
@@ -1486,6 +1518,10 @@ impl MdlWriter {
         clamp_attr!(mesh.uv3, "uv3");
         clamp_attr!(mesh.uv4, "uv4");
         clamp_attr!(mesh.tangent_space, "tangent_space");
+        if let Some(s) = skin {
+            clamp_attr!(s.bone_weights, "bone_weights");
+            clamp_attr!(s.bone_indices, "bone_indices");
+        }
 
         // Determine which attributes are present.
         let has_pos = !mesh.positions.is_empty();
@@ -1496,8 +1532,10 @@ impl MdlWriter {
         let has_uv3 = !mesh.uv3.is_empty();
         let has_uv4 = !mesh.uv4.is_empty();
         let has_tangent = !mesh.tangent_space.is_empty();
+        let has_bone_weights = skin.is_some_and(|s| !s.bone_weights.is_empty());
+        let has_bone_indices = skin.is_some_and(|s| !s.bone_indices.is_empty());
 
-        // Compute canonical layout: position → normal → color → UV1..4 → tangent.
+        // Compute canonical layout: position -> normal -> color -> UV1..4 -> tangent -> bone weights -> bone indices.
         // Each attribute gets a byte offset within the per-vertex stride.
         let mut current_byte = 0u32;
 
@@ -1565,6 +1603,22 @@ impl MdlWriter {
         } else {
             -1
         };
+        let bone_weights_off: i32 = if has_bone_weights {
+            let o = i32::try_from(current_byte)
+                .map_err(|_| MdlError::ValueOverflow("mdx_attribute_offset"))?;
+            current_byte += 16;
+            o
+        } else {
+            -1
+        };
+        let bone_indices_off: i32 = if has_bone_indices {
+            let o = i32::try_from(current_byte)
+                .map_err(|_| MdlError::ValueOverflow("mdx_attribute_offset"))?;
+            current_byte += 16;
+            o
+        } else {
+            -1
+        };
 
         let canonical_stride = current_byte;
 
@@ -1593,7 +1647,7 @@ impl MdlWriter {
             canonical_flags |= 0x80;
         }
 
-        let canonical_layout = MdxLayout {
+        let layout = MdxLayout {
             stride: canonical_stride,
             flags: canonical_flags,
             pos_off,
@@ -1604,188 +1658,79 @@ impl MdlWriter {
             uv3_off,
             uv4_off,
             tangent_off,
+            bone_weights_off,
+            bone_indices_off,
         };
-
-        // Raw-row layout: if we have per-vertex raw MDX rows from a source file,
-        // use the source stride and canonical attribute offsets to overlay typed
-        // data while preserving any opaque trailing bytes in the rows.
-        let raw_layout = if mesh.mdx_source_stride > 0 {
-            let stride = mesh.mdx_source_stride;
-            let stride_usize = usize::try_from(stride).expect("u32 stride fits in usize");
-            let rows_match = effective_vertex_count > 0
-                && mesh.mdx_rows_raw.len() == effective_vertex_count
-                && mesh
-                    .mdx_rows_raw
-                    .iter()
-                    .all(|row| row.len() == stride_usize);
-
-            // Use canonical offsets for the raw layout — all vanilla models use
-            // canonical attribute ordering (mdl_mdx.md §MDX Vertex Layout).
-            let layout = MdxLayout {
-                stride,
-                flags: canonical_layout.flags,
-                pos_off: canonical_layout.pos_off,
-                norm_off: canonical_layout.norm_off,
-                color_off: canonical_layout.color_off,
-                uv1_off: canonical_layout.uv1_off,
-                uv2_off: canonical_layout.uv2_off,
-                uv3_off: canonical_layout.uv3_off,
-                uv4_off: canonical_layout.uv4_off,
-                tangent_off: canonical_layout.tangent_off,
-            };
-
-            let fits = |present: bool, off: i32, size: usize| -> bool {
-                if !present {
-                    return true;
-                }
-                off >= 0
-                    && usize::try_from(off)
-                        .ok()
-                        .and_then(|o| o.checked_add(size))
-                        .is_some_and(|end| end <= stride_usize)
-            };
-
-            if stride > 0
-                && rows_match
-                && fits(has_pos, layout.pos_off, 12)
-                && fits(has_norm, layout.norm_off, 12)
-                && fits(has_color, layout.color_off, 4)
-                && fits(has_uv1, layout.uv1_off, 8)
-                && fits(has_uv2, layout.uv2_off, 8)
-                && fits(has_uv3, layout.uv3_off, 8)
-                && fits(has_uv4, layout.uv4_off, 8)
-                && fits(has_tangent, layout.tangent_off, 36)
-            {
-                Some(layout)
-            } else {
-                None
-            }
-        } else {
-            None
-        };
-
-        let layout = raw_layout.unwrap_or(canonical_layout);
 
         if layout.stride == 0 {
             return Ok(0); // No attributes to write
         }
 
-        if raw_layout.is_some() {
-            let write_at = |row: &mut [u8], off: i32, bytes: &[u8]| -> Result<(), MdlError> {
-                if off < 0 {
-                    return Ok(());
-                }
-                // off is non-negative (checked above).
-                let start = usize::try_from(off).expect("off is non-negative after guard");
-                let end = start + bytes.len();
-                if end > row.len() {
-                    return Err(MdlError::InvalidData(
-                        "raw MDX row layout exceeds stride".to_string(),
-                    ));
-                }
-                row[start..end].copy_from_slice(bytes);
-                Ok(())
-            };
-
-            for i in 0..effective_vertex_count {
-                let mut row = mesh.mdx_rows_raw[i].clone();
-
-                if has_pos {
-                    let p = &mesh.positions[i];
-                    write_at(&mut row, layout.pos_off, &p[0].to_le_bytes())?;
-                    write_at(&mut row, layout.pos_off + 4, &p[1].to_le_bytes())?;
-                    write_at(&mut row, layout.pos_off + 8, &p[2].to_le_bytes())?;
-                }
-                if has_norm {
-                    let n = &mesh.normals[i];
-                    write_at(&mut row, layout.norm_off, &n[0].to_le_bytes())?;
-                    write_at(&mut row, layout.norm_off + 4, &n[1].to_le_bytes())?;
-                    write_at(&mut row, layout.norm_off + 8, &n[2].to_le_bytes())?;
-                }
-                if has_color {
-                    let c = &mesh.vertex_colors[i];
-                    write_at(&mut row, layout.color_off, c)?;
-                }
-                if has_uv1 {
-                    let u = &mesh.uv1[i];
-                    write_at(&mut row, layout.uv1_off, &u[0].to_le_bytes())?;
-                    write_at(&mut row, layout.uv1_off + 4, &u[1].to_le_bytes())?;
-                }
-                if has_uv2 {
-                    let u = &mesh.uv2[i];
-                    write_at(&mut row, layout.uv2_off, &u[0].to_le_bytes())?;
-                    write_at(&mut row, layout.uv2_off + 4, &u[1].to_le_bytes())?;
-                }
-                if has_uv3 {
-                    let u = &mesh.uv3[i];
-                    write_at(&mut row, layout.uv3_off, &u[0].to_le_bytes())?;
-                    write_at(&mut row, layout.uv3_off + 4, &u[1].to_le_bytes())?;
-                }
-                if has_uv4 {
-                    let u = &mesh.uv4[i];
-                    write_at(&mut row, layout.uv4_off, &u[0].to_le_bytes())?;
-                    write_at(&mut row, layout.uv4_off + 4, &u[1].to_le_bytes())?;
-                }
-                if has_tangent {
-                    let t = &mesh.tangent_space[i];
-                    let mut off = layout.tangent_off;
-                    for basis in t {
-                        write_at(&mut row, off, &basis[0].to_le_bytes())?;
-                        write_at(&mut row, off + 4, &basis[1].to_le_bytes())?;
-                        write_at(&mut row, off + 8, &basis[2].to_le_bytes())?;
-                        off += 12;
-                    }
-                }
-
-                self.mdx_buffer.write_all(&row)?;
+        // Canonical interleaved write: position -> normal -> color -> UV1..4 -> tangent -> bone weights -> bone indices.
+        for i in 0..effective_vertex_count {
+            if has_pos {
+                let p = &mesh.positions[i];
+                write_f32(&mut self.mdx_buffer, p[0])?;
+                write_f32(&mut self.mdx_buffer, p[1])?;
+                write_f32(&mut self.mdx_buffer, p[2])?;
             }
-        } else {
-            // Canonical interleaved write when no raw row templates are available.
-            for i in 0..effective_vertex_count {
-                if has_pos {
-                    let p = &mesh.positions[i];
-                    write_f32(&mut self.mdx_buffer, p[0])?;
-                    write_f32(&mut self.mdx_buffer, p[1])?;
-                    write_f32(&mut self.mdx_buffer, p[2])?;
+            if has_norm {
+                let n = &mesh.normals[i];
+                write_f32(&mut self.mdx_buffer, n[0])?;
+                write_f32(&mut self.mdx_buffer, n[1])?;
+                write_f32(&mut self.mdx_buffer, n[2])?;
+            }
+            if has_color {
+                let c = &mesh.vertex_colors[i];
+                self.mdx_buffer.write_all(c)?;
+            }
+            if has_uv1 {
+                let u = &mesh.uv1[i];
+                write_f32(&mut self.mdx_buffer, u[0])?;
+                write_f32(&mut self.mdx_buffer, u[1])?;
+            }
+            if has_uv2 {
+                let u = &mesh.uv2[i];
+                write_f32(&mut self.mdx_buffer, u[0])?;
+                write_f32(&mut self.mdx_buffer, u[1])?;
+            }
+            if has_uv3 {
+                let u = &mesh.uv3[i];
+                write_f32(&mut self.mdx_buffer, u[0])?;
+                write_f32(&mut self.mdx_buffer, u[1])?;
+            }
+            if has_uv4 {
+                let u = &mesh.uv4[i];
+                write_f32(&mut self.mdx_buffer, u[0])?;
+                write_f32(&mut self.mdx_buffer, u[1])?;
+            }
+            if has_tangent {
+                let t = &mesh.tangent_space[i];
+                for row in t {
+                    write_f32(&mut self.mdx_buffer, row[0])?;
+                    write_f32(&mut self.mdx_buffer, row[1])?;
+                    write_f32(&mut self.mdx_buffer, row[2])?;
                 }
-                if has_norm {
-                    let n = &mesh.normals[i];
-                    write_f32(&mut self.mdx_buffer, n[0])?;
-                    write_f32(&mut self.mdx_buffer, n[1])?;
-                    write_f32(&mut self.mdx_buffer, n[2])?;
-                }
-                if has_color {
-                    let c = &mesh.vertex_colors[i];
-                    self.mdx_buffer.write_all(c)?;
-                }
-                if has_uv1 {
-                    let u = &mesh.uv1[i];
-                    write_f32(&mut self.mdx_buffer, u[0])?;
-                    write_f32(&mut self.mdx_buffer, u[1])?;
-                }
-                if has_uv2 {
-                    let u = &mesh.uv2[i];
-                    write_f32(&mut self.mdx_buffer, u[0])?;
-                    write_f32(&mut self.mdx_buffer, u[1])?;
-                }
-                if has_uv3 {
-                    let u = &mesh.uv3[i];
-                    write_f32(&mut self.mdx_buffer, u[0])?;
-                    write_f32(&mut self.mdx_buffer, u[1])?;
-                }
-                if has_uv4 {
-                    let u = &mesh.uv4[i];
-                    write_f32(&mut self.mdx_buffer, u[0])?;
-                    write_f32(&mut self.mdx_buffer, u[1])?;
-                }
-                if has_tangent {
-                    let t = &mesh.tangent_space[i];
-                    for row in t {
-                        write_f32(&mut self.mdx_buffer, row[0])?;
-                        write_f32(&mut self.mdx_buffer, row[1])?;
-                        write_f32(&mut self.mdx_buffer, row[2])?;
-                    }
-                }
+            }
+            if has_bone_weights {
+                // skin is guaranteed Some when has_bone_weights is true.
+                let bw = &skin
+                    .expect("has_bone_weights implies skin is Some")
+                    .bone_weights[i];
+                write_f32(&mut self.mdx_buffer, bw[0])?;
+                write_f32(&mut self.mdx_buffer, bw[1])?;
+                write_f32(&mut self.mdx_buffer, bw[2])?;
+                write_f32(&mut self.mdx_buffer, bw[3])?;
+            }
+            if has_bone_indices {
+                // skin is guaranteed Some when has_bone_indices is true.
+                let bi = &skin
+                    .expect("has_bone_indices implies skin is Some")
+                    .bone_indices[i];
+                write_f32(&mut self.mdx_buffer, bi[0])?;
+                write_f32(&mut self.mdx_buffer, bi[1])?;
+                write_f32(&mut self.mdx_buffer, bi[2])?;
+                write_f32(&mut self.mdx_buffer, bi[3])?;
             }
         }
 
@@ -1814,6 +1759,22 @@ impl MdlWriter {
         // NOTE: mdx_data_offset (+0x148) is backpatched by write_deferred_mdx()
         // with the MDX file offset, not set here. When not writing MDX, it's
         // backpatched by write_mesh_content_positions() with MDL content offset.
+
+        // Backpatch skin header bone weight/index offsets with the canonical
+        // layout values computed above (the initial values from write_skin_header
+        // may differ when the source model used a different attribute ordering).
+        if let Some(shp) = skin_header_pos {
+            self.write_i32_at(
+                shp,
+                skin_offsets::MDX_BONE_WEIGHTS_OFFSET,
+                layout.bone_weights_off,
+            )?;
+            self.write_i32_at(
+                shp,
+                skin_offsets::MDX_BONE_INDICES_OFFSET,
+                layout.bone_indices_off,
+            )?;
+        }
 
         self.buffer.set_position(save);
         Ok(layout.stride)

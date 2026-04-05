@@ -529,7 +529,6 @@ fn sample_mdl_mdx_bytes() -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
                     uv3: vec![],
                     uv4: vec![],
                     tangent_space: vec![],
-                    mdx_rows_raw: vec![],
                     faces: vec![],
                     vertex_count: 2,
                     render: true,

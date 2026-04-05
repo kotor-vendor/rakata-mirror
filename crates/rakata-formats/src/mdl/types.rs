@@ -211,11 +211,6 @@ pub struct MdlMesh {
     pub beaming: bool,
     /// Total surface area (computed by toolset). Extra +0x13C.
     pub total_surface_area: f32,
-    /// Source MDX vertex stride from the file header (bytes per vertex).
-    ///
-    /// Used by the writer's raw-row path to preserve authored vertex layout.
-    /// Zero for newly constructed meshes.
-    pub mdx_source_stride: u32,
 
     // --- MDX vertex attribute arrays ---
     // Each array has `vertex_count` elements when populated, or is empty if
@@ -239,14 +234,6 @@ pub struct MdlMesh {
     /// Each entry is 36 bytes: three vec3s forming the tangent-space basis
     /// used for bump/normal mapping.
     pub tangent_space: Vec<[[f32; 3]; 3]>,
-    /// Raw MDX vertex rows read for this mesh (one row per vertex).
-    ///
-    /// Each row has length equal to the source mesh stride (`mdx_source_stride`).
-    /// Writers may use these rows to preserve opaque per-vertex
-    /// payload bytes while still rewriting known attributes from typed arrays.
-    ///
-    /// Empty for newly constructed meshes or when no MDX was provided.
-    pub mdx_rows_raw: Vec<Vec<u8>>,
 
     /// Face data parsed from the MaxFace array (32 bytes per face on disk).
     pub faces: Vec<MdlFace>,
@@ -775,14 +762,6 @@ pub struct MdlReference {
 pub struct MdlSkin {
     /// The base triangle mesh.
     pub mesh: MdlMesh,
-    /// Raw CExoArrayList header for the `weights` field (skin extra +0x00).
-    ///
-    /// Always 12 zero bytes in vanilla KotOR binary files. The engine's
-    /// `SkinVertexWeight` array (52 bytes per element, up to 4 bone names +
-    /// weights + indices) is only populated by the ASCII text parser —
-    /// binary models store per-vertex bone data in MDX instead.
-    /// `ResetSkin` (`0x004a01b0`) never relocates this field's pointer.
-    ///
     /// MDX per-vertex bone weights byte offset (i32). Skin extra +0x0C.
     ///
     /// Byte offset within each MDX vertex stride to the 4-float bone weights.
@@ -793,6 +772,17 @@ pub struct MdlSkin {
     /// Byte offset within each MDX vertex stride to the 4-float bone indices.
     /// Value -1 means not present.
     pub mdx_bone_indices_offset: i32,
+    /// Per-vertex bone weights (4 x f32, one per influence slot).
+    ///
+    /// Each vertex has up to 4 bone influences. Unused slots are zero.
+    /// One entry per vertex when populated, empty when no skin weights are present.
+    pub bone_weights: Vec<[f32; 4]>,
+    /// Per-vertex bone indices (4 x f32, one per influence slot).
+    ///
+    /// Stored as f32 by engine convention (small non-negative integers).
+    /// Each index references a bone in the bonemap. Unused slots are zero.
+    /// One entry per vertex when populated, empty when no skin weights are present.
+    pub bone_indices: Vec<[f32; 4]>,
     /// Bone-to-node index mapping from skin extra +0x14 pointer.
     ///
     /// Each u32 maps a local bone index to a global skeleton node index.
@@ -826,6 +816,8 @@ impl Default for MdlSkin {
             mesh: MdlMesh::default(),
             mdx_bone_weights_offset: -1,
             mdx_bone_indices_offset: -1,
+            bone_weights: Vec::new(),
+            bone_indices: Vec::new(),
             bonemap: Vec::new(),
             qbone_ref_inv: Vec::new(),
             tbone_ref_inv: Vec::new(),

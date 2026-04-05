@@ -87,18 +87,20 @@ fn create_test_model() -> Mdl {
             },
             mdx_bone_weights_offset: -1,
             mdx_bone_indices_offset: -1,
+            bone_weights: vec![],
+            bone_indices: vec![],
             bonemap: vec![],
             // 2 bones: inverse bind rotations (identity quaternions)
             qbone_ref_inv: vec![
                 [1.0, 0.0, 0.0, 0.0],     // bone 0: identity
-                [0.707, 0.0, 0.707, 0.0], // bone 1: 90° around Y
+                [0.707, 0.0, 0.707, 0.0], // bone 1: 90deg around Y
             ],
             // 2 bones: inverse bind translations
             tbone_ref_inv: vec![
                 [0.0, 0.0, 0.0], // bone 0: origin
                 [1.0, 2.0, 0.0], // bone 1: offset
             ],
-            // 2 bones: map local index → global skeleton node index
+            // 2 bones: map local index -> global skeleton node index
             bone_constant_indices: vec![5, 12],
             bone_node_numbers: [0u16; 16],
         }),
@@ -1015,6 +1017,8 @@ fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
             },
             mdx_bone_weights_offset: -1,
             mdx_bone_indices_offset: -1,
+            bone_weights: vec![],
+            bone_indices: vec![],
             bonemap: vec![],
             qbone_ref_inv: vec![],
             tbone_ref_inv: vec![],

@@ -98,6 +98,9 @@ struct MdxMeshInfo {
     uv3_off: i32,
     uv4_off: i32,
     tangent_off: i32,
+    /// Bone weight/index byte offsets (skin meshes only, -1 when absent).
+    bone_weights_off: i32,
+    bone_indices_off: i32,
 }
 
 /// Vertex data read from MDX for a single mesh, ready to be applied to the tree.
@@ -111,7 +114,8 @@ struct MdxVertexData {
     uv3: Vec<[f32; 2]>,
     uv4: Vec<[f32; 2]>,
     tangent_space: Vec<[[f32; 3]; 3]>,
-    mdx_rows_raw: Vec<Vec<u8>>,
+    bone_weights: Vec<[f32; 4]>,
+    bone_indices: Vec<[f32; 4]>,
     /// If the MDX data was truncated, the clamped vertex count.
     clamped_vertex_count: Option<u16>,
 }
@@ -772,6 +776,12 @@ fn read_node(
             MdlNodeData::AnimMesh(anim)
         } else if (flags & node_flags::SKIN) != 0 {
             let skin = read_skin_extra(bytes, current_offset + MESH_EXTRA_SIZE, mesh)?;
+            // Propagate bone weight/index offsets into the MdxMeshInfo so the
+            // MDX vertex reader can extract typed bone data.
+            if let Some(last_info) = mdx_infos.last_mut() {
+                last_info.bone_weights_off = skin.mdx_bone_weights_offset;
+                last_info.bone_indices_off = skin.mdx_bone_indices_offset;
+            }
             MdlNodeData::Skin(skin)
         } else {
             MdlNodeData::Mesh(mesh)
@@ -1051,6 +1061,8 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
         uv3_off,
         uv4_off,
         tangent_off,
+        bone_weights_off: -1,
+        bone_indices_off: -1,
     };
 
     let mesh = MdlMesh {
@@ -1076,7 +1088,6 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
         is_background_geometry,
         beaming,
         total_surface_area,
-        mdx_source_stride: vertex_stride,
         positions: Vec::new(),
         normals: Vec::new(),
         vertex_colors: Vec::new(),
@@ -1085,7 +1096,6 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
         uv3: Vec::new(),
         uv4: Vec::new(),
         tangent_space: Vec::new(),
-        mdx_rows_raw: Vec::new(),
         faces,
         inverted_counter,
         has_embedded_positions,
@@ -1164,8 +1174,6 @@ fn read_mdx_vertices(mdx: &[u8], info: &MdxMeshInfo) -> Result<MdxVertexData, Md
             break;
         }
 
-        data.mdx_rows_raw.push(mdx[base..base + stride].to_vec());
-
         // Position (3×f32 = 12 bytes)
         if let Ok(off) = usize::try_from(info.pos_off) {
             let o = base + off;
@@ -1240,6 +1248,28 @@ fn read_mdx_vertices(mdx: &[u8], info: &MdxMeshInfo) -> Result<MdxVertexData, Md
                     read_f32(mdx, o + 28)?,
                     read_f32(mdx, o + 32)?,
                 ],
+            ]);
+        }
+
+        // Bone weights (4×f32 = 16 bytes)
+        if let Ok(off) = usize::try_from(info.bone_weights_off) {
+            let o = base + off;
+            data.bone_weights.push([
+                read_f32(mdx, o)?,
+                read_f32(mdx, o + 4)?,
+                read_f32(mdx, o + 8)?,
+                read_f32(mdx, o + 12)?,
+            ]);
+        }
+
+        // Bone indices (4×f32 = 16 bytes)
+        if let Ok(off) = usize::try_from(info.bone_indices_off) {
+            let o = base + off;
+            data.bone_indices.push([
+                read_f32(mdx, o)?,
+                read_f32(mdx, o + 4)?,
+                read_f32(mdx, o + 8)?,
+                read_f32(mdx, o + 12)?,
             ]);
         }
     }
@@ -1396,23 +1426,34 @@ fn fill_missing_positions(
 /// to each mesh node. The results are indexed by DFS mesh order (matching
 /// the order meshes were encountered during Pass 1).
 fn apply_vertex_data(node: &mut MdlNode, results: &mut Vec<MdxVertexData>, counter: &mut usize) {
-    if let Some(mesh) = node.node_data.mesh_mut() {
+    if node.node_data.mesh().is_some() {
         let idx = *counter;
         *counter += 1;
 
         if idx < results.len() {
-            let data = std::mem::take(&mut results[idx]);
-            mesh.positions = data.positions;
-            mesh.normals = data.normals;
-            mesh.vertex_colors = data.vertex_colors;
-            mesh.uv1 = data.uv1;
-            mesh.uv2 = data.uv2;
-            mesh.uv3 = data.uv3;
-            mesh.uv4 = data.uv4;
-            mesh.tangent_space = data.tangent_space;
-            mesh.mdx_rows_raw = data.mdx_rows_raw;
-            if let Some(clamped) = data.clamped_vertex_count {
-                mesh.vertex_count = clamped;
+            let mut data = std::mem::take(&mut results[idx]);
+            let bone_weights = std::mem::take(&mut data.bone_weights);
+            let bone_indices = std::mem::take(&mut data.bone_indices);
+
+            if let Some(mesh) = node.node_data.mesh_mut() {
+                mesh.positions = data.positions;
+                mesh.normals = data.normals;
+                mesh.vertex_colors = data.vertex_colors;
+                mesh.uv1 = data.uv1;
+                mesh.uv2 = data.uv2;
+                mesh.uv3 = data.uv3;
+                mesh.uv4 = data.uv4;
+                mesh.tangent_space = data.tangent_space;
+                if let Some(clamped) = data.clamped_vertex_count {
+                    mesh.vertex_count = clamped;
+                }
+            }
+
+            // Move bone weight/index data to the skin wrapper (only skins
+            // carry these fields).
+            if let MdlNodeData::Skin(skin) = &mut node.node_data {
+                skin.bone_weights = bone_weights;
+                skin.bone_indices = bone_indices;
             }
         }
     }
@@ -1849,6 +1890,8 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
         mesh,
         mdx_bone_weights_offset,
         mdx_bone_indices_offset,
+        bone_weights: Vec::new(),
+        bone_indices: Vec::new(),
         bonemap,
         qbone_ref_inv,
         tbone_ref_inv,

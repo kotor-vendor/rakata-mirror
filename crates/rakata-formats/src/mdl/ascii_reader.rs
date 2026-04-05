@@ -909,38 +909,31 @@ fn parse_skin_weights(
         }
     }
 
-    // Store weight data in mdx_rows_raw with a minimal layout the binary
-    // writer can consume: bone_weights (16B) + bone_indices (16B) = 32B.
-    // Full MDX layout (positions, normals, UVs) is synthesized at write time.
-    let weights_offset: usize = 0;
-    let indices_offset: usize = 16;
-    let stride: usize = 32;
+    // Populate typed bone weight/index arrays. The binary writer will compute
+    // canonical MDX byte offsets at serialization time - the offset fields here
+    // are placeholders that get backpatched during MDX layout computation.
+    skin.mdx_bone_weights_offset = 0;
+    skin.mdx_bone_indices_offset = 0;
 
-    skin.mdx_bone_weights_offset =
-        i32::try_from(weights_offset).expect("weights_offset is 0, which fits i32");
-    skin.mdx_bone_indices_offset =
-        i32::try_from(indices_offset).expect("indices_offset is 16, which fits i32");
-    skin.mesh.mdx_source_stride = u32::try_from(stride).expect("stride is 32, which fits u32");
-
-    let mut rows = Vec::with_capacity(count);
+    let mut bone_weights_vec = Vec::with_capacity(count);
+    let mut bone_indices_vec = Vec::with_capacity(count);
     for vw in &vertex_weights {
-        let mut row = vec![0u8; stride];
+        let mut weights = [0.0f32; 4];
+        let mut indices = [0.0f32; 4];
         for (j, (name, weight)) in vw.pairs.iter().enumerate().take(4) {
             let idx = *bone_name_to_idx.get(name).unwrap_or(&0);
-            // Write weight as f32 LE.
-            let w_off = weights_offset + j * 4;
-            row[w_off..w_off + 4].copy_from_slice(&weight.to_le_bytes());
-            // Write bone index as f32 LE.
-            let i_off = indices_offset + j * 4;
+            weights[j] = *weight;
             // MDX stores bone indices as f32 (engine convention). KotOR bone
             // counts are always < 256, so usize->f32 is lossless in practice.
             #[allow(clippy::cast_precision_loss, clippy::as_conversions)]
             let idx_f32 = idx as f32;
-            row[i_off..i_off + 4].copy_from_slice(&idx_f32.to_le_bytes());
+            indices[j] = idx_f32;
         }
-        rows.push(row);
+        bone_weights_vec.push(weights);
+        bone_indices_vec.push(indices);
     }
-    skin.mesh.mdx_rows_raw = rows;
+    skin.bone_weights = bone_weights_vec;
+    skin.bone_indices = bone_indices_vec;
 
     // Bonemap requires the full geometry tree (name -> DFS index) to build.
     // Left empty here; populated during tree assembly post-processing.

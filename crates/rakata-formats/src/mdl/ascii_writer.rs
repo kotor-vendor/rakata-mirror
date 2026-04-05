@@ -415,7 +415,7 @@ fn write_skin_fields<W: Write>(
     model_root: &MdlNode,
 ) -> Result<(), MdlAsciiError> {
     let vert_count = skin.mesh.positions.len();
-    if vert_count == 0 || skin.mesh.mdx_rows_raw.is_empty() {
+    if vert_count == 0 || skin.bone_weights.is_empty() || skin.bone_indices.is_empty() {
         return Ok(());
     }
 
@@ -445,36 +445,12 @@ fn write_skin_fields<W: Write>(
         }
     }
 
-    let weights_off = skin.mdx_bone_weights_offset;
-    let indices_off = skin.mdx_bone_indices_offset;
-
-    if weights_off < 0 || indices_off < 0 {
-        return Ok(());
-    }
-
     writeln!(w, "  weights {vert_count}")?;
-    for row in &skin.mesh.mdx_rows_raw {
-        let w_off = usize::try_from(weights_off).expect("weights_off checked non-negative above");
-        let i_off = usize::try_from(indices_off).expect("indices_off checked non-negative above");
-        if w_off + 16 > row.len() || i_off + 16 > row.len() {
-            writeln!(w, "    ")?;
-            continue;
-        }
-
+    for (weights, indices) in skin.bone_weights.iter().zip(&skin.bone_indices) {
         let mut parts = Vec::new();
         for j in 0..4 {
-            let weight = f32::from_le_bytes([
-                row[w_off + j * 4],
-                row[w_off + j * 4 + 1],
-                row[w_off + j * 4 + 2],
-                row[w_off + j * 4 + 3],
-            ]);
-            let bone_idx_f = f32::from_le_bytes([
-                row[i_off + j * 4],
-                row[i_off + j * 4 + 1],
-                row[i_off + j * 4 + 2],
-                row[i_off + j * 4 + 3],
-            ]);
+            let weight = weights[j];
+            let bone_idx_f = indices[j];
 
             if weight > 0.0 && bone_idx_f >= 0.0 {
                 // MDX bone indices are small non-negative f32 by engine convention.

@@ -421,6 +421,9 @@ impl MdlWriter {
         if !self.name_map.contains_key(&node.name) {
             let index = count_u16(self.names.len(), "name_index")
                 .expect("name table must not exceed u16::MAX entries during collect_names");
+            // Both the name table (Vec) and the lookup map (HashMap) need owned
+            // copies of the name. The double clone is unavoidable without an
+            // index-based refactor; model name tables are small (~100 entries).
             self.name_map.insert(node.name.clone(), index);
             self.names.push(node.name.clone());
         }

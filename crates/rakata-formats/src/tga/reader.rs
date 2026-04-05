@@ -6,7 +6,7 @@ use tinytga::{Bpp, Compression, DataType, ImageOrigin, RawTga};
 
 use super::{
     checked_pixel_count, Tga, TgaBinaryError, TgaBitsPerPixel, TgaCompression, TgaDataType,
-    TgaHeader, TgaOrigin, TgaReadMode, TgaReadOptions, TgaSourceSections,
+    TgaHeader, TgaOrigin, TgaReadMode, TgaReadOptions,
 };
 
 /// Reads TGA data from a reader.
@@ -105,7 +105,6 @@ pub fn read_tga_from_bytes_with_options(
         rgba[offset..offset + 4].copy_from_slice(&rgba_pixel);
     }
 
-    let source_sections = extract_source_sections(bytes, &source_header, &raw, &rgba)?;
     let header = map_header(source_header)?;
     let image_id = raw.image_id().unwrap_or(&[]).to_vec();
 
@@ -113,7 +112,6 @@ pub fn read_tga_from_bytes_with_options(
         header,
         image_id,
         rgba_pixels: rgba,
-        source_sections: Some(source_sections),
     })
 }
 
@@ -203,62 +201,6 @@ fn map_origin(origin: ImageOrigin) -> TgaOrigin {
         ImageOrigin::TopLeft => TgaOrigin::TopLeft,
         ImageOrigin::TopRight => TgaOrigin::TopRight,
     }
-}
-
-fn source_color_map_len_from_tinytga(header: &tinytga::TgaHeader) -> Result<usize, TgaBinaryError> {
-    if !header.has_color_map {
-        return Ok(0);
-    }
-    let depth = header.color_map_depth.ok_or_else(|| {
-        TgaBinaryError::InvalidHeader(
-            "source header declares color map but omits color-map depth".into(),
-        )
-    })?;
-    usize::from(header.color_map_len)
-        .checked_mul(usize::from(depth.bytes()))
-        .ok_or(TgaBinaryError::ValueOverflow("color map byte length"))
-}
-
-fn extract_source_sections(
-    bytes: &[u8],
-    source_header: &tinytga::TgaHeader,
-    raw: &RawTga<'_>,
-    rgba: &[u8],
-) -> Result<TgaSourceSections, TgaBinaryError> {
-    const TGA_HEADER_LEN: usize = 18;
-
-    if bytes.len() < TGA_HEADER_LEN {
-        return Err(TgaBinaryError::InvalidData(
-            "source too short to extract 18-byte header".into(),
-        ));
-    }
-    let mut raw_header = [0u8; 18];
-    raw_header.copy_from_slice(&bytes[..TGA_HEADER_LEN]);
-
-    let id_end = TGA_HEADER_LEN
-        .checked_add(usize::from(source_header.id_len))
-        .ok_or(TgaBinaryError::ValueOverflow("image id end offset"))?;
-    let color_map_len = source_color_map_len_from_tinytga(source_header)?;
-    let color_map_end = id_end
-        .checked_add(color_map_len)
-        .ok_or(TgaBinaryError::ValueOverflow("color map end offset"))?;
-    let image_data_end = color_map_end
-        .checked_add(raw.image_data().len())
-        .ok_or(TgaBinaryError::ValueOverflow("image data end offset"))?;
-
-    if image_data_end > bytes.len() || color_map_end > bytes.len() || id_end > bytes.len() {
-        return Err(TgaBinaryError::InvalidData(
-            "source layout offsets exceed source byte length".into(),
-        ));
-    }
-
-    Ok(TgaSourceSections {
-        raw_header,
-        color_map_bytes: bytes[id_end..color_map_end].to_vec(),
-        image_data_bytes: bytes[color_map_end..image_data_end].to_vec(),
-        trailer_bytes: bytes[image_data_end..].to_vec(),
-        rgba_snapshot: rgba.to_vec(),
-    })
 }
 
 fn resolve_raw_pixel_color(
@@ -588,7 +530,6 @@ mod tests {
             },
             image_id: Vec::new(),
             rgba_pixels: vec![0_u8; 3],
-            source_sections: None,
         };
 
         let err = write_tga_to_vec(&tga).expect_err("must fail");
@@ -601,31 +542,6 @@ mod tests {
         assert_eq!(TgaBitsPerPixel::Bits16.bits(), 16);
         assert_eq!(TgaBitsPerPixel::Bits24.bits(), 24);
         assert_eq!(TgaBitsPerPixel::Bits32.bits(), 32);
-    }
-
-    #[test]
-    fn lossless_passthrough_when_pixels_unmodified() {
-        // Parse a non-canonical bottom-left 24bpp TGA.
-        let mut src_bytes = make_tga_header(TestHeaderSpec {
-            color_map_type: 0,
-            image_type: 2,
-            color_map_start: 0,
-            color_map_len: 0,
-            color_map_depth: 0,
-            width: 1,
-            height: 1,
-            pixel_depth: 24,
-            descriptor: 0x00, // bottom-left origin, non-canonical
-        });
-        src_bytes.extend_from_slice(&[0, 0, 255]); // one pixel: blue BGR
-
-        let tga = read_tga_from_bytes(&src_bytes).expect("parse should succeed");
-        // Pixels unmodified -- writer must emit source bytes verbatim.
-        let written = write_tga_to_vec(&tga).expect("write should succeed");
-        assert_eq!(
-            written, src_bytes,
-            "lossless passthrough must reproduce source bytes exactly when pixels are unmodified"
-        );
     }
 
     #[test]
@@ -662,39 +578,7 @@ mod tests {
     }
 
     #[test]
-    fn unmodified_compat_tga_passes_through_losslessly() {
-        // Verify lossless passthrough also applies to compatibility-mode parsed TGAs.
-        // When pixels are unmodified, the writer emits source bytes verbatim regardless
-        // of how (or in what mode) the TGA was originally parsed.
-        let mut bytes = make_tga_header(TestHeaderSpec {
-            color_map_type: 0,
-            image_type: 11,
-            color_map_start: 0,
-            color_map_len: 0,
-            color_map_depth: 0,
-            width: 1,
-            height: 1,
-            pixel_depth: 8,
-            descriptor: 0x20,
-        });
-        bytes.extend_from_slice(&[0x80, 0x40]); // one-pixel grayscale RLE packet
-
-        let tga = read_tga_from_bytes_with_options(
-            &bytes,
-            TgaReadOptions {
-                input: TgaReadMode::Compatibility,
-            },
-        )
-        .expect("compat parse should succeed");
-        let written = write_tga_to_vec(&tga).expect("write should succeed");
-        assert_eq!(
-            written, bytes,
-            "unmodified compat-mode TGA must be re-emitted verbatim"
-        );
-    }
-
-    #[test]
-    fn edited_compat_tga_uses_canonical_output() {
+    fn compat_tga_uses_canonical_output() {
         // When pixels ARE edited after a compat-mode parse, writer falls back to canonical.
         let mut bytes = make_tga_header(TestHeaderSpec {
             color_map_type: 0,

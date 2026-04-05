@@ -8,28 +8,14 @@ use super::{validate_rgba_len, Tga, TgaBinaryError};
 
 /// Writes TGA data to a writer.
 ///
-/// If parse-time source sections are available and pixels are unmodified,
-/// the 18-byte header and all raw image sections are re-emitted verbatim
-/// (lossless passthrough). Otherwise output is canonicalized to uncompressed
-/// true-color 32-bit BGRA with top-left origin and 8-bit alpha.
+/// Output is always canonical: uncompressed true-color 32-bit BGRA with
+/// top-left origin and 8-bit alpha.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, tga))
 )]
 pub fn write_tga<W: Write>(writer: &mut W, tga: &Tga) -> Result<(), TgaBinaryError> {
     validate_rgba_len(tga.header.width, tga.header.height, &tga.rgba_pixels)?;
-
-    if let Some(sections) = &tga.source_sections {
-        if sections.rgba_snapshot == tga.rgba_pixels {
-            writer.write_all(&sections.raw_header)?;
-            writer.write_all(&tga.image_id)?;
-            writer.write_all(&sections.color_map_bytes)?;
-            writer.write_all(&sections.image_data_bytes)?;
-            writer.write_all(&sections.trailer_bytes)?;
-            return Ok(());
-        }
-    }
-
     write_tga_canonical(writer, tga)
 }
 

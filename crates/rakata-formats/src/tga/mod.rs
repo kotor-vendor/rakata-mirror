@@ -149,29 +149,6 @@ pub struct TgaHeader {
     pub alpha_channel_depth: u8,
 }
 
-/// Raw source sections captured from parsed TGA bytes.
-///
-/// These fields enable lossless passthrough: when pixel content has not been
-/// edited since parse time (detected via `rgba_snapshot`), the writer re-emits
-/// the raw source sections verbatim, producing byte-identical output.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TgaSourceSections {
-    /// Raw 18-byte TGA header captured verbatim from the source file.
-    pub raw_header: [u8; 18],
-    /// Raw color-map payload bytes from the source file.
-    pub color_map_bytes: Vec<u8>,
-    /// Raw encoded source image-data bytes.
-    pub image_data_bytes: Vec<u8>,
-    /// Raw trailing bytes after image data (extension/developer/footer blocks).
-    pub trailer_bytes: Vec<u8>,
-    /// Normalized RGBA snapshot captured at parse time.
-    ///
-    /// Used to detect whether pixel content was edited after parsing.
-    /// If `rgba_snapshot == tga.rgba_pixels` at write time, the raw sections
-    /// are re-emitted verbatim (lossless passthrough).
-    pub rgba_snapshot: Vec<u8>,
-}
-
 /// In-memory TGA image.
 ///
 /// Pixel data is always normalized to top-left RGBA8888 row-major order.
@@ -183,8 +160,6 @@ pub struct Tga {
     pub image_id: Vec<u8>,
     /// Normalized RGBA8888 pixel buffer.
     pub rgba_pixels: Vec<u8>,
-    /// Optional raw source sections retained from parse-time bytes.
-    pub source_sections: Option<TgaSourceSections>,
 }
 
 impl Tga {
@@ -211,7 +186,6 @@ impl Tga {
             },
             image_id: Vec::new(),
             rgba_pixels,
-            source_sections: None,
         })
     }
 }

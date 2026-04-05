@@ -39,6 +39,7 @@ pub enum ResourceIdError {
 /// - bits `31..20`: BIF index
 /// - bits `19..0`: resource index within that BIF
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ResourceId(u32);
 
 impl ResourceId {

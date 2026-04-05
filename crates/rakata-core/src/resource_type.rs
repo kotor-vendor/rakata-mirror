@@ -7,6 +7,7 @@ macro_rules! define_resource_types {
         /// The variant-to-extension and variant-to-type-id mappings are defined
         /// from one source table to avoid drift between conversion methods.
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive)]
+        #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
         #[repr(u16)]
         pub enum ResourceType {
             $(
@@ -156,6 +157,7 @@ define_resource_types! {
 /// This preserves unknown numeric IDs during parse/write roundtrips while still
 /// allowing access to known [`ResourceType`] values when possible.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ResourceTypeCode(u16);
 
 impl ResourceTypeCode {

@@ -9,6 +9,7 @@ use crate::LanguageId;
 
 /// Text encodings currently used by supported KotOR formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum TextEncoding {
     /// Windows-1250 (Central/Eastern Europe).
     Windows1250,

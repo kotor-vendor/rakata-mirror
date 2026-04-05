@@ -17,6 +17,7 @@ pub enum StrRefError {
 /// Most formats store string references as signed 32-bit integers where `-1`
 /// means "unset/no string".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct StrRef(i32);
 
 impl StrRef {

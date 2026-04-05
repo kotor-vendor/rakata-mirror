@@ -2,11 +2,6 @@
 //!
 //! UTP resources are GFF-backed placeable templates.
 //!
-//! ## Scope of this first slice
-//! - Typed access for high-value placeable identity/state/script fields.
-//! - Typed handling for `ItemList` inventory entries.
-//! - Loss-aware conversion by preserving unmodeled fields through source templates.
-//!
 //! ## Field Layout (simplified)
 //! ```text
 //! UTP root struct
@@ -19,14 +14,13 @@
 //! +-- ItemList                         (List<Struct>)
 //! |   +-- InventoryRes / Dropable
 //! |   `-- Repos_PosX / Repos_PosY
-//! `-- additional fields preserved via source template
 //! ```
 
 use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_i16, get_i32, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
-    get_u8, remove_field, upsert_field,
+    get_u8, upsert_field,
 };
 use crate::shared::{CommonTrapScripts, InventoryGridPosition, TrapSettings};
 use rakata_core::StrRef;
@@ -180,7 +174,6 @@ pub struct Utp {
     pub on_fail_to_open: String,
     /// Inventory entries (`ItemList`).
     pub inventory: Vec<UtpInventoryItem>,
-    source_root: Option<GffStruct>,
 }
 
 impl Default for Utp {
@@ -256,7 +249,6 @@ impl Default for Utp {
             on_trap_triggered: String::new(),
             on_fail_to_open: String::new(),
             inventory: Vec::new(),
-            source_root: None,
         }
     }
 }
@@ -447,19 +439,12 @@ impl Utp {
             on_trap_triggered: common_scripts.on_trap_triggered,
             on_fail_to_open: common_scripts.on_fail_to_open,
             inventory,
-            source_root: Some(root.clone()),
         })
     }
 
     /// Converts this typed UTP value into a GFF container.
-    ///
-    /// If this value originated from [`Self::from_gff`], unmodeled fields are
-    /// preserved by mutating a cloned source template.
     pub fn to_gff(&self) -> Gff {
-        let mut root = self
-            .source_root
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(-1));
+        let mut root = GffStruct::new(-1);
 
         upsert_field(
             &mut root,
@@ -658,7 +643,6 @@ pub struct UtpInventoryItem {
     pub repos_pos_x: u16,
     /// Repository position Y (`Repos_PosY` or legacy `Repos_Posy`).
     pub repos_pos_y: u16,
-    source_struct: Option<GffStruct>,
 }
 
 impl UtpInventoryItem {
@@ -670,20 +654,21 @@ impl UtpInventoryItem {
             repos_pos_y: get_u16(structure, "Repos_PosY")
                 .or_else(|| get_u16(structure, "Repos_Posy"))
                 .unwrap_or(0),
-            source_struct: Some(structure.clone()),
         }
     }
 
     fn to_struct(&self) -> GffStruct {
-        let mut structure = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut structure = GffStruct::new(0);
 
         upsert_field(
             &mut structure,
             "InventoryRes",
             GffValue::ResRef(self.inventory_res.clone()),
+        );
+        upsert_field(
+            &mut structure,
+            "Dropable",
+            GffValue::UInt8(u8::from(self.droppable)),
         );
         upsert_field(
             &mut structure,
@@ -695,13 +680,6 @@ impl UtpInventoryItem {
             "Repos_PosY",
             GffValue::UInt16(self.repos_pos_y),
         );
-        remove_field(&mut structure, "Repos_Posy");
-
-        if self.droppable {
-            upsert_field(&mut structure, "Dropable", GffValue::UInt8(1));
-        } else {
-            remove_field(&mut structure, "Dropable");
-        }
 
         structure
     }
@@ -1338,19 +1316,11 @@ mod tests {
     }
 
     #[test]
-    fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(TEST_UTP).expect("fixture must parse");
-        gff.root
-            .push_field("RustUnmodeledField", GffValue::UInt32(123_456));
-
-        let utp = Utp::from_gff(&gff).expect("typed parse");
-        let rebuilt = utp.to_gff();
-
-        let extra = rebuilt
-            .root
-            .field("RustUnmodeledField")
-            .expect("unmodeled field must remain");
-        assert_eq!(extra, &GffValue::UInt32(123_456));
+    fn all_fields_survive_typed_roundtrip() {
+        let utp = read_utp_from_bytes(TEST_UTP).expect("fixture must parse");
+        let bytes = write_utp_to_vec(&utp).expect("write succeeds");
+        let reparsed = read_utp_from_bytes(&bytes).expect("reparse succeeds");
+        assert_eq!(reparsed, utp);
     }
 
     #[test]

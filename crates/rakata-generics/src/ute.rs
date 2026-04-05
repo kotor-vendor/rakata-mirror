@@ -1362,7 +1362,7 @@ mod tests {
         let gff = make_test_ute_gff();
         let bytes = {
             let mut c = Cursor::new(Vec::new());
-            write_gff(&mut c, &gff).unwrap();
+            write_gff(&mut c, &gff).expect("test fixture must be valid");
             c.into_inner()
         };
 
@@ -1443,15 +1443,57 @@ mod tests {
     #[test]
     fn schema_lists_have_children() {
         let schema = Ute::schema();
-        let geometry = schema.iter().find(|f| f.label == "Geometry").unwrap();
-        assert_eq!(geometry.children.unwrap().len(), 3);
-        let creatures = schema.iter().find(|f| f.label == "CreatureList").unwrap();
-        assert_eq!(creatures.children.unwrap().len(), 3);
-        let spawn_points = schema.iter().find(|f| f.label == "SpawnPointList").unwrap();
-        assert_eq!(spawn_points.children.unwrap().len(), 4);
-        let area_list = schema.iter().find(|f| f.label == "AreaList").unwrap();
-        assert_eq!(area_list.children.unwrap().len(), 1);
-        let spawn_list = schema.iter().find(|f| f.label == "SpawnList").unwrap();
-        assert_eq!(spawn_list.children.unwrap().len(), 2);
+        let geometry = schema
+            .iter()
+            .find(|f| f.label == "Geometry")
+            .expect("test fixture must be valid");
+        assert_eq!(
+            geometry.children.expect("test fixture must be valid").len(),
+            3
+        );
+        let creatures = schema
+            .iter()
+            .find(|f| f.label == "CreatureList")
+            .expect("test fixture must be valid");
+        assert_eq!(
+            creatures
+                .children
+                .expect("test fixture must be valid")
+                .len(),
+            3
+        );
+        let spawn_points = schema
+            .iter()
+            .find(|f| f.label == "SpawnPointList")
+            .expect("test fixture must be valid");
+        assert_eq!(
+            spawn_points
+                .children
+                .expect("test fixture must be valid")
+                .len(),
+            4
+        );
+        let area_list = schema
+            .iter()
+            .find(|f| f.label == "AreaList")
+            .expect("test fixture must be valid");
+        assert_eq!(
+            area_list
+                .children
+                .expect("test fixture must be valid")
+                .len(),
+            1
+        );
+        let spawn_list = schema
+            .iter()
+            .find(|f| f.label == "SpawnList")
+            .expect("test fixture must be valid");
+        assert_eq!(
+            spawn_list
+                .children
+                .expect("test fixture must be valid")
+                .len(),
+            2
+        );
     }
 }

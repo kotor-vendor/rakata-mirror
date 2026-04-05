@@ -1262,11 +1262,14 @@ impl GffSchema for Utp {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTP: &[u8] = include_bytes!("../../../fixtures/test.utp");
+    const TEST_UTP: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.utp"
+    ));
 
     #[test]
     fn reads_core_utp_fields_from_fixture() {
-        let utp = read_utp_from_bytes(PYKOTOR_TEST_UTP).expect("fixture must parse");
+        let utp = read_utp_from_bytes(TEST_UTP).expect("fixture must parse");
 
         assert_eq!(utp.tag, "SecLoc");
         assert_eq!(utp.template_resref, "lockerlg002");
@@ -1336,7 +1339,7 @@ mod tests {
 
     #[test]
     fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTP).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTP).expect("fixture must parse");
         gff.root
             .push_field("RustUnmodeledField", GffValue::UInt32(123_456));
 
@@ -1352,7 +1355,7 @@ mod tests {
 
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
-        let mut utp = read_utp_from_bytes(PYKOTOR_TEST_UTP).expect("fixture must parse");
+        let mut utp = read_utp_from_bytes(TEST_UTP).expect("fixture must parse");
         utp.tag = "SecLocRust".to_string();
         utp.open_lock_dc = 33;
         utp.locked = false;
@@ -1395,9 +1398,9 @@ mod tests {
 
     #[test]
     fn read_utp_from_reader_matches_bytes_path() {
-        let mut cursor = Cursor::new(PYKOTOR_TEST_UTP);
+        let mut cursor = Cursor::new(TEST_UTP);
         let via_reader = read_utp(&mut cursor).expect("reader parse");
-        let via_bytes = read_utp_from_bytes(PYKOTOR_TEST_UTP).expect("bytes parse");
+        let via_bytes = read_utp_from_bytes(TEST_UTP).expect("bytes parse");
         assert_eq!(via_reader.tag, via_bytes.tag);
         assert_eq!(via_reader.inventory.len(), via_bytes.inventory.len());
     }
@@ -1419,7 +1422,7 @@ mod tests {
 
     #[test]
     fn write_utp_matches_direct_gff_writer() {
-        let utp = read_utp_from_bytes(PYKOTOR_TEST_UTP).expect("fixture parse");
+        let utp = read_utp_from_bytes(TEST_UTP).expect("fixture parse");
         let from_utp = write_utp_to_vec(&utp).expect("utp encode");
 
         let gff = utp.to_gff();

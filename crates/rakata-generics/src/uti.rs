@@ -737,11 +737,14 @@ impl GffSchema for Uti {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTI: &[u8] = include_bytes!("../../../fixtures/test.uti");
+    const TEST_UTI: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.uti"
+    ));
 
     #[test]
     fn reads_core_uti_fields_from_fixture() {
-        let uti = read_uti_from_bytes(PYKOTOR_TEST_UTI).expect("fixture must parse");
+        let uti = read_uti_from_bytes(TEST_UTI).expect("fixture must parse");
 
         assert_eq!(uti.template_resref, "g_a_class4001");
         assert_eq!(uti.base_item, 38);
@@ -787,7 +790,7 @@ mod tests {
 
     #[test]
     fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTI).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTI).expect("fixture must parse");
         gff.root
             .push_field("RustUnmodeledField", GffValue::UInt32(123_456));
 
@@ -803,7 +806,7 @@ mod tests {
 
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
-        let mut uti = read_uti_from_bytes(PYKOTOR_TEST_UTI).expect("fixture must parse");
+        let mut uti = read_uti_from_bytes(TEST_UTI).expect("fixture must parse");
         uti.tag = "g_a_class4001_mod".to_string();
         uti.cost = 777;
         uti.plot = false;
@@ -920,9 +923,9 @@ mod tests {
 
     #[test]
     fn read_uti_from_reader_matches_bytes_path() {
-        let mut cursor = Cursor::new(PYKOTOR_TEST_UTI);
+        let mut cursor = Cursor::new(TEST_UTI);
         let via_reader = read_uti(&mut cursor).expect("reader parse");
-        let via_bytes = read_uti_from_bytes(PYKOTOR_TEST_UTI).expect("bytes parse");
+        let via_bytes = read_uti_from_bytes(TEST_UTI).expect("bytes parse");
         assert_eq!(via_reader.template_resref, via_bytes.template_resref);
         assert_eq!(via_reader.properties.len(), via_bytes.properties.len());
     }
@@ -944,7 +947,7 @@ mod tests {
 
     #[test]
     fn write_uti_matches_direct_gff_writer() {
-        let uti = read_uti_from_bytes(PYKOTOR_TEST_UTI).expect("fixture parse");
+        let uti = read_uti_from_bytes(TEST_UTI).expect("fixture parse");
         let from_uti = write_uti_to_vec(&uti).expect("uti encode");
 
         let gff = uti.to_gff();

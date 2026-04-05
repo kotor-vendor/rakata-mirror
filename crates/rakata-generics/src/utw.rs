@@ -361,12 +361,18 @@ impl GffSchema for Utw {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTW: &[u8] = include_bytes!("../../../fixtures/test.utw");
-    const PYKOTOR_TAR05_UTW: &[u8] = include_bytes!("../../../fixtures/tar05_sw05aa10.utw");
+    const TEST_UTW: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.utw"
+    ));
+    const TAR05_UTW: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/tar05_sw05aa10.utw"
+    ));
 
     #[test]
     fn reads_core_utw_fields_from_fixture() {
-        let utw = read_utw_from_bytes(PYKOTOR_TEST_UTW).expect("fixture must parse");
+        let utw = read_utw_from_bytes(TEST_UTW).expect("fixture must parse");
 
         assert_eq!(utw.appearance_id, 1);
         assert_eq!(utw.linked_to, "");
@@ -383,7 +389,7 @@ mod tests {
 
     #[test]
     fn reads_tar05_fixture_variant() {
-        let utw = read_utw_from_bytes(PYKOTOR_TAR05_UTW).expect("fixture must parse");
+        let utw = read_utw_from_bytes(TAR05_UTW).expect("fixture must parse");
 
         assert_eq!(utw.appearance_id, 0);
         assert_eq!(utw.linked_to, "");
@@ -400,7 +406,7 @@ mod tests {
 
     #[test]
     fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTW).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTW).expect("fixture must parse");
         gff.root
             .push_field("RustUnmodeledField", GffValue::UInt32(777_666));
 
@@ -416,7 +422,7 @@ mod tests {
 
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
-        let mut utw = read_utw_from_bytes(PYKOTOR_TEST_UTW).expect("fixture must parse");
+        let mut utw = read_utw_from_bytes(TEST_UTW).expect("fixture must parse");
         utw.tag = "MN_106PER2_Rust".to_string();
         utw.has_map_note = false;
         utw.map_note_enabled = false;
@@ -431,16 +437,16 @@ mod tests {
 
     #[test]
     fn read_utw_from_reader_matches_bytes_path() {
-        let mut cursor = Cursor::new(PYKOTOR_TEST_UTW);
+        let mut cursor = Cursor::new(TEST_UTW);
         let via_reader = read_utw(&mut cursor).expect("reader parse succeeds");
-        let via_bytes = read_utw_from_bytes(PYKOTOR_TEST_UTW).expect("bytes parse succeeds");
+        let via_bytes = read_utw_from_bytes(TEST_UTW).expect("bytes parse succeeds");
 
         assert_eq!(via_reader, via_bytes);
     }
 
     #[test]
     fn rejects_non_utw_file_type() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTW).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTW).expect("fixture must parse");
         gff.file_type = *b"UTT ";
 
         let err = Utw::from_gff(&gff).expect_err("UTT must be rejected as UTW input");
@@ -452,7 +458,7 @@ mod tests {
 
     #[test]
     fn type_mismatch_on_map_note_is_error() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTW).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTW).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "MapNote");
         gff.root.push_field("MapNote", GffValue::UInt32(123));
 
@@ -468,7 +474,7 @@ mod tests {
 
     #[test]
     fn write_utw_matches_direct_gff_writer() {
-        let utw = read_utw_from_bytes(PYKOTOR_TEST_UTW).expect("fixture must parse");
+        let utw = read_utw_from_bytes(TEST_UTW).expect("fixture must parse");
 
         let via_typed = write_utw_to_vec(&utw).expect("typed write succeeds");
 

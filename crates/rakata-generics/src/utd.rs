@@ -1060,11 +1060,14 @@ impl GffSchema for Utd {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTD: &[u8] = include_bytes!("../../../fixtures/test.utd");
+    const TEST_UTD: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.utd"
+    ));
 
     #[test]
     fn reads_core_utd_fields_from_fixture() {
-        let utd = read_utd_from_bytes(PYKOTOR_TEST_UTD).expect("fixture must parse");
+        let utd = read_utd_from_bytes(TEST_UTD).expect("fixture must parse");
 
         assert_eq!(utd.tag, "TelosDoor13");
         assert_eq!(utd.template_resref, "door_tel014");
@@ -1125,7 +1128,7 @@ mod tests {
 
     #[test]
     fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTD).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTD).expect("fixture must parse");
         gff.root
             .push_field("RustUnmodeledField", GffValue::UInt32(654_321));
 
@@ -1141,7 +1144,7 @@ mod tests {
 
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
-        let mut utd = read_utd_from_bytes(PYKOTOR_TEST_UTD).expect("fixture must parse");
+        let mut utd = read_utd_from_bytes(TEST_UTD).expect("fixture must parse");
         utd.tag = "TelosDoor13_Rust".to_string();
         utd.open_state = 2;
         utd.on_open = "rust_on_open".to_string();
@@ -1156,16 +1159,16 @@ mod tests {
 
     #[test]
     fn read_utd_from_reader_matches_bytes_path() {
-        let mut cursor = Cursor::new(PYKOTOR_TEST_UTD);
+        let mut cursor = Cursor::new(TEST_UTD);
         let from_reader = read_utd(&mut cursor).expect("reader parse succeeds");
-        let from_bytes = read_utd_from_bytes(PYKOTOR_TEST_UTD).expect("bytes parse succeeds");
+        let from_bytes = read_utd_from_bytes(TEST_UTD).expect("bytes parse succeeds");
 
         assert_eq!(from_reader, from_bytes);
     }
 
     #[test]
     fn rejects_non_utd_file_type() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTD).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTD).expect("fixture must parse");
         gff.file_type = *b"UTC ";
 
         let err = Utd::from_gff(&gff).expect_err("UTC must be rejected as UTD input");
@@ -1177,7 +1180,7 @@ mod tests {
 
     #[test]
     fn type_mismatch_on_transition_destination_is_error() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTD).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTD).expect("fixture must parse");
         gff.root.push_field("TransDest", GffValue::UInt32(99));
 
         let err = Utd::from_gff(&gff).expect_err("type mismatch must be rejected");
@@ -1192,7 +1195,7 @@ mod tests {
 
     #[test]
     fn write_utd_matches_direct_gff_writer() {
-        let utd = read_utd_from_bytes(PYKOTOR_TEST_UTD).expect("fixture must parse");
+        let utd = read_utd_from_bytes(TEST_UTD).expect("fixture must parse");
 
         let via_typed = write_utd_to_vec(&utd).expect("typed write succeeds");
 

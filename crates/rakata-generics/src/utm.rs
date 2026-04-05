@@ -450,11 +450,14 @@ impl GffSchema for Utm {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTM: &[u8] = include_bytes!("../../../fixtures/test.utm");
+    const TEST_UTM: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.utm"
+    ));
 
     #[test]
     fn reads_core_utm_fields_from_fixture() {
-        let utm = read_utm_from_bytes(PYKOTOR_TEST_UTM).expect("fixture must parse");
+        let utm = read_utm_from_bytes(TEST_UTM).expect("fixture must parse");
 
         assert_eq!(utm.resref, "dan_droid");
         assert_eq!(utm.tag, "dan_droid");
@@ -482,7 +485,7 @@ mod tests {
 
     #[test]
     fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTM).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTM).expect("fixture must parse");
         gff.root
             .push_field("RustUnmodeledField", GffValue::UInt32(444_555));
 
@@ -498,7 +501,7 @@ mod tests {
 
     #[test]
     fn buy_sell_unknown_bits_are_preserved() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTM).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTM).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "BuySellFlag");
         gff.root
             .push_field("BuySellFlag", GffValue::UInt8(0b0000_0100));
@@ -517,7 +520,7 @@ mod tests {
 
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
-        let mut utm = read_utm_from_bytes(PYKOTOR_TEST_UTM).expect("fixture must parse");
+        let mut utm = read_utm_from_bytes(TEST_UTM).expect("fixture must parse");
         utm.tag = "dan_droid_rust".to_string();
         utm.can_buy = false;
         utm.can_sell = true;
@@ -534,16 +537,16 @@ mod tests {
 
     #[test]
     fn read_utm_from_reader_matches_bytes_path() {
-        let mut cursor = Cursor::new(PYKOTOR_TEST_UTM);
+        let mut cursor = Cursor::new(TEST_UTM);
         let via_reader = read_utm(&mut cursor).expect("reader parse succeeds");
-        let via_bytes = read_utm_from_bytes(PYKOTOR_TEST_UTM).expect("bytes parse succeeds");
+        let via_bytes = read_utm_from_bytes(TEST_UTM).expect("bytes parse succeeds");
 
         assert_eq!(via_reader, via_bytes);
     }
 
     #[test]
     fn rejects_non_utm_file_type() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTM).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTM).expect("fixture must parse");
         gff.file_type = *b"UTI ";
 
         let err = Utm::from_gff(&gff).expect_err("UTI must be rejected as UTM input");
@@ -555,7 +558,7 @@ mod tests {
 
     #[test]
     fn type_mismatch_on_item_list_is_error() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTM).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTM).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "ItemList");
         gff.root.push_field("ItemList", GffValue::UInt32(99));
 
@@ -571,7 +574,7 @@ mod tests {
 
     #[test]
     fn write_utm_matches_direct_gff_writer() {
-        let utm = read_utm_from_bytes(PYKOTOR_TEST_UTM).expect("fixture must parse");
+        let utm = read_utm_from_bytes(TEST_UTM).expect("fixture must parse");
 
         let via_typed = write_utm_to_vec(&utm).expect("typed write succeeds");
 

@@ -692,12 +692,18 @@ impl GffSchema for Utt {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTT: &[u8] = include_bytes!("../../../fixtures/test.utt");
-    const PYKOTOR_NEWTRANSITION_UTT: &[u8] = include_bytes!("../../../fixtures/newtransition9.utt");
+    const TEST_UTT: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.utt"
+    ));
+    const NEWTRANSITION_UTT: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/newtransition9.utt"
+    ));
 
     #[test]
     fn reads_core_utt_fields_from_fixture() {
-        let utt = read_utt_from_bytes(PYKOTOR_TEST_UTT).expect("fixture must parse");
+        let utt = read_utt_from_bytes(TEST_UTT).expect("fixture must parse");
 
         assert_eq!(utt.tag, "GenericTrigger001");
         assert_eq!(utt.template_resref, "generictrigge001");
@@ -730,7 +736,7 @@ mod tests {
 
     #[test]
     fn reads_transition_fixture_variant() {
-        let utt = read_utt_from_bytes(PYKOTOR_NEWTRANSITION_UTT).expect("fixture must parse");
+        let utt = read_utt_from_bytes(NEWTRANSITION_UTT).expect("fixture must parse");
 
         assert_eq!(utt.tag, "AreaTransition");
         assert_eq!(utt.template_resref, "newtransition9");
@@ -749,7 +755,7 @@ mod tests {
 
     #[test]
     fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTT).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTT).expect("fixture must parse");
         gff.root
             .push_field("RustUnmodeledField", GffValue::UInt32(111_222));
 
@@ -765,7 +771,7 @@ mod tests {
 
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
-        let mut utt = read_utt_from_bytes(PYKOTOR_TEST_UTT).expect("fixture must parse");
+        let mut utt = read_utt_from_bytes(TEST_UTT).expect("fixture must parse");
         utt.tag = "GenericTrigger001_Rust".to_string();
         utt.on_enter = "rust_on_enter".to_string();
         utt.is_trap = false;
@@ -780,16 +786,16 @@ mod tests {
 
     #[test]
     fn read_utt_from_reader_matches_bytes_path() {
-        let mut cursor = Cursor::new(PYKOTOR_TEST_UTT);
+        let mut cursor = Cursor::new(TEST_UTT);
         let via_reader = read_utt(&mut cursor).expect("reader parse succeeds");
-        let via_bytes = read_utt_from_bytes(PYKOTOR_TEST_UTT).expect("bytes parse succeeds");
+        let via_bytes = read_utt_from_bytes(TEST_UTT).expect("bytes parse succeeds");
 
         assert_eq!(via_reader, via_bytes);
     }
 
     #[test]
     fn rejects_non_utt_file_type() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTT).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTT).expect("fixture must parse");
         gff.file_type = *b"UTD ";
 
         let err = Utt::from_gff(&gff).expect_err("UTD must be rejected as UTT input");
@@ -801,7 +807,7 @@ mod tests {
 
     #[test]
     fn type_mismatch_on_localized_name_is_error() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTT).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTT).expect("fixture must parse");
         gff.root
             .fields
             .retain(|field| field.label != "LocalizedName");
@@ -819,7 +825,7 @@ mod tests {
 
     #[test]
     fn write_utt_matches_direct_gff_writer() {
-        let utt = read_utt_from_bytes(PYKOTOR_TEST_UTT).expect("fixture must parse");
+        let utt = read_utt_from_bytes(TEST_UTT).expect("fixture must parse");
 
         let via_typed = write_utt_to_vec(&utt).expect("typed write succeeds");
 

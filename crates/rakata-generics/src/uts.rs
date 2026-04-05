@@ -595,12 +595,18 @@ impl GffSchema for Uts {
 mod tests {
     use super::*;
 
-    const PYKOTOR_TEST_UTS: &[u8] = include_bytes!("../../../fixtures/test.uts");
-    const PYKOTOR_TEST_K1_UTS: &[u8] = include_bytes!("../../../fixtures/test_k1.uts");
+    const TEST_UTS: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.uts"
+    ));
+    const K1_UTS: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test_k1.uts"
+    ));
 
     #[test]
     fn reads_core_uts_fields_from_fixture() {
-        let uts = read_uts_from_bytes(PYKOTOR_TEST_UTS).expect("fixture must parse");
+        let uts = read_uts_from_bytes(TEST_UTS).expect("fixture must parse");
 
         assert_eq!(uts.tag, "3Csounds");
         assert_eq!(uts.template_resref, "3csounds");
@@ -638,7 +644,7 @@ mod tests {
 
     #[test]
     fn reads_k1_fixture_variant() {
-        let uts = read_uts_from_bytes(PYKOTOR_TEST_K1_UTS).expect("fixture must parse");
+        let uts = read_uts_from_bytes(K1_UTS).expect("fixture must parse");
 
         assert_eq!(uts.tag, "computersoundsrnd");
         assert_eq!(uts.template_resref, "computersoundsrn");
@@ -665,7 +671,7 @@ mod tests {
 
     #[test]
     fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTS).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTS).expect("fixture must parse");
         gff.root
             .push_field("RustUnmodeledField", GffValue::UInt32(777_888));
 
@@ -681,7 +687,7 @@ mod tests {
 
     #[test]
     fn writes_times_as_canonical_u8() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTS).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTS).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "Times");
         gff.root.push_field("Times", GffValue::UInt8(3));
 
@@ -694,7 +700,7 @@ mod tests {
 
     #[test]
     fn rejects_non_canonical_times_width() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTS).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTS).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "Times");
         gff.root.push_field("Times", GffValue::UInt32(3));
 
@@ -710,7 +716,7 @@ mod tests {
 
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
-        let mut uts = read_uts_from_bytes(PYKOTOR_TEST_UTS).expect("fixture must parse");
+        let mut uts = read_uts_from_bytes(TEST_UTS).expect("fixture must parse");
         uts.tag = "3Csounds_rust".to_string();
         uts.sounds[0].sound = "rust_sound".to_string();
         uts.volume = 90;
@@ -725,16 +731,16 @@ mod tests {
 
     #[test]
     fn read_uts_from_reader_matches_bytes_path() {
-        let mut cursor = Cursor::new(PYKOTOR_TEST_UTS);
+        let mut cursor = Cursor::new(TEST_UTS);
         let via_reader = read_uts(&mut cursor).expect("reader parse succeeds");
-        let via_bytes = read_uts_from_bytes(PYKOTOR_TEST_UTS).expect("bytes parse succeeds");
+        let via_bytes = read_uts_from_bytes(TEST_UTS).expect("bytes parse succeeds");
 
         assert_eq!(via_reader, via_bytes);
     }
 
     #[test]
     fn rejects_non_uts_file_type() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTS).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTS).expect("fixture must parse");
         gff.file_type = *b"UTP ";
 
         let err = Uts::from_gff(&gff).expect_err("UTP must be rejected as UTS input");
@@ -746,7 +752,7 @@ mod tests {
 
     #[test]
     fn type_mismatch_on_sounds_list_is_error() {
-        let mut gff = read_gff_from_bytes(PYKOTOR_TEST_UTS).expect("fixture must parse");
+        let mut gff = read_gff_from_bytes(TEST_UTS).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "Sounds");
         gff.root.push_field("Sounds", GffValue::UInt32(123));
 
@@ -762,7 +768,7 @@ mod tests {
 
     #[test]
     fn write_uts_matches_direct_gff_writer() {
-        let uts = read_uts_from_bytes(PYKOTOR_TEST_UTS).expect("fixture must parse");
+        let uts = read_uts_from_bytes(TEST_UTS).expect("fixture must parse");
 
         let via_typed = write_uts_to_vec(&uts).expect("typed write succeeds");
 

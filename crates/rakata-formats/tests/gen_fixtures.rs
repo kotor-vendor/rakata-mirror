@@ -11,11 +11,10 @@ use rakata_formats::{
     pack_resource_id, read_dds_from_bytes, write_dds_to_vec, write_erf_to_vec, write_gff_to_vec,
     write_key_to_vec, write_lip_to_vec, write_ltr_to_vec, write_lyt_to_vec, write_rim_to_vec,
     write_ssf_to_vec, write_tga_to_vec, write_tlk_to_vec, write_tpc_to_vec, write_twoda_to_vec,
-    write_vis_to_vec,
-    write_wav_to_vec, Erf, ErfFileType, Gff, GffLocalizedString, GffLocalizedSubstring, GffStruct,
-    GffValue, Key, Lip, Ltr, Lyt, LytDoorHook, LytObstacle, LytRoom, LytTrack, Quaternion, Rim,
-    Ssf, SsfSoundSlot, Tga, Tlk, TlkEntry, Tpc, TpcHeader, Vec3, Vis, Wav, WavEncoding,
-    WavEncodingCode, WavType, WavWaveMetadata,
+    write_vis_to_vec, write_wav_to_vec, Erf, ErfFileType, Gff, GffLocalizedString,
+    GffLocalizedSubstring, GffStruct, GffValue, Key, Lip, Ltr, Lyt, LytDoorHook, LytObstacle,
+    LytRoom, LytTrack, Quaternion, Rim, Ssf, SsfSoundSlot, Tga, Tlk, TlkEntry, Tpc, TpcHeader,
+    Vec3, Vis, Wav, WavEncoding, WavEncodingCode, WavType, WavWaveMetadata,
 };
 
 fn fixtures_dir() -> std::path::PathBuf {
@@ -598,10 +597,7 @@ fn generate_test_gff() {
     root.push_field("int64", GffValue::Int64(2_147_483_647));
     root.push_field("single", GffValue::Single(12.34567));
     root.push_field("double", GffValue::Double(12.345678901234));
-    root.push_field(
-        "string",
-        GffValue::String("abcdefghij123456789".into()),
-    );
+    root.push_field("string", GffValue::String("abcdefghij123456789".into()));
     root.push_field("resref", GffValue::ResRef("resref01".into()));
     root.push_field(
         "locstring",
@@ -662,3 +658,546 @@ fn generate_cube_tga() {
     println!("wrote {} bytes to {}", bytes.len(), path.display());
 }
 
+// ---------------------------------------------------------------------------
+// GFF-generic fixture helpers
+// ---------------------------------------------------------------------------
+
+/// Builds a GFF fixture from a file type tag and root struct.
+fn write_gff_fixture(file_type: &[u8; 4], root: GffStruct, name: &str) {
+    let gff = Gff::new(*file_type, root);
+    let bytes = write_gff_to_vec(&gff).expect("write should succeed");
+    let path = fixtures_dir().join(name);
+    std::fs::write(&path, &bytes).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", bytes.len(), path.display());
+}
+
+/// Regenerates `fixtures/test.utm` from a synthetic UTM merchant template.
+///
+/// Droid vendor "dan_droid" with 100% markup, 25% markdown, on-open script,
+/// and two inventory items (one standard, one infinite-stock).
+#[test]
+#[ignore]
+fn generate_test_utm() {
+    use rakata_core::StrRef;
+
+    let mut root = GffStruct::new(-1);
+    root.push_field("ResRef", GffValue::ResRef("dan_droid".into()));
+    root.push_field("Tag", GffValue::String("dan_droid".into()));
+    root.push_field(
+        "LocName",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(33_399))),
+    );
+    root.push_field("MarkUp", GffValue::Int32(100));
+    root.push_field("MarkDown", GffValue::Int32(25));
+    root.push_field("OnOpenStore", GffValue::ResRef("onopenstore".into()));
+    root.push_field("Comment", GffValue::String("comment".into()));
+    root.push_field("ID", GffValue::UInt8(5));
+    // BuySellFlag: bit 0 = can_buy, bit 1 = can_sell -> 0b11 = 3
+    root.push_field("BuySellFlag", GffValue::UInt8(3));
+
+    let mut item0 = GffStruct::new(0);
+    item0.push_field("InventoryRes", GffValue::ResRef("g_i_drdltplat001".into()));
+    item0.push_field("Dropable", GffValue::UInt8(0));
+    item0.push_field("Infinite", GffValue::UInt8(0));
+    item0.push_field("Repos_PosX", GffValue::UInt16(0));
+    item0.push_field("Repos_PosY", GffValue::UInt16(0));
+
+    let mut item1 = GffStruct::new(1);
+    item1.push_field("InventoryRes", GffValue::ResRef("g_i_drdltplat002".into()));
+    item1.push_field("Dropable", GffValue::UInt8(0));
+    item1.push_field("Infinite", GffValue::UInt8(1));
+    item1.push_field("Repos_PosX", GffValue::UInt16(1));
+    item1.push_field("Repos_PosY", GffValue::UInt16(0));
+
+    root.push_field("ItemList", GffValue::List(vec![item0, item1]));
+
+    write_gff_fixture(b"UTM ", root, "test.utm");
+}
+
+/// Regenerates `fixtures/test.utw` from a synthetic UTW waypoint template.
+#[test]
+#[ignore]
+fn generate_test_utw() {
+    use rakata_core::StrRef;
+
+    let mut root = GffStruct::new(-1);
+    root.push_field("TemplateResRef", GffValue::ResRef("sw_mapnote011".into()));
+    root.push_field("Tag", GffValue::String("MN_106PER2".into()));
+    root.push_field(
+        "LocalizedName",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(76_857))),
+    );
+    root.push_field(
+        "Description",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
+    );
+    root.push_field("Appearance", GffValue::UInt8(1));
+    root.push_field("HasMapNote", GffValue::UInt8(1));
+    root.push_field("MapNoteEnabled", GffValue::UInt8(1));
+    root.push_field(
+        "MapNote",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(76_858))),
+    );
+    root.push_field("PaletteID", GffValue::UInt8(5));
+    root.push_field("Comment", GffValue::String("comment".into()));
+    root.push_field("LinkedTo", GffValue::String(String::new()));
+
+    write_gff_fixture(b"UTW ", root, "test.utw");
+}
+
+/// Regenerates `fixtures/tar05_sw05aa10.utw` from a synthetic UTW with all
+/// fields at defaults/zeroed values.
+#[test]
+#[ignore]
+fn generate_tar05_utw() {
+    use rakata_core::StrRef;
+
+    let mut root = GffStruct::new(-1);
+    root.push_field("TemplateResRef", GffValue::ResRef(String::new()));
+    root.push_field("Tag", GffValue::String(String::new()));
+    root.push_field(
+        "LocalizedName",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
+    );
+    root.push_field(
+        "Description",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
+    );
+    root.push_field("Appearance", GffValue::UInt8(0));
+    root.push_field("HasMapNote", GffValue::UInt8(0));
+    root.push_field("MapNoteEnabled", GffValue::UInt8(0));
+    root.push_field(
+        "MapNote",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
+    );
+    root.push_field("PaletteID", GffValue::UInt8(0));
+    root.push_field("Comment", GffValue::String(String::new()));
+    root.push_field("LinkedTo", GffValue::String(String::new()));
+
+    write_gff_fixture(b"UTW ", root, "tar05_sw05aa10.utw");
+}
+
+/// Regenerates `fixtures/newtransition9.utt` from a synthetic UTT trigger template.
+///
+/// Area transition trigger with faction 1, enter script "ebon_11", and no trap.
+#[test]
+#[ignore]
+fn generate_newtransition_utt() {
+    use rakata_core::StrRef;
+
+    let mut root = GffStruct::new(-1);
+    root.push_field("TemplateResRef", GffValue::ResRef("newtransition9".into()));
+    root.push_field("Tag", GffValue::String("AreaTransition".into()));
+    root.push_field(
+        "LocalizedName",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
+    );
+    root.push_field("Cursor", GffValue::UInt8(1));
+    root.push_field("Faction", GffValue::UInt32(1));
+    root.push_field("Type", GffValue::Int32(1));
+    root.push_field("AutoRemoveKey", GffValue::UInt8(0));
+    root.push_field("TrapFlag", GffValue::UInt8(0));
+    root.push_field("ScriptOnEnter", GffValue::ResRef("ebon_11".into()));
+    root.push_field("PaletteID", GffValue::UInt8(5));
+    root.push_field("LinkedTo", GffValue::String(String::new()));
+    root.push_field("LinkedToFlags", GffValue::UInt8(0));
+    root.push_field("PartyRequired", GffValue::UInt8(0));
+
+    write_gff_fixture(b"UTT ", root, "newtransition9.utt");
+}
+
+/// Regenerates `fixtures/test.utt` from a synthetic UTT trigger template.
+///
+/// Generic trigger with traps enabled, detection/disarm DCs, highlight height,
+/// and a full set of event scripts.
+#[test]
+#[ignore]
+fn generate_test_utt() {
+    use rakata_core::StrRef;
+
+    let mut root = GffStruct::new(-1);
+    root.push_field(
+        "TemplateResRef",
+        GffValue::ResRef("generictrigge001".into()),
+    );
+    root.push_field("Tag", GffValue::String("GenericTrigger001".into()));
+    root.push_field(
+        "LocalizedName",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(42968))),
+    );
+    root.push_field("Comment", GffValue::String("comment".into()));
+    root.push_field("AutoRemoveKey", GffValue::UInt8(1));
+    root.push_field("Faction", GffValue::UInt32(1));
+    root.push_field("Cursor", GffValue::UInt8(1));
+    root.push_field("HighlightHeight", GffValue::Single(3.0));
+    root.push_field("KeyName", GffValue::String("somekey".into()));
+    root.push_field("Type", GffValue::Int32(1));
+    root.push_field("TrapDetectable", GffValue::UInt8(1));
+    root.push_field("TrapDetectDC", GffValue::UInt8(10));
+    root.push_field("TrapDisarmable", GffValue::UInt8(1));
+    root.push_field("DisarmDC", GffValue::UInt8(10));
+    root.push_field("TrapFlag", GffValue::UInt8(1));
+    root.push_field("TrapOneShot", GffValue::UInt8(1));
+    root.push_field("TrapType", GffValue::UInt8(1));
+    root.push_field("OnDisarm", GffValue::ResRef("ondisarm".into()));
+    root.push_field(
+        "OnTrapTriggered",
+        GffValue::ResRef("ontraptriggered".into()),
+    );
+    root.push_field("OnClick", GffValue::ResRef("onclick".into()));
+    root.push_field("ScriptHeartbeat", GffValue::ResRef("onheartbeat".into()));
+    root.push_field("ScriptOnEnter", GffValue::ResRef("onenter".into()));
+    root.push_field("ScriptOnExit", GffValue::ResRef("onexit".into()));
+    root.push_field("ScriptUserDefine", GffValue::ResRef("onuserdefined".into()));
+    root.push_field("PaletteID", GffValue::UInt8(6));
+    root.push_field("PortraitId", GffValue::UInt16(0));
+    root.push_field("LoadScreenID", GffValue::UInt16(0));
+
+    write_gff_fixture(b"UTT ", root, "test.utt");
+}
+
+/// Regenerates `fixtures/test.uts` from a synthetic UTS sound template.
+///
+/// 3D positional sound with 4 sound entries, random positioning, looping,
+/// and pitch/volume variation.
+#[test]
+#[ignore]
+fn generate_test_uts() {
+    use rakata_core::StrRef;
+
+    let mut root = GffStruct::new(-1);
+    root.push_field("TemplateResRef", GffValue::ResRef("3csounds".into()));
+    root.push_field("Tag", GffValue::String("3Csounds".into()));
+    root.push_field(
+        "LocName",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(128551))),
+    );
+    root.push_field("Comment", GffValue::String("comment".into()));
+    root.push_field("Active", GffValue::UInt8(1));
+    root.push_field("Continuous", GffValue::UInt8(1));
+    root.push_field("Looping", GffValue::UInt8(1));
+    root.push_field("Positional", GffValue::UInt8(1));
+    root.push_field("RandomPosition", GffValue::UInt8(1));
+    root.push_field("Random", GffValue::UInt8(1));
+    root.push_field("Elevation", GffValue::Single(1.5));
+    root.push_field("MaxDistance", GffValue::Single(8.0));
+    root.push_field("MinDistance", GffValue::Single(5.0));
+    root.push_field("RandomRangeX", GffValue::Single(0.1));
+    root.push_field("RandomRangeY", GffValue::Single(0.2));
+    root.push_field("Interval", GffValue::UInt32(4000));
+    root.push_field("IntervalVrtn", GffValue::UInt32(100));
+    root.push_field("PitchVariation", GffValue::Single(0.1));
+    root.push_field("Priority", GffValue::UInt8(22));
+    root.push_field("Volume", GffValue::UInt8(120));
+    root.push_field("VolumeVrtn", GffValue::UInt8(7));
+    root.push_field("Hours", GffValue::UInt32(0));
+    root.push_field("Times", GffValue::UInt8(3));
+    root.push_field("PaletteID", GffValue::UInt8(6));
+
+    let mut sound0 = GffStruct::new(0);
+    sound0.push_field("Sound", GffValue::ResRef("c_drdastro_dead".into()));
+    let mut sound1 = GffStruct::new(1);
+    sound1.push_field("Sound", GffValue::ResRef("c_drdastro_atk1".into()));
+    let mut sound2 = GffStruct::new(2);
+    sound2.push_field("Sound", GffValue::ResRef("p_t3-m4_dead".into()));
+    let mut sound3 = GffStruct::new(3);
+    sound3.push_field("Sound", GffValue::ResRef("c_drdastro_atk2".into()));
+    root.push_field(
+        "Sounds",
+        GffValue::List(vec![sound0, sound1, sound2, sound3]),
+    );
+
+    write_gff_fixture(b"UTS ", root, "test.uts");
+}
+
+/// Regenerates `fixtures/test_k1.uts` from a synthetic K1-era UTS sound template.
+///
+/// Computer sound with random playback, 3 sound entries, and K1-style field set.
+#[test]
+#[ignore]
+fn generate_test_k1_uts() {
+    use rakata_core::StrRef;
+
+    let mut root = GffStruct::new(-1);
+    root.push_field(
+        "TemplateResRef",
+        GffValue::ResRef("computersoundsrn".into()),
+    );
+    root.push_field("Tag", GffValue::String("computersoundsrnd".into()));
+    root.push_field(
+        "LocName",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(45774))),
+    );
+    root.push_field("Comment", GffValue::String(String::new()));
+    root.push_field("Active", GffValue::UInt8(1));
+    root.push_field("Continuous", GffValue::UInt8(1));
+    root.push_field("Looping", GffValue::UInt8(0));
+    root.push_field("Positional", GffValue::UInt8(1));
+    root.push_field("RandomPosition", GffValue::UInt8(0));
+    root.push_field("Random", GffValue::UInt8(1));
+    root.push_field("MinDistance", GffValue::Single(3.0));
+    root.push_field("MaxDistance", GffValue::Single(10.0));
+    root.push_field("Interval", GffValue::UInt32(7000));
+    root.push_field("IntervalVrtn", GffValue::UInt32(4000));
+    root.push_field("Volume", GffValue::UInt8(70));
+    root.push_field("VolumeVrtn", GffValue::UInt8(0));
+
+    let mut sound0 = GffStruct::new(0);
+    sound0.push_field("Sound", GffValue::ResRef("as_el_compsnd_01".into()));
+    let mut sound1 = GffStruct::new(1);
+    sound1.push_field("Sound", GffValue::ResRef("as_el_compsnd_02".into()));
+    let mut sound2 = GffStruct::new(2);
+    sound2.push_field("Sound", GffValue::ResRef("as_el_compsnd_04".into()));
+    root.push_field("Sounds", GffValue::List(vec![sound0, sound1, sound2]));
+
+    write_gff_fixture(b"UTS ", root, "test_k1.uts");
+}
+
+/// Regenerates `fixtures/test.utd` from a synthetic UTD door template.
+///
+/// Locked, trapped door with full event script set, health/hardness values,
+/// and save throws.
+#[test]
+#[ignore]
+fn generate_test_utd() {
+    use rakata_core::StrRef;
+
+    let mut root = GffStruct::new(-1);
+    root.push_field("TemplateResRef", GffValue::ResRef("door_tel014".into()));
+    root.push_field("Tag", GffValue::String("TelosDoor13".into()));
+    root.push_field(
+        "LocName",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(123731))),
+    );
+    root.push_field(
+        "Description",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
+    );
+    root.push_field("Comment", GffValue::String("abcdefg".into()));
+    root.push_field("Conversation", GffValue::ResRef("convoresref".into()));
+    root.push_field("Interruptable", GffValue::UInt8(1));
+    root.push_field("Faction", GffValue::UInt32(1));
+    root.push_field("GenericType", GffValue::UInt8(110));
+    root.push_field("Appearance", GffValue::UInt32(1));
+    root.push_field("OpenState", GffValue::UInt8(1));
+    root.push_field("AnimationState", GffValue::UInt8(1));
+    root.push_field("AutoRemoveKey", GffValue::UInt8(1));
+    root.push_field("KeyName", GffValue::String("keyname".into()));
+    root.push_field("KeyRequired", GffValue::UInt8(1));
+    root.push_field("Lockable", GffValue::UInt8(1));
+    root.push_field("Locked", GffValue::UInt8(1));
+    root.push_field("OpenLockDC", GffValue::UInt8(28));
+    root.push_field("CloseLockDC", GffValue::UInt8(0));
+    root.push_field("OpenLockDiff", GffValue::UInt8(1));
+    root.push_field("OpenLockDiffMod", GffValue::Int8(1));
+    root.push_field("CurrentHP", GffValue::Int16(60));
+    root.push_field("HP", GffValue::Int16(20));
+    root.push_field("Hardness", GffValue::UInt8(5));
+    root.push_field("Fort", GffValue::UInt8(28));
+    root.push_field("Ref", GffValue::UInt8(0));
+    root.push_field("Will", GffValue::UInt8(0));
+    root.push_field("Plot", GffValue::UInt8(1));
+    root.push_field("Min1HP", GffValue::UInt8(1));
+    root.push_field("Static", GffValue::UInt8(1));
+    root.push_field("NotBlastable", GffValue::UInt8(1));
+    root.push_field("PortraitId", GffValue::UInt16(0));
+    root.push_field("PaletteID", GffValue::UInt8(1));
+    root.push_field("TrapDetectable", GffValue::UInt8(1));
+    root.push_field("TrapDetectDC", GffValue::UInt8(0));
+    root.push_field("TrapDisarmable", GffValue::UInt8(1));
+    root.push_field("DisarmDC", GffValue::UInt8(28));
+    root.push_field("TrapFlag", GffValue::UInt8(0));
+    root.push_field("TrapOneShot", GffValue::UInt8(1));
+    root.push_field("TrapType", GffValue::UInt8(2));
+    root.push_field("OnClosed", GffValue::ResRef("onclosed".into()));
+    root.push_field("OnDamaged", GffValue::ResRef("ondamaged".into()));
+    root.push_field("OnDeath", GffValue::ResRef("ondeath".into()));
+    root.push_field("OnDisarm", GffValue::ResRef("ondisarm".into()));
+    root.push_field("OnHeartbeat", GffValue::ResRef("onheartbeat".into()));
+    root.push_field("OnLock", GffValue::ResRef("onlock".into()));
+    root.push_field(
+        "OnMeleeAttacked",
+        GffValue::ResRef("onmeleeattacked".into()),
+    );
+    root.push_field("OnOpen", GffValue::ResRef("onopen".into()));
+    root.push_field("OnSpellCastAt", GffValue::ResRef("onspellcastat".into()));
+    root.push_field(
+        "OnTrapTriggered",
+        GffValue::ResRef("ontraptriggered".into()),
+    );
+    root.push_field("OnUnlock", GffValue::ResRef("onunlock".into()));
+    root.push_field("OnUserDefined", GffValue::ResRef("onuserdefined".into()));
+    root.push_field("OnClick", GffValue::ResRef("onclick".into()));
+    root.push_field("OnFailToOpen", GffValue::ResRef("onfailtoopen".into()));
+
+    write_gff_fixture(b"UTD ", root, "test.utd");
+}
+
+/// Regenerates `fixtures/test.uti` from a synthetic UTI item template.
+///
+/// Class 4 armor with two item properties, model/body/texture variations,
+/// and cost/charge values.
+#[test]
+#[ignore]
+fn generate_test_uti() {
+    use rakata_core::StrRef;
+
+    let mut root = GffStruct::new(-1);
+    root.push_field("TemplateResRef", GffValue::ResRef("g_a_class4001".into()));
+    root.push_field("BaseItem", GffValue::Int32(38));
+    root.push_field(
+        "LocalizedName",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(5632))),
+    );
+    root.push_field(
+        "Description",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(456))),
+    );
+    root.push_field(
+        "DescIdentified",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(5633))),
+    );
+    root.push_field("Tag", GffValue::String("G_A_CLASS4001".into()));
+    root.push_field("Charges", GffValue::UInt8(13));
+    root.push_field("MaxCharges", GffValue::UInt8(13));
+    root.push_field("Cost", GffValue::UInt32(50));
+    root.push_field("StackSize", GffValue::UInt16(1));
+    root.push_field("Plot", GffValue::UInt8(1));
+    root.push_field("AddCost", GffValue::UInt32(50));
+    root.push_field("PaletteID", GffValue::UInt8(1));
+    root.push_field("Comment", GffValue::String("itemo".into()));
+    root.push_field("ModelVariation", GffValue::UInt8(2));
+    root.push_field("BodyVariation", GffValue::UInt8(3));
+    root.push_field("TextureVar", GffValue::UInt8(1));
+    root.push_field("UpgradeLevel", GffValue::UInt8(0));
+    root.push_field("Stolen", GffValue::UInt8(1));
+    root.push_field("Identified", GffValue::UInt8(1));
+    root.push_field("Dropable", GffValue::UInt8(0));
+    root.push_field("Pickpocketable", GffValue::UInt8(0));
+    root.push_field("NonEquippable", GffValue::UInt8(0));
+    root.push_field("NewItem", GffValue::UInt8(0));
+    root.push_field("DELETING", GffValue::UInt8(0));
+    root.push_field("Upgrades", GffValue::UInt32(0));
+
+    let mut prop0 = GffStruct::new(0);
+    prop0.push_field("PropertyName", GffValue::UInt16(45));
+    prop0.push_field("Subtype", GffValue::UInt16(6));
+    prop0.push_field("CostTable", GffValue::UInt8(1));
+    prop0.push_field("CostValue", GffValue::UInt16(1));
+    prop0.push_field("Param1", GffValue::UInt8(255));
+    prop0.push_field("Param1Value", GffValue::UInt8(1));
+    prop0.push_field("ChanceAppear", GffValue::UInt8(100));
+
+    let mut prop1 = GffStruct::new(0);
+    prop1.push_field("PropertyName", GffValue::UInt16(45));
+    prop1.push_field("Subtype", GffValue::UInt16(6));
+    prop1.push_field("CostTable", GffValue::UInt8(1));
+    prop1.push_field("CostValue", GffValue::UInt16(1));
+    prop1.push_field("Param1", GffValue::UInt8(255));
+    prop1.push_field("Param1Value", GffValue::UInt8(1));
+    prop1.push_field("ChanceAppear", GffValue::UInt8(100));
+    prop1.push_field("UpgradeType", GffValue::UInt8(24));
+
+    root.push_field("PropertiesList", GffValue::List(vec![prop0, prop1]));
+
+    write_gff_fixture(b"UTI ", root, "test.uti");
+}
+
+/// Regenerates `fixtures/test.utp` from a synthetic UTP placeable template.
+///
+/// Locked locker with inventory, full event script set, health/hardness,
+/// and save throws.
+#[test]
+#[ignore]
+fn generate_test_utp() {
+    use rakata_core::StrRef;
+
+    let mut root = GffStruct::new(-1);
+    root.push_field("TemplateResRef", GffValue::ResRef("lockerlg002".into()));
+    root.push_field("Tag", GffValue::String("SecLoc".into()));
+    root.push_field(
+        "LocName",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(74450))),
+    );
+    root.push_field(
+        "Description",
+        GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
+    );
+    root.push_field("Comment", GffValue::String("Large standup locker".into()));
+    root.push_field("Conversation", GffValue::ResRef("conversation".into()));
+    root.push_field("Interruptable", GffValue::UInt8(1));
+    root.push_field("Faction", GffValue::UInt32(1));
+    root.push_field("Appearance", GffValue::UInt32(67));
+    root.push_field("AnimationState", GffValue::UInt8(2));
+    root.push_field("AutoRemoveKey", GffValue::UInt8(1));
+    root.push_field("KeyName", GffValue::String("somekey".into()));
+    root.push_field("KeyRequired", GffValue::UInt8(1));
+    root.push_field("Lockable", GffValue::UInt8(0));
+    root.push_field("Locked", GffValue::UInt8(1));
+    root.push_field("OpenLockDC", GffValue::UInt8(28));
+    root.push_field("CloseLockDC", GffValue::UInt8(13));
+    root.push_field("OpenLockDiff", GffValue::UInt8(1));
+    root.push_field("OpenLockDiffMod", GffValue::Int8(1));
+    root.push_field("CurrentHP", GffValue::Int16(15));
+    root.push_field("HP", GffValue::Int16(15));
+    root.push_field("Hardness", GffValue::UInt8(5));
+    root.push_field("Fort", GffValue::UInt8(16));
+    root.push_field("Ref", GffValue::UInt8(0));
+    root.push_field("Will", GffValue::UInt8(0));
+    root.push_field("Plot", GffValue::UInt8(1));
+    root.push_field("Min1HP", GffValue::UInt8(1));
+    root.push_field("Static", GffValue::UInt8(1));
+    root.push_field("NotBlastable", GffValue::UInt8(1));
+    root.push_field("Useable", GffValue::UInt8(1));
+    root.push_field("PartyInteract", GffValue::UInt8(1));
+    root.push_field("HasInventory", GffValue::UInt8(1));
+    root.push_field("PortraitId", GffValue::UInt16(0));
+    root.push_field("PaletteID", GffValue::UInt8(6));
+    root.push_field("BodyBag", GffValue::UInt8(0));
+    root.push_field("Type", GffValue::UInt8(0));
+    root.push_field("TrapDetectable", GffValue::UInt8(1));
+    root.push_field("TrapDetectDC", GffValue::UInt8(0));
+    root.push_field("TrapDisarmable", GffValue::UInt8(1));
+    root.push_field("DisarmDC", GffValue::UInt8(15));
+    root.push_field("TrapFlag", GffValue::UInt8(0));
+    root.push_field("TrapOneShot", GffValue::UInt8(1));
+    root.push_field("TrapType", GffValue::UInt8(0));
+    root.push_field("OnClosed", GffValue::ResRef("onclosed".into()));
+    root.push_field("OnDamaged", GffValue::ResRef("ondamaged".into()));
+    root.push_field("OnDeath", GffValue::ResRef("ondeath".into()));
+    root.push_field("OnDisarm", GffValue::ResRef("ondisarm".into()));
+    root.push_field("OnHeartbeat", GffValue::ResRef("onheartbeat".into()));
+    root.push_field("OnLock", GffValue::ResRef("onlock".into()));
+    root.push_field(
+        "OnMeleeAttacked",
+        GffValue::ResRef("onmeleeattacked".into()),
+    );
+    root.push_field("OnOpen", GffValue::ResRef("onopen".into()));
+    root.push_field("OnSpellCastAt", GffValue::ResRef("onspellcastat".into()));
+    root.push_field(
+        "OnTrapTriggered",
+        GffValue::ResRef("ontraptriggered".into()),
+    );
+    root.push_field("OnUnlock", GffValue::ResRef("onunlock".into()));
+    root.push_field("OnUserDefined", GffValue::ResRef("onuserdefined".into()));
+    root.push_field("OnInvDisturbed", GffValue::ResRef("oninvdisturbed".into()));
+    root.push_field("OnUsed", GffValue::ResRef("onused".into()));
+    root.push_field("OnEndDialogue", GffValue::ResRef("onenddialogue".into()));
+    root.push_field("OnFailToOpen", GffValue::ResRef("onfailtoopen".into()));
+
+    let mut inv0 = GffStruct::new(0);
+    inv0.push_field("InventoryRes", GffValue::ResRef("g_w_iongren01".into()));
+    inv0.push_field("Repos_PosX", GffValue::UInt16(0));
+    inv0.push_field("Repos_PosY", GffValue::UInt16(0));
+    inv0.push_field("Dropable", GffValue::UInt8(0));
+
+    let mut inv1 = GffStruct::new(1);
+    inv1.push_field("InventoryRes", GffValue::ResRef("g_w_iongren02".into()));
+    inv1.push_field("Repos_PosX", GffValue::UInt16(1));
+    inv1.push_field("Repos_PosY", GffValue::UInt16(0));
+    inv1.push_field("Dropable", GffValue::UInt8(1));
+
+    root.push_field("ItemList", GffValue::List(vec![inv0, inv1]));
+
+    write_gff_fixture(b"UTP ", root, "test.utp");
+}

@@ -2,11 +2,6 @@
 //!
 //! UTT resources are GFF-backed trigger templates.
 //!
-//! ## Scope of this slice
-//! - Typed access for high-value trigger identity/trap/script fields.
-//! - Typed access for transition-facing fields present in shipped fixtures.
-//! - Loss-aware conversion by preserving unmodeled fields through source templates.
-//!
 //! ## Field Layout (simplified)
 //! ```text
 //! UTT root struct
@@ -15,9 +10,9 @@
 //! +-- AutoRemoveKey / KeyName
 //! +-- TrapDetectable / TrapDetectDC / TrapDisarmable / DisarmDC / TrapFlag / TrapOneShot / TrapType
 //! +-- Script hooks (OnDisarm/OnTrapTriggered/OnClick/ScriptHeartbeat/ScriptOnEnter/ScriptOnExit/ScriptUserDefine)
-//! +-- LinkedTo / LinkedToFlags / PartyRequired
+//! +-- LinkedTo / LinkedToFlags / LinkedToModule / PartyRequired / SetByPlayerParty
+//! +-- TransitionDestin (localized destination text)
 //! +-- PortraitId / Portrait / LoadScreenID / PaletteID
-//! `-- additional fields preserved via source template
 //! ```
 
 use std::io::{Cursor, Read, Write};
@@ -90,8 +85,14 @@ pub struct Utt {
     pub linked_to: String,
     /// Linked target flags (`LinkedToFlags`).
     pub linked_to_flags: u8,
+    /// Linked target module resref (`LinkedToModule`).
+    pub linked_to_module: String,
+    /// Localized transition destination text (`TransitionDestin`).
+    pub transition_destination: GffLocalizedString,
     /// Party-required flag (`PartyRequired`).
     pub party_required: bool,
+    /// Set-by-player-party flag (`SetByPlayerParty`).
+    pub set_by_player_party: bool,
     /// Portrait ID (`PortraitId`).
     pub portrait_id: u16,
     /// Portrait resref (`Portrait`).
@@ -100,7 +101,6 @@ pub struct Utt {
     pub loadscreen_id: u16,
     /// Palette ID (`PaletteID`).
     pub palette_id: u8,
-    source_root: Option<GffStruct>,
 }
 
 impl Default for Utt {
@@ -132,12 +132,14 @@ impl Default for Utt {
             on_user_defined: String::new(),
             linked_to: String::new(),
             linked_to_flags: 0,
+            linked_to_module: String::new(),
+            transition_destination: GffLocalizedString::new(StrRef::invalid()),
             party_required: false,
+            set_by_player_party: false,
             portrait_id: 0,
             portrait: String::new(),
             loadscreen_id: 0,
             palette_id: 0,
-            source_root: None,
         }
     }
 }
@@ -218,24 +220,22 @@ impl Utt {
             on_user_defined: get_resref(root, "ScriptUserDefine").unwrap_or_default(),
             linked_to: get_string(root, "LinkedTo").unwrap_or_default(),
             linked_to_flags: get_u8(root, "LinkedToFlags").unwrap_or(0),
+            linked_to_module: get_resref(root, "LinkedToModule").unwrap_or_default(),
+            transition_destination: get_locstring(root, "TransitionDestin")
+                .cloned()
+                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
             party_required: get_bool(root, "PartyRequired").unwrap_or(false),
+            set_by_player_party: get_bool(root, "SetByPlayerParty").unwrap_or(false),
             portrait_id: get_u16(root, "PortraitId").unwrap_or(0),
             portrait: get_resref(root, "Portrait").unwrap_or_default(),
             loadscreen_id: get_u16(root, "LoadScreenID").unwrap_or(0),
             palette_id: get_u8(root, "PaletteID").unwrap_or(0),
-            source_root: Some(root.clone()),
         })
     }
 
     /// Converts this typed UTT value into a GFF container.
-    ///
-    /// If this value originated from [`Self::from_gff`], unmodeled fields are
-    /// preserved by mutating a cloned source template.
     pub fn to_gff(&self) -> Gff {
-        let mut root = self
-            .source_root
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(-1));
+        let mut root = GffStruct::new(-1);
 
         upsert_field(
             &mut root,
@@ -318,8 +318,23 @@ impl Utt {
         );
         upsert_field(
             &mut root,
+            "LinkedToModule",
+            GffValue::ResRef(self.linked_to_module.clone()),
+        );
+        upsert_field(
+            &mut root,
+            "TransitionDestin",
+            GffValue::LocalizedString(self.transition_destination.clone()),
+        );
+        upsert_field(
+            &mut root,
             "PartyRequired",
             GffValue::UInt8(u8::from(self.party_required)),
+        );
+        upsert_field(
+            &mut root,
+            "SetByPlayerParty",
+            GffValue::UInt8(u8::from(self.set_by_player_party)),
         );
         upsert_field(&mut root, "PortraitId", GffValue::UInt16(self.portrait_id));
         upsert_field(
@@ -558,7 +573,7 @@ impl GffSchema for Utt {
                 children: None,
             },
             FieldSchema {
-                label: "TransitionDestination",
+                label: "TransitionDestin",
                 expected_type: GffType::LocalizedString,
                 required: false,
                 children: None,
@@ -754,19 +769,12 @@ mod tests {
     }
 
     #[test]
-    fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = read_gff_from_bytes(TEST_UTT).expect("fixture must parse");
-        gff.root
-            .push_field("RustUnmodeledField", GffValue::UInt32(111_222));
+    fn all_fields_survive_typed_roundtrip() {
+        let utt = read_utt_from_bytes(TEST_UTT).expect("fixture must parse");
+        let bytes = write_utt_to_vec(&utt).expect("write succeeds");
+        let reparsed = read_utt_from_bytes(&bytes).expect("reparse succeeds");
 
-        let utt = Utt::from_gff(&gff).expect("typed parse");
-        let rebuilt = utt.to_gff();
-
-        let extra = rebuilt
-            .root
-            .field("RustUnmodeledField")
-            .expect("unmodeled field must remain");
-        assert_eq!(extra, &GffValue::UInt32(111_222));
+        assert_eq!(reparsed, utt);
     }
 
     #[test]

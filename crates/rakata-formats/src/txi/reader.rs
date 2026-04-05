@@ -243,14 +243,18 @@ mod tests {
     use super::*;
     use crate::txi::{write_txi_to_vec, write_txi_to_vec_with_options, TxiWriteOptions};
 
-    const PYKOTOR_MENU_FONT_TXI: &[u8] =
-        include_bytes!("../../../../fixtures/textures/lbl_menudarr.txi");
-    const PYKOTOR_CUBE_TXI: &[u8] =
-        include_bytes!("../../../../fixtures/textures/cube/cm_506ond.txi");
+    const MENU_FONT_TXI: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/textures/lbl_menudarr.txi"
+    ));
+    const CUBE_TXI: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/textures/cube/cm_506ond.txi"
+    ));
 
     #[test]
-    fn parses_pykotor_fixture_txi() {
-        let txi = read_txi_from_bytes(PYKOTOR_MENU_FONT_TXI).expect("fixture should parse");
+    fn parses_menu_font_txi_fixture() {
+        let txi = read_txi_from_bytes(MENU_FONT_TXI).expect("fixture should parse");
         assert_eq!(txi.entries.len(), 2);
         assert!(matches!(
             &txi.entries[0],
@@ -428,7 +432,7 @@ mod tests {
 
     #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
-        let parsed = read_txi_from_bytes(PYKOTOR_CUBE_TXI).expect("fixture should parse");
+        let parsed = read_txi_from_bytes(CUBE_TXI).expect("fixture should parse");
         let bytes = write_txi_to_vec(&parsed).expect("write should succeed");
         let reparsed = read_txi_from_bytes(&bytes).expect("re-read should succeed");
         assert_eq!(reparsed, parsed);

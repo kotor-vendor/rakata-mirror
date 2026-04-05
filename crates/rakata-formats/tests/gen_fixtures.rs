@@ -477,3 +477,27 @@ fn generate_corrupted_ssf() {
     std::fs::write(&path, &header).expect("write fixture to disk");
     println!("wrote {} bytes to {}", header.len(), path.display());
 }
+
+/// Regenerates `fixtures/textures/lbl_menudarr.txi` with two mipmap directives.
+#[test]
+#[ignore]
+fn generate_menu_font_txi() {
+    let content = "mipmap 0\nmipmap 0\n";
+    let dir = fixtures_dir().join("textures");
+    std::fs::create_dir_all(&dir).expect("create textures dir");
+    let path = dir.join("lbl_menudarr.txi");
+    std::fs::write(&path, content).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", content.len(), path.display());
+}
+
+/// Regenerates `fixtures/textures/cube/cm_506ond.txi` with a cube-map directive.
+#[test]
+#[ignore]
+fn generate_cube_txi() {
+    let content = "cube 1\n";
+    let dir = fixtures_dir().join("textures/cube");
+    std::fs::create_dir_all(&dir).expect("create textures/cube dir");
+    let path = dir.join("cm_506ond.txi");
+    std::fs::write(&path, content).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", content.len(), path.display());
+}

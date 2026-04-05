@@ -219,6 +219,34 @@ fn generate_test_vis() {
     println!("wrote {} bytes to {}", bytes.len(), path.display());
 }
 
+/// Regenerates `fixtures/test_corrupted.vis` with malformed visibility data.
+///
+/// The file has a room header claiming 77 visible rooms (wildly wrong),
+/// inconsistent indentation, and a room_03 block that claims 2 children
+/// but the first "child" line has no leading whitespace (parsed as a new
+/// room header instead). This exercises the parser's error path.
+#[test]
+#[ignore]
+fn generate_corrupted_vis() {
+    let content = "\
+room_01 77\n\
+  room_02\n\
+     room_03\n\
+  room_04\n\
+room_02 1\n\
+     room_01\n\
+room_03 2\n\
+room_01\n\
+  room_04\n\
+room_04 2\n\
+  room_03\n\
+ room_01\n";
+
+    let path = fixtures_dir().join("test_corrupted.vis");
+    std::fs::write(&path, content.as_bytes()).expect("write fixture to disk");
+    println!("wrote {} bytes to {}", content.len(), path.display());
+}
+
 /// Regenerates `fixtures/test.dds` from a synthetic CResDDS-prefix container.
 ///
 /// The file is a 4×4 DXT1 texture (single mip level, 8-byte payload) with a

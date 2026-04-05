@@ -99,13 +99,18 @@ mod tests {
     use super::*;
     use crate::vis::write_vis_to_vec;
 
-    const PYKOTOR_TEST_VIS: &[u8] = include_bytes!("../../../../fixtures/test.vis");
-    const PYKOTOR_TEST_CORRUPTED_VIS: &[u8] =
-        include_bytes!("../../../../fixtures/test_corrupted.vis");
+    const TEST_VIS: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.vis"
+    ));
+    const CORRUPTED_VIS: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test_corrupted.vis"
+    ));
 
     #[test]
-    fn parses_pykotor_vis_fixture() {
-        let vis = read_vis_from_bytes(PYKOTOR_TEST_VIS).expect("fixture should parse");
+    fn parses_vis_fixture() {
+        let vis = read_vis_from_bytes(TEST_VIS).expect("fixture should parse");
 
         assert!(vis.get_visible("room_01", "room_02").expect("room exists"));
         assert!(vis.get_visible("room_01", "room_03").expect("room exists"));
@@ -157,7 +162,7 @@ mod tests {
 
     #[test]
     fn read_write_roundtrip_preserves_fixture_semantics() {
-        let parsed = read_vis_from_bytes(PYKOTOR_TEST_VIS).expect("fixture should parse");
+        let parsed = read_vis_from_bytes(TEST_VIS).expect("fixture should parse");
         let bytes = write_vis_to_vec(&parsed).expect("write should succeed");
         let reparsed = read_vis_from_bytes(&bytes).expect("re-read should succeed");
         assert_eq!(reparsed, parsed);
@@ -165,7 +170,7 @@ mod tests {
 
     #[test]
     fn rejects_corrupted_vis_fixture() {
-        let err = read_vis_from_bytes(PYKOTOR_TEST_CORRUPTED_VIS).expect_err("must fail");
+        let err = read_vis_from_bytes(CORRUPTED_VIS).expect_err("must fail");
         assert!(matches!(err, VisError::InvalidData(_)));
     }
 

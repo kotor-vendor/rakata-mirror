@@ -19,6 +19,7 @@ pub(crate) fn upsert_field(structure: &mut GffStruct, label: &str, value: GffVal
 }
 
 /// Removes all fields with a matching label.
+#[allow(dead_code)]
 pub(crate) fn remove_field(structure: &mut GffStruct, label: &str) {
     structure.fields.retain(|field| field.label != label);
 }

@@ -2,12 +2,12 @@
 //!
 //! UTC resources are GFF-backed creature templates.
 //!
-//! ## Scope of this first slice
-//! - Typed access for high-value creature fields (identity, scripts, core stats).
+//! ## Coverage
+//! - Typed access for creature fields (identity, scripts, core stats, appearance,
+//!   demographics, combat, AI, and movement).
 //! - Typed handling for `SkillList` and `ClassList` / canonical `KnownList0` spell data.
 //! - Typed handling for `SpecAbilityList` (`Spell`, `SpellFlags`, `SpellCasterLevel`).
 //! - Typed handling for `FeatList`, `Equip_ItemList`, and `ItemList`.
-//! - Loss-aware conversion by preserving unmodeled fields through source templates.
 //!
 //! ## Field Layout (simplified)
 //! ```text
@@ -15,6 +15,10 @@
 //! +-- TemplateResRef / Tag / Comment / Conversation
 //! +-- FirstName / LastName               (CExoLocString)
 //! +-- Appearance_Type / Gender / Race / FactionID / WalkRate
+//! +-- Age / StartingPackage / Gold / Experience
+//! +-- Color_Skin / Color_Hair / Color_Tattoo1 / Color_Tattoo2
+//! +-- Appearance_Head / DuplicatingHead / UseBackupHead
+//! +-- AIState / SkillPoints / MovementRate / Invulnerable
 //! +-- Character stats / saves / HP / FP
 //! +-- Script* hooks                      (CResRef)
 //! +-- SkillList                          (List<Struct Rank>)
@@ -25,14 +29,13 @@
 //! +-- FeatList                           (List<Struct Feat>)
 //! +-- Equip_ItemList                     (List<Struct EquippedRes/Dropable>)
 //! +-- ItemList                           (List<Struct InventoryRes/...>)
-//! `-- additional fields preserved via source template
 //! ```
 
 use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
-    get_bool, get_f32, get_i16, get_i32, get_locstring, get_resref, get_string, get_u16, get_u8,
-    remove_field, upsert_field,
+    get_bool, get_f32, get_i16, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32,
+    get_u8, upsert_field,
 };
 use rakata_core::StrRef;
 use rakata_formats::{
@@ -57,12 +60,36 @@ pub struct Utc {
     pub first_name: GffLocalizedString,
     /// Localized last name (`LastName`).
     pub last_name: GffLocalizedString,
+    /// Age (`Age`).
+    pub age: i32,
+    /// Starting package ID (`StartingPackage`).
+    pub starting_package: u8,
+    /// Gold carried (`Gold`).
+    pub gold: u32,
+    /// Invulnerability flag (`Invulnerable`).
+    pub invulnerable: bool,
+    /// Accumulated experience (`Experience`).
+    pub experience: u32,
     /// Subrace ID (`SubraceIndex`).
     pub subrace_id: u8,
     /// Perception range ID (`PerceptionRange`).
     pub perception_id: u8,
     /// Race ID (`Race`).
     pub race_id: u8,
+    /// Skin color index (`Color_Skin`).
+    pub color_skin: u8,
+    /// Hair color index (`Color_Hair`).
+    pub color_hair: u8,
+    /// First tattoo color index (`Color_Tattoo1`).
+    pub color_tattoo1: u8,
+    /// Second tattoo color index (`Color_Tattoo2`).
+    pub color_tattoo2: u8,
+    /// Head appearance index (`Appearance_Head`).
+    pub appearance_head: u8,
+    /// Duplicating-head index (`DuplicatingHead`).
+    pub duplicating_head: u8,
+    /// Backup-head flag (`UseBackupHead`).
+    pub use_backup_head: u8,
     /// Appearance ID (`Appearance_Type`).
     pub appearance_id: u16,
     /// Gender ID (`Gender`).
@@ -71,6 +98,12 @@ pub struct Utc {
     pub faction_id: u16,
     /// Walk-rate ID (`WalkRate`).
     pub walkrate_id: i32,
+    /// AI state flags (`AIState`).
+    pub ai_state: u16,
+    /// Unspent skill points (`SkillPoints`).
+    pub skill_points: u16,
+    /// Movement rate ID (`MovementRate`).
+    pub movement_rate: u8,
     /// Sound-set ID (`SoundSetFile`).
     pub soundset_id: u16,
     /// Portrait ID (`PortraitId`).
@@ -205,7 +238,6 @@ pub struct Utc {
     pub equipment: Vec<UtcEquipmentItem>,
     /// Inventory entries from `ItemList`.
     pub inventory: Vec<UtcInventoryItem>,
-    source_root: Option<GffStruct>,
 }
 
 impl Default for Utc {
@@ -217,13 +249,28 @@ impl Default for Utc {
             conversation: String::new(),
             first_name: GffLocalizedString::new(StrRef::invalid()),
             last_name: GffLocalizedString::new(StrRef::invalid()),
+            age: 0,
+            starting_package: 0,
+            gold: 0,
+            invulnerable: false,
+            experience: 0,
             subrace_id: 0,
             perception_id: 0,
             race_id: 0,
+            color_skin: 0,
+            color_hair: 0,
+            color_tattoo1: 0,
+            color_tattoo2: 0,
+            appearance_head: 0,
+            duplicating_head: 0,
+            use_backup_head: 0,
             appearance_id: 0,
             gender_id: 0,
             faction_id: 0,
             walkrate_id: 0,
+            ai_state: 0,
+            skill_points: 0,
+            movement_rate: 0,
             soundset_id: 0,
             portrait_id: 0,
             portrait_resref: String::new(),
@@ -291,7 +338,6 @@ impl Default for Utc {
             feats: Vec::new(),
             equipment: Vec::new(),
             inventory: Vec::new(),
-            source_root: None,
         }
     }
 }
@@ -391,10 +437,6 @@ impl Utc {
             None => Vec::new(),
         };
 
-        // TODO(rakata-generics/utc): Extend typed UTC coverage to remaining
-        // advanced gameplay/toolset fields (for example `TemplateList` and
-        // >8 skill entries)
-        // after baseline parity for ARE/UTC/UTI is complete.
         Ok(Self {
             template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
             tag: get_string(root, "Tag").unwrap_or_default(),
@@ -406,13 +448,30 @@ impl Utc {
             last_name: get_locstring(root, "LastName")
                 .cloned()
                 .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
+            age: get_i32(root, "Age").unwrap_or(0),
+            starting_package: get_u8(root, "StartingPackage").unwrap_or(0),
+            gold: get_u32(root, "Gold").unwrap_or(0),
+            invulnerable: get_bool(root, "Invulnerable").unwrap_or(false),
+            experience: get_u32(root, "Experience").unwrap_or(0),
             subrace_id: get_u8(root, "SubraceIndex").unwrap_or(0),
             perception_id: get_u8(root, "PerceptionRange").unwrap_or(0),
             race_id: get_u8(root, "Race").unwrap_or(0),
+            color_skin: get_u8(root, "Color_Skin").unwrap_or(0),
+            color_hair: get_u8(root, "Color_Hair").unwrap_or(0),
+            color_tattoo1: get_u8(root, "Color_Tattoo1").unwrap_or(0),
+            color_tattoo2: get_u8(root, "Color_Tattoo2").unwrap_or(0),
+            appearance_head: get_u8(root, "Appearance_Head").unwrap_or(0),
+            duplicating_head: get_u8(root, "DuplicatingHead").unwrap_or(0),
+            use_backup_head: get_u8(root, "UseBackupHead").unwrap_or(0),
             appearance_id: get_u16(root, "Appearance_Type").unwrap_or(0),
             gender_id: get_u8(root, "Gender").unwrap_or(0),
             faction_id: get_u16(root, "FactionID").unwrap_or(0),
             walkrate_id: get_i32(root, "WalkRate").unwrap_or(0),
+            ai_state: get_u16(root, "AIState")
+                .or_else(|| get_i32(root, "AIState").and_then(|v| u16::try_from(v).ok()))
+                .unwrap_or(0),
+            skill_points: get_u16(root, "SkillPoints").unwrap_or(0),
+            movement_rate: get_u8(root, "MovementRate").unwrap_or(0),
             soundset_id: get_u16(root, "SoundSetFile").unwrap_or(0),
             portrait_id: get_u16(root, "PortraitId").unwrap_or(0),
             portrait_resref: get_resref(root, "Portrait").unwrap_or_default(),
@@ -482,19 +541,12 @@ impl Utc {
             feats,
             equipment,
             inventory,
-            source_root: Some(root.clone()),
         })
     }
 
     /// Converts this typed UTC value into a GFF container.
-    ///
-    /// If this value originated from [`Self::from_gff`], unmodeled fields are
-    /// preserved by mutating a cloned source template.
     pub fn to_gff(&self) -> Gff {
-        let mut root = self
-            .source_root
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(-1));
+        let mut root = GffStruct::new(-1);
 
         upsert_field(
             &mut root,
@@ -519,6 +571,20 @@ impl Utc {
             GffValue::LocalizedString(self.last_name.clone()),
         );
 
+        upsert_field(&mut root, "Age", GffValue::Int32(self.age));
+        upsert_field(
+            &mut root,
+            "StartingPackage",
+            GffValue::UInt8(self.starting_package),
+        );
+        upsert_field(&mut root, "Gold", GffValue::UInt32(self.gold));
+        upsert_field(
+            &mut root,
+            "Invulnerable",
+            GffValue::UInt8(u8::from(self.invulnerable)),
+        );
+        upsert_field(&mut root, "Experience", GffValue::UInt32(self.experience));
+
         upsert_field(&mut root, "SubraceIndex", GffValue::UInt8(self.subrace_id));
         upsert_field(
             &mut root,
@@ -526,6 +592,33 @@ impl Utc {
             GffValue::UInt8(self.perception_id),
         );
         upsert_field(&mut root, "Race", GffValue::UInt8(self.race_id));
+        upsert_field(&mut root, "Color_Skin", GffValue::UInt8(self.color_skin));
+        upsert_field(&mut root, "Color_Hair", GffValue::UInt8(self.color_hair));
+        upsert_field(
+            &mut root,
+            "Color_Tattoo1",
+            GffValue::UInt8(self.color_tattoo1),
+        );
+        upsert_field(
+            &mut root,
+            "Color_Tattoo2",
+            GffValue::UInt8(self.color_tattoo2),
+        );
+        upsert_field(
+            &mut root,
+            "Appearance_Head",
+            GffValue::UInt8(self.appearance_head),
+        );
+        upsert_field(
+            &mut root,
+            "DuplicatingHead",
+            GffValue::UInt8(self.duplicating_head),
+        );
+        upsert_field(
+            &mut root,
+            "UseBackupHead",
+            GffValue::UInt8(self.use_backup_head),
+        );
         upsert_field(
             &mut root,
             "Appearance_Type",
@@ -534,6 +627,22 @@ impl Utc {
         upsert_field(&mut root, "Gender", GffValue::UInt8(self.gender_id));
         upsert_field(&mut root, "FactionID", GffValue::UInt16(self.faction_id));
         upsert_field(&mut root, "WalkRate", GffValue::Int32(self.walkrate_id));
+        // Engine reads AIState as INT but stores only ushort range.
+        upsert_field(
+            &mut root,
+            "AIState",
+            GffValue::Int32(i32::from(self.ai_state)),
+        );
+        upsert_field(
+            &mut root,
+            "SkillPoints",
+            GffValue::UInt16(self.skill_points),
+        );
+        upsert_field(
+            &mut root,
+            "MovementRate",
+            GffValue::UInt8(self.movement_rate),
+        );
         upsert_field(
             &mut root,
             "SoundSetFile",
@@ -769,17 +878,10 @@ impl Utc {
             GffValue::List(special_ability_structs),
         );
 
-        let existing_feat_structs = match root.field("FeatList") {
-            Some(GffValue::List(list)) => Some(list.clone()),
-            _ => None,
-        };
         upsert_field(
             &mut root,
             "FeatList",
-            GffValue::List(write_feat_structs(
-                &self.feats,
-                existing_feat_structs.as_deref(),
-            )),
+            GffValue::List(write_feat_structs(&self.feats, None)),
         );
 
         let equipment_structs = self
@@ -823,7 +925,6 @@ pub struct UtcSkills {
     pub security: u8,
     /// Skill index `7` (`Treat Injury`).
     pub treat_injury: u8,
-    source_list: Option<Vec<GffStruct>>,
 }
 
 impl UtcSkills {
@@ -837,19 +938,11 @@ impl UtcSkills {
             repair: read_skill_rank(list, 5),
             security: read_skill_rank(list, 6),
             treat_injury: read_skill_rank(list, 7),
-            source_list: Some(list.to_vec()),
         }
     }
 
     fn to_list(&self) -> Vec<GffStruct> {
-        let mut list = self
-            .source_list
-            .clone()
-            .unwrap_or_else(default_skill_structs);
-
-        while list.len() < 8 {
-            list.push(GffStruct::new(0));
-        }
+        let mut list = default_skill_structs();
 
         write_skill_rank(&mut list[0], self.computer_use);
         write_skill_rank(&mut list[1], self.demolitions);
@@ -873,7 +966,6 @@ pub struct UtcClass {
     pub class_level: i16,
     /// Spell/power identifiers from `KnownList0` (`Spell`).
     pub powers: Vec<u16>,
-    source_struct: Option<GffStruct>,
 }
 
 impl UtcClass {
@@ -884,15 +976,11 @@ impl UtcClass {
             class_id: get_i32(structure, "Class").unwrap_or(0),
             class_level: get_i16(structure, "ClassLevel").unwrap_or(0),
             powers,
-            source_struct: Some(structure.clone()),
         })
     }
 
     fn to_struct(&self) -> GffStruct {
-        let mut structure = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(2));
+        let mut structure = GffStruct::new(2);
 
         upsert_field(&mut structure, "Class", GffValue::Int32(self.class_id));
         upsert_field(
@@ -914,7 +1002,6 @@ pub struct UtcSpecialAbility {
     pub spell_flags: u8,
     /// Ability caster level (`SpellCasterLevel`).
     pub spell_caster_level: u8,
-    source_struct: Option<GffStruct>,
 }
 
 impl UtcSpecialAbility {
@@ -923,15 +1010,11 @@ impl UtcSpecialAbility {
             spell_id: get_u16(structure, "Spell").unwrap_or(0),
             spell_flags: get_u8(structure, "SpellFlags").unwrap_or(0),
             spell_caster_level: get_u8(structure, "SpellCasterLevel").unwrap_or(0),
-            source_struct: Some(structure.clone()),
         }
     }
 
     fn to_struct(&self) -> GffStruct {
-        let mut structure = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(4));
+        let mut structure = GffStruct::new(4);
 
         upsert_field(&mut structure, "Spell", GffValue::UInt16(self.spell_id));
         upsert_field(
@@ -963,24 +1046,17 @@ fn parse_known_list(structure: &GffStruct, label: &'static str) -> Result<Vec<u1
 }
 
 fn write_known_list(structure: &mut GffStruct, label: &'static str, powers: &[u16]) {
-    let existing_powers = match structure.field(label) {
-        Some(GffValue::List(list)) => Some(list.clone()),
-        _ => None,
-    };
-    let mut power_structs = existing_powers.unwrap_or_default();
-    while power_structs.len() < powers.len() {
-        power_structs.push(GffStruct::new(3));
-    }
-    if power_structs.len() > powers.len() {
-        power_structs.truncate(powers.len());
-    }
-
-    for (idx, spell) in powers.iter().copied().enumerate() {
-        let power_struct = &mut power_structs[idx];
-        upsert_field(power_struct, "Spell", GffValue::UInt16(spell));
-        upsert_field(power_struct, "SpellFlags", GffValue::UInt8(1));
-        upsert_field(power_struct, "SpellMetaMagic", GffValue::UInt8(0));
-    }
+    let power_structs = powers
+        .iter()
+        .copied()
+        .map(|spell| {
+            let mut s = GffStruct::new(3);
+            upsert_field(&mut s, "Spell", GffValue::UInt16(spell));
+            upsert_field(&mut s, "SpellFlags", GffValue::UInt8(1));
+            upsert_field(&mut s, "SpellMetaMagic", GffValue::UInt8(0));
+            s
+        })
+        .collect::<Vec<_>>();
 
     upsert_field(structure, label, GffValue::List(power_structs));
 }
@@ -994,7 +1070,6 @@ pub struct UtcEquipmentItem {
     pub resref: String,
     /// Drop flag (`Dropable`).
     pub droppable: bool,
-    source_struct: Option<GffStruct>,
 }
 
 impl UtcEquipmentItem {
@@ -1004,7 +1079,6 @@ impl UtcEquipmentItem {
             slot_id,
             resref: resref.into(),
             droppable: false,
-            source_struct: None,
         }
     }
 
@@ -1013,16 +1087,11 @@ impl UtcEquipmentItem {
             slot_id: structure.struct_id,
             resref: get_resref(structure, "EquippedRes").unwrap_or_default(),
             droppable: get_bool(structure, "Dropable").unwrap_or(false),
-            source_struct: Some(structure.clone()),
         }
     }
 
     fn to_struct(&self) -> GffStruct {
-        let mut structure = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(self.slot_id));
-        structure.struct_id = self.slot_id;
+        let mut structure = GffStruct::new(self.slot_id);
 
         upsert_field(
             &mut structure,
@@ -1031,8 +1100,6 @@ impl UtcEquipmentItem {
         );
         if self.droppable {
             upsert_field(&mut structure, "Dropable", GffValue::UInt8(1));
-        } else {
-            remove_field(&mut structure, "Dropable");
         }
 
         structure
@@ -1052,7 +1119,6 @@ pub struct UtcInventoryItem {
     pub repos_pos_x: Option<u16>,
     /// Optional inventory grid Y (`Repos_Posy`).
     pub repos_pos_y: Option<u16>,
-    source_struct: Option<GffStruct>,
 }
 
 impl UtcInventoryItem {
@@ -1064,7 +1130,6 @@ impl UtcInventoryItem {
             droppable: false,
             repos_pos_x: None,
             repos_pos_y: None,
-            source_struct: None,
         }
     }
 
@@ -1075,16 +1140,11 @@ impl UtcInventoryItem {
             droppable: get_bool(structure, "Dropable").unwrap_or(false),
             repos_pos_x: get_u16(structure, "Repos_PosX"),
             repos_pos_y: get_u16(structure, "Repos_Posy"),
-            source_struct: Some(structure.clone()),
         }
     }
 
     fn to_struct(&self) -> GffStruct {
-        let mut structure = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(self.entry_id));
-        structure.struct_id = self.entry_id;
+        let mut structure = GffStruct::new(self.entry_id);
 
         upsert_field(
             &mut structure,
@@ -1093,17 +1153,13 @@ impl UtcInventoryItem {
         );
         if self.droppable {
             upsert_field(&mut structure, "Dropable", GffValue::UInt8(1));
-        } else {
-            remove_field(&mut structure, "Dropable");
         }
 
-        match self.repos_pos_x {
-            Some(value) => upsert_field(&mut structure, "Repos_PosX", GffValue::UInt16(value)),
-            None => remove_field(&mut structure, "Repos_PosX"),
+        if let Some(value) = self.repos_pos_x {
+            upsert_field(&mut structure, "Repos_PosX", GffValue::UInt16(value));
         }
-        match self.repos_pos_y {
-            Some(value) => upsert_field(&mut structure, "Repos_Posy", GffValue::UInt16(value)),
-            None => remove_field(&mut structure, "Repos_Posy"),
+        if let Some(value) = self.repos_pos_y {
+            upsert_field(&mut structure, "Repos_Posy", GffValue::UInt16(value));
         }
 
         structure
@@ -2030,6 +2086,22 @@ mod tests {
         assert_eq!(utc.first_name.string_ref.raw(), 76_046);
         assert_eq!(utc.last_name.string_ref.raw(), 123);
 
+        assert_eq!(utc.age, 25);
+        assert_eq!(utc.starting_package, 3);
+        assert_eq!(utc.gold, 500);
+        assert!(utc.invulnerable);
+        assert_eq!(utc.experience, 1200);
+        assert_eq!(utc.color_skin, 2);
+        assert_eq!(utc.color_hair, 4);
+        assert_eq!(utc.color_tattoo1, 1);
+        assert_eq!(utc.color_tattoo2, 3);
+        assert_eq!(utc.appearance_head, 5);
+        assert_eq!(utc.duplicating_head, 0);
+        assert_eq!(utc.use_backup_head, 0);
+        assert_eq!(utc.ai_state, 100);
+        assert_eq!(utc.skill_points, 8);
+        assert_eq!(utc.movement_rate, 7);
+
         assert_eq!(utc.appearance_id, 636);
         assert_eq!(utc.gender_id, 2);
         assert_eq!(utc.race_id, 6);
@@ -2137,19 +2209,11 @@ mod tests {
     }
 
     #[test]
-    fn preserves_unmodeled_fields_when_rebuilding_gff() {
+    fn all_fields_survive_typed_roundtrip() {
         let utc = read_utc_from_bytes(TEST_UTC).expect("fixture must parse");
-        let rebuilt = utc.to_gff();
-
-        // Not currently modeled in `Utc`, should be preserved via source template.
-        let template_list = rebuilt
-            .root
-            .field("TemplateList")
-            .expect("unmodeled field must remain");
-        match template_list {
-            GffValue::List(values) => assert!(values.is_empty()),
-            _ => panic!("TemplateList must remain a list"),
-        }
+        let encoded = write_utc_to_vec(&utc).expect("encode must succeed");
+        let reparsed = read_utc_from_bytes(&encoded).expect("decode must succeed");
+        assert_eq!(utc, reparsed);
     }
 
     #[test]
@@ -2175,7 +2239,6 @@ mod tests {
             spell_id: 321,
             spell_flags: 0b11,
             spell_caster_level: 7,
-            source_struct: None,
         }];
         utc.equipment[0].resref = "g_a_class4001".to_string();
         utc.equipment[0].droppable = false;
@@ -2186,7 +2249,6 @@ mod tests {
             droppable: true,
             repos_pos_x: Some(4),
             repos_pos_y: Some(0),
-            source_struct: None,
         });
 
         let encoded = write_utc_to_vec(&utc).expect("encode");
@@ -2288,37 +2350,6 @@ mod tests {
                 expected: "List"
             }
         ));
-    }
-
-    #[test]
-    fn preserves_unmodeled_noncanonical_known_lists() {
-        let mut class_struct = GffStruct::new(2);
-        class_struct.push_field("Class", GffValue::Int32(1));
-        class_struct.push_field("ClassLevel", GffValue::Int16(3));
-        class_struct.push_field(
-            "KnownList1",
-            GffValue::List(vec![{
-                let mut spell = GffStruct::new(3);
-                spell.push_field("Spell", GffValue::UInt16(42));
-                spell
-            }]),
-        );
-
-        let mut root = GffStruct::new(-1);
-        root.push_field("ClassList", GffValue::List(vec![class_struct]));
-        let gff = Gff::new(*b"UTC ", root);
-
-        let utc = Utc::from_gff(&gff).expect("must parse");
-        let rebuilt = utc.to_gff();
-
-        let class_list = find_list(&rebuilt.root, "ClassList");
-        let known_list_1 = match class_list[0].field("KnownList1") {
-            Some(GffValue::List(values)) => values,
-            Some(other) => panic!("KnownList1 must remain list, got {other:?}"),
-            None => panic!("KnownList1 should be preserved"),
-        };
-        assert_eq!(known_list_1.len(), 1);
-        assert_eq!(get_u16(&known_list_1[0], "Spell"), Some(42));
     }
 
     #[test]

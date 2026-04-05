@@ -1373,12 +1373,29 @@ fn generate_test_utc() {
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(123))),
     );
 
+    root.push_field("Age", GffValue::Int32(25));
+    root.push_field("StartingPackage", GffValue::UInt8(3));
+    root.push_field("Gold", GffValue::UInt32(500));
+    root.push_field("Invulnerable", GffValue::UInt8(1));
+    root.push_field("Experience", GffValue::UInt32(1200));
+
+    root.push_field("Color_Skin", GffValue::UInt8(2));
+    root.push_field("Color_Hair", GffValue::UInt8(4));
+    root.push_field("Color_Tattoo1", GffValue::UInt8(1));
+    root.push_field("Color_Tattoo2", GffValue::UInt8(3));
+    root.push_field("Appearance_Head", GffValue::UInt8(5));
+    root.push_field("DuplicatingHead", GffValue::UInt8(0));
+    root.push_field("UseBackupHead", GffValue::UInt8(0));
+
     root.push_field("Appearance_Type", GffValue::UInt16(636));
     root.push_field("Gender", GffValue::UInt8(2));
     root.push_field("Race", GffValue::UInt8(6));
     root.push_field("FactionID", GffValue::UInt16(5));
     root.push_field("PerceptionRange", GffValue::UInt8(11));
     root.push_field("WalkRate", GffValue::Int32(7));
+    root.push_field("AIState", GffValue::Int32(100));
+    root.push_field("SkillPoints", GffValue::UInt16(8));
+    root.push_field("MovementRate", GffValue::UInt8(7));
     root.push_field("SoundSetFile", GffValue::UInt16(46));
     root.push_field("PortraitId", GffValue::UInt16(1));
     root.push_field("Portrait", GffValue::ResRef("".into()));
@@ -1523,10 +1540,6 @@ fn generate_test_utc() {
     inv3.push_field("Repos_Posy", GffValue::UInt16(0));
 
     root.push_field("ItemList", GffValue::List(vec![inv0, inv1, inv2, inv3]));
-
-    // Unmodeled field preserved via source_root in the typed layer.
-    // The `preserves_unmodeled_fields_when_rebuilding_gff` test expects this.
-    root.push_field("TemplateList", GffValue::List(Vec::new()));
 
     write_gff_fixture(b"UTC ", root, "test.utc");
 }

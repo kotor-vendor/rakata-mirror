@@ -7,7 +7,6 @@
 //! the workspace.
 
 #![warn(clippy::as_conversions)]
-
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 

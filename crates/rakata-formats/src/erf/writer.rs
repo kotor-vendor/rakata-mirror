@@ -57,18 +57,19 @@ pub fn write_erf_with_options<W: Write>(
     let keys_offset = localized_offset
         .checked_add(localized_size)
         .ok_or(ErfBinaryError::ValueOverflow("keys_offset"))?;
-    let mod_blank_block_size =
-        if erf.file_type == ErfFileType::Mod && options.mod_layout == ModLayout::WithBlankBlock {
-            entry_count
-                .checked_mul(MOD_BLANK_BLOCK_ENTRY_SIZE as u32)
-                .ok_or(ErfBinaryError::ValueOverflow("mod_blank_block_size"))?
-        } else {
-            0
-        };
+    let mod_blank_block_size = if erf.file_type == ErfFileType::Mod
+        && options.mod_layout == ModLayout::WithBlankBlock
+    {
+        entry_count
+            .checked_mul(u32::try_from(MOD_BLANK_BLOCK_ENTRY_SIZE).expect("constant fits in u32"))
+            .ok_or(ErfBinaryError::ValueOverflow("mod_blank_block_size"))?
+    } else {
+        0
+    };
     let resources_offset = keys_offset
         .checked_add(
             entry_count
-                .checked_mul(KEY_ENTRY_SIZE as u32)
+                .checked_mul(u32::try_from(KEY_ENTRY_SIZE).expect("constant fits in u32"))
                 .ok_or(ErfBinaryError::ValueOverflow("resources_offset"))?,
         )
         .and_then(|offset| offset.checked_add(mod_blank_block_size))
@@ -140,7 +141,7 @@ pub fn write_erf_with_options<W: Write>(
     let mut next_data_offset = resources_offset
         .checked_add(
             entry_count
-                .checked_mul(RESOURCE_ENTRY_SIZE as u32)
+                .checked_mul(u32::try_from(RESOURCE_ENTRY_SIZE).expect("constant fits in u32"))
                 .ok_or(ErfBinaryError::ValueOverflow("data_offset"))?,
         )
         .ok_or(ErfBinaryError::ValueOverflow("data_offset"))?;

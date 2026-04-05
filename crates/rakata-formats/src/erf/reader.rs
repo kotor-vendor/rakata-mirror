@@ -462,7 +462,10 @@ mod tests {
     #[test]
     fn rejects_out_of_range_resource_id() {
         let mut bytes = TEST_ERF.to_vec();
-        let key_offset = u32::from_le_bytes(bytes[24..28].try_into().expect("key offset")) as usize;
+        let key_offset = usize::try_from(u32::from_le_bytes(
+            bytes[24..28].try_into().expect("key offset"),
+        ))
+        .expect("header offset fits in usize");
         bytes[key_offset + 16..key_offset + 20].copy_from_slice(&9_u32.to_le_bytes());
 
         let err = read_erf_from_bytes(&bytes).expect_err("must fail");
@@ -552,10 +555,14 @@ mod tests {
 
         let bytes = write_erf_to_vec(&mod_erf).expect("write should succeed");
         let entry_count = 3usize;
-        let keys_offset =
-            u32::from_le_bytes(bytes[24..28].try_into().expect("keys offset")) as usize;
-        let resources_offset =
-            u32::from_le_bytes(bytes[28..32].try_into().expect("resources offset")) as usize;
+        let keys_offset = usize::try_from(u32::from_le_bytes(
+            bytes[24..28].try_into().expect("keys offset"),
+        ))
+        .expect("header offset fits in usize");
+        let resources_offset = usize::try_from(u32::from_le_bytes(
+            bytes[28..32].try_into().expect("resources offset"),
+        ))
+        .expect("header offset fits in usize");
 
         let expected_delta = KEY_ENTRY_SIZE * entry_count;
         assert_eq!(resources_offset - keys_offset, expected_delta);
@@ -577,10 +584,14 @@ mod tests {
         )
         .expect("write should succeed");
         let entry_count = 3usize;
-        let keys_offset =
-            u32::from_le_bytes(bytes[24..28].try_into().expect("keys offset")) as usize;
-        let resources_offset =
-            u32::from_le_bytes(bytes[28..32].try_into().expect("resources offset")) as usize;
+        let keys_offset = usize::try_from(u32::from_le_bytes(
+            bytes[24..28].try_into().expect("keys offset"),
+        ))
+        .expect("header offset fits in usize");
+        let resources_offset = usize::try_from(u32::from_le_bytes(
+            bytes[28..32].try_into().expect("resources offset"),
+        ))
+        .expect("header offset fits in usize");
 
         let expected_delta =
             (KEY_ENTRY_SIZE * entry_count) + (MOD_BLANK_BLOCK_ENTRY_SIZE * entry_count);
@@ -599,10 +610,14 @@ mod tests {
 
         let bytes = write_erf_to_vec(&erf).expect("write should succeed");
         let entry_count = 2usize;
-        let keys_offset =
-            u32::from_le_bytes(bytes[24..28].try_into().expect("keys offset")) as usize;
-        let resources_offset =
-            u32::from_le_bytes(bytes[28..32].try_into().expect("resources offset")) as usize;
+        let keys_offset = usize::try_from(u32::from_le_bytes(
+            bytes[24..28].try_into().expect("keys offset"),
+        ))
+        .expect("header offset fits in usize");
+        let resources_offset = usize::try_from(u32::from_le_bytes(
+            bytes[28..32].try_into().expect("resources offset"),
+        ))
+        .expect("header offset fits in usize");
 
         let expected_delta = KEY_ENTRY_SIZE * entry_count;
         assert_eq!(resources_offset - keys_offset, expected_delta);

@@ -9,11 +9,8 @@
 //! ## Scope
 //! - Typed access for all 10 instance list types with position/orientation.
 //! - Typed `AreaProperties` with music, ambient sound, and stealth XP fields.
-//! - Typed camera list with scalar fields; Position/Orientation structs are
-//!   preserved by per-element `source_struct`.
-//! - Save-game-only data (`AreaMap`, `VarTable`, per-instance `ObjectId`)
-//!   preserved losslessly through `source_root` / `source_struct`.
-//! - Loss-aware conversion via `source_root` and per-element `source_struct`.
+//! - Typed camera list with Position (Vector3) and Orientation (Quaternion).
+//! - Full typed roundtrip for all engine-read fields.
 
 use std::io::{Cursor, Read, Write};
 
@@ -52,7 +49,6 @@ pub struct GitCreature {
     pub z_orientation: f32,
     /// Runtime object ID (`ObjectId`). Save-game only.
     pub object_id: u32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitCreature {
@@ -66,15 +62,11 @@ impl GitCreature {
             y_orientation: get_f32(s, "YOrientation").unwrap_or(0.0),
             z_orientation: get_f32(s, "ZOrientation").unwrap_or(0.0),
             object_id: get_u32(s, "ObjectId").unwrap_or(0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(4));
+        let mut s = GffStruct::new(4);
         upsert_field(
             &mut s,
             "TemplateResRef",
@@ -110,7 +102,6 @@ pub struct GitItem {
     pub z_orientation: f32,
     /// Runtime object ID (`ObjectId`). Save-game only.
     pub object_id: u32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitItem {
@@ -124,15 +115,11 @@ impl GitItem {
             y_orientation: get_f32(s, "YOrientation").unwrap_or(0.0),
             z_orientation: get_f32(s, "ZOrientation").unwrap_or(0.0),
             object_id: get_u32(s, "ObjectId").unwrap_or(0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut s = GffStruct::new(0);
         upsert_field(
             &mut s,
             "TemplateResRef",
@@ -152,7 +139,7 @@ impl GitItem {
 /// A door instance placed in the area (struct type 8).
 ///
 /// Doors use `Bearing` for orientation and `X`/`Y`/`Z` for position (not
-/// `XPosition`/`YPosition`/`ZPosition`). No `TemplateResRef` — doors are
+/// `XPosition`/`YPosition`/`ZPosition`). No `TemplateResRef` - doors are
 /// matched to their layout definition by the engine.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitDoor {
@@ -166,7 +153,6 @@ pub struct GitDoor {
     pub z: f32,
     /// Runtime object ID (`ObjectId`). Save-game only.
     pub object_id: u32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitDoor {
@@ -177,15 +163,11 @@ impl GitDoor {
             y: get_f32(s, "Y").unwrap_or(0.0),
             z: get_f32(s, "Z").unwrap_or(0.0),
             object_id: get_u32(s, "ObjectId").unwrap_or(0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(8));
+        let mut s = GffStruct::new(8);
         upsert_field(&mut s, "Bearing", GffValue::Single(self.bearing));
         upsert_field(&mut s, "X", GffValue::Single(self.x));
         upsert_field(&mut s, "Y", GffValue::Single(self.y));
@@ -210,7 +192,6 @@ pub struct GitPlaceable {
     pub z: f32,
     /// Runtime object ID (`ObjectId`). Save-game only.
     pub object_id: u32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitPlaceable {
@@ -222,15 +203,11 @@ impl GitPlaceable {
             y: get_f32(s, "Y").unwrap_or(0.0),
             z: get_f32(s, "Z").unwrap_or(0.0),
             object_id: get_u32(s, "ObjectId").unwrap_or(0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(9));
+        let mut s = GffStruct::new(9);
         upsert_field(
             &mut s,
             "TemplateResRef",
@@ -247,7 +224,7 @@ impl GitPlaceable {
 
 /// A waypoint instance placed in the area (struct type 5).
 ///
-/// Waypoints carry only position — orientation and template are resolved
+/// Waypoints carry only position - orientation and template are resolved
 /// by the engine from the linked UTW resource.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitWaypoint {
@@ -259,7 +236,6 @@ pub struct GitWaypoint {
     pub z_position: f32,
     /// Runtime object ID (`ObjectId`). Save-game only.
     pub object_id: u32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitWaypoint {
@@ -269,15 +245,11 @@ impl GitWaypoint {
             y_position: get_f32(s, "YPosition").unwrap_or(0.0),
             z_position: get_f32(s, "ZPosition").unwrap_or(0.0),
             object_id: get_u32(s, "ObjectId").unwrap_or(0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(5));
+        let mut s = GffStruct::new(5);
         upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
         upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
         upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
@@ -301,7 +273,6 @@ pub struct GitSound {
     pub z_position: f32,
     /// Runtime object ID (`ObjectId`). Save-game only.
     pub object_id: u32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitSound {
@@ -313,15 +284,11 @@ impl GitSound {
             y_position: get_f32(s, "YPosition").unwrap_or(0.0),
             z_position: get_f32(s, "ZPosition").unwrap_or(0.0),
             object_id: get_u32(s, "ObjectId").unwrap_or(0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(6));
+        let mut s = GffStruct::new(6);
         upsert_field(
             &mut s,
             "TemplateResRef",
@@ -349,7 +316,6 @@ pub struct GitTriggerPoint {
     pub point_y: f32,
     /// Z coordinate (`PointZ`).
     pub point_z: f32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitTriggerPoint {
@@ -358,15 +324,11 @@ impl GitTriggerPoint {
             point_x: get_f32(s, "PointX").unwrap_or(0.0),
             point_y: get_f32(s, "PointY").unwrap_or(0.0),
             point_z: get_f32(s, "PointZ").unwrap_or(0.0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut s = GffStruct::new(0);
         upsert_field(&mut s, "PointX", GffValue::Single(self.point_x));
         upsert_field(&mut s, "PointY", GffValue::Single(self.point_y));
         upsert_field(&mut s, "PointZ", GffValue::Single(self.point_z));
@@ -402,7 +364,6 @@ pub struct GitTrigger {
     pub geometry: Vec<GitTriggerPoint>,
     /// Runtime object ID (`ObjectId`). Save-game only.
     pub object_id: u32,
-    source_struct: Option<GffStruct>,
 }
 
 impl Default for GitTrigger {
@@ -418,7 +379,6 @@ impl Default for GitTrigger {
             z_position: 0.0,
             geometry: Vec::new(),
             object_id: 0,
-            source_struct: None,
         }
     }
 }
@@ -446,15 +406,11 @@ impl GitTrigger {
             z_position: get_f32(s, "ZPosition").unwrap_or(0.0),
             geometry,
             object_id: get_u32(s, "ObjectId").unwrap_or(0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(1));
+        let mut s = GffStruct::new(1);
         upsert_field(
             &mut s,
             "TemplateResRef",
@@ -508,7 +464,6 @@ pub struct GitStore {
     pub z_position: f32,
     /// Runtime object ID (`ObjectId`). Save-game only.
     pub object_id: u32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitStore {
@@ -522,15 +477,11 @@ impl GitStore {
             y_position: get_f32(s, "YPosition").unwrap_or(0.0),
             z_position: get_f32(s, "ZPosition").unwrap_or(0.0),
             object_id: get_u32(s, "ObjectId").unwrap_or(0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(11));
+        let mut s = GffStruct::new(11);
         upsert_field(&mut s, "ResRef", GffValue::ResRef(self.resref.clone()));
         upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
         upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
@@ -552,7 +503,6 @@ pub struct GitEncounterPoint {
     pub y: f32,
     /// Z coordinate (`Z`).
     pub z: f32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitEncounterPoint {
@@ -561,15 +511,11 @@ impl GitEncounterPoint {
             x: get_f32(s, "X").unwrap_or(0.0),
             y: get_f32(s, "Y").unwrap_or(0.0),
             z: get_f32(s, "Z").unwrap_or(0.0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut s = GffStruct::new(0);
         upsert_field(&mut s, "X", GffValue::Single(self.x));
         upsert_field(&mut s, "Y", GffValue::Single(self.y));
         upsert_field(&mut s, "Z", GffValue::Single(self.z));
@@ -588,7 +534,6 @@ pub struct GitSpawnPoint {
     pub z: f32,
     /// Facing angle (`Orientation`).
     pub orientation: f32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitSpawnPoint {
@@ -598,15 +543,11 @@ impl GitSpawnPoint {
             y: get_f32(s, "Y").unwrap_or(0.0),
             z: get_f32(s, "Z").unwrap_or(0.0),
             orientation: get_f32(s, "Orientation").unwrap_or(0.0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut s = GffStruct::new(0);
         upsert_field(&mut s, "X", GffValue::Single(self.x));
         upsert_field(&mut s, "Y", GffValue::Single(self.y));
         upsert_field(&mut s, "Z", GffValue::Single(self.z));
@@ -632,7 +573,6 @@ pub struct GitEncounter {
     pub spawn_points: Vec<GitSpawnPoint>,
     /// Runtime object ID (`ObjectId`). Save-game only.
     pub object_id: u32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitEncounter {
@@ -661,15 +601,11 @@ impl GitEncounter {
             geometry,
             spawn_points,
             object_id: get_u32(s, "ObjectId").unwrap_or(0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(7));
+        let mut s = GffStruct::new(7);
         upsert_field(
             &mut s,
             "TemplateResRef",
@@ -712,7 +648,6 @@ pub struct GitAreaEffect {
     pub position_z: f32,
     /// Runtime object ID (`ObjectId`). Save-game only.
     pub object_id: u32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitAreaEffect {
@@ -725,15 +660,11 @@ impl GitAreaEffect {
             position_y: get_f32(s, "PositionY").unwrap_or(0.0),
             position_z: get_f32(s, "PositionZ").unwrap_or(0.0),
             object_id: get_u32(s, "ObjectId").unwrap_or(0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(13));
+        let mut s = GffStruct::new(13);
         upsert_field(&mut s, "OrientationX", GffValue::Single(self.orientation_x));
         upsert_field(&mut s, "OrientationY", GffValue::Single(self.orientation_y));
         upsert_field(&mut s, "OrientationZ", GffValue::Single(self.orientation_z));
@@ -788,7 +719,6 @@ pub struct GitAreaProperties {
     pub ambient_snd_day_vol: i32,
     /// Night-time ambient sound volume (`AmbientSndNitVol`).
     pub ambient_snd_nit_vol: i32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitAreaProperties {
@@ -811,15 +741,11 @@ impl GitAreaProperties {
             ambient_snd_night: get_i32(s, "AmbientSndNight").unwrap_or(0),
             ambient_snd_day_vol: get_i32(s, "AmbientSndDayVol").unwrap_or(0),
             ambient_snd_nit_vol: get_i32(s, "AmbientSndNitVol").unwrap_or(0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut s = GffStruct::new(0);
         upsert_field(
             &mut s,
             "Unescapable",
@@ -891,41 +817,52 @@ impl GitAreaProperties {
 
 /// A static camera entry in the area.
 ///
-/// `Position` and `Orientation` are packed binary data preserved by
-/// `source_struct`; only scalar fields are typed.
+/// `Position` is a GFF Vector3 and `Orientation` is a GFF Quaternion (Vector4).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitCamera {
     /// Camera ID (`CameraID`).
     pub camera_id: i32,
+    /// Position as GFF Vector3 (`Position`).
+    pub position: [f32; 3],
+    /// Orientation as GFF Quaternion (`Orientation`).
+    pub orientation: [f32; 4],
     /// Pitch angle (`Pitch`).
     pub pitch: f32,
     /// Height offset (`Height`).
     pub height: f32,
-    /// Field of view (`FieldOfView`).
+    /// Field of view (`FieldOfView`, engine default 55.0).
     pub field_of_view: f32,
     /// Microphone range (`MicRange`).
     pub mic_range: f32,
-    source_struct: Option<GffStruct>,
 }
 
 impl GitCamera {
     fn from_gff_struct(s: &GffStruct) -> Self {
+        let position = match s.field("Position") {
+            Some(GffValue::Vector3(v)) => *v,
+            _ => [0.0, 0.0, 0.0],
+        };
+        let orientation = match s.field("Orientation") {
+            Some(GffValue::Vector4(v)) => *v,
+            _ => [0.0, 0.0, 0.0, 1.0],
+        };
+
         Self {
             camera_id: get_i32(s, "CameraID").unwrap_or(-1),
+            position,
+            orientation,
             pitch: get_f32(s, "Pitch").unwrap_or(0.0),
             height: get_f32(s, "Height").unwrap_or(0.0),
-            field_of_view: get_f32(s, "FieldOfView").unwrap_or(0.0),
+            field_of_view: get_f32(s, "FieldOfView").unwrap_or(55.0),
             mic_range: get_f32(s, "MicRange").unwrap_or(0.0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut s = GffStruct::new(0);
         upsert_field(&mut s, "CameraID", GffValue::Int32(self.camera_id));
+        upsert_field(&mut s, "Position", GffValue::Vector3(self.position));
+        upsert_field(&mut s, "Orientation", GffValue::Vector4(self.orientation));
         upsert_field(&mut s, "Pitch", GffValue::Single(self.pitch));
         upsert_field(&mut s, "Height", GffValue::Single(self.height));
         upsert_field(&mut s, "FieldOfView", GffValue::Single(self.field_of_view));
@@ -941,9 +878,9 @@ impl GitCamera {
 /// Typed GIT model built from/to [`Gff`] data.
 ///
 /// GIT is the area instance container. It places object instances by
-/// referencing templates and providing position/orientation data. Save-game
-/// fields (`AreaMap`, `VarTable`, runtime `ObjectId`) are preserved by
-/// `source_root` / `source_struct`.
+/// referencing templates and providing position/orientation data. All
+/// engine-read fields are typed; roundtrip is fully lossless for typed
+/// fields.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Git {
     // --- Root scalars ---
@@ -983,8 +920,6 @@ pub struct Git {
     // --- Camera list ---
     /// Static cameras (`CameraList`).
     pub cameras: Vec<GitCamera>,
-
-    source_root: Option<GffStruct>,
 }
 
 impl Git {
@@ -1031,21 +966,12 @@ impl Git {
 
             area_properties,
             cameras: read_list(root, "CameraList", GitCamera::from_gff_struct),
-
-            source_root: Some(root.clone()),
         })
     }
 
     /// Converts this typed GIT value into a GFF container.
-    ///
-    /// If this value originated from [`Self::from_gff`], unmodeled fields
-    /// (including `AreaMap`, `VarTable`) are preserved by mutating a cloned
-    /// source template.
     pub fn to_gff(&self) -> Gff {
-        let mut root = self
-            .source_root
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(-1));
+        let mut root = GffStruct::new(-1);
 
         upsert_field(
             &mut root,
@@ -2113,7 +2039,7 @@ mod tests {
     #[test]
     fn reads_root_scalars() {
         let gff = make_test_git_gff();
-        let git = Git::from_gff(&gff).expect("must parse");
+        let git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
 
         assert_eq!(git.current_weather, 0);
         assert!(!git.weather_started);
@@ -2123,7 +2049,7 @@ mod tests {
     #[test]
     fn reads_creature_list() {
         let gff = make_test_git_gff();
-        let git = Git::from_gff(&gff).expect("must parse");
+        let git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
 
         assert_eq!(git.creatures.len(), 1);
         let c = &git.creatures[0];
@@ -2136,7 +2062,7 @@ mod tests {
     #[test]
     fn reads_placeable_list() {
         let gff = make_test_git_gff();
-        let git = Git::from_gff(&gff).expect("must parse");
+        let git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
 
         assert_eq!(git.placeables.len(), 1);
         let p = &git.placeables[0];
@@ -2148,7 +2074,7 @@ mod tests {
     #[test]
     fn reads_trigger_with_geometry() {
         let gff = make_test_git_gff();
-        let git = Git::from_gff(&gff).expect("must parse");
+        let git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
 
         assert_eq!(git.triggers.len(), 1);
         let t = &git.triggers[0];
@@ -2163,12 +2089,12 @@ mod tests {
     #[test]
     fn reads_area_properties() {
         let gff = make_test_git_gff();
-        let git = Git::from_gff(&gff).expect("must parse");
+        let git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
 
         let ap = git
             .area_properties
             .as_ref()
-            .expect("AreaProperties present");
+            .expect("test GFF includes AreaProperties");
         assert!(!ap.unescapable);
         assert_eq!(ap.stealth_xp_max, 100);
         assert!(ap.stealth_xp_enabled);
@@ -2180,35 +2106,39 @@ mod tests {
     }
 
     #[test]
-    fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = make_test_git_gff();
-        gff.root
-            .push_field("RustUnmodeledField", GffValue::UInt32(999_888));
+    fn all_fields_survive_synthetic_roundtrip() {
+        let gff = make_test_git_gff();
+        let git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
+        let bytes = write_git_to_vec(&git).expect("write succeeds");
+        let reparsed = read_git_from_bytes(&bytes).expect("reparse succeeds");
 
-        let git = Git::from_gff(&gff).expect("typed parse");
-        let rebuilt = git.to_gff();
-
-        let extra = rebuilt
-            .root
-            .field("RustUnmodeledField")
-            .expect("unmodeled field must remain");
-        assert_eq!(extra, &GffValue::UInt32(999_888));
+        assert_eq!(reparsed, git);
     }
 
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
         let gff = make_test_git_gff();
-        let mut git = Git::from_gff(&gff).expect("must parse");
-        git.creatures[0].template_resref = "n_sithsoldier".to_string();
+        let mut git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
+        git.creatures[0].template_resref = "n_sithsoldier".into();
         git.creatures[0].x_position = 100.0;
-        git.area_properties.as_mut().unwrap().music_day = 99;
+        git.area_properties
+            .as_mut()
+            .expect("test GFF includes AreaProperties")
+            .music_day = 99;
 
         let bytes = write_git_to_vec(&git).expect("write succeeds");
         let reparsed = read_git_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(reparsed.creatures[0].template_resref, "n_sithsoldier");
         assert!((reparsed.creatures[0].x_position - 100.0).abs() < f32::EPSILON);
-        assert_eq!(reparsed.area_properties.as_ref().unwrap().music_day, 99);
+        assert_eq!(
+            reparsed
+                .area_properties
+                .as_ref()
+                .expect("roundtripped GIT must have AreaProperties")
+                .music_day,
+            99
+        );
     }
 
     #[test]
@@ -2216,7 +2146,7 @@ mod tests {
         let gff = make_test_git_gff();
         let bytes = {
             let mut c = Cursor::new(Vec::new());
-            write_gff(&mut c, &gff).unwrap();
+            write_gff(&mut c, &gff).expect("GFF write to cursor always succeeds");
             c.into_inner()
         };
 
@@ -2242,7 +2172,7 @@ mod tests {
     #[test]
     fn write_git_matches_direct_gff_writer() {
         let gff = make_test_git_gff();
-        let git = Git::from_gff(&gff).expect("must parse");
+        let git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
 
         let via_typed = write_git_to_vec(&git).expect("typed write succeeds");
 
@@ -2297,22 +2227,24 @@ mod tests {
     }
 
     #[test]
-    fn fixture_roundtrips_through_typed_layer() {
-        let git = read_git_from_bytes(TEST_GIT).expect("must parse");
-        let bytes = write_git_to_vec(&git).expect("must write");
-        let reparsed = read_git_from_bytes(&bytes).expect("must reparse");
+    fn all_fields_survive_typed_roundtrip() {
+        let git = read_git_from_bytes(TEST_GIT).expect("test.git must parse");
+        let bytes = write_git_to_vec(&git).expect("write succeeds");
+        let reparsed = read_git_from_bytes(&bytes).expect("reparse succeeds");
 
-        // Verify counts match (not struct equality due to source_root differences).
-        assert_eq!(git.creatures.len(), reparsed.creatures.len());
-        assert_eq!(git.placeables.len(), reparsed.placeables.len());
-        assert_eq!(git.triggers.len(), reparsed.triggers.len());
-        assert_eq!(git.doors.len(), reparsed.doors.len());
-        assert_eq!(git.waypoints.len(), reparsed.waypoints.len());
-        assert_eq!(git.sounds.len(), reparsed.sounds.len());
-        assert_eq!(git.cameras.len(), reparsed.cameras.len());
+        assert_eq!(reparsed, git);
     }
 
-    // --- Schema tests (preserved from stub) ---
+    #[test]
+    fn all_fields_survive_typed_roundtrip_k1() {
+        let git = read_git_from_bytes(K1_GIT).expect("k1 GIT must parse");
+        let bytes = write_git_to_vec(&git).expect("write succeeds");
+        let reparsed = read_git_from_bytes(&bytes).expect("reparse succeeds");
+
+        assert_eq!(reparsed, git);
+    }
+
+    // --- Schema tests ---
 
     #[test]
     fn schema_field_count() {
@@ -2333,81 +2265,168 @@ mod tests {
     fn schema_sub_schema_field_counts() {
         let schema = Git::schema();
 
-        let creature = schema.iter().find(|f| f.label == "Creature List").unwrap();
-        assert_eq!(creature.children.unwrap().len(), 8);
+        let creature = schema
+            .iter()
+            .find(|f| f.label == "Creature List")
+            .expect("schema must contain Creature List");
+        assert_eq!(
+            creature.children.expect("Creature List has children").len(),
+            8
+        );
 
-        let item = schema.iter().find(|f| f.label == "List").unwrap();
-        assert_eq!(item.children.unwrap().len(), 8);
+        let item = schema
+            .iter()
+            .find(|f| f.label == "List")
+            .expect("schema must contain List");
+        assert_eq!(item.children.expect("List has children").len(), 8);
 
-        let door = schema.iter().find(|f| f.label == "Door List").unwrap();
-        assert_eq!(door.children.unwrap().len(), 5);
+        let door = schema
+            .iter()
+            .find(|f| f.label == "Door List")
+            .expect("schema must contain Door List");
+        assert_eq!(door.children.expect("Door List has children").len(), 5);
 
-        let placeable = schema.iter().find(|f| f.label == "Placeable List").unwrap();
-        assert_eq!(placeable.children.unwrap().len(), 6);
+        let placeable = schema
+            .iter()
+            .find(|f| f.label == "Placeable List")
+            .expect("schema must contain Placeable List");
+        assert_eq!(
+            placeable
+                .children
+                .expect("Placeable List has children")
+                .len(),
+            6
+        );
 
-        let waypoint = schema.iter().find(|f| f.label == "WaypointList").unwrap();
-        assert_eq!(waypoint.children.unwrap().len(), 4);
+        let waypoint = schema
+            .iter()
+            .find(|f| f.label == "WaypointList")
+            .expect("schema must contain WaypointList");
+        assert_eq!(
+            waypoint.children.expect("WaypointList has children").len(),
+            4
+        );
 
-        let sound = schema.iter().find(|f| f.label == "SoundList").unwrap();
-        assert_eq!(sound.children.unwrap().len(), 6);
+        let sound = schema
+            .iter()
+            .find(|f| f.label == "SoundList")
+            .expect("schema must contain SoundList");
+        assert_eq!(sound.children.expect("SoundList has children").len(), 6);
 
-        let trigger = schema.iter().find(|f| f.label == "TriggerList").unwrap();
-        assert_eq!(trigger.children.unwrap().len(), 10);
+        let trigger = schema
+            .iter()
+            .find(|f| f.label == "TriggerList")
+            .expect("schema must contain TriggerList");
+        assert_eq!(
+            trigger.children.expect("TriggerList has children").len(),
+            10
+        );
 
-        let store = schema.iter().find(|f| f.label == "StoreList").unwrap();
-        assert_eq!(store.children.unwrap().len(), 8);
+        let store = schema
+            .iter()
+            .find(|f| f.label == "StoreList")
+            .expect("schema must contain StoreList");
+        assert_eq!(store.children.expect("StoreList has children").len(), 8);
 
-        let encounter = schema.iter().find(|f| f.label == "Encounter List").unwrap();
-        assert_eq!(encounter.children.unwrap().len(), 7);
+        let encounter = schema
+            .iter()
+            .find(|f| f.label == "Encounter List")
+            .expect("schema must contain Encounter List");
+        assert_eq!(
+            encounter
+                .children
+                .expect("Encounter List has children")
+                .len(),
+            7
+        );
 
-        let area_effect = schema.iter().find(|f| f.label == "AreaEffectList").unwrap();
-        assert_eq!(area_effect.children.unwrap().len(), 7);
+        let area_effect = schema
+            .iter()
+            .find(|f| f.label == "AreaEffectList")
+            .expect("schema must contain AreaEffectList");
+        assert_eq!(
+            area_effect
+                .children
+                .expect("AreaEffectList has children")
+                .len(),
+            7
+        );
 
-        let area_props = schema.iter().find(|f| f.label == "AreaProperties").unwrap();
-        assert_eq!(area_props.children.unwrap().len(), 17);
+        let area_props = schema
+            .iter()
+            .find(|f| f.label == "AreaProperties")
+            .expect("schema must contain AreaProperties");
+        assert_eq!(
+            area_props
+                .children
+                .expect("AreaProperties has children")
+                .len(),
+            17
+        );
 
-        let area_map = schema.iter().find(|f| f.label == "AreaMap").unwrap();
-        assert_eq!(area_map.children.unwrap().len(), 4);
+        let area_map = schema
+            .iter()
+            .find(|f| f.label == "AreaMap")
+            .expect("schema must contain AreaMap");
+        assert_eq!(area_map.children.expect("AreaMap has children").len(), 4);
 
-        let camera = schema.iter().find(|f| f.label == "CameraList").unwrap();
-        assert_eq!(camera.children.unwrap().len(), 7);
+        let camera = schema
+            .iter()
+            .find(|f| f.label == "CameraList")
+            .expect("schema must contain CameraList");
+        assert_eq!(camera.children.expect("CameraList has children").len(), 7);
     }
 
     #[test]
     fn schema_trigger_geometry_has_children() {
         let schema = Git::schema();
-        let trigger = schema.iter().find(|f| f.label == "TriggerList").unwrap();
-        let trigger_children = trigger.children.unwrap();
+        let trigger = schema
+            .iter()
+            .find(|f| f.label == "TriggerList")
+            .expect("schema must contain TriggerList");
+        let trigger_children = trigger.children.expect("TriggerList has children");
         let geometry = trigger_children
             .iter()
             .find(|f| f.label == "Geometry")
-            .unwrap();
-        assert_eq!(geometry.children.unwrap().len(), 3);
+            .expect("TriggerList must contain Geometry");
+        assert_eq!(geometry.children.expect("Geometry has children").len(), 3);
     }
 
     #[test]
     fn schema_encounter_nested_lists_have_children() {
         let schema = Git::schema();
-        let encounter = schema.iter().find(|f| f.label == "Encounter List").unwrap();
-        let encounter_children = encounter.children.unwrap();
+        let encounter = schema
+            .iter()
+            .find(|f| f.label == "Encounter List")
+            .expect("schema must contain Encounter List");
+        let encounter_children = encounter.children.expect("Encounter List has children");
 
         let geometry = encounter_children
             .iter()
             .find(|f| f.label == "Geometry")
-            .unwrap();
-        assert_eq!(geometry.children.unwrap().len(), 3);
+            .expect("Encounter List must contain Geometry");
+        assert_eq!(geometry.children.expect("Geometry has children").len(), 3);
 
         let spawn_points = encounter_children
             .iter()
             .find(|f| f.label == "SpawnPointList")
-            .unwrap();
-        assert_eq!(spawn_points.children.unwrap().len(), 4);
+            .expect("Encounter List must contain SpawnPointList");
+        assert_eq!(
+            spawn_points
+                .children
+                .expect("SpawnPointList has children")
+                .len(),
+            4
+        );
     }
 
     #[test]
     fn schema_var_table_has_no_children() {
         let schema = Git::schema();
-        let var_table = schema.iter().find(|f| f.label == "VarTable").unwrap();
+        let var_table = schema
+            .iter()
+            .find(|f| f.label == "VarTable")
+            .expect("schema must contain VarTable");
         assert!(var_table.children.is_none());
     }
 }

@@ -564,8 +564,14 @@ mod tests {
         let item_list = Utm::schema()
             .iter()
             .find(|f| f.label == "ItemList")
-            .unwrap();
+            .expect("test fixture must be valid");
         assert!(item_list.children.is_some());
-        assert_eq!(item_list.children.unwrap().len(), 7);
+        assert_eq!(
+            item_list
+                .children
+                .expect("test fixture must be valid")
+                .len(),
+            7
+        );
     }
 }

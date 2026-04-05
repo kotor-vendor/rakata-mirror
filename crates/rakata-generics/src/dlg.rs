@@ -9,7 +9,8 @@
 //! - Typed entry/reply node arrays with per-node text, scripts, camera, and
 //!   animation data.
 //! - Typed links (condition script + target index + display-inactive flag).
-//! - Loss-aware conversion via `source_root` and per-node `source_struct`.
+//! - Full serialization from scratch - all modeled fields are written
+//!   explicitly without relying on source struct passthrough.
 //!
 //! ## Field Layout (simplified)
 //! ```text
@@ -17,7 +18,7 @@
 //! +-- CameraModel / DelayEntry / DelayReply / Skippable / ConversationType
 //! +-- EndConversation / EndConverAbort / ComputerType / AmbientTrack
 //! +-- UnequipItems / UnequipHItem / AnimatedCut / OldHitCheck
-//! +-- StartingList[]  (links → EntryList by index)
+//! +-- StartingList[]  (links -> EntryList by index)
 //! +-- EntryList[]     (NPC lines, each with RepliesList[])
 //! +-- ReplyList[]     (PC choices, each with EntriesList[])
 //! `-- StuntList[]     (cutscene actor models)
@@ -45,9 +46,8 @@ pub struct DlgLink {
     /// Target node index (`Index`) in the corresponding node array.
     pub index: u32,
     /// Display-inactive flag (`DisplayInactive`). Only meaningful on
-    /// entry→reply links; defaults to false for reply→entry links.
+    /// entry->reply links; defaults to false for reply->entry links.
     pub display_inactive: bool,
-    source_struct: Option<GffStruct>,
 }
 
 impl DlgLink {
@@ -56,15 +56,11 @@ impl DlgLink {
             active: get_resref(s, "Active").unwrap_or_default(),
             index: get_u32(s, "Index").unwrap_or(0),
             display_inactive: get_bool(s, "DisplayInactive").unwrap_or(false),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self, include_display_inactive: bool) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut s = GffStruct::new(0);
         upsert_field(&mut s, "Active", GffValue::ResRef(self.active.clone()));
         upsert_field(&mut s, "Index", GffValue::UInt32(self.index));
         if include_display_inactive {
@@ -85,7 +81,6 @@ pub struct DlgAnimation {
     pub participant: String,
     /// Animation ID (`Animation`).
     pub animation: u16,
-    source_struct: Option<GffStruct>,
 }
 
 impl DlgAnimation {
@@ -93,15 +88,11 @@ impl DlgAnimation {
         Self {
             participant: get_string(s, "Participant").unwrap_or_default(),
             animation: get_u16(s, "Animation").unwrap_or(0),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut s = GffStruct::new(0);
         upsert_field(
             &mut s,
             "Participant",
@@ -119,7 +110,6 @@ pub struct DlgStunt {
     pub participant: String,
     /// Stunt model resref (`StuntModel`).
     pub stunt_model: String,
-    source_struct: Option<GffStruct>,
 }
 
 impl DlgStunt {
@@ -127,15 +117,11 @@ impl DlgStunt {
         Self {
             participant: get_string(s, "Participant").unwrap_or_default(),
             stunt_model: get_resref(s, "StuntModel").unwrap_or_default(),
-            source_struct: Some(s.clone()),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(0));
+        let mut s = GffStruct::new(0);
         upsert_field(
             &mut s,
             "Participant",
@@ -179,6 +165,8 @@ pub struct DlgNode {
     pub delay: u32,
     /// Fade type (`FadeType`).
     pub fade_type: u8,
+    /// Fade color as RGB floats (`FadeColor`). GFF Vector3 type.
+    pub fade_color: [f32; 3],
     /// Fade delay in seconds (`FadeDelay`).
     pub fade_delay: f32,
     /// Fade length in seconds (`FadeLength`).
@@ -214,8 +202,6 @@ pub struct DlgNode {
     /// Links to the next nodes. For entry nodes these point into `ReplyList`;
     /// for reply nodes they point into `EntryList`.
     pub links: Vec<DlgLink>,
-
-    source_struct: Option<GffStruct>,
 }
 
 impl Default for DlgNode {
@@ -231,6 +217,7 @@ impl Default for DlgNode {
             plot_xp_percentage: 1.0,
             delay: u32::MAX,
             fade_type: 0,
+            fade_color: [0.0, 0.0, 0.0],
             fade_delay: 0.0,
             fade_length: 0.0,
             sound: String::new(),
@@ -246,7 +233,6 @@ impl Default for DlgNode {
             cam_vid_effect: -1,
             cam_field_of_view: -1.0,
             links: Vec::new(),
-            source_struct: None,
         }
     }
 }
@@ -267,6 +253,11 @@ impl DlgNode {
             _ => Vec::new(),
         };
 
+        let fade_color = match s.field("FadeColor") {
+            Some(GffValue::Vector3(v)) => *v,
+            _ => [0.0, 0.0, 0.0],
+        };
+
         Self {
             text: get_locstring(s, "Text")
                 .cloned()
@@ -280,6 +271,7 @@ impl DlgNode {
             plot_xp_percentage: get_f32(s, "PlotXPPercentage").unwrap_or(1.0),
             delay: get_u32(s, "Delay").unwrap_or(u32::MAX),
             fade_type: get_u8(s, "FadeType").unwrap_or(0),
+            fade_color,
             fade_delay: get_f32(s, "FadeDelay").unwrap_or(0.0),
             fade_length: get_f32(s, "FadeLength").unwrap_or(0.0),
             sound: get_resref(s, "Sound").unwrap_or_default(),
@@ -295,7 +287,6 @@ impl DlgNode {
             cam_vid_effect: get_i32(s, "CamVidEffect").unwrap_or(-1),
             cam_field_of_view: get_f32(s, "CamFieldOfView").unwrap_or(-1.0),
             links,
-            source_struct: Some(s.clone()),
         }
     }
 
@@ -305,10 +296,7 @@ impl DlgNode {
         include_display_inactive: bool,
         struct_id: i32,
     ) -> GffStruct {
-        let mut s = self
-            .source_struct
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(struct_id));
+        let mut s = GffStruct::new(struct_id);
 
         upsert_field(&mut s, "Text", GffValue::LocalizedString(self.text.clone()));
         upsert_field(&mut s, "Script", GffValue::ResRef(self.script.clone()));
@@ -324,6 +312,7 @@ impl DlgNode {
         );
         upsert_field(&mut s, "Delay", GffValue::UInt32(self.delay));
         upsert_field(&mut s, "FadeType", GffValue::UInt8(self.fade_type));
+        upsert_field(&mut s, "FadeColor", GffValue::Vector3(self.fade_color));
         upsert_field(&mut s, "FadeDelay", GffValue::Single(self.fade_delay));
         upsert_field(&mut s, "FadeLength", GffValue::Single(self.fade_length));
         upsert_field(&mut s, "Sound", GffValue::ResRef(self.sound.clone()));
@@ -418,8 +407,6 @@ pub struct Dlg {
     pub replies: Vec<DlgNode>,
     /// Cutscene stunt actors.
     pub stunt_list: Vec<DlgStunt>,
-
-    source_root: Option<GffStruct>,
 }
 
 impl Default for Dlg {
@@ -442,7 +429,6 @@ impl Default for Dlg {
             entries: Vec::new(),
             replies: Vec::new(),
             stunt_list: Vec::new(),
-            source_root: None,
         }
     }
 }
@@ -509,19 +495,14 @@ impl Dlg {
             entries,
             replies,
             stunt_list,
-            source_root: Some(root.clone()),
         })
     }
 
     /// Converts this typed DLG value into a GFF container.
     ///
-    /// If this value originated from [`Self::from_gff`], unmodeled fields are
-    /// preserved by mutating a cloned source template.
+    /// All modeled fields are written explicitly from the typed representation.
     pub fn to_gff(&self) -> Gff {
-        let mut root = self
-            .source_root
-            .clone()
-            .unwrap_or_else(|| GffStruct::new(-1));
+        let mut root = GffStruct::new(-1);
 
         upsert_field(
             &mut root,
@@ -581,7 +562,7 @@ impl Dlg {
             GffValue::UInt8(u8::from(self.old_hit_check)),
         );
 
-        // Starting list (reply→entry link schema, no DisplayInactive).
+        // Starting list (reply->entry link schema, no DisplayInactive).
         let start_structs: Vec<GffStruct> = self
             .starting_list
             .iter()
@@ -812,7 +793,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     },
     FieldSchema {
         label: "FadeColor",
-        expected_type: GffType::Struct,
+        expected_type: GffType::Vector3,
         required: false,
         children: None,
     },
@@ -975,7 +956,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     },
     FieldSchema {
         label: "FadeColor",
-        expected_type: GffType::Struct,
+        expected_type: GffType::Vector3,
         required: false,
         children: None,
     },
@@ -1227,6 +1208,7 @@ mod tests {
         entry0.push_field("PlotXPPercentage", GffValue::Single(1.0));
         entry0.push_field("Delay", GffValue::UInt32(u32::MAX));
         entry0.push_field("FadeType", GffValue::UInt8(0));
+        entry0.push_field("FadeColor", GffValue::Vector3([0.0, 0.0, 0.0]));
         entry0.push_field("FadeDelay", GffValue::Single(0.0));
         entry0.push_field("FadeLength", GffValue::Single(0.0));
         entry0.push_field("Sound", GffValue::ResRef("".into()));
@@ -1269,6 +1251,7 @@ mod tests {
         reply0.push_field("PlotXPPercentage", GffValue::Single(1.0));
         reply0.push_field("Delay", GffValue::UInt32(u32::MAX));
         reply0.push_field("FadeType", GffValue::UInt8(0));
+        reply0.push_field("FadeColor", GffValue::Vector3([0.0, 0.0, 0.0]));
         reply0.push_field("FadeDelay", GffValue::Single(0.0));
         reply0.push_field("FadeLength", GffValue::Single(0.0));
         reply0.push_field("Sound", GffValue::ResRef("".into()));
@@ -1304,7 +1287,7 @@ mod tests {
     #[test]
     fn reads_conversation_config() {
         let gff = make_test_dlg_gff();
-        let dlg = Dlg::from_gff(&gff).expect("must parse");
+        let dlg = Dlg::from_gff(&gff).expect("test GFF is well-formed");
 
         assert_eq!(dlg.end_conversation, "k_end_conv");
         assert_eq!(dlg.end_conver_abort, "k_end_abort");
@@ -1317,7 +1300,7 @@ mod tests {
     #[test]
     fn reads_starting_list() {
         let gff = make_test_dlg_gff();
-        let dlg = Dlg::from_gff(&gff).expect("must parse");
+        let dlg = Dlg::from_gff(&gff).expect("test GFF is well-formed");
 
         assert_eq!(dlg.starting_list.len(), 1);
         assert_eq!(dlg.starting_list[0].active, "k_cond_start");
@@ -1327,7 +1310,7 @@ mod tests {
     #[test]
     fn reads_entry_node() {
         let gff = make_test_dlg_gff();
-        let dlg = Dlg::from_gff(&gff).expect("must parse");
+        let dlg = Dlg::from_gff(&gff).expect("test GFF is well-formed");
 
         assert_eq!(dlg.entries.len(), 1);
         let entry = &dlg.entries[0];
@@ -1348,7 +1331,7 @@ mod tests {
     #[test]
     fn reads_reply_node() {
         let gff = make_test_dlg_gff();
-        let dlg = Dlg::from_gff(&gff).expect("must parse");
+        let dlg = Dlg::from_gff(&gff).expect("test GFF is well-formed");
 
         assert_eq!(dlg.replies.len(), 1);
         let reply = &dlg.replies[0];
@@ -1362,7 +1345,7 @@ mod tests {
     #[test]
     fn reads_stunt_list() {
         let gff = make_test_dlg_gff();
-        let dlg = Dlg::from_gff(&gff).expect("must parse");
+        let dlg = Dlg::from_gff(&gff).expect("test GFF is well-formed");
 
         assert_eq!(dlg.stunt_list.len(), 1);
         assert_eq!(dlg.stunt_list[0].participant, "Bastila");
@@ -1370,25 +1353,19 @@ mod tests {
     }
 
     #[test]
-    fn preserves_unmodeled_fields_when_rebuilding_gff() {
-        let mut gff = make_test_dlg_gff();
-        gff.root
-            .push_field("RustUnmodeledField", GffValue::UInt32(333_222));
+    fn all_fields_survive_typed_roundtrip() {
+        let gff = make_test_dlg_gff();
+        let dlg = Dlg::from_gff(&gff).expect("test GFF is well-formed");
+        let bytes = write_dlg_to_vec(&dlg).expect("write succeeds");
+        let reparsed = read_dlg_from_bytes(&bytes).expect("reparse succeeds");
 
-        let dlg = Dlg::from_gff(&gff).expect("typed parse");
-        let rebuilt = dlg.to_gff();
-
-        let extra = rebuilt
-            .root
-            .field("RustUnmodeledField")
-            .expect("unmodeled field must remain");
-        assert_eq!(extra, &GffValue::UInt32(333_222));
+        assert_eq!(dlg, reparsed);
     }
 
     #[test]
-    fn node_source_struct_preserves_fade_color() {
+    fn fade_color_roundtrips_as_vector3() {
         let mut gff = make_test_dlg_gff();
-        // Add FadeColor struct to entry 0.
+        // Set a non-default FadeColor on entry 0.
         if let Some(GffValue::List(ref mut entries)) = gff
             .root
             .fields
@@ -1396,21 +1373,33 @@ mod tests {
             .find(|f| f.label == "EntryList")
             .map(|f| &mut f.value)
         {
-            let mut color = GffStruct::new(0);
-            color.push_field("x", GffValue::Single(1.0));
-            color.push_field("y", GffValue::Single(0.0));
-            color.push_field("z", GffValue::Single(0.0));
-            entries[0].push_field("FadeColor", GffValue::Struct(Box::new(color)));
+            // Replace the default [0,0,0] with a visible red.
+            if let Some(field) = entries[0]
+                .fields
+                .iter_mut()
+                .find(|f| f.label == "FadeColor")
+            {
+                field.value = GffValue::Vector3([1.0, 0.0, 0.0]);
+            }
         }
 
-        let dlg = Dlg::from_gff(&gff).expect("must parse");
-        let rebuilt = dlg.to_gff();
+        let dlg = Dlg::from_gff(&gff).expect("test GFF is well-formed");
+        assert_eq!(dlg.entries[0].fade_color, [1.0, 0.0, 0.0]);
 
+        let bytes = write_dlg_to_vec(&dlg).expect("write succeeds");
+        let reparsed = read_dlg_from_bytes(&bytes).expect("reparse succeeds");
+        assert_eq!(reparsed.entries[0].fade_color, [1.0, 0.0, 0.0]);
+
+        // Verify the GFF value is Vector3, not Struct.
+        let rebuilt = dlg.to_gff();
         if let Some(GffValue::List(entries)) = rebuilt.root.field("EntryList") {
-            let fade_color = entries[0]
+            let fade = entries[0]
                 .field("FadeColor")
-                .expect("FadeColor must be preserved");
-            assert!(matches!(fade_color, GffValue::Struct(_)));
+                .expect("FadeColor must be present");
+            assert!(
+                matches!(fade, GffValue::Vector3([1.0, 0.0, 0.0])),
+                "FadeColor must be GffValue::Vector3, got {fade:?}"
+            );
         } else {
             panic!("EntryList missing from rebuilt GFF");
         }
@@ -1419,9 +1408,9 @@ mod tests {
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
         let gff = make_test_dlg_gff();
-        let mut dlg = Dlg::from_gff(&gff).expect("must parse");
-        dlg.end_conversation = "k_end_new".to_string();
-        dlg.entries[0].speaker = "Carth".to_string();
+        let mut dlg = Dlg::from_gff(&gff).expect("test GFF is well-formed");
+        dlg.end_conversation = "k_end_new".into();
+        dlg.entries[0].speaker = "Carth".into();
         dlg.entries[0].links[0].display_inactive = false;
 
         let bytes = write_dlg_to_vec(&dlg).expect("write succeeds");
@@ -1437,7 +1426,7 @@ mod tests {
         let gff = make_test_dlg_gff();
         let bytes = {
             let mut c = Cursor::new(Vec::new());
-            write_gff(&mut c, &gff).unwrap();
+            write_gff(&mut c, &gff).expect("test GFF serializes cleanly");
             c.into_inner()
         };
 
@@ -1463,7 +1452,7 @@ mod tests {
     #[test]
     fn write_dlg_matches_direct_gff_writer() {
         let gff = make_test_dlg_gff();
-        let dlg = Dlg::from_gff(&gff).expect("must parse");
+        let dlg = Dlg::from_gff(&gff).expect("test GFF is well-formed");
 
         let via_typed = write_dlg_to_vec(&dlg).expect("typed write succeeds");
 

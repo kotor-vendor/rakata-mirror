@@ -617,7 +617,7 @@ pub mod serde_json_fmt {
             use std::fmt::Write;
             let mut s = String::with_capacity(bytes.len() * 2);
             for b in bytes {
-                write!(&mut s, "{:02X}", b).unwrap();
+                write!(&mut s, "{b:02X}").expect("writing to a String cannot fail");
             }
             s
         }

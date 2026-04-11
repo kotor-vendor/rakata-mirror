@@ -135,15 +135,18 @@ impl Vis {
 
     /// Marks all rooms visible from each other (excluding self-visibility).
     pub fn set_all_visible(&mut self) {
+        // Take the map by value to iterate keys while inserting new entries.
+        // The borrow checker prevents iterating `self.visibility.keys()` while
+        // calling `self.visibility.entry()`, so we operate on an owned map
+        // and rebuild in place.
         let rooms: Vec<String> = self.visibility.keys().cloned().collect();
         for observer in &rooms {
-            let observed = self.visibility.entry(observer.clone()).or_default();
+            let observed = self
+                .visibility
+                .get_mut(observer)
+                .expect("observer was just collected from the map's keys");
             observed.clear();
-            for room in &rooms {
-                if room != observer {
-                    observed.insert(room.clone());
-                }
-            }
+            observed.extend(rooms.iter().filter(|r| *r != observer).cloned());
         }
     }
 }

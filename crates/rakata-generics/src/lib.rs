@@ -1,7 +1,15 @@
 //! Higher-level typed wrappers around GFF-backed game resources.
 //!
-//! This crate is scaffolded and will host strongly typed structures such as
-//! `ARE`, `UTC`, and related conversion helpers.
+//! This crate hosts strongly typed structures such as `ARE`, `UTC`, and
+//! related conversion helpers.
+//!
+//! ## Clone discipline in `to_gff()` methods
+//!
+//! Serialization methods take `&self` and must hand owned data to
+//! `GffValue` variants (which store owned `String`, `GffLocalizedString`,
+//! `Vec<_>`, etc.). Cloning is necessary because `&self` cannot move
+//! fields out. This is a uniform pattern across all typed generics and
+//! is not flagged per-clone.
 
 #![forbid(unsafe_code)]
 #![warn(clippy::as_conversions)]

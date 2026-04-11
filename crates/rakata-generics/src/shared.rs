@@ -112,6 +112,9 @@ impl CommonTrapScripts {
     }
 
     /// Writes the shared script bundle via caller-provided upsert callback.
+    ///
+    /// Each field is cloned because `GffValue::ResRef` takes an owned `String`
+    /// and `&self` cannot move the field values out.
     pub(crate) fn write<FUpsert>(&self, mut upsert: FUpsert)
     where
         FUpsert: FnMut(&str, GffValue),

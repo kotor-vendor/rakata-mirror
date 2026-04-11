@@ -780,7 +780,7 @@ mod tests {
                 .expect("composite should build");
 
         let err = module
-            .resolve_raw("bad-name", ResourceType::Dlg.type_id())
+            .resolve_raw("bad!name", ResourceType::Dlg.type_id())
             .expect_err("invalid resref must fail");
         assert!(matches!(err, CompositeModuleError::InvalidResRef { .. }));
     }

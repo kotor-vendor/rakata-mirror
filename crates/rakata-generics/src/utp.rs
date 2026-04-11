@@ -23,7 +23,7 @@ use crate::gff_helpers::{
     get_u8, upsert_field,
 };
 use crate::shared::{CommonTrapScripts, InventoryGridPosition, TrapSettings};
-use rakata_core::StrRef;
+use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -35,7 +35,7 @@ use thiserror::Error;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Utp {
     /// Placeable template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// Placeable tag (`Tag`).
     pub tag: String,
     /// Localized placeable name (`LocName`).
@@ -45,7 +45,7 @@ pub struct Utp {
     /// Toolset comment (`Comment`).
     pub comment: String,
     /// Conversation resref (`Conversation`).
-    pub conversation: String,
+    pub conversation: ResRef,
     /// Faction identifier (`Faction`).
     pub faction_id: u32,
     /// Appearance identifier (`Appearance`).
@@ -113,7 +113,7 @@ pub struct Utp {
     /// Portrait ID (`PortraitId`).
     pub portrait_id: u16,
     /// Portrait resref (`Portrait`).
-    pub portrait: String,
+    pub portrait: ResRef,
     /// Palette ID (`PaletteID`).
     pub palette_id: u8,
     /// Body-bag type (`BodyBag`).
@@ -139,39 +139,39 @@ pub struct Utp {
     /// Trap type (`TrapType`).
     pub trap_type: u8,
     /// On-closed script (`OnClosed`).
-    pub on_closed: String,
+    pub on_closed: ResRef,
     /// On-damaged script (`OnDamaged`).
-    pub on_damaged: String,
+    pub on_damaged: ResRef,
     /// On-death script (`OnDeath`).
-    pub on_death: String,
+    pub on_death: ResRef,
     /// On-disarm script (`OnDisarm`).
-    pub on_disarm: String,
+    pub on_disarm: ResRef,
     /// On-heartbeat script (`OnHeartbeat`).
-    pub on_heartbeat: String,
+    pub on_heartbeat: ResRef,
     /// On-inventory-disturbed script (`OnInvDisturbed`).
-    pub on_inventory: String,
+    pub on_inventory: ResRef,
     /// On-lock script (`OnLock`).
-    pub on_lock: String,
+    pub on_lock: ResRef,
     /// On-melee-attacked script (`OnMeleeAttacked`).
-    pub on_melee_attacked: String,
+    pub on_melee_attacked: ResRef,
     /// On-open script (`OnOpen`).
-    pub on_open: String,
+    pub on_open: ResRef,
     /// On-spell-cast-at script (`OnSpellCastAt`).
-    pub on_spell_cast_at: String,
+    pub on_spell_cast_at: ResRef,
     /// On-unlock script (`OnUnlock`).
-    pub on_unlock: String,
+    pub on_unlock: ResRef,
     /// On-used script (`OnUsed`).
-    pub on_used: String,
+    pub on_used: ResRef,
     /// On-user-defined script (`OnUserDefined`).
-    pub on_user_defined: String,
+    pub on_user_defined: ResRef,
     /// On-dialog script (`OnDialog`).
-    pub on_dialog: String,
+    pub on_dialog: ResRef,
     /// On-end-dialogue script (`OnEndDialogue`).
-    pub on_end_dialogue: String,
+    pub on_end_dialogue: ResRef,
     /// On-trap-triggered script (`OnTrapTriggered`).
-    pub on_trap_triggered: String,
+    pub on_trap_triggered: ResRef,
     /// On-fail-to-open script (`OnFailToOpen`).
-    pub on_fail_to_open: String,
+    pub on_fail_to_open: ResRef,
     /// Inventory entries (`ItemList`).
     pub inventory: Vec<UtpInventoryItem>,
 }
@@ -179,12 +179,12 @@ pub struct Utp {
 impl Default for Utp {
     fn default() -> Self {
         Self {
-            template_resref: String::new(),
+            template_resref: ResRef::blank(),
             tag: String::new(),
             name: GffLocalizedString::new(StrRef::invalid()),
             description: GffLocalizedString::new(StrRef::invalid()),
             comment: String::new(),
-            conversation: String::new(),
+            conversation: ResRef::blank(),
             faction_id: 0,
             appearance_id: 0,
             animation_state: 0,
@@ -218,7 +218,7 @@ impl Default for Utp {
             light_state: false,
             interruptable: false,
             portrait_id: 0xffff,
-            portrait: String::new(),
+            portrait: ResRef::blank(),
             palette_id: 0,
             bodybag_id: 0,
             type_id: 0,
@@ -231,23 +231,23 @@ impl Default for Utp {
             trap_flag: false.into(),
             trap_one_shot: false,
             trap_type: 0,
-            on_closed: String::new(),
-            on_damaged: String::new(),
-            on_death: String::new(),
-            on_disarm: String::new(),
-            on_heartbeat: String::new(),
-            on_inventory: String::new(),
-            on_lock: String::new(),
-            on_melee_attacked: String::new(),
-            on_open: String::new(),
-            on_spell_cast_at: String::new(),
-            on_unlock: String::new(),
-            on_used: String::new(),
-            on_user_defined: String::new(),
-            on_dialog: String::new(),
-            on_end_dialogue: String::new(),
-            on_trap_triggered: String::new(),
-            on_fail_to_open: String::new(),
+            on_closed: ResRef::blank(),
+            on_damaged: ResRef::blank(),
+            on_death: ResRef::blank(),
+            on_disarm: ResRef::blank(),
+            on_heartbeat: ResRef::blank(),
+            on_inventory: ResRef::blank(),
+            on_lock: ResRef::blank(),
+            on_melee_attacked: ResRef::blank(),
+            on_open: ResRef::blank(),
+            on_spell_cast_at: ResRef::blank(),
+            on_unlock: ResRef::blank(),
+            on_used: ResRef::blank(),
+            on_user_defined: ResRef::blank(),
+            on_dialog: ResRef::blank(),
+            on_end_dialogue: ResRef::blank(),
+            on_trap_triggered: ResRef::blank(),
+            on_fail_to_open: ResRef::blank(),
             inventory: Vec::new(),
         }
     }
@@ -286,19 +286,19 @@ impl Utp {
     /// Returns the common trap-script hooks as a shared typed bundle.
     pub fn common_trap_scripts(&self) -> CommonTrapScripts {
         CommonTrapScripts {
-            on_closed: self.on_closed.clone(),
-            on_damaged: self.on_damaged.clone(),
-            on_death: self.on_death.clone(),
-            on_disarm: self.on_disarm.clone(),
-            on_heartbeat: self.on_heartbeat.clone(),
-            on_lock: self.on_lock.clone(),
-            on_melee_attacked: self.on_melee_attacked.clone(),
-            on_open: self.on_open.clone(),
-            on_spell_cast_at: self.on_spell_cast_at.clone(),
-            on_trap_triggered: self.on_trap_triggered.clone(),
-            on_unlock: self.on_unlock.clone(),
-            on_user_defined: self.on_user_defined.clone(),
-            on_fail_to_open: self.on_fail_to_open.clone(),
+            on_closed: self.on_closed,
+            on_damaged: self.on_damaged,
+            on_death: self.on_death,
+            on_disarm: self.on_disarm,
+            on_heartbeat: self.on_heartbeat,
+            on_lock: self.on_lock,
+            on_melee_attacked: self.on_melee_attacked,
+            on_open: self.on_open,
+            on_spell_cast_at: self.on_spell_cast_at,
+            on_trap_triggered: self.on_trap_triggered,
+            on_unlock: self.on_unlock,
+            on_user_defined: self.on_user_defined,
+            on_fail_to_open: self.on_fail_to_open,
         }
     }
 
@@ -449,7 +449,7 @@ impl Utp {
         upsert_field(
             &mut root,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(
@@ -466,7 +466,7 @@ impl Utp {
         upsert_field(
             &mut root,
             "Conversation",
-            GffValue::ResRef(self.conversation.clone()),
+            GffValue::ResRef(self.conversation),
         );
 
         upsert_field(&mut root, "Faction", GffValue::UInt32(self.faction_id));
@@ -582,11 +582,7 @@ impl Utp {
         );
 
         upsert_field(&mut root, "PortraitId", GffValue::UInt16(self.portrait_id));
-        upsert_field(
-            &mut root,
-            "Portrait",
-            GffValue::ResRef(self.portrait.clone()),
-        );
+        upsert_field(&mut root, "Portrait", GffValue::ResRef(self.portrait));
         upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
         upsert_field(&mut root, "BodyBag", GffValue::UInt8(self.bodybag_id));
         upsert_field(&mut root, "Type", GffValue::UInt8(self.type_id));
@@ -608,18 +604,14 @@ impl Utp {
         upsert_field(
             &mut root,
             "OnInvDisturbed",
-            GffValue::ResRef(self.on_inventory.clone()),
+            GffValue::ResRef(self.on_inventory),
         );
-        upsert_field(&mut root, "OnUsed", GffValue::ResRef(self.on_used.clone()));
-        upsert_field(
-            &mut root,
-            "OnDialog",
-            GffValue::ResRef(self.on_dialog.clone()),
-        );
+        upsert_field(&mut root, "OnUsed", GffValue::ResRef(self.on_used));
+        upsert_field(&mut root, "OnDialog", GffValue::ResRef(self.on_dialog));
         upsert_field(
             &mut root,
             "OnEndDialogue",
-            GffValue::ResRef(self.on_end_dialogue.clone()),
+            GffValue::ResRef(self.on_end_dialogue),
         );
         let item_structs = self
             .inventory
@@ -636,7 +628,7 @@ impl Utp {
 #[derive(Debug, Clone, PartialEq)]
 pub struct UtpInventoryItem {
     /// Inventory item resref (`InventoryRes`).
-    pub inventory_res: String,
+    pub inventory_res: ResRef,
     /// Droppable flag (`Dropable`).
     pub droppable: bool,
     /// Repository position X (`Repos_PosX`).
@@ -663,7 +655,7 @@ impl UtpInventoryItem {
         upsert_field(
             &mut structure,
             "InventoryRes",
-            GffValue::ResRef(self.inventory_res.clone()),
+            GffValue::ResRef(self.inventory_res),
         );
         upsert_field(
             &mut structure,
@@ -1331,7 +1323,7 @@ mod tests {
         utp.locked = false;
         utp.inventory[0].droppable = true;
         utp.comment = "Rust comment".into();
-        utp.on_open = "k_on_open_new".into();
+        utp.on_open = ResRef::new("k_on_open_new").expect("valid test resref");
 
         let encoded = write_utp_to_vec(&utp).expect("encode");
         let reparsed = read_utp_from_bytes(&encoded).expect("decode");

@@ -48,7 +48,7 @@ pub use writer::{write_gff, write_gff_to_vec};
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use thiserror::Error;
 
-use rakata_core::{DecodeTextError, EncodeTextError, StrRef, TextEncoding};
+use rakata_core::{DecodeTextError, EncodeTextError, ResRef, StrRef, TextEncoding};
 
 use crate::binary::{self, DecodeBinary, EncodeBinary};
 
@@ -179,8 +179,8 @@ pub enum GffValue {
     Double(f64),
     /// CExoString.
     String(String),
-    /// CResRef as raw text.
-    ResRef(String),
+    /// CResRef canonicalized to the typed resource reference.
+    ResRef(ResRef),
     /// CExoLocString payload.
     LocalizedString(GffLocalizedString),
     /// Arbitrary binary blob.
@@ -195,6 +195,20 @@ pub enum GffValue {
     Vector3([f32; 3]),
     /// StrRef extension field (type id 18).
     StrRef(StrRef),
+}
+
+impl GffValue {
+    /// Test/fixture helper: constructs a [`GffValue::ResRef`] from a string
+    /// literal, panicking on invalid input.
+    ///
+    /// Production code should construct `GffValue::ResRef(resref)` directly
+    /// with a validated [`ResRef`]. This helper exists so fixture generators
+    /// and unit tests can avoid boilerplate when the input is a known-valid
+    /// literal.
+    #[doc(hidden)]
+    pub fn resref_lit(value: &str) -> Self {
+        GffValue::ResRef(ResRef::new(value).expect("valid resref literal"))
+    }
 }
 
 /// CExoLocString payload.
@@ -518,7 +532,7 @@ pub mod serde_json_fmt {
                 GffValue::Single(x) => Self::Single(*x),
                 GffValue::Double(x) => Self::Double(*x),
                 GffValue::String(x) => Self::String(x.clone()),
-                GffValue::ResRef(x) => Self::ResRef(x.clone()),
+                GffValue::ResRef(x) => Self::ResRef(x.as_str().to_owned()),
                 GffValue::LocalizedString(x) => {
                     Self::LocalizedString(GffLocalizedStringDto::from(x))
                 }
@@ -548,7 +562,10 @@ pub mod serde_json_fmt {
                 GffValueDto::Single(x) => Self::Single(x),
                 GffValueDto::Double(x) => Self::Double(x),
                 GffValueDto::String(x) => Self::String(x),
-                GffValueDto::ResRef(x) => Self::ResRef(x),
+                GffValueDto::ResRef(x) => Self::ResRef(
+                    ResRef::new(&x)
+                        .map_err(|e| GffBinaryError::InvalidData(format!("resref `{x}`: {e}")))?,
+                ),
                 GffValueDto::LocalizedString(x) => {
                     Self::LocalizedString(GffLocalizedString::from(x))
                 }

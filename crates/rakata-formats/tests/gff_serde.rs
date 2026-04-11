@@ -19,7 +19,7 @@ mod tests {
         root.push_field("single", GffValue::Single(12.345));
         root.push_field("double", GffValue::Double(12.345678901234));
         root.push_field("string", GffValue::String("test_string".into()));
-        root.push_field("resref", GffValue::ResRef("test_resref".into()));
+        root.push_field("resref", GffValue::resref_lit("test_resref"));
         root.push_field(
             "locstring",
             GffValue::LocalizedString(GffLocalizedString {

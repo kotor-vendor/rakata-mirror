@@ -24,7 +24,7 @@ use crate::gff_helpers::{
     get_u8, upsert_field,
 };
 use crate::shared::{CommonTrapScripts, TrapSettings};
-use rakata_core::StrRef;
+use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -36,7 +36,7 @@ use thiserror::Error;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Utd {
     /// Door template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// Door tag (`Tag`).
     pub tag: String,
     /// Localized door name (`LocName`).
@@ -46,7 +46,7 @@ pub struct Utd {
     /// Toolset comment (`Comment`).
     pub comment: String,
     /// Conversation resref (`Conversation`).
-    pub conversation: String,
+    pub conversation: ResRef,
     /// Faction identifier (`Faction`).
     pub faction_id: u32,
     /// Generic door type id (`GenericType`).
@@ -122,41 +122,41 @@ pub struct Utd {
     /// Trap type (`TrapType`).
     pub trap_type: u8,
     /// On-closed script (`OnClosed`).
-    pub on_closed: String,
+    pub on_closed: ResRef,
     /// On-damaged script (`OnDamaged`).
-    pub on_damaged: String,
+    pub on_damaged: ResRef,
     /// On-death script (`OnDeath`).
-    pub on_death: String,
+    pub on_death: ResRef,
     /// On-disarm script (`OnDisarm`).
-    pub on_disarm: String,
+    pub on_disarm: ResRef,
     /// On-heartbeat script (`OnHeartbeat`).
-    pub on_heartbeat: String,
+    pub on_heartbeat: ResRef,
     /// On-lock script (`OnLock`).
-    pub on_lock: String,
+    pub on_lock: ResRef,
     /// On-melee-attacked script (`OnMeleeAttacked`).
-    pub on_melee_attacked: String,
+    pub on_melee_attacked: ResRef,
     /// On-open script (`OnOpen`).
-    pub on_open: String,
+    pub on_open: ResRef,
     /// On-spell-cast-at script (`OnSpellCastAt`).
-    pub on_spell_cast_at: String,
+    pub on_spell_cast_at: ResRef,
     /// On-trap-triggered script (`OnTrapTriggered`).
-    pub on_trap_triggered: String,
+    pub on_trap_triggered: ResRef,
     /// On-unlock script (`OnUnlock`).
-    pub on_unlock: String,
+    pub on_unlock: ResRef,
     /// On-user-defined script (`OnUserDefined`).
-    pub on_user_defined: String,
+    pub on_user_defined: ResRef,
     /// On-click script (`OnClick`).
-    pub on_click: String,
+    pub on_click: ResRef,
     /// On-open-failed script (`OnFailToOpen`).
-    pub on_fail_to_open: String,
+    pub on_fail_to_open: ResRef,
     /// On-dialog script (`OnDialog`, K2-oriented field).
-    pub on_dialog: String,
+    pub on_dialog: ResRef,
     /// Linked target flags (`LinkedToFlags`).
     pub linked_to_flags: u8,
     /// Linked target tag (`LinkedTo`).
     pub linked_to: String,
     /// Linked target module (`LinkedToModule`).
-    pub linked_to_module: String,
+    pub linked_to_module: ResRef,
     /// Localized transition destination (`TransitionDestination`).
     pub transition_destination: GffLocalizedString,
     /// Load screen id (`LoadScreenID`).
@@ -166,12 +166,12 @@ pub struct Utd {
 impl Default for Utd {
     fn default() -> Self {
         Self {
-            template_resref: String::new(),
+            template_resref: ResRef::blank(),
             tag: String::new(),
             name: GffLocalizedString::new(StrRef::invalid()),
             description: GffLocalizedString::new(StrRef::invalid()),
             comment: String::new(),
-            conversation: String::new(),
+            conversation: ResRef::blank(),
             faction_id: 0,
             appearance_id: 0,
             unused_appearance_id: 0,
@@ -209,24 +209,24 @@ impl Default for Utd {
             trap_flag: 0,
             trap_one_shot: false,
             trap_type: 0,
-            on_closed: String::new(),
-            on_damaged: String::new(),
-            on_death: String::new(),
-            on_disarm: String::new(),
-            on_heartbeat: String::new(),
-            on_lock: String::new(),
-            on_melee_attacked: String::new(),
-            on_open: String::new(),
-            on_spell_cast_at: String::new(),
-            on_trap_triggered: String::new(),
-            on_unlock: String::new(),
-            on_user_defined: String::new(),
-            on_click: String::new(),
-            on_fail_to_open: String::new(),
-            on_dialog: String::new(),
+            on_closed: ResRef::blank(),
+            on_damaged: ResRef::blank(),
+            on_death: ResRef::blank(),
+            on_disarm: ResRef::blank(),
+            on_heartbeat: ResRef::blank(),
+            on_lock: ResRef::blank(),
+            on_melee_attacked: ResRef::blank(),
+            on_open: ResRef::blank(),
+            on_spell_cast_at: ResRef::blank(),
+            on_trap_triggered: ResRef::blank(),
+            on_unlock: ResRef::blank(),
+            on_user_defined: ResRef::blank(),
+            on_click: ResRef::blank(),
+            on_fail_to_open: ResRef::blank(),
+            on_dialog: ResRef::blank(),
             linked_to_flags: 0,
             linked_to: String::new(),
-            linked_to_module: String::new(),
+            linked_to_module: ResRef::blank(),
             transition_destination: GffLocalizedString::new(StrRef::invalid()),
             loadscreen_id: 0,
         }
@@ -266,19 +266,19 @@ impl Utd {
     /// Returns the common trap-script hooks as a shared typed bundle.
     pub fn common_trap_scripts(&self) -> CommonTrapScripts {
         CommonTrapScripts {
-            on_closed: self.on_closed.clone(),
-            on_damaged: self.on_damaged.clone(),
-            on_death: self.on_death.clone(),
-            on_disarm: self.on_disarm.clone(),
-            on_heartbeat: self.on_heartbeat.clone(),
-            on_lock: self.on_lock.clone(),
-            on_melee_attacked: self.on_melee_attacked.clone(),
-            on_open: self.on_open.clone(),
-            on_spell_cast_at: self.on_spell_cast_at.clone(),
-            on_trap_triggered: self.on_trap_triggered.clone(),
-            on_unlock: self.on_unlock.clone(),
-            on_user_defined: self.on_user_defined.clone(),
-            on_fail_to_open: self.on_fail_to_open.clone(),
+            on_closed: self.on_closed,
+            on_damaged: self.on_damaged,
+            on_death: self.on_death,
+            on_disarm: self.on_disarm,
+            on_heartbeat: self.on_heartbeat,
+            on_lock: self.on_lock,
+            on_melee_attacked: self.on_melee_attacked,
+            on_open: self.on_open,
+            on_spell_cast_at: self.on_spell_cast_at,
+            on_trap_triggered: self.on_trap_triggered,
+            on_unlock: self.on_unlock,
+            on_user_defined: self.on_user_defined,
+            on_fail_to_open: self.on_fail_to_open,
         }
     }
 
@@ -410,7 +410,7 @@ impl Utd {
         upsert_field(
             &mut root,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(
@@ -427,7 +427,7 @@ impl Utd {
         upsert_field(
             &mut root,
             "Conversation",
-            GffValue::ResRef(self.conversation.clone()),
+            GffValue::ResRef(self.conversation),
         );
 
         upsert_field(&mut root, "Faction", GffValue::UInt32(self.faction_id));
@@ -528,21 +528,13 @@ impl Utd {
             .write(|label, value| upsert_field(&mut root, label, value));
         self.common_trap_scripts()
             .write(|label, value| upsert_field(&mut root, label, value));
-        upsert_field(
-            &mut root,
-            "OnClick",
-            GffValue::ResRef(self.on_click.clone()),
-        );
+        upsert_field(&mut root, "OnClick", GffValue::ResRef(self.on_click));
         upsert_field(
             &mut root,
             "OnFailToOpen",
-            GffValue::ResRef(self.on_fail_to_open.clone()),
+            GffValue::ResRef(self.on_fail_to_open),
         );
-        upsert_field(
-            &mut root,
-            "OnDialog",
-            GffValue::ResRef(self.on_dialog.clone()),
-        );
+        upsert_field(&mut root, "OnDialog", GffValue::ResRef(self.on_dialog));
 
         upsert_field(
             &mut root,
@@ -557,7 +549,7 @@ impl Utd {
         upsert_field(
             &mut root,
             "LinkedToModule",
-            GffValue::ResRef(self.linked_to_module.clone()),
+            GffValue::ResRef(self.linked_to_module),
         );
         // GFF binary labels are limited to 16 bytes, so we only update
         // transition-destination labels when a source template already carries
@@ -1129,7 +1121,7 @@ mod tests {
         let mut utd = read_utd_from_bytes(TEST_UTD).expect("fixture must parse");
         utd.tag = "TelosDoor13_Rust".into();
         utd.open_state = 2;
-        utd.on_open = "rust_on_open".into();
+        utd.on_open = ResRef::new("rust_on_open").expect("valid resref literal");
 
         let bytes = write_utd_to_vec(&utd).expect("write succeeds");
         let reparsed = read_utd_from_bytes(&bytes).expect("reparse succeeds");

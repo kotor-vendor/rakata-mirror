@@ -3,6 +3,7 @@
 //! These types reduce drift between format modules by centralizing repeated
 //! field groups (for example trap settings and common trap-related scripts).
 
+use rakata_core::ResRef;
 use rakata_formats::GffValue;
 
 /// Shared trap configuration block used by door/placeable/trap-like templates.
@@ -61,38 +62,38 @@ impl TrapSettings {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CommonTrapScripts {
     /// On-closed script (`OnClosed`).
-    pub on_closed: String,
+    pub on_closed: ResRef,
     /// On-damaged script (`OnDamaged`).
-    pub on_damaged: String,
+    pub on_damaged: ResRef,
     /// On-death script (`OnDeath`).
-    pub on_death: String,
+    pub on_death: ResRef,
     /// On-disarm script (`OnDisarm`).
-    pub on_disarm: String,
+    pub on_disarm: ResRef,
     /// On-heartbeat script (`OnHeartbeat`).
-    pub on_heartbeat: String,
+    pub on_heartbeat: ResRef,
     /// On-lock script (`OnLock`).
-    pub on_lock: String,
+    pub on_lock: ResRef,
     /// On-melee-attacked script (`OnMeleeAttacked`).
-    pub on_melee_attacked: String,
+    pub on_melee_attacked: ResRef,
     /// On-open script (`OnOpen`).
-    pub on_open: String,
+    pub on_open: ResRef,
     /// On-spell-cast-at script (`OnSpellCastAt`).
-    pub on_spell_cast_at: String,
+    pub on_spell_cast_at: ResRef,
     /// On-trap-triggered script (`OnTrapTriggered`).
-    pub on_trap_triggered: String,
+    pub on_trap_triggered: ResRef,
     /// On-unlock script (`OnUnlock`).
-    pub on_unlock: String,
+    pub on_unlock: ResRef,
     /// On-user-defined script (`OnUserDefined`).
-    pub on_user_defined: String,
+    pub on_user_defined: ResRef,
     /// On-fail-to-open script (`OnFailToOpen`).
-    pub on_fail_to_open: String,
+    pub on_fail_to_open: ResRef,
 }
 
 impl CommonTrapScripts {
     /// Builds the shared script bundle from caller-provided field readers.
     pub(crate) fn read<FResRef>(mut get_resref: FResRef) -> Self
     where
-        FResRef: FnMut(&str) -> Option<String>,
+        FResRef: FnMut(&str) -> Option<ResRef>,
     {
         Self {
             on_closed: get_resref("OnClosed").unwrap_or_default(),
@@ -112,41 +113,23 @@ impl CommonTrapScripts {
     }
 
     /// Writes the shared script bundle via caller-provided upsert callback.
-    ///
-    /// Each field is cloned because `GffValue::ResRef` takes an owned `String`
-    /// and `&self` cannot move the field values out.
     pub(crate) fn write<FUpsert>(&self, mut upsert: FUpsert)
     where
         FUpsert: FnMut(&str, GffValue),
     {
-        upsert("OnClosed", GffValue::ResRef(self.on_closed.clone()));
-        upsert("OnDamaged", GffValue::ResRef(self.on_damaged.clone()));
-        upsert("OnDeath", GffValue::ResRef(self.on_death.clone()));
-        upsert("OnDisarm", GffValue::ResRef(self.on_disarm.clone()));
-        upsert("OnHeartbeat", GffValue::ResRef(self.on_heartbeat.clone()));
-        upsert("OnLock", GffValue::ResRef(self.on_lock.clone()));
-        upsert(
-            "OnMeleeAttacked",
-            GffValue::ResRef(self.on_melee_attacked.clone()),
-        );
-        upsert("OnOpen", GffValue::ResRef(self.on_open.clone()));
-        upsert(
-            "OnSpellCastAt",
-            GffValue::ResRef(self.on_spell_cast_at.clone()),
-        );
-        upsert(
-            "OnTrapTriggered",
-            GffValue::ResRef(self.on_trap_triggered.clone()),
-        );
-        upsert("OnUnlock", GffValue::ResRef(self.on_unlock.clone()));
-        upsert(
-            "OnUserDefined",
-            GffValue::ResRef(self.on_user_defined.clone()),
-        );
-        upsert(
-            "OnFailToOpen",
-            GffValue::ResRef(self.on_fail_to_open.clone()),
-        );
+        upsert("OnClosed", GffValue::ResRef(self.on_closed));
+        upsert("OnDamaged", GffValue::ResRef(self.on_damaged));
+        upsert("OnDeath", GffValue::ResRef(self.on_death));
+        upsert("OnDisarm", GffValue::ResRef(self.on_disarm));
+        upsert("OnHeartbeat", GffValue::ResRef(self.on_heartbeat));
+        upsert("OnLock", GffValue::ResRef(self.on_lock));
+        upsert("OnMeleeAttacked", GffValue::ResRef(self.on_melee_attacked));
+        upsert("OnOpen", GffValue::ResRef(self.on_open));
+        upsert("OnSpellCastAt", GffValue::ResRef(self.on_spell_cast_at));
+        upsert("OnTrapTriggered", GffValue::ResRef(self.on_trap_triggered));
+        upsert("OnUnlock", GffValue::ResRef(self.on_unlock));
+        upsert("OnUserDefined", GffValue::ResRef(self.on_user_defined));
+        upsert("OnFailToOpen", GffValue::ResRef(self.on_fail_to_open));
     }
 }
 

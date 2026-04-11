@@ -52,7 +52,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
-use rakata_core::StrRef;
+use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -80,11 +80,11 @@ pub struct Are {
     /// Camera style ID (`CameraStyle`).
     pub camera_style: i32,
     /// Default environment map resref (`DefaultEnvMap`).
-    pub default_envmap: String,
+    pub default_envmap: ResRef,
     /// Restrict mode (`RestrictMode`) - triggers `UnstealthParty` on non-zero change.
     pub restrict_mode: u8,
     /// Grass texture resref (`Grass_TexName`).
-    pub grass_texture: String,
+    pub grass_texture: ResRef,
     /// Grass density (`Grass_Density`).
     pub grass_density: f32,
     /// Grass quad size (`Grass_QuadSize`).
@@ -122,13 +122,13 @@ pub struct Are {
     /// Current stealth XP counter (`StealthXPCurrent`, save-state).
     pub stealth_xp_current: u32,
     /// Enter script resref (`OnEnter`).
-    pub on_enter: String,
+    pub on_enter: ResRef,
     /// Exit script resref (`OnExit`).
-    pub on_exit: String,
+    pub on_exit: ResRef,
     /// Heartbeat script resref (`OnHeartbeat`).
-    pub on_heartbeat: String,
+    pub on_heartbeat: ResRef,
     /// User-defined event script resref (`OnUserDefined`).
-    pub on_user_defined: String,
+    pub on_user_defined: ResRef,
     /// Area flags (`Flags`).
     pub flags: u32,
     /// Load screen ID (`LoadScreenID`).
@@ -245,7 +245,7 @@ pub struct AreMiniGame {
     /// Degrees of freedom (`DOF`).
     pub dof: u32,
     /// Music resref (`Music`).
-    pub music: String,
+    pub music: ResRef,
     /// Far clip distance (`Far_Clip`).
     pub far_clip: f32,
     /// Near clip distance (`Near_Clip`).
@@ -266,7 +266,7 @@ impl Default for AreMiniGame {
             do_bumping: false,
             use_inertia: false,
             dof: 0,
-            music: String::new(),
+            music: ResRef::blank(),
             far_clip: 100.0,
             near_clip: 0.1,
             camera_view_angle: 65.0,
@@ -325,7 +325,7 @@ impl AreMiniGame {
             GffValue::UInt8(u8::from(self.use_inertia)),
         );
         upsert_field(&mut s, "DOF", GffValue::UInt32(self.dof));
-        upsert_field(&mut s, "Music", GffValue::ResRef(self.music.clone()));
+        upsert_field(&mut s, "Music", GffValue::ResRef(self.music));
         upsert_field(&mut s, "Far_Clip", GffValue::Single(self.far_clip));
         upsert_field(&mut s, "Near_Clip", GffValue::Single(self.near_clip));
         upsert_field(
@@ -350,9 +350,9 @@ pub struct AreMiniGamePlayer {
     /// Player model list (`Models`).
     pub models: Vec<AreMiniGameModel>,
     /// Track resref (`Track`).
-    pub track: String,
+    pub track: ResRef,
     /// Camera resref (`Camera`) - only used for turret type (type 2).
-    pub camera: String,
+    pub camera: ResRef,
     /// Camera rotation flag (`CameraRotate`).
     pub camera_rotate: bool,
     /// Mouse axis settings (`Mouse`).
@@ -437,8 +437,8 @@ impl AreMiniGamePlayer {
             .map(AreMiniGameModel::to_struct)
             .collect();
         upsert_field(&mut s, "Models", GffValue::List(model_structs));
-        upsert_field(&mut s, "Track", GffValue::ResRef(self.track.clone()));
-        upsert_field(&mut s, "Camera", GffValue::ResRef(self.camera.clone()));
+        upsert_field(&mut s, "Track", GffValue::ResRef(self.track));
+        upsert_field(&mut s, "Camera", GffValue::ResRef(self.camera));
         upsert_field(
             &mut s,
             "CameraRotate",
@@ -469,7 +469,7 @@ impl AreMiniGamePlayer {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AreMiniGameModel {
     /// Model resref (`Model`).
-    pub model: String,
+    pub model: ResRef,
     /// Whether the model rotates (`RotatingModel`).
     pub rotating_model: bool,
 }
@@ -477,7 +477,7 @@ pub struct AreMiniGameModel {
 impl Default for AreMiniGameModel {
     fn default() -> Self {
         Self {
-            model: String::new(),
+            model: ResRef::blank(),
             rotating_model: true,
         }
     }
@@ -493,7 +493,7 @@ impl AreMiniGameModel {
 
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "Model", GffValue::ResRef(self.model.clone()));
+        upsert_field(&mut s, "Model", GffValue::ResRef(self.model));
         upsert_field(
             &mut s,
             "RotatingModel",
@@ -550,7 +550,7 @@ pub struct AreMiniGameEnemy {
     /// Enemy model list (`Models`).
     pub models: Vec<AreMiniGameModel>,
     /// Enemy track resref (`Track`).
-    pub track: String,
+    pub track: ResRef,
 }
 
 impl AreMiniGameEnemy {
@@ -583,7 +583,7 @@ impl AreMiniGameEnemy {
             .map(AreMiniGameModel::to_struct)
             .collect();
         upsert_field(&mut s, "Models", GffValue::List(model_structs));
-        upsert_field(&mut s, "Track", GffValue::ResRef(self.track.clone()));
+        upsert_field(&mut s, "Track", GffValue::ResRef(self.track));
         s
     }
 }
@@ -592,7 +592,7 @@ impl AreMiniGameEnemy {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct AreMiniGameObstacle {
     /// Obstacle name resref (`Name`).
-    pub name: String,
+    pub name: ResRef,
 }
 
 impl AreMiniGameObstacle {
@@ -604,7 +604,7 @@ impl AreMiniGameObstacle {
 
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "Name", GffValue::ResRef(self.name.clone()));
+        upsert_field(&mut s, "Name", GffValue::ResRef(self.name));
         s
     }
 }
@@ -620,9 +620,9 @@ impl Default for Are {
             comment: String::new(),
             alpha_test: 0.0,
             camera_style: 0,
-            default_envmap: String::new(),
+            default_envmap: ResRef::blank(),
             restrict_mode: 0,
-            grass_texture: String::new(),
+            grass_texture: ResRef::blank(),
             grass_density: 0.0,
             grass_size: 0.0,
             grass_prob_ll: 0.0,
@@ -641,10 +641,10 @@ impl Default for Are {
             stealth_xp_loss: 0,
             stealth_xp_max: 0,
             stealth_xp_current: 0,
-            on_enter: String::new(),
-            on_exit: String::new(),
-            on_heartbeat: String::new(),
-            on_user_defined: String::new(),
+            on_enter: ResRef::blank(),
+            on_exit: ResRef::blank(),
+            on_heartbeat: ResRef::blank(),
+            on_user_defined: ResRef::blank(),
             flags: 0,
             loadscreen_id: 0,
             chance_rain: 0,
@@ -871,7 +871,7 @@ impl Are {
         upsert_field(
             &mut root,
             "DefaultEnvMap",
-            GffValue::ResRef(self.default_envmap.clone()),
+            GffValue::ResRef(self.default_envmap),
         );
         upsert_field(
             &mut root,
@@ -881,7 +881,7 @@ impl Are {
         upsert_field(
             &mut root,
             "Grass_TexName",
-            GffValue::ResRef(self.grass_texture.clone()),
+            GffValue::ResRef(self.grass_texture),
         );
         upsert_field(
             &mut root,
@@ -961,21 +961,17 @@ impl Are {
             "StealthXPCurrent",
             GffValue::UInt32(self.stealth_xp_current),
         );
-        upsert_field(
-            &mut root,
-            "OnEnter",
-            GffValue::ResRef(self.on_enter.clone()),
-        );
-        upsert_field(&mut root, "OnExit", GffValue::ResRef(self.on_exit.clone()));
+        upsert_field(&mut root, "OnEnter", GffValue::ResRef(self.on_enter));
+        upsert_field(&mut root, "OnExit", GffValue::ResRef(self.on_exit));
         upsert_field(
             &mut root,
             "OnHeartbeat",
-            GffValue::ResRef(self.on_heartbeat.clone()),
+            GffValue::ResRef(self.on_heartbeat),
         );
         upsert_field(
             &mut root,
             "OnUserDefined",
-            GffValue::ResRef(self.on_user_defined.clone()),
+            GffValue::ResRef(self.on_user_defined),
         );
         upsert_field(&mut root, "Flags", GffValue::UInt32(self.flags));
         upsert_field(
@@ -1451,7 +1447,7 @@ pub struct ArePartSound {
     /// Optional omen event token (`OmenEvent`).
     pub omen_event: String,
     /// Sound resref (`Sound`).
-    pub sound: String,
+    pub sound: ResRef,
 }
 
 impl ArePartSound {
@@ -1497,11 +1493,7 @@ impl ArePartSound {
             "OmenEvent",
             GffValue::String(self.omen_event.clone()),
         );
-        upsert_field(
-            &mut structure,
-            "Sound",
-            GffValue::ResRef(self.sound.clone()),
-        );
+        upsert_field(&mut structure, "Sound", GffValue::ResRef(self.sound));
         structure
     }
 }
@@ -2389,8 +2381,8 @@ mod tests {
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut are = read_are_from_bytes(TEST_ARE).expect("fixture must parse");
         are.tag = "m01aa".into();
-        are.on_enter = "k_on_newenter".into();
-        are.grass_texture = "new_grass".into();
+        are.on_enter = ResRef::new("k_on_newenter").expect("valid test resref");
+        are.grass_texture = ResRef::new("new_grass").expect("valid test resref");
         are.fog_enabled = false;
         are.fog_near = 50.0;
         are.shadow_opacity = 180;
@@ -2413,7 +2405,7 @@ mod tests {
             looping: true,
             model_part: "ROOM_A".into(),
             omen_event: "ON_ENTER".into(),
-            sound: "amb_rooma".into(),
+            sound: ResRef::new("amb_rooma").expect("valid test resref"),
         });
 
         let encoded = write_are_to_vec(&are).expect("encode");
@@ -2627,17 +2619,17 @@ mod tests {
             do_bumping: true,
             use_inertia: true,
             dof: 3,
-            music: "mus_swoop".into(),
+            music: ResRef::new("mus_swoop").expect("valid test resref"),
             far_clip: 200.0,
             near_clip: 0.5,
             camera_view_angle: 70.0,
             player: Some(AreMiniGamePlayer {
                 models: vec![AreMiniGameModel {
-                    model: "swoopbike".into(),
+                    model: ResRef::new("swoopbike").expect("valid test resref"),
                     rotating_model: false,
                 }],
-                track: "trk_race01".into(),
-                camera: "cam_swoop".into(),
+                track: ResRef::new("trk_race01").expect("valid test resref"),
+                camera: ResRef::new("cam_swoop").expect("valid test resref"),
                 camera_rotate: true,
                 mouse: AreMiniGameMouse {
                     axis_x: 1,
@@ -2647,10 +2639,10 @@ mod tests {
                 },
                 enemies: vec![AreMiniGameEnemy {
                     models: Vec::new(),
-                    track: "trk_enemy01".into(),
+                    track: ResRef::new("trk_enemy01").expect("valid test resref"),
                 }],
                 obstacles: vec![AreMiniGameObstacle {
-                    name: "obs_rock".into(),
+                    name: ResRef::new("obs_rock").expect("valid test resref"),
                 }],
             }),
         };

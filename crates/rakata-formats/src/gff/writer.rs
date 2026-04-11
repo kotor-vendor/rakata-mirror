@@ -258,7 +258,8 @@ impl GffWriterState {
             }
             GffValue::ResRef(v) => {
                 let offset = to_u32(self.field_data.len(), "field_data_offset")?;
-                let encoded = encode_with_context(v, "resref field".into(), DEFAULT_TEXT_ENCODING)?;
+                let encoded =
+                    encode_with_context(v.as_str(), "resref field".into(), DEFAULT_TEXT_ENCODING)?;
                 let len_u8 = u8::try_from(encoded.len())
                     .map_err(|_| GffBinaryError::ValueOverflow("resref_length"))?;
                 self.field_data.push(len_u8);

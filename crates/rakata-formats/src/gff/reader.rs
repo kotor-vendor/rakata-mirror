@@ -2,7 +2,7 @@
 
 use std::io::Read;
 
-use rakata_core::{decode_text_strict, text_encoding_for_language, StrRef};
+use rakata_core::{decode_text_strict, text_encoding_for_language, ResRef, StrRef};
 
 use super::{
     binary, to_usize, FieldType, Gff, GffBinaryError, GffField, GffLocalizedString,
@@ -213,11 +213,19 @@ impl<'a> GffParser<'a> {
                 data_or_offset,
                 format!("field[{field_index}] string"),
             )?),
-            FieldType::ResRef => GffValue::ResRef(read_sized_string_u8(
-                self,
-                data_or_offset,
-                format!("field[{field_index}] resref"),
-            )?),
+            FieldType::ResRef => {
+                let raw = read_sized_string_u8(
+                    self,
+                    data_or_offset,
+                    format!("field[{field_index}] resref"),
+                )?;
+                let resref = ResRef::new(&raw).map_err(|err| {
+                    GffBinaryError::InvalidData(format!(
+                        "field[{field_index}] resref `{raw}`: {err}"
+                    ))
+                })?;
+                GffValue::ResRef(resref)
+            }
             FieldType::LocalizedString => {
                 GffValue::LocalizedString(read_localized_string(self, data_or_offset, field_index)?)
             }
@@ -687,7 +695,7 @@ mod tests {
         root.push_field("single", GffValue::Single(12.34567));
         root.push_field("double", GffValue::Double(12.345678901234));
         root.push_field("string", GffValue::String("abcdefghij123456789".into()));
-        root.push_field("resref", GffValue::ResRef("resref01".into()));
+        root.push_field("resref", GffValue::resref_lit("resref01"));
         root.push_field(
             "locstring",
             GffValue::LocalizedString(GffLocalizedString {
@@ -743,7 +751,7 @@ mod tests {
         );
         assert_eq!(
             find_field(&gff.root, "resref"),
-            &GffValue::ResRef("resref01".into())
+            &GffValue::resref_lit("resref01")
         );
         match find_field(&gff.root, "locstring") {
             GffValue::LocalizedString(loc) => {
@@ -915,7 +923,7 @@ mod tests {
     fn list_resref_field(list: &[GffStruct], label: &str) -> Vec<String> {
         list.iter()
             .map(|entry| match entry.field(label) {
-                Some(GffValue::ResRef(value)) => value.clone(),
+                Some(GffValue::ResRef(value)) => value.to_string(),
                 Some(other) => panic!("field {label} is not ResRef: {other:?}"),
                 None => panic!("missing field {label}"),
             })

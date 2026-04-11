@@ -22,7 +22,7 @@ use crate::gff_helpers::{
     upsert_field,
 };
 use crate::shared::TrapSettings;
-use rakata_core::StrRef;
+use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -34,7 +34,7 @@ use thiserror::Error;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Utt {
     /// Trigger template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// Trigger tag (`Tag`).
     pub tag: String,
     /// Localized trigger name (`LocalizedName`).
@@ -68,25 +68,25 @@ pub struct Utt {
     /// Trap type (`TrapType`).
     pub trap_type: u8,
     /// On-disarm script (`OnDisarm`).
-    pub on_disarm: String,
+    pub on_disarm: ResRef,
     /// On-trap-triggered script (`OnTrapTriggered`).
-    pub on_trap_triggered: String,
+    pub on_trap_triggered: ResRef,
     /// On-click script (`OnClick`).
-    pub on_click: String,
+    pub on_click: ResRef,
     /// On-heartbeat script (`ScriptHeartbeat`).
-    pub on_heartbeat: String,
+    pub on_heartbeat: ResRef,
     /// On-enter script (`ScriptOnEnter`).
-    pub on_enter: String,
+    pub on_enter: ResRef,
     /// On-exit script (`ScriptOnExit`).
-    pub on_exit: String,
+    pub on_exit: ResRef,
     /// On-user-defined script (`ScriptUserDefine`).
-    pub on_user_defined: String,
+    pub on_user_defined: ResRef,
     /// Linked target tag (`LinkedTo`).
     pub linked_to: String,
     /// Linked target flags (`LinkedToFlags`).
     pub linked_to_flags: u8,
     /// Linked target module resref (`LinkedToModule`).
-    pub linked_to_module: String,
+    pub linked_to_module: ResRef,
     /// Localized transition destination text (`TransitionDestin`).
     pub transition_destination: GffLocalizedString,
     /// Party-required flag (`PartyRequired`).
@@ -96,7 +96,7 @@ pub struct Utt {
     /// Portrait ID (`PortraitId`).
     pub portrait_id: u16,
     /// Portrait resref (`Portrait`).
-    pub portrait: String,
+    pub portrait: ResRef,
     /// Loadscreen ID (`LoadScreenID`).
     pub loadscreen_id: u16,
     /// Palette ID (`PaletteID`).
@@ -106,7 +106,7 @@ pub struct Utt {
 impl Default for Utt {
     fn default() -> Self {
         Self {
-            template_resref: String::new(),
+            template_resref: ResRef::blank(),
             tag: String::new(),
             name: GffLocalizedString::new(StrRef::invalid()),
             comment: String::new(),
@@ -123,21 +123,21 @@ impl Default for Utt {
             is_trap: false,
             trap_one_shot: false,
             trap_type: 0,
-            on_disarm: String::new(),
-            on_trap_triggered: String::new(),
-            on_click: String::new(),
-            on_heartbeat: String::new(),
-            on_enter: String::new(),
-            on_exit: String::new(),
-            on_user_defined: String::new(),
+            on_disarm: ResRef::blank(),
+            on_trap_triggered: ResRef::blank(),
+            on_click: ResRef::blank(),
+            on_heartbeat: ResRef::blank(),
+            on_enter: ResRef::blank(),
+            on_exit: ResRef::blank(),
+            on_user_defined: ResRef::blank(),
             linked_to: String::new(),
             linked_to_flags: 0,
-            linked_to_module: String::new(),
+            linked_to_module: ResRef::blank(),
             transition_destination: GffLocalizedString::new(StrRef::invalid()),
             party_required: false,
             set_by_player_party: false,
             portrait_id: 0,
-            portrait: String::new(),
+            portrait: ResRef::blank(),
             loadscreen_id: 0,
             palette_id: 0,
         }
@@ -240,7 +240,7 @@ impl Utt {
         upsert_field(
             &mut root,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(
@@ -270,40 +270,24 @@ impl Utt {
 
         self.trap_settings()
             .write(|label, value| upsert_field(&mut root, label, value));
-        upsert_field(
-            &mut root,
-            "OnDisarm",
-            GffValue::ResRef(self.on_disarm.clone()),
-        );
+        upsert_field(&mut root, "OnDisarm", GffValue::ResRef(self.on_disarm));
         upsert_field(
             &mut root,
             "OnTrapTriggered",
-            GffValue::ResRef(self.on_trap_triggered.clone()),
+            GffValue::ResRef(self.on_trap_triggered),
         );
-        upsert_field(
-            &mut root,
-            "OnClick",
-            GffValue::ResRef(self.on_click.clone()),
-        );
+        upsert_field(&mut root, "OnClick", GffValue::ResRef(self.on_click));
         upsert_field(
             &mut root,
             "ScriptHeartbeat",
-            GffValue::ResRef(self.on_heartbeat.clone()),
+            GffValue::ResRef(self.on_heartbeat),
         );
-        upsert_field(
-            &mut root,
-            "ScriptOnEnter",
-            GffValue::ResRef(self.on_enter.clone()),
-        );
-        upsert_field(
-            &mut root,
-            "ScriptOnExit",
-            GffValue::ResRef(self.on_exit.clone()),
-        );
+        upsert_field(&mut root, "ScriptOnEnter", GffValue::ResRef(self.on_enter));
+        upsert_field(&mut root, "ScriptOnExit", GffValue::ResRef(self.on_exit));
         upsert_field(
             &mut root,
             "ScriptUserDefine",
-            GffValue::ResRef(self.on_user_defined.clone()),
+            GffValue::ResRef(self.on_user_defined),
         );
 
         upsert_field(
@@ -319,7 +303,7 @@ impl Utt {
         upsert_field(
             &mut root,
             "LinkedToModule",
-            GffValue::ResRef(self.linked_to_module.clone()),
+            GffValue::ResRef(self.linked_to_module),
         );
         upsert_field(
             &mut root,
@@ -337,11 +321,7 @@ impl Utt {
             GffValue::UInt8(u8::from(self.set_by_player_party)),
         );
         upsert_field(&mut root, "PortraitId", GffValue::UInt16(self.portrait_id));
-        upsert_field(
-            &mut root,
-            "Portrait",
-            GffValue::ResRef(self.portrait.clone()),
-        );
+        upsert_field(&mut root, "Portrait", GffValue::ResRef(self.portrait));
         upsert_field(
             &mut root,
             "LoadScreenID",
@@ -781,7 +761,7 @@ mod tests {
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut utt = read_utt_from_bytes(TEST_UTT).expect("fixture must parse");
         utt.tag = "GenericTrigger001_Rust".into();
-        utt.on_enter = "rust_on_enter".into();
+        utt.on_enter = ResRef::new("rust_on_enter").expect("valid test resref");
         utt.is_trap = false;
 
         let bytes = write_utt_to_vec(&utt).expect("write succeeds");

@@ -30,7 +30,9 @@ pub enum ResRefError {
 /// length of 16 characters. This type stores the lowercase canonical form as
 /// an inline fixed-size buffer, making it `Copy` and zero-allocation.
 ///
-/// The valid character set is ASCII alphanumerics and underscore (`[A-Za-z0-9_]`).
+/// The valid character set is ASCII alphanumerics, underscore, and hyphen
+/// (`[A-Za-z0-9_-]`). Hyphens appear in stock KotOR content (for example
+/// `t3-m4`, `hk-47`), so they are accepted by validation.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "String", into = "String"))]
@@ -42,8 +44,9 @@ pub struct ResRef {
 impl ResRef {
     /// Creates and validates a new resource reference.
     ///
-    /// Accepted characters are ASCII alphanumerics and underscore. The input
-    /// is canonicalized to lowercase. An empty string produces a blank ResRef.
+    /// Accepted characters are ASCII alphanumerics, underscore, and hyphen.
+    /// The input is canonicalized to lowercase. An empty string produces a
+    /// blank ResRef.
     pub fn new(value: impl AsRef<str>) -> Result<Self, ResRefError> {
         let raw = value.as_ref();
         if raw.len() > MAX_RESREF_LEN {
@@ -54,7 +57,7 @@ impl ResRef {
         }
         let mut bytes = [0u8; MAX_RESREF_LEN];
         for (i, ch) in raw.chars().enumerate() {
-            if !(ch.is_ascii_alphanumeric() || ch == '_') {
+            if !(ch.is_ascii_alphanumeric() || ch == '_' || ch == '-') {
                 return Err(ResRefError::InvalidChar { ch });
             }
             // All valid chars are single-byte ASCII, so i is also the byte index
@@ -187,8 +190,14 @@ mod tests {
 
     #[test]
     fn rejects_invalid_characters() {
-        let err = ResRef::new("bad-name").expect_err("must fail");
-        assert_eq!(err, ResRefError::InvalidChar { ch: '-' });
+        let err = ResRef::new("bad!name").expect_err("must fail");
+        assert_eq!(err, ResRefError::InvalidChar { ch: '!' });
+    }
+
+    #[test]
+    fn accepts_hyphen_resrefs() {
+        let parsed = ResRef::new("t3-m4").expect("hyphen is valid");
+        assert_eq!(parsed.as_str(), "t3-m4");
     }
 
     #[test]

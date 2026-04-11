@@ -271,7 +271,7 @@ mod tests {
             struct_id: 0,
             fields: vec![GffField {
                 label: "Sound".into(),
-                value: GffValue::ResRef("beep".into()),
+                value: GffValue::resref_lit("beep"),
             }],
         };
         let bad_elem = GffStruct {

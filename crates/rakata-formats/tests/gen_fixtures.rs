@@ -618,7 +618,7 @@ fn generate_test_gff() {
     root.push_field("single", GffValue::Single(12.34567));
     root.push_field("double", GffValue::Double(12.345678901234));
     root.push_field("string", GffValue::String("abcdefghij123456789".into()));
-    root.push_field("resref", GffValue::ResRef("resref01".into()));
+    root.push_field("resref", GffValue::resref_lit("resref01"));
     root.push_field(
         "locstring",
         GffValue::LocalizedString(GffLocalizedString {
@@ -701,7 +701,7 @@ fn generate_test_utm() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("ResRef", GffValue::ResRef("dan_droid".into()));
+    root.push_field("ResRef", GffValue::resref_lit("dan_droid"));
     root.push_field("Tag", GffValue::String("dan_droid".into()));
     root.push_field(
         "LocName",
@@ -709,21 +709,21 @@ fn generate_test_utm() {
     );
     root.push_field("MarkUp", GffValue::Int32(100));
     root.push_field("MarkDown", GffValue::Int32(25));
-    root.push_field("OnOpenStore", GffValue::ResRef("onopenstore".into()));
+    root.push_field("OnOpenStore", GffValue::resref_lit("onopenstore"));
     root.push_field("Comment", GffValue::String("comment".into()));
     root.push_field("ID", GffValue::UInt8(5));
     // BuySellFlag: bit 0 = can_buy, bit 1 = can_sell -> 0b11 = 3
     root.push_field("BuySellFlag", GffValue::UInt8(3));
 
     let mut item0 = GffStruct::new(0);
-    item0.push_field("InventoryRes", GffValue::ResRef("g_i_drdltplat001".into()));
+    item0.push_field("InventoryRes", GffValue::resref_lit("g_i_drdltplat001"));
     item0.push_field("Dropable", GffValue::UInt8(0));
     item0.push_field("Infinite", GffValue::UInt8(0));
     item0.push_field("Repos_PosX", GffValue::UInt16(0));
     item0.push_field("Repos_PosY", GffValue::UInt16(0));
 
     let mut item1 = GffStruct::new(1);
-    item1.push_field("InventoryRes", GffValue::ResRef("g_i_drdltplat002".into()));
+    item1.push_field("InventoryRes", GffValue::resref_lit("g_i_drdltplat002"));
     item1.push_field("Dropable", GffValue::UInt8(0));
     item1.push_field("Infinite", GffValue::UInt8(1));
     item1.push_field("Repos_PosX", GffValue::UInt16(1));
@@ -741,7 +741,7 @@ fn generate_test_utw() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::ResRef("sw_mapnote011".into()));
+    root.push_field("TemplateResRef", GffValue::resref_lit("sw_mapnote011"));
     root.push_field("Tag", GffValue::String("MN_106PER2".into()));
     root.push_field(
         "LocalizedName",
@@ -770,10 +770,10 @@ fn generate_test_utw() {
 #[test]
 #[ignore]
 fn generate_tar05_utw() {
-    use rakata_core::StrRef;
+    use rakata_core::{ResRef, StrRef};
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::ResRef(String::new()));
+    root.push_field("TemplateResRef", GffValue::ResRef(ResRef::blank()));
     root.push_field("Tag", GffValue::String(String::new()));
     root.push_field(
         "LocalizedName",
@@ -806,7 +806,7 @@ fn generate_newtransition_utt() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::ResRef("newtransition9".into()));
+    root.push_field("TemplateResRef", GffValue::resref_lit("newtransition9"));
     root.push_field("Tag", GffValue::String("AreaTransition".into()));
     root.push_field(
         "LocalizedName",
@@ -817,7 +817,7 @@ fn generate_newtransition_utt() {
     root.push_field("Type", GffValue::Int32(1));
     root.push_field("AutoRemoveKey", GffValue::UInt8(0));
     root.push_field("TrapFlag", GffValue::UInt8(0));
-    root.push_field("ScriptOnEnter", GffValue::ResRef("ebon_11".into()));
+    root.push_field("ScriptOnEnter", GffValue::resref_lit("ebon_11"));
     root.push_field("PaletteID", GffValue::UInt8(5));
     root.push_field("LinkedTo", GffValue::String(String::new()));
     root.push_field("LinkedToFlags", GffValue::UInt8(0));
@@ -836,10 +836,7 @@ fn generate_test_utt() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field(
-        "TemplateResRef",
-        GffValue::ResRef("generictrigge001".into()),
-    );
+    root.push_field("TemplateResRef", GffValue::resref_lit("generictrigge001"));
     root.push_field("Tag", GffValue::String("GenericTrigger001".into()));
     root.push_field(
         "LocalizedName",
@@ -859,16 +856,13 @@ fn generate_test_utt() {
     root.push_field("TrapFlag", GffValue::UInt8(1));
     root.push_field("TrapOneShot", GffValue::UInt8(1));
     root.push_field("TrapType", GffValue::UInt8(1));
-    root.push_field("OnDisarm", GffValue::ResRef("ondisarm".into()));
-    root.push_field(
-        "OnTrapTriggered",
-        GffValue::ResRef("ontraptriggered".into()),
-    );
-    root.push_field("OnClick", GffValue::ResRef("onclick".into()));
-    root.push_field("ScriptHeartbeat", GffValue::ResRef("onheartbeat".into()));
-    root.push_field("ScriptOnEnter", GffValue::ResRef("onenter".into()));
-    root.push_field("ScriptOnExit", GffValue::ResRef("onexit".into()));
-    root.push_field("ScriptUserDefine", GffValue::ResRef("onuserdefined".into()));
+    root.push_field("OnDisarm", GffValue::resref_lit("ondisarm"));
+    root.push_field("OnTrapTriggered", GffValue::resref_lit("ontraptriggered"));
+    root.push_field("OnClick", GffValue::resref_lit("onclick"));
+    root.push_field("ScriptHeartbeat", GffValue::resref_lit("onheartbeat"));
+    root.push_field("ScriptOnEnter", GffValue::resref_lit("onenter"));
+    root.push_field("ScriptOnExit", GffValue::resref_lit("onexit"));
+    root.push_field("ScriptUserDefine", GffValue::resref_lit("onuserdefined"));
     root.push_field("PaletteID", GffValue::UInt8(6));
     root.push_field("PortraitId", GffValue::UInt16(0));
     root.push_field("LoadScreenID", GffValue::UInt16(0));
@@ -886,7 +880,7 @@ fn generate_test_uts() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::ResRef("3csounds".into()));
+    root.push_field("TemplateResRef", GffValue::resref_lit("3csounds"));
     root.push_field("Tag", GffValue::String("3Csounds".into()));
     root.push_field(
         "LocName",
@@ -915,13 +909,13 @@ fn generate_test_uts() {
     root.push_field("PaletteID", GffValue::UInt8(6));
 
     let mut sound0 = GffStruct::new(0);
-    sound0.push_field("Sound", GffValue::ResRef("c_drdastro_dead".into()));
+    sound0.push_field("Sound", GffValue::resref_lit("c_drdastro_dead"));
     let mut sound1 = GffStruct::new(1);
-    sound1.push_field("Sound", GffValue::ResRef("c_drdastro_atk1".into()));
+    sound1.push_field("Sound", GffValue::resref_lit("c_drdastro_atk1"));
     let mut sound2 = GffStruct::new(2);
-    sound2.push_field("Sound", GffValue::ResRef("p_t3-m4_dead".into()));
+    sound2.push_field("Sound", GffValue::resref_lit("p_t3-m4_dead"));
     let mut sound3 = GffStruct::new(3);
-    sound3.push_field("Sound", GffValue::ResRef("c_drdastro_atk2".into()));
+    sound3.push_field("Sound", GffValue::resref_lit("c_drdastro_atk2"));
     root.push_field(
         "Sounds",
         GffValue::List(vec![sound0, sound1, sound2, sound3]),
@@ -939,10 +933,7 @@ fn generate_test_k1_uts() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field(
-        "TemplateResRef",
-        GffValue::ResRef("computersoundsrn".into()),
-    );
+    root.push_field("TemplateResRef", GffValue::resref_lit("computersoundsrn"));
     root.push_field("Tag", GffValue::String("computersoundsrnd".into()));
     root.push_field(
         "LocName",
@@ -963,11 +954,11 @@ fn generate_test_k1_uts() {
     root.push_field("VolumeVrtn", GffValue::UInt8(0));
 
     let mut sound0 = GffStruct::new(0);
-    sound0.push_field("Sound", GffValue::ResRef("as_el_compsnd_01".into()));
+    sound0.push_field("Sound", GffValue::resref_lit("as_el_compsnd_01"));
     let mut sound1 = GffStruct::new(1);
-    sound1.push_field("Sound", GffValue::ResRef("as_el_compsnd_02".into()));
+    sound1.push_field("Sound", GffValue::resref_lit("as_el_compsnd_02"));
     let mut sound2 = GffStruct::new(2);
-    sound2.push_field("Sound", GffValue::ResRef("as_el_compsnd_04".into()));
+    sound2.push_field("Sound", GffValue::resref_lit("as_el_compsnd_04"));
     root.push_field("Sounds", GffValue::List(vec![sound0, sound1, sound2]));
 
     write_gff_fixture(b"UTS ", root, "test_k1.uts");
@@ -983,7 +974,7 @@ fn generate_test_utd() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::ResRef("door_tel014".into()));
+    root.push_field("TemplateResRef", GffValue::resref_lit("door_tel014"));
     root.push_field("Tag", GffValue::String("TelosDoor13".into()));
     root.push_field(
         "LocName",
@@ -994,7 +985,7 @@ fn generate_test_utd() {
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
     );
     root.push_field("Comment", GffValue::String("abcdefg".into()));
-    root.push_field("Conversation", GffValue::ResRef("convoresref".into()));
+    root.push_field("Conversation", GffValue::resref_lit("convoresref"));
     root.push_field("Interruptable", GffValue::UInt8(1));
     root.push_field("Faction", GffValue::UInt32(1));
     root.push_field("GenericType", GffValue::UInt8(110));
@@ -1029,26 +1020,20 @@ fn generate_test_utd() {
     root.push_field("TrapFlag", GffValue::UInt8(0));
     root.push_field("TrapOneShot", GffValue::UInt8(1));
     root.push_field("TrapType", GffValue::UInt8(2));
-    root.push_field("OnClosed", GffValue::ResRef("onclosed".into()));
-    root.push_field("OnDamaged", GffValue::ResRef("ondamaged".into()));
-    root.push_field("OnDeath", GffValue::ResRef("ondeath".into()));
-    root.push_field("OnDisarm", GffValue::ResRef("ondisarm".into()));
-    root.push_field("OnHeartbeat", GffValue::ResRef("onheartbeat".into()));
-    root.push_field("OnLock", GffValue::ResRef("onlock".into()));
-    root.push_field(
-        "OnMeleeAttacked",
-        GffValue::ResRef("onmeleeattacked".into()),
-    );
-    root.push_field("OnOpen", GffValue::ResRef("onopen".into()));
-    root.push_field("OnSpellCastAt", GffValue::ResRef("onspellcastat".into()));
-    root.push_field(
-        "OnTrapTriggered",
-        GffValue::ResRef("ontraptriggered".into()),
-    );
-    root.push_field("OnUnlock", GffValue::ResRef("onunlock".into()));
-    root.push_field("OnUserDefined", GffValue::ResRef("onuserdefined".into()));
-    root.push_field("OnClick", GffValue::ResRef("onclick".into()));
-    root.push_field("OnFailToOpen", GffValue::ResRef("onfailtoopen".into()));
+    root.push_field("OnClosed", GffValue::resref_lit("onclosed"));
+    root.push_field("OnDamaged", GffValue::resref_lit("ondamaged"));
+    root.push_field("OnDeath", GffValue::resref_lit("ondeath"));
+    root.push_field("OnDisarm", GffValue::resref_lit("ondisarm"));
+    root.push_field("OnHeartbeat", GffValue::resref_lit("onheartbeat"));
+    root.push_field("OnLock", GffValue::resref_lit("onlock"));
+    root.push_field("OnMeleeAttacked", GffValue::resref_lit("onmeleeattacked"));
+    root.push_field("OnOpen", GffValue::resref_lit("onopen"));
+    root.push_field("OnSpellCastAt", GffValue::resref_lit("onspellcastat"));
+    root.push_field("OnTrapTriggered", GffValue::resref_lit("ontraptriggered"));
+    root.push_field("OnUnlock", GffValue::resref_lit("onunlock"));
+    root.push_field("OnUserDefined", GffValue::resref_lit("onuserdefined"));
+    root.push_field("OnClick", GffValue::resref_lit("onclick"));
+    root.push_field("OnFailToOpen", GffValue::resref_lit("onfailtoopen"));
 
     write_gff_fixture(b"UTD ", root, "test.utd");
 }
@@ -1063,7 +1048,7 @@ fn generate_test_uti() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::ResRef("g_a_class4001".into()));
+    root.push_field("TemplateResRef", GffValue::resref_lit("g_a_class4001"));
     root.push_field("BaseItem", GffValue::Int32(38));
     root.push_field(
         "LocalizedName",
@@ -1133,7 +1118,7 @@ fn generate_test_utp() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::ResRef("lockerlg002".into()));
+    root.push_field("TemplateResRef", GffValue::resref_lit("lockerlg002"));
     root.push_field("Tag", GffValue::String("SecLoc".into()));
     root.push_field(
         "LocName",
@@ -1144,7 +1129,7 @@ fn generate_test_utp() {
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
     );
     root.push_field("Comment", GffValue::String("Large standup locker".into()));
-    root.push_field("Conversation", GffValue::ResRef("conversation".into()));
+    root.push_field("Conversation", GffValue::resref_lit("conversation"));
     root.push_field("Interruptable", GffValue::UInt8(1));
     root.push_field("Faction", GffValue::UInt32(1));
     root.push_field("Appearance", GffValue::UInt32(67));
@@ -1182,37 +1167,31 @@ fn generate_test_utp() {
     root.push_field("TrapFlag", GffValue::UInt8(0));
     root.push_field("TrapOneShot", GffValue::UInt8(1));
     root.push_field("TrapType", GffValue::UInt8(0));
-    root.push_field("OnClosed", GffValue::ResRef("onclosed".into()));
-    root.push_field("OnDamaged", GffValue::ResRef("ondamaged".into()));
-    root.push_field("OnDeath", GffValue::ResRef("ondeath".into()));
-    root.push_field("OnDisarm", GffValue::ResRef("ondisarm".into()));
-    root.push_field("OnHeartbeat", GffValue::ResRef("onheartbeat".into()));
-    root.push_field("OnLock", GffValue::ResRef("onlock".into()));
-    root.push_field(
-        "OnMeleeAttacked",
-        GffValue::ResRef("onmeleeattacked".into()),
-    );
-    root.push_field("OnOpen", GffValue::ResRef("onopen".into()));
-    root.push_field("OnSpellCastAt", GffValue::ResRef("onspellcastat".into()));
-    root.push_field(
-        "OnTrapTriggered",
-        GffValue::ResRef("ontraptriggered".into()),
-    );
-    root.push_field("OnUnlock", GffValue::ResRef("onunlock".into()));
-    root.push_field("OnUserDefined", GffValue::ResRef("onuserdefined".into()));
-    root.push_field("OnInvDisturbed", GffValue::ResRef("oninvdisturbed".into()));
-    root.push_field("OnUsed", GffValue::ResRef("onused".into()));
-    root.push_field("OnEndDialogue", GffValue::ResRef("onenddialogue".into()));
-    root.push_field("OnFailToOpen", GffValue::ResRef("onfailtoopen".into()));
+    root.push_field("OnClosed", GffValue::resref_lit("onclosed"));
+    root.push_field("OnDamaged", GffValue::resref_lit("ondamaged"));
+    root.push_field("OnDeath", GffValue::resref_lit("ondeath"));
+    root.push_field("OnDisarm", GffValue::resref_lit("ondisarm"));
+    root.push_field("OnHeartbeat", GffValue::resref_lit("onheartbeat"));
+    root.push_field("OnLock", GffValue::resref_lit("onlock"));
+    root.push_field("OnMeleeAttacked", GffValue::resref_lit("onmeleeattacked"));
+    root.push_field("OnOpen", GffValue::resref_lit("onopen"));
+    root.push_field("OnSpellCastAt", GffValue::resref_lit("onspellcastat"));
+    root.push_field("OnTrapTriggered", GffValue::resref_lit("ontraptriggered"));
+    root.push_field("OnUnlock", GffValue::resref_lit("onunlock"));
+    root.push_field("OnUserDefined", GffValue::resref_lit("onuserdefined"));
+    root.push_field("OnInvDisturbed", GffValue::resref_lit("oninvdisturbed"));
+    root.push_field("OnUsed", GffValue::resref_lit("onused"));
+    root.push_field("OnEndDialogue", GffValue::resref_lit("onenddialogue"));
+    root.push_field("OnFailToOpen", GffValue::resref_lit("onfailtoopen"));
 
     let mut inv0 = GffStruct::new(0);
-    inv0.push_field("InventoryRes", GffValue::ResRef("g_w_iongren01".into()));
+    inv0.push_field("InventoryRes", GffValue::resref_lit("g_w_iongren01"));
     inv0.push_field("Repos_PosX", GffValue::UInt16(0));
     inv0.push_field("Repos_PosY", GffValue::UInt16(0));
     inv0.push_field("Dropable", GffValue::UInt8(0));
 
     let mut inv1 = GffStruct::new(1);
-    inv1.push_field("InventoryRes", GffValue::ResRef("g_w_iongren02".into()));
+    inv1.push_field("InventoryRes", GffValue::resref_lit("g_w_iongren02"));
     inv1.push_field("Repos_PosX", GffValue::UInt16(1));
     inv1.push_field("Repos_PosY", GffValue::UInt16(0));
     inv1.push_field("Dropable", GffValue::UInt8(1));
@@ -1245,8 +1224,8 @@ fn generate_test_are() {
     root.push_field("Comments", GffValue::String("comments".into()));
     root.push_field("AlphaTest", GffValue::Single(0.2));
     root.push_field("CameraStyle", GffValue::Int32(1));
-    root.push_field("DefaultEnvMap", GffValue::ResRef("defaultenvmap".into()));
-    root.push_field("Grass_TexName", GffValue::ResRef("grasstexture".into()));
+    root.push_field("DefaultEnvMap", GffValue::resref_lit("defaultenvmap"));
+    root.push_field("Grass_TexName", GffValue::resref_lit("grasstexture"));
     root.push_field("Grass_Density", GffValue::Single(1.0));
     root.push_field("Grass_QuadSize", GffValue::Single(1.0));
     root.push_field("Grass_Prob_LL", GffValue::Single(0.25));
@@ -1275,10 +1254,10 @@ fn generate_test_are() {
     root.push_field("StealthXPLoss", GffValue::UInt32(25));
     root.push_field("StealthXPMax", GffValue::UInt32(25));
 
-    root.push_field("OnEnter", GffValue::ResRef("k_on_enter".into()));
-    root.push_field("OnExit", GffValue::ResRef("onexit".into()));
-    root.push_field("OnHeartbeat", GffValue::ResRef("onheartbeat".into()));
-    root.push_field("OnUserDefined", GffValue::ResRef("onuserdefined".into()));
+    root.push_field("OnEnter", GffValue::resref_lit("k_on_enter"));
+    root.push_field("OnExit", GffValue::resref_lit("onexit"));
+    root.push_field("OnHeartbeat", GffValue::resref_lit("onheartbeat"));
+    root.push_field("OnUserDefined", GffValue::resref_lit("onuserdefined"));
 
     root.push_field("Flags", GffValue::UInt32(0));
     root.push_field("ChanceRain", GffValue::Int32(99));
@@ -1355,10 +1334,10 @@ fn generate_test_utc() {
 
     let mut root = GffStruct::new(-1);
 
-    root.push_field("TemplateResRef", GffValue::ResRef("n_minecoorta".into()));
+    root.push_field("TemplateResRef", GffValue::resref_lit("n_minecoorta"));
     root.push_field("Tag", GffValue::String("Coorta".into()));
     root.push_field("Comment", GffValue::String("comment".into()));
-    root.push_field("Conversation", GffValue::ResRef("coorta".into()));
+    root.push_field("Conversation", GffValue::resref_lit("coorta"));
 
     root.push_field(
         "FirstName",
@@ -1398,7 +1377,7 @@ fn generate_test_utc() {
     root.push_field("MovementRate", GffValue::UInt8(7));
     root.push_field("SoundSetFile", GffValue::UInt16(46));
     root.push_field("PortraitId", GffValue::UInt16(1));
-    root.push_field("Portrait", GffValue::ResRef("".into()));
+    root.push_field("Portrait", GffValue::resref_lit(""));
 
     root.push_field("SaveWill", GffValue::UInt8(0));
     root.push_field("SaveFortitude", GffValue::UInt8(0));
@@ -1445,37 +1424,19 @@ fn generate_test_utc() {
     root.push_field("Subrace", GffValue::String("".into()));
 
     // Script hooks
-    root.push_field(
-        "ScriptAttacked",
-        GffValue::ResRef("k_def_attacked01".into()),
-    );
-    root.push_field("ScriptDamaged", GffValue::ResRef("k_def_damage01".into()));
-    root.push_field("ScriptDeath", GffValue::ResRef("k_def_death01".into()));
-    root.push_field(
-        "ScriptDialogue",
-        GffValue::ResRef("k_def_dialogue01".into()),
-    );
-    root.push_field(
-        "ScriptDisturbed",
-        GffValue::ResRef("k_def_disturb01".into()),
-    );
-    root.push_field("ScriptEndDialogu", GffValue::ResRef("k_def_endconv".into()));
-    root.push_field("ScriptEndRound", GffValue::ResRef("k_def_combend01".into()));
-    root.push_field(
-        "ScriptHeartbeat",
-        GffValue::ResRef("k_def_heartbt01".into()),
-    );
-    root.push_field(
-        "ScriptOnBlocked",
-        GffValue::ResRef("k_def_blocked01".into()),
-    );
-    root.push_field("ScriptOnNotice", GffValue::ResRef("k_def_percept01".into()));
-    root.push_field("ScriptSpawn", GffValue::ResRef("k_def_spawn01".into()));
-    root.push_field("ScriptSpellAt", GffValue::ResRef("k_def_spellat01".into()));
-    root.push_field(
-        "ScriptUserDefine",
-        GffValue::ResRef("k_def_userdef01".into()),
-    );
+    root.push_field("ScriptAttacked", GffValue::resref_lit("k_def_attacked01"));
+    root.push_field("ScriptDamaged", GffValue::resref_lit("k_def_damage01"));
+    root.push_field("ScriptDeath", GffValue::resref_lit("k_def_death01"));
+    root.push_field("ScriptDialogue", GffValue::resref_lit("k_def_dialogue01"));
+    root.push_field("ScriptDisturbed", GffValue::resref_lit("k_def_disturb01"));
+    root.push_field("ScriptEndDialogu", GffValue::resref_lit("k_def_endconv"));
+    root.push_field("ScriptEndRound", GffValue::resref_lit("k_def_combend01"));
+    root.push_field("ScriptHeartbeat", GffValue::resref_lit("k_def_heartbt01"));
+    root.push_field("ScriptOnBlocked", GffValue::resref_lit("k_def_blocked01"));
+    root.push_field("ScriptOnNotice", GffValue::resref_lit("k_def_percept01"));
+    root.push_field("ScriptSpawn", GffValue::resref_lit("k_def_spawn01"));
+    root.push_field("ScriptSpellAt", GffValue::resref_lit("k_def_spellat01"));
+    root.push_field("ScriptUserDefine", GffValue::resref_lit("k_def_userdef01"));
 
     // SkillList: 8 skills with ranks 1..=8
     let skills: Vec<GffStruct> = (1..=8u8)
@@ -1513,29 +1474,29 @@ fn generate_test_utc() {
 
     // Equip_ItemList: body (struct_id 2) and creature hide (struct_id 131072)
     let mut equip0 = GffStruct::new(2);
-    equip0.push_field("EquippedRes", GffValue::ResRef("mineruniform".into()));
+    equip0.push_field("EquippedRes", GffValue::resref_lit("mineruniform"));
     equip0.push_field("Dropable", GffValue::UInt8(1));
 
     let mut equip1 = GffStruct::new(131_072);
-    equip1.push_field("EquippedRes", GffValue::ResRef("g_i_crhide008".into()));
+    equip1.push_field("EquippedRes", GffValue::resref_lit("g_i_crhide008"));
     equip1.push_field("Dropable", GffValue::UInt8(0));
 
     root.push_field("Equip_ItemList", GffValue::List(vec![equip0, equip1]));
 
     // ItemList: 4 inventory items
     let mut inv0 = GffStruct::new(0);
-    inv0.push_field("InventoryRes", GffValue::ResRef("g_w_thermldet01".into()));
+    inv0.push_field("InventoryRes", GffValue::resref_lit("g_w_thermldet01"));
     inv0.push_field("Dropable", GffValue::UInt8(1));
 
     let mut inv1 = GffStruct::new(1);
-    inv1.push_field("InventoryRes", GffValue::ResRef("g_w_thermldet01".into()));
+    inv1.push_field("InventoryRes", GffValue::resref_lit("g_w_thermldet01"));
     inv1.push_field("Dropable", GffValue::UInt8(0));
 
     let mut inv2 = GffStruct::new(2);
-    inv2.push_field("InventoryRes", GffValue::ResRef("g_w_thermldet01".into()));
+    inv2.push_field("InventoryRes", GffValue::resref_lit("g_w_thermldet01"));
 
     let mut inv3 = GffStruct::new(3);
-    inv3.push_field("InventoryRes", GffValue::ResRef("g_w_thermldet02".into()));
+    inv3.push_field("InventoryRes", GffValue::resref_lit("g_w_thermldet02"));
     inv3.push_field("Repos_PosX", GffValue::UInt16(3));
     inv3.push_field("Repos_Posy", GffValue::UInt16(0));
 
@@ -1773,7 +1734,7 @@ fn generate_test_git() {
 
     // One creature so instance total > 0
     let mut creature = GffStruct::new(4);
-    creature.push_field("TemplateResRef", GffValue::ResRef("test_creature".into()));
+    creature.push_field("TemplateResRef", GffValue::resref_lit("test_creature"));
     creature.push_field("XPosition", GffValue::Single(1.0));
     creature.push_field("YPosition", GffValue::Single(2.0));
     creature.push_field("ZPosition", GffValue::Single(0.0));
@@ -1815,7 +1776,7 @@ fn generate_k1_git() {
     // Door with tag "ldr_static" (asserted in io_integration tests)
     let mut door = GffStruct::new(8);
     door.push_field("Tag", GffValue::String("ldr_static".into()));
-    door.push_field("TemplateResRef", GffValue::ResRef("ldr_door001".into()));
+    door.push_field("TemplateResRef", GffValue::resref_lit("ldr_door001"));
     door.push_field("Bearing", GffValue::Single(0.0));
     door.push_field("X", GffValue::Single(10.0));
     door.push_field("Y", GffValue::Single(20.0));
@@ -1826,7 +1787,7 @@ fn generate_k1_git() {
 
     // One creature so instance total > 0
     let mut creature = GffStruct::new(4);
-    creature.push_field("TemplateResRef", GffValue::ResRef("n_testcreature".into()));
+    creature.push_field("TemplateResRef", GffValue::resref_lit("n_testcreature"));
     creature.push_field("XPosition", GffValue::Single(5.0));
     creature.push_field("YPosition", GffValue::Single(5.0));
     creature.push_field("ZPosition", GffValue::Single(0.0));
@@ -1837,7 +1798,7 @@ fn generate_k1_git() {
 
     // One placeable
     let mut placeable = GffStruct::new(9);
-    placeable.push_field("TemplateResRef", GffValue::ResRef("plc_footlckr".into()));
+    placeable.push_field("TemplateResRef", GffValue::resref_lit("plc_footlckr"));
     placeable.push_field("Bearing", GffValue::Single(0.0));
     placeable.push_field("X", GffValue::Single(15.0));
     placeable.push_field("Y", GffValue::Single(15.0));

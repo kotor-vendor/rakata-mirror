@@ -18,7 +18,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u32, get_u8,
     upsert_field,
 };
-use rakata_core::StrRef;
+use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -34,7 +34,7 @@ use thiserror::Error;
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitCreature {
     /// Template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// X position (`XPosition`).
     pub x_position: f32,
     /// Y position (`YPosition`).
@@ -70,7 +70,7 @@ impl GitCreature {
         upsert_field(
             &mut s,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
         upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
@@ -87,7 +87,7 @@ impl GitCreature {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitItem {
     /// Template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// X position (`XPosition`).
     pub x_position: f32,
     /// Y position (`YPosition`).
@@ -123,7 +123,7 @@ impl GitItem {
         upsert_field(
             &mut s,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
         upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
@@ -181,7 +181,7 @@ impl GitDoor {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitPlaceable {
     /// Template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// Facing angle in radians (`Bearing`).
     pub bearing: f32,
     /// X position (`X`).
@@ -211,7 +211,7 @@ impl GitPlaceable {
         upsert_field(
             &mut s,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(&mut s, "Bearing", GffValue::Single(self.bearing));
         upsert_field(&mut s, "X", GffValue::Single(self.x));
@@ -262,7 +262,7 @@ impl GitWaypoint {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitSound {
     /// Template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// Generated type (`GeneratedType`).
     pub generated_type: u32,
     /// X position (`XPosition`).
@@ -292,7 +292,7 @@ impl GitSound {
         upsert_field(
             &mut s,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(
             &mut s,
@@ -344,9 +344,9 @@ impl GitTriggerPoint {
 #[derive(Debug, Clone, PartialEq)]
 pub struct GitTrigger {
     /// Template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// Linked module resref (`LinkedToModule`). Area transition target.
-    pub linked_to_module: String,
+    pub linked_to_module: ResRef,
     /// Transition destination text (`TransitionDestin`, truncated from
     /// `TransitionDestination` by the 16-byte GFF label limit).
     pub transition_destination: GffLocalizedString,
@@ -369,8 +369,8 @@ pub struct GitTrigger {
 impl Default for GitTrigger {
     fn default() -> Self {
         Self {
-            template_resref: String::new(),
-            linked_to_module: String::new(),
+            template_resref: ResRef::blank(),
+            linked_to_module: ResRef::blank(),
             transition_destination: GffLocalizedString::new(StrRef::invalid()),
             linked_to: String::new(),
             linked_to_flags: 0,
@@ -414,12 +414,12 @@ impl GitTrigger {
         upsert_field(
             &mut s,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(
             &mut s,
             "LinkedToModule",
-            GffValue::ResRef(self.linked_to_module.clone()),
+            GffValue::ResRef(self.linked_to_module),
         );
         upsert_field(
             &mut s,
@@ -449,7 +449,7 @@ impl GitTrigger {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitStore {
     /// Template resref (`ResRef`). Note the non-standard field name.
-    pub resref: String,
+    pub resref: ResRef,
     /// X orientation (`XOrientation`).
     pub x_orientation: f32,
     /// Y orientation (`YOrientation`).
@@ -482,7 +482,7 @@ impl GitStore {
 
     fn to_gff_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(11);
-        upsert_field(&mut s, "ResRef", GffValue::ResRef(self.resref.clone()));
+        upsert_field(&mut s, "ResRef", GffValue::ResRef(self.resref));
         upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
         upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
         upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
@@ -560,7 +560,7 @@ impl GitSpawnPoint {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitEncounter {
     /// Template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// X position (`XPosition`).
     pub x_position: f32,
     /// Y position (`YPosition`).
@@ -609,7 +609,7 @@ impl GitEncounter {
         upsert_field(
             &mut s,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
         upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
@@ -1953,7 +1953,7 @@ mod tests {
 
         // One creature.
         let mut creature = GffStruct::new(4);
-        creature.push_field("TemplateResRef", GffValue::ResRef("n_darthbandon".into()));
+        creature.push_field("TemplateResRef", GffValue::resref_lit("n_darthbandon"));
         creature.push_field("XPosition", GffValue::Single(10.0));
         creature.push_field("YPosition", GffValue::Single(20.0));
         creature.push_field("ZPosition", GffValue::Single(0.5));
@@ -1965,7 +1965,7 @@ mod tests {
 
         // One placeable.
         let mut placeable = GffStruct::new(9);
-        placeable.push_field("TemplateResRef", GffValue::ResRef("plc_footlkr".into()));
+        placeable.push_field("TemplateResRef", GffValue::resref_lit("plc_footlkr"));
         placeable.push_field("Bearing", GffValue::Single(1.57));
         placeable.push_field("X", GffValue::Single(15.0));
         placeable.push_field("Y", GffValue::Single(25.0));
@@ -1975,8 +1975,8 @@ mod tests {
 
         // One trigger with geometry.
         let mut trigger = GffStruct::new(1);
-        trigger.push_field("TemplateResRef", GffValue::ResRef("newtransition9".into()));
-        trigger.push_field("LinkedToModule", GffValue::ResRef("tar_m02aa".into()));
+        trigger.push_field("TemplateResRef", GffValue::resref_lit("newtransition9"));
+        trigger.push_field("LinkedToModule", GffValue::resref_lit("tar_m02aa"));
         trigger.push_field(
             "TransitionDestin",
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(12345))),
@@ -2119,7 +2119,7 @@ mod tests {
     fn typed_edits_roundtrip_through_gff_writer() {
         let gff = make_test_git_gff();
         let mut git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
-        git.creatures[0].template_resref = "n_sithsoldier".into();
+        git.creatures[0].template_resref = ResRef::new("n_sithsoldier").expect("valid test resref");
         git.creatures[0].x_position = 100.0;
         git.area_properties
             .as_mut()

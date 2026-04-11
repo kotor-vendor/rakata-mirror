@@ -18,7 +18,7 @@ use std::io::{Cursor, Read, Write};
 use crate::gff_helpers::{
     get_bool, get_f32, get_locstring, get_resref, get_string, get_u8, upsert_field,
 };
-use rakata_core::StrRef;
+use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -30,7 +30,7 @@ use thiserror::Error;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Utw {
     /// Waypoint template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// Waypoint tag (`Tag`).
     pub tag: String,
     /// Localized waypoint name (`LocalizedName`).
@@ -68,7 +68,7 @@ pub struct Utw {
 impl Default for Utw {
     fn default() -> Self {
         Self {
-            template_resref: String::new(),
+            template_resref: ResRef::blank(),
             tag: String::new(),
             name: GffLocalizedString::new(StrRef::invalid()),
             appearance_id: 0,
@@ -159,7 +159,7 @@ impl Utw {
         upsert_field(
             &mut root,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(

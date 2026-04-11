@@ -33,7 +33,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u64,
     get_u8, upsert_field,
 };
-use rakata_core::StrRef;
+use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -45,7 +45,7 @@ use thiserror::Error;
 #[derive(Debug, Clone, PartialEq)]
 pub struct IfoArea {
     /// Area resref (`Area_Name`).
-    pub area_name: String,
+    pub area_name: ResRef,
     /// Object ID assigned at runtime in save games (`ObjectId`).
     pub object_id: u32,
 }
@@ -63,7 +63,7 @@ pub struct IfoExpansion {
 #[derive(Debug, Clone, PartialEq)]
 pub struct IfoCutScene {
     /// Cutscene resref (`CutScene_Name`).
-    pub cutscene_name: String,
+    pub cutscene_name: ResRef,
     /// Cutscene ID (`CutScene_ID`).
     pub cutscene_id: u32,
 }
@@ -117,9 +117,9 @@ pub struct Ifo {
 
     // --- Entry point ---
     /// Introductory movie (`Mod_StartMovie`).
-    pub start_movie: String,
+    pub start_movie: ResRef,
     /// Entry area resref (`Mod_Entry_Area`).
-    pub entry_area: String,
+    pub entry_area: ResRef,
     /// Entry X coordinate (`Mod_Entry_X`).
     pub entry_x: f32,
     /// Entry Y coordinate (`Mod_Entry_Y`).
@@ -181,35 +181,35 @@ pub struct Ifo {
 
     // --- Scripts (15) ---
     /// On-heartbeat script (`Mod_OnHeartbeat`).
-    pub on_heartbeat: String,
+    pub on_heartbeat: ResRef,
     /// On-user-defined script (`Mod_OnUsrDefined`).
-    pub on_user_defined: String,
+    pub on_user_defined: ResRef,
     /// On-module-load script (`Mod_OnModLoad`).
-    pub on_mod_load: String,
+    pub on_mod_load: ResRef,
     /// On-module-start script (`Mod_OnModStart`).
-    pub on_mod_start: String,
+    pub on_mod_start: ResRef,
     /// On-client-enter script (`Mod_OnClientEntr`).
-    pub on_client_enter: String,
+    pub on_client_enter: ResRef,
     /// On-client-leave script (`Mod_OnClientLeav`).
-    pub on_client_leave: String,
+    pub on_client_leave: ResRef,
     /// On-activate-item script (`Mod_OnActvtItem`).
-    pub on_activate_item: String,
+    pub on_activate_item: ResRef,
     /// On-acquire-item script (`Mod_OnAcquirItem`).
-    pub on_acquire_item: String,
+    pub on_acquire_item: ResRef,
     /// On-unacquire-item script (`Mod_OnUnAqreItem`).
-    pub on_unacquire_item: String,
+    pub on_unacquire_item: ResRef,
     /// On-player-death script (`Mod_OnPlrDeath`).
-    pub on_player_death: String,
+    pub on_player_death: ResRef,
     /// On-player-dying script (`Mod_OnPlrDying`).
-    pub on_player_dying: String,
+    pub on_player_dying: ResRef,
     /// On-spawn-button-down script (`Mod_OnSpawnBtnDn`).
-    pub on_spawn_btn_down: String,
+    pub on_spawn_btn_down: ResRef,
     /// On-player-rest script (`Mod_OnPlrRest`).
-    pub on_player_rest: String,
+    pub on_player_rest: ResRef,
     /// On-player-level-up script (`Mod_OnPlrLvlUp`).
-    pub on_player_level_up: String,
+    pub on_player_level_up: ResRef,
     /// On-equip-item script (`Mod_OnEquipItem`).
-    pub on_equip_item: String,
+    pub on_equip_item: ResRef,
 
     // --- Lists ---
     /// Module areas (`Mod_Area_list`).
@@ -236,8 +236,8 @@ impl Default for Ifo {
             tag: String::new(),
             name: GffLocalizedString::new(StrRef::invalid()),
             description: GffLocalizedString::new(StrRef::invalid()),
-            start_movie: String::new(),
-            entry_area: String::new(),
+            start_movie: ResRef::blank(),
+            entry_area: ResRef::blank(),
             entry_x: 0.0,
             entry_y: 0.0,
             entry_z: 0.0,
@@ -263,21 +263,21 @@ impl Default for Ifo {
             next_obj_id_0: 0,
             next_obj_id_1: 0,
             hak: String::new(),
-            on_heartbeat: String::new(),
-            on_user_defined: String::new(),
-            on_mod_load: String::new(),
-            on_mod_start: String::new(),
-            on_client_enter: String::new(),
-            on_client_leave: String::new(),
-            on_activate_item: String::new(),
-            on_acquire_item: String::new(),
-            on_unacquire_item: String::new(),
-            on_player_death: String::new(),
-            on_player_dying: String::new(),
-            on_spawn_btn_down: String::new(),
-            on_player_rest: String::new(),
-            on_player_level_up: String::new(),
-            on_equip_item: String::new(),
+            on_heartbeat: ResRef::blank(),
+            on_user_defined: ResRef::blank(),
+            on_mod_load: ResRef::blank(),
+            on_mod_start: ResRef::blank(),
+            on_client_enter: ResRef::blank(),
+            on_client_leave: ResRef::blank(),
+            on_activate_item: ResRef::blank(),
+            on_acquire_item: ResRef::blank(),
+            on_unacquire_item: ResRef::blank(),
+            on_player_death: ResRef::blank(),
+            on_player_dying: ResRef::blank(),
+            on_spawn_btn_down: ResRef::blank(),
+            on_player_rest: ResRef::blank(),
+            on_player_level_up: ResRef::blank(),
+            on_equip_item: ResRef::blank(),
             areas: Vec::new(),
             expansion_list: Vec::new(),
             cutscene_list: Vec::new(),
@@ -496,12 +496,12 @@ impl Ifo {
         upsert_field(
             &mut root,
             "Mod_StartMovie",
-            GffValue::ResRef(self.start_movie.clone()),
+            GffValue::ResRef(self.start_movie),
         );
         upsert_field(
             &mut root,
             "Mod_Entry_Area",
-            GffValue::ResRef(self.entry_area.clone()),
+            GffValue::ResRef(self.entry_area),
         );
         upsert_field(&mut root, "Mod_Entry_X", GffValue::Single(self.entry_x));
         upsert_field(&mut root, "Mod_Entry_Y", GffValue::Single(self.entry_y));
@@ -603,77 +603,77 @@ impl Ifo {
         upsert_field(
             &mut root,
             "Mod_OnHeartbeat",
-            GffValue::ResRef(self.on_heartbeat.clone()),
+            GffValue::ResRef(self.on_heartbeat),
         );
         upsert_field(
             &mut root,
             "Mod_OnUsrDefined",
-            GffValue::ResRef(self.on_user_defined.clone()),
+            GffValue::ResRef(self.on_user_defined),
         );
         upsert_field(
             &mut root,
             "Mod_OnModLoad",
-            GffValue::ResRef(self.on_mod_load.clone()),
+            GffValue::ResRef(self.on_mod_load),
         );
         upsert_field(
             &mut root,
             "Mod_OnModStart",
-            GffValue::ResRef(self.on_mod_start.clone()),
+            GffValue::ResRef(self.on_mod_start),
         );
         upsert_field(
             &mut root,
             "Mod_OnClientEntr",
-            GffValue::ResRef(self.on_client_enter.clone()),
+            GffValue::ResRef(self.on_client_enter),
         );
         upsert_field(
             &mut root,
             "Mod_OnClientLeav",
-            GffValue::ResRef(self.on_client_leave.clone()),
+            GffValue::ResRef(self.on_client_leave),
         );
         upsert_field(
             &mut root,
             "Mod_OnActvtItem",
-            GffValue::ResRef(self.on_activate_item.clone()),
+            GffValue::ResRef(self.on_activate_item),
         );
         upsert_field(
             &mut root,
             "Mod_OnAcquirItem",
-            GffValue::ResRef(self.on_acquire_item.clone()),
+            GffValue::ResRef(self.on_acquire_item),
         );
         upsert_field(
             &mut root,
             "Mod_OnUnAqreItem",
-            GffValue::ResRef(self.on_unacquire_item.clone()),
+            GffValue::ResRef(self.on_unacquire_item),
         );
         upsert_field(
             &mut root,
             "Mod_OnPlrDeath",
-            GffValue::ResRef(self.on_player_death.clone()),
+            GffValue::ResRef(self.on_player_death),
         );
         upsert_field(
             &mut root,
             "Mod_OnPlrDying",
-            GffValue::ResRef(self.on_player_dying.clone()),
+            GffValue::ResRef(self.on_player_dying),
         );
         upsert_field(
             &mut root,
             "Mod_OnSpawnBtnDn",
-            GffValue::ResRef(self.on_spawn_btn_down.clone()),
+            GffValue::ResRef(self.on_spawn_btn_down),
         );
         upsert_field(
             &mut root,
             "Mod_OnPlrRest",
-            GffValue::ResRef(self.on_player_rest.clone()),
+            GffValue::ResRef(self.on_player_rest),
         );
         upsert_field(
             &mut root,
             "Mod_OnPlrLvlUp",
-            GffValue::ResRef(self.on_player_level_up.clone()),
+            GffValue::ResRef(self.on_player_level_up),
         );
         upsert_field(
             &mut root,
             "Mod_OnEquipItem",
-            GffValue::ResRef(self.on_equip_item.clone()),
+            GffValue::ResRef(self.on_equip_item),
         );
 
         // --- Area list ---
@@ -682,7 +682,7 @@ impl Ifo {
             .iter()
             .map(|area| {
                 let mut s = GffStruct::new(6);
-                s.push_field("Area_Name", GffValue::ResRef(area.area_name.clone()));
+                s.push_field("Area_Name", GffValue::ResRef(area.area_name));
                 if area.object_id != 0 {
                     s.push_field("ObjectId", GffValue::UInt32(area.object_id));
                 }
@@ -717,7 +717,7 @@ impl Ifo {
             .iter()
             .map(|cs| {
                 let mut s = GffStruct::new(1);
-                s.push_field("CutScene_Name", GffValue::ResRef(cs.cutscene_name.clone()));
+                s.push_field("CutScene_Name", GffValue::ResRef(cs.cutscene_name));
                 s.push_field("CutScene_ID", GffValue::UInt32(cs.cutscene_id));
                 s
             })
@@ -1304,8 +1304,8 @@ mod tests {
             "Mod_Description",
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(42001))),
         );
-        root.push_field("Mod_StartMovie", GffValue::ResRef("leclogo".into()));
-        root.push_field("Mod_Entry_Area", GffValue::ResRef("m01aa".into()));
+        root.push_field("Mod_StartMovie", GffValue::resref_lit("leclogo"));
+        root.push_field("Mod_Entry_Area", GffValue::resref_lit("m01aa"));
         root.push_field("Mod_Entry_X", GffValue::Single(10.5));
         root.push_field("Mod_Entry_Y", GffValue::Single(20.3));
         root.push_field("Mod_Entry_Z", GffValue::Single(0.0));
@@ -1316,27 +1316,27 @@ mod tests {
         root.push_field("Mod_DuskHour", GffValue::UInt8(18));
         root.push_field("Mod_XPScale", GffValue::UInt8(10));
 
-        root.push_field("Mod_OnHeartbeat", GffValue::ResRef("k_mod_hb".into()));
-        root.push_field("Mod_OnUsrDefined", GffValue::ResRef("".into()));
-        root.push_field("Mod_OnModLoad", GffValue::ResRef("k_mod_load".into()));
-        root.push_field("Mod_OnModStart", GffValue::ResRef("k_mod_start".into()));
-        root.push_field("Mod_OnClientEntr", GffValue::ResRef("k_mod_enter".into()));
-        root.push_field("Mod_OnClientLeav", GffValue::ResRef("".into()));
-        root.push_field("Mod_OnActvtItem", GffValue::ResRef("k_act_item".into()));
-        root.push_field("Mod_OnAcquirItem", GffValue::ResRef("k_acq_item".into()));
-        root.push_field("Mod_OnUnAqreItem", GffValue::ResRef("".into()));
-        root.push_field("Mod_OnPlrDeath", GffValue::ResRef("k_plr_death".into()));
-        root.push_field("Mod_OnPlrDying", GffValue::ResRef("k_plr_dying".into()));
-        root.push_field("Mod_OnSpawnBtnDn", GffValue::ResRef("".into()));
-        root.push_field("Mod_OnPlrRest", GffValue::ResRef("k_plr_rest".into()));
-        root.push_field("Mod_OnPlrLvlUp", GffValue::ResRef("".into()));
-        root.push_field("Mod_OnEquipItem", GffValue::ResRef("".into()));
+        root.push_field("Mod_OnHeartbeat", GffValue::resref_lit("k_mod_hb"));
+        root.push_field("Mod_OnUsrDefined", GffValue::resref_lit(""));
+        root.push_field("Mod_OnModLoad", GffValue::resref_lit("k_mod_load"));
+        root.push_field("Mod_OnModStart", GffValue::resref_lit("k_mod_start"));
+        root.push_field("Mod_OnClientEntr", GffValue::resref_lit("k_mod_enter"));
+        root.push_field("Mod_OnClientLeav", GffValue::resref_lit(""));
+        root.push_field("Mod_OnActvtItem", GffValue::resref_lit("k_act_item"));
+        root.push_field("Mod_OnAcquirItem", GffValue::resref_lit("k_acq_item"));
+        root.push_field("Mod_OnUnAqreItem", GffValue::resref_lit(""));
+        root.push_field("Mod_OnPlrDeath", GffValue::resref_lit("k_plr_death"));
+        root.push_field("Mod_OnPlrDying", GffValue::resref_lit("k_plr_dying"));
+        root.push_field("Mod_OnSpawnBtnDn", GffValue::resref_lit(""));
+        root.push_field("Mod_OnPlrRest", GffValue::resref_lit("k_plr_rest"));
+        root.push_field("Mod_OnPlrLvlUp", GffValue::resref_lit(""));
+        root.push_field("Mod_OnEquipItem", GffValue::resref_lit(""));
 
         // Area list with two areas.
         let mut a1 = GffStruct::new(6);
-        a1.push_field("Area_Name", GffValue::ResRef("m01aa".into()));
+        a1.push_field("Area_Name", GffValue::resref_lit("m01aa"));
         let mut a2 = GffStruct::new(6);
-        a2.push_field("Area_Name", GffValue::ResRef("m01ab".into()));
+        a2.push_field("Area_Name", GffValue::resref_lit("m01ab"));
         root.push_field("Mod_Area_list", GffValue::List(vec![a1, a2]));
 
         // Empty expansion and cutscene lists.
@@ -1384,7 +1384,7 @@ mod tests {
         // Area with ObjectId.
         gff.root.fields.retain(|f| f.label != "Mod_Area_list");
         let mut a1 = GffStruct::new(6);
-        a1.push_field("Area_Name", GffValue::ResRef("m01aa".into()));
+        a1.push_field("Area_Name", GffValue::resref_lit("m01aa"));
         a1.push_field("ObjectId", GffValue::UInt32(0x7F00_0001));
         gff.root
             .push_field("Mod_Area_list", GffValue::List(vec![a1]));
@@ -1430,7 +1430,7 @@ mod tests {
         // Cutscene list.
         gff.root.fields.retain(|f| f.label != "Mod_CutSceneList");
         let mut cs = GffStruct::new(1);
-        cs.push_field("CutScene_Name", GffValue::ResRef("cs_intro".into()));
+        cs.push_field("CutScene_Name", GffValue::resref_lit("cs_intro"));
         cs.push_field("CutScene_ID", GffValue::UInt32(0));
         gff.root
             .push_field("Mod_CutSceneList", GffValue::List(vec![cs]));
@@ -1596,10 +1596,10 @@ mod tests {
         let gff = make_test_ifo_gff();
         let mut ifo = Ifo::from_gff(&gff).expect("must parse");
         ifo.tag = "end_m01ab".into();
-        ifo.entry_area = "m01ab".into();
+        ifo.entry_area = ResRef::new("m01ab").expect("valid test resref");
         ifo.entry_x = 50.0;
         ifo.areas.push(IfoArea {
-            area_name: "m01ac".into(),
+            area_name: ResRef::new("m01ac").expect("valid test resref"),
             object_id: 0,
         });
 

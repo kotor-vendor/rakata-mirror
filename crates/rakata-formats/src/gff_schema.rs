@@ -186,10 +186,7 @@ mod tests {
             gff_value_type(&GffValue::String("x".into())),
             GffType::String
         );
-        assert_eq!(
-            gff_value_type(&GffValue::ResRef("x".into())),
-            GffType::ResRef
-        );
+        assert_eq!(gff_value_type(&GffValue::resref_lit("x")), GffType::ResRef);
         assert_eq!(
             gff_value_type(&GffValue::LocalizedString(GffLocalizedString::new(
                 StrRef::invalid()

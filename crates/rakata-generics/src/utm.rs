@@ -18,7 +18,7 @@ use crate::gff_helpers::{
     get_bool, get_i32, get_locstring, get_resref, get_string, get_u16, get_u8, upsert_field,
 };
 use crate::shared::InventoryGridPosition;
-use rakata_core::StrRef;
+use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -30,7 +30,7 @@ use thiserror::Error;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Utm {
     /// Merchant template resref (`ResRef`).
-    pub resref: String,
+    pub resref: ResRef,
     /// Merchant tag (`Tag`).
     pub tag: String,
     /// Localized merchant name (`LocName`).
@@ -40,7 +40,7 @@ pub struct Utm {
     /// Markdown percentage (`MarkDown`).
     pub mark_down: i32,
     /// On-open-store script (`OnOpenStore`).
-    pub on_open_store: String,
+    pub on_open_store: ResRef,
     /// Toolset comment (`Comment`).
     pub comment: String,
     /// Deprecated ID field (`ID`).
@@ -58,12 +58,12 @@ pub struct Utm {
 impl Default for Utm {
     fn default() -> Self {
         Self {
-            resref: String::new(),
+            resref: ResRef::blank(),
             tag: String::new(),
             name: GffLocalizedString::new(StrRef::invalid()),
             mark_up: 0,
             mark_down: 0,
-            on_open_store: String::new(),
+            on_open_store: ResRef::blank(),
             comment: String::new(),
             id: 0,
             can_buy: false,
@@ -128,7 +128,7 @@ impl Utm {
     pub fn to_gff(&self) -> Gff {
         let mut root = GffStruct::new(-1);
 
-        upsert_field(&mut root, "ResRef", GffValue::ResRef(self.resref.clone()));
+        upsert_field(&mut root, "ResRef", GffValue::ResRef(self.resref));
         upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(
             &mut root,
@@ -140,7 +140,7 @@ impl Utm {
         upsert_field(
             &mut root,
             "OnOpenStore",
-            GffValue::ResRef(self.on_open_store.clone()),
+            GffValue::ResRef(self.on_open_store),
         );
         upsert_field(&mut root, "Comment", GffValue::String(self.comment.clone()));
         upsert_field(&mut root, "ID", GffValue::UInt8(self.id));
@@ -165,7 +165,7 @@ impl Utm {
 #[derive(Debug, Clone, PartialEq)]
 pub struct UtmInventoryItem {
     /// Inventory item resref (`InventoryRes`).
-    pub inventory_res: String,
+    pub inventory_res: ResRef,
     /// Infinite-stock flag (`Infinite`).
     pub infinite: bool,
     /// Droppable flag (`Dropable`).
@@ -197,7 +197,7 @@ impl UtmInventoryItem {
         upsert_field(
             &mut structure,
             "InventoryRes",
-            GffValue::ResRef(self.inventory_res.clone()),
+            GffValue::ResRef(self.inventory_res),
         );
         upsert_field(
             &mut structure,

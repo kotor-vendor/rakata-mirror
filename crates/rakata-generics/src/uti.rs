@@ -31,7 +31,7 @@ use crate::gff_helpers::{
     get_bool, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
-use rakata_core::StrRef;
+use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -60,7 +60,7 @@ pub const fn is_armor_base_item(base_item: i32) -> bool {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Uti {
     /// Item template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// Base item identifier (`BaseItem`).
     pub base_item: i32,
     /// Localized item name (`LocalizedName`).
@@ -118,7 +118,7 @@ pub struct Uti {
 impl Default for Uti {
     fn default() -> Self {
         Self {
-            template_resref: String::new(),
+            template_resref: ResRef::blank(),
             base_item: 0,
             name: GffLocalizedString::new(StrRef::invalid()),
             description_unidentified: GffLocalizedString::new(StrRef::invalid()),
@@ -232,7 +232,7 @@ impl Uti {
         upsert_field(
             &mut root,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(&mut root, "BaseItem", GffValue::Int32(self.base_item));
         upsert_field(
@@ -816,7 +816,7 @@ mod tests {
     #[test]
     fn applies_runtime_defaults_for_missing_charge_and_flag_fields() {
         let mut root = GffStruct::new(-1);
-        root.push_field("TemplateResRef", GffValue::ResRef("g_i_test".into()));
+        root.push_field("TemplateResRef", GffValue::resref_lit("g_i_test"));
         root.push_field("BaseItem", GffValue::Int32(1));
         root.push_field(
             "LocalizedName",
@@ -848,7 +848,7 @@ mod tests {
     #[test]
     fn reads_runtime_state_fields_from_gff() {
         let mut root = GffStruct::new(-1);
-        root.push_field("TemplateResRef", GffValue::ResRef("g_i_test".into()));
+        root.push_field("TemplateResRef", GffValue::resref_lit("g_i_test"));
         root.push_field("BaseItem", GffValue::Int32(1));
         root.push_field(
             "LocalizedName",

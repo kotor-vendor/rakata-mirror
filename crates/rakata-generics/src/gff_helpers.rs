@@ -3,6 +3,7 @@
 //! These helpers centralize common coercion behavior used across generic
 //! wrappers to reduce duplication and drift.
 
+use rakata_core::ResRef;
 use rakata_formats::{GffLocalizedString, GffStruct, GffValue};
 
 /// Updates an existing field value or inserts a new field when missing.
@@ -26,11 +27,10 @@ pub(crate) fn get_string(structure: &GffStruct, label: &str) -> Option<String> {
     }
 }
 
-/// Reads a `ResRef` field, allowing string fallback where fixtures use it.
-pub(crate) fn get_resref(structure: &GffStruct, label: &str) -> Option<String> {
+/// Reads a `ResRef` field.
+pub(crate) fn get_resref(structure: &GffStruct, label: &str) -> Option<ResRef> {
     match structure.field(label) {
-        Some(GffValue::ResRef(value)) => Some(value.clone()),
-        Some(GffValue::String(value)) => Some(value.clone()),
+        Some(GffValue::ResRef(value)) => Some(*value),
         _ => None,
     }
 }

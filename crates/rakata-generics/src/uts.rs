@@ -26,7 +26,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_locstring, get_resref, get_string, get_u32_extended_signed as get_u32,
     get_u8, upsert_field,
 };
-use rakata_core::StrRef;
+use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -38,7 +38,7 @@ use thiserror::Error;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Uts {
     /// Sound template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// Sound tag (`Tag`).
     pub tag: String,
     /// Localized sound name (`LocName`).
@@ -94,7 +94,7 @@ pub struct Uts {
 impl Default for Uts {
     fn default() -> Self {
         Self {
-            template_resref: String::new(),
+            template_resref: ResRef::blank(),
             tag: String::new(),
             name: GffLocalizedString::new(StrRef::invalid()),
             comment: String::new(),
@@ -203,7 +203,7 @@ impl Uts {
         upsert_field(
             &mut root,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(
@@ -307,7 +307,7 @@ impl Uts {
 #[derive(Debug, Clone, PartialEq)]
 pub struct UtsSound {
     /// Sound resref (`Sound`).
-    pub sound: String,
+    pub sound: ResRef,
 }
 
 impl UtsSound {
@@ -320,11 +320,7 @@ impl UtsSound {
     fn to_struct(&self, index: usize) -> GffStruct {
         let mut structure =
             GffStruct::new(i32::try_from(index).expect("sound entry index fits i32"));
-        upsert_field(
-            &mut structure,
-            "Sound",
-            GffValue::ResRef(self.sound.clone()),
-        );
+        upsert_field(&mut structure, "Sound", GffValue::ResRef(self.sound));
         structure
     }
 }
@@ -705,7 +701,7 @@ mod tests {
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut uts = read_uts_from_bytes(TEST_UTS).expect("fixture must parse");
         uts.tag = "3Csounds_rust".into();
-        uts.sounds[0].sound = "rust_sound".into();
+        uts.sounds[0].sound = ResRef::new("rust_sound").expect("valid test resref");
         uts.volume = 90;
 
         let bytes = write_uts_to_vec(&uts).expect("write succeeds");

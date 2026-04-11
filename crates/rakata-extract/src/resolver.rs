@@ -1125,7 +1125,7 @@ mod tests {
     fn resolver_raw_query_validates_resref() {
         let resolver = Resolver::new();
         let err = resolver
-            .resolve_raw("bad-name", ResourceType::Dlg.type_id())
+            .resolve_raw("bad!name", ResourceType::Dlg.type_id())
             .expect_err("invalid resref should fail");
         assert!(matches!(err, ResolverError::InvalidResRef { .. }));
     }
@@ -1386,7 +1386,7 @@ mod tests {
     fn tpc_handoff_raw_query_validates_resref() {
         let resolver = Resolver::new();
         let err = resolver
-            .resolve_tpc_with_txi_handoff_raw("bad-name")
+            .resolve_tpc_with_txi_handoff_raw("bad!name")
             .expect_err("invalid resref should fail");
         assert!(matches!(err, TpcHandoffError::InvalidResRef { .. }));
     }

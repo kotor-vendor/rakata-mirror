@@ -44,7 +44,7 @@ pub use resource_identifier::ResourceIdentifier;
 /// Resource type enum.
 pub use resource_type::{ResourceType, ResourceTypeCode};
 /// Fixed-length resource reference type used in KotOR binary formats.
-pub use resref::{ResRef, ResRefError};
+pub use resref::{ResRef, ResRefError, MAX_RESREF_LEN};
 /// TLK string-reference wrapper used by cross-format structures.
 pub use strref::{StrRef, StrRefError, INVALID_STRREF_RAW};
 /// Decodes bytes using a supported KotOR text encoding.

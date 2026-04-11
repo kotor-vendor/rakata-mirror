@@ -41,7 +41,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u32, get_u8,
     upsert_field,
 };
-use rakata_core::StrRef;
+use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -140,7 +140,7 @@ impl UteAreaEntry {
 #[derive(Debug, Clone, PartialEq)]
 pub struct UteSpawnEntry {
     /// Spawn creature resref (`SpawnResRef`).
-    pub spawn_resref: String,
+    pub spawn_resref: ResRef,
     /// Spawn challenge rating (`SpawnCR`).
     pub spawn_cr: f32,
 }
@@ -155,7 +155,7 @@ impl UteSpawnEntry {
 
     fn to_gff_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        s.push_field("SpawnResRef", GffValue::ResRef(self.spawn_resref.clone()));
+        s.push_field("SpawnResRef", GffValue::ResRef(self.spawn_resref));
         s.push_field("SpawnCR", GffValue::Single(self.spawn_cr));
         s
     }
@@ -169,7 +169,7 @@ impl UteSpawnEntry {
 #[derive(Debug, Clone, PartialEq)]
 pub struct UteCreature {
     /// Creature template resref (`ResRef`).
-    pub resref: String,
+    pub resref: ResRef,
     /// Challenge rating (`CR`).
     pub cr: f32,
     /// Single-spawn flag (`SingleSpawn`).
@@ -179,7 +179,7 @@ pub struct UteCreature {
 impl Default for UteCreature {
     fn default() -> Self {
         Self {
-            resref: String::new(),
+            resref: ResRef::blank(),
             cr: 0.0,
             single_spawn: false,
         }
@@ -197,7 +197,7 @@ impl UteCreature {
 
     fn to_gff_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        s.push_field("ResRef", GffValue::ResRef(self.resref.clone()));
+        s.push_field("ResRef", GffValue::ResRef(self.resref));
         s.push_field("CR", GffValue::Single(self.cr));
         s.push_field("SingleSpawn", GffValue::UInt8(u8::from(self.single_spawn)));
         s
@@ -213,7 +213,7 @@ impl UteCreature {
 pub struct Ute {
     // --- Identity ---
     /// Encounter template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// Encounter tag (`Tag`).
     pub tag: String,
     /// Localized encounter name (`LocalizedName`).
@@ -259,15 +259,15 @@ pub struct Ute {
 
     // --- Scripts ---
     /// On-entered script (`OnEntered`).
-    pub on_entered: String,
+    pub on_entered: ResRef,
     /// On-exit script (`OnExit`).
-    pub on_exit: String,
+    pub on_exit: ResRef,
     /// On-heartbeat script (`OnHeartbeat`).
-    pub on_heartbeat: String,
+    pub on_heartbeat: ResRef,
     /// On-exhausted script (`OnExhausted`).
-    pub on_exhausted: String,
+    pub on_exhausted: ResRef,
     /// On-user-defined script (`OnUserDefined`).
-    pub on_user_defined: String,
+    pub on_user_defined: ResRef,
 
     // --- Runtime state ---
     /// Number of creatures spawned so far (`NumberSpawned`).
@@ -325,7 +325,7 @@ pub struct Ute {
 impl Default for Ute {
     fn default() -> Self {
         Self {
-            template_resref: String::new(),
+            template_resref: ResRef::blank(),
             tag: String::new(),
             name: GffLocalizedString::new(StrRef::invalid()),
             comment: String::new(),
@@ -344,11 +344,11 @@ impl Default for Ute {
             x_position: 0.0,
             y_position: 0.0,
             z_position: 0.0,
-            on_entered: String::new(),
-            on_exit: String::new(),
-            on_heartbeat: String::new(),
-            on_exhausted: String::new(),
-            on_user_defined: String::new(),
+            on_entered: ResRef::blank(),
+            on_exit: ResRef::blank(),
+            on_heartbeat: ResRef::blank(),
+            on_exhausted: ResRef::blank(),
+            on_user_defined: ResRef::blank(),
             number_spawned: 0,
             heartbeat_day: 0,
             heartbeat_time: 0,
@@ -488,7 +488,7 @@ impl Ute {
         upsert_field(
             &mut root,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(
@@ -532,26 +532,22 @@ impl Ute {
         upsert_field(&mut root, "YPosition", GffValue::Single(self.y_position));
         upsert_field(&mut root, "ZPosition", GffValue::Single(self.z_position));
 
-        upsert_field(
-            &mut root,
-            "OnEntered",
-            GffValue::ResRef(self.on_entered.clone()),
-        );
-        upsert_field(&mut root, "OnExit", GffValue::ResRef(self.on_exit.clone()));
+        upsert_field(&mut root, "OnEntered", GffValue::ResRef(self.on_entered));
+        upsert_field(&mut root, "OnExit", GffValue::ResRef(self.on_exit));
         upsert_field(
             &mut root,
             "OnHeartbeat",
-            GffValue::ResRef(self.on_heartbeat.clone()),
+            GffValue::ResRef(self.on_heartbeat),
         );
         upsert_field(
             &mut root,
             "OnExhausted",
-            GffValue::ResRef(self.on_exhausted.clone()),
+            GffValue::ResRef(self.on_exhausted),
         );
         upsert_field(
             &mut root,
             "OnUserDefined",
-            GffValue::ResRef(self.on_user_defined.clone()),
+            GffValue::ResRef(self.on_user_defined),
         );
 
         upsert_field(
@@ -1086,7 +1082,7 @@ mod tests {
     fn make_test_ute_gff() -> Gff {
         let mut root = GffStruct::new(-1);
         root.push_field("Tag", GffValue::String("TestEncounter".into()));
-        root.push_field("TemplateResRef", GffValue::ResRef("enc_test001".into()));
+        root.push_field("TemplateResRef", GffValue::resref_lit("enc_test001"));
         root.push_field(
             "LocalizedName",
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(12345))),
@@ -1104,20 +1100,20 @@ mod tests {
         root.push_field("Faction", GffValue::UInt32(1));
         root.push_field("DifficultyIndex", GffValue::Int32(3));
         root.push_field("Difficulty", GffValue::Int32(2));
-        root.push_field("OnEntered", GffValue::ResRef("k_enc_enter".into()));
-        root.push_field("OnExit", GffValue::ResRef("k_enc_exit".into()));
-        root.push_field("OnHeartbeat", GffValue::ResRef("".into()));
-        root.push_field("OnExhausted", GffValue::ResRef("k_enc_exhaust".into()));
-        root.push_field("OnUserDefined", GffValue::ResRef("".into()));
+        root.push_field("OnEntered", GffValue::resref_lit("k_enc_enter"));
+        root.push_field("OnExit", GffValue::resref_lit("k_enc_exit"));
+        root.push_field("OnHeartbeat", GffValue::resref_lit(""));
+        root.push_field("OnExhausted", GffValue::resref_lit("k_enc_exhaust"));
+        root.push_field("OnUserDefined", GffValue::resref_lit(""));
 
         // Creature list with two entries.
         let mut c1 = GffStruct::new(0);
-        c1.push_field("ResRef", GffValue::ResRef("k_def_yourpaty".into()));
+        c1.push_field("ResRef", GffValue::resref_lit("k_def_yourpaty"));
         c1.push_field("CR", GffValue::Single(3.0));
         c1.push_field("SingleSpawn", GffValue::UInt8(0));
 
         let mut c2 = GffStruct::new(0);
-        c2.push_field("ResRef", GffValue::ResRef("k_def_darkjedi".into()));
+        c2.push_field("ResRef", GffValue::resref_lit("k_def_darkjedi"));
         c2.push_field("CR", GffValue::Single(5.5));
         c2.push_field("SingleSpawn", GffValue::UInt8(1));
 
@@ -1132,7 +1128,7 @@ mod tests {
 
         // Identity
         root.push_field("Tag", GffValue::String("FullEncounter".into()));
-        root.push_field("TemplateResRef", GffValue::ResRef("enc_full001".into()));
+        root.push_field("TemplateResRef", GffValue::resref_lit("enc_full001"));
         root.push_field(
             "LocalizedName",
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(99999))),
@@ -1161,11 +1157,11 @@ mod tests {
         root.push_field("ZPosition", GffValue::Single(-3.0));
 
         // Scripts
-        root.push_field("OnEntered", GffValue::ResRef("s_enter".into()));
-        root.push_field("OnExit", GffValue::ResRef("s_exit".into()));
-        root.push_field("OnHeartbeat", GffValue::ResRef("s_hb".into()));
-        root.push_field("OnExhausted", GffValue::ResRef("s_exhaust".into()));
-        root.push_field("OnUserDefined", GffValue::ResRef("s_ud".into()));
+        root.push_field("OnEntered", GffValue::resref_lit("s_enter"));
+        root.push_field("OnExit", GffValue::resref_lit("s_exit"));
+        root.push_field("OnHeartbeat", GffValue::resref_lit("s_hb"));
+        root.push_field("OnExhausted", GffValue::resref_lit("s_exhaust"));
+        root.push_field("OnUserDefined", GffValue::resref_lit("s_ud"));
 
         // Runtime state
         root.push_field("NumberSpawned", GffValue::Int32(12));
@@ -1187,7 +1183,7 @@ mod tests {
 
         // Creature list
         let mut c1 = GffStruct::new(0);
-        c1.push_field("ResRef", GffValue::ResRef("cr_sith01".into()));
+        c1.push_field("ResRef", GffValue::resref_lit("cr_sith01"));
         c1.push_field("CR", GffValue::Single(4.0));
         c1.push_field("SingleSpawn", GffValue::UInt8(1));
         root.push_field("CreatureList", GffValue::List(vec![c1]));
@@ -1218,7 +1214,7 @@ mod tests {
 
         // SpawnList
         let mut se = GffStruct::new(0);
-        se.push_field("SpawnResRef", GffValue::ResRef("sp_ref01".into()));
+        se.push_field("SpawnResRef", GffValue::resref_lit("sp_ref01"));
         se.push_field("SpawnCR", GffValue::Single(2.5));
         root.push_field("SpawnList", GffValue::List(vec![se]));
 
@@ -1345,8 +1341,8 @@ mod tests {
         let mut ute = Ute::from_gff(&gff).expect("must parse");
         ute.tag = "EditedEncounter".into();
         ute.max_creatures = 8;
-        ute.on_entered = "rust_on_enter".into();
-        ute.creatures[0].resref = "k_new_creature".into();
+        ute.on_entered = ResRef::new("rust_on_enter").expect("valid test resref");
+        ute.creatures[0].resref = ResRef::new("k_new_creature").expect("valid test resref");
 
         let bytes = write_ute_to_vec(&ute).expect("write succeeds");
         let reparsed = read_ute_from_bytes(&bytes).expect("reparse succeeds");

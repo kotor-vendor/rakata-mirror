@@ -342,7 +342,7 @@ mod tests {
 
         let mut bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
         let entry_base = FILE_HEADER_SIZE;
-        bytes[entry_base + 4] = b'-';
+        bytes[entry_base + 4] = b'!';
 
         let err = read_tlk_from_bytes(&bytes).expect_err("read must fail");
         assert!(matches!(

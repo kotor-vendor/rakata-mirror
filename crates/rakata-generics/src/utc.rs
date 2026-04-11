@@ -37,7 +37,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i16, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
-use rakata_core::StrRef;
+use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -49,13 +49,13 @@ use thiserror::Error;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Utc {
     /// Creature template resref (`TemplateResRef`).
-    pub template_resref: String,
+    pub template_resref: ResRef,
     /// Creature tag (`Tag`).
     pub tag: String,
     /// Toolset/comment field (`Comment`).
     pub comment: String,
     /// Conversation resref (`Conversation`).
-    pub conversation: String,
+    pub conversation: ResRef,
     /// Localized first name (`FirstName`).
     pub first_name: GffLocalizedString,
     /// Localized last name (`LastName`).
@@ -109,7 +109,7 @@ pub struct Utc {
     /// Portrait ID (`PortraitId`).
     pub portrait_id: u16,
     /// Portrait resref override (`Portrait`).
-    pub portrait_resref: String,
+    pub portrait_resref: ResRef,
     /// Will save (`SaveWill`).
     pub save_will: u8,
     /// Fortitude save (`SaveFortitude`).
@@ -199,33 +199,33 @@ pub struct Utc {
     /// Deprecated textual subrace (`Subrace`).
     pub subrace_name: String,
     /// On-end-dialog script (`ScriptEndDialogu`).
-    pub on_end_dialog: String,
+    pub on_end_dialog: ResRef,
     /// On-blocked script (`ScriptOnBlocked`).
-    pub on_blocked: String,
+    pub on_blocked: ResRef,
     /// On-heartbeat script (`ScriptHeartbeat`).
-    pub on_heartbeat: String,
+    pub on_heartbeat: ResRef,
     /// On-notice script (`ScriptOnNotice`).
-    pub on_notice: String,
+    pub on_notice: ResRef,
     /// On-spell-at script (`ScriptSpellAt`).
-    pub on_spell: String,
+    pub on_spell: ResRef,
     /// On-attacked script (`ScriptAttacked`).
-    pub on_attacked: String,
+    pub on_attacked: ResRef,
     /// On-damaged script (`ScriptDamaged`).
-    pub on_damaged: String,
+    pub on_damaged: ResRef,
     /// On-disturbed script (`ScriptDisturbed`).
-    pub on_disturbed: String,
+    pub on_disturbed: ResRef,
     /// On-end-round script (`ScriptEndRound`).
-    pub on_end_round: String,
+    pub on_end_round: ResRef,
     /// On-dialogue script (`ScriptDialogue`).
-    pub on_dialog: String,
+    pub on_dialog: ResRef,
     /// On-spawn script (`ScriptSpawn`).
-    pub on_spawn: String,
+    pub on_spawn: ResRef,
     /// On-rested script (`ScriptRested`).
-    pub on_rested: String,
+    pub on_rested: ResRef,
     /// On-death script (`ScriptDeath`).
-    pub on_death: String,
+    pub on_death: ResRef,
     /// On-user-defined script (`ScriptUserDefine`).
-    pub on_user_defined: String,
+    pub on_user_defined: ResRef,
     /// Skill ranks from `SkillList`.
     pub skills: UtcSkills,
     /// Class entries from `ClassList`.
@@ -243,10 +243,10 @@ pub struct Utc {
 impl Default for Utc {
     fn default() -> Self {
         Self {
-            template_resref: String::new(),
+            template_resref: ResRef::blank(),
             tag: String::new(),
             comment: String::new(),
-            conversation: String::new(),
+            conversation: ResRef::blank(),
             first_name: GffLocalizedString::new(StrRef::invalid()),
             last_name: GffLocalizedString::new(StrRef::invalid()),
             age: 0,
@@ -273,7 +273,7 @@ impl Default for Utc {
             movement_rate: 0,
             soundset_id: 0,
             portrait_id: 0,
-            portrait_resref: String::new(),
+            portrait_resref: ResRef::blank(),
             save_will: 0,
             save_fortitude: 0,
             morale: 0,
@@ -318,20 +318,20 @@ impl Default for Utc {
             lawfulness: 0,
             phenotype_id: 0,
             subrace_name: String::new(),
-            on_end_dialog: String::new(),
-            on_blocked: String::new(),
-            on_heartbeat: String::new(),
-            on_notice: String::new(),
-            on_spell: String::new(),
-            on_attacked: String::new(),
-            on_damaged: String::new(),
-            on_disturbed: String::new(),
-            on_end_round: String::new(),
-            on_dialog: String::new(),
-            on_spawn: String::new(),
-            on_rested: String::new(),
-            on_death: String::new(),
-            on_user_defined: String::new(),
+            on_end_dialog: ResRef::blank(),
+            on_blocked: ResRef::blank(),
+            on_heartbeat: ResRef::blank(),
+            on_notice: ResRef::blank(),
+            on_spell: ResRef::blank(),
+            on_attacked: ResRef::blank(),
+            on_damaged: ResRef::blank(),
+            on_disturbed: ResRef::blank(),
+            on_end_round: ResRef::blank(),
+            on_dialog: ResRef::blank(),
+            on_spawn: ResRef::blank(),
+            on_rested: ResRef::blank(),
+            on_death: ResRef::blank(),
+            on_user_defined: ResRef::blank(),
             skills: UtcSkills::default(),
             classes: Vec::new(),
             special_abilities: Vec::new(),
@@ -551,14 +551,14 @@ impl Utc {
         upsert_field(
             &mut root,
             "TemplateResRef",
-            GffValue::ResRef(self.template_resref.clone()),
+            GffValue::ResRef(self.template_resref),
         );
         upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(&mut root, "Comment", GffValue::String(self.comment.clone()));
         upsert_field(
             &mut root,
             "Conversation",
-            GffValue::ResRef(self.conversation.clone()),
+            GffValue::ResRef(self.conversation),
         );
         upsert_field(
             &mut root,
@@ -652,7 +652,7 @@ impl Utc {
         upsert_field(
             &mut root,
             "Portrait",
-            GffValue::ResRef(self.portrait_resref.clone()),
+            GffValue::ResRef(self.portrait_resref),
         );
         upsert_field(&mut root, "SaveWill", GffValue::UInt8(self.save_will));
         upsert_field(
@@ -786,72 +786,56 @@ impl Utc {
         upsert_field(
             &mut root,
             "ScriptEndDialogu",
-            GffValue::ResRef(self.on_end_dialog.clone()),
+            GffValue::ResRef(self.on_end_dialog),
         );
         upsert_field(
             &mut root,
             "ScriptOnBlocked",
-            GffValue::ResRef(self.on_blocked.clone()),
+            GffValue::ResRef(self.on_blocked),
         );
         upsert_field(
             &mut root,
             "ScriptHeartbeat",
-            GffValue::ResRef(self.on_heartbeat.clone()),
+            GffValue::ResRef(self.on_heartbeat),
         );
         upsert_field(
             &mut root,
             "ScriptOnNotice",
-            GffValue::ResRef(self.on_notice.clone()),
+            GffValue::ResRef(self.on_notice),
         );
-        upsert_field(
-            &mut root,
-            "ScriptSpellAt",
-            GffValue::ResRef(self.on_spell.clone()),
-        );
+        upsert_field(&mut root, "ScriptSpellAt", GffValue::ResRef(self.on_spell));
         upsert_field(
             &mut root,
             "ScriptAttacked",
-            GffValue::ResRef(self.on_attacked.clone()),
+            GffValue::ResRef(self.on_attacked),
         );
         upsert_field(
             &mut root,
             "ScriptDamaged",
-            GffValue::ResRef(self.on_damaged.clone()),
+            GffValue::ResRef(self.on_damaged),
         );
         upsert_field(
             &mut root,
             "ScriptDisturbed",
-            GffValue::ResRef(self.on_disturbed.clone()),
+            GffValue::ResRef(self.on_disturbed),
         );
         upsert_field(
             &mut root,
             "ScriptEndRound",
-            GffValue::ResRef(self.on_end_round.clone()),
+            GffValue::ResRef(self.on_end_round),
         );
         upsert_field(
             &mut root,
             "ScriptDialogue",
-            GffValue::ResRef(self.on_dialog.clone()),
+            GffValue::ResRef(self.on_dialog),
         );
-        upsert_field(
-            &mut root,
-            "ScriptSpawn",
-            GffValue::ResRef(self.on_spawn.clone()),
-        );
-        upsert_field(
-            &mut root,
-            "ScriptRested",
-            GffValue::ResRef(self.on_rested.clone()),
-        );
-        upsert_field(
-            &mut root,
-            "ScriptDeath",
-            GffValue::ResRef(self.on_death.clone()),
-        );
+        upsert_field(&mut root, "ScriptSpawn", GffValue::ResRef(self.on_spawn));
+        upsert_field(&mut root, "ScriptRested", GffValue::ResRef(self.on_rested));
+        upsert_field(&mut root, "ScriptDeath", GffValue::ResRef(self.on_death));
         upsert_field(
             &mut root,
             "ScriptUserDefine",
-            GffValue::ResRef(self.on_user_defined.clone()),
+            GffValue::ResRef(self.on_user_defined),
         );
 
         upsert_field(
@@ -1067,17 +1051,17 @@ pub struct UtcEquipmentItem {
     /// Equipment slot identifier from list struct id.
     pub slot_id: i32,
     /// Equipped item resref (`EquippedRes`).
-    pub resref: String,
+    pub resref: ResRef,
     /// Drop flag (`Dropable`).
     pub droppable: bool,
 }
 
 impl UtcEquipmentItem {
     /// Creates a new equipped-item entry.
-    pub fn new(slot_id: i32, resref: impl Into<String>) -> Self {
+    pub fn new(slot_id: i32, resref: ResRef) -> Self {
         Self {
             slot_id,
-            resref: resref.into(),
+            resref,
             droppable: false,
         }
     }
@@ -1093,11 +1077,7 @@ impl UtcEquipmentItem {
     fn to_struct(&self) -> GffStruct {
         let mut structure = GffStruct::new(self.slot_id);
 
-        upsert_field(
-            &mut structure,
-            "EquippedRes",
-            GffValue::ResRef(self.resref.clone()),
-        );
+        upsert_field(&mut structure, "EquippedRes", GffValue::ResRef(self.resref));
         if self.droppable {
             upsert_field(&mut structure, "Dropable", GffValue::UInt8(1));
         }
@@ -1112,7 +1092,7 @@ pub struct UtcInventoryItem {
     /// Inventory entry identifier from list struct id.
     pub entry_id: i32,
     /// Inventory item resref (`InventoryRes`).
-    pub resref: String,
+    pub resref: ResRef,
     /// Drop flag (`Dropable`).
     pub droppable: bool,
     /// Optional inventory grid X (`Repos_PosX`).
@@ -1123,10 +1103,10 @@ pub struct UtcInventoryItem {
 
 impl UtcInventoryItem {
     /// Creates a new inventory-item entry.
-    pub fn new(entry_id: i32, resref: impl Into<String>) -> Self {
+    pub fn new(entry_id: i32, resref: ResRef) -> Self {
         Self {
             entry_id,
-            resref: resref.into(),
+            resref,
             droppable: false,
             repos_pos_x: None,
             repos_pos_y: None,
@@ -1149,7 +1129,7 @@ impl UtcInventoryItem {
         upsert_field(
             &mut structure,
             "InventoryRes",
-            GffValue::ResRef(self.resref.clone()),
+            GffValue::ResRef(self.resref),
         );
         if self.droppable {
             upsert_field(&mut structure, "Dropable", GffValue::UInt8(1));
@@ -2220,9 +2200,9 @@ mod tests {
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut utc = read_utc_from_bytes(TEST_UTC).expect("fixture must parse");
         utc.tag = "Coorta_Mod".into();
-        utc.on_spawn = "k_new_spawn".into();
+        utc.on_spawn = ResRef::new("k_new_spawn").expect("valid test resref");
         utc.skills.persuade = 12;
-        utc.portrait_resref = "po_pfha01".into();
+        utc.portrait_resref = ResRef::new("po_pfha01").expect("valid test resref");
         utc.save_will = 11;
         utc.save_fortitude = 9;
         utc.morale = 8;
@@ -2240,12 +2220,12 @@ mod tests {
             spell_flags: 0b11,
             spell_caster_level: 7,
         }];
-        utc.equipment[0].resref = "g_a_class4001".into();
+        utc.equipment[0].resref = ResRef::new("g_a_class4001").expect("valid test resref");
         utc.equipment[0].droppable = false;
-        utc.inventory[0].resref = "g_w_blstrrfl01".into();
+        utc.inventory[0].resref = ResRef::new("g_w_blstrrfl01").expect("valid test resref");
         utc.inventory.push(UtcInventoryItem {
             entry_id: 4,
-            resref: "g_i_progspike01".into(),
+            resref: ResRef::new("g_i_progspike01").expect("valid test resref"),
             droppable: true,
             repos_pos_x: Some(4),
             repos_pos_y: Some(0),

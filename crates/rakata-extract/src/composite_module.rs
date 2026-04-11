@@ -390,7 +390,7 @@ impl CompositeModule {
         resref: &ResRef,
         resource_type: ResourceTypeCode,
     ) -> Option<ResolvedResource<'_>> {
-        let key = (resref.clone(), resource_type);
+        let key = (*resref, resource_type);
 
         if let Some(dialog_erf) = &self.dialog_erf {
             if let Some(&i) = self.dialog_erf_index.get(&key) {
@@ -398,7 +398,7 @@ impl CompositeModule {
                 trace_debug!(source = ?CompositeModuleSource::DialogErf, data_len = resource.data.len(), "composite module hit");
                 return Some(ResolvedResource {
                     source: CompositeModuleSource::DialogErf,
-                    resref: resref.clone(),
+                    resref: *resref,
                     resource_type,
                     data: resource.data.as_slice(),
                 });
@@ -411,7 +411,7 @@ impl CompositeModule {
                 trace_debug!(source = ?CompositeModuleSource::SupplementalRim, data_len = resource.data.len(), "composite module hit");
                 return Some(ResolvedResource {
                     source: CompositeModuleSource::SupplementalRim,
-                    resref: resref.clone(),
+                    resref: *resref,
                     resource_type,
                     data: resource.data.as_slice(),
                 });
@@ -427,7 +427,7 @@ impl CompositeModule {
                 trace_debug!(source = ?source, data_len = resource.data.len(), "composite module hit");
                 return Some(ResolvedResource {
                     source,
-                    resref: resref.clone(),
+                    resref: *resref,
                     resource_type,
                     data: resource.data.as_slice(),
                 });
@@ -440,7 +440,7 @@ impl CompositeModule {
                 trace_debug!(source = ?CompositeModuleSource::ModuleMod, data_len = resource.data.len(), "composite module hit");
                 return Some(ResolvedResource {
                     source: CompositeModuleSource::ModuleMod,
-                    resref: resref.clone(),
+                    resref: *resref,
                     resource_type,
                     data: resource.data.as_slice(),
                 });

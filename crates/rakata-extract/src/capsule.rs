@@ -99,7 +99,7 @@ impl Capsule {
 
     /// Returns the first matching payload for `(resref, type)`.
     pub fn resource(&self, resref: &ResRef, resource_type: ResourceTypeCode) -> Option<&[u8]> {
-        let &i = self.resource_index.get(&(resref.clone(), resource_type))?;
+        let &i = self.resource_index.get(&(*resref, resource_type))?;
         match &self.archive {
             CapsuleArchive::Erf(erf) => Some(erf.resources.get(i)?.data.as_slice()),
             CapsuleArchive::Rim(rim) => Some(rim.resources.get(i)?.data.as_slice()),

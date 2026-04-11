@@ -3,7 +3,7 @@ use std::str::FromStr;
 use thiserror::Error;
 
 /// Maximum number of ASCII characters for a KotOR resource reference.
-const MAX_RESREF_LEN: usize = 16;
+pub const MAX_RESREF_LEN: usize = 16;
 
 /// Error returned when constructing a [`ResRef`] fails validation.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -27,16 +27,23 @@ pub enum ResRefError {
 /// Canonicalized resource reference.
 ///
 /// KotOR resource references are case-insensitive identifiers with a maximum
-/// length of 16 characters. This type stores the lowercase canonical form.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+/// length of 16 characters. This type stores the lowercase canonical form as
+/// an inline fixed-size buffer, making it `Copy` and zero-allocation.
+///
+/// The valid character set is ASCII alphanumerics and underscore (`[A-Za-z0-9_]`).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "String", into = "String"))]
-pub struct ResRef(String);
+pub struct ResRef {
+    bytes: [u8; MAX_RESREF_LEN],
+    len: u8,
+}
 
 impl ResRef {
     /// Creates and validates a new resource reference.
     ///
-    /// Accepted characters are ASCII alphanumerics and underscore.
+    /// Accepted characters are ASCII alphanumerics and underscore. The input
+    /// is canonicalized to lowercase. An empty string produces a blank ResRef.
     pub fn new(value: impl AsRef<str>) -> Result<Self, ResRefError> {
         let raw = value.as_ref();
         if raw.len() > MAX_RESREF_LEN {
@@ -45,33 +52,80 @@ impl ResRef {
                 max: MAX_RESREF_LEN,
             });
         }
-        for ch in raw.chars() {
+        let mut bytes = [0u8; MAX_RESREF_LEN];
+        for (i, ch) in raw.chars().enumerate() {
             if !(ch.is_ascii_alphanumeric() || ch == '_') {
                 return Err(ResRefError::InvalidChar { ch });
             }
+            // All valid chars are single-byte ASCII, so i is also the byte index
+            // and u8::try_from is guaranteed to succeed.
+            bytes[i] = u8::try_from(ch.to_ascii_lowercase())
+                .expect("ASCII char is guaranteed to fit in u8");
         }
-        Ok(Self(raw.to_ascii_lowercase()))
+        let len = u8::try_from(raw.len()).expect("len already bounded by MAX_RESREF_LEN");
+        Ok(Self { bytes, len })
     }
 
     /// Returns an empty resource reference.
-    pub fn blank() -> Self {
-        Self(String::new())
+    pub const fn blank() -> Self {
+        Self {
+            bytes: [0u8; MAX_RESREF_LEN],
+            len: 0,
+        }
     }
 
     /// Returns the canonical lowercase string representation.
     pub fn as_str(&self) -> &str {
-        &self.0
+        // SAFETY-equivalent: all bytes in [0..len) are guaranteed to be ASCII
+        // (validated in `new`), so the slice is valid UTF-8.
+        std::str::from_utf8(&self.bytes[..usize::from(self.len)])
+            .expect("all bytes are validated ASCII during construction")
     }
 
     /// Returns `true` when the resource reference is empty.
-    pub fn is_blank(&self) -> bool {
-        self.0.is_empty()
+    pub const fn is_blank(&self) -> bool {
+        self.len == 0
+    }
+
+    /// Returns `true` when the resource reference is empty.
+    ///
+    /// Alias for [`is_blank`](Self::is_blank) matching the standard collection API.
+    pub const fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// Returns the length in bytes (equals character count since all content is ASCII).
+    #[allow(clippy::as_conversions)]
+    pub const fn len(&self) -> usize {
+        // u8 to usize is a lossless widening; usize::from is not yet const-stable
+        // as of 1.93, so `as` is the only option in a const context.
+        self.len as usize
     }
 }
 
-impl From<ResRef> for String {
-    fn from(val: ResRef) -> Self {
-        val.0
+impl std::fmt::Debug for ResRef {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ResRef({:?})", self.as_str())
+    }
+}
+
+impl Default for ResRef {
+    fn default() -> Self {
+        Self::blank()
+    }
+}
+
+impl Display for ResRef {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl FromStr for ResRef {
+    type Err = ResRefError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::new(s)
     }
 }
 
@@ -91,23 +145,27 @@ impl TryFrom<String> for ResRef {
     }
 }
 
-impl Default for ResRef {
-    fn default() -> Self {
-        Self::blank()
+impl From<ResRef> for String {
+    fn from(val: ResRef) -> Self {
+        val.as_str().to_owned()
     }
 }
 
-impl FromStr for ResRef {
-    type Err = ResRefError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Self::new(s)
+impl AsRef<str> for ResRef {
+    fn as_ref(&self) -> &str {
+        self.as_str()
     }
 }
 
-impl Display for ResRef {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+impl PartialEq<str> for ResRef {
+    fn eq(&self, other: &str) -> bool {
+        self.as_str() == other
+    }
+}
+
+impl PartialEq<&str> for ResRef {
+    fn eq(&self, other: &&str) -> bool {
+        self.as_str() == *other
     }
 }
 
@@ -131,5 +189,35 @@ mod tests {
     fn rejects_invalid_characters() {
         let err = ResRef::new("bad-name").expect_err("must fail");
         assert_eq!(err, ResRefError::InvalidChar { ch: '-' });
+    }
+
+    #[test]
+    fn blank_is_empty() {
+        let r = ResRef::blank();
+        assert!(r.is_blank());
+        assert_eq!(r.as_str(), "");
+        assert_eq!(r.len(), 0);
+    }
+
+    #[test]
+    fn max_length_accepted() {
+        let parsed = ResRef::new("a23456789_123456").expect("16 chars is valid");
+        assert_eq!(parsed.as_str(), "a23456789_123456");
+        assert_eq!(parsed.len(), 16);
+    }
+
+    #[test]
+    fn is_copy() {
+        fn takes_copy<T: Copy>(_: T) {}
+        takes_copy(ResRef::blank());
+    }
+
+    #[test]
+    fn roundtrip_through_string() {
+        let original = ResRef::new("test_resref").expect("valid");
+        let s: String = original.into();
+        assert_eq!(s, "test_resref");
+        let back: ResRef = s.try_into().expect("valid");
+        assert_eq!(back, original);
     }
 }

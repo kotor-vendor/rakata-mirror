@@ -94,7 +94,7 @@ impl KeyFile {
         resref: &ResRef,
         resource_type: ResourceTypeCode,
     ) -> Option<&KeyResourceEntry> {
-        let &index = self.resource_index.get(&(resref.clone(), resource_type))?;
+        let &index = self.resource_index.get(&(*resref, resource_type))?;
         self.key.resources.get(index)
     }
 

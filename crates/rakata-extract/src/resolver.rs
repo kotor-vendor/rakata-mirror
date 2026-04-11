@@ -262,7 +262,7 @@ impl OverrideSource {
                 value: resref.to_string(),
                 source,
             })?;
-            let key = (canonical.clone(), resource_type);
+            let key = (canonical, resource_type);
 
             if let Some(kept_index) = this.key_index.get(&key).copied() {
                 trace_debug!(
@@ -281,12 +281,12 @@ impl OverrideSource {
 
             let index = this.entries.len();
             this.entries.push(OverrideEntry {
-                resref: canonical.clone(),
+                resref: canonical,
                 resource_type,
                 data,
                 source_label,
             });
-            this.key_index.insert((canonical, resource_type), index);
+            this.key_index.insert(key, index);
             Ok(())
         }
         add_entry_inner(self, resref, resource_type, data, source_label)
@@ -302,7 +302,7 @@ impl OverrideSource {
     pub fn resolve(&self, resref: &ResRef, resource_type: ResourceTypeCode) -> Option<&[u8]> {
         let resolved = self
             .key_index
-            .get(&(resref.clone(), resource_type))
+            .get(&(*resref, resource_type))
             .and_then(|index| self.entries.get(*index))
             .map(|entry| entry.data.as_slice());
         trace_debug!(resolved = resolved.is_some(), "override lookup complete");
@@ -382,9 +382,7 @@ impl<'a> KeyBifSource<'a> {
         resref: &ResRef,
         resource_type: ResourceTypeCode,
     ) -> Option<(u32, ResourceId, &'a [u8])> {
-        let &key_index = self
-            .key_resource_index
-            .get(&(resref.clone(), resource_type))?;
+        let &key_index = self.key_resource_index.get(&(*resref, resource_type))?;
         let key_entry = self.key.resources.get(key_index)?;
         let bif_index = key_entry.bif_index();
         let bif = self.bif_for_index(bif_index)?;
@@ -454,7 +452,7 @@ impl<'a> Resolver<'a> {
                 trace_debug!(source = "override", data_len = data.len(), "resolver hit");
                 Some(ResolverResult {
                     provenance: ResolutionProvenance::Override,
-                    resref: resref.clone(),
+                    resref: *resref,
                     resource_type,
                     data: Cow::Borrowed(data),
                 })
@@ -487,7 +485,7 @@ impl<'a> Resolver<'a> {
                         bif_index,
                         resource_id,
                     },
-                    resref: resref.clone(),
+                    resref: *resref,
                     resource_type,
                     data: Cow::Borrowed(data),
                 })
@@ -510,7 +508,7 @@ impl<'a> Resolver<'a> {
                                 bif_index,
                                 resource_id,
                             },
-                            resref: resref.clone(),
+                            resref: *resref,
                             resource_type,
                             data: Cow::Owned(data),
                         })

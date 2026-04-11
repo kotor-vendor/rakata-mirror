@@ -75,7 +75,7 @@ pub fn validate_schema(
                 rule_id: "SCHEMA-003",
                 field: field_path,
                 severity: Severity::Info,
-                message: "field not recognized by K1 engine".to_string(),
+                message: "field not recognized by K1 engine".into(),
             });
         }
     }

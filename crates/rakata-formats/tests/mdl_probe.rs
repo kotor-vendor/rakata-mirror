@@ -49,11 +49,11 @@ fn test_read_vanilla_c_dewback() {
         "root should have identity quaternion [w=1, x=0, y=0, z=0]"
     );
 
-    // Verify hierarchy — count all nodes recursively
+    // Verify hierarchy - count all nodes recursively
     let total = count_nodes(&mdl.root_node);
     assert_eq!(total, 102, "recursive node count should match header");
 
-    // Verify node type distribution — dewback has skin nodes for the body
+    // Verify node type distribution - dewback has skin nodes for the body
     let mut skin_count = 0;
     let mut mesh_count = 0;
     let mut base_count = 0;

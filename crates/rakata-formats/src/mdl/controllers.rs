@@ -6,7 +6,7 @@
 /// are provided for Ghidra-verified types; unknown codes are preserved
 /// losslessly for roundtrip fidelity.
 ///
-/// Controller type codes are node-type-specific — the same numeric value may
+/// Controller type codes are node-type-specific - the same numeric value may
 /// have different semantic meaning on different node types (e.g., Light vs
 /// Emitter). The base node types (Position, Orientation, Scale) are shared
 /// across all node types.

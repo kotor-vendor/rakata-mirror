@@ -33,7 +33,7 @@ fn fixtures_dir() -> std::path::PathBuf {
 /// The table uses K1-style layout conventions (`drives=1`, `build_year=103`
 /// for 2003) with three BIF entries and a handful of resource entries covering
 /// a range of resource types.  No actual game asset filenames or resource names
-/// are included — every value is fabricated for test coverage.
+/// are included - every value is fabricated for test coverage.
 #[test]
 #[ignore]
 fn generate_test_key() {

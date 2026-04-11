@@ -6,13 +6,13 @@
 //! node's headers and type-specific extra data are parsed, and mesh nodes
 //! collect an `MdxMeshInfo` descriptor with stride, vertex count, and
 //! per-attribute byte offsets. Vertex attribute arrays are left empty at this
-//! stage — only structural metadata is captured.
+//! stage - only structural metadata is captured.
 //!
 //! **Pass 2 (MDX vertex population):** After the full tree is built, vertex
 //! data is populated from the MDX buffer (or from MDL content-blob fallback
 //! positions when no MDX is present). Meshes are visited in non-skin-first
-//! order — all non-skin meshes in DFS order, then all skin meshes in DFS
-//! order — matching the BioWare engine's canonical MDX layout. A cumulative
+//! order - all non-skin meshes in DFS order, then all skin meshes in DFS
+//! order - matching the BioWare engine's canonical MDX layout. A cumulative
 //! cursor advances through the MDX buffer, reading interleaved vertex
 //! attributes and skipping terminator/alignment padding between meshes.
 //!
@@ -244,7 +244,7 @@ fn read_mdl_from_cursor<R: Read + Seek>(
     // Files produced by mdlops (DFS order) or PyKotor (node-ID order) with
     // mixed skin/non-skin mesh nodes will get vertex data misassigned.
     //
-    // Future: detect ordering via sentinel float scanning — check for 10M/1M
+    // Future: detect ordering via sentinel float scanning - check for 10M/1M
     // sentinel values at expected positions for each candidate ordering, pick
     // the one that matches. See vanilla-inspector's `diagnose_mdx_strategies()`
     // for the 10-strategy approach.
@@ -311,7 +311,7 @@ fn read_mdl_from_cursor<R: Read + Seek>(
 
 /// Reads controller key headers and their associated keyframe data.
 ///
-/// Used by both geometry nodes and animation nodes — the binary format
+/// Used by both geometry nodes and animation nodes - the binary format
 /// is identical. Each controller key header is 16 bytes.
 /// Result of reading controller arrays from a node header.
 ///
@@ -371,9 +371,9 @@ fn read_controllers(
             // Decode column_count to determine actual values per keyframe row.
             //
             // The raw byte encodes:
-            //   - Lower 4 bits: base column count
-            //   - Bit 4 (0x10): Bezier flag (3x control point triplets)
-            //   - Special case: ORIENTATION with raw == 2 means integral
+            // - Lower 4 bits: base column count
+            // - Bit 4 (0x10): Bezier flag (3x control point triplets)
+            // - Special case: ORIENTATION with raw == 2 means integral
             //     compressed quaternion (1 u32 per row, stored as f32 bits)
             //
             // See kotorblender reader.py load_controllers() for reference.
@@ -576,10 +576,10 @@ fn read_anim_events(
 fn read_anim_node(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAnimNode, MdlError> {
     check_slice_in_bounds(bytes, offset, NODE_HEADER_SIZE, "anim_node_header")?;
 
-    // +0x02: node_number — maps this animation node to its geometry counterpart.
+    // +0x02: node_number - maps this animation node to its geometry counterpart.
     let node_number = read_u16(bytes, offset + 0x02)?;
 
-    // +0x04: name_index — index into the model's name table.
+    // +0x04: name_index - index into the model's name table.
     let name_index = usize::from(read_u16(bytes, offset + node_offsets::NODE_ID)?);
     let name = if name_index < names.len() {
         names[name_index].clone()
@@ -675,7 +675,7 @@ fn read_node(
     let py = read_f32(bytes, offset + node_offsets::POS_X + 4)?;
     let pz = read_f32(bytes, offset + node_offsets::POS_X + 8)?;
 
-    // Orientation quaternion (w, x, y, z) — Ghidra-verified field order
+    // Orientation quaternion (w, x, y, z) - Ghidra-verified field order
     let rw = read_f32(bytes, offset + node_offsets::ORIENTATION_W)?;
     let rx = read_f32(bytes, offset + node_offsets::ORIENTATION_W + 4)?;
     let ry = read_f32(bytes, offset + node_offsets::ORIENTATION_W + 8)?;
@@ -847,7 +847,7 @@ fn read_node(
 }
 
 // ---------------------------------------------------------------------------
-// Mesh header (Pass 1 — no MDX reading)
+// Mesh header (Pass 1 - no MDX reading)
 // ---------------------------------------------------------------------------
 
 fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo), MdlError> {
@@ -865,8 +865,8 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
         "face_count",
     )?;
 
-    // +0x98: vertex_indices — dead field, skipped.
-    // +0xA4: left_over_faces — always empty, skipped.
+    // +0x98: vertex_indices - dead field, skipped.
+    // +0xA4: left_over_faces - always empty, skipped.
 
     let vertex_indices_count_ptr = checked_to_usize(
         read_u32(bytes, offset + mesh_offsets::VERTEX_INDICES_COUNT_ARRAY_PTR)?,
@@ -881,7 +881,7 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
         offset + mesh_offsets::VERTEX_INDICES_COUNT_ARRAY_ALLOC,
     )?;
 
-    // +0xBC: mdx_offsets — data derived from faces, only count/ptr used for reading.
+    // +0xBC: mdx_offsets - data derived from faces, only count/ptr used for reading.
     let _mdx_offsets_count = read_u32(bytes, offset + mesh_offsets::MDX_OFFSETS_ARRAY_COUNT)?;
     let _mdx_offsets_alloc = read_u32(bytes, offset + mesh_offsets::MDX_OFFSETS_ARRAY_ALLOC)?;
 
@@ -979,7 +979,7 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
     let beaming = read_u8(bytes, offset + mesh_offsets::BEAMING)? != 0;
     let total_surface_area = read_f32(bytes, offset + mesh_offsets::TOTAL_SURFACE_AREA)?;
 
-    // Read Faces — MaxFace is 32 bytes per entry.
+    // Read Faces - MaxFace is 32 bytes per entry.
     let mut faces = Vec::with_capacity(face_count);
     if face_count > 0 && face_offset > 0 {
         if face_offset + (face_count * MAX_FACE_SIZE) <= bytes.len() {
@@ -1019,7 +1019,7 @@ fn read_mesh_header(bytes: &[u8], offset: usize) -> Result<(MdlMesh, MdxMeshInfo
     // These 5 fields are now stored as typed values rather than raw blobs.
     // See `docs/notes/mesh_derived_fields.md` for full documentation.
 
-    // +0x98: Dead field (always zeros in KotOR). Skipped — writer emits zeros.
+    // +0x98: Dead field (always zeros in KotOR). Skipped - writer emits zeros.
 
     // +0xC8: Inverted counter (single u32 data value).
     let inverted_counter = if index_buffer_pools_count > 0 && index_buffer_pools_ptr > 0 {
@@ -1277,7 +1277,7 @@ fn read_mdx_vertices(mdx: &[u8], info: &MdxMeshInfo) -> Result<MdxVertexData, Md
     // Clamp vertex_count to actual vertex data length. Vanilla item models
     // may declare more vertices than the MDX buffer contains (shared buffer
     // truncation). The typed vertex_count must match the actual data arrays
-    // for roundtrip fidelity — the writer uses vertex_count to size the MDX
+    // for roundtrip fidelity - the writer uses vertex_count to size the MDX
     // output region, and over-declaring causes cross-contamination between
     // meshes on re-read.
     let actual_vertex_count = data
@@ -1675,7 +1675,7 @@ fn read_light_header(bytes: &[u8], offset: usize) -> Result<MdlLight, MdlError> 
 
 /// Reads an Emitter node header (224 extra bytes after the base node header).
 ///
-/// All fields are inline fixed-size data — no pointer relocation needed.
+/// All fields are inline fixed-size data - no pointer relocation needed.
 /// See `docs/notes/mdl_mdx.md` §Non-Mesh Node Type Structs.
 fn read_emitter_header(bytes: &[u8], offset: usize) -> Result<super::types::MdlEmitter, MdlError> {
     check_slice_in_bounds(bytes, offset, EMITTER_EXTRA_SIZE, "emitter_header")?;
@@ -1701,7 +1701,7 @@ fn read_emitter_header(bytes: &[u8], offset: usize) -> Result<super::types::MdlE
     let frame_blending = read_u8(bytes, offset + 0xBA)? != 0;
     let depth_texture_name = read_fixed_string(bytes, offset + 0xBB, 16);
 
-    // +0xCB..+0xE0: 21 bytes reserved/padding — read verbatim
+    // +0xCB..+0xE0: 21 bytes reserved/padding - read verbatim
     let mut reserved = [0u8; 21];
     reserved.copy_from_slice(&bytes[offset + 0xCB..offset + 0xE0]);
 
@@ -1796,16 +1796,16 @@ fn read_dangly_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlDa
 /// three CExoArrayList arrays (qbone, tbone, bone_constant_indices), and the
 /// fixed-size bone_node_numbers array.
 ///
-/// All fields are fully typed — no raw blob is preserved.
+/// All fields are fully typed - no raw blob is preserved.
 ///
 /// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
 fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin, MdlError> {
     check_slice_in_bounds(bytes, offset, SKIN_EXTRA_SIZE, "skin_extra")?;
 
     // Weights CExoArrayList header at +0x00: ptr, count, alloc (12 bytes).
-    // Always zeros in vanilla binary files — engine uses MDX bone data instead.
+    // Always zeros in vanilla binary files - engine uses MDX bone data instead.
     // SkinVertexWeight (52 bytes/element) is only populated by the ASCII parser.
-    // Weights CExoArrayList at +0x00: always zeros in binary — writer emits zeros.
+    // Weights CExoArrayList at +0x00: always zeros in binary - writer emits zeros.
 
     // MDX per-vertex bone weight/index offsets at +0x0C/+0x10.
     let mdx_bone_weights_offset = read_i32(bytes, offset + skin_offsets::MDX_BONE_WEIGHTS_OFFSET)?;
@@ -1884,7 +1884,7 @@ fn read_skin_extra(bytes: &[u8], offset: usize, mesh: MdlMesh) -> Result<MdlSkin
     }
 
     // +0x60..+0x63: Padding (leaked runtime pointers in ~74 vanilla models).
-    // Writer emits zeros — this is garbage data the engine doesn't read.
+    // Writer emits zeros - this is garbage data the engine doesn't read.
 
     Ok(MdlSkin {
         mesh,
@@ -1971,7 +1971,7 @@ fn read_anim_mesh_extra(
 ///
 /// The 4-byte extra header contains a single pointer to the AABB binary
 /// search tree root. The tree is parsed recursively by following child
-/// pointers — each node is 40 bytes containing bounding box, child
+/// pointers - each node is 40 bytes containing bounding box, child
 /// pointers, face index, and split direction flags.
 ///
 /// See `docs/notes/mdl_mdx.md` §AABB Tree Node Layout.
@@ -2048,7 +2048,7 @@ fn read_aabb_tree(bytes: &[u8], ptr: usize) -> Result<AabbNode, MdlError> {
 /// Reads Saber extension fields (20 extra bytes after the TriMesh header).
 ///
 /// The 20-byte extra header contains 3 relocated data pointers and 2 runtime
-/// GL pool IDs. All fields are preserved as raw bytes — the data pointers
+/// GL pool IDs. All fields are preserved as raw bytes - the data pointers
 /// contain file-relative offsets and the GL pool IDs are runtime-only values.
 ///
 /// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.

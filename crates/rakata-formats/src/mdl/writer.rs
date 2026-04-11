@@ -228,7 +228,7 @@ impl MdlWriter {
         // 5c. Write Animations (after geometry nodes, before header backpatch).
         let (anim_arr_ptr, anim_arr_count) = self.write_animations(&mdl.animations)?;
 
-        // 6. Backpatch Header — write all fields explicitly.
+        // 6. Backpatch Header - write all fields explicitly.
 
         // --- Geometry header (+0x00..+0x4F) ---
         self.seek_to(header_start, header_offsets::FN_PTR1);
@@ -549,9 +549,9 @@ impl MdlWriter {
         // total_num_nodes at +0x2C
         write_u32(&mut self.buffer, total_nodes)?;
 
-        // runtime_arr1 at +0x30 (12 bytes zeros) — already zero from init
+        // runtime_arr1 at +0x30 (12 bytes zeros) - already zero from init
         self.buffer.write_all(&[0u8; 12])?;
-        // runtime_arr2 at +0x3C (12 bytes zeros) — already zero from init
+        // runtime_arr2 at +0x3C (12 bytes zeros) - already zero from init
         self.buffer.write_all(&[0u8; 12])?;
         // ref_count at +0x48
         write_u32(&mut self.buffer, 0)?;
@@ -656,7 +656,7 @@ impl MdlWriter {
         // +0x0C: parent pointer
         write_u32(&mut self.buffer, parent_node_offset.unwrap_or(0))?;
 
-        // +0x10: position (3 × f32) — animation nodes use identity transform
+        // +0x10: position (3 × f32) - animation nodes use identity transform
         write_f32(&mut self.buffer, 0.0)?;
         write_f32(&mut self.buffer, 0.0)?;
         write_f32(&mut self.buffer, 0.0)?;
@@ -888,7 +888,7 @@ impl MdlWriter {
         write_f32(&mut self.buffer, node.position[1])?;
         write_f32(&mut self.buffer, node.position[2])?;
 
-        // Orientation quaternion (w, x, y, z) — direct, no swizzle
+        // Orientation quaternion (w, x, y, z) - direct, no swizzle
         self.seek_to(header_pos, node_offsets::ORIENTATION_W);
         write_f32(&mut self.buffer, node.rotation[0])?; // w
         write_f32(&mut self.buffer, node.rotation[1])?; // x
@@ -1178,7 +1178,7 @@ impl MdlWriter {
     /// Writes face array data and backpatches the mesh header's face pointer.
     ///
     /// Must be called after all contiguous headers (mesh + subtype) are written,
-    /// so the array data sits after the header block — matching the binary format
+    /// so the array data sits after the header block - matching the binary format
     /// layout where headers are contiguous and data follows.
     fn write_mesh_arrays(
         &mut self,
@@ -1216,11 +1216,11 @@ impl MdlWriter {
         // --- Write TriMesh internal CExoArrayList data payloads ---
         //
         // The 5 CExoArrayLists at +0x98..+0xC8:
-        //   +0x98 vertex_indices      — dead in KotOR, always zeros
-        //   +0xA4 left_over_faces     — always empty in vanilla (ptr=0, count=0)
-        //   +0xB0 vertex_indices_count — single u32 (face_count*3) or embedded positions
-        //   +0xBC mdx_offsets         — single u32 content pointer → packed u16 face indices
-        //   +0xC8 index_buffer_pools  — single u32 inverted counter
+        //   +0x98 vertex_indices - dead in KotOR, always zeros
+        //   +0xA4 left_over_faces - always empty in vanilla (ptr=0, count=0)
+        //   +0xB0 vertex_indices_count - single u32 (face_count*3) or embedded positions
+        //   +0xBC mdx_offsets - single u32 content pointer -> packed u16 face indices
+        //   +0xC8 index_buffer_pools - single u32 inverted counter
         //
         // Corpus analysis (76,767 meshes): vertex_indices and left_over_faces
         // are ALWAYS ptr=0 in vanilla. Only the last 3 have data payloads.
@@ -1232,9 +1232,9 @@ impl MdlWriter {
         //
         // See `docs/notes/mesh_derived_fields.md` for full documentation.
 
-        // +0x98: vertex_indices — dead field, always zeros (already zeroed from init).
+        // +0x98: vertex_indices - dead field, always zeros (already zeroed from init).
 
-        // +0xA4: left_over_faces — always empty in vanilla binary files.
+        // +0xA4: left_over_faces - always empty in vanilla binary files.
         self.backpatch_cexolist(
             mesh_header_pos,
             mesh_offsets::LEFT_OVER_FACES_ARRAY_PTR,
@@ -1251,7 +1251,7 @@ impl MdlWriter {
 
         let mut vertex_indices_count_data_ptr = 0u32;
 
-        // +0xB0: vertex_indices_count — single u32 (face_count*3) or embedded positions.
+        // +0xB0: vertex_indices_count - single u32 (face_count*3) or embedded positions.
         if can_embed_positions {
             let ptr = self.content_position()?;
             vertex_indices_count_data_ptr = ptr;
@@ -1289,7 +1289,7 @@ impl MdlWriter {
             )?;
         }
 
-        // +0xBC: mdx_offsets — single u32 content pointer to packed u16 face indices.
+        // +0xBC: mdx_offsets - single u32 content pointer to packed u16 face indices.
         if face_count > 0 {
             let ptr = self.content_position()?;
             write_u32(&mut self.buffer, 0)?; // placeholder, backpatched below
@@ -1310,7 +1310,7 @@ impl MdlWriter {
             )?;
         }
 
-        // +0xC8: index_buffer_pools — inverted counter value.
+        // +0xC8: index_buffer_pools - inverted counter value.
         if mesh.inverted_counter > 0 || face_count > 0 {
             let ptr = self.content_position()?;
             write_u32(&mut self.buffer, mesh.inverted_counter)?;
@@ -1344,7 +1344,7 @@ impl MdlWriter {
         }
 
         // NOTE: shared_index_offset/pool/size/indices_per_face already written
-        // in write_mesh_header() — no need to repeat here.
+        // in write_mesh_header() - no need to repeat here.
 
         let embedded_pos_ptr = if can_embed_positions && vertex_indices_count_data_ptr > 0 {
             Some(vertex_indices_count_data_ptr.saturating_add(4))
@@ -1451,7 +1451,7 @@ impl MdlWriter {
     /// data was written.
     ///
     /// The canonical layout order follows the engine's `InternalPostProcess`:
-    /// position → normal → vertex_colors → UV1 → UV2 → UV3 → UV4 → tangent_space.
+    /// position -> normal -> vertex_colors -> UV1 -> UV2 -> UV3 -> UV4 -> tangent_space.
     fn write_mesh_mdx_data(
         &mut self,
         mesh: &super::MdlMesh,
@@ -1488,7 +1488,7 @@ impl MdlWriter {
         // points deep into a shared MDX buffer and the reader truncates when
         // data runs out. The writer must only emit the vertices we have.
         //
-        // All populated attribute arrays must have the same length — if they
+        // All populated attribute arrays must have the same length - if they
         // disagree, that's an actual data error.
         let mut effective_vertex_count = vertex_count;
         macro_rules! clamp_attr {
@@ -1622,7 +1622,7 @@ impl MdlWriter {
 
         let canonical_stride = current_byte;
 
-        // Compute flags (vertex colors have no flag bit — presence is
+        // Compute flags (vertex colors have no flag bit - presence is
         // determined by offset != -1, per InternalPostProcess evidence).
         let mut canonical_flags = 0u32;
         if has_pos {
@@ -1808,7 +1808,7 @@ impl MdlWriter {
             self.mdx_buffer.write_all(&zeros)?;
         }
 
-        // Save position before alignment — the final mesh's padding will be
+        // Save position before alignment - the final mesh's padding will be
         // trimmed by truncating to this position after all nodes are written.
         self.mdx_pre_align_pos = self.mdx_buffer.position();
 
@@ -1854,7 +1854,7 @@ impl MdlWriter {
             write_u16(&mut self.buffer, n)?;
         }
 
-        // +0x60..+0x63: Padding — write zeros (vanilla has leaked pointers here
+        // +0x60..+0x63: Padding - write zeros (vanilla has leaked pointers here
         // in ~74 models, but the engine never reads this field).
 
         self.buffer.set_position(save);
@@ -2334,7 +2334,7 @@ impl MdlWriter {
         // depth_texture_name: char[16] at +0xBB
         self.write_fixed_string(&emitter.depth_texture_name, 16)?;
 
-        // Reserved: 21 bytes at +0xCB..+0xE0 — write verbatim
+        // Reserved: 21 bytes at +0xCB..+0xE0 - write verbatim
         self.buffer.write_all(&emitter.reserved)?;
 
         Ok(())

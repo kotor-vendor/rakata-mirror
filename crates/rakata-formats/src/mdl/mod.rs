@@ -378,7 +378,7 @@ pub(crate) mod light_offsets {
     /// Flare radius (f32). Extra +0x00.
     pub const FLARE_RADIUS: usize = 0x00;
     /// Texture SafePointers CExoArrayList (12 bytes, runtime-only). Extra +0x04.
-    /// Zeroed on disk — populated at runtime by `AurTextureGetReference`.
+    /// Zeroed on disk - populated at runtime by `AurTextureGetReference`.
     pub const TEXTURE_SAFE_PTRS_PTR: usize = 0x04;
     /// Flare sizes CExoArrayList pointer (u32, relocated). Extra +0x10.
     pub const FLARE_SIZES_PTR: usize = 0x10;
@@ -568,7 +568,7 @@ pub(crate) mod mesh_offsets {
     pub const TEXTURE_1: usize = 0x78;
 
     /// `vertex_indices` CExoArrayList pointer (u32, relocated). Extra +0x98.
-    /// Dead field in KotOR — always zeros. Reader/writer skip it.
+    /// Dead field in KotOR - always zeros. Reader/writer skip it.
     #[allow(dead_code)]
     pub const VERTEX_INDICES_ARRAY_PTR: usize = 0x98;
     /// `vertex_indices` CExoArrayList count (u32). Extra +0x9C.
@@ -661,7 +661,7 @@ pub(crate) mod mesh_offsets {
 
     /// Total surface area (f32). Extra +0x13C.
     ///
-    /// Computed by `ComputeLocalSurfaceArea` during ASCII→binary post-processing.
+    /// Computed by `ComputeLocalSurfaceArea` during ASCII->binary post-processing.
     /// In binary MDL files, preserved as-is from the file.
     pub const TOTAL_SURFACE_AREA: usize = 0x13C;
 
@@ -742,7 +742,7 @@ pub(crate) mod mesh_offsets {
 pub(crate) mod skin_offsets {
     /// Weights CExoArrayList header start (12 bytes). Extra +0x00.
     ///
-    /// Always zeros in vanilla binary files — the engine's `SkinVertexWeight`
+    /// Always zeros in vanilla binary files - the engine's `SkinVertexWeight`
     /// array is only populated by the ASCII text parser.
     #[allow(dead_code)]
     pub const WEIGHTS_PTR: usize = 0x00;
@@ -767,7 +767,7 @@ pub(crate) mod skin_offsets {
     /// Inverse bind rotation CExoArrayList pointer (u32, relocated). Extra +0x1C.
     ///
     /// Points to an array of Quaternion (4 × f32 = 16 bytes each).
-    /// One entry per bone — transforms from bone space to model space.
+    /// One entry per bone - transforms from bone space to model space.
     pub const QBONE_REF_INV_PTR: usize = 0x1C;
     /// Number of inverse bind rotations (u32, CExoArrayList.size). Extra +0x20.
     pub const QBONE_REF_INV_COUNT: usize = 0x20;
@@ -775,7 +775,7 @@ pub(crate) mod skin_offsets {
     /// Inverse bind translation CExoArrayList pointer (u32, relocated). Extra +0x28.
     ///
     /// Points to an array of Vector (3 × f32 = 12 bytes each).
-    /// One entry per bone — translation from bone space to model space.
+    /// One entry per bone - translation from bone space to model space.
     pub const TBONE_REF_INV_PTR: usize = 0x28;
     /// Number of inverse bind translations (u32, CExoArrayList.size). Extra +0x2C.
     pub const TBONE_REF_INV_COUNT: usize = 0x2C;
@@ -820,9 +820,9 @@ pub(crate) mod anim_mesh_offsets {
     // 0x18: CExoArrayList allocated count (ignored)
 
     // +0x1C..+0x37: Runtime-only fields with no ASCII parser names.
-    // Verified via `InputBinary::ResetAnim` (`0x004a0060`) — relocated if
+    // Verified via `InputBinary::ResetAnim` (`0x004a0060`) - relocated if
     // their size-guard counts are non-zero. `InternalParseField` (`0x0046a240`)
-    // only exposes "sampleperiod", "animverts", "animtverts" — these 6 fields
+    // only exposes "sampleperiod", "animverts", "animtverts" - these 6 fields
     // have NO ASCII names. xoreos NWN calls the last 4 `offAnimVertices`,
     // `offAnimTextureVertices`, `verticesCount`, `textureVerticesCount`.
     //
@@ -911,7 +911,7 @@ pub(crate) mod saber_offsets {
 
 /// Fixed number of saber vertices per blade mesh.
 ///
-/// All lightsaber models use exactly 176 vertices — confirmed by
+/// All lightsaber models use exactly 176 vertices - confirmed by
 /// kotorblender (`NUM_SABER_VERTS = 176`), reone (`kNumSaberSegments = 20`,
 /// `kNumSaberSegmentVertices = 4`, computed layout), and vanilla K1 hex dumps.
 pub(crate) const NUM_SABER_VERTS: usize = 176;
@@ -1141,7 +1141,7 @@ pub struct MdlAnimation {
 
 /// The high-level MDL container.
 ///
-/// Every field is fully typed — the reader extracts all meaningful header
+/// Every field is fully typed - the reader extracts all meaningful header
 /// data and the writer produces correct binary output from these fields alone.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mdl {
@@ -1191,7 +1191,7 @@ pub struct Mdl {
 
 /// Result of writing an MDL model with its companion MDX vertex data.
 ///
-/// The MDL and MDX files are always written as a pair — the MDL contains
+/// The MDL and MDX files are always written as a pair - the MDL contains
 /// header references to vertex data stored in the MDX buffer.
 #[derive(Debug, Clone)]
 pub struct MdlWriteResult {

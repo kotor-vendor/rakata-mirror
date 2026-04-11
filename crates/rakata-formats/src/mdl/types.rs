@@ -219,7 +219,7 @@ pub struct MdlMesh {
     pub positions: Vec<[f32; 3]>,
     /// Vertex normals (3×f32: x, y, z). MDX flag 0x20.
     pub normals: Vec<[f32; 3]>,
-    /// Vertex colors (4×u8: R, G, B, A). No flag bit — offset != -1 indicates presence.
+    /// Vertex colors (4×u8: R, G, B, A). No flag bit - offset != -1 indicates presence.
     pub vertex_colors: Vec<[u8; 4]>,
     /// Primary UV coordinates (2×f32: u, v). MDX flag 0x02.
     pub uv1: Vec<[f32; 2]>,
@@ -615,7 +615,7 @@ impl Default for MdlLight {
 /// Emitter node data.
 ///
 /// Binary layout: 224 extra bytes (0xE0) after the 80-byte base node header.
-/// All fields are inline fixed-size data with no pointers — no relocation
+/// All fields are inline fixed-size data with no pointers - no relocation
 /// needed (only `ResetMdlNodeParts` is called, not a type-specific Reset).
 ///
 /// The `update` field is architecturally significant: it determines which
@@ -648,10 +648,10 @@ pub struct MdlEmitter {
     /// Emitter update type string (up to 32 chars). Extra offset +0x20.
     ///
     /// Determines which runtime emitter class is instantiated:
-    /// - `"Fountain"` — steady particle effects (most common)
-    /// - `"Explosion"` — burst effects (supports controller 502 "detonate")
-    /// - `"Single"` — one-shot particle
-    /// - `"Lightning"` — lightning bolt effects
+    /// - `"Fountain"` - steady particle effects (most common)
+    /// - `"Explosion"` - burst effects (supports controller 502 "detonate")
+    /// - `"Single"` - one-shot particle
+    /// - `"Lightning"` - lightning bolt effects
     pub update: String,
     /// Render type string (up to 32 chars). Extra offset +0x40.
     pub render: String,
@@ -708,7 +708,7 @@ impl Default for MdlEmitter {
 /// Camera node data.
 ///
 /// Camera nodes have no type-specific binary data beyond the base 80-byte
-/// node header. Confirmed via `ParseFieldDispatch` dispatch table — camera
+/// node header. Confirmed via `ParseFieldDispatch` dispatch table - camera
 /// (0x009) routes to the base `MdlNode::InternalParseField`, not a
 /// camera-specific parser.
 ///

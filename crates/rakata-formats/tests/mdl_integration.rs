@@ -397,7 +397,7 @@ fn test_read_synthetic_mdl() {
         );
     }
 
-    // Hierarchy traversal — find body_g
+    // Hierarchy traversal - find body_g
     let body = get_node(&mdl.root_node, "body_g").expect("Could not find 'body_g' node");
     assert!(body.is_mesh(), "body_g should be a mesh node");
 
@@ -655,7 +655,7 @@ fn test_roundtrip_synthetic_model() -> Result<(), Box<dyn std::error::Error>> {
 fn test_double_roundtrip_stability() -> Result<(), Box<dyn std::error::Error>> {
     let original = create_test_model();
 
-    // Write → Read → Write → Read
+    // Write -> Read -> Write -> Read
     let bytes1 = write_mdl_to_vec(&original)?;
     let read1 = read_mdl_from_bytes(&bytes1, None)?;
     let bytes2 = write_mdl_to_vec(&read1)?;
@@ -887,7 +887,7 @@ fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>>
 
 #[test]
 fn test_mdx_double_roundtrip_byte_exact() -> Result<(), Box<dyn std::error::Error>> {
-    // Write a model with MDX, read it back, write again — MDX bytes must be identical.
+    // Write a model with MDX, read it back, write again - MDX bytes must be identical.
     // This proves our terminator formula produces stable, byte-exact self-roundtrip.
     let mdl = create_test_model();
     let result1 = write_mdl_with_mdx_to_vec(&mdl)?;
@@ -971,7 +971,7 @@ fn test_mdx_source_payload_is_ignored_for_write() -> Result<(), Box<dyn std::err
 
     let parsed = read_mdl_from_bytes(&canonical.mdl_bytes, Some(&canonical.mdx_bytes))?;
 
-    // Re-write from parsed data — writer derives everything from struct fields.
+    // Re-write from parsed data - writer derives everything from struct fields.
     let rewritten = write_mdl_with_mdx_to_vec(&parsed)?;
     assert_eq!(
         rewritten.mdl_bytes, canonical.mdl_bytes,
@@ -994,7 +994,7 @@ fn test_mdx_source_payload_is_ignored_for_write() -> Result<(), Box<dyn std::err
 /// ordering to assign vertex data to the correct mesh node.
 ///
 /// If the reader used DFS ordering instead, the Skin node would get the Mesh
-/// node's vertex data and vice versa — this test catches that bug.
+/// node's vertex data and vice versa - this test catches that bug.
 #[test]
 fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
     // Skin node appears first in DFS (child index 0).
@@ -1091,7 +1091,7 @@ fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
         "MDX buffer should not be empty"
     );
 
-    // Read back — reader must use non-skin-first ordering to match.
+    // Read back - reader must use non-skin-first ordering to match.
     let re_read = read_mdl_from_bytes(&result.mdl_bytes, Some(&result.mdx_bytes))?;
 
     // Verify the skin node got its OWN vertex data (not the mesh's).
@@ -1145,7 +1145,7 @@ fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
 // AABB tree tests
 // ---------------------------------------------------------------------------
 
-/// Verifies that an AABB tree survives a write → read roundtrip with all
+/// Verifies that an AABB tree survives a write -> read roundtrip with all
 /// fields intact: bounding boxes, face indices, split flags, and tree topology.
 #[test]
 fn test_aabb_tree_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
@@ -1235,7 +1235,7 @@ fn test_aabb_tree_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
         anim_root_node: None,
     };
 
-    // Write → read
+    // Write -> read
     let bytes = write_mdl_to_vec(&mdl)?;
     let re_read = read_mdl_from_bytes(&bytes, None)?;
 
@@ -1425,11 +1425,11 @@ fn test_compute_face_adjacency_with_duplicate_vertices() {
     // position but via different vertex indices (simulating UV seam).
     let mut mesh = MdlMesh {
         positions: vec![
-            [0.0, 0.0, 0.0],  // 0 — shared position with 3
-            [1.0, 0.0, 0.0],  // 1 — shared position with 4
+            [0.0, 0.0, 0.0],  // 0 - shared position with 3
+            [1.0, 0.0, 0.0],  // 1 - shared position with 4
             [0.5, 1.0, 0.0],  // 2
-            [0.0, 0.0, 0.0],  // 3 — duplicate of 0
-            [1.0, 0.0, 0.0],  // 4 — duplicate of 1
+            [0.0, 0.0, 0.0],  // 3 - duplicate of 0
+            [1.0, 0.0, 0.0],  // 4 - duplicate of 1
             [0.5, -1.0, 0.0], // 5
         ],
         faces: vec![

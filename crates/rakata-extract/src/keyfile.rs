@@ -25,7 +25,7 @@ pub struct KeyFile {
     bif_base_path: PathBuf,
     bif_path_index: BifPathIndex,
     key: Key,
-    /// O(1) lookup index: `(lowercase_resref, type) → Vec index`.
+    /// O(1) lookup index: `(lowercase_resref, type) -> Vec index`.
     ///
     /// Keeps the first entry for each key, matching the engine's first-match
     /// semantics for duplicate KEY entries.
@@ -310,7 +310,7 @@ fn normalize_key_bif_name(filename: &str) -> String {
         .to_string()
 }
 
-/// Builds a `(ResRef, ResourceTypeCode) → index` HashMap from KEY resources.
+/// Builds a `(ResRef, ResourceTypeCode) -> index` HashMap from KEY resources.
 ///
 /// Entries whose resref fails `ResRef::new()` validation are skipped (they
 /// would never match a valid `ResRef` query anyway). First-match wins when

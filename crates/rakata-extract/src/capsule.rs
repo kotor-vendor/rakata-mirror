@@ -37,7 +37,7 @@ pub struct CapsuleResourceRef<'a> {
 pub struct Capsule {
     path: Option<PathBuf>,
     archive: CapsuleArchive,
-    /// O(1) lookup index: `(lowercase_resref, type) → Vec index`.
+    /// O(1) lookup index: `(lowercase_resref, type) -> Vec index`.
     resource_index: HashMap<(ResRef, ResourceTypeCode), usize>,
 }
 
@@ -127,7 +127,7 @@ impl Capsule {
     }
 }
 
-/// Builds an `(ResRef, ResourceTypeCode) → index` lookup for a capsule archive.
+/// Builds an `(ResRef, ResourceTypeCode) -> index` lookup for a capsule archive.
 fn build_capsule_index(archive: &CapsuleArchive) -> HashMap<(ResRef, ResourceTypeCode), usize> {
     match archive {
         CapsuleArchive::Erf(erf) => {

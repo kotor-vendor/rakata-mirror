@@ -2,7 +2,7 @@
 
 pub(crate) use rakata_core::cmp_ascii_case_insensitive;
 
-/// Conditional `tracing::debug!` — emits at debug level when the `tracing`
+/// Conditional `tracing::debug!` - emits at debug level when the `tracing`
 /// feature is enabled, compiles to nothing otherwise.
 macro_rules! trace_debug {
     ($($arg:tt)*) => {

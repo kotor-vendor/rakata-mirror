@@ -517,7 +517,7 @@ pub enum CompositeModuleError {
     },
 }
 
-/// Builds an `(ResRef, ResourceTypeCode) → index` lookup for ERF resources.
+/// Builds an `(ResRef, ResourceTypeCode) -> index` lookup for ERF resources.
 fn build_erf_index(erf: Option<&Erf>) -> ArchiveIndex {
     let Some(erf) = erf else {
         return HashMap::new();
@@ -531,7 +531,7 @@ fn build_erf_index(erf: Option<&Erf>) -> ArchiveIndex {
     index
 }
 
-/// Builds an `(ResRef, ResourceTypeCode) → index` lookup for RIM resources.
+/// Builds an `(ResRef, ResourceTypeCode) -> index` lookup for RIM resources.
 fn build_rim_index(rim: Option<&Rim>) -> ArchiveIndex {
     let Some(rim) = rim else {
         return HashMap::new();

@@ -568,7 +568,7 @@ fn resolver_mdl_with_mdx_handoff_parity_for_ordered_sources() -> Result<(), Box<
     let mdx_type = ResourceTypeCode::from(ResourceType::Mdx);
     let (mdl_bytes, mdx_bytes) = sample_mdl_mdx_bytes()?;
 
-    // MDL in Override, MDX in Composite — tests independent precedence.
+    // MDL in Override, MDX in Composite - tests independent precedence.
     let override_source = OverrideSource::from_inputs(vec![OverrideInput {
         resref: "model".to_string(),
         resource_type: mdl_type,
@@ -623,7 +623,7 @@ fn resolver_mdl_with_mdx_handoff_parity_for_ordered_sources() -> Result<(), Box<
 fn resolver_mdl_handoff_returns_none_when_mdl_missing() -> Result<(), Box<dyn Error>> {
     let mdx_type = ResourceTypeCode::from(ResourceType::Mdx);
 
-    // Only MDX exists, no MDL — handoff should return None.
+    // Only MDX exists, no MDL - handoff should return None.
     let override_source = OverrideSource::from_inputs(vec![OverrideInput {
         resref: "model".to_string(),
         resource_type: mdx_type,

@@ -25,9 +25,9 @@
 //! ## Case Sensitivity Policy
 //! - Queries are case-insensitive via canonical `ResRef` normalization.
 //! - Override collision handling is deterministic:
-//!   - canonical key: `(lowercase_resref, resource_type)`
-//!   - tie-break: keep first entry after deterministic source-label sorting
-//!   - later duplicates are retained in collision metadata and ignored for lookup
+//! - canonical key: `(lowercase_resref, resource_type)`
+//! - tie-break: keep first entry after deterministic source-label sorting
+//! - later duplicates are retained in collision metadata and ignored for lookup
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -329,9 +329,9 @@ pub struct KeyBifBinding<'a> {
 pub struct KeyBifSource<'a> {
     key: &'a Key,
     bifs: Vec<KeyBifBinding<'a>>,
-    /// O(1) KEY resource index: `(lowercase_resref, type) → Vec index`.
+    /// O(1) KEY resource index: `(lowercase_resref, type) -> Vec index`.
     key_resource_index: HashMap<(ResRef, ResourceTypeCode), usize>,
-    /// O(1) BIF binding index: `bif_index → Vec index` in `self.bifs`.
+    /// O(1) BIF binding index: `bif_index -> Vec index` in `self.bifs`.
     bif_binding_index: HashMap<u32, usize>,
 }
 
@@ -780,7 +780,7 @@ pub enum MdlHandoffError {
     },
 }
 
-/// Builds a `(ResRef, ResourceTypeCode) → index` HashMap from KEY resources.
+/// Builds a `(ResRef, ResourceTypeCode) -> index` HashMap from KEY resources.
 ///
 /// First-match wins for duplicate keys, matching engine linear-scan semantics.
 fn build_key_resource_index_from_key(key: &Key) -> HashMap<(ResRef, ResourceTypeCode), usize> {

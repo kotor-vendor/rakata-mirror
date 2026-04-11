@@ -135,7 +135,7 @@ fn archive_patch_only_changes_target_resources() {
     let original_inventory = resource_bytes(&original_archive, "inventory");
 
     let mut opened = open_save(&save_path).expect("save should open");
-    opened.model.nfo.save_name = "Changed Name".to_string();
+    opened.model.nfo.save_name = "Changed Name".into();
     save_in_place_with_backup(&mut opened).expect("save should succeed");
 
     let updated_bytes = std::fs::read(&save_path).expect("save must be readable");
@@ -152,7 +152,7 @@ fn backup_file_is_created_before_overwrite() {
     let save_path = write_fixture_save(true, None).expect("fixture save should write");
     let original_bytes = std::fs::read(&save_path).expect("save must be readable");
     let mut opened = open_save(&save_path).expect("save should open");
-    opened.model.nfo.save_name = "Backup Check".to_string();
+    opened.model.nfo.save_name = "Backup Check".into();
 
     let backup_path = save_in_place_with_backup(&mut opened).expect("save should succeed");
     assert!(backup_path.exists());
@@ -207,7 +207,7 @@ fn saves_split_save_directory_and_creates_backup_directory() {
     let original_savegame = fs::read(&savegame_path).expect("savegame should be readable");
 
     let mut opened = open_save(&savegame_path).expect("split save should open");
-    opened.model.nfo.save_name = "DirSaveChanged".to_string();
+    opened.model.nfo.save_name = "DirSaveChanged".into();
     opened.model.party.credits = 31415;
     let backup_path = save_in_place_with_backup(&mut opened).expect("save should succeed");
 
@@ -393,8 +393,8 @@ fn save_updates_indexed_module_leader_entry() {
         .first_mut()
         .expect("leader should exist");
     assert_eq!(leader.leader_list_index, Some(1));
-    leader.tag = "EditedLeader".to_string();
-    leader.first_name = "EditedName".to_string();
+    leader.tag = "EditedLeader".into();
+    leader.first_name = "EditedName".into();
     save_in_place_with_backup(&mut opened).expect("save should succeed");
 
     let module_ifo = parse_module_ifo_gff(&save_path, "tar_m03aa");
@@ -439,10 +439,10 @@ fn save_rejects_out_of_range_module_leader_index() {
         leader.leader_list_index = Some(5);
     } else {
         opened.model.characters.push(CharacterModel {
-            source: "leader:tar_m03aa".to_string(),
+            source: "leader:tar_m03aa".into(),
             leader_list_index: Some(5),
-            tag: "OnlyLeader".to_string(),
-            first_name: "OnlyName".to_string(),
+            tag: "OnlyLeader".into(),
+            first_name: "OnlyName".into(),
         });
     }
     let error = save_in_place_with_backup(&mut opened).expect_err("save should fail");
@@ -534,8 +534,8 @@ fn save_updates_pifo_leader_when_source_is_pifo() {
             .characters
             .first_mut()
             .expect("leader should exist");
-        leader.tag = "EditedPifoTag".to_string();
-        leader.first_name = "EditedPifoName".to_string();
+        leader.tag = "EditedPifoTag".into();
+        leader.first_name = "EditedPifoName".into();
     }
     let target_index = opened
         .model
@@ -602,7 +602,7 @@ fn partytable_roundtrip_syncs_member_count_and_lists() {
         npc_selectable: true,
     });
     opened.model.party.journal_entries.push(JournalEntryModel {
-        plot_id: "tar02".to_string(),
+        plot_id: "tar02".into(),
         state: 30,
         date: 111,
         time: 222,
@@ -746,12 +746,12 @@ fn write_fixture_save(
     party_override: Option<(&'static str, GffValue)>,
 ) -> Result<PathBuf, SaveEditorError> {
     let mut nfo_root = GffStruct::new(-1);
-    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".to_string()));
+    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".into()));
     if include_pc_name {
-        nfo_root.push_field("PCNAME", GffValue::String("Player".to_string()));
+        nfo_root.push_field("PCNAME", GffValue::String("Player".into()));
     }
-    nfo_root.push_field("AREANAME", GffValue::String("Taris".to_string()));
-    nfo_root.push_field("LASTMODULE", GffValue::String("tar_m03aa".to_string()));
+    nfo_root.push_field("AREANAME", GffValue::String("Taris".into()));
+    nfo_root.push_field("LASTMODULE", GffValue::String("tar_m03aa".into()));
     nfo_root.push_field("CHEATUSED", GffValue::UInt8(0));
     nfo_root.push_field("TIMEPLAYED", GffValue::UInt32(1000));
     let nfo_gff = Gff::generic(nfo_root);
@@ -811,7 +811,7 @@ fn write_fixture_save(
         GffValue::List(vec![GffStruct::with_fields(
             -1,
             vec![
-                gff_field("JNL_PlotID", GffValue::String("tat17".to_string())),
+                gff_field("JNL_PlotID", GffValue::String("tat17".into())),
                 gff_field("JNL_State", GffValue::Int32(20)),
                 gff_field("JNL_Date", GffValue::UInt32(1_234)),
                 gff_field("JNL_Time", GffValue::UInt32(5_678)),
@@ -986,11 +986,11 @@ fn write_fixture_save_with_real_pifo_fallback() -> Result<Option<PathBuf>, SaveE
         .iter_mut()
         .find(|field| field.label.eq_ignore_ascii_case("LASTMODULE"))
     {
-        field.value = GffValue::String("missing_module".to_string());
+        field.value = GffValue::String("missing_module".into());
     } else {
         savenfo
             .root
-            .push_field("LASTMODULE", GffValue::String("missing_module".to_string()));
+            .push_field("LASTMODULE", GffValue::String("missing_module".into()));
     }
     let patched_savenfo =
         write_gff_to_vec(&savenfo).map_err(|source| SaveEditorError::GffWrite {
@@ -1013,10 +1013,10 @@ fn write_fixture_split_save() -> Result<PathBuf, SaveEditorError> {
     })?;
 
     let mut nfo_root = GffStruct::new(-1);
-    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".to_string()));
-    nfo_root.push_field("PCNAME", GffValue::String("Player".to_string()));
-    nfo_root.push_field("AREANAME", GffValue::String("Taris".to_string()));
-    nfo_root.push_field("LASTMODULE", GffValue::String("tar_m03aa".to_string()));
+    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".into()));
+    nfo_root.push_field("PCNAME", GffValue::String("Player".into()));
+    nfo_root.push_field("AREANAME", GffValue::String("Taris".into()));
+    nfo_root.push_field("LASTMODULE", GffValue::String("tar_m03aa".into()));
     nfo_root.push_field("CHEATUSED", GffValue::UInt8(0));
     nfo_root.push_field("TIMEPLAYED", GffValue::UInt32(1000));
     let nfo_gff = Gff::generic(nfo_root);
@@ -1116,9 +1116,9 @@ fn write_fixture_split_save_missing_pcname() -> Result<PathBuf, SaveEditorError>
     })?;
 
     let mut nfo_root = GffStruct::new(-1);
-    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".to_string()));
-    nfo_root.push_field("AREANAME", GffValue::String("Taris".to_string()));
-    nfo_root.push_field("LASTMODULE", GffValue::String("tar_m03aa".to_string()));
+    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".into()));
+    nfo_root.push_field("AREANAME", GffValue::String("Taris".into()));
+    nfo_root.push_field("LASTMODULE", GffValue::String("tar_m03aa".into()));
     nfo_root.push_field("CHEATUSED", GffValue::UInt8(0));
     nfo_root.push_field("TIMEPLAYED", GffValue::UInt32(1000));
     let nfo_gff = Gff::generic(nfo_root);
@@ -1134,7 +1134,7 @@ fn write_fixture_split_save_missing_pcname() -> Result<PathBuf, SaveEditorError>
     let party_gff = Gff::generic(party_root);
 
     let mut pc_root = GffStruct::new(-1);
-    pc_root.push_field("FirstName", GffValue::String("FallbackHero".to_string()));
+    pc_root.push_field("FirstName", GffValue::String("FallbackHero".into()));
     let pc_gff = Gff::generic(pc_root);
 
     let mut archive = Erf::new(ErfFileType::Mod);

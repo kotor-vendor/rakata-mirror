@@ -236,7 +236,7 @@ fn update_pifo_leader(
 ) -> Result<(), SaveEditorError> {
     let pifo_index = find_resource_index_opt(&opened.archive, "pifo").ok_or(
         SaveEditorError::MissingArchiveResource {
-            resource: "pifo".to_string(),
+            resource: "pifo".into(),
         },
     )?;
     let mut pifo_gff =

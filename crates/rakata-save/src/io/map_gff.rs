@@ -203,7 +203,7 @@ fn parse_pifo_leader(archive: &Erf) -> Option<CharacterModel> {
         .unwrap_or_default();
     let first_name = read_text_field(leader, "FirstName").unwrap_or_default();
     Some(CharacterModel {
-        source: "leader:pifo".to_string(),
+        source: "leader:pifo".into(),
         leader_list_index: Some(leader_index),
         tag,
         first_name,

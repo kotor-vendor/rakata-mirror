@@ -348,7 +348,7 @@ fn inventory_item_count(archive: &rakata_formats::Erf) -> Result<Option<usize>, 
             "inventory `ItemList` has invalid type `{}` (expected List).",
             gff_value_type_name(other)
         )),
-        None => Err("inventory resource is missing required `ItemList` field.".to_string()),
+        None => Err("inventory resource is missing required `ItemList` field.".into()),
     }
 }
 
@@ -495,7 +495,7 @@ mod tests {
         let mut opened = opened_save_fixture();
         opened.model.inventory = vec![crate::InventoryItemModel {
             index: 5,
-            tag: "bad".to_string(),
+            tag: "bad".into(),
             stack_size: 1,
             charges: 0,
             max_charges: 0,
@@ -533,7 +533,7 @@ mod tests {
         let inventory_gff = Gff::generic(GffStruct::with_fields(
             -1,
             vec![GffField {
-                label: "ItemList".to_string(),
+                label: "ItemList".into(),
                 value: GffValue::List(vec![
                     GffStruct::with_fields(-1, vec![]),
                     GffStruct::with_fields(-1, vec![]),
@@ -554,10 +554,10 @@ mod tests {
             archive,
             model: SaveEditorModel {
                 nfo: SaveNfoModel {
-                    save_name: "Test".to_string(),
+                    save_name: "Test".into(),
                     pc_name: None,
-                    area_name: "Area".to_string(),
-                    last_module: "module".to_string(),
+                    area_name: "Area".into(),
+                    last_module: "module".into(),
                     cheat_used: false,
                     time_played: 0,
                 },
@@ -571,7 +571,7 @@ mod tests {
                     journal_entries: Vec::new(),
                 },
                 characters: vec![CharacterModel {
-                    source: "leader:module".to_string(),
+                    source: "leader:module".into(),
                     leader_list_index: Some(0),
                     tag: String::new(),
                     first_name: String::new(),

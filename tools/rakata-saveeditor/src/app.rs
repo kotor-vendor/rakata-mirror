@@ -111,7 +111,7 @@ impl SaveEditorApp {
         match discover_saves(&root) {
             Ok(entries) => {
                 if entries.is_empty() {
-                    self.status = "No save candidates found".to_string();
+                    self.status = "No save candidates found".into();
                     self.last_error = Some(format!(
                         "No split-save directories found under {}.",
                         root.display()
@@ -128,7 +128,7 @@ impl SaveEditorApp {
                 self.last_error = None;
             }
             Err(error) => {
-                self.status = "Discovery failed".to_string();
+                self.status = "Discovery failed".into();
                 self.last_error = Some(format!(
                     "Failed scanning save directories under {}: {}",
                     root.display(),
@@ -155,7 +155,7 @@ impl SaveEditorApp {
                 crate::trace_debug!(path = %path.display(), "loaded save");
             }
             Err(error) => {
-                self.status = "Open failed".to_string();
+                self.status = "Open failed".into();
                 self.last_error = Some(error.to_string());
                 self.validation_report = None;
             }
@@ -183,7 +183,7 @@ impl SaveEditorApp {
                 crate::trace_debug!(path = %reloaded_path, "reloaded save");
             }
             Err(error) => {
-                self.status = "Reload failed".to_string();
+                self.status = "Reload failed".into();
                 self.last_error = Some(error.to_string());
                 self.validation_report = None;
             }
@@ -199,7 +199,7 @@ impl SaveEditorApp {
             let has_errors = report.has_errors();
             self.validation_report = Some(report);
             if has_errors {
-                self.status = "Validation failed; save blocked".to_string();
+                self.status = "Validation failed; save blocked".into();
                 self.last_error = Some(
                     "Validation reported one or more errors. Open the Validation tab to review diagnostics."
                         .to_string(),
@@ -216,7 +216,7 @@ impl SaveEditorApp {
                 crate::trace_debug!(backup = %backup.display(), "saved in place with backup");
             }
             Err(error) => {
-                self.status = "Save failed".to_string();
+                self.status = "Save failed".into();
                 self.last_error = Some(error.to_string());
             }
         }
@@ -224,8 +224,8 @@ impl SaveEditorApp {
 
     fn action_validate_now(&mut self) {
         let Some(opened) = self.opened.as_ref() else {
-            self.status = "Validation unavailable".to_string();
-            self.last_error = Some("No save is currently loaded.".to_string());
+            self.status = "Validation unavailable".into();
+            self.last_error = Some("No save is currently loaded.".into());
             return;
         };
         let report = validate_opened_save(opened);
@@ -450,7 +450,7 @@ impl SaveEditorApp {
 
         if copy {
             ui.ctx().copy_text(error_text);
-            self.status = "Copied error details to clipboard".to_string();
+            self.status = "Copied error details to clipboard".into();
         }
         if dismiss {
             self.last_error = None;
@@ -646,7 +646,7 @@ mod tests {
     #[test]
     fn toolbar_actions_are_ignored_while_unsaved_prompt_is_active() {
         let mut app = SaveEditorApp {
-            status: "unchanged".to_string(),
+            status: "unchanged".into(),
             pending_unsaved_action: Some(PendingUnsavedAction::Reload),
             ..Default::default()
         };
@@ -663,7 +663,7 @@ mod tests {
     #[test]
     fn toolbar_actions_are_ignored_while_discovery_dialog_is_active() {
         let mut app = SaveEditorApp {
-            status: "unchanged".to_string(),
+            status: "unchanged".into(),
             discovery_dialog: Some(sample_discovery_dialog()),
             ..Default::default()
         };

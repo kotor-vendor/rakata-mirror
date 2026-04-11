@@ -467,7 +467,7 @@ fn describe_node_diff(a: &MdlNode, b: &MdlNode, path: &str) -> String {
             return diff;
         }
     }
-    "identical".to_string()
+    "identical".into()
 }
 
 // ---------------------------------------------------------------------------

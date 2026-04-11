@@ -2,7 +2,7 @@
 //!
 //! `rakata-lint` validates raw GFF files against engine-derived field schemas
 //! produced by Phase 0 Ghidra audits of `swkotor.exe`. It operates on parsed
-//! [`Gff`](rakata_formats::gff::Gff) data — not typed generics — so it sees
+//! [`Gff`](rakata_formats::gff::Gff) data - not typed generics - so it sees
 //! every field in the binary, including unmodeled ones.
 //!
 //! # Usage
@@ -21,11 +21,11 @@
 //!
 //! # Phases
 //!
-//! - **Phase 1** (current): Schema validation — field type checks, required
+//! - **Phase 1** (current): Schema validation - field type checks, required
 //!   field checks, unrecognized field reporting, recursive sub-list validation.
-//! - **Phase 2** (planned): Range and reference validation — 2DA lookups,
+//! - **Phase 2** (planned): Range and reference validation - 2DA lookups,
 //!   ResRef resolution.
-//! - **Phase 3** (planned): Cross-resource consistency — linked tags, inventory
+//! - **Phase 3** (planned): Cross-resource consistency - linked tags, inventory
 //!   items, conversations.
 
 #![forbid(unsafe_code)]

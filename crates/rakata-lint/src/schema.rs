@@ -41,7 +41,7 @@ pub fn validate_schema(
         };
 
         if let Some(expected) = schema.iter().find(|s| s.label == field.label) {
-            // Field is recognized — check type.
+            // Field is recognized - check type.
             let actual_type = gff_value_type(&field.value);
             if actual_type != expected.expected_type {
                 diagnostics.push(LintDiagnostic {
@@ -55,7 +55,7 @@ pub fn validate_schema(
                     ),
                 });
             } else if let Some(children) = expected.children {
-                // Type matches and has children — recurse.
+                // Type matches and has children - recurse.
                 match &field.value {
                     GffValue::List(elements) => {
                         for (i, element) in elements.iter().enumerate() {
@@ -70,7 +70,7 @@ pub fn validate_schema(
                 }
             }
         } else {
-            // Field not in schema — may be toolset-only, K2, or a typo.
+            // Field not in schema - may be toolset-only, K2, or a typo.
             diagnostics.push(LintDiagnostic {
                 rule_id: "SCHEMA-003",
                 field: field_path,

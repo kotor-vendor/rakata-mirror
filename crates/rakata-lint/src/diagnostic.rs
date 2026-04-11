@@ -25,7 +25,7 @@ pub enum Severity {
     Error,
     /// Engine silently truncates, clamps, or ignores the value.
     Warning,
-    /// Dead data, toolset-only fields, forced defaults — not harmful but
+    /// Dead data, toolset-only fields, forced defaults - not harmful but
     /// worth knowing about.
     Info,
 }

@@ -1,6 +1,6 @@
 //! Integration tests: run `rakata_lint::lint()` against real game fixtures.
 //!
-//! These tests verify that the schema validation pipeline (generics → lint)
+//! These tests verify that the schema validation pipeline (generics -> lint)
 //! produces no type-mismatch errors on known-good game files.
 
 use rakata_formats::read_gff_from_bytes;

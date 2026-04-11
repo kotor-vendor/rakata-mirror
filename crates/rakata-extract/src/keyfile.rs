@@ -243,10 +243,22 @@ impl KeyFile {
                     source,
                 })?;
 
-            let entry_id = u32::from_le_bytes(entry_buf[0..4].try_into().unwrap());
+            let entry_id = u32::from_le_bytes(
+                entry_buf[0..4]
+                    .try_into()
+                    .expect("4-byte slice of 12-byte buffer"),
+            );
             if entry_id == target_id {
-                let data_offset = u32::from_le_bytes(entry_buf[4..8].try_into().unwrap());
-                let data_size = u32::from_le_bytes(entry_buf[8..12].try_into().unwrap());
+                let data_offset = u32::from_le_bytes(
+                    entry_buf[4..8]
+                        .try_into()
+                        .expect("4-byte slice of 12-byte buffer"),
+                );
+                let data_size = u32::from_le_bytes(
+                    entry_buf[8..12]
+                        .try_into()
+                        .expect("4-byte slice of 12-byte buffer"),
+                );
                 found = Some((data_offset, data_size));
                 break;
             }

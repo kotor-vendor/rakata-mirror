@@ -323,7 +323,7 @@ fn parse_geometry_node(
 ) -> Result<FlatNode, MdlAsciiError> {
     let mut flat = FlatNode {
         name: name.to_string(),
-        parent_name: "NULL".to_string(),
+        parent_name: "NULL".into(),
         position: [0.0; 3],
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: node_data_from_type_str(type_str),
@@ -1351,7 +1351,7 @@ fn parse_anim_node(
     name: &str,
     _node_line: usize,
 ) -> Result<FlatAnimNode, MdlAsciiError> {
-    let mut parent_name = "NULL".to_string();
+    let mut parent_name = "NULL".into();
     let mut controllers = Vec::new();
 
     while let Some((ln, line)) = p.next_line() {

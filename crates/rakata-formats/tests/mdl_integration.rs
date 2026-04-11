@@ -15,7 +15,7 @@ use rakata_formats::{
 /// ```
 fn create_test_model() -> Mdl {
     let body = MdlNode {
-        name: "body_g".to_string(),
+        name: "body_g".into(),
         parent_index: None,
         children: vec![],
         position: [1.0, 2.0, 3.0],
@@ -70,7 +70,7 @@ fn create_test_model() -> Mdl {
     };
 
     let skin_node = MdlNode {
-        name: "skin_node".to_string(),
+        name: "skin_node".into(),
         parent_index: None,
         children: vec![],
         position: [0.0, 0.0, 0.0],
@@ -111,7 +111,7 @@ fn create_test_model() -> Mdl {
     };
 
     let dummy = MdlNode {
-        name: "dummy".to_string(),
+        name: "dummy".into(),
         parent_index: None,
         children: vec![],
         position: [10.0, 0.0, 0.0],
@@ -124,7 +124,7 @@ fn create_test_model() -> Mdl {
     };
 
     let camera = MdlNode {
-        name: "camera_1".to_string(),
+        name: "camera_1".into(),
         parent_index: None,
         children: vec![],
         position: [0.0, 0.0, 10.0],
@@ -137,13 +137,13 @@ fn create_test_model() -> Mdl {
     };
 
     let reference = MdlNode {
-        name: "ref_1".to_string(),
+        name: "ref_1".into(),
         parent_index: None,
         children: vec![],
         position: [5.0, 0.0, 0.0],
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Reference(MdlReference {
-            ref_model: "fx_spark".to_string(),
+            ref_model: "fx_spark".into(),
             reattachable: 0,
         }),
         controllers: vec![],
@@ -153,7 +153,7 @@ fn create_test_model() -> Mdl {
     };
 
     let light = MdlNode {
-        name: "light_1".to_string(),
+        name: "light_1".into(),
         parent_index: None,
         children: vec![],
         position: [0.0, 0.0, 5.0],
@@ -167,9 +167,9 @@ fn create_test_model() -> Mdl {
             flare_positions: vec![0.0, 0.3, 0.7],
             flare_color_shifts: vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             flare_texture_names: vec![
-                "fxpa_flare1".to_string(),
-                "fxpa_flare2".to_string(),
-                "fxpa_flare3".to_string(),
+                "fxpa_flare1".into(),
+                "fxpa_flare2".into(),
+                "fxpa_flare3".into(),
             ],
             ..MdlLight::default()
         }),
@@ -180,17 +180,17 @@ fn create_test_model() -> Mdl {
     };
 
     let emitter = MdlNode {
-        name: "emit_1".to_string(),
+        name: "emit_1".into(),
         parent_index: None,
         children: vec![],
         position: [2.0, 3.0, 0.0],
         rotation: [1.0, 0.0, 0.0, 0.0],
         node_data: MdlNodeData::Emitter(MdlEmitter {
-            update: "Fountain".to_string(),
-            render: "Normal".to_string(),
-            blend: "Normal".to_string(),
-            texture: "fxpa_smoke".to_string(),
-            chunk_name: "".to_string(),
+            update: "Fountain".into(),
+            render: "Normal".into(),
+            blend: "Normal".into(),
+            texture: "fxpa_smoke".into(),
+            chunk_name: "".into(),
             blast_radius: 1.5,
             x_grid: 5,
             y_grid: 5,
@@ -204,7 +204,7 @@ fn create_test_model() -> Mdl {
     };
 
     let dangly = MdlNode {
-        name: "hair_g".to_string(),
+        name: "hair_g".into(),
         parent_index: None,
         children: vec![],
         position: [0.0, 0.0, 1.0],
@@ -232,7 +232,7 @@ fn create_test_model() -> Mdl {
     };
 
     let anim_mesh = MdlNode {
-        name: "anim_mesh_1".to_string(),
+        name: "anim_mesh_1".into(),
         parent_index: None,
         children: vec![],
         position: [3.0, 0.0, 0.0],
@@ -265,7 +265,7 @@ fn create_test_model() -> Mdl {
     };
 
     let aabb_node = MdlNode {
-        name: "aabb_walk".to_string(),
+        name: "aabb_walk".into(),
         parent_index: None,
         children: vec![],
         position: [0.0, 0.0, 0.0],
@@ -288,7 +288,7 @@ fn create_test_model() -> Mdl {
     };
 
     let saber_node = MdlNode {
-        name: "saber_blade".to_string(),
+        name: "saber_blade".into(),
         parent_index: None,
         children: vec![],
         position: [0.0, 0.0, 0.0],
@@ -316,7 +316,7 @@ fn create_test_model() -> Mdl {
     };
 
     let root = MdlNode {
-        name: "test_model".to_string(),
+        name: "test_model".into(),
         parent_index: None,
         children: vec![
             body, skin_node, dummy, camera, reference, light, emitter, dangly, anim_mesh,
@@ -342,7 +342,7 @@ fn create_test_model() -> Mdl {
 
     Mdl {
         root_node: root,
-        supermodel_name: "NULL".to_string(),
+        supermodel_name: "NULL".into(),
         node_count: 12,
         classification: 0,
         subclassification: 0,
@@ -692,7 +692,7 @@ fn test_mdx_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     // Build a model with actual vertex data (positions + normals + UV1).
     // This matches the most common vanilla pattern: flags 0x23, stride 32.
     let mesh_node = MdlNode {
-        name: "mdx_mesh".to_string(),
+        name: "mdx_mesh".into(),
         parent_index: None,
         children: vec![],
         position: [0.0, 0.0, 0.0],
@@ -717,7 +717,7 @@ fn test_mdx_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
 
     let mdl = Mdl {
         root_node: MdlNode {
-            name: "mdx_test".to_string(),
+            name: "mdx_test".into(),
             parent_index: None,
             children: vec![mesh_node],
             position: [0.0, 0.0, 0.0],
@@ -728,7 +728,7 @@ fn test_mdx_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
             header_padding_02: [0; 2],
             header_padding_06: [0; 2],
         },
-        supermodel_name: "NULL".to_string(),
+        supermodel_name: "NULL".into(),
         node_count: 2,
         classification: 0,
         subclassification: 0,
@@ -797,7 +797,7 @@ fn test_mdx_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
 fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     // Test with all 8 vertex attributes populated.
     let mesh_node = MdlNode {
-        name: "full_mesh".to_string(),
+        name: "full_mesh".into(),
         parent_index: None,
         children: vec![],
         position: [0.0, 0.0, 0.0],
@@ -827,7 +827,7 @@ fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>>
 
     let mdl = Mdl {
         root_node: MdlNode {
-            name: "full_test".to_string(),
+            name: "full_test".into(),
             parent_index: None,
             children: vec![mesh_node],
             position: [0.0, 0.0, 0.0],
@@ -838,7 +838,7 @@ fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>>
             header_padding_02: [0; 2],
             header_padding_06: [0; 2],
         },
-        supermodel_name: "NULL".to_string(),
+        supermodel_name: "NULL".into(),
         node_count: 2,
         classification: 0,
         subclassification: 0,
@@ -915,7 +915,7 @@ fn test_mdx_double_roundtrip_byte_exact() -> Result<(), Box<dyn std::error::Erro
 #[test]
 fn test_mdx_source_payload_is_ignored_for_write() -> Result<(), Box<dyn std::error::Error>> {
     let mesh_node = MdlNode {
-        name: "preserve_mesh".to_string(),
+        name: "preserve_mesh".into(),
         parent_index: None,
         children: vec![],
         position: [0.0, 0.0, 0.0],
@@ -940,7 +940,7 @@ fn test_mdx_source_payload_is_ignored_for_write() -> Result<(), Box<dyn std::err
 
     let mdl = Mdl {
         root_node: MdlNode {
-            name: "preserve_test".to_string(),
+            name: "preserve_test".into(),
             parent_index: None,
             children: vec![mesh_node],
             position: [0.0, 0.0, 0.0],
@@ -951,7 +951,7 @@ fn test_mdx_source_payload_is_ignored_for_write() -> Result<(), Box<dyn std::err
             header_padding_02: [0; 2],
             header_padding_06: [0; 2],
         },
-        supermodel_name: "NULL".to_string(),
+        supermodel_name: "NULL".into(),
         node_count: 2,
         classification: 0,
         subclassification: 0,
@@ -1000,7 +1000,7 @@ fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
     // Skin node appears first in DFS (child index 0).
     // Distinct vertex data: positions at [1,1,1] and [2,2,2].
     let skin_child = MdlNode {
-        name: "skin_first".to_string(),
+        name: "skin_first".into(),
         parent_index: None,
         children: vec![],
         position: [0.0, 0.0, 0.0],
@@ -1034,7 +1034,7 @@ fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
     // Plain Mesh node appears second in DFS (child index 1).
     // Distinct vertex data: positions at [10,10,10] and [20,20,20].
     let mesh_child = MdlNode {
-        name: "mesh_second".to_string(),
+        name: "mesh_second".into(),
         parent_index: None,
         children: vec![],
         position: [0.0, 0.0, 0.0],
@@ -1056,7 +1056,7 @@ fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
 
     let mdl = Mdl {
         root_node: MdlNode {
-            name: "ordering_test".to_string(),
+            name: "ordering_test".into(),
             parent_index: None,
             // skin_first BEFORE mesh_second in DFS order
             children: vec![skin_child, mesh_child],
@@ -1068,7 +1068,7 @@ fn test_mdx_skin_ordering() -> Result<(), Box<dyn std::error::Error>> {
             header_padding_02: [0; 2],
             header_padding_06: [0; 2],
         },
-        supermodel_name: "NULL".to_string(),
+        supermodel_name: "NULL".into(),
         node_count: 3,
         classification: 0,
         subclassification: 0,
@@ -1179,7 +1179,7 @@ fn test_aabb_tree_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let aabb_node = MdlNode {
-        name: "walk_mesh".to_string(),
+        name: "walk_mesh".into(),
         parent_index: None,
         children: vec![],
         position: [0.0, 0.0, 0.0],
@@ -1209,7 +1209,7 @@ fn test_aabb_tree_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
 
     let mdl = Mdl {
         root_node: MdlNode {
-            name: "aabb_test".to_string(),
+            name: "aabb_test".into(),
             parent_index: None,
             children: vec![aabb_node],
             position: [0.0, 0.0, 0.0],
@@ -1220,7 +1220,7 @@ fn test_aabb_tree_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
             header_padding_02: [0; 2],
             header_padding_06: [0; 2],
         },
-        supermodel_name: "NULL".to_string(),
+        supermodel_name: "NULL".into(),
         node_count: 2,
         classification: 0,
         subclassification: 0,
@@ -1506,7 +1506,7 @@ fn test_assign_inverted_counters_single() {
 fn test_assign_inverted_counters_sequence() {
     // Build a tree with 5 mesh children under a non-mesh root.
     let mut root = MdlNode {
-        name: "root".to_string(),
+        name: "root".into(),
         parent_index: None,
         children: (0..5).map(|i| make_mesh_node(&format!("m{}", i))).collect(),
         position: [0.0; 3],
@@ -1531,7 +1531,7 @@ fn test_assign_inverted_counters_sequence() {
 fn test_assign_inverted_counters_wraps_at_100() {
     // Build a flat tree with 100 mesh children to test the boundary.
     let mut root = MdlNode {
-        name: "root".to_string(),
+        name: "root".into(),
         parent_index: None,
         children: (0..100)
             .map(|i| make_mesh_node(&format!("m{}", i)))

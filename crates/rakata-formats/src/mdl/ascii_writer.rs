@@ -1080,7 +1080,7 @@ mod tests {
         // Build a minimal model with just a root dummy node.
         let mdl = Mdl {
             root_node: MdlNode {
-                name: "test_model".to_string(),
+                name: "test_model".into(),
                 parent_index: None,
                 position: [0.0, 0.0, 0.0],
                 rotation: [1.0, 0.0, 0.0, 0.0],

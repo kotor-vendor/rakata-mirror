@@ -28,7 +28,7 @@ pub fn read_bwm<R: Read>(reader: &mut R) -> Result<Bwm, BwmBinaryError> {
 pub fn read_bwm_from_bytes(bytes: &[u8]) -> Result<Bwm, BwmBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(BwmBinaryError::InvalidHeader(
-            "file smaller than BWM header".to_string(),
+            "file smaller than BWM header".into(),
         ));
     }
 

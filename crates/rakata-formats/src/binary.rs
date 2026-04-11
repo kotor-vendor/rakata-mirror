@@ -314,7 +314,7 @@ mod tests {
         check_slice_in_bounds(&bytes, 4, 8, "table").expect("in bounds");
 
         let err = check_slice_in_bounds(&bytes, 12, 8, "table").expect_err("must fail");
-        assert_eq!(err, BinaryLayoutError::BoundsExceeded("table".to_string()));
+        assert_eq!(err, BinaryLayoutError::BoundsExceeded("table".into()));
     }
 
     #[test]

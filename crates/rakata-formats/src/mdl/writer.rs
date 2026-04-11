@@ -338,9 +338,10 @@ impl MdlWriter {
 
         // Backpatch wrapper sizes:
         // +0x00 zero marker (always 0), +0x04 MDL content size, +0x08 MDX file size.
-        let mdl_content_size = mdl_bytes.len().checked_sub(WRAPPER_BYTES).ok_or_else(|| {
-            MdlError::InvalidData("serialized MDL shorter than wrapper".to_string())
-        })?;
+        let mdl_content_size = mdl_bytes
+            .len()
+            .checked_sub(WRAPPER_BYTES)
+            .ok_or_else(|| MdlError::InvalidData("serialized MDL shorter than wrapper".into()))?;
         let mdl_content_size_u32 = u32::try_from(mdl_content_size)
             .map_err(|_| MdlError::ValueOverflow("mdl_content_size"))?;
         let mdx_size_u32 =

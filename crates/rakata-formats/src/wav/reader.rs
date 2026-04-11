@@ -76,17 +76,17 @@ fn detect_wrapper(bytes: &[u8]) -> (WavWrapperKind, usize) {
 fn parse_wave_payload(bytes: &[u8], wav_type: WavType) -> Result<Wav, WavError> {
     if bytes.len() < 12 {
         return Err(WavError::InvalidHeader(
-            "WAVE payload shorter than 12-byte RIFF header".to_string(),
+            "WAVE payload shorter than 12-byte RIFF header".into(),
         ));
     }
     if !bytes.starts_with(&RIFF_MAGIC) {
         return Err(WavError::InvalidHeader(
-            "missing RIFF magic after wrapper normalization".to_string(),
+            "missing RIFF magic after wrapper normalization".into(),
         ));
     }
     if bytes[8..12] != WAVE_MAGIC {
         return Err(WavError::InvalidHeader(
-            "missing WAVE magic in RIFF header".to_string(),
+            "missing WAVE magic in RIFF header".into(),
         ));
     }
 
@@ -126,7 +126,7 @@ fn parse_wave_payload(bytes: &[u8], wav_type: WavType) -> Result<Wav, WavError> 
         if chunk_id == FMT_CHUNK_ID {
             if chunk_data.len() < 16 {
                 return Err(WavError::InvalidChunk(
-                    "`fmt ` chunk shorter than 16 bytes".to_string(),
+                    "`fmt ` chunk shorter than 16 bytes".into(),
                 ));
             }
 
@@ -158,10 +158,10 @@ fn parse_wave_payload(bytes: &[u8], wav_type: WavType) -> Result<Wav, WavError> 
         }
     }
 
-    let (encoding, channels, sample_rate, bytes_per_sec, block_align, bits_per_sample) = fmt_fields
-        .ok_or_else(|| WavError::InvalidChunk("missing required `fmt ` chunk".to_string()))?;
-    let data = data_chunk
-        .ok_or_else(|| WavError::InvalidChunk("missing required `data` chunk".to_string()))?;
+    let (encoding, channels, sample_rate, bytes_per_sec, block_align, bits_per_sample) =
+        fmt_fields.ok_or_else(|| WavError::InvalidChunk("missing required `fmt ` chunk".into()))?;
+    let data =
+        data_chunk.ok_or_else(|| WavError::InvalidChunk("missing required `data` chunk".into()))?;
 
     Ok(Wav::new_wave(
         wav_type,

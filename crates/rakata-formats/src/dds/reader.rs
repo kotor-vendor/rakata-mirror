@@ -40,14 +40,14 @@ pub fn read_dds_from_bytes(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
 
     if has_dx10_extension_header(bytes) {
         return Err(DdsBinaryError::InvalidHeader(
-            "DX10 extension headers are unsupported for KotOR-focused DDS handling".to_string(),
+            "DX10 extension headers are unsupported for KotOR-focused DDS handling".into(),
         ));
     }
 
     let dds = DdsFile::read(Cursor::new(bytes)).map_err(DdsBinaryError::from)?;
     if dds.header10.is_some() {
         return Err(DdsBinaryError::InvalidHeader(
-            "DX10 extension headers are unsupported for KotOR-focused DDS handling".to_string(),
+            "DX10 extension headers are unsupported for KotOR-focused DDS handling".into(),
         ));
     }
     let parsed = Dds::from_ddsfile(dds);
@@ -84,12 +84,12 @@ fn read_cresdds_header(bytes: &[u8]) -> Result<Dds, DdsBinaryError> {
     let height = binary::read_u32(bytes, 4)?;
     if width == 0 || height == 0 {
         return Err(DdsBinaryError::InvalidHeader(
-            "CResDDS prefix dimensions must be non-zero".to_string(),
+            "CResDDS prefix dimensions must be non-zero".into(),
         ));
     }
     if !width.is_power_of_two() || !height.is_power_of_two() {
         return Err(DdsBinaryError::InvalidHeader(
-            "CResDDS prefix dimensions must be powers of two".to_string(),
+            "CResDDS prefix dimensions must be powers of two".into(),
         ));
     }
 
@@ -157,10 +157,10 @@ fn infer_compressed_mipmap_count(
     loop {
         let level_size =
             usize::try_from(compressed_mipmap_size(width, height, format)?).map_err(|_| {
-                DdsBinaryError::InvalidHeader("prefix mip size exceeds host usize".to_string())
+                DdsBinaryError::InvalidHeader("prefix mip size exceeds host usize".into())
             })?;
         let next = consumed.checked_add(level_size).ok_or_else(|| {
-            DdsBinaryError::InvalidHeader("prefix mip size accumulation overflow".to_string())
+            DdsBinaryError::InvalidHeader("prefix mip size accumulation overflow".into())
         })?;
         if next > payload_len {
             break;
@@ -176,7 +176,7 @@ fn infer_compressed_mipmap_count(
 
     if levels == 0 {
         return Err(DdsBinaryError::InvalidHeader(
-            "CResDDS prefix payload does not contain enough data for base mip".to_string(),
+            "CResDDS prefix payload does not contain enough data for base mip".into(),
         ));
     }
     if consumed != payload_len {
@@ -198,7 +198,7 @@ fn compressed_mipmap_size(
         D3DFormat::DXT5 => 16_u32,
         _ => {
             return Err(DdsBinaryError::InvalidHeader(
-                "prefix mip sizing only supports DXT1/DXT5".to_string(),
+                "prefix mip sizing only supports DXT1/DXT5".into(),
             ));
         }
     };
@@ -207,7 +207,7 @@ fn compressed_mipmap_size(
     blocks_w
         .checked_mul(blocks_h)
         .and_then(|blocks| blocks.checked_mul(block_bytes))
-        .ok_or_else(|| DdsBinaryError::InvalidHeader("prefix mip size overflow".to_string()))
+        .ok_or_else(|| DdsBinaryError::InvalidHeader("prefix mip size overflow".into()))
 }
 
 #[cfg(test)]

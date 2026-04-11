@@ -61,7 +61,7 @@ pub fn write_wav_to_vec_with_options(
 
 fn build_clean_wave_payload(wav: &Wav) -> Result<Vec<u8>, WavError> {
     let data_size = u32::try_from(wav.data.len())
-        .map_err(|_| WavError::InvalidChunk("audio payload exceeds 4GiB RIFF limit".to_string()))?;
+        .map_err(|_| WavError::InvalidChunk("audio payload exceeds 4GiB RIFF limit".into()))?;
 
     let block_align = if wav.block_align != 0 {
         wav.block_align
@@ -74,7 +74,7 @@ fn build_clean_wave_payload(wav: &Wav) -> Result<Vec<u8>, WavError> {
         wav.sample_rate
             .checked_mul(u32::from(block_align))
             .ok_or_else(|| {
-                WavError::InvalidChunk("sample_rate * block_align overflows u32".to_string())
+                WavError::InvalidChunk("sample_rate * block_align overflows u32".into())
             })?
     };
 
@@ -84,7 +84,7 @@ fn build_clean_wave_payload(wav: &Wav) -> Result<Vec<u8>, WavError> {
         .and_then(|value| value.checked_add(fmt_chunk_size))
         .and_then(|value| value.checked_add(8))
         .and_then(|value| value.checked_add(data_size))
-        .ok_or_else(|| WavError::InvalidChunk("RIFF size overflows u32".to_string()))?;
+        .ok_or_else(|| WavError::InvalidChunk("RIFF size overflows u32".into()))?;
 
     let mut out = Vec::with_capacity(
         usize::try_from(8_u64 + u64::from(riff_size))
@@ -111,9 +111,9 @@ fn build_clean_wave_payload(wav: &Wav) -> Result<Vec<u8>, WavError> {
 
 fn default_block_align(channels: u16, bits_per_sample: u16) -> Result<u16, WavError> {
     let bytes_per_sample = bits_per_sample / 8;
-    channels.checked_mul(bytes_per_sample).ok_or_else(|| {
-        WavError::InvalidChunk("channels * bytes_per_sample overflows u16".to_string())
-    })
+    channels
+        .checked_mul(bytes_per_sample)
+        .ok_or_else(|| WavError::InvalidChunk("channels * bytes_per_sample overflows u16".into()))
 }
 
 fn obfuscate_for_game(clean_payload: &[u8], wav_type: WavType) -> Vec<u8> {

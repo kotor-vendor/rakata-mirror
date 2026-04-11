@@ -119,7 +119,11 @@ pub fn run(game_dir: &Path) {
 
         for mdl_path in &mdl_paths {
             total += 1;
-            let name = mdl_path.file_stem().unwrap().to_string_lossy().to_string();
+            let name = mdl_path
+                .file_stem()
+                .expect("mdl paths from glob always have a file stem")
+                .to_string_lossy()
+                .to_string();
             let source = format!("Override/{name}");
 
             let mdl_data = match fs::read(mdl_path) {

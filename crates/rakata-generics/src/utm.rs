@@ -481,7 +481,7 @@ mod tests {
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut utm = read_utm_from_bytes(TEST_UTM).expect("fixture must parse");
-        utm.tag = "dan_droid_rust".to_string();
+        utm.tag = "dan_droid_rust".into();
         utm.can_buy = false;
         utm.can_sell = true;
         utm.inventory[0].droppable = true;

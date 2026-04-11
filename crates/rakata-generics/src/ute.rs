@@ -1343,10 +1343,10 @@ mod tests {
     fn typed_edits_roundtrip_through_gff_writer() {
         let gff = make_test_ute_gff();
         let mut ute = Ute::from_gff(&gff).expect("must parse");
-        ute.tag = "EditedEncounter".to_string();
+        ute.tag = "EditedEncounter".into();
         ute.max_creatures = 8;
-        ute.on_entered = "rust_on_enter".to_string();
-        ute.creatures[0].resref = "k_new_creature".to_string();
+        ute.on_entered = "rust_on_enter".into();
+        ute.creatures[0].resref = "k_new_creature".into();
 
         let bytes = write_ute_to_vec(&ute).expect("write succeeds");
         let reparsed = read_ute_from_bytes(&bytes).expect("reparse succeeds");

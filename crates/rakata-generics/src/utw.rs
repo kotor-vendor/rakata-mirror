@@ -447,7 +447,7 @@ mod tests {
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut utw = read_utw_from_bytes(TEST_UTW).expect("fixture must parse");
-        utw.tag = "MN_106PER2_Rust".to_string();
+        utw.tag = "MN_106PER2_Rust".into();
         utw.has_map_note = false;
         utw.map_note_enabled = false;
 

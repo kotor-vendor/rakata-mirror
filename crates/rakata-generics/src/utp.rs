@@ -1326,12 +1326,12 @@ mod tests {
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut utp = read_utp_from_bytes(TEST_UTP).expect("fixture must parse");
-        utp.tag = "SecLocRust".to_string();
+        utp.tag = "SecLocRust".into();
         utp.open_lock_dc = 33;
         utp.locked = false;
         utp.inventory[0].droppable = true;
-        utp.comment = "Rust comment".to_string();
-        utp.on_open = "k_on_open_new".to_string();
+        utp.comment = "Rust comment".into();
+        utp.on_open = "k_on_open_new".into();
 
         let encoded = write_utp_to_vec(&utp).expect("encode");
         let reparsed = read_utp_from_bytes(&encoded).expect("decode");

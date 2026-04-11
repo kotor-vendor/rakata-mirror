@@ -704,8 +704,8 @@ mod tests {
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut uts = read_uts_from_bytes(TEST_UTS).expect("fixture must parse");
-        uts.tag = "3Csounds_rust".to_string();
-        uts.sounds[0].sound = "rust_sound".to_string();
+        uts.tag = "3Csounds_rust".into();
+        uts.sounds[0].sound = "rust_sound".into();
         uts.volume = 90;
 
         let bytes = write_uts_to_vec(&uts).expect("write succeeds");

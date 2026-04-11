@@ -779,7 +779,7 @@ mod tests {
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut uti = read_uti_from_bytes(TEST_UTI).expect("fixture must parse");
-        uti.tag = "g_a_class4001_mod".to_string();
+        uti.tag = "g_a_class4001_mod".into();
         uti.cost = 777;
         uti.plot = false;
         uti.max_charges = 55;
@@ -816,7 +816,7 @@ mod tests {
     #[test]
     fn applies_runtime_defaults_for_missing_charge_and_flag_fields() {
         let mut root = GffStruct::new(-1);
-        root.push_field("TemplateResRef", GffValue::ResRef("g_i_test".to_string()));
+        root.push_field("TemplateResRef", GffValue::ResRef("g_i_test".into()));
         root.push_field("BaseItem", GffValue::Int32(1));
         root.push_field(
             "LocalizedName",
@@ -848,7 +848,7 @@ mod tests {
     #[test]
     fn reads_runtime_state_fields_from_gff() {
         let mut root = GffStruct::new(-1);
-        root.push_field("TemplateResRef", GffValue::ResRef("g_i_test".to_string()));
+        root.push_field("TemplateResRef", GffValue::ResRef("g_i_test".into()));
         root.push_field("BaseItem", GffValue::Int32(1));
         root.push_field(
             "LocalizedName",

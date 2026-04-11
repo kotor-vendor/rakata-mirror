@@ -2219,10 +2219,10 @@ mod tests {
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut utc = read_utc_from_bytes(TEST_UTC).expect("fixture must parse");
-        utc.tag = "Coorta_Mod".to_string();
-        utc.on_spawn = "k_new_spawn".to_string();
+        utc.tag = "Coorta_Mod".into();
+        utc.on_spawn = "k_new_spawn".into();
         utc.skills.persuade = 12;
-        utc.portrait_resref = "po_pfha01".to_string();
+        utc.portrait_resref = "po_pfha01".into();
         utc.save_will = 11;
         utc.save_fortitude = 9;
         utc.morale = 8;
@@ -2231,8 +2231,8 @@ mod tests {
         utc.description = GffLocalizedString::new(StrRef::from_raw(42_424));
         utc.lawfulness = 35;
         utc.phenotype_id = 2;
-        utc.deity = "The Force".to_string();
-        utc.subrace_name = "Miner".to_string();
+        utc.deity = "The Force".into();
+        utc.subrace_name = "Miner".into();
         utc.feats = vec![94, 93, 120];
         utc.classes[0].powers = vec![9, 12, 15];
         utc.special_abilities = vec![UtcSpecialAbility {
@@ -2240,12 +2240,12 @@ mod tests {
             spell_flags: 0b11,
             spell_caster_level: 7,
         }];
-        utc.equipment[0].resref = "g_a_class4001".to_string();
+        utc.equipment[0].resref = "g_a_class4001".into();
         utc.equipment[0].droppable = false;
-        utc.inventory[0].resref = "g_w_blstrrfl01".to_string();
+        utc.inventory[0].resref = "g_w_blstrrfl01".into();
         utc.inventory.push(UtcInventoryItem {
             entry_id: 4,
-            resref: "g_i_progspike01".to_string(),
+            resref: "g_i_progspike01".into(),
             droppable: true,
             repos_pos_x: Some(4),
             repos_pos_y: Some(0),

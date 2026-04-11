@@ -1595,8 +1595,8 @@ mod tests {
     fn typed_edits_roundtrip_through_gff_writer() {
         let gff = make_test_ifo_gff();
         let mut ifo = Ifo::from_gff(&gff).expect("must parse");
-        ifo.tag = "end_m01ab".to_string();
-        ifo.entry_area = "m01ab".to_string();
+        ifo.tag = "end_m01ab".into();
+        ifo.entry_area = "m01ab".into();
         ifo.entry_x = 50.0;
         ifo.areas.push(IfoArea {
             area_name: "m01ac".into(),

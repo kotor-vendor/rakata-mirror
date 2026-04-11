@@ -780,8 +780,8 @@ mod tests {
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut utt = read_utt_from_bytes(TEST_UTT).expect("fixture must parse");
-        utt.tag = "GenericTrigger001_Rust".to_string();
-        utt.on_enter = "rust_on_enter".to_string();
+        utt.tag = "GenericTrigger001_Rust".into();
+        utt.on_enter = "rust_on_enter".into();
         utt.is_trap = false;
 
         let bytes = write_utt_to_vec(&utt).expect("write succeeds");

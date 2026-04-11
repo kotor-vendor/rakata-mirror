@@ -1127,9 +1127,9 @@ mod tests {
     #[test]
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut utd = read_utd_from_bytes(TEST_UTD).expect("fixture must parse");
-        utd.tag = "TelosDoor13_Rust".to_string();
+        utd.tag = "TelosDoor13_Rust".into();
         utd.open_state = 2;
-        utd.on_open = "rust_on_open".to_string();
+        utd.on_open = "rust_on_open".into();
 
         let bytes = write_utd_to_vec(&utd).expect("write succeeds");
         let reparsed = read_utd_from_bytes(&bytes).expect("reparse succeeds");

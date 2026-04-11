@@ -120,7 +120,7 @@ impl GameResources {
             .key_file()
             .resource(&resref.parse().unwrap_or_default(), type_code)?
         {
-            return Ok(Some((data, "KEY/BIF".to_string())));
+            return Ok(Some((data, "KEY/BIF".into())));
         }
 
         Ok(None)
@@ -163,7 +163,7 @@ impl GameResources {
                 .chitin
                 .key_file()
                 .resource(&resref_parsed, companion_code)?;
-            return Ok(Some((primary_data, companion_data, "KEY/BIF".to_string())));
+            return Ok(Some((primary_data, companion_data, "KEY/BIF".into())));
         }
 
         Ok(None)

@@ -48,10 +48,10 @@ fn resolver_feature_parity_for_ordered_source_families() -> Result<(), Box<dyn E
     let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
 
     let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-        resref: "module".to_string(),
+        resref: "module".into(),
         resource_type: dlg_type,
         data: b"override".to_vec(),
-        source_label: "override/module.dlg".to_string(),
+        source_label: "override/module.dlg".into(),
     }])?;
 
     let mut main_rim = Rim::new();
@@ -199,10 +199,10 @@ fn resolver_texture_txi_sidecar_parity_for_ordered_sources() -> Result<(), Box<d
     let txi_type = ResourceTypeCode::from(ResourceType::Txi);
 
     let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-        resref: "module".to_string(),
+        resref: "module".into(),
         resource_type: tpc_type,
         data: b"override-texture".to_vec(),
-        source_label: "override/module.tpc".to_string(),
+        source_label: "override/module.tpc".into(),
     }])?;
 
     let mut dialog_erf = Erf::new(ErfFileType::Erf);
@@ -238,10 +238,10 @@ fn resolver_texture_txi_parity_uses_global_source_precedence_for_txi() -> Result
 
     // Higher-priority source provides TXI only.
     let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-        resref: "module".to_string(),
+        resref: "module".into(),
         resource_type: txi_type,
         data: FIXTURE_TXI_CUBE.to_vec(),
-        source_label: "override/module.txi".to_string(),
+        source_label: "override/module.txi".into(),
     }])?;
 
     // Lower-priority source provides the texture and an alternate TXI.
@@ -329,10 +329,10 @@ fn resolver_tpc_handoff_parity_for_ordered_sources() -> Result<(), Box<dyn Error
     let tpc_bytes = sample_tpc_bytes(&embedded_payload, &embedded_txi)?;
 
     let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-        resref: "module".to_string(),
+        resref: "module".into(),
         resource_type: tpc_type,
         data: tpc_bytes.clone(),
-        source_label: "override/module.tpc".to_string(),
+        source_label: "override/module.tpc".into(),
     }])?;
 
     let mut dialog_erf = Erf::new(ErfFileType::Erf);
@@ -485,10 +485,10 @@ fn resolver_key_file_respects_source_precedence_with_override() -> Result<(), Bo
 
     let key_file = KeyFile::read_from_file_with_base(root.join("chitin.key"), &root)?;
     let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-        resref: "module".to_string(),
+        resref: "module".into(),
         resource_type: dlg_type,
         data: b"override-data".to_vec(),
-        source_label: "override/module.dlg".to_string(),
+        source_label: "override/module.dlg".into(),
     }])?;
 
     // Override takes precedence over KeyFile.
@@ -508,13 +508,13 @@ fn resolver_key_file_respects_source_precedence_with_override() -> Result<(), Bo
 fn sample_mdl_mdx_bytes() -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
     let model = Mdl {
         root_node: MdlNode {
-            name: "test".to_string(),
+            name: "test".into(),
             position: [0.0, 0.0, 0.0],
             rotation: [1.0, 0.0, 0.0, 0.0],
             controllers: vec![],
             orphan_controller_data: vec![],
             children: vec![MdlNode {
-                name: "mesh0".to_string(),
+                name: "mesh0".into(),
                 position: [1.0, 2.0, 3.0],
                 rotation: [1.0, 0.0, 0.0, 0.0],
                 controllers: vec![],
@@ -570,10 +570,10 @@ fn resolver_mdl_with_mdx_handoff_parity_for_ordered_sources() -> Result<(), Box<
 
     // MDL in Override, MDX in Composite - tests independent precedence.
     let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-        resref: "model".to_string(),
+        resref: "model".into(),
         resource_type: mdl_type,
         data: mdl_bytes.clone(),
-        source_label: "override/model.mdl".to_string(),
+        source_label: "override/model.mdl".into(),
     }])?;
 
     let mut dialog_erf = Erf::new(ErfFileType::Erf);
@@ -625,10 +625,10 @@ fn resolver_mdl_handoff_returns_none_when_mdl_missing() -> Result<(), Box<dyn Er
 
     // Only MDX exists, no MDL - handoff should return None.
     let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-        resref: "model".to_string(),
+        resref: "model".into(),
         resource_type: mdx_type,
         data: vec![0u8; 64],
-        source_label: "override/model.mdx".to_string(),
+        source_label: "override/model.mdx".into(),
     }])?;
 
     let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));

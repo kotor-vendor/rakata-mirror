@@ -900,10 +900,10 @@ mod tests {
     fn resolver_prefers_sources_in_configured_order() {
         let composite = sample_composite(b"composite");
         let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-            resref: "module".to_string(),
+            resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Dlg),
             data: b"override".to_vec(),
-            source_label: "override/Module.dlg".to_string(),
+            source_label: "override/Module.dlg".into(),
         }])
         .expect("override source");
 
@@ -1080,10 +1080,10 @@ mod tests {
         let key_bif = KeyBifSource::new(&key).with_bif(0, &bif);
 
         let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-            resref: "module".to_string(),
+            resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Dlg),
             data: b"override".to_vec(),
-            source_label: "override/module.dlg".to_string(),
+            source_label: "override/module.dlg".into(),
         }])
         .expect("override source");
         let resolver = Resolver::new()
@@ -1135,10 +1135,10 @@ mod tests {
     #[test]
     fn override_lookup_is_case_insensitive() {
         let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-            resref: "MoDuLe".to_string(),
+            resref: "MoDuLe".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Dlg),
             data: b"override".to_vec(),
-            source_label: "override/Module.dlg".to_string(),
+            source_label: "override/Module.dlg".into(),
         }])
         .expect("override source");
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
@@ -1154,16 +1154,16 @@ mod tests {
     fn override_collisions_are_deterministic_from_unsorted_inputs() {
         let source = OverrideSource::from_inputs(vec![
             OverrideInput {
-                resref: "module".to_string(),
+                resref: "module".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Dlg),
                 data: b"late".to_vec(),
-                source_label: "z_override/module.dlg".to_string(),
+                source_label: "z_override/module.dlg".into(),
             },
             OverrideInput {
-                resref: "MoDuLe".to_string(),
+                resref: "MoDuLe".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Dlg),
                 data: b"early".to_vec(),
-                source_label: "a_override/MODULE.dlg".to_string(),
+                source_label: "a_override/MODULE.dlg".into(),
             },
         ])
         .expect("override source");
@@ -1181,10 +1181,10 @@ mod tests {
     #[test]
     fn texture_with_txi_returns_none_when_texture_is_missing() {
         let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-            resref: "module".to_string(),
+            resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Txi),
             data: b"mipmap 0".to_vec(),
-            source_label: "override/module.txi".to_string(),
+            source_label: "override/module.txi".into(),
         }])
         .expect("override source");
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
@@ -1199,16 +1199,16 @@ mod tests {
     fn texture_with_txi_is_case_insensitive_for_pairing() {
         let override_source = OverrideSource::from_inputs(vec![
             OverrideInput {
-                resref: "MoDuLe".to_string(),
+                resref: "MoDuLe".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Tpc),
                 data: b"texture".to_vec(),
-                source_label: "override/module.tpc".to_string(),
+                source_label: "override/module.tpc".into(),
             },
             OverrideInput {
-                resref: "module".to_string(),
+                resref: "module".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Txi),
                 data: b"mipmap 0".to_vec(),
-                source_label: "override/module.txi".to_string(),
+                source_label: "override/module.txi".into(),
             },
         ])
         .expect("override source");
@@ -1238,10 +1238,10 @@ mod tests {
         let composite =
             CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf)).expect("module");
         let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-            resref: "module".to_string(),
+            resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Tpc),
             data: b"override-texture".to_vec(),
-            source_label: "override/module.tpc".to_string(),
+            source_label: "override/module.tpc".into(),
         }])
         .expect("override source");
 
@@ -1271,17 +1271,17 @@ mod tests {
             ("dds", ResourceType::Dds),
         ] {
             inputs.push(OverrideInput {
-                resref: "module".to_string(),
+                resref: "module".into(),
                 resource_type: ResourceTypeCode::from(ty),
                 data: label.as_bytes().to_vec(),
                 source_label: format!("override/module.{label}"),
             });
         }
         inputs.push(OverrideInput {
-            resref: "module".to_string(),
+            resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Txi),
             data: b"mipmap 0".to_vec(),
-            source_label: "override/module.txi".to_string(),
+            source_label: "override/module.txi".into(),
         });
 
         let override_source = OverrideSource::from_inputs(inputs).expect("override");
@@ -1315,16 +1315,16 @@ mod tests {
 
         let override_source = OverrideSource::from_inputs(vec![
             OverrideInput {
-                resref: "module".to_string(),
+                resref: "module".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Tpc),
                 data: tpc_bytes.clone(),
-                source_label: "override/module.tpc".to_string(),
+                source_label: "override/module.tpc".into(),
             },
             OverrideInput {
-                resref: "module".to_string(),
+                resref: "module".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Txi),
                 data: b"external 1".to_vec(),
-                source_label: "override/module.txi".to_string(),
+                source_label: "override/module.txi".into(),
             },
         ])
         .expect("override source");
@@ -1344,10 +1344,10 @@ mod tests {
     #[test]
     fn tpc_handoff_reports_parse_errors_for_invalid_tpc_data() {
         let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-            resref: "module".to_string(),
+            resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Tpc),
             data: b"bad".to_vec(),
-            source_label: "override/module.tpc".to_string(),
+            source_label: "override/module.tpc".into(),
         }])
         .expect("override source");
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
@@ -1365,10 +1365,10 @@ mod tests {
         let tpc_bytes = sample_tpc_bytes_exact_payload(&payload);
 
         let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-            resref: "module".to_string(),
+            resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Tpc),
             data: tpc_bytes,
-            source_label: "override/module.tpc".to_string(),
+            source_label: "override/module.tpc".into(),
         }])
         .expect("override source");
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));

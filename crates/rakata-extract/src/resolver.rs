@@ -784,9 +784,9 @@ pub enum MdlHandoffError {
 fn build_key_resource_index_from_key(key: &Key) -> HashMap<(ResRef, ResourceTypeCode), usize> {
     let mut index = HashMap::with_capacity(key.resources.len());
     for (i, entry) in key.resources.iter().enumerate() {
-        if let Ok(resref) = ResRef::new(&entry.resref) {
-            index.entry((resref, entry.resource_type)).or_insert(i);
-        }
+        index
+            .entry((entry.resref, entry.resource_type))
+            .or_insert(i);
     }
     index
 }
@@ -818,7 +818,7 @@ mod tests {
     fn sample_composite(payload: &[u8]) -> CompositeModule {
         let mut erf = rakata_formats::Erf::new(ErfFileType::Erf);
         erf.push_resource_with_type(
-            "module",
+            ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             payload.to_vec(),
         );
@@ -830,7 +830,7 @@ mod tests {
         key.push_bif_entry("chitin\\test.bif", 0, 0);
         let resource_id = ResourceId::from_parts(0, 1).expect("resource id");
         key.push_resource_with_type(
-            "MoDuLe",
+            ResRef::new("MoDuLe").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             resource_id,
         );
@@ -925,7 +925,7 @@ mod tests {
         key.push_bif_entry("chitin\\test.bif", 0, 0);
         let resource_id = ResourceId::from_parts(0, 2).expect("resource id");
         key.push_resource_with_type(
-            "keyonly",
+            ResRef::new("keyonly").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             resource_id,
         );
@@ -1007,7 +1007,7 @@ mod tests {
         key.push_bif_entry("chitin\\missing.bif", 0, 0);
         let resource_id = ResourceId::from_parts(1, 0).expect("resource id");
         key.push_resource_with_type(
-            "module",
+            ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             resource_id,
         );
@@ -1029,12 +1029,12 @@ mod tests {
         let first_id = ResourceId::from_parts(0, 1).expect("resource id");
         let second_id = ResourceId::from_parts(1, 2).expect("resource id");
         key.push_resource_with_type(
-            "module",
+            ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             first_id,
         );
         key.push_resource_with_type(
-            "module",
+            ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             second_id,
         );
@@ -1224,12 +1224,12 @@ mod tests {
     fn texture_with_txi_uses_independent_global_source_order() {
         let mut dialog_erf = rakata_formats::Erf::new(ErfFileType::Erf);
         dialog_erf.push_resource_with_type(
-            "module",
+            ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Tpc),
             b"composite-texture".to_vec(),
         );
         dialog_erf.push_resource_with_type(
-            "module",
+            ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Txi),
             b"composite-txi".to_vec(),
         );

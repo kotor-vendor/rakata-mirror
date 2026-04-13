@@ -72,7 +72,8 @@ pub use writer::{
 use thiserror::Error;
 
 use rakata_core::{
-    DecodeTextError, EncodeTextError, LanguageId, ResourceTypeCode, StrRef, TextEncoding,
+    DecodeTextError, EncodeTextError, LanguageId, ResRef, ResRefError, ResourceTypeCode, StrRef,
+    TextEncoding,
 };
 
 use crate::binary::{self, DecodeBinary, EncodeBinary};
@@ -225,7 +226,7 @@ pub struct ErfLocalizedString {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ErfResource {
     /// Resource name (up to 16 bytes on disk).
-    pub resref: String,
+    pub resref: ResRef,
     /// Resource type code from the key table.
     ///
     /// Unknown numeric IDs are preserved as raw values.
@@ -273,12 +274,7 @@ impl Erf {
     }
 
     /// Appends one resource entry.
-    pub fn push_resource(
-        &mut self,
-        resref: impl Into<String>,
-        resource_type_id: u16,
-        data: Vec<u8>,
-    ) {
+    pub fn push_resource(&mut self, resref: ResRef, resource_type_id: u16, data: Vec<u8>) {
         self.push_resource_with_type(
             resref,
             ResourceTypeCode::from_raw_id(resource_type_id),
@@ -289,12 +285,12 @@ impl Erf {
     /// Appends one resource entry with explicit type wrapper.
     pub fn push_resource_with_type(
         &mut self,
-        resref: impl Into<String>,
+        resref: ResRef,
         resource_type: ResourceTypeCode,
         data: Vec<u8>,
     ) {
         self.resources.push(ErfResource {
-            resref: resref.into(),
+            resref,
             resource_type,
             data,
         });
@@ -315,7 +311,7 @@ impl Erf {
             .iter()
             .find(|resource| {
                 binary::matches_resource_key(
-                    &resource.resref,
+                    resource.resref.as_str(),
                     resource.resource_type,
                     resref,
                     resource_type,
@@ -362,21 +358,14 @@ pub enum ErfBinaryError {
     /// Value cannot fit on-disk integer width.
     #[error("value overflow while writing field `{0}`")]
     ValueOverflow(&'static str),
-    /// Resource name cannot fit in 16-byte ERF key field.
-    #[error("resref `{resref}` has encoded length {len} (max {max})")]
-    ResRefTooLong {
-        /// Resource name.
-        resref: String,
-        /// Encoded byte length.
-        len: usize,
-        /// Maximum allowed length.
-        max: usize,
-    },
-    /// Resource name contains an embedded NUL byte.
-    #[error("resref `{resref}` contains NUL byte")]
-    ResRefContainsNul {
-        /// Resource name.
-        resref: String,
+    /// Resource name validation failed during read.
+    #[error("invalid resref at {context}: {source}")]
+    InvalidResRef {
+        /// Field context.
+        context: String,
+        /// Validation error details.
+        #[source]
+        source: ResRefError,
     },
     /// Text cannot be represented as ERF encoding.
     #[error("ERF text encoding failed for {context}: {source}")]

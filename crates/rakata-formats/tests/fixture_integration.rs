@@ -1,3 +1,4 @@
+use rakata_core::ResRef;
 use rakata_formats::{
     pack_resource_id, read_bif_from_bytes, read_bwm_from_bytes, read_dds_from_bytes,
     read_erf_from_bytes, read_gff_from_bytes, read_key_from_bytes, read_lip_from_bytes,
@@ -183,7 +184,11 @@ fn synthetic_roundtrip_key() {
     let mut key = Key::new();
     key.push_bif_entry("data/sample.bif", 128, 0);
     let resource_id = pack_resource_id(0, 0).expect("resource id should pack");
-    key.push_resource("test_res", 2010, resource_id);
+    key.push_resource(
+        ResRef::new("test_res").expect("valid resref"),
+        2010,
+        resource_id,
+    );
 
     let bytes = write_key_to_vec(&key).expect("write should succeed");
     let reparsed = read_key_from_bytes(&bytes).expect("read should succeed");

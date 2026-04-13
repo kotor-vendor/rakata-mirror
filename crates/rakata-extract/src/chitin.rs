@@ -108,7 +108,11 @@ mod tests {
             u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
             0,
         );
-        key.push_resource_with_type("p_bastila", resource_type, resource_id);
+        key.push_resource_with_type(
+            ResRef::new("p_bastila").expect("valid resref"),
+            resource_type,
+            resource_id,
+        );
         let key_bytes = write_key_to_vec(&key).expect("write key");
 
         let root = unique_test_dir();
@@ -143,7 +147,11 @@ mod tests {
             u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
             0,
         );
-        key.push_resource_with_type("p_bastila", resource_type, resource_id);
+        key.push_resource_with_type(
+            ResRef::new("p_bastila").expect("valid resref"),
+            resource_type,
+            resource_id,
+        );
         let key_bytes = write_key_to_vec(&key).expect("write key");
 
         let root = unique_test_dir();

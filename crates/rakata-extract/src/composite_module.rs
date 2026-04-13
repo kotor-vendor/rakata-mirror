@@ -524,9 +524,9 @@ fn build_erf_index(erf: Option<&Erf>) -> ArchiveIndex {
     };
     let mut index = HashMap::with_capacity(erf.resources.len());
     for (i, resource) in erf.resources.iter().enumerate() {
-        if let Ok(resref) = ResRef::new(&resource.resref) {
-            index.entry((resref, resource.resource_type)).or_insert(i);
-        }
+        index
+            .entry((resource.resref, resource.resource_type))
+            .or_insert(i);
     }
     index
 }
@@ -538,9 +538,9 @@ fn build_rim_index(rim: Option<&Rim>) -> ArchiveIndex {
     };
     let mut index = HashMap::with_capacity(rim.resources.len());
     for (i, resource) in rim.resources.iter().enumerate() {
-        if let Ok(resref) = ResRef::new(&resource.resref) {
-            index.entry((resref, resource.resource_type)).or_insert(i);
-        }
+        index
+            .entry((resource.resref, resource.resource_type))
+            .or_insert(i);
     }
     index
 }
@@ -622,7 +622,7 @@ mod tests {
     fn sample_main_rim(payload: &[u8]) -> rakata_formats::Rim {
         let mut rim = rakata_formats::Rim::new();
         rim.push_resource_with_type(
-            "module",
+            ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             payload.to_vec(),
         );
@@ -632,7 +632,7 @@ mod tests {
     fn sample_supplemental_rim(payload: &[u8]) -> rakata_formats::Rim {
         let mut rim = rakata_formats::Rim::new();
         rim.push_resource_with_type(
-            "module",
+            ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             payload.to_vec(),
         );
@@ -642,7 +642,7 @@ mod tests {
     fn sample_dialog_erf(payload: &[u8]) -> rakata_formats::Erf {
         let mut erf = rakata_formats::Erf::new(ErfFileType::Erf);
         erf.push_resource_with_type(
-            "module",
+            ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             payload.to_vec(),
         );
@@ -652,7 +652,7 @@ mod tests {
     fn sample_module_mod(payload: &[u8]) -> rakata_formats::Erf {
         let mut erf = rakata_formats::Erf::new(ErfFileType::Mod);
         erf.push_resource_with_type(
-            "module",
+            ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             payload.to_vec(),
         );

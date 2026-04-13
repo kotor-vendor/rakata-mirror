@@ -2,14 +2,9 @@
 
 use std::io::{Cursor, Write};
 
-use rakata_core::encode_text;
-
 use crate::binary::write_u32;
 
-use super::{
-    Rim, RimBinaryError, FILE_HEADER_SIZE, KEY_ENTRY_SIZE, RIM_MAGIC, RIM_TEXT_ENCODING,
-    RIM_VERSION_V10,
-};
+use super::{Rim, RimBinaryError, FILE_HEADER_SIZE, KEY_ENTRY_SIZE, RIM_MAGIC, RIM_VERSION_V10};
 
 /// Writes a RIM archive to a writer.
 #[cfg_attr(
@@ -41,27 +36,11 @@ pub fn write_rim<W: Write>(writer: &mut W, rim: &Rim) -> Result<(), RimBinaryErr
     writer.write_all(&rim.reserved_0x18)?;
 
     for (index, resource) in rim.resources.iter().enumerate() {
-        let encoded_resref =
-            encode_text(&resource.resref, RIM_TEXT_ENCODING).map_err(|source| {
-                RimBinaryError::TextEncoding {
-                    context: format!("resources[{index}].resref"),
-                    source,
-                }
-            })?;
-        if resource.resref.contains('\0') {
-            return Err(RimBinaryError::ResRefContainsNul {
-                resref: resource.resref.clone(),
-            });
-        }
-        if encoded_resref.len() > 16 {
-            return Err(RimBinaryError::ResRefTooLong {
-                resref: resource.resref.clone(),
-                len: encoded_resref.len(),
-                max: 16,
-            });
-        }
+        // ResRef guarantees ASCII-only content and length <= 16, so we can
+        // write the bytes directly without encoding or validation.
+        let resref_bytes = resource.resref.as_str().as_bytes();
         let mut key_resref = [0_u8; 16];
-        key_resref[..encoded_resref.len()].copy_from_slice(&encoded_resref);
+        key_resref[..resref_bytes.len()].copy_from_slice(resref_bytes);
         writer.write_all(&key_resref)?;
         write_u32(writer, u32::from(resource.resource_type.raw_id()))?;
         write_u32(

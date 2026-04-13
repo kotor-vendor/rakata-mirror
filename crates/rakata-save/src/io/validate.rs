@@ -269,13 +269,13 @@ fn validate_character_source(
         .iter()
         .find(|resource| {
             resource.resource_type.known_type() == Some(ResourceType::Ifo)
-                && resource.resref.eq_ignore_ascii_case("module")
+                && resource.resref.as_str() == "module"
         })
         .or_else(|| {
             module_archive
                 .resources
                 .iter()
-                .find(|resource| resource.resref.eq_ignore_ascii_case("module"))
+                .find(|resource| resource.resref.as_str() == "module")
         });
 
     let Some(module_ifo) = module_ifo else {
@@ -448,7 +448,7 @@ fn gff_value_type_name(value: &GffValue) -> &'static str {
 mod tests {
     use std::path::PathBuf;
 
-    use rakata_core::{ResourceType, ResourceTypeCode};
+    use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
     use rakata_formats::{write_gff_to_vec, Erf, ErfFileType, Gff, GffField, GffStruct, GffValue};
 
     use crate::model::{
@@ -544,7 +544,7 @@ mod tests {
 
         let mut archive = Erf::new(ErfFileType::Sav);
         archive.push_resource_with_type(
-            "inventory",
+            ResRef::new("inventory").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Gff),
             inventory_bytes,
         );

@@ -133,18 +133,18 @@ fn build_capsule_index(archive: &CapsuleArchive) -> HashMap<(ResRef, ResourceTyp
         CapsuleArchive::Erf(erf) => {
             let mut index = HashMap::with_capacity(erf.resources.len());
             for (i, resource) in erf.resources.iter().enumerate() {
-                if let Ok(resref) = ResRef::new(&resource.resref) {
-                    index.entry((resref, resource.resource_type)).or_insert(i);
-                }
+                index
+                    .entry((resource.resref, resource.resource_type))
+                    .or_insert(i);
             }
             index
         }
         CapsuleArchive::Rim(rim) => {
             let mut index = HashMap::with_capacity(rim.resources.len());
             for (i, resource) in rim.resources.iter().enumerate() {
-                if let Ok(resref) = ResRef::new(&resource.resref) {
-                    index.entry((resref, resource.resource_type)).or_insert(i);
-                }
+                index
+                    .entry((resource.resref, resource.resource_type))
+                    .or_insert(i);
             }
             index
         }
@@ -153,7 +153,7 @@ fn build_capsule_index(archive: &CapsuleArchive) -> HashMap<(ResRef, ResourceTyp
 
 fn erf_resource_ref(resource: &ErfResource) -> CapsuleResourceRef<'_> {
     CapsuleResourceRef {
-        resref: &resource.resref,
+        resref: resource.resref.as_str(),
         resource_type: resource.resource_type,
         data: &resource.data,
     }
@@ -161,7 +161,7 @@ fn erf_resource_ref(resource: &ErfResource) -> CapsuleResourceRef<'_> {
 
 fn rim_resource_ref(resource: &RimResource) -> CapsuleResourceRef<'_> {
     CapsuleResourceRef {
-        resref: &resource.resref,
+        resref: resource.resref.as_str(),
         resource_type: resource.resource_type,
         data: &resource.data,
     }
@@ -204,7 +204,11 @@ mod tests {
     fn reads_erf_capsule_and_queries_resource() {
         let mut erf = Erf::new(ErfFileType::Erf);
         let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
-        erf.push_resource_with_type("module", dlg_type, b"dialog".to_vec());
+        erf.push_resource_with_type(
+            ResRef::new("module").expect("valid resref"),
+            dlg_type,
+            b"dialog".to_vec(),
+        );
         let bytes = write_erf_to_vec(&erf).expect("write erf");
 
         let capsule = Capsule::read_from_bytes(&bytes).expect("read capsule");
@@ -217,7 +221,11 @@ mod tests {
     fn reads_rim_capsule_and_queries_resource() {
         let mut rim = Rim::new();
         let git_type = ResourceTypeCode::from(ResourceType::Git);
-        rim.push_resource_with_type("module", git_type, b"git".to_vec());
+        rim.push_resource_with_type(
+            ResRef::new("module").expect("valid resref"),
+            git_type,
+            b"git".to_vec(),
+        );
         let bytes = write_rim_to_vec(&rim).expect("write rim");
 
         let capsule = Capsule::read_from_bytes(&bytes).expect("read capsule");

@@ -99,27 +99,11 @@ pub fn write_erf_with_options<W: Write>(
     writer.write_all(&localized_bytes)?;
 
     for (index, resource) in erf.resources.iter().enumerate() {
-        let encoded_resref =
-            encode_text(&resource.resref, ERF_TEXT_ENCODING).map_err(|source| {
-                ErfBinaryError::TextEncoding {
-                    context: format!("resources[{index}].resref"),
-                    source,
-                }
-            })?;
-        if resource.resref.contains('\0') {
-            return Err(ErfBinaryError::ResRefContainsNul {
-                resref: resource.resref.clone(),
-            });
-        }
-        if encoded_resref.len() > 16 {
-            return Err(ErfBinaryError::ResRefTooLong {
-                resref: resource.resref.clone(),
-                len: encoded_resref.len(),
-                max: 16,
-            });
-        }
+        // ResRef guarantees ASCII-only content and length <= 16, so we can
+        // write the bytes directly without encoding or validation.
+        let resref_bytes = resource.resref.as_str().as_bytes();
         let mut key_resref = [0_u8; 16];
-        key_resref[..encoded_resref.len()].copy_from_slice(&encoded_resref);
+        key_resref[..resref_bytes.len()].copy_from_slice(resref_bytes);
         writer.write_all(&key_resref)?;
         write_u32(
             writer,

@@ -2,7 +2,7 @@
 
 use std::io::Read;
 
-use rakata_core::{decode_text_strict, ResourceId, ResourceTypeCode};
+use rakata_core::{decode_text_strict, ResRef, ResourceId, ResourceTypeCode};
 
 use super::{
     binary, Key, KeyBifEntry, KeyBinaryError, KeyReadMode, KeyReadOptions, KeyResourceEntry,
@@ -143,13 +143,17 @@ pub fn read_key_from_bytes_with_options(
             .get(base..base + 16)
             .ok_or_else(|| KeyBinaryError::InvalidData("resref bytes missing".into()))?;
         let resref_end = raw_resref.iter().position(|byte| *byte == 0).unwrap_or(16);
-        let resref =
+        let resref_str =
             decode_text_strict(&raw_resref[..resref_end], KEY_TEXT_ENCODING).map_err(|source| {
                 KeyBinaryError::TextDecoding {
                     context: format!("resources[{key_index}].resref"),
                     source,
                 }
             })?;
+        let resref = ResRef::new(&resref_str).map_err(|source| KeyBinaryError::InvalidResRef {
+            context: format!("resources[{key_index}].resref"),
+            source,
+        })?;
         let resource_type = ResourceTypeCode::from_raw_id(binary::read_u16(bytes, base + 16)?);
         let resource_id = ResourceId::from_raw(binary::read_u32(bytes, base + 18)?);
 
@@ -188,9 +192,21 @@ mod tests {
         key.build_day = 45;
         key.push_bif_entry("data/models.bif", 111_222, 1);
         key.push_bif_entry("data/textures.bif", 333_444, 1);
-        key.push_resource("m13aa", 2014, pack_resource_id(0, 1).expect("pack id"));
-        key.push_resource("m13ab", 2016, pack_resource_id(0, 2).expect("pack id"));
-        key.push_resource("lbl_map", 2017, pack_resource_id(1, 7).expect("pack id"));
+        key.push_resource(
+            ResRef::new("m13aa").unwrap(),
+            2014,
+            pack_resource_id(0, 1).expect("pack id"),
+        );
+        key.push_resource(
+            ResRef::new("m13ab").unwrap(),
+            2016,
+            pack_resource_id(0, 2).expect("pack id"),
+        );
+        key.push_resource(
+            ResRef::new("lbl_map").unwrap(),
+            2017,
+            pack_resource_id(1, 7).expect("pack id"),
+        );
 
         let bytes = write_key_to_vec(&key).expect("write should succeed");
         let parsed = read_key_from_bytes(&bytes).expect("read should succeed");
@@ -205,9 +221,21 @@ mod tests {
         key.build_day = 45;
         key.push_bif_entry("data/models.bif", 111_222, 1);
         key.push_bif_entry("data/textures.bif", 333_444, 1);
-        key.push_resource("m13aa", 2014, pack_resource_id(0, 1).expect("pack id"));
-        key.push_resource("m13ab", 2016, pack_resource_id(0, 2).expect("pack id"));
-        key.push_resource("lbl_map", 2017, pack_resource_id(1, 7).expect("pack id"));
+        key.push_resource(
+            ResRef::new("m13aa").unwrap(),
+            2014,
+            pack_resource_id(0, 1).expect("pack id"),
+        );
+        key.push_resource(
+            ResRef::new("m13ab").unwrap(),
+            2016,
+            pack_resource_id(0, 2).expect("pack id"),
+        );
+        key.push_resource(
+            ResRef::new("lbl_map").unwrap(),
+            2017,
+            pack_resource_id(1, 7).expect("pack id"),
+        );
 
         let first = write_key_to_vec(&key).expect("first write should succeed");
         let second = write_key_to_vec(&key).expect("second write should succeed");
@@ -219,7 +247,7 @@ mod tests {
         let mut key = Key::new();
         key.push_bif_entry("data/custom.bif", 42, 0);
         key.push_resource_with_type(
-            "mystery",
+            ResRef::new("mystery").unwrap(),
             ResourceTypeCode::from_raw_id(42424),
             pack_resource_id(0, 5).expect("pack id"),
         );
@@ -235,7 +263,7 @@ mod tests {
     #[test]
     fn resource_id_helpers_work() {
         let entry = KeyResourceEntry::from_indices(
-            "alpha",
+            ResRef::new("alpha").expect("valid resref"),
             ResourceTypeCode::from_raw_id(2017),
             0xabc,
             0x54321,
@@ -354,20 +382,17 @@ mod tests {
     }
 
     #[test]
-    fn writer_rejects_long_resref() {
-        let mut key = Key::new();
-        key.push_bif_entry("data/test.bif", 10, 0);
-        key.push_resource("resref_is_way_too_long", 2017, 0);
-
-        let err = write_key_to_vec(&key).expect_err("must fail");
-        assert!(matches!(err, KeyBinaryError::ResRefTooLong { .. }));
+    fn resref_validation_rejects_long_names() {
+        // ResRef validation happens at construction time, not write time
+        let result = ResRef::new("resref_is_way_too_long");
+        assert!(result.is_err());
     }
 
     #[test]
     fn resource_lookup_by_packed_id_accepts_raw_and_typed_values() {
         let mut key = Key::new();
         let packed = ResourceId::from_parts(2, 7).expect("valid packed id");
-        key.push_resource("alpha", 2017, packed);
+        key.push_resource(ResRef::new("alpha").unwrap(), 2017, packed);
 
         assert!(key.resource_by_id(packed).is_some());
         assert!(key.resource_by_id(packed.raw()).is_some());
@@ -388,8 +413,8 @@ mod tests {
         key.push_bif_entry("data/test.bif", 10, 0);
         let first_id = ResourceId::from_parts(0, 1).expect("valid id");
         let second_id = ResourceId::from_parts(0, 2).expect("valid id");
-        key.push_resource("dup_res", 2017, first_id);
-        key.push_resource("dup_res", 2017, second_id);
+        key.push_resource(ResRef::new("dup_res").unwrap(), 2017, first_id);
+        key.push_resource(ResRef::new("dup_res").unwrap(), 2017, second_id);
 
         let bytes = write_key_to_vec(&key).expect("write should succeed");
         let parsed = read_key_from_bytes(&bytes).expect("read should succeed");

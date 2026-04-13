@@ -2,7 +2,7 @@
 
 use std::io::Read;
 
-use rakata_core::decode_text_strict;
+use rakata_core::{decode_text_strict, ResRef};
 
 use crate::binary;
 
@@ -108,13 +108,17 @@ pub fn read_rim_from_bytes_with_options(
             .get(base..base + 16)
             .ok_or_else(|| RimBinaryError::InvalidData("resref key bytes missing".into()))?;
         let end = raw_resref.iter().position(|byte| *byte == 0).unwrap_or(16);
-        let resref =
+        let resref_str =
             decode_text_strict(&raw_resref[..end], RIM_TEXT_ENCODING).map_err(|source| {
                 RimBinaryError::TextDecoding {
                     context: format!("keys[{key_index}].resref"),
                     source,
                 }
             })?;
+        let resref = ResRef::new(&resref_str).map_err(|source| RimBinaryError::InvalidResRef {
+            context: format!("keys[{key_index}].resref"),
+            source,
+        })?;
         let resource_type_u32 = binary::read_u32(bytes, base + 16)?;
         let resource_type_id = u16::try_from(resource_type_u32).map_err(|_| {
             RimBinaryError::InvalidData(format!(
@@ -197,8 +201,8 @@ mod tests {
     #[test]
     fn roundtrip_synthetic_rim() {
         let mut rim = Rim::new();
-        rim.push_resource("alpha", 2017, b"abc".to_vec());
-        rim.push_resource("beta", 2018, b"defghi".to_vec());
+        rim.push_resource(ResRef::new("alpha").unwrap(), 2017, b"abc".to_vec());
+        rim.push_resource(ResRef::new("beta").unwrap(), 2018, b"defghi".to_vec());
 
         let bytes = write_rim_to_vec(&rim).expect("write should succeed");
         let parsed = read_rim_from_bytes(&bytes).expect("read should succeed");
@@ -209,7 +213,7 @@ mod tests {
     fn roundtrip_preserves_unknown_resource_type_ids() {
         let mut rim = Rim::new();
         rim.push_resource_with_type(
-            "mystery",
+            ResRef::new("mystery").unwrap(),
             rakata_core::ResourceTypeCode::from_raw_id(42424),
             vec![1, 2, 3],
         );
@@ -303,11 +307,10 @@ mod tests {
     }
 
     #[test]
-    fn writer_rejects_long_resref() {
-        let mut rim = Rim::new();
-        rim.push_resource("this_name_is_too_long", 2017, b"abc".to_vec());
-        let err = write_rim_to_vec(&rim).expect_err("must fail");
-        assert!(matches!(err, RimBinaryError::ResRefTooLong { .. }));
+    fn resref_validation_rejects_long_names() {
+        // ResRef validation happens at construction time, not write time
+        let result = ResRef::new("this_name_is_too_long");
+        assert!(result.is_err());
     }
 
     #[test]
@@ -318,7 +321,7 @@ mod tests {
         rim.reserved_0x18[0] = 0xAB;
         rim.reserved_0x18[47] = 0xCD;
         rim.reserved_0x18[95] = 0xEF;
-        rim.push_resource("a", 10, b"test".to_vec());
+        rim.push_resource(ResRef::new("a").unwrap(), 10, b"test".to_vec());
 
         let bytes = write_rim_to_vec(&rim).expect("write should succeed");
         let parsed = read_rim_from_bytes(&bytes).expect("read should succeed");

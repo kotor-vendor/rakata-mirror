@@ -187,13 +187,13 @@ fn update_module_leader(
         .iter()
         .position(|resource| {
             resource.resource_type.known_type() == Some(ResourceType::Ifo)
-                && resource.resref.eq_ignore_ascii_case("module")
+                && resource.resref.as_str() == "module"
         })
         .or_else(|| {
             module_archive
                 .resources
                 .iter()
-                .position(|resource| resource.resref.eq_ignore_ascii_case("module"))
+                .position(|resource| resource.resref.as_str() == "module")
         })
         .ok_or(SaveEditorError::MissingArchiveResource {
             resource: format!("{module_resref}:module"),

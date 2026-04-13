@@ -9,7 +9,7 @@ use super::{
     ErfResource, ERF_TEXT_ENCODING, ERF_VERSION_V10, ERF_VERSION_V11, FILE_HEADER_SIZE,
     KEY_ENTRY_SIZE, RESOURCE_ENTRY_SIZE,
 };
-use rakata_core::{LanguageId, ResourceTypeCode, StrRef};
+use rakata_core::{LanguageId, ResRef, ResourceTypeCode, StrRef};
 
 /// Reads an ERF/MOD/HAK archive from a reader.
 ///
@@ -193,13 +193,17 @@ pub fn read_erf_from_bytes_with_options(
             .get(base..base + 16)
             .ok_or_else(|| ErfBinaryError::InvalidData("resref key bytes missing".into()))?;
         let end = raw_resref.iter().position(|byte| *byte == 0).unwrap_or(16);
-        let resref =
+        let resref_str =
             decode_text_strict(&raw_resref[..end], ERF_TEXT_ENCODING).map_err(|source| {
                 ErfBinaryError::TextDecoding {
                     context: format!("keys[{key_index}].resref"),
                     source,
                 }
             })?;
+        let resref = ResRef::new(&resref_str).map_err(|source| ErfBinaryError::InvalidResRef {
+            context: format!("keys[{key_index}].resref"),
+            source,
+        })?;
         let resource_id =
             binary::checked_to_usize(binary::read_u32(bytes, base + 16)?, "resource_id")?;
         let resource_type_id = binary::read_u16(bytes, base + 20)?;
@@ -335,7 +339,7 @@ mod tests {
         let erf = read_erf_from_bytes(TEST_MOD).expect("fixture should parse");
         assert_eq!(erf.file_type, ErfFileType::Mod);
         assert_eq!(erf.resources.len(), 3);
-        assert_eq!(erf.resources[0].resref, "001ebo");
+        assert_eq!(erf.resources[0].resref.as_str(), "001ebo");
         assert!(!erf.resources[0].data.is_empty());
     }
 
@@ -353,8 +357,16 @@ mod tests {
             language_id: LanguageId::from_raw(3),
             text: "Modulo".into(),
         });
-        erf.push_resource("alpha", 2017, b"abc".to_vec());
-        erf.push_resource("beta", 2018, b"defghi".to_vec());
+        erf.push_resource(
+            ResRef::new("alpha").expect("valid resref"),
+            2017,
+            b"abc".to_vec(),
+        );
+        erf.push_resource(
+            ResRef::new("beta").expect("valid resref"),
+            2018,
+            b"defghi".to_vec(),
+        );
 
         let bytes = write_erf_to_vec(&erf).expect("write should succeed");
         let parsed = read_erf_from_bytes(&bytes).expect("read should succeed");
@@ -365,7 +377,7 @@ mod tests {
     fn roundtrip_preserves_unknown_resource_type_ids() {
         let mut erf = Erf::new(ErfFileType::Erf);
         erf.push_resource_with_type(
-            "mystery",
+            ResRef::new("mystery").expect("valid resref"),
             ResourceTypeCode::from_raw_id(42424),
             vec![1, 2, 3],
         );
@@ -402,7 +414,11 @@ mod tests {
         erf.reserved[0] = 0xAB;
         erf.reserved[57] = 0xCD;
         erf.reserved[115] = 0xEF;
-        erf.push_resource("a", 10, b"test".to_vec());
+        erf.push_resource(
+            ResRef::new("a").expect("valid resref"),
+            10,
+            b"test".to_vec(),
+        );
 
         let bytes = write_erf_to_vec(&erf).expect("write should succeed");
         let parsed = read_erf_from_bytes(&bytes).expect("read should succeed");
@@ -484,18 +500,21 @@ mod tests {
     }
 
     #[test]
-    fn writer_rejects_long_resref() {
-        let mut erf = Erf::new(ErfFileType::Erf);
-        erf.push_resource("this_name_is_too_long", 2017, b"abc".to_vec());
-        let err = write_erf_to_vec(&erf).expect_err("must fail");
-        assert!(matches!(err, ErfBinaryError::ResRefTooLong { .. }));
+    fn resref_validation_rejects_long_names() {
+        // ResRef validation happens at construction time, not write time
+        let result = ResRef::new("this_name_is_too_long");
+        assert!(result.is_err());
     }
 
     #[test]
     fn canonical_writer_normalizes_sav_signature_to_mod() {
         let mut erf = Erf::new(ErfFileType::Sav);
         erf.description_strref = StrRef::from_raw(0);
-        erf.push_resource("save001", 2017, vec![1, 2, 3, 4]);
+        erf.push_resource(
+            ResRef::new("save001").expect("valid resref"),
+            2017,
+            vec![1, 2, 3, 4],
+        );
 
         let bytes = write_erf_to_vec(&erf).expect("write should succeed");
         assert_eq!(&bytes[0..4], b"MOD ");
@@ -507,7 +526,11 @@ mod tests {
     fn writer_supports_sav_signature_in_compatibility_mode() {
         let mut erf = Erf::new(ErfFileType::Sav);
         erf.description_strref = StrRef::from_raw(0);
-        erf.push_resource("save001", 2017, vec![1, 2, 3, 4]);
+        erf.push_resource(
+            ResRef::new("save001").expect("valid resref"),
+            2017,
+            vec![1, 2, 3, 4],
+        );
 
         let bytes = write_erf_to_vec_with_options(
             &erf,
@@ -549,9 +572,9 @@ mod tests {
     #[test]
     fn writer_defaults_to_tight_mod_layout() {
         let mut mod_erf = Erf::new(ErfFileType::Mod);
-        mod_erf.push_resource("a", 10, b"abc".to_vec());
-        mod_erf.push_resource("b", 10, b"def".to_vec());
-        mod_erf.push_resource("c", 10, b"ghi".to_vec());
+        mod_erf.push_resource(ResRef::new("a").expect("valid resref"), 10, b"abc".to_vec());
+        mod_erf.push_resource(ResRef::new("b").expect("valid resref"), 10, b"def".to_vec());
+        mod_erf.push_resource(ResRef::new("c").expect("valid resref"), 10, b"ghi".to_vec());
 
         let bytes = write_erf_to_vec(&mod_erf).expect("write should succeed");
         let entry_count = 3usize;
@@ -571,9 +594,9 @@ mod tests {
     #[test]
     fn writer_can_include_mod_blank_block_between_keys_and_resource_table() {
         let mut mod_erf = Erf::new(ErfFileType::Mod);
-        mod_erf.push_resource("a", 10, b"abc".to_vec());
-        mod_erf.push_resource("b", 10, b"def".to_vec());
-        mod_erf.push_resource("c", 10, b"ghi".to_vec());
+        mod_erf.push_resource(ResRef::new("a").expect("valid resref"), 10, b"abc".to_vec());
+        mod_erf.push_resource(ResRef::new("b").expect("valid resref"), 10, b"def".to_vec());
+        mod_erf.push_resource(ResRef::new("c").expect("valid resref"), 10, b"ghi".to_vec());
 
         let bytes = write_erf_to_vec_with_options(
             &mod_erf,
@@ -605,8 +628,8 @@ mod tests {
     #[test]
     fn writer_does_not_insert_blank_block_for_generic_erf() {
         let mut erf = Erf::new(ErfFileType::Erf);
-        erf.push_resource("a", 10, b"abc".to_vec());
-        erf.push_resource("b", 10, b"def".to_vec());
+        erf.push_resource(ResRef::new("a").expect("valid resref"), 10, b"abc".to_vec());
+        erf.push_resource(ResRef::new("b").expect("valid resref"), 10, b"def".to_vec());
 
         let bytes = write_erf_to_vec(&erf).expect("write should succeed");
         let entry_count = 2usize;
@@ -626,7 +649,11 @@ mod tests {
     #[test]
     fn save_helper_reads_mod_signature() {
         let mut erf = Erf::new(ErfFileType::Mod);
-        erf.push_resource("save001", 2017, vec![1, 2, 3, 4]);
+        erf.push_resource(
+            ResRef::new("save001").expect("valid resref"),
+            2017,
+            vec![1, 2, 3, 4],
+        );
         let bytes = write_erf_to_vec(&erf).expect("write should succeed");
 
         let parsed = read_save_archive_from_bytes(&bytes).expect("save helper should parse MOD");
@@ -637,7 +664,11 @@ mod tests {
     #[test]
     fn save_helper_reads_sav_signature_in_compatibility_mode() {
         let mut erf = Erf::new(ErfFileType::Sav);
-        erf.push_resource("save001", 2017, vec![1, 2, 3, 4]);
+        erf.push_resource(
+            ResRef::new("save001").expect("valid resref"),
+            2017,
+            vec![1, 2, 3, 4],
+        );
         let bytes = write_erf_to_vec_with_options(
             &erf,
             ErfWriteOptions {
@@ -656,7 +687,11 @@ mod tests {
     #[test]
     fn save_helper_writer_emits_canonical_mod_signature() {
         let mut erf = Erf::new(ErfFileType::Sav);
-        erf.push_resource("save001", 2017, vec![1, 2, 3, 4]);
+        erf.push_resource(
+            ResRef::new("save001").expect("valid resref"),
+            2017,
+            vec![1, 2, 3, 4],
+        );
 
         let bytes = write_save_archive_to_vec(&erf).expect("save helper write should succeed");
         assert_eq!(&bytes[0..4], b"MOD ");

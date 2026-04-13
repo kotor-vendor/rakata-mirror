@@ -191,9 +191,9 @@ impl GameResources {
             let label = rim_label(rim_path);
             for res in &rim.resources {
                 if res.resource_type == type_code {
-                    let key = res.resref.to_ascii_lowercase();
+                    let key = res.resref.as_str().to_string();
                     if seen.insert(key) {
-                        f(&res.resref, res.data.clone(), &label);
+                        f(res.resref.as_str(), res.data.clone(), &label);
                     }
                 }
             }
@@ -324,14 +324,19 @@ fn for_each_pair_in_rim(
         .collect();
 
     for primary in primaries {
-        let key = primary.resref.to_ascii_lowercase();
+        let key = primary.resref.as_str().to_string();
         if !seen.insert(key) {
             continue;
         }
         let companion = rim
-            .resource_with_type(&primary.resref, companion_code)
+            .resource_with_type(primary.resref.as_str(), companion_code)
             .map(|d| d.to_vec());
-        f(&primary.resref, primary.data.clone(), companion, label);
+        f(
+            primary.resref.as_str(),
+            primary.data.clone(),
+            companion,
+            label,
+        );
     }
 }
 
@@ -350,14 +355,14 @@ fn for_each_key_resource(
         .collect();
 
     for entry in entries {
-        let lc = entry.resref.to_ascii_lowercase();
+        let lc = entry.resref.as_str().to_string();
         if !seen.insert(lc) {
             continue;
         }
         let data = chitin
             .key_file()
             .read_resource_by_seek(entry.resource_id.bif_index(), entry.resource_id)?;
-        f(&entry.resref, data, "KEY/BIF");
+        f(entry.resref.as_str(), data, "KEY/BIF");
     }
 
     Ok(())
@@ -379,7 +384,7 @@ fn for_each_key_resource_pair(
         .collect();
 
     for entry in entries {
-        let lc = entry.resref.to_ascii_lowercase();
+        let lc = entry.resref.as_str().to_string();
         if !seen.insert(lc) {
             continue;
         }
@@ -388,10 +393,9 @@ fn for_each_key_resource_pair(
             .read_resource_by_seek(entry.resource_id.bif_index(), entry.resource_id)?;
 
         // Look up companion in KEY.
-        let resref_parsed = entry.resref.parse().unwrap_or_default();
-        let companion = chitin.key_file().resource(&resref_parsed, companion_code)?;
+        let companion = chitin.key_file().resource(&entry.resref, companion_code)?;
 
-        f(&entry.resref, data, companion, "KEY/BIF");
+        f(entry.resref.as_str(), data, companion, "KEY/BIF");
     }
 
     Ok(())

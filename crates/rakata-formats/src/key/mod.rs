@@ -63,7 +63,7 @@ pub use writer::{write_key, write_key_to_vec};
 
 use thiserror::Error;
 
-use rakata_core::{DecodeTextError, EncodeTextError, TextEncoding};
+use rakata_core::{DecodeTextError, EncodeTextError, ResRef, ResRefError, TextEncoding};
 use rakata_core::{ResourceId, ResourceIdError, ResourceTypeCode};
 
 use crate::binary::{self, DecodeBinary, EncodeBinary};
@@ -98,7 +98,7 @@ pub struct KeyBifEntry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyResourceEntry {
     /// Resource name (up to 16 bytes on disk).
-    pub resref: String,
+    pub resref: ResRef,
     /// Resource type code used by archive tables.
     ///
     /// Unknown IDs are preserved losslessly.
@@ -146,7 +146,7 @@ impl KeyResourceEntry {
 
     /// Constructs an entry from explicit BIF/resource indexes.
     pub fn from_indices(
-        resref: impl Into<String>,
+        resref: ResRef,
         resource_type: ResourceTypeCode,
         bif_index: u32,
         resource_index: u32,
@@ -161,7 +161,7 @@ impl KeyResourceEntry {
             },
         )?;
         Ok(Self {
-            resref: resref.into(),
+            resref,
             resource_type,
             resource_id,
         })
@@ -207,7 +207,7 @@ impl Key {
     /// Accepts either a typed [`ResourceId`] or raw `u32`.
     pub fn push_resource(
         &mut self,
-        resref: impl Into<String>,
+        resref: ResRef,
         resource_type_id: u16,
         resource_id: impl Into<ResourceId>,
     ) {
@@ -221,12 +221,12 @@ impl Key {
     /// Appends one resource entry with explicit type wrapper.
     pub fn push_resource_with_type(
         &mut self,
-        resref: impl Into<String>,
+        resref: ResRef,
         resource_type: ResourceTypeCode,
         resource_id: impl Into<ResourceId>,
     ) {
         self.resources.push(KeyResourceEntry {
-            resref: resref.into(),
+            resref,
             resource_type,
             resource_id: resource_id.into(),
         });
@@ -244,7 +244,12 @@ impl Key {
         resource_type: ResourceTypeCode,
     ) -> Option<&KeyResourceEntry> {
         self.resources.iter().find(|entry| {
-            binary::matches_resource_key(&entry.resref, entry.resource_type, resref, resource_type)
+            binary::matches_resource_key(
+                entry.resref.as_str(),
+                entry.resource_type,
+                resref,
+                resource_type,
+            )
         })
     }
 
@@ -294,21 +299,14 @@ pub enum KeyBinaryError {
     /// Value cannot fit on-disk integer width.
     #[error("value overflow while writing field `{0}`")]
     ValueOverflow(&'static str),
-    /// Resource name cannot fit in 16-byte key-table field.
-    #[error("resref `{resref}` has encoded length {len} (max {max})")]
-    ResRefTooLong {
-        /// Resource name.
-        resref: String,
-        /// Encoded byte length.
-        len: usize,
-        /// Maximum allowed length.
-        max: usize,
-    },
-    /// Resource name contains an embedded NUL byte.
-    #[error("resref `{resref}` contains NUL byte")]
-    ResRefContainsNul {
-        /// Resource name.
-        resref: String,
+    /// Resource name validation failed during read.
+    #[error("invalid resref at {context}: {source}")]
+    InvalidResRef {
+        /// Field context.
+        context: String,
+        /// Validation error details.
+        #[source]
+        source: ResRefError,
     },
     /// BIF filename cannot fit in 16-bit length field.
     #[error("filename `{filename}` has encoded length {len} (max {max})")]

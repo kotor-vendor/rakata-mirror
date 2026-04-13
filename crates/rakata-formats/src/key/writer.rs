@@ -112,30 +112,12 @@ pub fn write_key<W: Write>(writer: &mut W, key: &Key) -> Result<(), KeyBinaryErr
         writer.write_all(&[0_u8])?;
     }
 
-    for (index, resource) in key.resources.iter().enumerate() {
-        if resource.resref.contains('\0') {
-            return Err(KeyBinaryError::ResRefContainsNul {
-                resref: resource.resref.clone(),
-            });
-        }
-
-        let encoded_resref =
-            encode_text(&resource.resref, KEY_TEXT_ENCODING).map_err(|source| {
-                KeyBinaryError::TextEncoding {
-                    context: format!("resources[{index}].resref"),
-                    source,
-                }
-            })?;
-        if encoded_resref.len() > 16 {
-            return Err(KeyBinaryError::ResRefTooLong {
-                resref: resource.resref.clone(),
-                len: encoded_resref.len(),
-                max: 16,
-            });
-        }
-
+    for resource in &key.resources {
+        // ResRef guarantees ASCII-only content and length <= 16, so we can
+        // write the bytes directly without encoding or validation.
+        let resref_bytes = resource.resref.as_str().as_bytes();
         let mut key_resref = [0_u8; 16];
-        key_resref[..encoded_resref.len()].copy_from_slice(&encoded_resref);
+        key_resref[..resref_bytes.len()].copy_from_slice(resref_bytes);
         writer.write_all(&key_resref)?;
         write_u16(writer, resource.resource_type.raw_id())?;
         write_u32(writer, resource.resource_id.raw())?;

@@ -55,16 +55,40 @@ fn resolver_feature_parity_for_ordered_source_families() -> Result<(), Box<dyn E
     }])?;
 
     let mut main_rim = Rim::new();
-    main_rim.push_resource_with_type("module", dlg_type, b"main".to_vec());
-    main_rim.push_resource_with_type("mainonly", dlg_type, b"main-only".to_vec());
+    main_rim.push_resource_with_type(
+        ResRef::new("module").expect("valid resref"),
+        dlg_type,
+        b"main".to_vec(),
+    );
+    main_rim.push_resource_with_type(
+        ResRef::new("mainonly").expect("valid resref"),
+        dlg_type,
+        b"main-only".to_vec(),
+    );
 
     let mut supplemental_rim = Rim::new();
-    supplemental_rim.push_resource_with_type("module", dlg_type, b"supp".to_vec());
-    supplemental_rim.push_resource_with_type("supponly", dlg_type, b"supp-only".to_vec());
+    supplemental_rim.push_resource_with_type(
+        ResRef::new("module").expect("valid resref"),
+        dlg_type,
+        b"supp".to_vec(),
+    );
+    supplemental_rim.push_resource_with_type(
+        ResRef::new("supponly").expect("valid resref"),
+        dlg_type,
+        b"supp-only".to_vec(),
+    );
 
     let mut dialog_erf = Erf::new(ErfFileType::Erf);
-    dialog_erf.push_resource_with_type("module", dlg_type, b"dialog".to_vec());
-    dialog_erf.push_resource_with_type("dlgonly", dlg_type, b"dlg-only".to_vec());
+    dialog_erf.push_resource_with_type(
+        ResRef::new("module").expect("valid resref"),
+        dlg_type,
+        b"dialog".to_vec(),
+    );
+    dialog_erf.push_resource_with_type(
+        ResRef::new("dlgonly").expect("valid resref"),
+        dlg_type,
+        b"dlg-only".to_vec(),
+    );
 
     let composite = CompositeModule::from_archives(
         "m01aa",
@@ -78,8 +102,16 @@ fn resolver_feature_parity_for_ordered_source_families() -> Result<(), Box<dyn E
 
     let mut key = Key::new();
     key.push_bif_entry("chitin\\test.bif", 0, 0);
-    key.push_resource_with_type("module", dlg_type, shared_resource_id);
-    key.push_resource_with_type("keyonly", dlg_type, key_only_resource_id);
+    key.push_resource_with_type(
+        ResRef::new("module").expect("valid resref"),
+        dlg_type,
+        shared_resource_id,
+    );
+    key.push_resource_with_type(
+        ResRef::new("keyonly").expect("valid resref"),
+        dlg_type,
+        key_only_resource_id,
+    );
 
     let mut bif = Bif::new();
     bif.push_resource_with_type(shared_resource_id, dlg_type, b"key-shared".to_vec());
@@ -206,8 +238,16 @@ fn resolver_texture_txi_sidecar_parity_for_ordered_sources() -> Result<(), Box<d
     }])?;
 
     let mut dialog_erf = Erf::new(ErfFileType::Erf);
-    dialog_erf.push_resource_with_type("module", tpc_type, b"dialog-texture".to_vec());
-    dialog_erf.push_resource_with_type("module", txi_type, b"dialog-txi".to_vec());
+    dialog_erf.push_resource_with_type(
+        ResRef::new("module").expect("valid resref"),
+        tpc_type,
+        b"dialog-texture".to_vec(),
+    );
+    dialog_erf.push_resource_with_type(
+        ResRef::new("module").expect("valid resref"),
+        txi_type,
+        b"dialog-txi".to_vec(),
+    );
     let composite = CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf))?;
 
     let resolver = Resolver::new()
@@ -246,8 +286,16 @@ fn resolver_texture_txi_parity_uses_global_source_precedence_for_txi() -> Result
 
     // Lower-priority source provides the texture and an alternate TXI.
     let mut dialog_erf = Erf::new(ErfFileType::Erf);
-    dialog_erf.push_resource_with_type("module", tga_type, b"dialog-texture".to_vec());
-    dialog_erf.push_resource_with_type("module", txi_type, FIXTURE_TXI_LABEL.to_vec());
+    dialog_erf.push_resource_with_type(
+        ResRef::new("module").expect("valid resref"),
+        tga_type,
+        b"dialog-texture".to_vec(),
+    );
+    dialog_erf.push_resource_with_type(
+        ResRef::new("module").expect("valid resref"),
+        txi_type,
+        FIXTURE_TXI_LABEL.to_vec(),
+    );
     let composite = CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf))?;
 
     let resolver = Resolver::new()
@@ -336,7 +384,11 @@ fn resolver_tpc_handoff_parity_for_ordered_sources() -> Result<(), Box<dyn Error
     }])?;
 
     let mut dialog_erf = Erf::new(ErfFileType::Erf);
-    dialog_erf.push_resource_with_type("module", txi_type, b"dialog-txi".to_vec());
+    dialog_erf.push_resource_with_type(
+        ResRef::new("module").expect("valid resref"),
+        txi_type,
+        b"dialog-txi".to_vec(),
+    );
     let composite = CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf))?;
 
     let resolver = Resolver::new()
@@ -424,7 +476,11 @@ fn resolver_key_file_seek_source_resolves_from_disk() -> Result<(), Box<dyn Erro
         u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
         0,
     );
-    key.push_resource_with_type("module", dlg_type, resource_id);
+    key.push_resource_with_type(
+        ResRef::new("module").expect("valid resref"),
+        dlg_type,
+        resource_id,
+    );
     let key_bytes = write_key_to_vec(&key)?;
 
     let root = unique_test_dir();
@@ -474,7 +530,11 @@ fn resolver_key_file_respects_source_precedence_with_override() -> Result<(), Bo
         u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
         0,
     );
-    key.push_resource_with_type("module", dlg_type, resource_id);
+    key.push_resource_with_type(
+        ResRef::new("module").expect("valid resref"),
+        dlg_type,
+        resource_id,
+    );
     let key_bytes = write_key_to_vec(&key)?;
 
     let root = unique_test_dir();
@@ -577,7 +637,11 @@ fn resolver_mdl_with_mdx_handoff_parity_for_ordered_sources() -> Result<(), Box<
     }])?;
 
     let mut dialog_erf = Erf::new(ErfFileType::Erf);
-    dialog_erf.push_resource_with_type("model", mdx_type, mdx_bytes.clone());
+    dialog_erf.push_resource_with_type(
+        ResRef::new("model").expect("valid resref"),
+        mdx_type,
+        mdx_bytes.clone(),
+    );
     let composite = CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf))?;
 
     let resolver = Resolver::new()

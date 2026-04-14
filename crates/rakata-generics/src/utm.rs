@@ -303,42 +303,49 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::ResRef,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "Infinite",
         expected_type: GffType::UInt8,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "Dropable",
         expected_type: GffType::UInt8,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "Repos_PosX",
         expected_type: GffType::UInt16,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "Repos_PosY",
         expected_type: GffType::UInt16,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "Repos_Posy",
         expected_type: GffType::UInt16,
         required: false,
         children: None,
+        constraint: None,
     },
 ];
 
@@ -351,36 +358,42 @@ impl GffSchema for Utm {
                 expected_type: GffType::String,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "LocName",
                 expected_type: GffType::LocalizedString,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "MarkDown",
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "MarkUp",
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "OnOpenStore",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "BuySellFlag",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Engine-read list ---
             FieldSchema {
@@ -388,6 +401,7 @@ impl GffSchema for Utm {
                 expected_type: GffType::List,
                 required: false,
                 children: Some(ITEM_LIST_CHILDREN),
+                constraint: None,
             },
             // --- Toolset-only fields (3) ---
             FieldSchema {
@@ -395,18 +409,21 @@ impl GffSchema for Utm {
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "Comment",
                 expected_type: GffType::String,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "ID",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
         ];
         SCHEMA

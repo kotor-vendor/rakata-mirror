@@ -710,18 +710,21 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "Y",
         expected_type: GffType::Single,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "Z",
         expected_type: GffType::Single,
         required: false,
         children: None,
+        constraint: None,
     },
 ];
 
@@ -732,18 +735,21 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::ResRef,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "CR",
         expected_type: GffType::Single,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "SingleSpawn",
         expected_type: GffType::UInt8,
         required: false,
         children: None,
+        constraint: None,
     },
 ];
 
@@ -754,24 +760,28 @@ static SPAWN_POINT_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "Y",
         expected_type: GffType::Single,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "Z",
         expected_type: GffType::Single,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "Orientation",
         expected_type: GffType::Single,
         required: false,
         children: None,
+        constraint: None,
     },
 ];
 
@@ -781,6 +791,7 @@ static AREA_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
     expected_type: GffType::UInt32,
     required: false,
     children: None,
+    constraint: None,
 }];
 
 /// UTE `SpawnList` list entry child schema.
@@ -790,12 +801,14 @@ static SPAWN_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::ResRef,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "SpawnCR",
         expected_type: GffType::Single,
         required: false,
         children: None,
+        constraint: None,
     },
 ];
 
@@ -808,12 +821,14 @@ impl GffSchema for Ute {
                 expected_type: GffType::String,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "LocalizedName",
                 expected_type: GffType::LocalizedString,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Spawn configuration ---
             FieldSchema {
@@ -821,54 +836,63 @@ impl GffSchema for Ute {
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "Reset",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "ResetTime",
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "Respawns",
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "SpawnOption",
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "MaxCreatures",
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "RecCreatures",
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "PlayerOnly",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "Faction",
                 expected_type: GffType::UInt32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Difficulty ---
             FieldSchema {
@@ -876,12 +900,14 @@ impl GffSchema for Ute {
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "Difficulty",
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Position ---
             FieldSchema {
@@ -889,18 +915,21 @@ impl GffSchema for Ute {
                 expected_type: GffType::Single,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "YPosition",
                 expected_type: GffType::Single,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "ZPosition",
                 expected_type: GffType::Single,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Scripts (5) ---
             FieldSchema {
@@ -908,30 +937,35 @@ impl GffSchema for Ute {
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "OnExit",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "OnHeartbeat",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "OnExhausted",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "OnUserDefined",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Runtime state ---
             FieldSchema {
@@ -939,66 +973,77 @@ impl GffSchema for Ute {
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "HeartbeatDay",
                 expected_type: GffType::UInt32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "HeartbeatTime",
                 expected_type: GffType::UInt32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "LastSpawnDay",
                 expected_type: GffType::UInt32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "LastSpawnTime",
                 expected_type: GffType::UInt32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "LastEntered",
                 expected_type: GffType::UInt32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "LastLeft",
                 expected_type: GffType::UInt32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "Started",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "Exhausted",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "CurrentSpawns",
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "CustomScriptId",
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Area tracking ---
             FieldSchema {
@@ -1006,18 +1051,21 @@ impl GffSchema for Ute {
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "SpawnPoolActive",
                 expected_type: GffType::Single,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "AreaPoints",
                 expected_type: GffType::Single,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Engine-read lists ---
             FieldSchema {
@@ -1025,30 +1073,35 @@ impl GffSchema for Ute {
                 expected_type: GffType::List,
                 required: false,
                 children: Some(GEOMETRY_CHILDREN),
+                constraint: None,
             },
             FieldSchema {
                 label: "CreatureList",
                 expected_type: GffType::List,
                 required: false,
                 children: Some(CREATURE_LIST_CHILDREN),
+                constraint: None,
             },
             FieldSchema {
                 label: "SpawnPointList",
                 expected_type: GffType::List,
                 required: false,
                 children: Some(SPAWN_POINT_LIST_CHILDREN),
+                constraint: None,
             },
             FieldSchema {
                 label: "AreaList",
                 expected_type: GffType::List,
                 required: false,
                 children: Some(AREA_LIST_CHILDREN),
+                constraint: None,
             },
             FieldSchema {
                 label: "SpawnList",
                 expected_type: GffType::List,
                 required: false,
                 children: Some(SPAWN_LIST_CHILDREN),
+                constraint: None,
             },
             // --- Toolset-only fields ---
             FieldSchema {
@@ -1056,18 +1109,21 @@ impl GffSchema for Ute {
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "Comment",
                 expected_type: GffType::String,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "PaletteID",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
         ];
         SCHEMA

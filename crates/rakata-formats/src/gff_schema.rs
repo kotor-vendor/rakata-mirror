@@ -96,6 +96,19 @@ pub struct FieldSchema {
     /// When present, validation recurses into each list element or the inner
     /// struct, checking fields against this child schema.
     pub children: Option<&'static [FieldSchema]>,
+    /// Optional bounds check for numeric types.
+    ///
+    /// Defines min/max constraints that the engine actually honors before truncating.
+    pub constraint: Option<FieldConstraint>,
+}
+
+/// A numeric boundary constraint for engine value truncation/clamping.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FieldConstraint {
+    /// Integer inclusive range `(min, max)`.
+    RangeInt(i64, i64),
+    /// Floating-point inclusive range `(min, max)`.
+    RangeFloat(f64, f64),
 }
 
 /// Trait providing the engine-derived field schema for a GFF resource type.
@@ -119,6 +132,7 @@ pub struct FieldSchema {
 ///                 expected_type: GffType::String,
 ///                 required: false,
 ///                 children: None,
+///                 constraint: None,
 ///             },
 ///         ]
 ///     }
@@ -222,6 +236,7 @@ mod tests {
                     expected_type: GffType::String,
                     required: false,
                     children: None,
+                    constraint: None,
                 }]
             }
         }

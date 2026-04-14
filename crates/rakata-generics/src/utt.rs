@@ -398,18 +398,21 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "PointY",
         expected_type: GffType::Single,
         required: false,
         children: None,
+        constraint: None,
     },
     FieldSchema {
         label: "PointZ",
         expected_type: GffType::Single,
         required: false,
         children: None,
+        constraint: None,
     },
 ];
 
@@ -422,42 +425,49 @@ impl GffSchema for Utt {
                 expected_type: GffType::String,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "LocalizedName",
                 expected_type: GffType::LocalizedString,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "Faction",
                 expected_type: GffType::UInt32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "Cursor",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "KeyName",
                 expected_type: GffType::String,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "PortraitId",
                 expected_type: GffType::UInt16,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "Portrait",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Scripts (7) ---
             FieldSchema {
@@ -465,42 +475,49 @@ impl GffSchema for Utt {
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "ScriptOnEnter",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "ScriptOnExit",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "ScriptUserDefine",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "OnTrapTriggered",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "OnDisarm",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "OnClick",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Trap (engine-read subset) ---
             FieldSchema {
@@ -508,24 +525,28 @@ impl GffSchema for Utt {
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "TrapOneShot",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "TrapDisarmable",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "TrapDetectable",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Transition ---
             FieldSchema {
@@ -533,30 +554,35 @@ impl GffSchema for Utt {
                 expected_type: GffType::String,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "LinkedToFlags",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "LinkedToModule",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "AutoRemoveKey",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "TransitionDestin",
                 expected_type: GffType::LocalizedString,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Other engine-read ---
             FieldSchema {
@@ -564,30 +590,35 @@ impl GffSchema for Utt {
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "HighlightHeight",
                 expected_type: GffType::Single,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "LoadScreenID",
                 expected_type: GffType::UInt16,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "SetByPlayerParty",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "CreatorId",
                 expected_type: GffType::UInt32,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Position / orientation (from GIT) ---
             FieldSchema {
@@ -595,36 +626,42 @@ impl GffSchema for Utt {
                 expected_type: GffType::Single,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "YPosition",
                 expected_type: GffType::Single,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "ZPosition",
                 expected_type: GffType::Single,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "XOrientation",
                 expected_type: GffType::Single,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "YOrientation",
                 expected_type: GffType::Single,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "ZOrientation",
                 expected_type: GffType::Single,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // --- Engine-read list ---
             FieldSchema {
@@ -632,6 +669,7 @@ impl GffSchema for Utt {
                 expected_type: GffType::List,
                 required: false,
                 children: Some(GEOMETRY_CHILDREN),
+                constraint: None,
             },
             // --- Toolset-only fields (not engine-read, but common in files) ---
             FieldSchema {
@@ -639,18 +677,21 @@ impl GffSchema for Utt {
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "Comment",
                 expected_type: GffType::String,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "PaletteID",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // Toolset-only trap fields (engine derives from 2DA, not GFF):
             FieldSchema {
@@ -658,18 +699,21 @@ impl GffSchema for Utt {
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "DisarmDC",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "TrapFlag",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
             // PartyRequired is never read by K1 engine:
             FieldSchema {
@@ -677,6 +721,7 @@ impl GffSchema for Utt {
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
         ];
         SCHEMA

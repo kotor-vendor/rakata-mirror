@@ -46,7 +46,7 @@ pub fn validate_schema(
             if actual_type != expected.expected_type {
                 diagnostics.push(LintDiagnostic {
                     rule_id: "SCHEMA-001",
-                    field: field_path,
+                    field: field_path.clone(),
                     severity: Severity::Warning,
                     message: format!(
                         "expected {} but found {}",
@@ -54,19 +54,132 @@ pub fn validate_schema(
                         actual_type.name(),
                     ),
                 });
-            } else if let Some(children) = expected.children {
-                // Type matches and has children - recurse.
-                match &field.value {
-                    GffValue::List(elements) => {
-                        for (i, element) in elements.iter().enumerate() {
-                            let elem_path = format!("{field_path}[{i}]");
-                            diagnostics.extend(validate_schema(element, children, &elem_path));
+            } else {
+                // Type matches. Evaluate constraints if any.
+                if let Some(constraint) = &expected.constraint {
+                    match (constraint, &field.value) {
+                        (
+                            rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
+                            GffValue::UInt8(v),
+                        ) => {
+                            if i64::from(*v) < *min || i64::from(*v) > *max {
+                                diagnostics.push(LintDiagnostic {
+                                    rule_id: "SCHEMA-004",
+                                    field: field_path.clone(),
+                                    severity: Severity::Warning,
+                                    message: format!("value {v} out of bounds [{min}, {max}]"),
+                                });
+                            }
                         }
+                        (
+                            rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
+                            GffValue::Int8(v),
+                        ) => {
+                            if i64::from(*v) < *min || i64::from(*v) > *max {
+                                diagnostics.push(LintDiagnostic {
+                                    rule_id: "SCHEMA-004",
+                                    field: field_path.clone(),
+                                    severity: Severity::Warning,
+                                    message: format!("value {v} out of bounds [{min}, {max}]"),
+                                });
+                            }
+                        }
+                        (
+                            rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
+                            GffValue::UInt16(v),
+                        ) => {
+                            if i64::from(*v) < *min || i64::from(*v) > *max {
+                                diagnostics.push(LintDiagnostic {
+                                    rule_id: "SCHEMA-004",
+                                    field: field_path.clone(),
+                                    severity: Severity::Warning,
+                                    message: format!("value {v} out of bounds [{min}, {max}]"),
+                                });
+                            }
+                        }
+                        (
+                            rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
+                            GffValue::Int16(v),
+                        ) => {
+                            if i64::from(*v) < *min || i64::from(*v) > *max {
+                                diagnostics.push(LintDiagnostic {
+                                    rule_id: "SCHEMA-004",
+                                    field: field_path.clone(),
+                                    severity: Severity::Warning,
+                                    message: format!("value {v} out of bounds [{min}, {max}]"),
+                                });
+                            }
+                        }
+                        (
+                            rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
+                            GffValue::UInt32(v),
+                        ) => {
+                            if i64::from(*v) < *min || i64::from(*v) > *max {
+                                diagnostics.push(LintDiagnostic {
+                                    rule_id: "SCHEMA-004",
+                                    field: field_path.clone(),
+                                    severity: Severity::Warning,
+                                    message: format!("value {v} out of bounds [{min}, {max}]"),
+                                });
+                            }
+                        }
+                        (
+                            rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
+                            GffValue::Int32(v),
+                        ) => {
+                            if i64::from(*v) < *min || i64::from(*v) > *max {
+                                diagnostics.push(LintDiagnostic {
+                                    rule_id: "SCHEMA-004",
+                                    field: field_path.clone(),
+                                    severity: Severity::Warning,
+                                    message: format!("value {v} out of bounds [{min}, {max}]"),
+                                });
+                            }
+                        }
+                        (
+                            rakata_formats::gff_schema::FieldConstraint::RangeFloat(min, max),
+                            GffValue::Single(v),
+                        ) => {
+                            if f64::from(*v) < *min || f64::from(*v) > *max {
+                                diagnostics.push(LintDiagnostic {
+                                    rule_id: "SCHEMA-004",
+                                    field: field_path.clone(),
+                                    severity: Severity::Warning,
+                                    message: format!("value {v} out of bounds [{min}, {max}]"),
+                                });
+                            }
+                        }
+                        (
+                            rakata_formats::gff_schema::FieldConstraint::RangeFloat(min, max),
+                            GffValue::Double(v),
+                        ) => {
+                            if *v < *min || *v > *max {
+                                diagnostics.push(LintDiagnostic {
+                                    rule_id: "SCHEMA-004",
+                                    field: field_path.clone(),
+                                    severity: Severity::Warning,
+                                    message: format!("value {v} out of bounds [{min}, {max}]"),
+                                });
+                            }
+                        }
+                        _ => {}
                     }
-                    GffValue::Struct(inner) => {
-                        diagnostics.extend(validate_schema(inner, children, &field_path));
+                }
+
+                if let Some(children) = expected.children {
+                    // Type matches and has children - recurse.
+                    match &field.value {
+                        GffValue::List(elements) => {
+                            for (i, element) in elements.iter().enumerate() {
+                                let elem_path = format!("{field_path}[{i}]");
+                                diagnostics.extend(validate_schema(element, children, &elem_path));
+                            }
+                        }
+                        GffValue::Struct(inner) => {
+                            diagnostics.extend(validate_schema(inner, children, &field_path));
+                        }
+                        _ => {} // type already checked above
                     }
-                    _ => {} // type already checked above
                 }
             }
         } else {
@@ -128,6 +241,7 @@ mod tests {
             expected_type: GffType::String,
             required: false,
             children: None,
+            constraint: None,
         }];
         // Put a DWORD where CExoString is expected.
         let root = make_struct(vec![("Tag", GffValue::UInt32(42))]);
@@ -146,6 +260,7 @@ mod tests {
             expected_type: GffType::String,
             required: false,
             children: None,
+            constraint: None,
         }];
         let root = make_struct(vec![("Tag", GffValue::String("hello".into()))]);
         let diags = validate_schema(&root, schema, "");
@@ -160,6 +275,7 @@ mod tests {
             expected_type: GffType::String,
             required: true,
             children: None,
+            constraint: None,
         }];
         let root = make_struct(vec![]);
         let diags = validate_schema(&root, schema, "");
@@ -176,6 +292,7 @@ mod tests {
             expected_type: GffType::String,
             required: false,
             children: None,
+            constraint: None,
         }];
         let root = make_struct(vec![]);
         let diags = validate_schema(&root, schema, "");
@@ -190,6 +307,7 @@ mod tests {
             expected_type: GffType::String,
             required: false,
             children: None,
+            constraint: None,
         }];
         let root = make_struct(vec![
             ("Tag", GffValue::String("ok".into())),
@@ -210,6 +328,7 @@ mod tests {
             expected_type: GffType::LocalizedString,
             required: false,
             children: None,
+            constraint: None,
         }];
         let root = make_struct(vec![(
             "LocalizedName",
@@ -231,12 +350,14 @@ mod tests {
                 expected_type: GffType::String,
                 required: true,
                 children: None,
+                constraint: None,
             },
             FieldSchema {
                 label: "Appearance",
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
+                constraint: None,
             },
         ];
         // Tag missing (required), Appearance wrong type, Bonus unrecognized.
@@ -260,12 +381,14 @@ mod tests {
             expected_type: GffType::ResRef,
             required: false,
             children: None,
+            constraint: None,
         }];
         let schema = &[FieldSchema {
             label: "Sounds",
             expected_type: GffType::List,
             required: false,
             children: Some(child_schema),
+            constraint: None,
         }];
 
         // Good element and bad element.
@@ -302,12 +425,14 @@ mod tests {
             expected_type: GffType::Int32,
             required: false,
             children: None,
+            constraint: None,
         }];
         let schema = &[FieldSchema {
             label: "Map",
             expected_type: GffType::Struct,
             required: false,
             children: Some(child_schema),
+            constraint: None,
         }];
 
         let inner = GffStruct {
@@ -334,12 +459,14 @@ mod tests {
             expected_type: GffType::Single,
             required: false,
             children: None,
+            constraint: None,
         }];
         let schema = &[FieldSchema {
             label: "Geometry",
             expected_type: GffType::List,
             required: false,
             children: Some(child_schema),
+            constraint: None,
         }];
 
         let elem = GffStruct {
@@ -357,5 +484,57 @@ mod tests {
         let diags = validate_schema(&root, schema, "TriggerList[2]");
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].field, "TriggerList[2].Geometry[0].X");
+    }
+
+    #[test]
+    fn constraint_bounds_validation() {
+        use rakata_formats::gff_schema::FieldConstraint;
+
+        let schema = &[
+            FieldSchema {
+                label: "ValidInt",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+                constraint: Some(FieldConstraint::RangeInt(0, 100)),
+            },
+            FieldSchema {
+                label: "InvalidInt",
+                expected_type: GffType::Int32,
+                required: false,
+                children: None,
+                constraint: Some(FieldConstraint::RangeInt(0, 100)),
+            },
+            FieldSchema {
+                label: "ValidFloat",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+                constraint: Some(FieldConstraint::RangeFloat(-1.0, 1.0)),
+            },
+            FieldSchema {
+                label: "InvalidFloat",
+                expected_type: GffType::Single,
+                required: false,
+                children: None,
+                constraint: Some(FieldConstraint::RangeFloat(-1.0, 1.0)),
+            },
+        ];
+
+        let root = make_struct(vec![
+            ("ValidInt", GffValue::Int32(50)),
+            ("InvalidInt", GffValue::Int32(101)),
+            ("ValidFloat", GffValue::Single(0.5)),
+            ("InvalidFloat", GffValue::Single(-2.0)),
+        ]);
+
+        let diags = validate_schema(&root, schema, "");
+        assert_eq!(diags.len(), 2);
+
+        assert_eq!(diags[0].rule_id, "SCHEMA-004");
+        assert_eq!(diags[0].field, "InvalidInt");
+
+        assert_eq!(diags[1].rule_id, "SCHEMA-004");
+        assert_eq!(diags[1].field, "InvalidFloat");
     }
 }

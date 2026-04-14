@@ -69,23 +69,23 @@ fn write_split_fixture_save(path: &PathBuf) {
         -1,
         vec![
             rakata_formats::GffField {
-                label: "SAVEGAMENAME".into(),
+                label: "SAVEGAMENAME".try_into().unwrap(),
                 value: GffValue::String("Slot".into()),
             },
             rakata_formats::GffField {
-                label: "AREANAME".into(),
+                label: "AREANAME".try_into().unwrap(),
                 value: GffValue::String("Area".into()),
             },
             rakata_formats::GffField {
-                label: "LASTMODULE".into(),
+                label: "LASTMODULE".try_into().unwrap(),
                 value: GffValue::String("mod".into()),
             },
             rakata_formats::GffField {
-                label: "CHEATUSED".into(),
+                label: "CHEATUSED".try_into().unwrap(),
                 value: GffValue::UInt8(0),
             },
             rakata_formats::GffField {
-                label: "TIMEPLAYED".into(),
+                label: "TIMEPLAYED".try_into().unwrap(),
                 value: GffValue::UInt32(0),
             },
         ],

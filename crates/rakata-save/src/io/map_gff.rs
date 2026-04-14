@@ -803,7 +803,7 @@ fn list_field_case_insensitive<'a>(
     root.fields.iter().find_map(|field| {
         if !labels
             .iter()
-            .any(|label| field.label.eq_ignore_ascii_case(label))
+            .any(|label| field.label.as_str().eq_ignore_ascii_case(label))
         {
             return None;
         }
@@ -821,7 +821,7 @@ pub(super) fn list_field_mut_case_insensitive<'a>(
     root.fields.iter_mut().find_map(|field| {
         if !labels
             .iter()
-            .any(|label| field.label.eq_ignore_ascii_case(label))
+            .any(|label| field.label.as_str().eq_ignore_ascii_case(label))
         {
             return None;
         }
@@ -877,7 +877,9 @@ fn make_named_struct(name: &str) -> GffStruct {
 
 fn gff_field(label: &'static str, value: GffValue) -> rakata_formats::GffField {
     rakata_formats::GffField {
-        label: label.to_string(),
+        label: label
+            .try_into()
+            .expect("hardcoded string literal is a valid GFF label"),
         value,
     }
 }

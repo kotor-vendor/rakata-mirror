@@ -35,12 +35,12 @@ pub fn validate_schema(
     // Check each field present in the GFF against the schema.
     for field in &root.fields {
         let field_path = if path.is_empty() {
-            field.label.clone()
+            field.label.to_string()
         } else {
-            format!("{path}.{}", field.label)
+            format!("{path}.{}", field.label.as_str())
         };
 
-        if let Some(expected) = schema.iter().find(|s| s.label == field.label) {
+        if let Some(expected) = schema.iter().find(|s| s.label == field.label.as_str()) {
             // Field is recognized - check type.
             let actual_type = gff_value_type(&field.value);
             if actual_type != expected.expected_type {
@@ -112,7 +112,7 @@ mod tests {
             fields: fields
                 .into_iter()
                 .map(|(label, value)| GffField {
-                    label: label.to_string(),
+                    label: label.try_into().unwrap(),
                     value,
                 })
                 .collect(),
@@ -270,14 +270,14 @@ mod tests {
         let good_elem = GffStruct {
             struct_id: 0,
             fields: vec![GffField {
-                label: "Sound".into(),
+                label: "Sound".try_into().unwrap(),
                 value: GffValue::resref_lit("beep"),
             }],
         };
         let bad_elem = GffStruct {
             struct_id: 0,
             fields: vec![GffField {
-                label: "Sound".into(),
+                label: "Sound".try_into().unwrap(),
                 value: GffValue::UInt32(999), // wrong type
             }],
         };
@@ -307,7 +307,7 @@ mod tests {
         let inner = GffStruct {
             struct_id: 0,
             fields: vec![GffField {
-                label: "MapResX".into(),
+                label: "MapResX".try_into().unwrap(),
                 value: GffValue::String("oops".into()), // wrong type
             }],
         };
@@ -337,7 +337,7 @@ mod tests {
         let elem = GffStruct {
             struct_id: 0,
             fields: vec![GffField {
-                label: "X".into(),
+                label: "X".try_into().unwrap(),
                 value: GffValue::UInt32(0), // wrong type
             }],
         };

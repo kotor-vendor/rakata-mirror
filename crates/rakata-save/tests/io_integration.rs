@@ -984,7 +984,7 @@ fn write_fixture_save_with_real_pifo_fallback() -> Result<Option<PathBuf>, SaveE
         .root
         .fields
         .iter_mut()
-        .find(|field| field.label.eq_ignore_ascii_case("LASTMODULE"))
+        .find(|field| field.label.as_str().eq_ignore_ascii_case("LASTMODULE"))
     {
         field.value = GffValue::String("missing_module".into());
     } else {
@@ -1224,7 +1224,7 @@ fn make_fixture_inventory_gff() -> Gff {
 
 fn gff_field(label: &'static str, value: GffValue) -> GffField {
     GffField {
-        label: label.to_string(),
+        label: label.try_into().unwrap(),
         value,
     }
 }

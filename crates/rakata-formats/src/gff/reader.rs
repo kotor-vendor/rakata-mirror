@@ -72,7 +72,7 @@ struct GffHeader {
 struct GffParser<'a> {
     bytes: &'a [u8],
     header: GffHeader,
-    labels: Vec<String>,
+    labels: Vec<super::GffLabel>,
 }
 
 impl<'a> GffParser<'a> {
@@ -172,13 +172,9 @@ impl<'a> GffParser<'a> {
         let label_index = usize::try_from(binary::read_u32(self.bytes, base + 4)?)
             .map_err(|_| GffBinaryError::InvalidData("label index does not fit usize".into()))?;
         let data_or_offset = binary::read_u32(self.bytes, base + 8)?;
-        let label = self
-            .labels
-            .get(label_index)
-            .ok_or_else(|| {
-                GffBinaryError::InvalidData(format!("label index {label_index} out of range"))
-            })?
-            .clone();
+        let label = *self.labels.get(label_index).ok_or_else(|| {
+            GffBinaryError::InvalidData(format!("label index {label_index} out of range"))
+        })?;
 
         let value = match field_type {
             FieldType::UInt8 => {
@@ -343,7 +339,7 @@ fn parse_header(bytes: &[u8]) -> Result<GffHeader, GffBinaryError> {
     })
 }
 
-fn read_labels(bytes: &[u8], header: &GffHeader) -> Result<Vec<String>, GffBinaryError> {
+fn read_labels(bytes: &[u8], header: &GffHeader) -> Result<Vec<super::GffLabel>, GffBinaryError> {
     let mut labels = Vec::with_capacity(header.label_count);
     for label_index in 0..header.label_count {
         let offset = header
@@ -364,7 +360,10 @@ fn read_labels(bytes: &[u8], header: &GffHeader) -> Result<Vec<String>, GffBinar
                 source,
             }
         })?;
-        labels.push(label);
+        let gff_label = super::GffLabel::new(&label).map_err(|err| {
+            GffBinaryError::InvalidData(format!("label[{label_index}] `{label}` is invalid: {err}"))
+        })?;
+        labels.push(gff_label);
     }
     Ok(labels)
 }

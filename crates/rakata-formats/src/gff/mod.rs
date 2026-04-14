@@ -39,9 +39,11 @@
 //! offsets depending on field type. This module keeps those rules explicit and
 //! validates all ranges before decoding.
 
+mod label;
 mod reader;
 mod writer;
 
+pub use label::*;
 pub use reader::{read_gff, read_gff_from_bytes};
 pub use writer::{write_gff, write_gff_to_vec};
 
@@ -129,9 +131,11 @@ impl GffStruct {
     }
 
     /// Appends a new field.
-    pub fn push_field(&mut self, label: impl Into<String>, value: GffValue) {
+    pub fn push_field(&mut self, label: impl TryInto<GffLabel>, value: GffValue) {
         self.fields.push(GffField {
-            label: label.into(),
+            label: label
+                .try_into()
+                .unwrap_or_else(|_| panic!("failed to push field with invalid label")),
             value,
         });
     }
@@ -149,7 +153,7 @@ impl GffStruct {
 #[derive(Debug, Clone, PartialEq)]
 pub struct GffField {
     /// Field label.
-    pub label: String,
+    pub label: GffLabel,
     /// Field payload.
     pub value: GffValue,
 }
@@ -491,7 +495,7 @@ pub mod serde_json_fmt {
         fn from(s: &GffStruct) -> Self {
             let mut fields = BTreeMap::new();
             for field in &s.fields {
-                fields.insert(field.label.clone(), GffValueDto::from(&field.value));
+                fields.insert(field.label.to_string(), GffValueDto::from(&field.value));
             }
             Self {
                 struct_id: s.struct_id,
@@ -507,7 +511,9 @@ pub mod serde_json_fmt {
             let mut fields = Vec::with_capacity(dto.fields.len());
             for (label, value_dto) in dto.fields {
                 fields.push(GffField {
-                    label,
+                    label: label.try_into().map_err(|_| {
+                        GffBinaryError::InvalidData("Invalid GFF label in JSON".to_string())
+                    })?,
                     value: GffValue::try_from(value_dto)?,
                 });
             }

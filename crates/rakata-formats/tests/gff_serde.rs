@@ -75,7 +75,7 @@ mod tests {
         for field in &original.root.fields {
             let parsed_val = parsed
                 .root
-                .field(&field.label)
+                .field(field.label.as_str())
                 .expect("field missing in parsed");
             // Vector3 float comparison might be tricky if not bit-exact, but GffValue derives PartialEq
             // which usually does bitwise equality for floats or strict equality.

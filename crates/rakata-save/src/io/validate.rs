@@ -533,7 +533,7 @@ mod tests {
         let inventory_gff = Gff::generic(GffStruct::with_fields(
             -1,
             vec![GffField {
-                label: "ItemList".into(),
+                label: "ItemList".try_into().unwrap(),
                 value: GffValue::List(vec![
                     GffStruct::with_fields(-1, vec![]),
                     GffStruct::with_fields(-1, vec![]),

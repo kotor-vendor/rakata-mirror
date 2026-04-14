@@ -189,15 +189,9 @@ impl GffWriterState {
     }
 
     fn build_field(&mut self, field: &super::GffField) -> Result<u32, GffBinaryError> {
-        if field.label.contains('\0') {
-            return Err(GffBinaryError::InvalidData(format!(
-                "field label `{}` contains NUL byte",
-                field.label
-            )));
-        }
         let field_index = self.fields.len();
         let field_index_u32 = to_u32(field_index, "field_index")?;
-        let label_index = self.intern_label(&field.label)?;
+        let label_index = self.intern_label(field.label.as_str())?;
         // Reserve the field slot before recursive payload building so parent
         // field indices remain stable when nested structs/lists emit more
         // fields during recursion.

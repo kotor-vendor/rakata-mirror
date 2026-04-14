@@ -533,7 +533,9 @@ mod tests {
         let inventory_gff = Gff::generic(GffStruct::with_fields(
             -1,
             vec![GffField {
-                label: "ItemList".try_into().unwrap(),
+                label: "ItemList"
+                    .try_into()
+                    .expect("schema keys are statically bound to valid lengths"),
                 value: GffValue::List(vec![
                     GffStruct::with_fields(-1, vec![]),
                     GffStruct::with_fields(-1, vec![]),

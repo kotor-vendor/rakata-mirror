@@ -512,7 +512,7 @@ pub mod serde_json_fmt {
             for (label, value_dto) in dto.fields {
                 fields.push(GffField {
                     label: label.try_into().map_err(|_| {
-                        GffBinaryError::InvalidData("Invalid GFF label in JSON".to_string())
+                        GffBinaryError::InvalidData("Invalid GFF label in JSON".into())
                     })?,
                     value: GffValue::try_from(value_dto)?,
                 });

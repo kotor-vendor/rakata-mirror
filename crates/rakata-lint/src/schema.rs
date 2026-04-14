@@ -112,7 +112,9 @@ mod tests {
             fields: fields
                 .into_iter()
                 .map(|(label, value)| GffField {
-                    label: label.try_into().unwrap(),
+                    label: label
+                        .try_into()
+                        .expect("schema keys are statically bound to valid lengths"),
                     value,
                 })
                 .collect(),
@@ -270,14 +272,18 @@ mod tests {
         let good_elem = GffStruct {
             struct_id: 0,
             fields: vec![GffField {
-                label: "Sound".try_into().unwrap(),
+                label: "Sound"
+                    .try_into()
+                    .expect("schema keys are statically bound to valid lengths"),
                 value: GffValue::resref_lit("beep"),
             }],
         };
         let bad_elem = GffStruct {
             struct_id: 0,
             fields: vec![GffField {
-                label: "Sound".try_into().unwrap(),
+                label: "Sound"
+                    .try_into()
+                    .expect("schema keys are statically bound to valid lengths"),
                 value: GffValue::UInt32(999), // wrong type
             }],
         };
@@ -307,7 +313,9 @@ mod tests {
         let inner = GffStruct {
             struct_id: 0,
             fields: vec![GffField {
-                label: "MapResX".try_into().unwrap(),
+                label: "MapResX"
+                    .try_into()
+                    .expect("schema keys are statically bound to valid lengths"),
                 value: GffValue::String("oops".into()), // wrong type
             }],
         };
@@ -337,7 +345,9 @@ mod tests {
         let elem = GffStruct {
             struct_id: 0,
             fields: vec![GffField {
-                label: "X".try_into().unwrap(),
+                label: "X"
+                    .try_into()
+                    .expect("schema keys are statically bound to valid lengths"),
                 value: GffValue::UInt32(0), // wrong type
             }],
         };

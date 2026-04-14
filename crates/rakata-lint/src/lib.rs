@@ -33,6 +33,7 @@
 #![warn(clippy::as_conversions)]
 
 mod diagnostic;
+mod rules;
 mod schema;
 
 pub use diagnostic::{LintDiagnostic, Severity};
@@ -68,5 +69,12 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
         _ => return Vec::new(),
     };
 
-    validate_schema(&gff.root, schema, "")
+    let mut diagnostics = validate_schema(&gff.root, schema, "");
+
+    // Dispatch type-specific contextual rules relying on decentralized rulesets
+    if &gff.file_type == b"ARE " {
+        diagnostics.extend(rules::are::lint(&gff.root));
+    }
+
+    diagnostics
 }

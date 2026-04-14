@@ -455,6 +455,7 @@ impl CompositeModule {
     ///
     /// The `resref` value is validated before lookup.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref, resource_type = resource_type_id)))]
+    #[doc(hidden)]
     pub fn resolve_raw(
         &self,
         resref: &str,
@@ -621,7 +622,7 @@ mod tests {
 
     fn sample_main_rim(payload: &[u8]) -> rakata_formats::Rim {
         let mut rim = rakata_formats::Rim::new();
-        rim.push_resource_with_type(
+        rim.push_resource(
             ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             payload.to_vec(),
@@ -631,7 +632,7 @@ mod tests {
 
     fn sample_supplemental_rim(payload: &[u8]) -> rakata_formats::Rim {
         let mut rim = rakata_formats::Rim::new();
-        rim.push_resource_with_type(
+        rim.push_resource(
             ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             payload.to_vec(),
@@ -641,7 +642,7 @@ mod tests {
 
     fn sample_dialog_erf(payload: &[u8]) -> rakata_formats::Erf {
         let mut erf = rakata_formats::Erf::new(ErfFileType::Erf);
-        erf.push_resource_with_type(
+        erf.push_resource(
             ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             payload.to_vec(),
@@ -651,7 +652,7 @@ mod tests {
 
     fn sample_module_mod(payload: &[u8]) -> rakata_formats::Erf {
         let mut erf = rakata_formats::Erf::new(ErfFileType::Mod);
-        erf.push_resource_with_type(
+        erf.push_resource(
             ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             payload.to_vec(),

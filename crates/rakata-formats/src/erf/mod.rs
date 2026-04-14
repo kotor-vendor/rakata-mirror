@@ -274,16 +274,7 @@ impl Erf {
     }
 
     /// Appends one resource entry.
-    pub fn push_resource(&mut self, resref: ResRef, resource_type_id: u16, data: Vec<u8>) {
-        self.push_resource_with_type(
-            resref,
-            ResourceTypeCode::from_raw_id(resource_type_id),
-            data,
-        );
-    }
-
-    /// Appends one resource entry with explicit type wrapper.
-    pub fn push_resource_with_type(
+    pub fn push_resource(
         &mut self,
         resref: ResRef,
         resource_type: ResourceTypeCode,
@@ -297,26 +288,10 @@ impl Erf {
     }
 
     /// Returns the first matching resource payload.
-    pub fn resource(&self, resref: &str, resource_type_id: u16) -> Option<&[u8]> {
-        self.resource_with_type(resref, ResourceTypeCode::from_raw_id(resource_type_id))
-    }
-
-    /// Returns the first matching resource payload for explicit type wrapper.
-    pub fn resource_with_type(
-        &self,
-        resref: &str,
-        resource_type: ResourceTypeCode,
-    ) -> Option<&[u8]> {
+    pub fn resource(&self, resref: &ResRef, resource_type: ResourceTypeCode) -> Option<&[u8]> {
         self.resources
             .iter()
-            .find(|resource| {
-                binary::matches_resource_key(
-                    resource.resref.as_str(),
-                    resource.resource_type,
-                    resref,
-                    resource_type,
-                )
-            })
+            .find(|resource| resource.resref == *resref && resource.resource_type == resource_type)
             .map(|resource| resource.data.as_slice())
     }
 }

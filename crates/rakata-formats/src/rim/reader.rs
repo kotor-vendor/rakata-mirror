@@ -185,9 +185,27 @@ mod tests {
     fn parses_rim_fixture() {
         let rim = read_rim_from_bytes(TEST_RIM).expect("fixture should parse");
         assert_eq!(rim.resources.len(), 3);
-        assert_eq!(rim.resource("1", 10), Some(b"abc".as_slice()));
-        assert_eq!(rim.resource("2", 10), Some(b"def".as_slice()));
-        assert_eq!(rim.resource("3", 10), Some(b"ghi".as_slice()));
+        assert_eq!(
+            rim.resource(
+                &ResRef::new("1").unwrap(),
+                rakata_core::ResourceTypeCode::from_raw_id(10)
+            ),
+            Some(b"abc".as_slice())
+        );
+        assert_eq!(
+            rim.resource(
+                &ResRef::new("2").unwrap(),
+                rakata_core::ResourceTypeCode::from_raw_id(10)
+            ),
+            Some(b"def".as_slice())
+        );
+        assert_eq!(
+            rim.resource(
+                &ResRef::new("3").unwrap(),
+                rakata_core::ResourceTypeCode::from_raw_id(10)
+            ),
+            Some(b"ghi".as_slice())
+        );
     }
 
     #[test]
@@ -201,8 +219,16 @@ mod tests {
     #[test]
     fn roundtrip_synthetic_rim() {
         let mut rim = Rim::new();
-        rim.push_resource(ResRef::new("alpha").unwrap(), 2017, b"abc".to_vec());
-        rim.push_resource(ResRef::new("beta").unwrap(), 2018, b"defghi".to_vec());
+        rim.push_resource(
+            ResRef::new("alpha").unwrap(),
+            rakata_core::ResourceTypeCode::from_raw_id(2017),
+            b"abc".to_vec(),
+        );
+        rim.push_resource(
+            ResRef::new("beta").unwrap(),
+            rakata_core::ResourceTypeCode::from_raw_id(2018),
+            b"defghi".to_vec(),
+        );
 
         let bytes = write_rim_to_vec(&rim).expect("write should succeed");
         let parsed = read_rim_from_bytes(&bytes).expect("read should succeed");
@@ -212,7 +238,7 @@ mod tests {
     #[test]
     fn roundtrip_preserves_unknown_resource_type_ids() {
         let mut rim = Rim::new();
-        rim.push_resource_with_type(
+        rim.push_resource(
             ResRef::new("mystery").unwrap(),
             rakata_core::ResourceTypeCode::from_raw_id(42424),
             vec![1, 2, 3],
@@ -279,7 +305,13 @@ mod tests {
         )
         .expect("canonical mode should parse with fallback offsets");
         assert_eq!(rim.resources.len(), 3);
-        assert_eq!(rim.resource("1", 10), Some(b"abc".as_slice()));
+        assert_eq!(
+            rim.resource(
+                &ResRef::new("1").unwrap(),
+                rakata_core::ResourceTypeCode::from_raw_id(10)
+            ),
+            Some(b"abc".as_slice())
+        );
     }
 
     #[test]
@@ -321,7 +353,11 @@ mod tests {
         rim.reserved_0x18[0] = 0xAB;
         rim.reserved_0x18[47] = 0xCD;
         rim.reserved_0x18[95] = 0xEF;
-        rim.push_resource(ResRef::new("a").unwrap(), 10, b"test".to_vec());
+        rim.push_resource(
+            ResRef::new("a").unwrap(),
+            rakata_core::ResourceTypeCode::from_raw_id(10),
+            b"test".to_vec(),
+        );
 
         let bytes = write_rim_to_vec(&rim).expect("write should succeed");
         let parsed = read_rim_from_bytes(&bytes).expect("read should succeed");

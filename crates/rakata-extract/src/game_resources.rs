@@ -108,7 +108,8 @@ impl GameResources {
         // Search RIM files first.
         for rim_path in &self.rim_paths {
             let rim = read_rim_file(rim_path)?;
-            if let Some(data) = rim.resource_with_type(resref, type_code) {
+            let resref_parsed = resref.parse().unwrap_or_default();
+            if let Some(data) = rim.resource(&resref_parsed, type_code) {
                 let label = rim_label(rim_path);
                 return Ok(Some((data.to_vec(), label)));
             }
@@ -143,9 +144,10 @@ impl GameResources {
         // Search RIM files first.
         for rim_path in &self.rim_paths {
             let rim = read_rim_file(rim_path)?;
-            if let Some(primary_data) = rim.resource_with_type(resref, primary_code) {
+            let resref_parsed = resref.parse().unwrap_or_default();
+            if let Some(primary_data) = rim.resource(&resref_parsed, primary_code) {
                 let companion_data = rim
-                    .resource_with_type(resref, companion_code)
+                    .resource(&resref_parsed, companion_code)
                     .map(|d| d.to_vec());
                 let label = rim_label(rim_path);
                 return Ok(Some((primary_data.to_vec(), companion_data, label)));
@@ -329,7 +331,7 @@ fn for_each_pair_in_rim(
             continue;
         }
         let companion = rim
-            .resource_with_type(primary.resref.as_str(), companion_code)
+            .resource(&primary.resref, companion_code)
             .map(|d| d.to_vec());
         f(
             primary.resref.as_str(),

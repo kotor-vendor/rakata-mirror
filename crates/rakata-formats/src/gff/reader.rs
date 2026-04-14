@@ -860,16 +860,6 @@ mod tests {
     }
 
     #[test]
-    fn writer_rejects_too_long_labels() {
-        let mut root = GffStruct::new(-1);
-        root.push_field("this_label_is_too_long", GffValue::UInt32(1));
-        let gff = Gff::generic(root);
-
-        let err = write_gff_to_vec(&gff).expect_err("must fail");
-        assert!(matches!(err, GffBinaryError::LabelTooLong { .. }));
-    }
-
-    #[test]
     fn writer_rejects_unsupported_locstring_language_ids() {
         let mut root = GffStruct::new(-1);
         root.push_field(

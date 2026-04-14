@@ -543,7 +543,7 @@ mod tests {
         let inventory_bytes = write_gff_to_vec(&inventory_gff).expect("inventory gff should write");
 
         let mut archive = Erf::new(ErfFileType::Sav);
-        archive.push_resource_with_type(
+        archive.push_resource(
             ResRef::new("inventory").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Gff),
             inventory_bytes,

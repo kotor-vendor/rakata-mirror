@@ -99,7 +99,7 @@ mod tests {
         let resource_type = ResourceTypeCode::from(ResourceType::Utc);
 
         let mut bif = Bif::new();
-        bif.push_resource_with_type(resource_id, resource_type, b"utc".to_vec());
+        bif.push_resource(resource_id, resource_type, b"utc".to_vec());
         let bif_bytes = write_bif_to_vec(&bif).expect("write bif");
 
         let mut key = Key::new();
@@ -108,7 +108,7 @@ mod tests {
             u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
             0,
         );
-        key.push_resource_with_type(
+        key.push_resource(
             ResRef::new("p_bastila").expect("valid resref"),
             resource_type,
             resource_id,
@@ -138,7 +138,7 @@ mod tests {
         let resource_type = ResourceTypeCode::from(ResourceType::Utc);
 
         let mut bif = Bif::new();
-        bif.push_resource_with_type(resource_id, resource_type, b"utc".to_vec());
+        bif.push_resource(resource_id, resource_type, b"utc".to_vec());
         let bif_bytes = write_bif_to_vec(&bif).expect("write bif");
 
         let mut key = Key::new();
@@ -147,7 +147,7 @@ mod tests {
             u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
             0,
         );
-        key.push_resource_with_type(
+        key.push_resource(
             ResRef::new("p_bastila").expect("valid resref"),
             resource_type,
             resource_id,

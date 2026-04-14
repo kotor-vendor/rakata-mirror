@@ -30,7 +30,8 @@ pub enum GffLabelError {
 /// the exact casing of the label as an inline fixed-size buffer, making it `Copy` and
 /// zero-allocation.
 ///
-/// Valid characters are restricted to ASCII alphanumerics and underscore (`[A-Za-z0-9_]`).
+///
+/// Valid characters are restricted to ASCII alphanumerics, underscores, and spaces (`[A-Za-z0-9_ ]`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "String", into = "String"))]
@@ -42,7 +43,7 @@ pub struct GffLabel {
 impl GffLabel {
     /// Creates and validates a new GFF label.
     ///
-    /// Accepted characters are ASCII alphanumerics and underscore.
+    /// Accepted characters are ASCII alphanumerics, underscores, and spaces.
     pub fn new(value: impl AsRef<str>) -> Result<Self, GffLabelError> {
         let raw = value.as_ref();
         if raw.len() > MAX_GFF_LABEL_LEN {
@@ -53,7 +54,7 @@ impl GffLabel {
         }
         let mut bytes = [0u8; MAX_GFF_LABEL_LEN];
         for (i, ch) in raw.chars().enumerate() {
-            if !(ch.is_ascii_alphanumeric() || ch == '_') {
+            if !(ch.is_ascii_alphanumeric() || ch == '_' || ch == ' ') {
                 return Err(GffLabelError::InvalidChar { ch });
             }
             // All valid chars are single-byte ASCII.

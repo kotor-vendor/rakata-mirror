@@ -581,6 +581,7 @@ impl<'a> Resolver<'a> {
 
     /// Resolves one resource from raw query values.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref, resource_type = resource_type_id)))]
+    #[doc(hidden)]
     pub fn resolve_raw(
         &self,
         resref: &str,
@@ -817,7 +818,7 @@ mod tests {
 
     fn sample_composite(payload: &[u8]) -> CompositeModule {
         let mut erf = rakata_formats::Erf::new(ErfFileType::Erf);
-        erf.push_resource_with_type(
+        erf.push_resource(
             ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             payload.to_vec(),
@@ -829,14 +830,14 @@ mod tests {
         let mut key = rakata_formats::Key::new();
         key.push_bif_entry("chitin\\test.bif", 0, 0);
         let resource_id = ResourceId::from_parts(0, 1).expect("resource id");
-        key.push_resource_with_type(
+        key.push_resource(
             ResRef::new("MoDuLe").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             resource_id,
         );
 
         let mut bif = rakata_formats::Bif::new();
-        bif.push_resource_with_type(
+        bif.push_resource(
             resource_id,
             ResourceTypeCode::from(ResourceType::Dlg),
             payload.to_vec(),
@@ -924,13 +925,13 @@ mod tests {
         let mut key = rakata_formats::Key::new();
         key.push_bif_entry("chitin\\test.bif", 0, 0);
         let resource_id = ResourceId::from_parts(0, 2).expect("resource id");
-        key.push_resource_with_type(
+        key.push_resource(
             ResRef::new("keyonly").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             resource_id,
         );
         let mut bif = rakata_formats::Bif::new();
-        bif.push_resource_with_type(
+        bif.push_resource(
             resource_id,
             ResourceTypeCode::from(ResourceType::Dlg),
             b"keybif".to_vec(),
@@ -1006,7 +1007,7 @@ mod tests {
         let mut key = rakata_formats::Key::new();
         key.push_bif_entry("chitin\\missing.bif", 0, 0);
         let resource_id = ResourceId::from_parts(1, 0).expect("resource id");
-        key.push_resource_with_type(
+        key.push_resource(
             ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             resource_id,
@@ -1028,25 +1029,25 @@ mod tests {
         key.push_bif_entry("chitin\\b.bif", 0, 0);
         let first_id = ResourceId::from_parts(0, 1).expect("resource id");
         let second_id = ResourceId::from_parts(1, 2).expect("resource id");
-        key.push_resource_with_type(
+        key.push_resource(
             ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             first_id,
         );
-        key.push_resource_with_type(
+        key.push_resource(
             ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Dlg),
             second_id,
         );
 
         let mut bif_a = rakata_formats::Bif::new();
-        bif_a.push_resource_with_type(
+        bif_a.push_resource(
             first_id,
             ResourceTypeCode::from(ResourceType::Dlg),
             b"first".to_vec(),
         );
         let mut bif_b = rakata_formats::Bif::new();
-        bif_b.push_resource_with_type(
+        bif_b.push_resource(
             second_id,
             ResourceTypeCode::from(ResourceType::Dlg),
             b"second".to_vec(),
@@ -1223,12 +1224,12 @@ mod tests {
     #[test]
     fn texture_with_txi_uses_independent_global_source_order() {
         let mut dialog_erf = rakata_formats::Erf::new(ErfFileType::Erf);
-        dialog_erf.push_resource_with_type(
+        dialog_erf.push_resource(
             ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Tpc),
             b"composite-texture".to_vec(),
         );
-        dialog_erf.push_resource_with_type(
+        dialog_erf.push_resource(
             ResRef::new("module").expect("valid resref"),
             ResourceTypeCode::from(ResourceType::Txi),
             b"composite-txi".to_vec(),

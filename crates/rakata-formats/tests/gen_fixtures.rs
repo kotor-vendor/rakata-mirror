@@ -7,7 +7,7 @@
 //!
 //! Run this whenever the on-disk binary format changes or a new fixture is needed.
 
-use rakata_core::ResRef;
+use rakata_core::{ResRef, ResourceId, ResourceTypeCode};
 use rakata_formats::{
     pack_resource_id, read_dds_from_bytes, write_bif_to_vec, write_dds_to_vec, write_erf_to_vec,
     write_gff_to_vec, write_key_to_vec, write_lip_to_vec, write_ltr_to_vec, write_lyt_to_vec,
@@ -49,45 +49,45 @@ fn generate_test_key() {
     // 2DA resources  (type 0x07e1 = 2017)
     key.push_resource(
         ResRef::new("acbonus").unwrap(),
-        0x07e1,
-        pack_resource_id(0, 0).unwrap(),
+        ResourceTypeCode::from_raw_id(0x07e1),
+        pack_resource_id(0, 0).unwrap().into(),
     );
     key.push_resource(
         ResRef::new("aiscripts").unwrap(),
-        0x07e1,
-        pack_resource_id(0, 1).unwrap(),
+        ResourceTypeCode::from_raw_id(0x07e1),
+        pack_resource_id(0, 1).unwrap().into(),
     );
     key.push_resource(
         ResRef::new("ambientmusic").unwrap(),
-        0x07e1,
-        pack_resource_id(0, 2).unwrap(),
+        ResourceTypeCode::from_raw_id(0x07e1),
+        pack_resource_id(0, 2).unwrap().into(),
     );
     // UTC templates  (type 0x07fa = 2042)
     key.push_resource(
         ResRef::new("c_rakghoul").unwrap(),
-        0x07fa,
-        pack_resource_id(1, 0).unwrap(),
+        ResourceTypeCode::from_raw_id(0x07fa),
+        pack_resource_id(1, 0).unwrap().into(),
     );
     key.push_resource(
         ResRef::new("c_rancor").unwrap(),
-        0x07fa,
-        pack_resource_id(1, 1).unwrap(),
+        ResourceTypeCode::from_raw_id(0x07fa),
+        pack_resource_id(1, 1).unwrap().into(),
     );
     // NCS scripts    (type 0x0004 = 4)
     key.push_resource(
         ResRef::new("k_ai_master").unwrap(),
-        0x0004,
-        pack_resource_id(2, 0).unwrap(),
+        ResourceTypeCode::from_raw_id(0x0004),
+        pack_resource_id(2, 0).unwrap().into(),
     );
     key.push_resource(
         ResRef::new("k_def_base01").unwrap(),
-        0x0004,
-        pack_resource_id(2, 1).unwrap(),
+        ResourceTypeCode::from_raw_id(0x0004),
+        pack_resource_id(2, 1).unwrap().into(),
     );
     key.push_resource(
         ResRef::new("k_inc_force").unwrap(),
-        0x0004,
-        pack_resource_id(2, 2).unwrap(),
+        ResourceTypeCode::from_raw_id(0x0004),
+        pack_resource_id(2, 2).unwrap().into(),
     );
 
     let bytes = write_key_to_vec(&key).expect("write should succeed");
@@ -105,9 +105,21 @@ fn generate_test_key() {
 #[ignore]
 fn generate_k1_player_bif() {
     let mut bif = Bif::new();
-    bif.push_resource(0x0140_0000, 2002, b"mdl-placeholder".to_vec());
-    bif.push_resource(0x0140_0001, 3008, b"mdx-placeholder".to_vec());
-    bif.push_resource(0x0140_0002, 2017, b"twoda-placeholder".to_vec());
+    bif.push_resource(
+        ResourceId::from_raw(0x0140_0000),
+        ResourceTypeCode::from_raw_id(2002),
+        b"mdl-placeholder".to_vec(),
+    );
+    bif.push_resource(
+        ResourceId::from_raw(0x0140_0001),
+        ResourceTypeCode::from_raw_id(3008),
+        b"mdx-placeholder".to_vec(),
+    );
+    bif.push_resource(
+        ResourceId::from_raw(0x0140_0002),
+        ResourceTypeCode::from_raw_id(2017),
+        b"twoda-placeholder".to_vec(),
+    );
 
     let bytes = write_bif_to_vec(&bif).expect("write should succeed");
     let path = fixtures_dir().join("k1_player.bif");
@@ -350,17 +362,17 @@ fn generate_capsule_mod() {
     let mut erf = Erf::new(ErfFileType::Mod);
     erf.push_resource(
         ResRef::new("001ebo").unwrap(),
-        2012,
+        ResourceTypeCode::from_raw_id(2012),
         b"are-placeholder".to_vec(),
     );
     erf.push_resource(
         ResRef::new("001ebo").unwrap(),
-        2023,
+        ResourceTypeCode::from_raw_id(2023),
         b"git-placeholder".to_vec(),
     );
     erf.push_resource(
         ResRef::new("001ebo").unwrap(),
-        3003,
+        ResourceTypeCode::from_raw_id(3003),
         b"ifo-placeholder".to_vec(),
     );
 
@@ -378,9 +390,21 @@ fn generate_capsule_mod() {
 #[ignore]
 fn generate_test_erf() {
     let mut erf = Erf::new(ErfFileType::Erf);
-    erf.push_resource(ResRef::new("1").unwrap(), 10, b"abc".to_vec());
-    erf.push_resource(ResRef::new("2").unwrap(), 10, b"def".to_vec());
-    erf.push_resource(ResRef::new("3").unwrap(), 10, b"ghi".to_vec());
+    erf.push_resource(
+        ResRef::new("1").unwrap(),
+        ResourceTypeCode::from_raw_id(10),
+        b"abc".to_vec(),
+    );
+    erf.push_resource(
+        ResRef::new("2").unwrap(),
+        ResourceTypeCode::from_raw_id(10),
+        b"def".to_vec(),
+    );
+    erf.push_resource(
+        ResRef::new("3").unwrap(),
+        ResourceTypeCode::from_raw_id(10),
+        b"ghi".to_vec(),
+    );
 
     let bytes = write_erf_to_vec(&erf).expect("write should succeed");
     let path = fixtures_dir().join("test.erf");
@@ -397,9 +421,21 @@ fn generate_test_erf() {
 #[ignore]
 fn generate_test_rim() {
     let mut rim = Rim::new();
-    rim.push_resource(ResRef::new("1").unwrap(), 10, b"abc".to_vec());
-    rim.push_resource(ResRef::new("2").unwrap(), 10, b"def".to_vec());
-    rim.push_resource(ResRef::new("3").unwrap(), 10, b"ghi".to_vec());
+    rim.push_resource(
+        ResRef::new("1").unwrap(),
+        ResourceTypeCode::from_raw_id(10),
+        b"abc".to_vec(),
+    );
+    rim.push_resource(
+        ResRef::new("2").unwrap(),
+        ResourceTypeCode::from_raw_id(10),
+        b"def".to_vec(),
+    );
+    rim.push_resource(
+        ResRef::new("3").unwrap(),
+        ResourceTypeCode::from_raw_id(10),
+        b"ghi".to_vec(),
+    );
 
     let bytes = write_rim_to_vec(&rim).expect("write should succeed");
     let path = fixtures_dir().join("test.rim");
@@ -417,17 +453,17 @@ fn generate_capsule_rim() {
     let mut rim = Rim::new();
     rim.push_resource(
         ResRef::new("m13aa").unwrap(),
-        2012,
+        ResourceTypeCode::from_raw_id(2012),
         b"are-placeholder".to_vec(),
     );
     rim.push_resource(
         ResRef::new("m13aa").unwrap(),
-        2023,
+        ResourceTypeCode::from_raw_id(2023),
         b"git-placeholder".to_vec(),
     );
     rim.push_resource(
         ResRef::new("module").unwrap(),
-        2014,
+        ResourceTypeCode::from_raw_id(2014),
         b"ifo-placeholder".to_vec(),
     );
 

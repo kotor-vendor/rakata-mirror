@@ -267,12 +267,12 @@ fn door_parsing_prefers_typed_git_matching_module_resref() {
         .expect("right git fixture should be readable");
 
     let mut module_archive = Erf::new(ErfFileType::Mod);
-    module_archive.push_resource_with_type(
+    module_archive.push_resource(
         ResRef::new("wrong").expect("valid resref"),
         ResourceTypeCode::from(ResourceType::Gff),
         wrong_git_bytes,
     );
-    module_archive.push_resource_with_type(
+    module_archive.push_resource(
         ResRef::new("tar_m03aa").expect("valid resref"),
         ResourceTypeCode::from(ResourceType::Git),
         right_git_bytes,
@@ -295,7 +295,7 @@ fn door_parsing_prefers_typed_git_matching_module_resref() {
         Some(GffValue::List(values)) if !values.is_empty()
     ));
 
-    archive.push_resource_with_type(
+    archive.push_resource(
         ResRef::new("tar_m03aa").expect("valid resref"),
         ResourceTypeCode::from(ResourceType::Mod),
         module_bytes,
@@ -323,7 +323,7 @@ fn door_parsing_accepts_area_resref_git_for_prefixed_module_name() {
         fs::read(fixture_dir.join("k1_same_git_test.git")).expect("git fixture should be readable");
 
     let mut module_archive = Erf::new(ErfFileType::Mod);
-    module_archive.push_resource_with_type(
+    module_archive.push_resource(
         ResRef::new("m03aa").expect("valid resref"),
         ResourceTypeCode::from(ResourceType::Git),
         git_bytes,
@@ -331,7 +331,7 @@ fn door_parsing_accepts_area_resref_git_for_prefixed_module_name() {
     let module_bytes =
         write_save_archive_to_vec(&module_archive).expect("module archive should serialize");
 
-    archive.push_resource_with_type(
+    archive.push_resource(
         ResRef::new("tar_m03aa").expect("valid resref"),
         ResourceTypeCode::from(ResourceType::Mod),
         module_bytes,
@@ -725,13 +725,13 @@ fn inject_module_with_player_list(
         -1,
         vec![gff_field("Mod_PlayerList", GffValue::List(player_list))],
     ));
-    module_archive.push_resource_with_type(
+    module_archive.push_resource(
         ResRef::new("module").expect("valid resref"),
         ResourceTypeCode::from(ResourceType::Ifo),
         write_gff_to_vec(&module_ifo).expect("module.ifo should serialize"),
     );
 
-    archive.push_resource_with_type(
+    archive.push_resource(
         ResRef::new(module_resref).expect("valid resref"),
         ResourceTypeCode::from(ResourceType::Mod),
         write_save_archive_to_vec(&module_archive).expect("module archive should serialize"),
@@ -842,7 +842,7 @@ fn write_fixture_save(
 
     let mut archive = Erf::new(ErfFileType::Mod);
     let gff_type = ResourceTypeCode::from(ResourceType::Gff);
-    archive.push_resource_with_type(
+    archive.push_resource(
         ResRef::new("inventory").expect("valid resref"),
         gff_type,
         write_gff_to_vec(&make_fixture_inventory_gff())
@@ -1064,13 +1064,13 @@ fn write_fixture_split_save() -> Result<PathBuf, SaveEditorError> {
 
     let mut archive = Erf::new(ErfFileType::Mod);
     let gff_type = ResourceTypeCode::from(ResourceType::Gff);
-    archive.push_resource_with_type(
+    archive.push_resource(
         ResRef::new("inventory").expect("valid resref"),
         gff_type,
         write_gff_to_vec(&make_fixture_inventory_gff())
             .expect("inventory gff serialization should succeed"),
     );
-    archive.push_resource_with_type(
+    archive.push_resource(
         ResRef::new("availnpc0").expect("valid resref"),
         gff_type,
         b"npc".to_vec(),
@@ -1143,13 +1143,13 @@ fn write_fixture_split_save_missing_pcname() -> Result<PathBuf, SaveEditorError>
 
     let mut archive = Erf::new(ErfFileType::Mod);
     let gff_type = ResourceTypeCode::from(ResourceType::Gff);
-    archive.push_resource_with_type(
+    archive.push_resource(
         ResRef::new("inventory").expect("valid resref"),
         gff_type,
         write_gff_to_vec(&make_fixture_inventory_gff())
             .expect("inventory gff serialization should succeed"),
     );
-    archive.push_resource_with_type(
+    archive.push_resource(
         ResRef::new("pc").expect("valid resref"),
         ResourceTypeCode::from(ResourceType::Utc),
         write_gff_to_vec(&pc_gff).expect("pc gff serialization should succeed"),

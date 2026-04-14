@@ -204,7 +204,7 @@ mod tests {
     fn reads_erf_capsule_and_queries_resource() {
         let mut erf = Erf::new(ErfFileType::Erf);
         let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
-        erf.push_resource_with_type(
+        erf.push_resource(
             ResRef::new("module").expect("valid resref"),
             dlg_type,
             b"dialog".to_vec(),
@@ -221,7 +221,7 @@ mod tests {
     fn reads_rim_capsule_and_queries_resource() {
         let mut rim = Rim::new();
         let git_type = ResourceTypeCode::from(ResourceType::Git);
-        rim.push_resource_with_type(
+        rim.push_resource(
             ResRef::new("module").expect("valid resref"),
             git_type,
             b"git".to_vec(),

@@ -266,7 +266,7 @@ impl KeyFile {
 
         let (data_offset, data_size) = found.ok_or(KeyFileError::MissingBifResource {
             bif_index,
-            resource_id: target_id,
+            resource_id,
         })?;
 
         // Seek to data and read
@@ -279,7 +279,7 @@ impl KeyFile {
         let data_len =
             usize::try_from(data_size).map_err(|_| KeyFileError::MissingBifResource {
                 bif_index,
-                resource_id: target_id,
+                resource_id,
             })?;
         let mut data = vec![0u8; data_len];
         file.read_exact(&mut data)
@@ -419,8 +419,8 @@ pub enum KeyFileError {
     MissingBifResource {
         /// BIF index from KEY `resource_id`.
         bif_index: u32,
-        /// Packed KEY resource ID.
-        resource_id: u32,
+        /// Typed KEY resource ID.
+        resource_id: ResourceId,
     },
     /// BIF file has an invalid signature (expected `BIFF`).
     #[error("BIF signature mismatch in `{path}`: expected BIFF, got {signature:?}")]
@@ -459,7 +459,7 @@ mod tests {
         let resource_type = ResourceTypeCode::from(ResourceType::Utc);
 
         let mut bif = Bif::new();
-        bif.push_resource_with_type(resource_id, resource_type, b"npc".to_vec());
+        bif.push_resource(resource_id, resource_type, b"npc".to_vec());
         let bif_bytes = write_bif_to_vec(&bif).expect("write bif");
 
         let mut key = Key::new();
@@ -468,7 +468,7 @@ mod tests {
             u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
             0,
         );
-        key.push_resource_with_type(
+        key.push_resource(
             ResRef::new("p_bastila").expect("valid resref"),
             resource_type,
             resource_id,
@@ -523,7 +523,7 @@ mod tests {
         let resource_type = ResourceTypeCode::from(ResourceType::Utc);
 
         let mut bif = Bif::new();
-        bif.push_resource_with_type(resource_id, resource_type, b"npc".to_vec());
+        bif.push_resource(resource_id, resource_type, b"npc".to_vec());
         let bif_bytes = write_bif_to_vec(&bif).expect("write bif");
 
         let mut key = Key::new();
@@ -532,7 +532,7 @@ mod tests {
             u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
             0,
         );
-        key.push_resource_with_type(
+        key.push_resource(
             ResRef::new("p_bastila").expect("valid resref"),
             resource_type,
             resource_id,
@@ -559,7 +559,7 @@ mod tests {
         let resource_type = ResourceTypeCode::from(ResourceType::Utc);
 
         let mut bif = Bif::new();
-        bif.push_resource_with_type(resource_id, resource_type, b"npc".to_vec());
+        bif.push_resource(resource_id, resource_type, b"npc".to_vec());
         let bif_bytes = write_bif_to_vec(&bif).expect("write bif");
 
         let mut key = Key::new();
@@ -568,7 +568,7 @@ mod tests {
             u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
             0,
         );
-        key.push_resource_with_type(
+        key.push_resource(
             ResRef::new("p_bastila").expect("valid resref"),
             resource_type,
             resource_id,

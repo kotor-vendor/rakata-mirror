@@ -171,30 +171,14 @@ impl Bif {
     }
 
     /// Appends one resource entry.
-    ///
-    /// Accepts either a typed [`ResourceId`] or raw `u32`.
     pub fn push_resource(
         &mut self,
-        resource_id: impl Into<ResourceId>,
-        resource_type_id: u16,
-        data: Vec<u8>,
-    ) {
-        self.push_resource_with_type(
-            resource_id,
-            ResourceTypeCode::from_raw_id(resource_type_id),
-            data,
-        );
-    }
-
-    /// Appends one resource entry with explicit type wrapper.
-    pub fn push_resource_with_type(
-        &mut self,
-        resource_id: impl Into<ResourceId>,
+        resource_id: ResourceId,
         resource_type: ResourceTypeCode,
         data: Vec<u8>,
     ) {
         self.resources.push(BifResource {
-            resource_id: resource_id.into(),
+            resource_id,
             resource_type,
             storage: BifResourceStorage::Variable,
             data,
@@ -205,29 +189,13 @@ impl Bif {
     /// Appends one fixed-table resource entry.
     pub fn push_fixed_resource(
         &mut self,
-        resource_id: impl Into<ResourceId>,
-        resource_type_id: u16,
-        part_count: u32,
-        data: Vec<u8>,
-    ) {
-        self.push_fixed_resource_with_type(
-            resource_id,
-            ResourceTypeCode::from_raw_id(resource_type_id),
-            part_count,
-            data,
-        );
-    }
-
-    /// Appends one fixed-table resource entry with explicit type wrapper.
-    pub fn push_fixed_resource_with_type(
-        &mut self,
-        resource_id: impl Into<ResourceId>,
+        resource_id: ResourceId,
         resource_type: ResourceTypeCode,
         part_count: u32,
         data: Vec<u8>,
     ) {
         self.resources.push(BifResource {
-            resource_id: resource_id.into(),
+            resource_id,
             resource_type,
             storage: BifResourceStorage::Fixed { part_count },
             data,
@@ -236,8 +204,7 @@ impl Bif {
     }
 
     /// Returns the first matching resource payload by resource ID.
-    pub fn resource_by_id(&self, resource_id: impl Into<ResourceId>) -> Option<&[u8]> {
-        let resource_id = resource_id.into();
+    pub fn resource_by_id(&self, resource_id: ResourceId) -> Option<&[u8]> {
         self.resources
             .iter()
             .find(|resource| resource.resource_id == resource_id)

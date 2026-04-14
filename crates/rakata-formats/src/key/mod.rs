@@ -202,60 +202,33 @@ impl Key {
         });
     }
 
-    /// Appends one resource entry with pre-packed `resource_id`.
-    ///
-    /// Accepts either a typed [`ResourceId`] or raw `u32`.
+    /// Appends one resource entry.
     pub fn push_resource(
         &mut self,
         resref: ResRef,
-        resource_type_id: u16,
-        resource_id: impl Into<ResourceId>,
-    ) {
-        self.push_resource_with_type(
-            resref,
-            ResourceTypeCode::from_raw_id(resource_type_id),
-            resource_id,
-        );
-    }
-
-    /// Appends one resource entry with explicit type wrapper.
-    pub fn push_resource_with_type(
-        &mut self,
-        resref: ResRef,
         resource_type: ResourceTypeCode,
-        resource_id: impl Into<ResourceId>,
+        resource_id: ResourceId,
     ) {
         self.resources.push(KeyResourceEntry {
             resref,
             resource_type,
-            resource_id: resource_id.into(),
+            resource_id,
         });
     }
 
     /// Returns the first matching resource entry.
-    pub fn resource(&self, resref: &str, resource_type_id: u16) -> Option<&KeyResourceEntry> {
-        self.resource_with_type(resref, ResourceTypeCode::from_raw_id(resource_type_id))
-    }
-
-    /// Returns the first matching resource entry for explicit type wrapper.
-    pub fn resource_with_type(
+    pub fn resource(
         &self,
-        resref: &str,
+        resref: &ResRef,
         resource_type: ResourceTypeCode,
     ) -> Option<&KeyResourceEntry> {
-        self.resources.iter().find(|entry| {
-            binary::matches_resource_key(
-                entry.resref.as_str(),
-                entry.resource_type,
-                resref,
-                resource_type,
-            )
-        })
+        self.resources
+            .iter()
+            .find(|entry| entry.resref == *resref && entry.resource_type == resource_type)
     }
 
     /// Returns the first matching resource entry by packed resource ID.
-    pub fn resource_by_id(&self, resource_id: impl Into<ResourceId>) -> Option<&KeyResourceEntry> {
-        let resource_id = resource_id.into();
+    pub fn resource_by_id(&self, resource_id: ResourceId) -> Option<&KeyResourceEntry> {
         self.resources
             .iter()
             .find(|entry| entry.resource_id == resource_id)

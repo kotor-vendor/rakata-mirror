@@ -186,8 +186,8 @@ fn synthetic_roundtrip_key() {
     let resource_id = pack_resource_id(0, 0).expect("resource id should pack");
     key.push_resource(
         ResRef::new("test_res").expect("valid resref"),
-        2010,
-        resource_id,
+        rakata_core::ResourceTypeCode::from_raw_id(2010),
+        resource_id.into(),
     );
 
     let bytes = write_key_to_vec(&key).expect("write should succeed");
@@ -373,7 +373,11 @@ fn fixture_roundtrip_bwm() {
 #[test]
 fn synthetic_roundtrip_bif_for_small_payload() {
     let mut bif = Bif::new();
-    bif.push_resource(0_u32, 2010, vec![0xDE, 0xAD, 0xBE, 0xEF]);
+    bif.push_resource(
+        rakata_core::ResourceId::from_raw(0_u32),
+        rakata_core::ResourceTypeCode::from_raw_id(2010),
+        vec![0xDE, 0xAD, 0xBE, 0xEF],
+    );
 
     let bytes = write_bif_to_vec(&bif).expect("write should succeed");
     let reparsed = read_bif_from_bytes(&bytes).expect("read should succeed");

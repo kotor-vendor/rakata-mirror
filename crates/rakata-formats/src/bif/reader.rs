@@ -377,8 +377,16 @@ mod tests {
     #[test]
     fn roundtrip_synthetic_bif() {
         let mut bif = Bif::new();
-        bif.push_resource(0x0010_0000, 2017, b"abc".to_vec());
-        bif.push_resource(0x0010_0001, 2018, b"defghi".to_vec());
+        bif.push_resource(
+            ResourceId::from_raw(0x0010_0000),
+            ResourceTypeCode::from_raw_id(2017),
+            b"abc".to_vec(),
+        );
+        bif.push_resource(
+            ResourceId::from_raw(0x0010_0001),
+            ResourceTypeCode::from_raw_id(2018),
+            b"defghi".to_vec(),
+        );
 
         let bytes = write_bif_to_vec(&bif).expect("write should succeed");
         let parsed = read_bif_from_bytes(&bytes).expect("read should succeed");
@@ -389,8 +397,16 @@ mod tests {
     #[test]
     fn writer_is_deterministic_for_synthetic_bif() {
         let mut bif = Bif::new();
-        bif.push_resource(0x0010_0000, 2017, b"abc".to_vec());
-        bif.push_resource(0x0010_0001, 2018, b"defghi".to_vec());
+        bif.push_resource(
+            ResourceId::from_raw(0x0010_0000),
+            ResourceTypeCode::from_raw_id(2017),
+            b"abc".to_vec(),
+        );
+        bif.push_resource(
+            ResourceId::from_raw(0x0010_0001),
+            ResourceTypeCode::from_raw_id(2018),
+            b"defghi".to_vec(),
+        );
         let first = write_bif_to_vec(&bif).expect("first write should succeed");
         let second = write_bif_to_vec(&bif).expect("second write should succeed");
         assert_eq!(first, second, "canonical BIF writer output drifted");
@@ -399,8 +415,16 @@ mod tests {
     #[test]
     fn writer_aligns_payload_offsets_to_four_bytes() {
         let mut bif = Bif::new();
-        bif.push_resource(1, 10, vec![1, 2, 3]);
-        bif.push_resource(2, 10, vec![4, 5]);
+        bif.push_resource(
+            ResourceId::from_raw(1),
+            ResourceTypeCode::from_raw_id(10),
+            vec![1, 2, 3],
+        );
+        bif.push_resource(
+            ResourceId::from_raw(2),
+            ResourceTypeCode::from_raw_id(10),
+            vec![4, 5],
+        );
 
         let bytes = write_bif_to_vec(&bif).expect("write should succeed");
 
@@ -413,7 +437,11 @@ mod tests {
     #[test]
     fn roundtrip_preserves_unknown_resource_type_ids() {
         let mut bif = Bif::new();
-        bif.push_resource_with_type(7, ResourceTypeCode::from_raw_id(42424), vec![1, 2, 3, 4]);
+        bif.push_resource(
+            ResourceId::from_raw(7),
+            ResourceTypeCode::from_raw_id(42424),
+            vec![1, 2, 3, 4],
+        );
 
         let bytes = write_bif_to_vec(&bif).expect("write should succeed");
         let parsed = read_bif_from_bytes(&bytes).expect("read should succeed");
@@ -426,8 +454,17 @@ mod tests {
     #[test]
     fn roundtrip_includes_fixed_resource_entries() {
         let mut bif = Bif::new();
-        bif.push_resource(0x0010_0000, 2017, b"abc".to_vec());
-        bif.push_fixed_resource(0x0010_4000, 2027, 3, b"fixed".to_vec());
+        bif.push_resource(
+            ResourceId::from_raw(0x0010_0000),
+            ResourceTypeCode::from_raw_id(2017),
+            b"abc".to_vec(),
+        );
+        bif.push_fixed_resource(
+            ResourceId::from_raw(0x0010_4000),
+            ResourceTypeCode::from_raw_id(2027),
+            3,
+            b"fixed".to_vec(),
+        );
 
         let bytes = write_bif_to_vec(&bif).expect("write should succeed");
         assert_eq!(
@@ -492,7 +529,7 @@ mod tests {
         );
         assert_eq!(bif.resources[0].data, vec![1, 2, 3, 4]);
         assert_eq!(
-            bif.resource_by_id(0x0010_4000_u32),
+            bif.resource_by_id(rakata_core::ResourceId::from_raw(0x0010_4000_u32)),
             Some([1, 2, 3, 4].as_slice())
         );
     }
@@ -600,9 +637,22 @@ mod tests {
     fn roundtrip_synthetic_bzf() {
         let mut bif = Bif::new();
         bif.container = BifContainer::Bzf;
-        bif.push_resource(0x0010_0000, 2017, b"Hello World 1".to_vec());
-        bif.push_resource(0x0010_0001, 2017, b"Hello World 2".to_vec());
-        bif.push_fixed_resource(0x0010_4000, 2017, 2, b"Hello Fixed".to_vec());
+        bif.push_resource(
+            ResourceId::from_raw(0x0010_0000),
+            ResourceTypeCode::from_raw_id(2017),
+            b"Hello World 1".to_vec(),
+        );
+        bif.push_resource(
+            ResourceId::from_raw(0x0010_0001),
+            ResourceTypeCode::from_raw_id(2017),
+            b"Hello World 2".to_vec(),
+        );
+        bif.push_fixed_resource(
+            ResourceId::from_raw(0x0010_4000),
+            ResourceTypeCode::from_raw_id(2017),
+            2,
+            b"Hello Fixed".to_vec(),
+        );
 
         let bytes = write_bif_to_vec(&bif).expect("write should succeed");
         assert_eq!(&bytes[0..4], b"BZF ");
@@ -621,7 +671,11 @@ mod tests {
     fn bzf_reader_tolerates_trailing_zero_padding() {
         let mut bif = Bif::new();
         bif.container = BifContainer::Bzf;
-        bif.push_resource(0x0010_0000, 2017, b"Hello World".to_vec());
+        bif.push_resource(
+            ResourceId::from_raw(0x0010_0000),
+            ResourceTypeCode::from_raw_id(2017),
+            b"Hello World".to_vec(),
+        );
 
         let mut bytes = write_bif_to_vec(&bif).expect("write should succeed");
         bytes.extend_from_slice(&[0, 0, 0, 0]);
@@ -655,11 +709,15 @@ mod tests {
     fn resource_lookup_by_id_accepts_raw_and_typed_values() {
         let mut bif = Bif::new();
         let resource_id = ResourceId::from_raw(0x0010_0000);
-        bif.push_resource(resource_id, 2017, b"abc".to_vec());
+        bif.push_resource(
+            resource_id,
+            ResourceTypeCode::from_raw_id(2017),
+            b"abc".to_vec(),
+        );
 
         assert_eq!(bif.resource_by_id(resource_id), Some(b"abc".as_slice()));
         assert_eq!(
-            bif.resource_by_id(resource_id.raw()),
+            bif.resource_by_id(rakata_core::ResourceId::from_raw(resource_id.raw())),
             Some(b"abc".as_slice())
         );
     }

@@ -1,6 +1,6 @@
 use std::panic::{catch_unwind, RefUnwindSafe};
 
-use rakata_core::ResRef;
+use rakata_core::{ResRef, ResourceId, ResourceTypeCode};
 use rakata_formats::{
     pack_resource_id, read_bif_from_bytes, read_dds_from_bytes, read_erf_from_bytes,
     read_gff_from_bytes, read_key_from_bytes, read_rim_from_bytes, read_tga_from_bytes,
@@ -109,15 +109,19 @@ fn synthetic_key_seed() -> Vec<u8> {
     let resource_id = pack_resource_id(0, 0).expect("resource id should pack");
     key.push_resource(
         ResRef::new("test_res").expect("valid resref"),
-        2010,
-        resource_id,
+        ResourceTypeCode::from_raw_id(2010),
+        resource_id.into(),
     );
     write_key_to_vec(&key).expect("key write should succeed")
 }
 
 fn synthetic_bif_seed() -> Vec<u8> {
     let mut bif = Bif::new();
-    bif.push_resource(0_u32, 2010, vec![0xDE, 0xAD, 0xBE, 0xEF]);
+    bif.push_resource(
+        ResourceId::from_raw(0_u32),
+        ResourceTypeCode::from_raw_id(2010),
+        vec![0xDE, 0xAD, 0xBE, 0xEF],
+    );
     write_bif_to_vec(&bif).expect("bif write should succeed")
 }
 

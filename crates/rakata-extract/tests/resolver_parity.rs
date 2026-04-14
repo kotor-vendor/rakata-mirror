@@ -55,36 +55,36 @@ fn resolver_feature_parity_for_ordered_source_families() -> Result<(), Box<dyn E
     }])?;
 
     let mut main_rim = Rim::new();
-    main_rim.push_resource_with_type(
+    main_rim.push_resource(
         ResRef::new("module").expect("valid resref"),
         dlg_type,
         b"main".to_vec(),
     );
-    main_rim.push_resource_with_type(
+    main_rim.push_resource(
         ResRef::new("mainonly").expect("valid resref"),
         dlg_type,
         b"main-only".to_vec(),
     );
 
     let mut supplemental_rim = Rim::new();
-    supplemental_rim.push_resource_with_type(
+    supplemental_rim.push_resource(
         ResRef::new("module").expect("valid resref"),
         dlg_type,
         b"supp".to_vec(),
     );
-    supplemental_rim.push_resource_with_type(
+    supplemental_rim.push_resource(
         ResRef::new("supponly").expect("valid resref"),
         dlg_type,
         b"supp-only".to_vec(),
     );
 
     let mut dialog_erf = Erf::new(ErfFileType::Erf);
-    dialog_erf.push_resource_with_type(
+    dialog_erf.push_resource(
         ResRef::new("module").expect("valid resref"),
         dlg_type,
         b"dialog".to_vec(),
     );
-    dialog_erf.push_resource_with_type(
+    dialog_erf.push_resource(
         ResRef::new("dlgonly").expect("valid resref"),
         dlg_type,
         b"dlg-only".to_vec(),
@@ -102,20 +102,20 @@ fn resolver_feature_parity_for_ordered_source_families() -> Result<(), Box<dyn E
 
     let mut key = Key::new();
     key.push_bif_entry("chitin\\test.bif", 0, 0);
-    key.push_resource_with_type(
+    key.push_resource(
         ResRef::new("module").expect("valid resref"),
         dlg_type,
         shared_resource_id,
     );
-    key.push_resource_with_type(
+    key.push_resource(
         ResRef::new("keyonly").expect("valid resref"),
         dlg_type,
         key_only_resource_id,
     );
 
     let mut bif = Bif::new();
-    bif.push_resource_with_type(shared_resource_id, dlg_type, b"key-shared".to_vec());
-    bif.push_resource_with_type(key_only_resource_id, dlg_type, b"key-only".to_vec());
+    bif.push_resource(shared_resource_id, dlg_type, b"key-shared".to_vec());
+    bif.push_resource(key_only_resource_id, dlg_type, b"key-only".to_vec());
 
     let mut key_bif = KeyBifSource::new(&key);
     key_bif.push_bif(0, &bif);
@@ -238,12 +238,12 @@ fn resolver_texture_txi_sidecar_parity_for_ordered_sources() -> Result<(), Box<d
     }])?;
 
     let mut dialog_erf = Erf::new(ErfFileType::Erf);
-    dialog_erf.push_resource_with_type(
+    dialog_erf.push_resource(
         ResRef::new("module").expect("valid resref"),
         tpc_type,
         b"dialog-texture".to_vec(),
     );
-    dialog_erf.push_resource_with_type(
+    dialog_erf.push_resource(
         ResRef::new("module").expect("valid resref"),
         txi_type,
         b"dialog-txi".to_vec(),
@@ -286,12 +286,12 @@ fn resolver_texture_txi_parity_uses_global_source_precedence_for_txi() -> Result
 
     // Lower-priority source provides the texture and an alternate TXI.
     let mut dialog_erf = Erf::new(ErfFileType::Erf);
-    dialog_erf.push_resource_with_type(
+    dialog_erf.push_resource(
         ResRef::new("module").expect("valid resref"),
         tga_type,
         b"dialog-texture".to_vec(),
     );
-    dialog_erf.push_resource_with_type(
+    dialog_erf.push_resource(
         ResRef::new("module").expect("valid resref"),
         txi_type,
         FIXTURE_TXI_LABEL.to_vec(),
@@ -384,7 +384,7 @@ fn resolver_tpc_handoff_parity_for_ordered_sources() -> Result<(), Box<dyn Error
     }])?;
 
     let mut dialog_erf = Erf::new(ErfFileType::Erf);
-    dialog_erf.push_resource_with_type(
+    dialog_erf.push_resource(
         ResRef::new("module").expect("valid resref"),
         txi_type,
         b"dialog-txi".to_vec(),
@@ -467,7 +467,7 @@ fn resolver_key_file_seek_source_resolves_from_disk() -> Result<(), Box<dyn Erro
     let resource_id = ResourceId::from_parts(0, 0)?;
 
     let mut bif = Bif::new();
-    bif.push_resource_with_type(resource_id, dlg_type, b"seek-data".to_vec());
+    bif.push_resource(resource_id, dlg_type, b"seek-data".to_vec());
     let bif_bytes = write_bif_to_vec(&bif)?;
 
     let mut key = Key::new();
@@ -476,7 +476,7 @@ fn resolver_key_file_seek_source_resolves_from_disk() -> Result<(), Box<dyn Erro
         u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
         0,
     );
-    key.push_resource_with_type(
+    key.push_resource(
         ResRef::new("module").expect("valid resref"),
         dlg_type,
         resource_id,
@@ -521,7 +521,7 @@ fn resolver_key_file_respects_source_precedence_with_override() -> Result<(), Bo
     let resource_id = ResourceId::from_parts(0, 0)?;
 
     let mut bif = Bif::new();
-    bif.push_resource_with_type(resource_id, dlg_type, b"bif-data".to_vec());
+    bif.push_resource(resource_id, dlg_type, b"bif-data".to_vec());
     let bif_bytes = write_bif_to_vec(&bif)?;
 
     let mut key = Key::new();
@@ -530,7 +530,7 @@ fn resolver_key_file_respects_source_precedence_with_override() -> Result<(), Bo
         u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
         0,
     );
-    key.push_resource_with_type(
+    key.push_resource(
         ResRef::new("module").expect("valid resref"),
         dlg_type,
         resource_id,
@@ -637,7 +637,7 @@ fn resolver_mdl_with_mdx_handoff_parity_for_ordered_sources() -> Result<(), Box<
     }])?;
 
     let mut dialog_erf = Erf::new(ErfFileType::Erf);
-    dialog_erf.push_resource_with_type(
+    dialog_erf.push_resource(
         ResRef::new("model").expect("valid resref"),
         mdx_type,
         mdx_bytes.clone(),

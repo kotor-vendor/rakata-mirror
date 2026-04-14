@@ -194,18 +194,18 @@ mod tests {
         key.push_bif_entry("data/textures.bif", 333_444, 1);
         key.push_resource(
             ResRef::new("m13aa").unwrap(),
-            2014,
-            pack_resource_id(0, 1).expect("pack id"),
+            ResourceTypeCode::from_raw_id(2014),
+            pack_resource_id(0, 1).expect("pack id").into(),
         );
         key.push_resource(
             ResRef::new("m13ab").unwrap(),
-            2016,
-            pack_resource_id(0, 2).expect("pack id"),
+            ResourceTypeCode::from_raw_id(2016),
+            pack_resource_id(0, 2).expect("pack id").into(),
         );
         key.push_resource(
             ResRef::new("lbl_map").unwrap(),
-            2017,
-            pack_resource_id(1, 7).expect("pack id"),
+            ResourceTypeCode::from_raw_id(2017),
+            pack_resource_id(1, 7).expect("pack id").into(),
         );
 
         let bytes = write_key_to_vec(&key).expect("write should succeed");
@@ -223,18 +223,18 @@ mod tests {
         key.push_bif_entry("data/textures.bif", 333_444, 1);
         key.push_resource(
             ResRef::new("m13aa").unwrap(),
-            2014,
-            pack_resource_id(0, 1).expect("pack id"),
+            ResourceTypeCode::from_raw_id(2014),
+            pack_resource_id(0, 1).expect("pack id").into(),
         );
         key.push_resource(
             ResRef::new("m13ab").unwrap(),
-            2016,
-            pack_resource_id(0, 2).expect("pack id"),
+            ResourceTypeCode::from_raw_id(2016),
+            pack_resource_id(0, 2).expect("pack id").into(),
         );
         key.push_resource(
             ResRef::new("lbl_map").unwrap(),
-            2017,
-            pack_resource_id(1, 7).expect("pack id"),
+            ResourceTypeCode::from_raw_id(2017),
+            pack_resource_id(1, 7).expect("pack id").into(),
         );
 
         let first = write_key_to_vec(&key).expect("first write should succeed");
@@ -246,10 +246,10 @@ mod tests {
     fn roundtrip_preserves_unknown_resource_type_ids() {
         let mut key = Key::new();
         key.push_bif_entry("data/custom.bif", 42, 0);
-        key.push_resource_with_type(
+        key.push_resource(
             ResRef::new("mystery").unwrap(),
             ResourceTypeCode::from_raw_id(42424),
-            pack_resource_id(0, 5).expect("pack id"),
+            pack_resource_id(0, 5).expect("pack id").into(),
         );
 
         let bytes = write_key_to_vec(&key).expect("write should succeed");
@@ -392,10 +392,16 @@ mod tests {
     fn resource_lookup_by_packed_id_accepts_raw_and_typed_values() {
         let mut key = Key::new();
         let packed = ResourceId::from_parts(2, 7).expect("valid packed id");
-        key.push_resource(ResRef::new("alpha").unwrap(), 2017, packed);
+        key.push_resource(
+            ResRef::new("alpha").unwrap(),
+            ResourceTypeCode::from_raw_id(2017),
+            packed,
+        );
 
         assert!(key.resource_by_id(packed).is_some());
-        assert!(key.resource_by_id(packed.raw()).is_some());
+        assert!(key
+            .resource_by_id(rakata_core::ResourceId::from_raw(packed.raw()))
+            .is_some());
     }
 
     #[test]
@@ -413,8 +419,16 @@ mod tests {
         key.push_bif_entry("data/test.bif", 10, 0);
         let first_id = ResourceId::from_parts(0, 1).expect("valid id");
         let second_id = ResourceId::from_parts(0, 2).expect("valid id");
-        key.push_resource(ResRef::new("dup_res").unwrap(), 2017, first_id);
-        key.push_resource(ResRef::new("dup_res").unwrap(), 2017, second_id);
+        key.push_resource(
+            ResRef::new("dup_res").unwrap(),
+            ResourceTypeCode::from_raw_id(2017),
+            first_id,
+        );
+        key.push_resource(
+            ResRef::new("dup_res").unwrap(),
+            ResourceTypeCode::from_raw_id(2017),
+            second_id,
+        );
 
         let bytes = write_key_to_vec(&key).expect("write should succeed");
         let parsed = read_key_from_bytes(&bytes).expect("read should succeed");
@@ -424,7 +438,10 @@ mod tests {
         assert_eq!(parsed.resources[1].resource_id, second_id);
         assert_eq!(
             parsed
-                .resource_with_type("dup_res", ResourceTypeCode::from_raw_id(2017))
+                .resource(
+                    &ResRef::new("dup_res").unwrap(),
+                    ResourceTypeCode::from_raw_id(2017)
+                )
                 .expect("duplicate key should resolve"),
             &parsed.resources[0]
         );

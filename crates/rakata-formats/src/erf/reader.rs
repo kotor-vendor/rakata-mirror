@@ -329,9 +329,27 @@ mod tests {
         let erf = read_erf_from_bytes(TEST_ERF).expect("fixture should parse");
         assert_eq!(erf.file_type, ErfFileType::Erf);
         assert_eq!(erf.resources.len(), 3);
-        assert_eq!(erf.resource("1", 10), Some(b"abc".as_slice()));
-        assert_eq!(erf.resource("2", 10), Some(b"def".as_slice()));
-        assert_eq!(erf.resource("3", 10), Some(b"ghi".as_slice()));
+        assert_eq!(
+            erf.resource(
+                &ResRef::new("1").unwrap(),
+                ResourceTypeCode::from_raw_id(10)
+            ),
+            Some(b"abc".as_slice())
+        );
+        assert_eq!(
+            erf.resource(
+                &ResRef::new("2").unwrap(),
+                ResourceTypeCode::from_raw_id(10)
+            ),
+            Some(b"def".as_slice())
+        );
+        assert_eq!(
+            erf.resource(
+                &ResRef::new("3").unwrap(),
+                ResourceTypeCode::from_raw_id(10)
+            ),
+            Some(b"ghi".as_slice())
+        );
     }
 
     #[test]
@@ -359,12 +377,12 @@ mod tests {
         });
         erf.push_resource(
             ResRef::new("alpha").expect("valid resref"),
-            2017,
+            ResourceTypeCode::from_raw_id(2017),
             b"abc".to_vec(),
         );
         erf.push_resource(
             ResRef::new("beta").expect("valid resref"),
-            2018,
+            ResourceTypeCode::from_raw_id(2018),
             b"defghi".to_vec(),
         );
 
@@ -376,7 +394,7 @@ mod tests {
     #[test]
     fn roundtrip_preserves_unknown_resource_type_ids() {
         let mut erf = Erf::new(ErfFileType::Erf);
-        erf.push_resource_with_type(
+        erf.push_resource(
             ResRef::new("mystery").expect("valid resref"),
             ResourceTypeCode::from_raw_id(42424),
             vec![1, 2, 3],
@@ -416,7 +434,7 @@ mod tests {
         erf.reserved[115] = 0xEF;
         erf.push_resource(
             ResRef::new("a").expect("valid resref"),
-            10,
+            ResourceTypeCode::from_raw_id(10),
             b"test".to_vec(),
         );
 
@@ -496,7 +514,13 @@ mod tests {
 
         let erf = read_erf_from_bytes(&bytes).expect("should parse with fallback offsets");
         assert_eq!(erf.resources.len(), 3);
-        assert_eq!(erf.resource("1", 10), Some(b"abc".as_slice()));
+        assert_eq!(
+            erf.resource(
+                &ResRef::new("1").unwrap(),
+                ResourceTypeCode::from_raw_id(10)
+            ),
+            Some(b"abc".as_slice())
+        );
     }
 
     #[test]
@@ -512,7 +536,7 @@ mod tests {
         erf.description_strref = StrRef::from_raw(0);
         erf.push_resource(
             ResRef::new("save001").expect("valid resref"),
-            2017,
+            ResourceTypeCode::from_raw_id(2017),
             vec![1, 2, 3, 4],
         );
 
@@ -528,7 +552,7 @@ mod tests {
         erf.description_strref = StrRef::from_raw(0);
         erf.push_resource(
             ResRef::new("save001").expect("valid resref"),
-            2017,
+            ResourceTypeCode::from_raw_id(2017),
             vec![1, 2, 3, 4],
         );
 
@@ -572,9 +596,21 @@ mod tests {
     #[test]
     fn writer_defaults_to_tight_mod_layout() {
         let mut mod_erf = Erf::new(ErfFileType::Mod);
-        mod_erf.push_resource(ResRef::new("a").expect("valid resref"), 10, b"abc".to_vec());
-        mod_erf.push_resource(ResRef::new("b").expect("valid resref"), 10, b"def".to_vec());
-        mod_erf.push_resource(ResRef::new("c").expect("valid resref"), 10, b"ghi".to_vec());
+        mod_erf.push_resource(
+            ResRef::new("a").expect("valid resref"),
+            ResourceTypeCode::from_raw_id(10),
+            b"abc".to_vec(),
+        );
+        mod_erf.push_resource(
+            ResRef::new("b").expect("valid resref"),
+            ResourceTypeCode::from_raw_id(10),
+            b"def".to_vec(),
+        );
+        mod_erf.push_resource(
+            ResRef::new("c").expect("valid resref"),
+            ResourceTypeCode::from_raw_id(10),
+            b"ghi".to_vec(),
+        );
 
         let bytes = write_erf_to_vec(&mod_erf).expect("write should succeed");
         let entry_count = 3usize;
@@ -594,9 +630,21 @@ mod tests {
     #[test]
     fn writer_can_include_mod_blank_block_between_keys_and_resource_table() {
         let mut mod_erf = Erf::new(ErfFileType::Mod);
-        mod_erf.push_resource(ResRef::new("a").expect("valid resref"), 10, b"abc".to_vec());
-        mod_erf.push_resource(ResRef::new("b").expect("valid resref"), 10, b"def".to_vec());
-        mod_erf.push_resource(ResRef::new("c").expect("valid resref"), 10, b"ghi".to_vec());
+        mod_erf.push_resource(
+            ResRef::new("a").expect("valid resref"),
+            ResourceTypeCode::from_raw_id(10),
+            b"abc".to_vec(),
+        );
+        mod_erf.push_resource(
+            ResRef::new("b").expect("valid resref"),
+            ResourceTypeCode::from_raw_id(10),
+            b"def".to_vec(),
+        );
+        mod_erf.push_resource(
+            ResRef::new("c").expect("valid resref"),
+            ResourceTypeCode::from_raw_id(10),
+            b"ghi".to_vec(),
+        );
 
         let bytes = write_erf_to_vec_with_options(
             &mod_erf,
@@ -628,8 +676,16 @@ mod tests {
     #[test]
     fn writer_does_not_insert_blank_block_for_generic_erf() {
         let mut erf = Erf::new(ErfFileType::Erf);
-        erf.push_resource(ResRef::new("a").expect("valid resref"), 10, b"abc".to_vec());
-        erf.push_resource(ResRef::new("b").expect("valid resref"), 10, b"def".to_vec());
+        erf.push_resource(
+            ResRef::new("a").expect("valid resref"),
+            ResourceTypeCode::from_raw_id(10),
+            b"abc".to_vec(),
+        );
+        erf.push_resource(
+            ResRef::new("b").expect("valid resref"),
+            ResourceTypeCode::from_raw_id(10),
+            b"def".to_vec(),
+        );
 
         let bytes = write_erf_to_vec(&erf).expect("write should succeed");
         let entry_count = 2usize;
@@ -651,7 +707,7 @@ mod tests {
         let mut erf = Erf::new(ErfFileType::Mod);
         erf.push_resource(
             ResRef::new("save001").expect("valid resref"),
-            2017,
+            ResourceTypeCode::from_raw_id(2017),
             vec![1, 2, 3, 4],
         );
         let bytes = write_erf_to_vec(&erf).expect("write should succeed");
@@ -666,7 +722,7 @@ mod tests {
         let mut erf = Erf::new(ErfFileType::Sav);
         erf.push_resource(
             ResRef::new("save001").expect("valid resref"),
-            2017,
+            ResourceTypeCode::from_raw_id(2017),
             vec![1, 2, 3, 4],
         );
         let bytes = write_erf_to_vec_with_options(
@@ -689,7 +745,7 @@ mod tests {
         let mut erf = Erf::new(ErfFileType::Sav);
         erf.push_resource(
             ResRef::new("save001").expect("valid resref"),
-            2017,
+            ResourceTypeCode::from_raw_id(2017),
             vec![1, 2, 3, 4],
         );
 

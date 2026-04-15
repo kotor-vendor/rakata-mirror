@@ -21,7 +21,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
-use crate::shared::TrapSettings;
+use crate::shared::{GitTriggerPoint, TrapSettings};
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
@@ -101,6 +101,8 @@ pub struct Utt {
     pub loadscreen_id: u16,
     /// Palette ID (`PaletteID`).
     pub palette_id: u8,
+    /// Geometry polygon vertices (`Geometry`).
+    pub geometry: Vec<GitTriggerPoint>,
 }
 
 impl Default for Utt {
@@ -140,6 +142,7 @@ impl Default for Utt {
             portrait: ResRef::blank(),
             loadscreen_id: 0,
             palette_id: 0,
+            geometry: Vec::new(),
         }
     }
 }
@@ -182,6 +185,14 @@ impl Utt {
 
         let root = &gff.root;
         let trap = TrapSettings::read(|label| get_bool(root, label), |label| get_u8(root, label));
+
+        let geometry = match root.field("Geometry") {
+            Some(GffValue::List(elements)) => elements
+                .iter()
+                .map(GitTriggerPoint::from_gff_struct)
+                .collect(),
+            _ => Vec::new(),
+        };
 
         if matches!(root.field("LocalizedName"), Some(value) if !matches!(value, GffValue::LocalizedString(_)))
         {
@@ -230,6 +241,7 @@ impl Utt {
             portrait: get_resref(root, "Portrait").unwrap_or_default(),
             loadscreen_id: get_u16(root, "LoadScreenID").unwrap_or(0),
             palette_id: get_u8(root, "PaletteID").unwrap_or(0),
+            geometry,
         })
     }
 
@@ -328,6 +340,10 @@ impl Utt {
             GffValue::UInt16(self.loadscreen_id),
         );
         upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
+
+        let geometry_list: Vec<rakata_formats::GffStruct> =
+            self.geometry.iter().map(|p| p.to_gff_struct()).collect();
+        upsert_field(&mut root, "Geometry", GffValue::List(geometry_list));
 
         Gff::new(*b"UTT ", root)
     }

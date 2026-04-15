@@ -18,6 +18,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u32, get_u8,
     upsert_field,
 };
+use crate::shared::GitTriggerPoint;
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema, GffType},
@@ -303,35 +304,6 @@ impl GitSound {
         upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
         upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
         upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
-        s
-    }
-}
-
-/// A vertex in a trigger geometry polygon (`PointX`/`PointY`/`PointZ`).
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct GitTriggerPoint {
-    /// X coordinate (`PointX`).
-    pub point_x: f32,
-    /// Y coordinate (`PointY`).
-    pub point_y: f32,
-    /// Z coordinate (`PointZ`).
-    pub point_z: f32,
-}
-
-impl GitTriggerPoint {
-    fn from_gff_struct(s: &GffStruct) -> Self {
-        Self {
-            point_x: get_f32(s, "PointX").unwrap_or(0.0),
-            point_y: get_f32(s, "PointY").unwrap_or(0.0),
-            point_z: get_f32(s, "PointZ").unwrap_or(0.0),
-        }
-    }
-
-    fn to_gff_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "PointX", GffValue::Single(self.point_x));
-        upsert_field(&mut s, "PointY", GffValue::Single(self.point_y));
-        upsert_field(&mut s, "PointZ", GffValue::Single(self.point_z));
         s
     }
 }

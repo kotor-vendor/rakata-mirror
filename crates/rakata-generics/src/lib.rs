@@ -135,8 +135,6 @@ pub use git::GitSpawnPoint;
 pub use git::GitStore;
 /// Typed GIT trigger instance model.
 pub use git::GitTrigger;
-/// Typed GIT trigger geometry point model.
-pub use git::GitTriggerPoint;
 /// Typed GIT waypoint instance model.
 pub use git::GitWaypoint;
 /// Reads typed IFO data from a reader.
@@ -163,6 +161,8 @@ pub use ifo::IfoPlayer;
 pub use ifo::IfoToken;
 /// Shared script hook bundle for door/placeable trap-related scripts.
 pub use shared::CommonTrapScripts;
+/// Typed GIT trigger geometry point model.
+pub use shared::GitTriggerPoint;
 /// Shared inventory grid/repository position.
 pub use shared::InventoryGridPosition;
 /// Shared trap settings block used by multiple generic wrappers.

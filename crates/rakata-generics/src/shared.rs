@@ -141,3 +141,36 @@ pub struct InventoryGridPosition {
     /// Repository/grid Y coordinate.
     pub y: u16,
 }
+
+/// A vertex in a trigger geometry polygon (`PointX`/`PointY`/`PointZ`).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct GitTriggerPoint {
+    /// X coordinate (`PointX`).
+    pub point_x: f32,
+    /// Y coordinate (`PointY`).
+    pub point_y: f32,
+    /// Z coordinate (`PointZ`).
+    pub point_z: f32,
+}
+
+impl GitTriggerPoint {
+    /// Builds a trigger point from a raw GFF struct.
+    pub fn from_gff_struct(s: &rakata_formats::GffStruct) -> Self {
+        use crate::gff_helpers::get_f32;
+        Self {
+            point_x: get_f32(s, "PointX").unwrap_or(0.0),
+            point_y: get_f32(s, "PointY").unwrap_or(0.0),
+            point_z: get_f32(s, "PointZ").unwrap_or(0.0),
+        }
+    }
+
+    /// Converts this trigger point to a raw GFF struct.
+    pub fn to_gff_struct(&self) -> rakata_formats::GffStruct {
+        use crate::gff_helpers::upsert_field;
+        let mut s = rakata_formats::GffStruct::new(0);
+        upsert_field(&mut s, "PointX", GffValue::Single(self.point_x));
+        upsert_field(&mut s, "PointY", GffValue::Single(self.point_y));
+        upsert_field(&mut s, "PointZ", GffValue::Single(self.point_z));
+        s
+    }
+}

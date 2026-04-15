@@ -6,22 +6,45 @@ use rakata_generics::utt::Utt;
 pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 
-    // UTT-001: TrapDC is dead data for triggers.
-    // Documentation: TrapDC is present in some UTT templates but not read by trigger engine.
-    // (Note: TrapDC is handled by TrapSettings in our model, which maps DisarmDC/TrapDetectDC)
-    // Actually, in UTT, we have DisarmDC and TrapDetectDC fields which ARE engine-read for traps.
-    // But some UTT may have a "TrapDC" field which is common in UTP/UTD but unused here.
-    // Wait, the audit note says "TrapDC dead data". Let's check GFF labels.
+    // UTT-001: Transition Fields Validation
+    // Documentation: If Type==1 (Transition), it should have a meaningful link.
+    if utt.type_id == 1
+        && utt.linked_to.is_empty()
+        && utt.linked_to_module.is_blank()
+        && !utt.transition_destination.string_ref.is_valid()
+        && utt.transition_destination.substrings.is_empty()
+    {
+        diagnostics.push(LintDiagnostic {
+            rule_id: "UTT-001",
+            fields: vec![
+                "Type".to_string(),
+                "LinkedTo".to_string(),
+                "LinkedToModule".to_string(),
+                "TransitionDestin".to_string(),
+            ],
+            severity: Severity::Warning,
+            message: "Trigger is a transition (Type=1) but has no destination configured".into(),
+        });
+    }
 
-    // UTT-002: TrapFlag=1 if TrapType=0.
-    // Documentation: Warning for TrapFlag=1 if TrapType is 0 (Undefined/None).
-    if utt.is_trap && utt.trap_type == 0 {
+    // UTT-002: Trap Consistency
+    // Documentation: TrapDetectDC/DisarmDC are ignored by engine (pulled from 2DA).
+    // Also if TrapFlag=1 but Type!=2, engine won't treat it as a trap.
+    if utt.trap_detect_dc != 0 || utt.trap_disarm_dc != 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-002",
-            fields: vec!["TrapType".to_string(), "TrapFlag".to_string()],
-            severity: Severity::Warning,
-            message: "Trigger is marked as a trap, but TrapType is 0 (None); this may cause logic failures"
+            fields: vec!["TrapDetectDC".to_string(), "DisarmDC".to_string()],
+            severity: Severity::Info,
+            message: "Trigger trap DCs are ignored by the engine; it derives them from traps.2da"
                 .into(),
+        });
+    }
+    if utt.is_trap && utt.type_id != 2 {
+        diagnostics.push(LintDiagnostic {
+            rule_id: "UTT-002",
+            fields: vec!["TrapFlag".to_string(), "Type".to_string()],
+            severity: Severity::Warning,
+            message: "Trigger has TrapFlag=1 but Type is not 2 (Trap); the engine will not treat this as a trap".into(),
         });
     }
 
@@ -33,7 +56,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
             fields: vec!["Geometry".to_string()],
             severity: Severity::Warning,
             message: format!(
-                "Trigger geometry has only {} vertices; triggers must have at least 3 vertices to be valid polygons",
+                "Trigger geometry has only {} vertices; valid polygons require at least 3",
                 utt.geometry.len()
             ),
         });
@@ -49,6 +72,42 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
             severity: Severity::Info,
             message: "OnClick script is set on a Generic trigger; this event only fires for Transition triggers"
                 .into(),
+        });
+    }
+
+    // UTT-005: HighlightHeight clamping.
+    // Documentation: Values <= 0.0 are ignored by the engine, defaulting to 0.1.
+    if utt.highlight_height <= 0.0 {
+        diagnostics.push(LintDiagnostic {
+            rule_id: "UTT-005",
+            fields: vec!["HighlightHeight".to_string()],
+            severity: Severity::Info,
+            message: "HighlightHeight is <= 0.0; the engine will ignore this and default to 0.1"
+                .into(),
+        });
+    }
+
+    // UTT-006: Portrait ResRef shadowing.
+    // Documentation: If PortraitId < 0xFFFE, the Portrait ResRef field is ignored.
+    if utt.portrait_id < 0xFFFE && !utt.portrait.is_blank() {
+        diagnostics.push(LintDiagnostic {
+            rule_id: "UTT-006",
+            fields: vec!["PortraitId".to_string(), "Portrait".to_string()],
+            severity: Severity::Info,
+            message:
+                "Portrait ResRef is ignored because PortraitId takes precedence (value < 0xFFFE)"
+                    .into(),
+        });
+    }
+
+    // UTT-007: PartyRequired is dead data.
+    // Documentation: PartyRequired was a NWN field never read by the K1 engine.
+    if utt.party_required {
+        diagnostics.push(LintDiagnostic {
+            rule_id: "UTT-007",
+            fields: vec!["PartyRequired".to_string()],
+            severity: Severity::Info,
+            message: "PartyRequired is set but is never read by the K1 engine (dead data)".into(),
         });
     }
 

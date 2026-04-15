@@ -1,90 +1,88 @@
-# ARE — Area (2026-02-21)
+# ARE Format (Area Static Blueprint)
 
-**Functions**: `CSWSArea::LoadArea` (`0x0050e190`, dispatcher), `LoadAreaHeader` (`0x00508c50`, 5246 bytes), `LoadRoomInfo` (`0x005073d0`, LYT), `LoadPathPoints` (`0x00508400`, PTH), `SaveAreaEffects` (`0x00507d60`)
+The Area (`.are`) blueprint format operates as the static environmental foundation of any game module. It establishes the rigid, overarching properties of a level, orchestrating the terrain's grass rendering definitions, dynamic sunlight and fog constraints, ambient audio scale, and the primary interior/exterior state configurations. It effectively constructs the structural 'stage' that dynamic entities (like creatures and doors) populate later on.
 
-`LoadArea` dispatcher calls `LoadAreaHeader` (ARE GFF), `LoadRoomInfo` (LYT file), `LoadGIT` (GIT file), `LoadPathPoints` (PTH file). **Only `LoadAreaHeader` reads from the ARE GFF.**
+### At a Glance
+| Property | Value |
+|---|---|
+| **Extension(s)** | `.are` |
+| **Magic Signature** | `ARE ` / `V3.2` |
+| **Type** | Area Static Blueprint |
+| **Rust Reference** | [View `rakata_generics::Are` in Rustdocs](/)
 
-#### Engine Fields (61 scalar + 4 scripts + 3 lists + 1 struct)
+### Data Model Structure
 
-**Identity**: `ID` (INT, 0), `Creator_ID` (INT, 0), `Version` (DWORD, 0), `Comments` (CExoString, ""), `Name` (CExoLocString), `Tag` (CExoString, "" — **lowercased on load**).
+Rakata maps the Area definition directly into the `rakata_generics::Are` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
 
-**Scripts (4)**: `OnHeartbeat`, `OnUserDefined`, `OnEnter`, `OnExit` — all CResRef.
+### Engine Audits & Decompilation
 
-**Flags & Mode**: `Flags` (DWORD, 0 — bit 0 = interior), `CameraStyle` (INT, 0), `DefaultEnvMap` (CResRef), `Unescapable` (BYTE), `RestrictMode` (BYTE — **triggers UnstealthParty on non-zero change**).
+The following information documents the KOTOR engine's exact load sequence and field requirements for `.are` files. All behavior was mapped from `swkotor.exe` (`0x0050e190`, `CSWSArea::LoadArea`).
 
-**Weather**: `ChanceRain`/`ChanceSnow`/`ChanceLightning`/`WindPower` (INT → byte truncation, 0), `ChanceFog` (INT, 0 — **NOT truncated**, unique among weather fields).
+The initial `LoadArea` dispatch branches out to parse the `.are` GFF, `.lyt` layout, `.git` instance tracking, and `.pth` bounds. The engine processes roughly 61 scalar fields, 4 scripts, 3 lists, and a nested minigame struct natively within the `LoadAreaHeader` subroutine.
 
-**Lighting**: `MoonAmbientColor`/`MoonDiffuseColor`/`MoonFogColor`/`SunAmbientColor`/`SunDiffuseColor`/`SunFogColor`/`DynAmbientColor` (DWORD, 0), `MoonFogNear`/`MoonFogFar`/`SunFogNear`/`SunFogFar` (FLOAT, **default 10000.0**, clamped ≥0), `MoonFogOn`/`SunFogOn`/`MoonShadows`/`SunShadows` (BYTE, 0), `DayNightCycle`/`IsNight` (BYTE, 0), `ShadowOpacity` (BYTE), `LightingScheme` (BYTE, 0), `NoRest` (BYTE).
+#### Core Environmental Identity
 
-**Skill modifiers**: `ModSpotCheck`/`ModListenCheck` (INT, 0).
+| Field Category | Engine Property & Type | Notable Default or Behavioral Quirk |
+|---|---|---|
+| **Identity** | `Name` (LocString), `Comments` (String), `ID` (Int) | Standard definition strings. |
+| **Identity** | `Tag` (String) | **Lowercased on load** (via `CExoString::LowerCase`). The only tag to behave this way! |
+| **Scripts** | `OnHeartbeat`, `OnUserDefined`, `...` | `CResRef` script payloads. |
+| **State Flags** | `Flags` (DWord) | `Bit 0` explicitly marks an `Interior` environment. |
+| **State Flags** | `RestrictMode` (Byte) | **Hardcoded Event:** Changing this to a non-zero value during gameplay forces `CSWPartyTable::UnstealthParty`. |
 
-**Grass**: `Grass_Diffuse`/`Grass_Ambient` (DWORD, 0), `Grass_Density`/`Grass_QuadSize` (FLOAT, 0.0), `Grass_TexName` (CResRef, "" — **defaults to "grass" if empty**), `Grass_Prob_LL`/`Grass_Prob_LR`/`Grass_Prob_UL`/`Grass_Prob_UR` (FLOAT, 0.0), `AlphaTest` (FLOAT, **default 0.2** not 0.0).
+> [!NOTE]
+> **Internal Weather Truncation**
+> If `Flags` (`Bit 0`) marks the area as an interior space, the engine zeros out all weather properties upon load, actively discarding any prior weather assignments.
 
-**Stealth/Transition (save-state)**: `StealthXPMax` (DWORD, clamps current), `StealthXPCurrent` (DWORD, default=max), `StealthXPLoss` (DWORD), `StealthXPEnabled` (BYTE), `TransPending`/`TransPendNextID`/`TransPendCurrID` (BYTE).
+#### Weather & Terrain Generation
 
-**Other**: `LoadScreenID` (WORD, 0), `MiniGame` (GetStructFromStruct, see below).
+| Field | Type | Engine Evaluation |
+|---|---|---|
+| `ChanceFog` | `INT` | Stored persistently as an integer. |
+| `ChanceRain`, `ChanceSnow`, `ChanceLightning`, `WindPower` | `INT` | **Warning:** The engine explicitly truncates these INT properties to 8-bit bytes at runtime. Values over 255 silently wrap around. |
+| `Grass_TexName` | `ResRef` | If empty or invalid, the engine forces a hard fallback to `"grass"`. |
+| `AlphaTest` | `FLOAT` | Defaults to `0.2` (older tools commonly assume `0.0`). |
 
-**MiniGame struct** (read via `CSWMiniGame::Load` at 0x006723d0, 1380 bytes):
+#### Area Lighting & Sun/Moon Tracking
 
-Root fields:
-- `Type` (DWORD, default 0) - minigame type: 1 = swoop racing, 2 = turret
-- `MovementPerSec` (FLOAT, default: 6.0 if Type==1, 90.0 if Type==2, 0.0 otherwise)
-- `LateralAccel` (FLOAT, default 60.0)
-- `Bump_Plane` (DWORD, default 0, clamped to 0..3)
-- `DoBumping` (BYTE, default 0)
-- `UseInertia` (BYTE, default 0)
-- `DOF` (DWORD, default 0, masked to low 3 bits)
-- `Music` (CResRef, default "")
-- `Far_Clip` (FLOAT, default 100.0)
-- `Near_Clip` (FLOAT, default 0.1)
-- `CameraViewAngle` (FLOAT, default 65.0)
+KOTOR handles dynamic sunlight constraints separately between Sun and Moon.
 
-`Player` sub-struct (GetStructFromStruct):
-- `Models` list - per entry: `Model` (CResRef), `RotatingModel` (BYTE, default 1)
-- `Track` (CResRef)
-- `Camera` (CResRef, Type==2 only)
-- `CameraRotate` (BYTE, default 0, Type==2 only)
-- `Mouse` sub-struct: `AxisX` (DWORD, 0), `AxisY` (DWORD, 0), `FlipAxisX` (BYTE, 0), `FlipAxisY` (BYTE, 0)
-- `Enemies` list - per enemy: `Models` list (Model/RotatingModel), `Track` (CResRef)
-- `Obstacles` list - per obstacle: `Name` (CResRef)
+| Property Groups | Type | Engine Evaluation |
+|---|---|---|
+| Fog Ranges (`MoonFogNear/Far`, `SunFogNear/Far`) | `FLOAT` | Defaults to an immense distance of `10000.0`. The engine aggressively clamps values to be `≥0.0`. |
+| Tints (`*AmbientColor`, `*DiffuseColor`, `*FogColor`) | `DWORD` | Processed seamlessly as standard `DWORD` color masks. |
+| Environment Shadows (`ShadowOpacity`, `*Shadows`) | `BYTE` | Basic toggles and opacities orchestrating render limits. |
 
-**Rooms list**: Per room: `RoomName` (CExoString), `EnvAudio` (INT, 0), `AmbientScale` (FLOAT, 0.0); nested `PartSounds`: `Looping` (BYTE, 0), `ModelPart` (CExoString), `OmenEvent` (CExoString), `Sound` (CResRef).
+#### Map Transitions & Saving states
 
-**Map struct** (conditional on minimap TGA/TPC existence): `MapResX` (INT, must be nonzero), `NorthAxis` (INT, 0), `MapZoom` (INT, **default 1**), `MapPt1X`/`1Y`/`2X`/`2Y` (dual-path: FLOAT or INT), `WorldPt1X`/`1Y`/`2X`/`2Y` (FLOAT, 0.0).
+| Feature Category | Engine Evaluation & Triggers |
+|---|---|
+| **Minimap Logic** | Geographic vectors (`MapResX`, spatial coordinate structs like `WorldPt1X`) are only loaded if an actual Minimap TGA/TPC asset matching the level name exists on disk! |
+| **Parsing Type** | If read, the engine parses `MapPt` along a dual-path logic checking if it is formally a `FLOAT` or `INT` type. |
+| **Zoom Bias** | Area maps evaluate `MapZoom` to a default scaling scalar of `1`, not `0`! |
+| **Stealth Save-States** | The stealth framework leverages the `.are` struct to snapshot `.StealthXPMax` and `.StealthXPCurrent` directly as `DWORD`s when parsing the layout. |
 
-**Expansion_List**: Per entry: `Expansion_Name` (CExoLocString), `Expansion_ID` (INT, 0).
+#### The Minigame Struct 
+*Read via `CSWMiniGame::Load` (`0x006723d0`)*. If a minigame context triggers, the `.are` reads the nested `Type` (`DWORD` mapping `1=Swoop`, `2=Turret`). It injects highly specialized float properties modifying basic terrain speeds:
 
-#### Behavioral Findings
-
-- **Tag lowercased on load** via `CExoString::LowerCase` — unique among all audited types.
-- **Interior weather zeroing**: If `Flags` bit 0 set, all weather values forced to 0.
-- **Weather INT→byte truncation**: ChanceRain/Snow/Lightning/WindPower stored as byte. ChanceFog is the exception (stays INT).
-- **Fog distance defaults 10000.0**, not 0.0; clamped ≥0.
-- **AlphaTest default 0.2**, not 0.0.
-- **Grass_TexName fallback**: Empty/invalid resref → "grass".
-- **Map struct conditional**: Only read when minimap TGA/TPC resource exists.
-- **MapPt dual-path**: Engine checks field type — reads as FLOAT if type==FLOAT, otherwise as INT.
-- **MapZoom default 1**, not 0.
-- **RestrictMode behavioral**: Non-zero change triggers `CSWPartyTable::UnstealthParty`.
-
-#### Rust Model Assessment
-
-**19 fields NOT read by K1 engine**: `DisableTransit`, `NoHangBack`, `PlayerOnly`, `PlayerVsPlayer` (NWN/K2 flags), `Grass_Emissive` (rendering), 12 `Dirty*` fields (toolset rendering), room `ForceRating` (K2), room `DisableWeather` (K2).
-
-**7 engine-read fields missing from typed model**: `RestrictMode` (BYTE, behavioral), `ChanceFog` (INT), `MiniGame` (struct), `StealthXPCurrent`/`TransPending`/`TransPendNextID`/`TransPendCurrID` (save-state). All pass through via `source_root`.
-
-**Default mismatches**: fog near/far 0.0 vs engine 10000.0; AlphaTest 0.0 vs engine 0.2; MapZoom 0 vs engine 1.
-
-#### Linter Rules
-
-1. `Flags` bit 0 → interior → weather zeroed (warn)
-2. ChanceRain/Snow/Lightning/WindPower > 255 → truncated (warn)
-3. Fog near/far < 0 → clamped to 0 (warn)
-4. `Grass_TexName` empty → "grass" fallback (info)
-5. 19 toolset/K2 fields never read by K1 (info)
-6. `Tag` lowercased on load (warn)
-7. `RestrictMode` non-zero change → unstealth (warn)
-8. Map struct only read when minimap texture exists (info)
+| Field | Injection Default / Constraint |
+|---|---|
+| `LateralAccel` | Defaults safely to `60.0`. |
+| `MovementPerSec` | Scales to `6.0` (Swoops), `90.0` (Turrets), or `0.0` otherwise! |
+| `Bump_Plane` | Bounds are heavily clamped to `0..3`. |
+| Nested Arrays | The struct natively requires sub-struct `Player` arrays (Models, Camera, Axes) and `Enemy/Obstacles` lists to operate properly. |
 
 ---
 
+### Rakata Linter Rules
+The core priority of `rakata-lint` is shielding users from fields that look valid in older editors but fail in the K1 engine. E.g., there are **19 distinct fields** generated by standard modding tools (like `DisableTransit`, KOTOR 2 `ForceRating`, etc) that are completely evaluated as dead data by the vanilla engine. 
+
+*(Seven crucial engine-read fields were previously obfuscated by strict model bindings, but now pass through `source_root` validation.)*
+
+**Lint Diagnostics Implemented:**
+1. **Weather Truncation:** Identifies Rain/Snow/Lightning chance above `255` before they wrap around as bytes.
+2. **Context Discards:** Flags interior environments that contain weather parameters the engine will inevitably zero out.
+3. **Index Fallbacks:** Informs the developer that an empty `Grass_TexName` operates identically as `"grass"`.
+4. **Behavioral Flags:** Warns that area Tag edits are natively lowercased during instantiation.
+
+---

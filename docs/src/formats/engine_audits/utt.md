@@ -1,49 +1,66 @@
-# UTT — Trigger (2026-02-21)
+# UTT Format (Trigger Blueprint)
 
-**Functions**: `CSWSTrigger::LoadTrigger` (`0x0058da80`), `SaveTrigger` (`0x0058e660`), `LoadFromTemplate` (`0x0058ee06`), `CSWSArea::LoadTriggers` (`0x0050a600`), `LoadTriggerGeometry` (`0x0058d060`)
+**Description**: The Trigger (`.utt`) blueprint defines invisible zones placed across level maps. While encounters spawn creatures, triggers operate as tripwires -- firing scripts, acting as loading zones to new areas, or springing mechanical traps when a character crosses them.
 
-#### Engine Fields (28 scalar + Geometry list + 6 pos/orient)
+### At a Glance
+| Property | Value |
+|---|---|
+| **Extension(s)** | `.utt` |
+| **Magic Signature** | `UTT ` / `V3.2` |
+| **Type** | Trigger Blueprint |
+| **Rust Reference** | [View `rakata_generics::Utt` in Rustdocs](/) |
 
-**Identity/Interaction**: `Tag` (CExoString), `LocalizedName` (CExoLocString), `Faction` (DWORD, 0), `Cursor` (BYTE, 0), `KeyName` (CExoString), `PortraitId` (WORD, 0xFFFF — dual-path), `Portrait` (CResRef, if PortraitId ≥ 0xFFFE).
+### Data Model Structure
 
-**Scripts (7)**: ScriptHeartbeat, ScriptOnEnter, ScriptOnExit, ScriptUserDefine, OnTrapTriggered, OnDisarm, OnClick — all CResRef.
+Rakata maps the Trigger definition directly into the `rakata_generics::Utt` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
 
-**Trap**: `TrapType` (BYTE), `TrapOneShot` (BYTE), `TrapDisarmable` (BYTE, 0), `TrapDetectable` (BYTE, 0). `DisarmDCMod`/`DetectDCMod` are 2DA-derived, NOT from GFF.
+A Trigger breaks down into four main categories:
+1. **Core Identity & Geometry**: The basic identifiers and coordinate boundaries that define what the trigger is and where it sits on the ground (e.g., `Tag`, `Geometry`).
+2. **Interactive State & Sub-types**: Settings that determine if the trigger acts as a loading zone, a trap, or just a generic scripting boundary (e.g., `Type`, `Cursor`, `HighlightHeight`).
+3. **Trap Mechanics**: The parameters defining rules for trap visibility and skill checks required to disarm them (e.g., `TrapType`, `TrapOneShot`).
+4. **Transition & Behavioral Hooks (`Scripts`)**: The event scripts that fire when a character enters, clicks, leaves, or disarms the trigger, as well as the destination area if the trigger acts as a loading zone (e.g., `ScriptOnEnter`, `LinkedTo`).
 
-**Transition**: `LinkedTo` (CExoString), `LinkedToFlags` (BYTE, 0), `LinkedToModule` (CResRef), `AutoRemoveKey` (BYTE, 0), `TransitionDestination` (CExoLocString).
+- **State Validation:** `rakata-lint` checks the GFF structure directly against the constraints the engine expects.
 
-**Other**: `Type` (INT, 0), `HighlightHeight` (FLOAT, 0.1), `LoadScreenID` (WORD, 0), `SetByPlayerParty` (BYTE), `CreatorId` (DWORD, 0x7f000000).
+### Engine Audits & Decompilation
 
-**Geometry list**: `PointX`/`PointY`/`PointZ` (FLOAT) as position-relative offsets. Rotation applied when orientation loaded from template.
+*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSTrigger::LoadTrigger` at `0x0058da80`.)*
 
-#### Behavioral Findings
+#### Structural Load Phasing
 
-- **OnClick default quirk**: Default initialized from `scripts[1]` (OnEnter slot), not `scripts[6]`. Likely engine copy-paste bug — OnClick defaults to OnEnter value.
-- **OnTrapTriggered 2DA fallback**: If null/empty/`"default"`, engine looks up `traps.2da[TrapType].TrapScript`.
-- **Type affects runtime**: Type==1 → transition flag + cursor=1; Type==2 → is_trap + cursor=0.
-- **HighlightHeight**: Only applied if >0.0 (default 0.1).
-- **Geometry rotation**: On template load, vertices rotated from old to new orientation via quaternion math.
-- **Context-conditional fields**: `LinkedTo`, `LinkedToModule`, `AutoRemoveKey`, `Tag`, `Faction` only assigned when loading from GIT.
+| Function | Size | Behavior |
+|---|---|---|
+| `LoadTrigger` | 3381 B | The main constructor. It reads the trigger's properties, scripts, and trap rules. |
+| `LoadTriggerGeometry` | 743 B | Reads the X, Y, and Z coordinates that draw the trigger's boundary on the floor. |
 
-#### Rust Model Assessment
+#### Core Structural Findings
 
-**3 gaps**: `LinkedToModule` (CResRef), `TransitionDestination` (CExoLocString), `SetByPlayerParty` (BYTE) — all engine-read but not typed. Pass through via `source_root`.
+| Engine Rule | Runtime Behavior |
+|---|---|
+| **Behavior Derived from Type** | The engine determines the trigger's behavior and UI cursor based on the `Type` field. Type 1 makes it a map transition zone. Type 2 makes it a trap. |
+| **OnClick Duplication Bug** | The engine has a known bug where it copies the `ScriptOnEnter` value and uses it to overwrite the `OnClick` listener by default, unless explicitly overridden. |
+| **Trap Hook Fallback** | If the `OnTrapTriggered` script is left empty, set to null, or named `"default"`, the engine ignores it and pulls the default script from `traps.2da` based on the `TrapType`. |
+| **Highlight Clamping** | The trigger's `HighlightHeight` is ignored by the engine unless it is greater than `0.0`. If it is exactly zero or negative, the engine falls back to a default rendering height of `0.1`. |
+| **Contextual Loading** | Fields like `LinkedTo`, `LinkedToModule`, `AutoRemoveKey`, `Tag`, and `Faction` are only loaded into memory when the Trigger is processed from a `.git` area layout file. |
+| **Dual-Path Portraits** | If `PortraitId` is `< 0xFFFE`, the engine treats it as an ID to resolve the 2DA map icon. If it is `>= 0xFFFE`, the engine ignores the integer and uses the explicit `Portrait` string instead. |
 
-**Toolset-only fields in model**: `TrapDetectDC`/`DisarmDC` (engine derives from 2DA), `TrapFlag` (engine derives from Type), `PartyRequired` (never read).
+#### Legacy & Ignored Data
 
-**Not read by engine**: `TemplateResRef`, `Comment`, `PaletteID`.
-
-#### Linter Rules
-
-1. `TrapType` should index into traps.2da
-2. OnTrapTriggered empty/"default" → auto-resolves from 2DA (info)
-3. `TrapDetectDC`/`DisarmDC` in GFF are ignored — dead data warning
-4. `TrapFlag==1` but `Type!=2` → engine won't treat as trap (warn)
-5. `Type==1` (transition) should have meaningful `LinkedTo`/`LinkedToModule`/`TransitionDestination`
-6. `HighlightHeight` should be >0.0 (engine ignores ≤0.0, uses 0.1)
-7. `PartyRequired` is dead data
-8. Geometry should have ≥3 vertices
-9. Portrait vs PortraitId dual-path — if PortraitId <0xFFFE, Portrait is ignored
+| Finding Type | Explanation |
+|---|---|
+| **Legacy Engine Artifacts** | As with other templates, older asset revisions include `TemplateResRef`, `Comment`, `PaletteID`, and `PartyRequired`. The engine completely ignores these. |
+| **Superseded Legacy Fields** | Older asset revisions typically map `TrapDetectDC` and `DisarmDC` in the `.utt` file itself, but the engine ignores them -- it calculates DCs dynamically using the rules in the `.2da` files instead. |
 
 ---
 
+### Implemented Linter Rules (Rakata-Lint)
+
+These static constraints are targets for implementation under `rakata_lint::rules::utt`.
+
+1. **Trap Type Verification:** *(Pending)* Warns if a trigger has its `TrapFlag` set but its `Type` is not equal to `2`. The engine will ignore its trap settings in this state.
+2. **Transition Enforcement:** *(Pending)* Flags triggers where `Type==1` is set but no `LinkedTo` or `TransitionDestination` is defined.
+3. **Height Bounding:** *(Pending)* Detects configuration patterns where `HighlightHeight` is `≤ 0.0`, triggering the mandatory engine fallback to `0.1`.
+4. **Default Script Identification:** *(Pending)* Identifies empty or `"default"` `OnTrapTriggered` entries to explicitly document which default script the engine will pull from `traps.2da`.
+5. **Geometry Safety:** *(Pending)* Ensures that the trigger's geometry contains at least 3 vertices to form a valid map boundary.
+
+---

@@ -1,100 +1,67 @@
-# IFO — Module Info (`module.ifo`)
+# IFO Format (Module Info Blueprint)
 
-**Binary**: `k1_win_gog_swkotor.exe` (GOG Windows)
+**Description**: The Module Info (`.ifo`) is the absolute root metadata file for any environment. It dictates global module behavior, handling everything from the starting spawn location, to the local calendar and time-of-day progression, to script execution for global module events.
 
-#### Decompiled Functions
+### At a Glance
+| Property | Value |
+|---|---|
+| **Extension(s)** | `.ifo` |
+| **Magic Signature** | `IFO ` / `V3.2` |
+| **Type** | Module Blueprint |
+| **Rust Reference** | [View `rakata_generics::Ifo` in Rustdocs](/) |
 
-| Function | Address | Size | Notes |
-|---|---|---|---|
-| `CSWSModule::LoadModuleStart` | 0x4c9050 | 5666 B | Main IFO loader (696 decompiled lines) |
-| `CSWSModule::SaveModuleIFOStart` | 0x4c7050 | 2066 B | IFO saver (cross-reference) |
-| `CSWSModule::LoadModuleInProgress` | 0x4c5720 | 347 B | Area creation, no GFF reads |
-| `CSWSModule::LoadModuleFinish` | 0x4c5880 | 245 B | Event dispatch, no GFF reads |
+### Data Model Structure
 
-#### Root Fields (always read)
+Rakata parses the raw GFF structure into the `rakata_generics::Ifo` struct.
+- *(Note: `rakata-lint` does not currently implement behavioral validation for `.ifo` formats.)*
 
-| Field | GFF Type | Default | Notes |
-|---|---|---|---|
-| `Mod_IsSaveGame` | BYTE | current value | Self-defaulting |
-| `Mod_IsNWMFile` | BYTE | current value | Self-defaulting |
-| `Mod_NWMResName` | String | current value | Only read when IsNWMFile == 1 |
-| `Mod_ID` | VOID(32) | null | 32-byte module ID blob |
-| `Mod_Creator_ID` | INT | 0 | Stored at id_+0x20 |
-| `Mod_Version` | DWORD | 0 | Stored at id_+0x24 |
-| `Mod_Name` | LocString | empty | Module display name |
-| `Mod_Description` | LocString | empty | Module description |
-| `Mod_StartMovie` | ResRef | "" | Played on module load |
-| `Mod_Tag` | String | "" | Module tag |
-| `Mod_Entry_Area` | ResRef | "" | Starting area resref |
-| `Mod_Entry_X` | FLOAT | 0.0 | Entry position X |
-| `Mod_Entry_Y` | FLOAT | 0.0 | Entry position Y |
-| `Mod_Entry_Z` | FLOAT | 0.0 | Entry position Z |
-| `Mod_Entry_Dir_X` | FLOAT | 0.0 | Entry direction X |
-| `Mod_Entry_Dir_Y` | FLOAT | 0.0 | Entry direction Y |
-| `Mod_MinPerHour` | BYTE | 0 | Minutes per game hour |
-| `Mod_DawnHour` | BYTE | 0 | Dawn hour |
-| `Mod_DuskHour` | BYTE | 0 | Dusk hour |
-| `Mod_XPScale` | BYTE | 10 | XP scaling factor |
+### Engine Audits & Decompilation
 
-#### Save-Game-Only Root Fields (isLoadGame != 0)
+The following information documents the KOTOR engine's exact load sequence and field requirements for `.ifo` files. All behavior was mapped from `swkotor.exe` (`0x004c9050`, `CSWSModule::LoadModuleStart`).
 
-| Field | GFF Type | Default | Notes |
-|---|---|---|---|
-| `Mod_StartYear` | DWORD | 1340 (0x53C) | Game calendar year |
-| `Mod_StartMonth` | BYTE | 6 | Calendar month |
-| `Mod_StartDay` | BYTE | 1 | Calendar day |
-| `Mod_StartHour` | BYTE | 23 | Calendar hour |
-| `Mod_Transition` | DWORD | 0 | Transition state |
-| `Mod_StartMinute` | WORD | 0 | Calendar minute |
-| `Mod_StartSecond` | WORD | 0 | Calendar second |
-| `Mod_StartMiliSec` | WORD | 0 | Calendar millisecond |
-| `Mod_PauseTime` | DWORD | 0 | Paused time-of-day (ms) |
-| `Mod_PauseDay` | DWORD | 0 | Paused calendar day |
-| `Mod_Effect_NxtId` | DWORD64 | 0 | Next effect ID counter |
-| `Mod_NextCharId0` | DWORD | 0 | Next character ID (low) |
-| `Mod_NextCharId1` | DWORD | 0 | Next character ID (high) |
-| `Mod_NextObjId0` | DWORD | 0 | Next object ID (low) |
-| `Mod_NextObjId1` | DWORD | 0 | Next object ID (high) |
+#### Global State Configurations
 
-#### Scripts (always read, all ResRef, default "")
-
-`Mod_OnHeartbeat` (scripts[0]), `Mod_OnUsrDefined` (scripts[1]),
-`Mod_OnModLoad` (scripts[2]), `Mod_OnModStart` (scripts[3]),
-`Mod_OnClientEntr` (scripts[4]), `Mod_OnClientLeav` (scripts[5]),
-`Mod_OnActvtItem` (scripts[6]), `Mod_OnAcquirItem` (scripts[7]),
-`Mod_OnUnAqreItem` (scripts[8]), `Mod_OnPlrDeath` (scripts[9]),
-`Mod_OnPlrDying` (scripts[10]), `Mod_OnSpawnBtnDn` (scripts[11]),
-`Mod_OnPlrRest` (scripts[12]), `Mod_OnPlrLvlUp` (scripts[13]),
-`Mod_OnEquipItem` (scripts[14])
-
-Note: `Mod_OnEquipItem` is read in LoadModuleStart but NOT written by SaveModuleIFOStart.
-
-#### Lists
-
-| List Label | Struct Type | Fields |
+| Field | Type | Engine Evaluation |
 |---|---|---|
-| `Mod_Expan_List` | 0 | Expansion_Name (LocString), Expansion_ID (INT) |
-| `Mod_CutSceneList` | 1 | CutScene_Name (ResRef), CutScene_ID (DWORD) |
-| `Mod_Area_list` | 6 | Area_Name (ResRef), ObjectId (DWORD, save-only) |
-| `Mod_PlayerList` | save-only | Mod_CommntyName (String), Mod_FirstName (LocString), Mod_LastName (LocString), Mod_IsPrimaryPlr (BYTE) |
-| `Mod_Tokens` | 7 | Mod_TokensNumber (DWORD), Mod_TokensValue (String) |
+| `Mod_Entry_Area` | `ResRef` | The primary spawning area ResRef. |
+| `Mod_Entry_X` / `Mod_Entry_Y` / `Mod_Entry_Z` | `FLOAT` | Exact spawning XYZ coordinates. |
+| `Mod_Entry_Dir_X` / `Mod_Entry_Dir_Y` | `FLOAT` | **Entry Direction Fallback:** If the engine cannot evaluate `Mod_Entry_Dir_Y`, it forces a hard graphical fallback rendering the entity facing east (X=1.0, Y=0.0). |
+| `Mod_XPScale` | `BYTE` | Globals XP multiplier scale. Defaults natively to `10`. |
 
-#### Behavioral Findings
+#### Time & Cycle Management
 
-- **Entry direction fallback**: If `Mod_Entry_Dir_Y` field not found (local_bc==0), engine forces Dir_X=1.0 and Dir_Y=0.0 (facing east).
-- **Day/night state**: Computed from dawn_hour, dusk_hour, current_hour. Determines field67_0x1bc (1=day, 2=night, 3=dawn, 4=dusk).
-- **Mod_Hak**: Written by Save but NOT read by Load. Save-only field.
-- **Mod_OnEquipItem**: Read by Load (scripts[14]) but NOT written by Save. Load-only field.
-- **Mod_NWMResName**: Conditionally read only when Mod_IsNWMFile == 1.
-- **Mod_Area_list**: Only first element is used (single area per module in K1). ObjectId only read for save games.
-- **Mod_PlayerList, Mod_Tokens, VarTable, EventQueue**: Only read for save games (inside is_save_game block).
-- **REPUTE.fac**: Loaded separately from FAC file, not from IFO GFF. Not part of IFO schema.
+| Field | Type | Description |
+|---|---|---|
+| `Mod_DawnHour` | `BYTE` | Dawn hour integer marker. |
+| `Mod_DuskHour` | `BYTE` | Dusk hour integer marker. |
+| `Mod_MinPerHour` | `BYTE` | Configuration for exactly how many real-time active gameplay minutes constitute a module hour limit. |
 
-#### Linter Rules
+> [!NOTE]
+> **Day/Night Cycle Computations**
+> The engine continuously computes localized day/night phases explicitly against `Mod_DawnHour`, `Mod_DuskHour`, and the `current_hour`. This dynamically updates an internal state flag denoting: `1`=Day, `2`=Night, `3`=Dawn, `4`=Dusk.
 
-1. `Mod_Entry_Dir_X`/`Mod_Entry_Dir_Y` both 0.0 -> engine fallback to (1.0, 0.0), suspicious (info)
-2. `Mod_XPScale` default is 10; value of 0 would disable XP (warn)
-3. `Mod_DawnHour` == `Mod_DuskHour` -> always daytime (info)
-4. `Mod_Area_list` empty -> no area to load (error)
-5. `Mod_IsNWMFile` == 1 but `Mod_NWMResName` missing -> conditional field expected (warn)
+#### Global Event Scripts
+Event scripts are universally evaluated as string `ResRef` pointers executing compiled NSS logic. The engine evaluates 15 separate global events (like `Mod_OnHeartbeat`, `Mod_OnModLoad`, `Mod_OnClientEntr`, `Mod_OnPlrDeath`, etc).
+- **Asymmetric I/O (Equipping):** The `Mod_OnEquipItem` array natively loads during absolute module startup bounds (`LoadModuleStart`), however, it is entirely omitted and ignored during the save-game serialization cycle (`SaveModuleIFOStart`).
+
+#### Safe-State Injection (Save Games Only)
+Certain blocks of data inside the `.ifo` are deliberately evaluated *only* when the engine is mounting a module directly from a loaded `.sav` archive block.
+
+| Engine Target | Description |
+|---|---|
+| **Player / Mod Variables** | Structures like `Mod_PlayerList`, `Mod_Tokens`, `VarTable`, and the `EventQueue` are strictly bypassed unless natively evaluated under `is_save_game` conditions. |
+| **Area Overrides** | The `Mod_Area_list` technically supports arrays (for NWN legacy), but KOTOR strictly enforces a single active area boundary. The secondary `ObjectId` within this specific array is only ever read natively inside a save state flow. |
+| **Legacy Hak De-sync** | "Hak Packs" are custom override archives natively used in *Neverwinter Nights* (the engine's predecessor). While KOTOR's save routine (`SaveModuleIFOStart`) blindly writes a `Mod_Hak` string into save-games as leftover legacy behavior, the actual load cycle (`LoadModuleStart`) completely ignores it. Modders cannot use this field to hook custom archives. |
+
+---
+
+### Proposed Linter Rules (Rakata-Lint)
+
+While `rakata-lint` does not currently implement `.ifo` validation, the exact engine behaviors discovered during decompilation dictate these static constraints:
+
+1. **Direction Fallback:** If `Mod_Entry_Dir_X` and `Mod_Entry_Dir_Y` both evaluate unconditionally to `0.0`, the engine forces an unrecorded fallback direction locking the player spawn sequence toward `(1.0, 0.0)`.
+2. **XP Dead-Scaling:** Since the `Mod_XPScale` default value evaluates to `10`, any unexpected baseline of `0` aggressively halts all localized XP acquisition flows.
+3. **Eternal Day/Night Bounds:** If `Mod_DawnHour` strictly equals `Mod_DuskHour`, the module becomes hopelessly locked into perpetual daylight configurations.
+4. **Void Area Initialization:** An empty `Mod_Area_list` array directly faults the load cycle, as the module has no physical payload layout to inject the player into.
+5. **Dangling NWM Structure:** Setting `Mod_IsNWMFile` to `1` without deploying the conditionally mandatory `Mod_NWMResName` evaluates to an unstable execution state.
 

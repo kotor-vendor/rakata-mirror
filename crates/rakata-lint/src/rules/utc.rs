@@ -64,5 +64,85 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
         });
     }
 
+    // UTC-005: Gender clamped max 4.
+    if utc.gender_id > 4 {
+        diagnostics.push(LintDiagnostic {
+            rule_id: "UTC-005",
+            fields: vec!["Gender".to_string()],
+            severity: Severity::Warning,
+            message: format!(
+                "gender is set to {}, but the engine clamps this to a maximum of 4",
+                utc.gender_id
+            ),
+        });
+    }
+
+    // UTC-006: GoodEvil clamped max 100.
+    if utc.alignment > 100 {
+        diagnostics.push(LintDiagnostic {
+            rule_id: "UTC-006",
+            fields: vec!["GoodEvil".to_string()],
+            severity: Severity::Warning,
+            message: format!(
+                "alignment (GoodEvil) is set to {}, but the engine clamps this to a maximum of 100",
+                utc.alignment
+            ),
+        });
+    }
+
+    // UTC-007: Identify Toolset-only or dead fields
+    let mut toolset_fields = Vec::new();
+    if !utc.comment.is_empty() {
+        toolset_fields.push("Comment".to_string());
+    }
+    if utc.morale != 0 {
+        toolset_fields.push("Morale".to_string());
+    }
+    if utc.morale_recovery != 0 {
+        toolset_fields.push("MoraleRecovery".to_string());
+    }
+    if utc.morale_breakpoint != 0 {
+        toolset_fields.push("MoraleBreakpoint".to_string());
+    }
+    if utc.palette_id != 0 {
+        toolset_fields.push("PaletteID".to_string());
+    }
+    if utc.body_variation != 0 {
+        toolset_fields.push("BodyVariation".to_string());
+    }
+    if utc.texture_variation != 0 {
+        toolset_fields.push("TextureVar".to_string());
+    }
+    if utc.blindspot != 0.0 {
+        toolset_fields.push("BlindSpot".to_string());
+    }
+    if utc.multiplier_set != 0 {
+        toolset_fields.push("MultiplierSet".to_string());
+    }
+    if utc.no_perm_death {
+        toolset_fields.push("NoPermDeath".to_string());
+    }
+    if utc.ignore_cre_path {
+        toolset_fields.push("IgnoreCrePath".to_string());
+    }
+    if utc.hologram {
+        toolset_fields.push("Hologram".to_string());
+    }
+    if utc.will_not_render {
+        toolset_fields.push("WillNotRender".to_string());
+    }
+    if utc.lawfulness != 0 {
+        toolset_fields.push("LawfulChaotic".to_string());
+    }
+
+    if !toolset_fields.is_empty() {
+        diagnostics.push(LintDiagnostic {
+            rule_id: "UTC-007",
+            fields: toolset_fields,
+            severity: Severity::Info,
+            message: "these toolset-specific fields are never read by the K1 engine".into(),
+        });
+    }
+
     diagnostics
 }

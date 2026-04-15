@@ -1,0 +1,10 @@
+[book]
+authors = ["synchro"]
+language = "en"
+src = "src"
+title = "Rakata Documentation"
+
+[output.html]
+git-repository-url = "https://codeberg.org/synchro/rakata"
+edit-url-template = "https://codeberg.org/synchro/rakata/edit/main/{path}"
+mathjax-support = false

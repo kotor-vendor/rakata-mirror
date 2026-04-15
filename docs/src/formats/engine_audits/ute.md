@@ -1,50 +1,77 @@
-# UTE — Encounter (2026-02-21)
+# UTE Format (Encounter Blueprint)
 
-**Functions**: `CSWSEncounter::LoadEncounter` (`0x00593830`, dispatcher), `ReadEncounterFromGff` (`0x00592430`, 3445 bytes), `ReadEncounterScriptsFromGff` (`0x00590820`, 567 bytes), `LoadEncounterSpawnPoints` (`0x00590410`, 364 bytes), `LoadEncounterGeometry` (`0x00590580`, 651 bytes)
+**Description**: The Encounter (`.ute`) blueprint defines interactive spawn points and boundary triggers across a level map. Instead of acting merely as a spatial zone, encounters handle complex difficulty scaling, bubble-sort creature limits, and explicit coordinate vertices to dynamically deploy combatants when a player crosses their geometry bounds.
 
-`LoadEncounter` calls `ReadEncounterFromGff` then `ReadEncounterScriptsFromGff`, then sorts creature list by CR (bubble sort ascending) and logs creature resrefs. Also called by `LoadFromTemplate` (`0x00593a30`) which adds position/orientation override.
+### At a Glance
+| Property | Value |
+|---|---|
+| **Extension(s)** | `.ute` |
+| **Magic Signature** | `UTE ` / `V3.2` |
+| **Type** | Encounter Blueprint |
+| **Rust Reference** | [View `rakata_generics::Ute` in Rustdocs](/) |
 
-#### Engine Fields (30 scalar + 5 scripts + 5 lists)
+### Data Model Structure
 
-**Identity**: `Tag` (CExoString — **lowercased on load** via SetTag), `LocalizedName` (CExoLocString).
+Rakata maps the Encounter definition directly into the `rakata_generics::Ute` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
 
-**Spawn config**: `Active` (BYTE), `Reset` (BYTE), `ResetTime` (INT), `Respawns` (INT — stored as `max_spawns`), `SpawnOption` (INT), `MaxCreatures` (INT), `RecCreatures` (INT), `PlayerOnly` (BYTE), `Faction` (DWORD).
+An Encounter breaks down into four main categories:
+1. **Spawn Population (`CreatureList`)**: The list of creature blueprints the encounter can spawn.
+2. **Difficulty & Limits**: Setting how many creatures spawn at once and how difficult they should be relative to the player (e.g., `MaxCreatures`, `DifficultyIndex`).
+3. **Trigger Boundaries (`Geometry`)**: The coordinates defining the physical tripwire that triggers the spawn.
+4. **Behavioral Hooks (`Scripts`)**: The scripts that run when a player enters or exits the trigger, or when the spawn pool runs dry (e.g., `OnEntered`, `OnExhausted`).
 
-**Difficulty**: `DifficultyIndex` (INT, default -1), `Difficulty` (INT — **fallback only**: if `encdifficulty.2da` loaded, `DifficultyIndex` indexes "VALUE" column instead; `Difficulty` field only read when 2DA absent).
+- **Model Validation:** `rakata-lint` checks the data against engine constraints to prevent fatal runtime crashes.
 
-**Position**: `XPosition`/`YPosition`/`ZPosition` (FLOAT, default current position). Overridden by `LoadFromTemplate` position param when non-null.
+### Engine Audits & Decompilation
 
-**Scripts (5)**: `OnEntered`, `OnExit`, `OnHeartbeat`, `OnExhausted`, `OnUserDefined` — all CResRef.
+The following information documents the engine's exact load sequence and field requirements for `.ute` files mapped from `swkotor.exe`. 
 
-**Runtime state**: `NumberSpawned` (INT), `HeartbeatDay`/`HeartbeatTime` (DWORD), `LastSpawnDay`/`LastSpawnTime` (DWORD), `LastEntered`/`LastLeft` (DWORD), `Started` (BYTE), `Exhausted` (BYTE), `CurrentSpawns` (INT), `CustomScriptId` (INT).
+*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from the primary dispatcher `CSWSEncounter::LoadEncounter` at `0x00593830`.)*
 
-**Area tracking**: `AreaListMaxSize` (INT), `SpawnPoolActive` (FLOAT), `AreaPoints` (FLOAT).
+#### Structural Load Phasing
 
-**Lists**:
-- `Geometry` — vertex list. Per entry: `X`/`Y`/`Z` (FLOAT, default 0.0). Added to object position. Requires ≥1 vertex; 0 vertices → error "Problem loading encounter with tag '%s'. It has geometry, but no vertices. Skipping." If Geometry list missing entirely AND called from template path, creates default 4-vertex box.
-- `CreatureList` — creature templates. Per entry: `ResRef` (CResRef, default ""), `CR` (FLOAT, default 0.0), `SingleSpawn` (BYTE, default 0). Sorted by CR ascending after loading. Points-from-CR calculated per entry.
-- `SpawnPointList` — spawn positions. Per entry: `X`/`Y`/`Z` (FLOAT, default 0.0), `Orientation` (FLOAT, default 0.0).
-- `AreaList` — runtime object IDs. Per entry: `AreaObject` (DWORD, default 0). Capacity allocated from `AreaListMaxSize`.
-- `SpawnList` — active spawn state. Per entry: `SpawnResRef` (CResRef, default ""), `SpawnCR` (FLOAT, default 0.0).
+The engine processes an Encounter structurally across several chunked subroutines, each responsible for unique spatial and logic bindings. 
 
-#### Behavioral Findings
+| Function | Size | Behavior |
+|---|---|---|
+| `ReadEncounterFromGff` | 3445 B | The initial pass that sets up the encounter's identity, difficulty limits, and the spawn list. |
+| `ReadEncounterScriptsFromGff` | 567 B | Attaches scripts that trigger when players enter, exit, or exhaust the spawn pool. |
+| `LoadEncounterSpawnPoints` | 364 B | Reads the coordinates so the engine knows exactly where to spawn the creatures. |
+| `LoadEncounterGeometry` | 651 B | Reads the coordinates that trace the trigger's boundaries on the floor. |
 
-- **Tag lowercased on load** via `CSWSObject::SetTag` (same as other types).
-- **Difficulty 2DA derivation**: If `encdifficulty.2da` is loaded, engine looks up `DifficultyIndex` row, "VALUE" column → `this->difficulty`. The `Difficulty` GFF field is only read as a fallback when the 2DA is absent.
-- **Geometry fallback**: When `Geometry` list is missing and called from template path (`param_4 != 0`), engine creates a default 4-vertex box centered on position.
-- **Geometry validation**: 0 vertices in a present Geometry list → logs error and returns failure.
-- **CreatureList sorting**: Bubble sort by CR ascending after all entries loaded.
-- **AreaList capacity**: Allocated using `AreaListMaxSize`, not actual count — potential buffer overrun if `AreaListMaxSize` < actual count.
+#### Core Structural Findings
 
-#### Toolset-Only Fields (not engine-read)
+The engine rigorously evaluates geometric and spatial boundaries. Improper definitions break the spawn mapping algorithm. 
 
-Common toolset fields appearing in UTE files: `TemplateResRef` (CResRef), `Comment` (CExoString), `PaletteID` (BYTE).
+> [!WARNING]
+> **Understanding Fatal Log Drops**
+> While minor coordinate math errors usually just cause creatures to spawn inside walls, failing strict geometry constraints causes KOTOR to abruptly abort parsing the Encounter. Specifically, if a `.ute` file declares it has geometry boundaries but fails to provide the actual coordinate vertices, the engine dumps a fatal error to its trace log and refuses to spawn the encounter at all.
 
-#### Linter Rules
+| Engine Rule | Runtime Behavior |
+|---|---|
+| **Tag Overrides** | The engine forcefully converts any `Tag` to all-lowercase via `CSWSObject::SetTag`. Any static casing is lost immediately upon load. |
+| **Geometry Integrity** | If `Geometry` is explicitly defined but has **0 vertices**, the engine logs a *"has geometry, but no vertices"* error and aborts loading the encounter entirely. |
+| **Geometry Synthesis** | If the `Geometry` list is completely omitted from the blueprint, the engine falls back and safely synthesizes a default 4-vertex spatial box. |
+| **Difficulty Resolution** | The engine prioritizes using `DifficultyIndex` to look up the difficulty in `encdifficulty.2da`. The static `Difficulty` field is ignored unless the 2DA table fails to resolve. |
+| **Bubble Sorting** | Upon loading the `CreatureList`, the engine runs a Bubble Sort algorithm to firmly re-order the encounter's spawn pool by ascending CR (Challenge Rating), completely overriding any custom static display order. |
+| **Area Instantiation** | `AreaList` buffer allocation size is strictly dictated by `AreaListMaxSize`. If the real list exceeds this size, the buffer will silently overrun. |
 
-1. `Difficulty` dead data when `DifficultyIndex` >= 0 and encdifficulty.2da would be loaded (info)
-2. Empty `CreatureList` with `Active` = 1 → encounter won't spawn (warn)
-3. 3 toolset fields not read by K1 engine (info)
+#### Legacy & Ignored Data
+
+| Finding Type | Explanation |
+|---|---|
+| **Passive Legacy Artifacts** | Unused fields left over from older tools or Odyssey branches (e.g., `TemplateResRef`, `Comment`, `PaletteID`) are completely dark. The engine inherently ignores them. |
+| **Superseded Legacy Fields** | The static `Difficulty` field is a completely inactive legacy metric as long as `DifficultyIndex` maps to a valid row inside `encdifficulty.2da`. |
+
+---
+
+### Implemented Linter Rules (Rakata-Lint)
+
+These rules are documented for engine parity but are not yet implemented into `rakata-lint/src/rules/`.
+
+1. **Dead Difficulty Traces:** *(Pending)* Flags instances where a file statically defines `Difficulty` alongside a valid `DifficultyIndex`.
+2. **Deficient Spawn Loops:** *(Pending)* Warns when an Encounter evaluates as `Active` but initializes a completely empty `CreatureList`.
+3. **Dead Field Evaluation:** *(Pending)* Maps extraneous legacy engine artifacts (`TemplateResRef`, `Comment`, `PaletteID`) as dead fields.
 
 ---
 

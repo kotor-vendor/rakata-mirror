@@ -73,7 +73,9 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
 
     // Dispatch type-specific contextual rules relying on decentralized rulesets
     if &gff.file_type == b"ARE " {
-        diagnostics.extend(rules::are::lint(&gff.root));
+        if let Ok(are) = Are::from_gff(gff) {
+            diagnostics.extend(rules::are::lint(&are));
+        }
     }
 
     diagnostics

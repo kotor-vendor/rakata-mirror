@@ -11,7 +11,7 @@ pub fn lint(utd: &Utd) -> Vec<LintDiagnostic> {
     if utd.is_static && !utd.plot {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTD-001",
-            field: "Plot".to_string(),
+            fields: vec!["Plot".to_string()],
             severity: Severity::Warning,
             message:
                 "Static is true, but Plot is false; the engine will force Plot to true at runtime"
@@ -24,7 +24,7 @@ pub fn lint(utd: &Utd) -> Vec<LintDiagnostic> {
     if utd.current_hp > utd.maximum_hp {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTD-002",
-            field: "CurrentHP".to_string(),
+            fields: vec!["CurrentHP".to_string(), "HP".to_string()],
             severity: Severity::Error,
             message: format!(
                 "CurrentHP ({}) exceeds maximum HP ({}); the engine will clamp this to {} at runtime",

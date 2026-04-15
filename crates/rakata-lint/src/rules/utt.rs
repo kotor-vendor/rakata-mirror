@@ -18,7 +18,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
     if utt.is_trap && utt.trap_type == 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-002",
-            field: "TrapType".to_string(),
+            fields: vec!["TrapType".to_string(), "TrapFlag".to_string()],
             severity: Severity::Warning,
             message: "Trigger is marked as a trap, but TrapType is 0 (None); this may cause logic failures"
                 .into(),
@@ -30,7 +30,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
     if utt.geometry.len() < 3 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-003",
-            field: "Geometry".to_string(),
+            fields: vec!["Geometry".to_string()],
             severity: Severity::Warning,
             message: format!(
                 "Trigger geometry has only {} vertices; triggers must have at least 3 vertices to be valid polygons",
@@ -45,7 +45,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
     if utt.type_id == 0 && !utt.on_click.is_blank() {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-004",
-            field: "OnClick".to_string(),
+            fields: vec!["OnClick".to_string(), "Type".to_string()],
             severity: Severity::Info,
             message: "OnClick script is set on a Generic trigger; this event only fires for Transition triggers"
                 .into(),

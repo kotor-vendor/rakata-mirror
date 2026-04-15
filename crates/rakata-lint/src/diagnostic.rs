@@ -7,11 +7,11 @@ use std::fmt;
 pub struct LintDiagnostic {
     /// Machine-readable rule identifier (e.g., `"UTW-001"`, `"SCHEMA-001"`).
     pub rule_id: &'static str,
-    /// GFF field label path that triggered this diagnostic.
+    /// GFF field label paths that triggered this diagnostic.
     ///
     /// For nested fields, uses dot notation (e.g., `"ClassList[0].Class"`).
-    /// Empty string for resource-level diagnostics.
-    pub field: String,
+    /// Empty list for resource-level diagnostics.
+    pub fields: Vec<String>,
     /// How severe the finding is.
     pub severity: Severity,
     /// Human-readable explanation of the finding.
@@ -42,13 +42,18 @@ impl fmt::Display for Severity {
 
 impl fmt::Display for LintDiagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.field.is_empty() {
-            write!(f, "[{}] {}: {}", self.rule_id, self.severity, self.message)
-        } else {
+        if self.fields.is_empty() {
             write!(
                 f,
-                "[{}] {} `{}`: {}",
-                self.rule_id, self.severity, self.field, self.message
+                "[{}] {:?}: {}",
+                self.rule_id, self.severity, self.message
+            )
+        } else {
+            let field_str = self.fields.join(", ");
+            write!(
+                f,
+                "[{}] {:?} in [{}]: {}",
+                self.rule_id, self.severity, field_str, self.message
             )
         }
     }

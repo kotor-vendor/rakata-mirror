@@ -11,7 +11,7 @@ pub fn lint(utp: &Utp) -> Vec<LintDiagnostic> {
     if utp.is_static && !utp.plot {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-001",
-            field: "Plot".to_string(),
+            fields: vec!["Plot".to_string()],
             severity: Severity::Warning,
             message:
                 "Static is true, but Plot is false; the engine will force Plot to true at runtime"
@@ -24,7 +24,7 @@ pub fn lint(utp: &Utp) -> Vec<LintDiagnostic> {
     if !utp.ground_pile {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-002",
-            field: "GroundPile".to_string(),
+            fields: vec!["GroundPile".to_string()],
             severity: Severity::Info,
             message: "GroundPile is false; the engine will force this to true at runtime".into(),
         });
@@ -35,7 +35,7 @@ pub fn lint(utp: &Utp) -> Vec<LintDiagnostic> {
     if !utp.on_fail_to_open.is_blank() {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-003",
-            field: "OnFailToOpen".to_string(),
+            fields: vec!["OnFailToOpen".to_string()],
             severity: Severity::Info,
             message:
                 "OnFailToOpen script is set, but placeables do not use this event; it is dead data"
@@ -48,7 +48,7 @@ pub fn lint(utp: &Utp) -> Vec<LintDiagnostic> {
     if utp.current_hp > utp.maximum_hp {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-004",
-            field: "CurrentHP".to_string(),
+            fields: vec!["CurrentHP".to_string(), "HP".to_string()],
             severity: Severity::Error,
             message: format!(
                 "CurrentHP ({}) exceeds maximum HP ({}); the engine will clamp this to {} at runtime",

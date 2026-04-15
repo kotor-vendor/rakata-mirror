@@ -11,7 +11,7 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
     if utc.appearance_head == 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTC-001",
-            field: "Appearance_Head".to_string(),
+            fields: vec!["Appearance_Head".to_string()],
             severity: Severity::Warning,
             message: "appearance head is 0, but the engine forces this to 1 at runtime".into(),
         });
@@ -21,7 +21,7 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
     if utc.classes.len() > 2 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTC-002",
-            field: "ClassList".to_string(),
+            fields: vec!["ClassList".to_string()],
             severity: Severity::Warning,
             message:
                 "creature has more than 2 classes; the engine ignores classes beyond the second"
@@ -35,7 +35,7 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
         if !class_ids.insert(curr_class.class_id) {
             diagnostics.push(LintDiagnostic {
                 rule_id: "UTC-003",
-                field: "ClassList".to_string(),
+                fields: vec!["ClassList".to_string()],
                 severity: Severity::Error,
                 message: format!(
                     "duplicate class ID ({}) detected; this causes a fatal engine crash (0x5f7) upon loading",
@@ -49,7 +49,7 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
     if utc.save_will != 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTC-004",
-            field: "SaveWill".to_string(),
+            fields: vec!["SaveWill".to_string()],
             severity: Severity::Info,
             message: "SaveWill is populated but KOTOR strictly ignores it (it actually reads 'willbonus' as the save modifier instead)".into(),
         });
@@ -58,7 +58,7 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
     if utc.save_fortitude != 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTC-004",
-            field: "SaveFortitude".to_string(),
+            fields: vec!["SaveFortitude".to_string()],
             severity: Severity::Info,
             message: "SaveFortitude is populated but KOTOR strictly ignores it (it actually reads 'fortbonus' as the save modifier instead)".into(),
         });

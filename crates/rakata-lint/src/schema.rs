@@ -46,7 +46,7 @@ pub fn validate_schema(
             if actual_type != expected.expected_type {
                 diagnostics.push(LintDiagnostic {
                     rule_id: "SCHEMA-001",
-                    field: field_path.clone(),
+                    fields: vec![field_path.clone()],
                     severity: Severity::Warning,
                     message: format!(
                         "expected {} but found {}",
@@ -65,7 +65,7 @@ pub fn validate_schema(
                             if i64::from(*v) < *min || i64::from(*v) > *max {
                                 diagnostics.push(LintDiagnostic {
                                     rule_id: "SCHEMA-004",
-                                    field: field_path.clone(),
+                                    fields: vec![field_path.clone()],
                                     severity: Severity::Warning,
                                     message: format!("value {v} out of bounds [{min}, {max}]"),
                                 });
@@ -78,7 +78,7 @@ pub fn validate_schema(
                             if i64::from(*v) < *min || i64::from(*v) > *max {
                                 diagnostics.push(LintDiagnostic {
                                     rule_id: "SCHEMA-004",
-                                    field: field_path.clone(),
+                                    fields: vec![field_path.clone()],
                                     severity: Severity::Warning,
                                     message: format!("value {v} out of bounds [{min}, {max}]"),
                                 });
@@ -91,7 +91,7 @@ pub fn validate_schema(
                             if i64::from(*v) < *min || i64::from(*v) > *max {
                                 diagnostics.push(LintDiagnostic {
                                     rule_id: "SCHEMA-004",
-                                    field: field_path.clone(),
+                                    fields: vec![field_path.clone()],
                                     severity: Severity::Warning,
                                     message: format!("value {v} out of bounds [{min}, {max}]"),
                                 });
@@ -104,7 +104,7 @@ pub fn validate_schema(
                             if i64::from(*v) < *min || i64::from(*v) > *max {
                                 diagnostics.push(LintDiagnostic {
                                     rule_id: "SCHEMA-004",
-                                    field: field_path.clone(),
+                                    fields: vec![field_path.clone()],
                                     severity: Severity::Warning,
                                     message: format!("value {v} out of bounds [{min}, {max}]"),
                                 });
@@ -117,7 +117,7 @@ pub fn validate_schema(
                             if i64::from(*v) < *min || i64::from(*v) > *max {
                                 diagnostics.push(LintDiagnostic {
                                     rule_id: "SCHEMA-004",
-                                    field: field_path.clone(),
+                                    fields: vec![field_path.clone()],
                                     severity: Severity::Warning,
                                     message: format!("value {v} out of bounds [{min}, {max}]"),
                                 });
@@ -130,7 +130,7 @@ pub fn validate_schema(
                             if i64::from(*v) < *min || i64::from(*v) > *max {
                                 diagnostics.push(LintDiagnostic {
                                     rule_id: "SCHEMA-004",
-                                    field: field_path.clone(),
+                                    fields: vec![field_path.clone()],
                                     severity: Severity::Warning,
                                     message: format!("value {v} out of bounds [{min}, {max}]"),
                                 });
@@ -143,7 +143,7 @@ pub fn validate_schema(
                             if f64::from(*v) < *min || f64::from(*v) > *max {
                                 diagnostics.push(LintDiagnostic {
                                     rule_id: "SCHEMA-004",
-                                    field: field_path.clone(),
+                                    fields: vec![field_path.clone()],
                                     severity: Severity::Warning,
                                     message: format!("value {v} out of bounds [{min}, {max}]"),
                                 });
@@ -156,7 +156,7 @@ pub fn validate_schema(
                             if *v < *min || *v > *max {
                                 diagnostics.push(LintDiagnostic {
                                     rule_id: "SCHEMA-004",
-                                    field: field_path.clone(),
+                                    fields: vec![field_path.clone()],
                                     severity: Severity::Warning,
                                     message: format!("value {v} out of bounds [{min}, {max}]"),
                                 });
@@ -186,7 +186,7 @@ pub fn validate_schema(
             // Field not in schema - may be toolset-only, K2, or a typo.
             diagnostics.push(LintDiagnostic {
                 rule_id: "SCHEMA-003",
-                field: field_path,
+                fields: vec![field_path],
                 severity: Severity::Info,
                 message: "field not recognized by K1 engine".into(),
             });
@@ -203,7 +203,7 @@ pub fn validate_schema(
             };
             diagnostics.push(LintDiagnostic {
                 rule_id: "SCHEMA-002",
-                field: field_path,
+                fields: vec![field_path],
                 severity: Severity::Warning,
                 message: format!("required {} field missing", entry.expected_type.name()),
             });
@@ -249,7 +249,7 @@ mod tests {
 
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "SCHEMA-001");
-        assert_eq!(diags[0].field, "Tag");
+        assert_eq!(diags[0].fields, vec!["Tag".to_string()]);
         assert_eq!(diags[0].severity, Severity::Warning);
     }
 
@@ -282,7 +282,7 @@ mod tests {
 
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "SCHEMA-002");
-        assert_eq!(diags[0].field, "Tag");
+        assert_eq!(diags[0].fields, vec!["Tag".to_string()]);
     }
 
     #[test]
@@ -317,7 +317,7 @@ mod tests {
 
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "SCHEMA-003");
-        assert_eq!(diags[0].field, "UnknownField");
+        assert_eq!(diags[0].fields, vec!["UnknownField".to_string()]);
         assert_eq!(diags[0].severity, Severity::Info);
     }
 
@@ -415,7 +415,7 @@ mod tests {
         let diags = validate_schema(&root, schema, "");
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "SCHEMA-001");
-        assert_eq!(diags[0].field, "Sounds[1].Sound");
+        assert_eq!(diags[0].fields, vec!["Sounds[1].Sound".to_string()]);
     }
 
     #[test]
@@ -449,7 +449,7 @@ mod tests {
         let diags = validate_schema(&root, schema, "");
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "SCHEMA-001");
-        assert_eq!(diags[0].field, "Map.MapResX");
+        assert_eq!(diags[0].fields, vec!["Map.MapResX".to_string()]);
     }
 
     #[test]
@@ -483,7 +483,10 @@ mod tests {
         // Validate with a non-empty prefix to test nesting.
         let diags = validate_schema(&root, schema, "TriggerList[2]");
         assert_eq!(diags.len(), 1);
-        assert_eq!(diags[0].field, "TriggerList[2].Geometry[0].X");
+        assert_eq!(
+            diags[0].fields,
+            vec!["TriggerList[2].Geometry[0].X".to_string()]
+        );
     }
 
     #[test]
@@ -532,9 +535,9 @@ mod tests {
         assert_eq!(diags.len(), 2);
 
         assert_eq!(diags[0].rule_id, "SCHEMA-004");
-        assert_eq!(diags[0].field, "InvalidInt");
+        assert_eq!(diags[0].fields, vec!["InvalidInt".to_string()]);
 
         assert_eq!(diags[1].rule_id, "SCHEMA-004");
-        assert_eq!(diags[1].field, "InvalidFloat");
+        assert_eq!(diags[1].fields, vec!["InvalidFloat".to_string()]);
     }
 }

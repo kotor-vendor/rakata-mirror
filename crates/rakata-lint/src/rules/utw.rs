@@ -12,7 +12,7 @@ pub fn lint(utw: &Utw) -> Vec<LintDiagnostic> {
         if utw.map_note_enabled {
             diagnostics.push(LintDiagnostic {
                 rule_id: "UTW-001",
-                field: "MapNoteEnabled".to_string(),
+                fields: vec!["MapNoteEnabled".to_string(), "HasMapNote".to_string()],
                 severity: Severity::Warning,
                 message: "MapNoteEnabled is set, but HasMapNote is false; this data will be ignored by the engine".into(),
             });
@@ -21,7 +21,7 @@ pub fn lint(utw: &Utw) -> Vec<LintDiagnostic> {
         if utw.map_note.string_ref.is_valid() || !utw.map_note.substrings.is_empty() {
             diagnostics.push(LintDiagnostic {
                 rule_id: "UTW-001",
-                field: "MapNote".to_string(),
+                fields: vec!["MapNote".to_string(), "HasMapNote".to_string()],
                 severity: Severity::Warning,
                 message: "MapNote is populated, but HasMapNote is false; this data will be ignored by the engine".into(),
             });
@@ -37,7 +37,11 @@ pub fn lint(utw: &Utw) -> Vec<LintDiagnostic> {
     if (magnitude_sq - 1.0).abs() > 0.001 && magnitude_sq > 0.0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTW-002",
-            field: "XOrientation".to_string(), // Arbitrarily pick X as the anchor field
+            fields: vec![
+                "XOrientation".to_string(),
+                "YOrientation".to_string(),
+                "ZOrientation".to_string(),
+            ],
             severity: Severity::Info,
             message: format!(
                 "orientation vector magnitude is {:.3}, which is not 1.0; the engine will normalize this at runtime",

@@ -11,7 +11,7 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
         if are.chance_rain > 0 {
             diagnostics.push(LintDiagnostic {
                 rule_id: "ARE-001",
-                field: "ChanceRain".to_string(),
+                fields: vec!["ChanceRain".to_string(), "Flags".to_string()],
                 severity: Severity::Warning,
                 message: "weather rain is set, but area is flagged interior and the engine will discard it".into(),
             });
@@ -20,7 +20,7 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
         if are.chance_snow > 0 {
             diagnostics.push(LintDiagnostic {
                 rule_id: "ARE-001",
-                field: "ChanceSnow".to_string(),
+                fields: vec!["ChanceSnow".to_string(), "Flags".to_string()],
                 severity: Severity::Warning,
                 message: "weather snow is set, but area is flagged interior and the engine will discard it".into(),
             });
@@ -29,7 +29,7 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
         if are.chance_lightning > 0 {
             diagnostics.push(LintDiagnostic {
                 rule_id: "ARE-001",
-                field: "ChanceLightning".to_string(),
+                fields: vec!["ChanceLightning".to_string(), "Flags".to_string()],
                 severity: Severity::Warning,
                 message: "weather lightning is set, but area is flagged interior and the engine will discard it".into(),
             });
@@ -38,7 +38,7 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
         if are.wind_power > 0 {
             diagnostics.push(LintDiagnostic {
                 rule_id: "ARE-001",
-                field: "WindPower".to_string(),
+                fields: vec!["WindPower".to_string(), "Flags".to_string()],
                 severity: Severity::Warning,
                 message:
                     "wind power is set, but area is flagged interior and the engine will discard it"

@@ -54,7 +54,7 @@ use crate::gff_helpers::{
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema, GffType},
+    gff_schema::{FieldConstraint, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -1918,28 +1918,28 @@ impl GffSchema for Are {
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
-                constraint: None,
+                constraint: Some(FieldConstraint::RangeInt(0, 100)),
             },
             FieldSchema {
                 label: "ChanceSnow",
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
-                constraint: None,
+                constraint: Some(FieldConstraint::RangeInt(0, 100)),
             },
             FieldSchema {
                 label: "ChanceLightning",
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
-                constraint: None,
+                constraint: Some(FieldConstraint::RangeInt(0, 100)),
             },
             FieldSchema {
                 label: "WindPower",
                 expected_type: GffType::Int32,
                 required: false,
                 children: None,
-                constraint: None,
+                constraint: Some(FieldConstraint::RangeInt(0, 2)),
             },
             FieldSchema {
                 label: "ChanceFog",

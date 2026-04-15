@@ -6,14 +6,14 @@ use rakata_generics::are::Are;
 pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 
-    // Context Rule: Indoor areas should generally not feature raining/snowing weather.
-    if are.wind_power == 0 {
+    // Context Rule: Interior areas (Flags & 1) will aggressively discard all weather properties.
+    if (are.flags & 1) != 0 {
         if are.chance_rain > 0 {
             diagnostics.push(LintDiagnostic {
                 rule_id: "ARE-001",
                 field: "ChanceRain".to_string(),
                 severity: Severity::Warning,
-                message: "weather rain is set, but wind power is 0 (indoor)".into(),
+                message: "weather rain is set, but area is flagged interior and the engine will discard it".into(),
             });
         }
 
@@ -22,7 +22,27 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
                 rule_id: "ARE-001",
                 field: "ChanceSnow".to_string(),
                 severity: Severity::Warning,
-                message: "weather snow is set, but wind power is 0 (indoor)".into(),
+                message: "weather snow is set, but area is flagged interior and the engine will discard it".into(),
+            });
+        }
+
+        if are.chance_lightning > 0 {
+            diagnostics.push(LintDiagnostic {
+                rule_id: "ARE-001",
+                field: "ChanceLightning".to_string(),
+                severity: Severity::Warning,
+                message: "weather lightning is set, but area is flagged interior and the engine will discard it".into(),
+            });
+        }
+
+        if are.wind_power > 0 {
+            diagnostics.push(LintDiagnostic {
+                rule_id: "ARE-001",
+                field: "WindPower".to_string(),
+                severity: Severity::Warning,
+                message:
+                    "wind power is set, but area is flagged interior and the engine will discard it"
+                        .into(),
             });
         }
     }

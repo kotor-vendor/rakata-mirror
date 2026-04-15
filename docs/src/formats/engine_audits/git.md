@@ -1,125 +1,85 @@
-# GIT — Game Instance Template (2026-02-21)
+# GIT Format (Game Instance Template)
 
-**Functions**: `CSWSArea::LoadGIT` (`0x0050dd80`, 549 bytes) — root fields + dispatch to 13 list/struct loaders:
-`LoadCreatures` (`0x00504a70`), `LoadItems` (`0x00504de0`), `LoadDoors` (`0x0050a0e0`),
-`LoadPlaceables` (`0x0050a7b0`), `LoadWaypoints` (`0x00505360`), `LoadSounds` (`0x00505560`),
-`LoadTriggers` (`0x0050a350`), `LoadStores` (`0x005057a0`), `LoadEncounters` (`0x00505060`),
-`LoadAreaEffects` (`0x00505af0`), `LoadProperties` (`0x00507490`), `LoadMaps` (`0x00505da0`),
-`LoadPlaceableCameras` (`0x00505eb0`), `CSWSAmbientSound::Load` (`0x005c95f0`).
+**Description**: The Game Instance Template (`.git`) orchestrates the exact placement of every single entity within an environment. If the `.are` file is the underlying "stage", the `.git` file acts as the blueprint for its "actors"--defining exactly where creatures initially spawn, where placeables sit, the physical rotation of doors, and the bounds of any active sound emitters.
 
-`LoadGIT` reads 3 root scalars, zeroes weather on interior areas, then dispatches to all 13 sub-loaders. Each object-list loader iterates entries by struct type, reads GIT-specific placement fields, then delegates to the per-type Load function (already audited in Phase 0). `UseTemplates` controls whether entries contain inline data or template references.
+### At a Glance
+| Property | Value |
+|---|---|
+| **Extension(s)** | `.git` |
+| **Magic Signature** | `GIT ` / `V3.2` |
+| **Type** | Instance Blueprint |
+| **Rust Reference** | [View `rakata_generics::Git` in Rustdocs](/) |
 
-#### Root Fields (3 scalars)
+### Data Model Structure
 
-- `CurrentWeather` (BYTE, default 0) — **zeroed to 0xFF on interior areas**
-- `WeatherStarted` (BYTE, default 0) — **zeroed to 0 on interior areas**
-- `UseTemplates` (BYTE, default 0) — controls template-reference vs inline-data loading
+Rakata parses the raw GFF structure into the `rakata_generics::Git` struct.
+- **Typestate Extraction:** By extracting the loosely-typed GFF binary into a strict Rust struct, Rakata inherently standardizes all 13 object sub-lists, creating deterministic representations of `GitCreature`, `GitDoor`, `GitPlaceable`, etc.
+- *(Note: `rakata-lint` does not currently implement behavioral validation for `.git` formats.)*
 
-#### Object Instance Lists (10 lists)
+### Engine Audits & Decompilation
 
-Each list entry has GIT-specific placement fields. Template fields (read by LoadCreature, LoadDoor, etc.) are already documented in their respective Phase 0 entries.
+The following information documents the KOTOR engine's exact load sequence and field requirements for `.git` files. All behavior was mapped from `swkotor.exe` (`0x0050dd80`, `CSWSArea::LoadGIT`).
 
-**"Creature List"** (struct type 4):
-`ObjectId` (DWORD, default 0x7f000000), `TemplateResRef` (CResRef),
-`XPosition`/`YPosition`/`ZPosition` (FLOAT, 0.0),
-`XOrientation`/`YOrientation`/`ZOrientation` (FLOAT, 0.0).
-Position adjusted by `ComputeSafeLocation`.
+The `LoadGIT` subroutine is a massive dispatcher. It evaluates 3 immediate root scalars before handing off evaluation to 13 distinct object-list loaders mapping entities. Crucially, the flag `UseTemplates` dominates this process by dictating whether these lists refer to external files or contain fully inline entity data.
 
-**"List"** [Items] (struct type 0):
-`ObjectId` (DWORD, default 0x7f000000), `TemplateResRef` (CResRef),
-`XPosition`/`YPosition`/`ZPosition` (FLOAT, 0.0),
-`XOrientation`/`YOrientation`/`ZOrientation` (FLOAT, 0.0).
-Note: list label is the generic "List" — not "Item List".
+#### Root Behavior Properties
 
-**"Door List"** (struct type 8):
-`ObjectId` (DWORD, default 0x7f000000), `Bearing` (FLOAT, 0.0),
-`X`/`Y`/`Z` (FLOAT, 0.0).
-Note: uses short position names and `Bearing` angle, not XYZ orientation vector.
-`LoadObjectState` called on save-game loads. Template loaded internally by `LoadDoorExternal`.
+| Field | Type | Engine Evaluation |
+|---|---|---|
+| `UseTemplates` | `BYTE` | Controls whether object arrays read `TemplateResRef` to construct entities, or fall back to inline evaluation. |
+| `CurrentWeather` | `BYTE` | Standard `BYTE`. **Zeroed to `0xFF` on Interior Areas.** |
+| `WeatherStarted` | `BYTE` | Standard `BYTE`. **Zeroed to `0` on Interior Areas.** |
 
-**"Placeable List"** (struct type 9):
-`ObjectId` (DWORD, default 0x7f000000), `TemplateResRef` (CResRef),
-`Bearing` (FLOAT, 0.0), `X`/`Y`/`Z` (FLOAT, 0.0).
-Same position/orientation naming as doors.
+*(The engine validates weather fields against the `.are` properties immediately during load).*
 
-**"WaypointList"** (struct type 5):
-`ObjectId` (DWORD, default 0x7f000000),
-`XPosition`/`YPosition`/`ZPosition` (FLOAT, 0.0).
-No orientation fields. Always loads inline (ignores `UseTemplates`). Z adjusted by `ComputeHeight`.
+#### Field Naming Inconsistencies
 
-**"SoundList"** (struct type 6):
-`ObjectId` (DWORD, default 0x7f000000), `TemplateResRef` (CResRef),
-`GeneratedType` (DWORD → **byte truncation**, default 0),
-`XPosition`/`YPosition`/`ZPosition` (FLOAT, 0.0).
-No orientation fields.
+Due to legacy asset sprawl, the engine evaluates vectors explicitly according to vastly different naming conventions depending entirely on the entity class. This is hardcoded into `swkotor.exe`.
 
-**"TriggerList"** (struct type 1):
-`ObjectId` (DWORD, default 0x7f000000), `TemplateResRef` (CResRef),
-`LinkedToModule` (CResRef), `TransitionDestination` (CExoLocString),
-`LinkedTo` (CExoString), `LinkedToFlags` (BYTE, default 0),
-`XPosition`/`YPosition`/`ZPosition` (FLOAT, 0.0), `Geometry` (List).
-Trigger geometry sub-list entries reuse UTT geometry format (X/Y/Z floats).
+| Target Lists | Position Paradigm | Orientation Paradigm |
+|---|---|---|
+| **Creatures, Items, Waypoints, Stores** | `XPosition`, `YPosition`, `ZPosition` | `XOrientation`, `YOrientation`, `ZOrientation` |
+| **Doors, Placeables** | `X`, `Y`, `Z` | **`Bearing`** (Float angle) |
+| **Area Effects** | `PositionX`, `PositionY`, `PositionZ` | `OrientationX`, `OrientationY`, `OrientationZ` |
 
-**"StoreList"** (struct type 0xb):
-`ObjectId` (DWORD, default 0x7f000000), `ResRef` (CResRef — **not** "TemplateResRef"),
-`XOrientation`/`YOrientation`/`ZOrientation` (FLOAT, 0.0),
-`XPosition`/`YPosition`/`ZPosition` (FLOAT, 0.0).
-Orientation normalized; zero-length vector → fallback (0, 1, 0).
+> [!WARNING]
+> **Orientation Normalization**
+> The engine strictly evaluates 3D orientation logic. If a normalized orientation vector (like in `StoreList` or `AreaEffectList`) inadvertently resolves to `0.0` unconditionally, the engine catches the math fault and applies a hard fallback vector to `(0, 1, 0)`.
 
-**"Encounter List"** (struct type 7):
-`ObjectId` (DWORD, default 0x7f000000), `TemplateResRef` (CResRef),
-`XPosition`/`YPosition`/`ZPosition` (FLOAT, 0.0),
-`Geometry` (List), `SpawnPointList` (List).
-Geometry and SpawnPointList reuse UTE sub-schema format.
+#### Standard Instance Arrays
+Standard loaders evaluate the generic `ObjectId`, process the localized position/orientation floats, and dispatch behavior mapping logic.
 
-**"AreaEffectList"** (struct type 0xd):
-`ObjectId` (DWORD, default 0x7f000000),
-`OrientationX`/`OrientationY`/`OrientationZ` (FLOAT, 0.0),
-`PositionX`/`PositionY`/`PositionZ` (FLOAT, 0.0).
-Note: unique field naming ("OrientationX" not "XOrientation", "PositionX" not "XPosition").
-Orientation normalized; zero-length vector → fallback (0, 1, 0).
-No template reference — always loads inline via `LoadEffect`.
+| List Name | Struct Target | Engine Triggers & Fallbacks |
+|---|---|---|
+| **Creature List** | `LoadCreatures` | Positions are explicitly validated defensively through `ComputeSafeLocation` bounds. |
+| **Door List** | `LoadDoors` | Save states trigger `LoadObjectState`. External templates dynamically route to `LoadDoorExternal`. |
+| **WaypointList** | `LoadWaypoints` | Completely ignores `UseTemplates`--it solely relies on inline data! Z-height is shifted dynamically via `ComputeHeight`. |
+| **TriggerList** | `LoadTriggers` | Geometry properties reuse native `UTT` formatting. Contains unique linkage arrays: `LinkedToModule`, `TransitionDestination`, `LinkedTo`. |
 
-#### Structs (2 nested structs)
+#### Specialized Struct Parsings
 
-**"AreaProperties"** (struct):
-Read by `LoadProperties` (`0x00507490`) + `CSWSAmbientSound::Load` (`0x005c95f0`).
-Fields: `Unescapable` (BYTE), `StealthXPMax` (DWORD), `StealthXPCurrent` (DWORD — clamped to `StealthXPMax`), `StealthXPLoss` (DWORD), `StealthXPEnabled` (BYTE), `TransPending` (BYTE), `TransPendNextID` (BYTE), `TransPendCurrID` (BYTE), `SunFogColor` (DWORD), `MusicDelay` (INT), `MusicDay` (INT), `MusicNight` (INT), `MusicBattle` (INT), `AmbientSndDay` (INT), `AmbientSndNight` (INT), `AmbientSndDayVol` (INT → byte truncation), `AmbientSndNitVol` (INT → byte truncation).
-Note: `RestrictMode` is read from the **ARE** file within this function, not from GIT.
+| Engine Dispatch Target | Description & Findings |
+|---|---|
+| `LoadSounds` (`0x00505560`) | Discard logic: Translates `GeneratedType` via DWord, but physically truncates it to an 8-bit byte on save, silently discarding the upper 24 bits! |
+| `LoadEncounters` (`0x00505060`) | Highly nested structural array reusing both `Geometry` and `SpawnPointList` formats natively built for UTE boundaries. |
+| `LoadPlaceableCameras` (`0x00505eb0`) | Client-side only struct that reads composite GFF spatial types correctly natively! **Camera Limit**: If it hits `51` camera entries, the loader formally rejects it. |
+| **"List"** (Items) (`0x00504de0`) | Bizarrely, the generic parent entity list `List` is used specifically to orchestrate Item instances! |
 
-**"AreaMap"** (struct):
-Read by `LoadMaps` (`0x00505da0`). Save-game only data.
-Fields: `AreaMapResX` (INT, 0), `AreaMapResY` (INT, 0), `AreaMapDataSize` (DWORD, 0), `AreaMapData` (VOID — binary blob, size = AreaMapDataSize × 4 bytes).
+#### Singular Structs
 
-#### Camera List (1 list)
+- **AreaProperties:** Orchestrates stealth behavior state tracking and dynamic audio states. It physically reads `AmbientSndDayVol` / `AmbientSndNitVol` and explicitly truncates their `INT` declarations into a single native runtime byte value.
+- **AreaMap:** Strict binary blobs evaluating rendering properties (`AreaMapData`). It is absolutely bypassed during fresh loads, only executed conditionally during save-game states.
 
-**"CameraList"**: Read by `LoadPlaceableCameras` (`0x00505eb0`). Client-side only.
-Max 50 entries (≥ 51 → loader returns failure).
-Per entry: `CameraID` (INT, default -1), `Position` (Vector, default (0,0,0)), `Orientation` (Quaternion, default (0,0,0,1)), `Pitch` (FLOAT, 0.0), `Height` (FLOAT, 0.0), `FieldOfView` (FLOAT, default **55.0**), `MicRange` (FLOAT, 0.0).
-Note: `Position` and `Orientation` use GFF Vector/Quaternion composite types (ReadFieldVector/ReadFieldQuaternion), not individual float fields.
+---
 
-#### Behavioral Findings
+### Proposed Linter Rules (Rakata-Lint)
 
-- **Interior weather zeroing**: `LoadGIT` checks area interior flag; if set, `CurrentWeather` → 0xFF, `WeatherStarted` → 0.
-- **UseTemplates branching**: When `UseTemplates` ≠ 0, loaders read `TemplateResRef` and call `LoadFromTemplate`; when 0, they call inline `LoadX` with the GFF struct directly. Waypoints always load inline regardless.
-- **Field naming inconsistency**: Position fields use "XPosition"/"YPosition"/"ZPosition" in most lists, but "X"/"Y"/"Z" in Door List and Placeable List, and "PositionX"/"PositionY"/"PositionZ" in AreaEffectList. Orientation uses "XOrientation"/"YOrientation"/"ZOrientation" in most lists, "Bearing" (single float) for doors/placeables, and "OrientationX"/"OrientationY"/"OrientationZ" for area effects.
-- **Store ResRef naming**: StoreList uses "ResRef" not "TemplateResRef" for the template reference.
-- **Items generic list label**: Item list uses the bare label "List" instead of a type-prefixed name.
-- **Sound GeneratedType truncation**: Read as DWORD but stored to byte — upper 24 bits discarded.
-- **Orientation normalization**: Stores and area effects normalize the orientation vector; if zero-length, fall back to (0, 1, 0).
-- **Camera limit**: Max 50 cameras; list with ≥ 51 entries causes loader to return 0 (failure).
-- **StealthXPCurrent clamping**: Clamped to `StealthXPMax` on load.
-- **AmbientSndDayVol/AmbientSndNitVol truncation**: Read as INT but stored to byte.
+The `rakata-lint` engine hasn't implemented `git.rs` validations yet. However, the exact engine behaviors discovered during decompilation dictate these static constraints:
 
-#### Linter Rules
-
-1. `CurrentWeather`/`WeatherStarted` on interior areas → dead data, engine zeroes (info)
-2. Field naming: position/orientation field names vary by list type — not a lint error but worth documenting
-3. `StealthXPCurrent` > `StealthXPMax` → clamped (warn)
-4. `AmbientSndDayVol`/`AmbientSndNitVol` > 255 → truncated (warn)
-5. `GeneratedType` > 255 → truncated (warn)
-6. CameraList with ≥ 51 entries → engine rejection (error)
-7. AreaEffectList entries with no template ref always load inline — cannot use templates (info)
+1. **Weather Zeroing:** If `CurrentWeather` or `WeatherStarted` are configured on an area interior, the engine forcibly zeroes them immediately on load.
+2. **Camera Array Bounds:** If a `CameraList` contains 51 or more entries, it triggers an immediate engine-level loader failure. 
+3. **Stealth Clamping Constraint:** The engine triggers hard integer clamping on `StealthXPCurrent` against the `StealthXPMax` bounds thresholds during evaluation.
+4. **Volume Sub-Type Truncation:** If `AmbientSndDayVol` or `GeneratedType` exceed 255, the engine natively wraps the integer into an 8-bit byte value, resulting in immediate data wrapping/corruption.
 
 ---
 

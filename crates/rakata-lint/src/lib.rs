@@ -96,6 +96,10 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
         if let Ok(utt) = Utt::from_gff(gff) {
             diagnostics.extend(rules::utt::lint(&utt));
         }
+    } else if &gff.file_type == b"UTI " {
+        if let Ok(uti) = Uti::from_gff(gff) {
+            diagnostics.extend(rules::uti::lint(&uti));
+        }
     }
 
     diagnostics

@@ -39,7 +39,7 @@ use crate::gff_helpers::{
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema, GffType},
+    gff_schema::{FieldConstraint, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -1455,7 +1455,7 @@ impl GffSchema for Utc {
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
-                constraint: None,
+                constraint: Some(FieldConstraint::RangeInt(0, 4)),
             },
             FieldSchema {
                 label: "StartingPackage",
@@ -1629,7 +1629,7 @@ impl GffSchema for Utc {
                 expected_type: GffType::UInt8,
                 required: false,
                 children: None,
-                constraint: None,
+                constraint: Some(FieldConstraint::RangeInt(0, 100)),
             },
             // --- Appearance ---
             FieldSchema {

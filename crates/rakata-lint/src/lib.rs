@@ -76,6 +76,10 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
         if let Ok(are) = Are::from_gff(gff) {
             diagnostics.extend(rules::are::lint(&are));
         }
+    } else if &gff.file_type == b"UTC " {
+        if let Ok(utc) = Utc::from_gff(gff) {
+            diagnostics.extend(rules::utc::lint(&utc));
+        }
     }
 
     diagnostics

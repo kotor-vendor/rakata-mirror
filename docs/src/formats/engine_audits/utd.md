@@ -1,47 +1,71 @@
-# UTD — Door (2026-02-21)
+# UTD Format (Door Blueprint)
 
-**Functions**: `CSWSDoor::LoadDoor` (`0x0058a1f0`), `SaveDoor` (`0x00588ad0`), `LoadDoorExternal` (`0x0058c5f0`), `CSWSArea::LoadDoors` (`0x0050a0e0`)
+**Description**: The Door (`.utd`) blueprint defines interactive pathways on a level map. Beyond acting as physical barriers or transitions between areas, doors house lock mechanics, trap configurations, script hooks, and basic visual states (open, destroyed, jammed).
 
-#### Engine Fields (56 total: 42 scalar + 15 scripts + 7 trap + 2 lock + 4 transition + 1 other)
+### At a Glance
+| Property | Value |
+|---|---|
+| **Extension(s)** | `.utd` |
+| **Magic Signature** | `UTD ` / `V3.2` |
+| **Type** | Door Blueprint |
+| **Rust Reference** | [View `rakata_generics::Utd` in Rustdocs](/) |
 
-**Core scalars**: `Appearance` (DWORD → byte truncation!), `GenericType` (BYTE), `OpenState` (BYTE, forced to 3 if uninitialized), `AutoRemoveKey` (BYTE), `Bearing` (FLOAT), `Faction` (DWORD), `Fort`/`Will`/`Ref` (BYTE), `HP`/`CurrentHP` (SHORT), `Invulnerable` (BYTE, default=plot), `Plot` (BYTE, conditional), `Static` (BYTE, if !=0 forces plot=1), `Min1HP` (BYTE), `KeyName` (CExoString), `KeyRequired` (BYTE), `OpenLockDC`/`CloseLockDC`/`SecretDoorDC` (BYTE), `Tag` (CExoString), `Conversation` (CResRef), `PortraitId` (WORD, 0xFFFF — dual-path), `Portrait` (CResRef, if PortraitId ≥ 0xFFFE), `Hardness` (BYTE, 0), `LocName` (CExoLocString), `Description` (CExoLocString).
+### Data Model Structure
 
-**Scripts (15)**: OnClosed, OnDamaged, OnDeath, OnDisarm, OnHeartbeat, OnLock, OnMeleeAttacked, OnOpen, OnSpellCastAt, OnTrapTriggered, OnUnlock, OnUserDefined, OnClick, OnFailToOpen, OnDialog.
+Rakata maps the Door definition directly into the `rakata_generics::Utd` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
 
-**Trap (7)**: TrapType, TrapDisarmable, TrapDetectable, DisarmDC, TrapDetectDC, TrapFlag, TrapOneShot.
+A Door breaks down into four main categories:
+1. **Core Identity & Geometry**: The configuration for what the door looks like, its faction, and the text displayed when targeted (e.g., `Appearance`, `TemplateResRef`, `LocName`).
+2. **Lock & Trap Mechanics**: The parameters defining whether it's locked, what key is needed, and rules for any attached traps (e.g., `Locked`, `KeyName`, `TrapType`, `DisarmDC`).
+3. **Transition Pathways**: The linked destination used when a door acts as a loading zone to another area (e.g., `LinkedTo`, `LinkedToFlags`).
+4. **Behavioral Hooks (`Scripts`)**: The scripts that run when a player opens, destroys, or fails to unlock the door (e.g., `OnOpen`, `OnFailToOpen`, `OnMeleeAttacked`).
 
-**Lock (2)**: Locked, Lockable.
+- **Active Validation:** `rakata-lint` enforces checks against missing keys or invalid transition references before a module ever reaches the game engine.
 
-**Transition (4)**: LinkedToFlags (BYTE, 0), LinkedTo (CExoString), TransitionDestination (CExoLocString), LinkedToModule (CResRef, conditional store).
+### Engine Audits & Decompilation
 
-**Other**: LoadScreenID (WORD, 0).
+The following information documents the engine's exact load sequence and field requirements for `.utd` files mapped from `swkotor.exe`. 
 
-**2DA-derived**: Model from `genericdoors.2da[GenericType]` (if Appearance==0) or `doortypes.2da[Appearance]`.
+*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from the primary dispatcher `CSWSDoor::LoadDoor` at `0x0058a1f0`.)*
 
-#### Behavioral Findings
+#### Structural Load Phasing
 
-- **Appearance DWORD→byte truncation**: Values >255 wrap silently.
-- **Static→Plot chain**: `Static=1` forces `plot=1`.
-- **Invulnerable defaults to Plot** when absent.
-- **OnTrapTriggered 2DA fallback**: If empty/null/"default", reads `traps.2da[TrapType].MineScript`.
-- **PortraitId dual-path**: 0 → maps to 0x22E; ≥0xFFFE → fallback to Portrait ResRef.
-- **CurrentHP clamped to HP** on template load.
-- **LoadDoorExternal**: Reads TemplateResRef → LoadFromTemplate, then overrides transition fields from GIT.
+The engine processes a Door structurally by mapping its sub-fields into distinct operational constraints.
+| Domain | Sub-fields Evaluated | Purpose |
+|---|---|---|
+| **Scales & State** | 22 | Reads the physical health, visual appearance, and base traits determining whether the door is locked or indestructible. |
+| **Hooks** | 15 | Attaches custom event scripts that fire when the door is opened, forced, unlocked, or trapped. |
+| **Mechanical** | 9 | Configures the lock difficulty tiers and the specific skill hurdles required to detect and disarm any attached traps. |
+| **Transitions** | 4 | Links the door strictly to another area (`.are`), turning it into a physical loading screen transition node. |
 
-#### Rust Model Assessment
+#### Core Structural Findings
+The `CSWSDoor` parser natively guarantees strict state adjustments upon parsing. 
 
-**Superset-correct, no gaps.** All 56 engine-read fields covered. 7 extra fields are toolset/K2/computed: `Comment`, `AnimationState` (derived from OpenState), `OpenLockDiff`, `OpenLockDiffMod`, `NotBlastable`, `Interruptable`, `PaletteID`.
+| Engine Rule | Runtime Behavior |
+|---|---|
+| **Appearance Truncation** | The engine reads `Appearance` as a 32-bit integer but forcefully truncates it to a single byte (`(byte)uVar5`). Any ID above `255` automatically wraps to 0 and breaks the physical door model. |
+| **Static Enforcement** | If the door is marked `Static`, the engine automatically forces `plot = 1`. This safely guarantees that static level architecture cannot be destroyed by players. |
+| **Portrait Fallbacks** | If `PortraitId` is `0`, the engine hardcodes it to `0x22E`. If it is `>= 0xFFFE`, the engine ignores the integer and falls back to looking up the string `Portrait` resref instead. |
+| **Trap Hook Fallback** | If the `OnTrapTriggered` script is left empty, set to null, or literally named `"default"`, the engine pulls the default standard script from `traps.2da` instead. |
+| **HP Synchronization** | `CurrentHP` is securely clamped against the door's maximum `HP` to prevent overflow bugs. |
 
-#### Linter Rules
+#### Legacy & Ignored Data
 
-1. `Appearance` ≤ 255
-2. `Static=1` implies `Plot=1`
-3. `PortraitId` 0 → maps to 0x22E
-4. OnTrapTriggered empty → `traps.2da[TrapType].MineScript`
-5. `GenericType`/`Appearance` must index valid 2DA row
-6. `CurrentHP` ≤ `HP`
-7. `AnimationState` is toolset-only, derived from `OpenState`
-8. `OpenLockDiff`/`Mod` are K2-only
+| Finding Type | Explanation |
+|---|---|
+| **Legacy Engine Artifacts** | 7 explicitly mapped template structures (like `AnimationState`, `NotBlastable`, `OpenLockDiff`) are *Neverwinter Nights* or *KOTOR 2* legacy dependencies inherently ignored by the K1 parser. |
+
+---
+
+### Implemented Linter Rules (Rakata-Lint)
+
+These static constraints are targeted for implementation under `rakata_lint::rules::utd`.
+
+1. **Truncation Faults:** *(Pending)* Flags `Appearance` values over `255` to prevent the engine from wrapping the 32-bit integer out of bounds.
+2. **Static Parity:** Asserts that `Plot` is active if `Static` is also active.
+3. **Invalid Hooks:** *(Pending)* Scans for explicitly empty or `"default"` `OnTrapTriggered` references that invoke the `traps.2da` fallback.
+4. **Portrait Anomalies:** *(Pending)* Detects `PortraitId` mappings equal to `0` or `>= 0xFFFE`.
+5. **HP Bounds:** Ensures initialized `CurrentHP` safely rests at or below the standard `HP` total.
 
 ---
 

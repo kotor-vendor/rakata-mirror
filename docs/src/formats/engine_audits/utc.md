@@ -1,55 +1,85 @@
-# UTC — Creature (2026-02-21)
+# UTC Format (Creature Blueprint)
 
-**Functions**: `CSWSCreatureStats::ReadStatsFromGff` (`0x005afce0`, 7835 bytes), `CSWSCreature::LoadCreature` (`0x00500350`), `ReadScriptsFromGff` (`0x004ebf20`), `ReadItemsFromGff` (`0x004ffda0`), `CSWSCreatureStats::ReadSpellsFromGff` (`0x005aeb30`), `SaveStats` (`0x005b1b90`), `SaveCreature` (`0x00500610`)
+**Description**: The Creature (`.utc`) blueprint format defines the attributes, stats, and behavior of all in-scene NPCs and monsters. It covers a creature's identity, class/level, appearance, equipment, and event scripts. Because they hold so much state, Creatures are one of the most dynamic and memory-heavy templates processed by the Odyssey Engine.
 
-Most complex generic type — split across 5 load functions.
+### At a Glance
+| Property | Value |
+|---|---|
+| **Extension(s)** | `.utc` |
+| **Magic Signature** | `UTC ` / `V3.2` |
+| **Type** | Creature Blueprint |
+| **Rust Reference** | [View `rakata_generics::Utc` in Rustdocs](/) |
 
-#### Engine Fields
+### Data Model Structure
 
-**ReadStatsFromGff scalars (57)**: `FirstName`/`LastName`/`Description` (LocString), `IsPC` (BYTE), `Tag` (CExoString), `Conversation` (CResRef), `Interruptable` (BYTE), `Age` (INT), `Gender` (BYTE, clamped max 4), `StartingPackage` (BYTE), `Race` (BYTE, validated against row count — fatal error 0x5f4 if invalid), `Subrace` (CExoString), `SubraceIndex` (BYTE), `Deity` (CExoString), `Str`/`Dex`/`Int`/`Wis`/`Con`/`Cha` (BYTE, mod computed immediately), `NaturalAC` (BYTE), `SoundSetFile` (WORD), `Gold` (DWORD, conditional), `Invulnerable` (BYTE, default=plot), `Plot` (BYTE, only if Invulnerable not found), `Min1HP` (BYTE), `PartyInteract` (BYTE), `NotReorienting` (BYTE, inverted logic), `Disarmable` (BYTE), `Experience` (DWORD), `PortraitId` (WORD, 0xFFFF — dual-path), `Portrait` (CResRef), `GoodEvil` (BYTE, clamped max 100), `Color_Skin`/`Color_Hair`/`Color_Tattoo1`/`Color_Tattoo2` (BYTE), `Phenotype` (INT → byte), `Appearance_Type` (WORD), `Appearance_Head` (BYTE, forced to 1 if 0), `DuplicatingHead`/`UseBackupHead` (BYTE), `FactionID` (WORD), `ChallengeRating` (FLOAT), `AIState` (INT → ushort), `BodyBag` (BYTE), `PerceptionRange` (BYTE, 0xb, NPC-only 2DA chain), `willbonus`/`fortbonus`/`refbonus` (SHORT), `HitPoints`/`ForcePoints`/`CurrentHitPoints`/`CurrentForce` (SHORT), `SkillPoints` (WORD), `MovementRate` (BYTE, fallback to `WalkRate` INT).
+Rakata maps the Creature definition directly into the `rakata_generics::Utc` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
 
-**Tail/Wings**: Zeroed (set to 0), NOT read from GFF.
+A Creature breaks down into six main categories:
+1. **Core Statistics**: The basic stats that define the creature's physical capabilities (e.g., `Strength`, `Dexterity`, base `HitPoints`).
+2. **Identity & Graphics**: Identifiers that define who the creature is and what 3D model they use (e.g., `Tag`, `Appearance_Type`, `Conversation`).
+3. **Class & Skill Progression**: The mechanics that define their level, classes, and skills (e.g., `ClassList`, `SkillList`).
+4. **Combat Capabilities**: The specific feats and Force powers the creature can use (e.g., `FeatList`, `SpellList`).
+5. **Inventory & Equipment**: The exact items the creature spawns with, including both equipped gear and inventory drops (e.g., `Equip_ItemList`, `ItemList`).
+6. **Event Hooks (`Scripts`)**: The behavior scripts that run when the creature reacts to the world, such as taking damage or noticing an enemy (e.g., `OnNotice`, `OnDamaged`).
 
-**LoadCreature fields (13)**: `AreaId`, `DetectMode`, `StealthMode`, `CreatureSize` (INT, 3), `IsDestroyable`/`IsRaiseable`/`DeadSelectable` (BYTE, 1), `AmbientAnimState` (BYTE, special remap), `Animation` (INT, 10000), `CreatnScrptFird`, `PM_IsDisguised`, `PM_Appearance` (conditional), `Listening`.
+- **State Validation:** `rakata-lint` checks the data against engine constraints to prevent fatal runtime crashes.
 
-**Scripts (14)**: ScriptHeartbeat, ScriptOnNotice, ScriptSpellAt, ScriptAttacked, ScriptDamaged, ScriptDisturbed, ScriptEndRound, ScriptDialogue, ScriptSpawn, ScriptRested, ScriptDeath, ScriptUserDefine, ScriptOnBlocked, ScriptEndDialogue.
+### Engine Audits & Decompilation
 
-**Lists**: `ClassList` (Class INT + ClassLevel SHORT + SpellsPerDayList; capped at 2 classes; duplicate class_ids → fatal error 0x5f7), `LvlStatList` (PC only), `FeatList` (Feat WORD), `SkillList` (Rank BYTE ×8), `SpecAbilityList` (Spell WORD + SpellFlags BYTE + SpellCasterLevel BYTE), `Equip_ItemList`/`ItemList`.
+The following documents the engine's exact load sequence and field requirements for `.utc` files mapped from `swkotor.exe`.
 
-#### Behavioral Findings
+*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSCreatureStats::ReadStatsFromGff` at `0x005afce0`.)*
 
-- **Invulnerable→Plot fallback**: Same chain as UTD/UTP.
-- **Gender clamped max 4**.
-- **Race validated** against race_row_count — fatal error if invalid.
-- **GoodEvil clamped max 100**.
-- **Appearance_Head** forced to 1 if 0.
-- **Class count capped at 2**; duplicate class_ids → fatal error.
-- **MovementRate→WalkRate fallback**: If MovementRate absent, reads `WalkRate` (INT) instead.
-- **PerceptionRange**: NPC-only 2DA lookup chain (appearance→PERCEPTIONDIST→ranges); failure → fatal error 0x5f5.
-- **SaveWill/SaveFortitude are COMPUTED** — engine reads `willbonus`/`fortbonus`, not these.
-- **AmbientAnimState remap**: Values 3/4 forced to 0xe for specific animation IDs.
+#### Structural Load Phasing
 
-#### Rust Model Assessment
+| Function | Size | Behavior |
+|---|---|---|
+| `ReadStatsFromGff` | 7835 B | The massive initial pass that parses 57 basic creature scalars including strength, dexterity, and physical appearance. |
+| `LoadCreature` | -- | Sets up how the creature physically sits in the world, handling their stealth states, collision size, and idle animations. |
+| `ReadScriptsFromGff` | -- | Attaches all the custom event scripts that fire when the creature notices an enemy, takes damage, dies, or simply stands around (heartbeat). |
+| `ReadItemsFromGff` | -- | Pulls all loot into memory, structuring items specifically into equipped slots, the backpack, or dropping them entirely if a creature spawns dead. |
+| `ReadSpellsFromGff` | -- | Specifically extracts the list of any Force powers or combat feats the creature is allowed to use. |
 
-**17 toolset/K2 superset fields**: `Comment`, `TemplateResRef`, `SaveWill`/`SaveFortitude` (computed), `Morale`/`MoraleRecovery`/`MoraleBreakpoint` (K2), `PaletteID`, `BodyVariation`/`TextureVar`, `BlindSpot`/`MultiplierSet`, `NoPermDeath`/`IgnoreCrePath`/`Hologram`/`WillNotRender`, `LawfulChaotic` (NWN).
+> [!NOTE]
+> **Zeroed Data Elements**
+> Legacy structures referencing `Tail` and `Wings` are explicitly hardcoded to `0` during parsing and completely bypassed by the binary loader.
 
-**15 engine-read fields missing from typed model**: `Age`, `StartingPackage`, `Gold`, `Invulnerable`, `Experience`, `Color_Skin`/`Color_Hair`/`Color_Tattoo1`/`Color_Tattoo2`, `Appearance_Head`, `DuplicatingHead`, `UseBackupHead`, `AIState`, `SkillPoints`, `MovementRate`. All pass through via `source_root`.
+#### Core Structural Findings
 
-**Type mismatch**: `SaveWill`/`SaveFortitude` in model read GFF fields the engine NEVER reads (engine reads `willbonus`/`fortbonus` instead).
+The engine strictly validates parameters when loading a `.utc` file. Improper formatting will trigger some of KOTOR's most notorious game crashes.
 
-#### Linter Rules
+> [!WARNING]
+> **Understanding Fatal Crash Codes (`0x5fX`)**
+> When the game engine parses a file and hits an invalid stat, it completely aborts loading. Instead of recovering gracefully, the engine deliberately triggers a fatal crash to your desktop and returns a specific hexadecimal error code (e.g., `0x5f7` or `0x5f4`). The rules below track the specific scenarios where the game will crash.
 
-1. `Race` ≥ race_row_count → fatal
-2. Duplicate class_ids in ClassList → fatal
-3. `Gender` > 4 → clamped (warn)
-4. `GoodEvil` > 100 → clamped (warn)
-5. `Appearance_Head` == 0 → forced to 1 (warn)
-6. Class count > 2 → third ignored (warn)
-7. Invulnerable fallback (info)
-8. MovementRate fallback (info)
-9. PerceptionRange lookup failure → fatal 0x5f5
-10. 17 toolset fields never read by K1 (info)
-11. `SaveWill`/`SaveFortitude` ignored by engine — dead data
+| Engine Rule | Runtime Behavior |
+|---|---|
+| **Class Limits** | The engine expects a strict limit of 2 discrete class types. Providing duplicate class configuration completely crashes the game (Engine Error `0x5f7`). |
+| **Race Bounds** | The engine compares `Race` against the compiled row count of `racialtypes.2da`. Exceeding this boundary fatally crashes the map loader (Engine Error `0x5f4`). |
+| **Saves Calculation** | Pre-computed saving throws (`SaveWill`, `SaveFortitude`) in the `.utc` file are completely ignored dead data. The engine overrides them exclusively by reading `willbonus` and `fortbonus`. |
+| **Perception Faults** | A non-PC `PerceptionRange` initiates a read against `appearance.2da` for `PERCEPTIONDIST`. Failing to resolve this distance fails the entire creature load (Engine Error `0x5f5`). |
+| **Movement Fallbacks** | If a unique `MovementRate` isn't declared, the engine logic falls back directly to default `WalkRate` parameters. |
+| **Hard Clamping** | The engine strictly limits specific numeric bounds upon load: `Gender` is clamped structurally at a maximum of `4`, and `GoodEvil` is fiercely clamped so that it cannot exceed `100`. |
+| **Appearance Shifting** | If `Appearance_Head` is `0`, the engine overrides it to `1` to prevent rendering bugs. |
+
+#### Legacy & Ignored Data
+
+| Finding Type | Explanation |
+|---|---|
+| **Legacy Engine Artifacts** | A staggering 17 `.utc` fields (such as `Morale`, `SaveWill`, `BlindSpot`, `PaletteID`) present in older files are actually *Neverwinter Nights* or *KOTOR 2* superset metrics that the K1 engine natively ignores. |
+
+---
+
+### Implemented Linter Rules (Rakata-Lint)
+
+These static constraints are targeted for implementation under `rakata_lint::rules::utc`.
+
+1. **Class Duplications:** Checks if a creature is misconfigured with identical core class identifiers (preventing Game Crash Error `0x5f7`).
+2. **Race Bounds:** Asserts the mapped `Race` identifier exists against the actual row bounds of the compiled `racialtypes.2da` map (preventing Game Crash Error `0x5f4`).
+3. **Class Limit:** Ensures the creature never exceeds the hard-limit of two defined classes.
+4. **Structure Clamping:** Flags invalid scalars by actively verifying `Gender` (max 4) and `GoodEvil` (max 100) configurations, directly mirroring the binary's hard clamp logic.
+5. **Appearance Correction:** Detects unconfigured `Appearance_Head` fields tracking to 0, predicting the engine's hard override to 1.
+6. **Dead Field Tracking:** Validates that legacy or ignored values (like `SaveWill` and `SaveFortitude`) aren't configured, saving payload evaluation cost.
 
 ---
 

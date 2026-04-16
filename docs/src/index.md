@@ -1,25 +1,41 @@
 # Rakata
 
-Rakata is a high-performance, memory-safe toolkit for parsing, manipulating, and validating the proprietary file formats of the Odyssey engine (specifically tailored for *Star Wars: Knights of the Old Republic* and *The Sith Lords*). 
+Rakata is a clean-room Rust implementation of *Knights of the Old Republic* (KotOR) data formats and tooling. It provides a modular workspace designed for robust, type-safe, and canonical handling of Odyssey Engine game data.
 
-This Wiki serves as the definitive reference manual for **KOTOR Formats and Engine Behaviors**, designed to decouple format knowledge from the underlying rust source code.
+This Wiki serves as the definitive reference manual for **KOTOR Formats and Engine Behaviors**, designed to decouple format knowledge from the underlying Rust source code.
 
 ## Documentation Domains
 
 Rakata's documentation operates on two tiers: the **Software API** and the **Format Specifications**.
 
-### 1. The Rustdoc (Code API)
-If you are developing *against* the `rakata-core` or `rakata-lint` crates and need to know the semantic layout of types, functions, and the AST:
+## 1. The Workspace (Code API)
+
+The workspace is organized into focused crates and tools. If you are developing *against* Rakata and need to know the semantic layout of types, functions, and data structures, refer to the respective Rustdocs:
+
+### Libraries (`crates/`)
+- **`rakata-core`**: Foundational primitives (`ResRef`, `ResourceType`, `ResourceId`) and core utilities (encoding, filesystem, detection).
+- **`rakata-formats`**: Binary and text format readers/writers for 19 KotOR formats including GFF, ERF, RIM, KEY/BIF, MDL/MDX, TPC, TGA, and more.
+- **`rakata-generics`**: Typed wrappers around GFF-backed resources (all 13 types: UTW, UTC, UTI, etc.) with loss-aware conversion.
+- **`rakata-extract`**: Resource resolution logic, composite module handling (`.mod` + `_s.rim` + `_dlg.erf`), and game-wide resource access (`GameResources`).
+- **`rakata-lint`**: Comprehensive resource validation against engine-derived field schemas. Catches crash-causing mod errors across all formats before they hit the engine.
+- **`rakata-save`**: Save game parsing and modification logic.
+- **`rakata`**: Facade crate re-exporting the ecosystem.
+
+### Tools (`tools/`)
+- **`rakata-saveeditor`**: Desktop GUI application for editing save games.
+- **`vanilla-inspector`**: Corpus validation tool for testing format implementations against all vanilla game assets.
+
 > 🔗 **[View Rakata Rustdocs (Coming Soon)](/)**
 
-### 2. Format Specifications (This Wiki)
-If you need to understand the binary structure, the historical context of a format, or how the original `swkotor.exe` engine interprets bytes under the hood, you are in the right place!
+## 2. Format Specifications (This Wiki)
+The entire `formats/` specification manual effectively serves as Rakata's formal **Evidence Log**. If you need to understand binary structure, historical context, or how the original `swkotor.exe` engine interprets byte bounds under the hood (via Ghidra-backed engine constraints), you are in the right place!
 
-Navigate through the sidebar to explore:
-* **[Archive Formats](formats/archive_formats.md)** – Detailed overviews of ERF, RIM, and KEY/BIF encapsulation.
-* **[GFF Structure](formats/gff.md)** – The bedrock of KOTOR's data, including **[13 distinct Engine Audits](formats/engine_audits/intro.md)** derived directly from Ghidra tracing of the game executable.
+Navigate through the sidebar to explore our exhaustive, decoupled format libraries:
+* **[Archive Formats](formats/archive_formats.md)** – Detailed overviews of encapsulated containers (`BIF`, `KEY`, `ERF`, `RIM`).
+* **[GFF Structure](formats/gff.md)** – The bedrock of KOTOR's data, exposing the `13` distinct blueprint constraints (Creatures, Dialogues, Triggers, etc.).
 * **[3D Models & Mesh](formats/mdl_mdx.md)** – MDL/MDX structures and binary walkmesh topologies.
-* **[Textures & Audio](formats/texture_formats.md)** – Graphic compression and audio packaging standards.
+* **[Textures](formats/texture_formats.md) & [Audio](formats/audio_formats.md)** – Overviews detailing graphic compression (`TPC`, `DDS`) and MP3/Miles Sound System wrappers.
+* **[Text & Data Formats](formats/text_data_formats.md)** – Localized Talk Tables (`TLK`), rule mappings (`2DA`), and hierarchical layout geometries (`LYT`, `VIS`).
 
 ---
 *Ready to dive in? Head over to the [Goals & Roadmap](roadmap.md) to see where the project is heading, or look into the [Architecture](architecture.md) logic that powers the Rakata suite.*

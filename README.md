@@ -18,7 +18,7 @@ The workspace is organized into focused crates and tools:
 - **`rakata-formats`**: Binary and text format readers/writers for 19 KotOR formats including GFF, ERF, RIM, KEY/BIF, MDL/MDX, TPC, TGA, and more. See [FORMATS.md](docs/FORMATS.md).
 - **`rakata-generics`**: Typed wrappers around GFF-backed resources (all 13 types: UTW, UTC, UTI, etc.) with loss-aware conversion.
 - **`rakata-extract`**: Resource resolution logic, composite module handling (`.mod` + `_s.rim` + `_dlg.erf`), and game-wide resource access (`GameResources`).
-- **`rakata-lint`**: GFF resource validation against engine-derived field schemas. Catches crash-causing mod errors before they hit the engine.
+- **`rakata-lint`**: Comprehensive resource validation against engine-derived field schemas. Catches crash-causing mod errors across all formats before they hit the engine.
 - **`rakata-save`**: Save game parsing and modification logic.
 - **`rakata`**: Facade crate re-exporting the ecosystem.
 

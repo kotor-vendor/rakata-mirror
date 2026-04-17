@@ -1,0 +1,75 @@
+# Format Implementation Reference
+
+This launchpad tracks the implementation status of KotOR file formats across our parsing libraries (`rakata-formats`) and our strongly-typed wrappers (`rakata-generics`). 
+
+**Status Legend**:
+*   `Full`: Binary reader/writer implemented with roundtrip tests.
+*   `Generics`: Strongly-typed wrappers and linting schemas implemented.
+*   `Partial`: Basic parsing support, advanced features deferred.
+*   `Canonical`: Validated against vanilla KotOR (K1) runtime behavior.
+
+## Archive Formats
+| Format | Status | Notes |
+|---|---|---|
+| **[BIF](archives/bif.md)** | Full | Supports variable/fixed tables. Deterministic 4-byte payload alignment. `BZF` compression feature-gated. |
+| **[KEY](archives/key.md)** | Full | First-match lookup semantics (native verified). Duplicate key insertions ignored. |
+| **[ERF](archives/erf.md)** | Full | Supports `ERF`/`MOD`/`SAV`. Optional blank-block emission for MODs is explicit opt-in. |
+| **[RIM](archives/rim.md)** | Full | Supports `V1.0`. Offset fallback handled. Tight packing. |
+
+## GFF & Blueprints
+| Format | Status | Notes |
+|---|---|---|
+| **[GFF Structure](gff/index.md)** | Full | Core binary parity for structs/lists/fields. Localized strings supported. Stable list ordering. |
+| **Generics** | Generics | 13 typed blueprints completed: [ARE](gff/are.md), [DLG](gff/dlg.md), [GIT](gff/git.md), [IFO](gff/ifo.md), [UTC](gff/utc.md), [UTD](gff/utd.md), [UTE](gff/ute.md), [UTI](gff/uti.md), [UTM](gff/utm.md), [UTP](gff/utp.md), [UTS](gff/uts.md), [UTT](gff/utt.md), [UTW](gff/utw.md). Tied into `rakata-lint`. |
+
+## 3D Models & Walkmeshes
+| Format | Status | Notes |
+|---|---|---|
+| **[MDL/MDX](models/index.md)** | Full | Binary reader/writer with full geometry, node hierarchy, controllers, and MDX vertex data. ASCII reader/writer for modder interop. In-game verified. |
+| **[BWM / WOK](models/walkmesh.md)**| Full | `V1.0` binary tables (vertices, faces, materials, etc.). Strict bounds validation. |
+
+## Texture Formats
+| Format | Status | Notes |
+|---|---|---|
+| **[TPC](textures/tpc.md)** | Full | Container header/payload/footer. Canonical pixel-type mapping (DXT5 for type 4). Mip payload sizing matches native right-shift. |
+| **[DDS](textures/dds.md)** | Full | Supports standard D3D headers and K1-specific `CResDDS` prefix (20-byte metadata). |
+| **[TGA](textures/tga.md)** | Full | Reader normalizes to RGBA8888. Canonical mode rejects grayscale RLE. Lossless passthrough when source pixels are unmodified. |
+| **[TXI](textures/txi.md)** | Full | ASCII format. Case-insensitive command tokens (native verified). Coordinate block support. |
+
+## Text & Data Formats
+| Format | Status | Notes |
+|---|---|---|
+| **[2DA](text/2da.md)** | Full | Binary `V2.b`. |
+| **[TLK](text/tlk.md)** | Full | Strict language-aware decode/encode. Validated against `test.tlk`. |
+| **[VIS](text/vis.md)** | Full | ASCII format. Case-insensitive room normalization. Deterministic ordering. |
+| **[LYT](text/lyt.md)** | Full | ASCII format. Strict Windows-1252 text handling. Count-driven parsing. |
+| **[LTR](text/ltr.md)** | Full | `V1.0` headers. 28-char probability tables. |
+
+## Audio Formats
+| Format | Status | Notes |
+|---|---|---|
+| **[WAV](audio/wav.md)** | Full | Standard RIFF + KotOR SFX/VO obfuscation wrappers. MP3-in-WAV unwrapping support. |
+| **[LIP](audio/lip.md)** | Full | `V1.0` header + keyframes. Deterministic writer. |
+| **[SSF](audio/ssf.md)** | Full | `V1.1` header + 28-slot sound table. |
+
+## Missing / Deferred Formats
+
+These formats are currently unimplemented or do not yet have strongly-typed wrappers in `rakata-generics`.
+
+| Format | Status | Notes |
+|---|---|---|
+| **NCS / NSS** | Deferred | NWScript Source and Compiled bytecode. NCS decompilation is slated for future work via an independent pipeline. |
+| **GUI** | Deferred | Graphical User Interface layout blueprints (GFF). |
+| **JRL** | Deferred | Journal and quest tracking blueprints (GFF). |
+| **FAC** | Deferred | Faction mappings and reputations (GFF). |
+| **PTH** | Deferred | Pathfinding graphs and navigation waypoints (GFF). |
+| **ITP** | Deferred | Item Palette definitions (GFF). |
+| **BIK** | Deferred | Bink Video container (proprietary video format). Unlikely to be implemented natively. |
+
+## Provenance Policy
+
+Because this project seeks to achieve strict interoperability with a two-decade-old engine, mere "correctness" is insufficient. We guarantee **canonical behavior**.
+
+*   **Target**: Canonical vanilla *Star Wars: Knights of the Old Republic 1* (2003).
+*   **Engine Audits**: We do not guess how the engine behaves. Code is written exclusively from observed engine evidence notes derived from clean-room reverse engineering (via Ghidra/ret-sync). Every implementation choice is documented directly inside that format's specific page on this site.
+*   **Verification**: Behaviors are locked via deep integration tests against synthetic fixtures. If a parser perfectly round-trips an invalid file but the game engine rejects it, it is treated as a critical bug.

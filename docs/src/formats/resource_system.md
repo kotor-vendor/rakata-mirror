@@ -1,31 +1,75 @@
 # Resource System & Resolution
 
-Engine-native evidence for resource resolution behavior.
-All evidence from `swkotor.exe` (K1 GOG build) via Ghidra decompilation.
+The Odyssey Engine's resource resolution dictates exactly how the game searches for files when it needs to render a texture, load a module, or mount a script -- including the exact precedence logic when multiple mods attempt to overwrite the same asset.
 
-### TXI Sidecar Lookup (2026-02-15)
+---
 
-**Functions**: `CAurTextureBasic::Init` (`0x00422af0`), `Gob::EnableRenderBumpedOut` (`0x00448130`), `Material::Init` (`0x0047b110`), `AurResGet` (`0x0044c740`), `internal_AurResGet` (`0x0044c680`)
+## TXI Sidecar Lookup 
 
-TXI sidecar lookup is performed via `AurResGet(name, ".txi", ..., true)` across all three consumer paths (texture init, bump/texture attribute, material init). `AurResGet` forwards `(filename, extension)` into the global `aurGetResource` callback; no selected texture-source handle is passed through the API.
+Texture Extensions (TXIs) are independent ascii text configurations used to override material instructions for specific graphics.
 
-**Rust Impact**: Supports independent sidecar lookup model keyed by resref+type, not archive-instance coupling. Fixed independent-global TXI lookup behavior confirmed for resolver parity.
+### Engine Audits & Decompilation
 
-### Key/BIF Resolution Order (2026-02-15)
+The following documents the engine's exact load sequence for `TXI` sidecar files mapped from `swkotor.exe`.
 
-**Functions**: `CExoResMan::GetKeyEntryFromTable` (`0x004071a0`), `CExoResMan::GetKeyEntry` (`0x00407230`), `CExoKeyTable::FindKey` (`0x0040ec50`), `CExoKeyTable::AddKey` (`0x0040e990`)
+*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `AurResGet` at `0x0044c740`.)*
 
-- Key lookup iterates tables in fixed precedence and returns on first `FindKey` match.
-- `AddKey` checks for duplicates and logs ignore behavior; existing entry remains authoritative.
-- Canonical table-family order: `resource_directory -> erf(pass=1) -> rim -> erf(pass=2) -> fixed`, first match wins.
+| Pipeline Event | Ghidra Provenance & Engine Behavior |
+|---|---|
+| **Global Callback** | When the game needs a TXI file, it always routes through a global helper calling `AurResGet(name, ".txi", ..., true)`. Three different rendering systems use this exact same path to hunt for TXIs: `CAurTextureBasic::Init`, `Gob::EnableRenderBumpedOut`, and `Material::Init`. |
+| **Total Independence** | Because `AurResGet` only checks the raw filename and the `.txi` extension, it performs a totally fresh, global search through the game's file systems. It does not know or care where the parent texture actually came from (like a specific BIF archive). |
 
-**Rust Impact**: Supports `override > composite > key/bif` resolver mapping. Duplicate-key ignore semantics confirmed for KEY/BIF parity tests.
+> [!NOTE]
+> Because it is entirely independent from the parent texture handle, `swkotor.exe` supports pulling a TXI from the `/override` folder even if the parent texture was sourced natively from a `KEY/BIF` package. Rakata maintains this independent sidecar lookup model natively via the `rakata_extract::resolver::TextureWithTxiResult` logic to guarantee resolver parity.
 
-### Module Loading (2026-02-15)
+---
 
-**Function**: `CExoResMan::AsyncLoad` (`0x004094a0`)
+## Key/BIF Resolution Mapping
 
-Module load path checks `MODULES:<root>.mod` (MOD) and falls back to `<root>_s.rim` when MOD is absent; `_a.rim`/`_adx.rim` probes also appear in this flow.
+The engine has a strict hierarchical override order when hunting for identical overlapping resource identifiers across multiple virtual disk mounts.
 
-**Rust Impact**: Implemented in `CompositeModule`: `_a.rim` replaces `.rim`, `_adx.rim` is fallback when `_a.rim` is absent, plus `.mod`/`_s.rim` fallback policy.
+### Engine Audits & Decompilation
 
+The following documents the engine's exact resource directory search order mapped from `swkotor.exe`.
+
+*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CExoKeyTable::FindKey` at `0x0040ec50`.)*
+
+| Pipeline Event | Ghidra Provenance & Engine Behavior |
+|---|---|
+| **First-Match Exit** | When hunting for a file, the key table loops through standard folders in a hardcoded order. The second it finds a matching file name, `FindKey` returns success and completely ignores any duplicates hiding deeper in other archives. |
+| **Duplicate Checking** | During startup, the engine's `AddKey` function actually scans for duplicates. If it finds one, it ignores it, permanently locking in the file that had the higher resolution priority. |
+
+> [!TIP]
+> **Resolution Priority:** \
+> `resource_directory` (Override folder) → `ERF` (Pass 1) → `RIM` → `ERF` (Pass 2) → `Fixed / Archive`
+
+---
+
+## Module Loading Priorities
+
+Modules orchestrate KOTOR's area hubs. They are layered collections of ERF/RIM files functioning as a localized state.
+
+### Composition Loading Precedence
+
+Because KOTOR modules are often fragmented into multiple discrete archive files (e.g., separating rigid layouts from variable area dialog), it uses the following concrete precedence when constructing a single "virtual" module (the order below lists the highest priority target first). 
+
+**1. `<root>_dlg.erf`** (K2 Dialog overrides) \
+**2. `<root>_s.rim`** (Supplemental properties) \
+**3. `<root>_a.rim`** (Base Area) if present, ELSE `<root>_adx.rim` (Extended Area) if present, ELSE `<root>.rim` (Main/Vanilla) \
+**4. `<root>.mod`** (Single-file Mod archive)
+
+> [!TIP]
+> **Rust Integration**
+> The `rakata-extract` crate natively replicates this exact priority order through the `CompositeModule` struct. When you pass a directory path to `CompositeModule::load_from_directory`, it automatically scans the folder and merges the `_dlg`, `_s`, `_a` / `_adx`, and base `.mod` files together using the engine's strict precedence hierarchy.
+
+### Engine Audits & Decompilation
+
+The following documents the engine's exact load sequence for module assemblies mapped from `swkotor.exe`.
+
+*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CExoResMan::AsyncLoad` at `0x004094a0`.)*
+
+| Pipeline Event | Ghidra Provenance & Engine Behavior |
+|---|---|
+| **Primary MOD Search** | The game natively attempts to load the highest-level package by explicitly targeting the `MODULES:<root>.mod` path first. |
+| **RIM Fallback Chains** | If the `.mod` file doesn't exist, the system catches the failure and immediately shifts to look for the `<root>_s.rim` fallback. |
+| **Area Extension Probes** | Throughout the module loading process, the engine actively probes for the `<root>_a.rim` and `<root>_adx.rim` extension files to violently merge in the physical area geometry. |

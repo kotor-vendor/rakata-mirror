@@ -1,1 +1,0 @@
-# Notes &amp; Speculations

@@ -20,6 +20,8 @@ At the raw binary level, `.mdx` data is strictly an interleaved buffer. Variable
 
 ### Engine Audits & Decompilation
 
+> **Deep Dive**: For an exhaustive archive of the Ghidra decompilation notes detailing the exact byte-level layout of the binary MDL/MDX format and engine loading pipeline, refer to the [Raw MDL Decompilation Archive](../../internals/raw_mdl_decompilation.md).
+
 The following documents the engine's exact load sequence and structure for `.mdx` interleaved data pipelines mapped from `swkotor.exe`.
 
 *(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `InputBinary::Read` (`0x004a1230`) and `InputBinary::ResetMdlNode` (`0x004a0900`).)*

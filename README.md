@@ -15,7 +15,7 @@ The workspace is organized into focused crates and tools:
 ### Libraries (`crates/`)
 
 - **`rakata-core`**: Foundational primitives (`ResRef`, `ResourceType`, `ResourceId`) and core utilities (encoding, filesystem, detection).
-- **`rakata-formats`**: Binary and text format readers/writers for 19 KotOR formats including GFF, ERF, RIM, KEY/BIF, MDL/MDX, TPC, TGA, and more. See [FORMATS.md](docs/FORMATS.md).
+- **`rakata-formats`**: Binary and text format readers/writers for 19 KotOR formats including GFF, ERF, RIM, KEY/BIF, MDL/MDX, TPC, TGA, and more. See [FORMATS](docs/src/formats/index.md).
 - **`rakata-generics`**: Typed wrappers around GFF-backed resources (all 13 types: UTW, UTC, UTI, etc.) with loss-aware conversion.
 - **`rakata-extract`**: Resource resolution logic, composite module handling (`.mod` + `_s.rim` + `_dlg.erf`), and game-wide resource access (`GameResources`).
 - **`rakata-lint`**: Comprehensive resource validation against engine-derived field schemas. Catches crash-causing mod errors across all formats before they hit the engine.
@@ -35,11 +35,11 @@ The workspace is organized into focused crates and tools:
 
 ## Documentation
 
-- **[Architecture](docs/ARCHITECTURE.md)**: Workspace boundaries and design principles.
-- **[Format Support](docs/FORMATS.md)**: Implementation status and provenance for K1 formats.
-- **[Roadmap](docs/ROADMAP.md)**: Implementation phases and future goals.
-- **[Contributing](docs/CONTRIBUTING.md)**: Licensing, clean-room policy, and testing standards.
-- **[Legal & Compliance](docs/LEGAL.md)**: Interoperability statutes and project intent.
+- **[Architecture](docs/src/architecture.md)**: Workspace boundaries and design principles.
+- **[Format Support](docs/src/formats/index.md)**: Implementation status and provenance for K1 formats.
+- **[Roadmap](docs/src/roadmap.md)**: Implementation phases and future goals.
+- **[Contributing](docs/src/contributing.md)**: Licensing, clean-room policy, and testing standards.
+- **[Legal & Compliance](docs/src/legal.md)**: Interoperability statutes and project intent.
 
 ## License
 

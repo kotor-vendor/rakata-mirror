@@ -6,7 +6,7 @@ Rakata is free and open-source software (FOSS), licensed under GPL-3.0-or-later.
 
 ## Project Overview
 
-`rakata-rs` is a modular workspace designed to provide robust, type-safe, and canonical handling of KotOR game data. It targets the **canonical vanilla KotOR 1 (K1)** behavior as the primary source of truth (support for KOTOR2/TSL pending).
+`rakata` is a modular workspace designed to provide robust, type-safe, and canonical handling of KotOR game data. It targets the **canonical vanilla KotOR 1 (K1)** behavior as the primary source of truth (support for KOTOR2/TSL pending).
 
 ## Workspace Structure
 

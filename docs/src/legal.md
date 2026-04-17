@@ -1,15 +1,16 @@
 # Legal & Compliance
 
-**Disclaimer:** The maintainers of this project are not lawyers. The following information references specific legal statutes regarding interoperability and reverse engineering to demonstrate this project's commitment to lawful development.
+**Disclaimer:** We aren't lawyers! The following information references specific legal statutes regarding software interoperability and reverse engineering simply to clearly demonstrate our commitment to strictly lawful development.
 
-## 1. Project Intent
-**rakata-rs** is an open-source research project and software library designed to facilitate **interoperability** with the data formats used by the game *Star Wars: Knights of the Old Republic* (KOTOR).
+## Project Intent
 
-* **Goal:** To allow users to access, read, and modify their own legally purchased game files on modern operating systems (Linux/Windows) using open-source tools.
-* **No Pyramiding:** This project does **not** bypass, strip, or defeat any Digital Rights Management (DRM) or encryption intended to control access to the game's executable. It solely parses static data files (e.g., `.rim`, `.bif`, `.mdl`) for the purpose of compatibility.
-* **No Assets:** This repository does **not** contain, distribute, or host any copyrighted assets (art, sound, proprietary code, or binaries) owned by the original rights holders. Users must provide their own legally obtained copy of the game to use this software.
+**Rakata** is an open-source research project and software library strictly designed to build **interoperability** with the data formats used by *Star Wars: Knights of the Old Republic* (KOTOR).
 
-## 2. Legal Basis for Reverse Engineering
+* **Our Goal:** We want to empower users to access, read, edit, and safely modify their own legally purchased game files on modern operating systems using open-source tools.
+* **No DRM Circumvention:** This project completely avoids the game executable. We do **not** bypass, strip, or defeat any Digital Rights Management (DRM) or software encryption. We solely parse static data files (like `.rim`, `.bif`, and `.mdl` files) for the pure purpose of compatibility.
+* **No Pirated Assets:** This repository does **not** contain, distribute, or host any copyrighted game assets (art, sound, proprietary code, or binaries) owned by the original rights holders. You must supply your own legally obtained copy of the game to do anything useful with this software.
+
+## Legal Basis for Reverse Engineering
 
 This project operates under the specific "Interoperability" exceptions provided by copyright law in major jurisdictions:
 
@@ -28,8 +29,9 @@ Under **Directive 2009/24/EC** (Legal Protection of Computer Programs), this pro
 > * (b) the information necessary to achieve interoperability has not previously been readily available...
 > * (c) these acts are confined to the parts of the original program which are necessary to achieve interoperability.
 
-## 3. Acknowledgements
-Portions of the file format logic were originally derived from research by the [PyKotor](https://github.com/PyKotor/PyKotor) project (licensed under LGPLv3) and verified against original game binaries using clean-room reverse engineering techniques (Ghidra/ret-sync).
+## Acknowledgements
 
-* This project is licensed under **GPLv3**.
-* *Star Wars: Knights of the Old Republic* is a trademark of its respective owners. This project is not affiliated with, endorsed by, or connected to Bioware, LucasArts, or Disney.
+Portions of the initial file format logic were originally derived from research by the awesome [PyKotor](https://github.com/PyKotor/PyKotor) project (licensed under LGPL-3.0-or-later) and verified against original game binaries using clean-room reverse engineering techniques (via Ghidra and ret-sync).
+
+* This project is open-source and licensed under **GPL-3.0-or-later**.
+* *Star Wars: Knights of the Old Republic* is a trademark of its respective owners. This passion project is not affiliated with, endorsed by, or connected to Bioware, LucasArts, or Disney in any way.

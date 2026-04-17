@@ -5,6 +5,6 @@ src = "src"
 title = "Rakata Documentation"
 
 [output.html]
-git-repository-url = "https://codeberg.org/synchro/rakata"
-edit-url-template = "https://codeberg.org/synchro/rakata/edit/main/{path}"
+git-repository-url = "https://codeberg.org/Synchro/rakata"
+edit-url-template = "https://codeberg.org/Synchro/rakata/edit/main/{path}"
 mathjax-support = false

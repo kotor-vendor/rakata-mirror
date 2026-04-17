@@ -22,6 +22,7 @@ An Encounter breaks down into four main categories:
 
 - **Model Validation:** `rakata-lint` checks the data against engine constraints to prevent fatal runtime crashes.
 
+
 ### Engine Audits & Decompilation
 
 The following information documents the engine's exact load sequence and field requirements for `.ute` files mapped from `swkotor.exe`. 
@@ -62,6 +63,7 @@ The engine rigorously evaluates geometric and spatial boundaries. Improper defin
 |---|---|
 | **Passive Legacy Artifacts** | Unused fields left over from older tools or Odyssey branches (e.g., `TemplateResRef`, `Comment`, `PaletteID`) are completely dark. The engine inherently ignores them. |
 | **Superseded Legacy Fields** | The static `Difficulty` field is a completely inactive legacy metric as long as `DifficultyIndex` maps to a valid row inside `encdifficulty.2da`. |
+
 
 ---
 

@@ -21,6 +21,7 @@ A Waypoint breaks down into three main categories:
 
 - **State Validation:** `rakata-lint` checks the data against engine constraints to prevent runtime bugs or dead data paths.
 
+
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence and field requirements for `.utw` files mapped from `swkotor.exe`. 
@@ -48,6 +49,7 @@ The following documents the engine's exact load sequence and field requirements 
 | Finding Type | Explanation |
 |---|---|
 | **Superseded Legacy Fields** | Older asset revisions pad the file with fields like `TemplateResRef`, `Appearance`, `PaletteID`, `Comment`, `LinkedTo`, and `Description`. The KOTOR engine completely ignores these. |
+
 
 ---
 

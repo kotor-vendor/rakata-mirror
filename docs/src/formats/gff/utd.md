@@ -22,6 +22,7 @@ A Door breaks down into four main categories:
 
 - **Active Validation:** `rakata-lint` enforces checks against missing keys or invalid transition references before a module ever reaches the game engine.
 
+
 ### Engine Audits & Decompilation
 
 The following information documents the engine's exact load sequence and field requirements for `.utd` files mapped from `swkotor.exe`. 
@@ -54,6 +55,7 @@ The `CSWSDoor` parser natively guarantees strict state adjustments upon parsing.
 | Finding Type | Explanation |
 |---|---|
 | **Legacy Engine Artifacts** | 7 explicitly mapped template structures (like `AnimationState`, `NotBlastable`, `OpenLockDiff`) are *Neverwinter Nights* or *KOTOR 2* legacy dependencies inherently ignored by the K1 parser. |
+
 
 ---
 

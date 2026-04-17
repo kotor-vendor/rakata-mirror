@@ -23,6 +23,7 @@ A Sound Object breaks down into five main categories:
 
 - **State Validation:** `rakata-lint` checks the data against engine constraints to prevent runtime bugs.
 
+
 ### Engine Audits & Decompilation
 
 *(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSSoundObject::Load` at `0x005c9040`.)*
@@ -50,6 +51,7 @@ Sound Objects represent one of the most streamlined parsers in the engine. They 
 | Finding Type | Explanation |
 |---|---|
 | **Legacy Engine Artifacts** | Some older tools and legacy file revisions include values like `TemplateResRef`, `LocName`, `Comment`, `Elevation`, `Priority`, and `PaletteID`. These are artifacts from other Odyssey Engine branches (like Neverwinter Nights) and the KOTOR engine never evaluates them natively. |
+
 
 ---
 

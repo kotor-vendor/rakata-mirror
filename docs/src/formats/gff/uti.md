@@ -22,6 +22,7 @@ An Item breaks down into four main categories:
 
 - **Model Validation:** `rakata-lint` checks the data against engine constraints to prevent fatal runtime crashes.
 
+
 ### Engine Audits & Decompilation
 
 The following information documents the engine's exact load sequence and field requirements for `.uti` files mapped from `swkotor.exe`. 
@@ -68,6 +69,7 @@ These rules are documented for engine parity but are not yet implemented into `r
 2. **Model Truncation Safety:** *(Pending)* Throws a validation error if `ModelVariation` statically rests at `0` to prevent runtime geometric wrapping to `1`.
 3. **Dead Body Overrides:** *(Pending)* Flags redundant definitions of `BodyVariation` to eliminate `baseitems.2da` duplicate resolution.
 4. **Valid Capability Bounds:** *(Pending)* Scans all properties directly ensuring `PropertyName`, `UpgradeType` (`0xFF`), and `UsesPerDay` (`0xFF`) meet standard operational targets.
+
 
 ---
 

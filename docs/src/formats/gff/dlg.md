@@ -16,9 +16,12 @@ Rakata parses the raw GFF structure into the `rakata_generics::Dlg` struct.
 - **Typestate Extraction:** By extracting the loosely-typed GFF binary into a strict Rust struct, Rakata replaces unsafe dynamic string queries with compile-time guaranteed data types (such as `DlgAnimation` and `DlgCamera` models).
 - *(Note: `rakata-lint` does not currently implement behavioral validation for `.dlg` formats.)*
 
+
 ### Engine Audits & Decompilation
 
-The following information documents the KOTOR engine's exact load sequence and field requirements for `.dlg` files. All behavior was mapped from `swkotor.exe` (`0x005a2ae0`, `CSWSDialog::LoadDialog`).
+The following documents the engine's exact load sequence and field requirements for `.dlg` files mapped from `swkotor.exe`.
+
+*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSDialog::LoadDialog` (`0x005a2ae0`), cascading through `LoadDialogBase` (`0x005a11c0`) and `LoadDialogCamera` (`0x005a1ab0`).)*
 
 The `LoadDialog` subroutine processes the root-level conversation configuration before iterating over the heavily nested `EntryList` and `ReplyList`. For each of those conversational nodes, it delegates parsing to `LoadDialogBase` (for text and scripts) and `LoadDialogCamera` (for viewport directions). 
 
@@ -69,6 +72,7 @@ Dialogues operate as highly interconnected link-lists.
 #### Ancillary Configuration Lists
 - **AnimList**: Defines custom `Participant` models and their accompanying `Animation` (`WORD`) action index to loop.
 - **StuntList**: Dictates which `StuntModel` should proxy standard rendering behavior for a given `Participant`.
+
 
 ---
 

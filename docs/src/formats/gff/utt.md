@@ -22,6 +22,7 @@ A Trigger breaks down into four main categories:
 
 - **State Validation:** `rakata-lint` checks the GFF structure directly against the constraints the engine expects.
 
+
 ### Engine Audits & Decompilation
 
 *(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSTrigger::LoadTrigger` at `0x0058da80`.)*
@@ -50,6 +51,7 @@ A Trigger breaks down into four main categories:
 |---|---|
 | **Legacy Engine Artifacts** | As with other templates, older asset revisions include `TemplateResRef`, `Comment`, `PaletteID`, and `PartyRequired`. The engine completely ignores these. |
 | **Superseded Legacy Fields** | Older asset revisions typically map `TrapDetectDC` and `DisarmDC` in the `.utt` file itself, but the engine ignores them -- it calculates DCs dynamically using the rules in the `.2da` files instead. |
+
 
 ---
 

@@ -23,6 +23,7 @@ A Placeable breaks down into five main categories:
 
 - **State Validation:** `rakata-lint` checks the data against engine constraints to prevent runtime bugs.
 
+
 ### Engine Audits & Decompilation
 
 *(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSPlaceable::LoadPlaceable` at `0x00585670`.)*
@@ -52,6 +53,7 @@ Because Placeables act as physical junctions for event hooking, they expose a ma
 | Finding Type | Explanation |
 |---|---|
 | **Legacy Engine Artifacts** | Placeable binaries are littered with legacy metrics from older tools or other Odyssey games (`Comment`, `OpenLockDiff`, `Interruptable`, `Type`, `PaletteID`). The physical KOTOR engine constructor entirely ignores these. |
+
 
 ---
 

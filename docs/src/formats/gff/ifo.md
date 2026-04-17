@@ -15,9 +15,12 @@
 Rakata parses the raw GFF structure into the `rakata_generics::Ifo` struct.
 - *(Note: `rakata-lint` does not currently implement behavioral validation for `.ifo` formats.)*
 
+
 ### Engine Audits & Decompilation
 
-The following information documents the KOTOR engine's exact load sequence and field requirements for `.ifo` files. All behavior was mapped from `swkotor.exe` (`0x004c9050`, `CSWSModule::LoadModuleStart`).
+The following documents the engine's exact load sequence and field requirements for `.ifo` files mapped from `swkotor.exe`.
+
+*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSModule::LoadModuleStart` at `0x004c9050`.)*
 
 #### Global State Configurations
 
@@ -52,6 +55,7 @@ Certain blocks of data inside the `.ifo` are deliberately evaluated *only* when 
 | **Player / Mod Variables** | Structures like `Mod_PlayerList`, `Mod_Tokens`, `VarTable`, and the `EventQueue` are strictly bypassed unless natively evaluated under `is_save_game` conditions. |
 | **Area Overrides** | The `Mod_Area_list` technically supports arrays (for NWN legacy), but KOTOR strictly enforces a single active area boundary. The secondary `ObjectId` within this specific array is only ever read natively inside a save state flow. |
 | **Legacy Hak De-sync** | "Hak Packs" are custom override archives natively used in *Neverwinter Nights* (the engine's predecessor). While KOTOR's save routine (`SaveModuleIFOStart`) blindly writes a `Mod_Hak` string into save-games as leftover legacy behavior, the actual load cycle (`LoadModuleStart`) completely ignores it. Modders cannot use this field to hook custom archives. |
+
 
 ---
 

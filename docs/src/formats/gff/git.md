@@ -16,9 +16,12 @@ Rakata parses the raw GFF structure into the `rakata_generics::Git` struct.
 - **Typestate Extraction:** By extracting the loosely-typed GFF binary into a strict Rust struct, Rakata inherently standardizes all 13 object sub-lists, creating deterministic representations of `GitCreature`, `GitDoor`, `GitPlaceable`, etc.
 - *(Note: `rakata-lint` does not currently implement behavioral validation for `.git` formats.)*
 
+
 ### Engine Audits & Decompilation
 
-The following information documents the KOTOR engine's exact load sequence and field requirements for `.git` files. All behavior was mapped from `swkotor.exe` (`0x0050dd80`, `CSWSArea::LoadGIT`).
+The following documents the engine's exact load sequence and field requirements for `.git` files mapped from `swkotor.exe`.
+
+*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSArea::LoadGIT` at `0x0050dd80`.)*
 
 The `LoadGIT` subroutine is a massive dispatcher. It evaluates 3 immediate root scalars before handing off evaluation to 13 distinct object-list loaders mapping entities. Crucially, the flag `UseTemplates` dominates this process by dictating whether these lists refer to external files or contain fully inline entity data.
 
@@ -69,6 +72,7 @@ Standard loaders evaluate the generic `ObjectId`, process the localized position
 
 - **AreaProperties:** Orchestrates stealth behavior state tracking and dynamic audio states. It physically reads `AmbientSndDayVol` / `AmbientSndNitVol` and explicitly truncates their `INT` declarations into a single native runtime byte value.
 - **AreaMap:** Strict binary blobs evaluating rendering properties (`AreaMapData`). It is absolutely bypassed during fresh loads, only executed conditionally during save-game states.
+
 
 ---
 

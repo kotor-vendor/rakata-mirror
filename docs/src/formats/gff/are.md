@@ -14,21 +14,24 @@ The Area (`.are`) blueprint format operates as the static environmental foundati
 
 Rakata maps the Area definition directly into the `rakata_generics::Are` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
 
+
 ### Engine Audits & Decompilation
 
-The following information documents the KOTOR engine's exact load sequence and field requirements for `.are` files. All behavior was mapped from `swkotor.exe` (`0x0050e190`, `CSWSArea::LoadArea`).
+The following documents the engine's exact load sequence and field requirements for `.are` files mapped from `swkotor.exe`.
+
+*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSArea::LoadArea` at `0x0050e190`.)*
 
 The initial `LoadArea` dispatch branches out to parse the `.are` GFF, `.lyt` layout, `.git` instance tracking, and `.pth` bounds. The engine processes roughly 61 scalar fields, 4 scripts, 3 lists, and a nested minigame struct natively within the `LoadAreaHeader` subroutine.
 
 #### Core Environmental Identity
 
-| Field Category | Engine Property & Type | Notable Default or Behavioral Quirk |
-|---|---|---|
-| **Identity** | `Name` (LocString), `Comments` (String), `ID` (Int) | Standard definition strings. |
-| **Identity** | `Tag` (String) | **Lowercased on load** (via `CExoString::LowerCase`). The only tag to behave this way! |
-| **Scripts** | `OnHeartbeat`, `OnUserDefined`, `...` | `CResRef` script payloads. |
-| **State Flags** | `Flags` (DWord) | `Bit 0` explicitly marks an `Interior` environment. |
-| **State Flags** | `RestrictMode` (Byte) | **Hardcoded Event:** Changing this to a non-zero value during gameplay forces `CSWPartyTable::UnstealthParty`. |
+| Field Category | Engine Property & Behavioral Quirk |
+|---|---|
+| **Identity** | `Name` (LocString), `Comments` (String), `ID` (Int) -> Standard definition strings. |
+| **Identity** | `Tag` (String) -> **Lowercased on load** (via `CExoString::LowerCase`). The only tag to behave this way! |
+| **Scripts** | `OnHeartbeat`, `OnUserDefined`, `...` -> `CResRef` script payloads. |
+| **State Flags** | `Flags` (DWord) -> `Bit 0` explicitly marks an `Interior` environment. |
+| **State Flags** | `RestrictMode` (Byte) -> **Hardcoded Event:** Changing this to a non-zero value during gameplay forces `CSWPartyTable::UnstealthParty`. |
 
 > [!NOTE]
 > **Internal Weather Truncation**
@@ -71,6 +74,7 @@ KOTOR handles dynamic sunlight constraints separately between Sun and Moon.
 | `MovementPerSec` | Scales to `6.0` (Swoops), `90.0` (Turrets), or `0.0` otherwise! |
 | `Bump_Plane` | Bounds are heavily clamped to `0..3`. |
 | Nested Arrays | The struct natively requires sub-struct `Player` arrays (Models, Camera, Axes) and `Enemy/Obstacles` lists to operate properly. |
+
 
 ---
 

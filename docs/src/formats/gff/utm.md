@@ -21,6 +21,7 @@ A Merchant breaks down into three main categories:
 
 - **State Validation:** `rakata-lint` checks the data against engine constraints to ensure merchants don't silently fail during initialization.
 
+
 ### Engine Audits & Decompilation
 
 Because `.utm` evaluating is structurally straightforward, the engine bypasses heavy memory allocations and maps fields in an incredibly fast iteration.
@@ -49,6 +50,7 @@ Because `.utm` evaluating is structurally straightforward, the engine bypasses h
 | Finding Type | Explanation |
 |---|---|
 | **Legacy Interface Configurations** | Some older tools expose positional values like `Repos_PosX` or `Repos_PosY` inherited from other Odyssey games, but the engine completely ignores them. The game physically builds its shop UI dynamically when you open it, rendering those grid coordinates totally useless. |
+
 
 ---
 

@@ -24,6 +24,7 @@ A Creature breaks down into six main categories:
 
 - **State Validation:** `rakata-lint` checks the data against engine constraints to prevent fatal runtime crashes.
 
+
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence and field requirements for `.utc` files mapped from `swkotor.exe`.
@@ -67,6 +68,7 @@ The engine strictly validates parameters when loading a `.utc` file. Improper fo
 | Finding Type | Explanation |
 |---|---|
 | **Legacy Engine Artifacts** | A staggering 17 `.utc` fields (such as `Morale`, `SaveWill`, `BlindSpot`, `PaletteID`) present in older files are actually *Neverwinter Nights* or *KOTOR 2* superset metrics that the K1 engine natively ignores. |
+
 
 ---
 

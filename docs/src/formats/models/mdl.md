@@ -35,7 +35,7 @@ The engine determines exact node allocations using a rigid bitflag header.
 
 ### Engine Audits & Decompilation
 
-> **Deep Dive**: For an exhaustive archive of the Ghidra decompilation notes detailing the exact byte-level layout of the binary MDL format and engine loading pipeline, refer to the [Raw MDL Decompilation Archive](../../internals/raw_mdl_decompilation.md).
+> **Deep Dive**: For an exhaustive archive of the Ghidra decompilation notes detailing the exact byte-level layout of the binary MDL format and engine loading pipeline, refer to the [MDL & MDX Deep Dive](../../internals/mdl_deep_dive.md).
 
 The following information documents the engine's exact load sequence for genuine Binary MDL models. All behavior was mapped from natively analyzing `swkotor.exe` execution pipelines via Ghidra.
 

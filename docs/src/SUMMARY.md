@@ -51,4 +51,4 @@
 
 - [Engine Internals](internals/index.md)
   - [GFF List Corruption](internals/gff_list_corruption.md)
-  - [Raw MDL Decompilation Logs](internals/raw_mdl_decompilation.md)
+  - [MDL & MDX Deep Dive](internals/mdl_deep_dive.md)

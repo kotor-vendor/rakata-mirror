@@ -8,7 +8,7 @@
 | **Extension(s)** | `.uts` |
 | **Magic Signature** | `UTS ` / `V3.2` |
 | **Type** | Sound Object Blueprint |
-| **Rust Reference** | [View `rakata_generics::Uts` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_generics::Uts` in Rustdocs](/rakata/api/rakata_generics/uts/) |
 
 ### Data Model Structure
 

@@ -8,7 +8,7 @@
 | **Extension(s)** | `.utw` |
 | **Magic Signature** | `UTW ` / `V3.2` |
 | **Type** | Waypoint Blueprint |
-| **Rust Reference** | [View `rakata_generics::Utw` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_generics::Utw` in Rustdocs](/rakata/api/rakata_generics/utw/) |
 
 ### Data Model Structure
 

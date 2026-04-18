@@ -7,7 +7,7 @@ This document catalogs derived or computable fields specifically impacting TriMe
 |---|---|
 | **Extension(s)** | `.mdl` |
 | **Domain** | Geometry Math / Model Reconstruction |
-| **Rust Reference** | [View `rakata_formats::MdlNodeTriMesh` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::MdlNodeTriMesh` in Rustdocs](/rakata/api/rakata_formats/) |
 
 ### Data Model Structure
 

@@ -8,7 +8,7 @@ TGA is the standard uncompressed image format utilized by the engine, typically 
 | **Extension(s)** | `.tga` |
 | **Magic Signature** | Truevision Standard |
 | **Type** | Uncompressed RGB/A Raster |
-| **Rust Reference** | [View `rakata_formats::Tga` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Tga` in Rustdocs](/rakata/api/rakata_formats/tga/) |
 
 ### Data Model Structure
 

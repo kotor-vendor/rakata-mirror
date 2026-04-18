@@ -8,7 +8,7 @@ The Item (`.uti`) blueprint serves as the central data model for all tangible lo
 | **Extension(s)** | `.uti` |
 | **Magic Signature** | `UTI ` / `V3.2` |
 | **Type** | Item Blueprint |
-| **Rust Reference** | [View `rakata_generics::Uti` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_generics::Uti` in Rustdocs](/rakata/api/rakata_generics/uti/) |
 
 ### Data Model Structure
 

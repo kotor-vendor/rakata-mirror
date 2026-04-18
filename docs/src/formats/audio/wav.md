@@ -8,7 +8,7 @@ While standard RIFF WAV files are supported, KOTOR utilizes a multi-tiered routi
 | **Extension(s)** | `.wav` |
 | **Magic Signature** | `RIFF` |
 | **Type** | Streamed / Buffered Audio |
-| **Rust Reference** | [View `rakata_formats::Wav` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Wav` in Rustdocs](/rakata/api/rakata_formats/wav/) |
 
 ### Engine Audits & Decompilation
 

@@ -8,7 +8,7 @@ LTR files contain matrices defining the probabilistic sequence groupings of lett
 | **Extension(s)** | `.ltr` |
 | **Magic Signature** | `LTR ` / `V1.0` |
 | **Type** | Naming State Matrix |
-| **Rust Reference** | [View `rakata_formats::Ltr` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Ltr` in Rustdocs](/rakata/api/rakata_formats/ltr/) |
 
 ### Data Model Structure
 

@@ -8,7 +8,7 @@ Think of the KEY file as the absolute master table of contents governing the ent
 | **Extension(s)** | `.key` |
 | **Magic Signatures** | `KEY ` (version `V1  `) |
 | **Type** | Archive Global Index |
-| **Rust Reference** | [View `rakata_formats::Key` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Key` in Rustdocs](/rakata/api/rakata_formats/key/) |
 
 ## Data Model Structure
 

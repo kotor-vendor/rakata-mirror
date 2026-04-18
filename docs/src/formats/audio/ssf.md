@@ -8,7 +8,7 @@ Sound sets map specific generic triggers (e.g. "Battle Cry", "Agony", "Selected"
 | **Extension(s)** | `.ssf` |
 | **Magic Signature** | None |
 | **Type** | Enum-String Mapping |
-| **Rust Reference** | [View `rakata_formats::Ssf` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Ssf` in Rustdocs](/rakata/api/rakata_formats/ssf/) |
 
 ### Data Model Structure
 

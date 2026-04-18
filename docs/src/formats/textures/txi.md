@@ -8,7 +8,7 @@ TXI files (or TPC appended arrays) are highly forgiving plain-text metadata bloc
 | **Extension(s)** | `.txi` |
 | **Magic Signature** | None |
 | **Type** | ASCII Configuration Strings |
-| **Rust Reference** | [View `rakata_formats::Txi` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Txi` in Rustdocs](/rakata/api/rakata_formats/txi/) |
 
 ### Data Model Structure
 

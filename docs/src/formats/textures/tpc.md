@@ -8,7 +8,7 @@ TPC is the proprietary bundled texture format created by BioWare. It contains th
 | **Extension(s)** | `.tpc` |
 | **Magic Signature** | None |
 | **Type** | Compressed Texture Pack |
-| **Rust Reference** | [View `rakata_formats::Tpc` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Tpc` in Rustdocs](/rakata/api/rakata_formats/tpc/) |
 
 ### Data Model Structure
 

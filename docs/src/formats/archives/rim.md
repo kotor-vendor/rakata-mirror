@@ -8,7 +8,7 @@ RIM files operate as a radically leaner alternative to ERFs. They are used exclu
 | **Extension(s)** | `.rim` |
 | **Magic Signatures** | `RIM ` (version `V1.0`) |
 | **Type** | Lightweight Archive |
-| **Rust Reference** | [View `rakata_formats::Rim` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Rim` in Rustdocs](/rakata/api/rakata_formats/rim/) |
 
 ## Data Model Structure
 

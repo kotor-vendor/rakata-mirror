@@ -10,7 +10,7 @@ Architecturally, the `swkotor.exe` engine treats these two files as a single com
 | **Extension(s)** | `.mdx` |
 | **Magic Signature** | Raw binary stream (No explicit signature block) |
 | **Type** | Interleaved Vertex Payload Array |
-| **Rust Reference** | [View `rakata_formats::Mdx` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Mdx` in Rustdocs](/rakata/api/rakata_formats/) |
 
 ### Data Model Structure
 

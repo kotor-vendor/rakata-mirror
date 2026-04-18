@@ -8,7 +8,7 @@ The Area (`.are`) blueprint format operates as the static environmental foundati
 | **Extension(s)** | `.are` |
 | **Magic Signature** | `ARE ` / `V3.2` |
 | **Type** | Area Static Blueprint |
-| **Rust Reference** | [View `rakata_generics::Are` in Rustdocs](/)
+| **Rust Reference** | [View `rakata_generics::Are` in Rustdocs](/rakata/api/rakata_generics/are/) |
 
 ### Data Model Structure
 

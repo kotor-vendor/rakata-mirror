@@ -25,7 +25,7 @@ The workspace is organized into focused crates and tools. If you are developing 
 - **`rakata-saveeditor`**: Desktop GUI application for editing save games.
 - **`vanilla-inspector`**: Corpus validation tool for testing format implementations against all vanilla game assets.
 
-> 🔗 **[View Rakata Rustdocs (Coming Soon)](/)**
+> 🔗 **[View Rakata Rustdocs](/rakata/api/rakata/)**
 
 ## 2. Format Specifications (This Wiki)
 The entire `formats/` specification manual effectively serves as Rakata's formal **Evidence Log**. If you need to understand binary structure, historical context, or how the original `swkotor.exe` engine interprets byte bounds under the hood (via Ghidra-backed engine constraints), you are in the right place!

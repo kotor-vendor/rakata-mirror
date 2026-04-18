@@ -8,7 +8,7 @@ The `.mdl` format serves as the overarching structural spine for 3D model geomet
 | **Extension(s)** | `.mdl` |
 | **Magic Signature** | Text (`filedependancy`) or Binary (`\0` byte header) |
 | **Type** | 3D Hierarchical Mesh |
-| **Rust Reference** | [View `rakata_formats::Mdl` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Mdl` in Rustdocs](/rakata/api/rakata_formats/mdl/) |
 
 ### Data Model Structure
 

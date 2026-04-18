@@ -8,7 +8,7 @@
 | **Extension(s)** | `.utt` |
 | **Magic Signature** | `UTT ` / `V3.2` |
 | **Type** | Trigger Blueprint |
-| **Rust Reference** | [View `rakata_generics::Utt` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_generics::Utt` in Rustdocs](/rakata/api/rakata_generics/utt/) |
 
 ### Data Model Structure
 

@@ -8,7 +8,7 @@
 | **Extension(s)** | `.ifo` |
 | **Magic Signature** | `IFO ` / `V3.2` |
 | **Type** | Module Blueprint |
-| **Rust Reference** | [View `rakata_generics::Ifo` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_generics::Ifo` in Rustdocs](/rakata/api/rakata_generics/ifo/) |
 
 ### Data Model Structure
 

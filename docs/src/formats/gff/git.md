@@ -8,7 +8,7 @@
 | **Extension(s)** | `.git` |
 | **Magic Signature** | `GIT ` / `V3.2` |
 | **Type** | Instance Blueprint |
-| **Rust Reference** | [View `rakata_generics::Git` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_generics::Git` in Rustdocs](/rakata/api/rakata_generics/git/) |
 
 ### Data Model Structure
 

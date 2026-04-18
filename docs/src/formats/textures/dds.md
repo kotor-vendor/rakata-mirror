@@ -8,7 +8,7 @@ The `.dds` extension in KOTOR does not represent a standard Microsoft DirectDraw
 | **Extension(s)** | `.dds` |
 | **Magic Signature** | None (Proprietary 20-Byte Prefix) |
 | **Type** | BioWare DirectDraw Wrapper |
-| **Rust Reference** | [View `rakata_formats::Dds` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Dds` in Rustdocs](/rakata/api/rakata_formats/dds/) |
 
 ### Data Model Structure
 

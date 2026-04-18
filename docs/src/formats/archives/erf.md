@@ -8,7 +8,7 @@ ERFs are the heavy lifters for standard game modules (`.mod`) and save game arch
 | **Extension(s)** | `.erf`, `.mod`, `.hak`, `.sav` |
 | **Magic Signatures** | `ERF `, `MOD `, `HAK `, `SAV ` (version `V1.0`) |
 | **Type** | Self-Contained Archive |
-| **Rust Reference** | [View `rakata_formats::Erf` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Erf` in Rustdocs](/rakata/api/rakata_formats/erf/) |
 
 ## Data Model Structure
 

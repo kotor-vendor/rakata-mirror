@@ -14,7 +14,7 @@ The binary implementation of the Walkmesh is entirely designed to be dumped stra
 | **Extension(s)** | `.bwm`, `.wok` |
 | **Magic Signature** | None standard header block |
 | **Type** | Memory-Mapped Collision Net |
-| **Rust Reference** | [View `rakata_formats::Bwm` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Bwm` in Rustdocs](/rakata/api/rakata_formats/bwm/) |
 
 ### Engine Audits & Decompilation
 

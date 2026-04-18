@@ -8,7 +8,7 @@
 | **Extension(s)** | `.utp` |
 | **Magic Signature** | `UTP ` / `V3.2` |
 | **Type** | Placeable Blueprint |
-| **Rust Reference** | [View `rakata_generics::Utp` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_generics::Utp` in Rustdocs](/rakata/api/rakata_generics/utp/) |
 
 ### Data Model Structure
 

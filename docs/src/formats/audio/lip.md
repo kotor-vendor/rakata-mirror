@@ -8,7 +8,7 @@ LIP files provide keyframed facial morph data directly bound to audio streams, i
 | **Extension(s)** | `.lip` |
 | **Magic Signature** | `LIP V1.0` |
 | **Type** | Facial Animation Keyframes |
-| **Rust Reference** | [View `rakata_formats::Lip` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Lip` in Rustdocs](/rakata/api/rakata_formats/lip/) |
 
 ### Data Model Structure
 

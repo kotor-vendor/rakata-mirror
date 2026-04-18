@@ -8,7 +8,7 @@ The Talk Table is a massive localized string repository. Every item description,
 | **Extension(s)** | `.tlk` |
 | **Magic Signature** | `TLK ` / `V3.0` |
 | **Type** | Localized String Bundle |
-| **Rust Reference** | [View `rakata_formats::Tlk` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Tlk` in Rustdocs](/rakata/api/rakata_formats/tlk/) |
 
 ### Data Model Structure
 

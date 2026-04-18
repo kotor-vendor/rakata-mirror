@@ -8,7 +8,7 @@
 | **Extension(s)** | `.2da` |
 | **Magic Signature** | `2DA ` / `V2.b` (Binary) or `V2.0` (Text) |
 | **Type** | Tabular Data |
-| **Rust Reference** | [View `rakata_formats::TwoDa` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::TwoDa` in Rustdocs](/rakata/api/rakata_formats/twoda/) |
 
 ### Data Model Structure
 

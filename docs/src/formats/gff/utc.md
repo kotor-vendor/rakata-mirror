@@ -8,7 +8,7 @@
 | **Extension(s)** | `.utc` |
 | **Magic Signature** | `UTC ` / `V3.2` |
 | **Type** | Creature Blueprint |
-| **Rust Reference** | [View `rakata_generics::Utc` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_generics::Utc` in Rustdocs](/rakata/api/rakata_generics/utc/) |
 
 ### Data Model Structure
 

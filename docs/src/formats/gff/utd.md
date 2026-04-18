@@ -8,7 +8,7 @@
 | **Extension(s)** | `.utd` |
 | **Magic Signature** | `UTD ` / `V3.2` |
 | **Type** | Door Blueprint |
-| **Rust Reference** | [View `rakata_generics::Utd` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_generics::Utd` in Rustdocs](/rakata/api/rakata_generics/utd/) |
 
 ### Data Model Structure
 

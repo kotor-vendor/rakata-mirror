@@ -8,7 +8,7 @@ BIFs are essentially giant, uncompressed data silos. Because they act as the raw
 | **Extension(s)** | `.bif` |
 | **Magic Signatures** | `BIFF` (version `V1  `) |
 | **Type** | Archive Blob Payload |
-| **Rust Reference** | [View `rakata_formats::Bif` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Bif` in Rustdocs](/rakata/api/rakata_formats/bif/) |
 
 ## Data Model Structure
 

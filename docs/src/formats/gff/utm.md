@@ -8,7 +8,7 @@
 | **Extension(s)** | `.utm` |
 | **Magic Signature** | `UTM ` / `V3.2` |
 | **Type** | Merchant Blueprint |
-| **Rust Reference** | [View `rakata_generics::Utm` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_generics::Utm` in Rustdocs](/rakata/api/rakata_generics/utm/) |
 
 ### Data Model Structure
 

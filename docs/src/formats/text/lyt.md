@@ -8,7 +8,7 @@ LYT files are ASCII configuration arrays that define the spatial 3D placement an
 | **Extension(s)** | `.lyt` |
 | **Magic Signature** | None |
 | **Type** | Plain Text Layout |
-| **Rust Reference** | [View `rakata_formats::Lyt` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Lyt` in Rustdocs](/rakata/api/rakata_formats/lyt/) |
 
 ### Data Model Structure
 

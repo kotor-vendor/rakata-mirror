@@ -8,7 +8,7 @@ The Generic File Format (GFF) is BioWare's core binary serialization format, fun
 | **Extension(s)** | `.gff`, `.utc`, `.uti`, `.utp`, `.ute`, `.utd`, `.dlg`, `.are`, `.ifo`, etc. |
 | **Magic Signature** | Target type (e.g. `UTC `) / `V3.2` |
 | **Type** | Generic Hierarchical Data |
-| **Rust Reference** | [View `rakata_formats::Gff` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Gff` in Rustdocs](/rakata/api/rakata_formats/gff/) |
 
 ### Data Model Structure
 

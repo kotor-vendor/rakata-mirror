@@ -8,7 +8,7 @@
 | **Extension(s)** | `.ute` |
 | **Magic Signature** | `UTE ` / `V3.2` |
 | **Type** | Encounter Blueprint |
-| **Rust Reference** | [View `rakata_generics::Ute` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_generics::Ute` in Rustdocs](/rakata/api/rakata_generics/ute/) |
 
 ### Data Model Structure
 

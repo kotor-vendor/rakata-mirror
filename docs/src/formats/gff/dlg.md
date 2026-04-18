@@ -8,7 +8,7 @@
 | **Extension(s)** | `.dlg` |
 | **Magic Signature** | `DLG ` / `V3.2` |
 | **Type** | Dialogue Blueprint |
-| **Rust Reference** | [View `rakata_generics::Dlg` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_generics::Dlg` in Rustdocs](/rakata/api/rakata_generics/dlg/) |
 
 ### Data Model Structure
 

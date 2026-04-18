@@ -8,7 +8,7 @@ VIS is an ASCII graph structure used extensively by the rendering engine to calc
 | **Extension(s)** | `.vis` |
 | **Magic Signature** | None |
 | **Type** | Room Graph |
-| **Rust Reference** | [View `rakata_formats::Vis` in Rustdocs](/) |
+| **Rust Reference** | [View `rakata_formats::Vis` in Rustdocs](/rakata/api/rakata_formats/vis/) |
 
 ### Data Model Structure
 

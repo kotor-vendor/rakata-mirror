@@ -1,5 +1,5 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
-use rakata_generics::utc::Utc;
+use rakata_generics::Utc;
 use std::collections::HashSet;
 
 /// Run specific multi-field integrity validation constraints for `.utc` files.

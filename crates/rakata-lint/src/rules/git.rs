@@ -1,5 +1,5 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
-use rakata_generics::git::Git;
+use rakata_generics::Git;
 
 /// Run specific multi-field integrity validation constraints for `.git` files.
 pub fn lint(git: &Git) -> Vec<LintDiagnostic> {

@@ -1,5 +1,5 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
-use rakata_generics::utm::Utm;
+use rakata_generics::Utm;
 
 /// Run specific multi-field integrity validation constraints for `.utm` files.
 pub fn lint(utm: &Utm) -> Vec<LintDiagnostic> {

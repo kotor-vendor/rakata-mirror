@@ -1,5 +1,5 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
-use rakata_generics::utd::Utd;
+use rakata_generics::Utd;
 
 /// Run specific multi-field integrity validation constraints for `.utd` files.
 /// Identifies Engine forcing behaviors and dead data.

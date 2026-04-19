@@ -1,5 +1,5 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
-use rakata_generics::dlg::Dlg;
+use rakata_generics::Dlg;
 
 /// Run specific multi-field integrity validation constraints for `.dlg` files.
 pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {

@@ -1,6 +1,6 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
 use rakata_core::ResRef;
-use rakata_generics::uts::Uts;
+use rakata_generics::Uts;
 
 /// Run specific multi-field integrity validation constraints for `.uts` files.
 pub fn lint(uts: &Uts) -> Vec<LintDiagnostic> {

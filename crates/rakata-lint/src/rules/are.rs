@@ -1,5 +1,5 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
-use rakata_generics::are::Are;
+use rakata_generics::Are;
 
 /// Run specific multi-field integrity validation constraints for `.are` files.
 /// Identifies conflicts such as indoor locations being configured with weather.

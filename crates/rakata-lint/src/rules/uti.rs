@@ -1,5 +1,5 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
-use rakata_generics::uti::Uti;
+use rakata_generics::Uti;
 
 /// Run specific multi-field integrity validation constraints for `.uti` files.
 /// Identifies conflicts such as engine defaults and ignored fields.

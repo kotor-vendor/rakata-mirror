@@ -1,5 +1,5 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
-use rakata_generics::utw::Utw;
+use rakata_generics::Utw;
 
 /// Run specific multi-field integrity validation constraints for `.utw` files.
 /// Identifies dead map note data and non-unit orientation vectors.

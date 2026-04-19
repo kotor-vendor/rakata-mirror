@@ -39,9 +39,9 @@ pub struct Utw {
     pub appearance_id: u8,
     /// Has-map-note flag (`HasMapNote`).
     pub has_map_note: bool,
-    /// Map-note-enabled flag (`MapNoteEnabled`).
+    /// Map-note-enabled flag (`MapNoteEnabled`). Engine ignores this if `has_map_note` is false.
     pub map_note_enabled: bool,
-    /// Localized map note (`MapNote`).
+    /// Localized map note (`MapNote`). Engine ignores this if `has_map_note` is false.
     pub map_note: GffLocalizedString,
     /// Palette id (`PaletteID`).
     pub palette_id: u8,
@@ -57,11 +57,11 @@ pub struct Utw {
     pub y_position: f32,
     /// World Z position (`ZPosition`).
     pub z_position: f32,
-    /// Facing X component (`XOrientation`).
+    /// Facing X component (`XOrientation`). Engine will normalize the orientation vector at runtime if its magnitude is not 1.0.
     pub x_orientation: f32,
-    /// Facing Y component (`YOrientation`).
+    /// Facing Y component (`YOrientation`). Engine will normalize the orientation vector at runtime if its magnitude is not 1.0.
     pub y_orientation: f32,
-    /// Facing Z component (`ZOrientation`).
+    /// Facing Z component (`ZOrientation`). Engine will normalize the orientation vector at runtime if its magnitude is not 1.0.
     pub z_orientation: f32,
 }
 

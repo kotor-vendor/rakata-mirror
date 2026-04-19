@@ -43,7 +43,7 @@ A Trigger breaks down into four main categories:
 | **Trap Hook Fallback** | If the `OnTrapTriggered` script is left empty, set to null, or named `"default"`, the engine ignores it and pulls the default script from `traps.2da` based on the `TrapType`. |
 | **Highlight Clamping** | The trigger's `HighlightHeight` is ignored by the engine unless it is greater than `0.0`. If it is exactly zero or negative, the engine falls back to a default rendering height of `0.1`. |
 | **Contextual Loading** | Fields like `LinkedTo`, `LinkedToModule`, `AutoRemoveKey`, `Tag`, and `Faction` are only loaded into memory when the Trigger is processed from a `.git` area layout file. |
-| **Dual-Path Portraits** | If `PortraitId` is `< 0xFFFE`, the engine treats it as an ID to resolve the 2DA map icon. If it is `>= 0xFFFE`, the engine ignores the integer and uses the explicit `Portrait` string instead. |
+| **Portrait Shadowing** | If `PortraitId` is `< 0xFFFE`, the engine completely ignores the `Portrait` string ResRef and relies entirely on the ID. Any value in the `Portrait` ResRef field is treated as dead data. |
 
 #### Legacy & Ignored Data
 

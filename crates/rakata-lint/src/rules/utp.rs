@@ -57,5 +57,19 @@ pub fn lint(utp: &Utp) -> Vec<LintDiagnostic> {
         });
     }
 
+    // UTP-005: PortraitId shadowing.
+    // Documentation: If PortraitId < 0xFFFE, the Portrait string resref is ignored.
+    if utp.portrait_id < 0xFFFE && !utp.portrait.is_blank() {
+        diagnostics.push(LintDiagnostic {
+            rule_id: "UTP-005",
+            fields: vec!["PortraitId".to_string(), "Portrait".to_string()],
+            severity: Severity::Warning,
+            message: format!(
+                "PortraitId is {} (< 0xFFFE), so the engine will completely shadow and ignore the Portrait resref '{}'",
+                utp.portrait_id, utp.portrait
+            ),
+        });
+    }
+
     diagnostics
 }

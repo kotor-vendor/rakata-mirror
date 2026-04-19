@@ -74,7 +74,7 @@ pub struct Utp {
     pub open_lock_diff: u8,
     /// Open-lock diff modifier (`OpenLockDiffMod`, K2-oriented field).
     pub open_lock_diff_mod: i8,
-    /// Current hit points (`CurrentHP`).
+    /// Current hit points (`CurrentHP`). Engine clamps this value to `maximum_hp` on template load.
     pub current_hp: i16,
     /// Maximum hit points (`HP`).
     pub maximum_hp: i16,
@@ -86,7 +86,7 @@ pub struct Utp {
     pub reflex: u8,
     /// Will save (`Will`).
     pub will: u8,
-    /// Plot flag (`Plot`).
+    /// Plot flag (`Plot`). Forced to `true` at runtime if `is_static` is true.
     pub plot: bool,
     /// Invulnerable flag (`Invulnerable`).
     pub invulnerable: bool,
@@ -104,15 +104,15 @@ pub struct Utp {
     pub has_inventory: bool,
     /// Die-when-empty flag (`DieWhenEmpty`).
     pub die_when_empty: bool,
-    /// Ground-pile flag (`GroundPile`).
+    /// Ground-pile flag (`GroundPile`). The engine reads this value but immediately overwrites it with `true` at runtime.
     pub ground_pile: bool,
     /// Light-state flag (`LightState`).
     pub light_state: bool,
     /// Interruptable flag (`Interruptable`).
     pub interruptable: bool,
-    /// Portrait ID (`PortraitId`).
+    /// Portrait ID (`PortraitId`). If `< 0xFFFE`, the engine completely shadows and ignores the string `Portrait` resref field.
     pub portrait_id: u16,
-    /// Portrait resref (`Portrait`).
+    /// Portrait resref (`Portrait`). Ignored by the engine if `portrait_id` is `< 0xFFFE`.
     pub portrait: ResRef,
     /// Palette ID (`PaletteID`).
     pub palette_id: u8,
@@ -170,7 +170,7 @@ pub struct Utp {
     pub on_end_dialogue: ResRef,
     /// On-trap-triggered script (`OnTrapTriggered`).
     pub on_trap_triggered: ResRef,
-    /// On-fail-to-open script (`OnFailToOpen`).
+    /// On-fail-to-open script (`OnFailToOpen`). Dead data for placeables; this hook is specific to doors (UTD).
     pub on_fail_to_open: ResRef,
     /// Inventory entries (`ItemList`).
     pub inventory: Vec<UtpInventoryItem>,

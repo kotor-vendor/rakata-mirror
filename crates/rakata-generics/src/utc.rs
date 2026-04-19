@@ -52,7 +52,7 @@ pub struct Utc {
     pub template_resref: ResRef,
     /// Creature tag (`Tag`).
     pub tag: String,
-    /// Toolset/comment field (`Comment`).
+    /// Toolset/comment field (`Comment`). Never read by the K1 engine.
     pub comment: String,
     /// Conversation resref (`Conversation`).
     pub conversation: ResRef,
@@ -84,7 +84,7 @@ pub struct Utc {
     pub color_tattoo1: u8,
     /// Second tattoo color index (`Color_Tattoo2`).
     pub color_tattoo2: u8,
-    /// Head appearance index (`Appearance_Head`).
+    /// Head appearance index (`Appearance_Head`). If 0, the engine forces this to 1 at runtime.
     pub appearance_head: u8,
     /// Duplicating-head index (`DuplicatingHead`).
     pub duplicating_head: u8,
@@ -92,7 +92,7 @@ pub struct Utc {
     pub use_backup_head: u8,
     /// Appearance ID (`Appearance_Type`).
     pub appearance_id: u16,
-    /// Gender ID (`Gender`).
+    /// Gender ID (`Gender`). Natively clamped by the engine to a maximum of 4.
     pub gender_id: u8,
     /// Faction ID (`FactionID`).
     pub faction_id: u16,
@@ -110,31 +110,31 @@ pub struct Utc {
     pub portrait_id: u16,
     /// Portrait resref override (`Portrait`).
     pub portrait_resref: ResRef,
-    /// Will save (`SaveWill`).
+    /// Will save (`SaveWill`). Strictly ignored by the KOTOR engine; reads `willbonus` instead.
     pub save_will: u8,
-    /// Fortitude save (`SaveFortitude`).
+    /// Fortitude save (`SaveFortitude`). Strictly ignored by the KOTOR engine; reads `fortbonus` instead.
     pub save_fortitude: u8,
-    /// Morale (`Morale`).
+    /// Morale (`Morale`). Never read by the K1 engine.
     pub morale: u8,
-    /// Morale recovery (`MoraleRecovery`).
+    /// Morale recovery (`MoraleRecovery`). Never read by the K1 engine.
     pub morale_recovery: u8,
-    /// Morale breakpoint (`MoraleBreakpoint`).
+    /// Morale breakpoint (`MoraleBreakpoint`). Never read by the K1 engine.
     pub morale_breakpoint: u8,
-    /// Palette ID (`PaletteID`).
+    /// Palette ID (`PaletteID`). Never read by the K1 engine.
     pub palette_id: u8,
     /// Body-bag ID (`BodyBag`).
     pub bodybag_id: u8,
-    /// Body variation (`BodyVariation`).
+    /// Body variation (`BodyVariation`). Never read by the K1 engine.
     pub body_variation: u8,
-    /// Texture variation (`TextureVar`).
+    /// Texture variation (`TextureVar`). Never read by the K1 engine.
     pub texture_variation: u8,
-    /// Good/Evil alignment (`GoodEvil`).
+    /// Good/Evil alignment (`GoodEvil`). Natively clamped by the engine to a maximum of 100.
     pub alignment: u8,
     /// Challenge rating (`ChallengeRating`).
     pub challenge_rating: f32,
-    /// Blind-spot value (`BlindSpot`).
+    /// Blind-spot value (`BlindSpot`). Never read by the K1 engine.
     pub blindspot: f32,
-    /// Multiplier-set ID (`MultiplierSet`).
+    /// Multiplier-set ID (`MultiplierSet`). Never read by the K1 engine.
     pub multiplier_set: u8,
     /// Natural armor class (`NaturalAC`).
     pub natural_ac: u8,
@@ -170,7 +170,7 @@ pub struct Utc {
     pub not_reorienting: bool,
     /// Party-interact flag (`PartyInteract`).
     pub party_interact: bool,
-    /// Permanent-death disabled flag (`NoPermDeath`).
+    /// Permanent-death disabled flag (`NoPermDeath`). Never read by the K1 engine.
     pub no_perm_death: bool,
     /// Min-1HP flag (`Min1HP`).
     pub min1_hp: bool,
@@ -182,17 +182,17 @@ pub struct Utc {
     pub is_pc: bool,
     /// Disarmable flag (`Disarmable`).
     pub disarmable: bool,
-    /// Ignore creature pathing (`IgnoreCrePath`).
+    /// Ignore creature pathing (`IgnoreCrePath`). Never read by the K1 engine.
     pub ignore_cre_path: bool,
-    /// Hologram flag (`Hologram`).
+    /// Hologram flag (`Hologram`). Never read by the K1 engine.
     pub hologram: bool,
-    /// Will-not-render flag (`WillNotRender`).
+    /// Will-not-render flag (`WillNotRender`). Never read by the K1 engine.
     pub will_not_render: bool,
     /// Deprecated deity field (`Deity`).
     pub deity: String,
     /// Deprecated localized description (`Description`).
     pub description: GffLocalizedString,
-    /// Deprecated lawfulness alignment (`LawfulChaotic`).
+    /// Deprecated lawfulness alignment (`LawfulChaotic`). Never read by the K1 engine.
     pub lawfulness: u8,
     /// Deprecated phenotype (`Phenotype`).
     pub phenotype_id: i32,
@@ -228,7 +228,7 @@ pub struct Utc {
     pub on_user_defined: ResRef,
     /// Skill ranks from `SkillList`.
     pub skills: UtcSkills,
-    /// Class entries from `ClassList`.
+    /// Class entries from `ClassList`. Engine ignores classes beyond the second. Duplicate class IDs cause a fatal engine crash.
     pub classes: Vec<UtcClass>,
     /// Special abilities from `SpecAbilityList`.
     pub special_abilities: Vec<UtcSpecialAbility>,

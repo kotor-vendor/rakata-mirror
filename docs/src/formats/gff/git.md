@@ -14,7 +14,6 @@
 
 Rakata parses the raw GFF structure into the `rakata_generics::Git` struct.
 - **Typestate Extraction:** By extracting the loosely-typed GFF binary into a strict Rust struct, Rakata inherently standardizes all 13 object sub-lists, creating deterministic representations of `GitCreature`, `GitDoor`, `GitPlaceable`, etc.
-- *(Note: `rakata-lint` does not currently implement behavioral validation for `.git` formats.)*
 
 
 ### Engine Audits & Decompilation
@@ -76,14 +75,15 @@ Standard loaders evaluate the generic `ObjectId`, process the localized position
 
 ---
 
-### Proposed Linter Rules (Rakata-Lint)
+### Linter Rules
 
-The `rakata-lint` engine hasn't implemented `git.rs` validations yet. However, the exact engine behaviors discovered during decompilation dictate these static constraints:
+The `rakata-lint` engine implements the following diagnostics based on exact engine behaviors discovered during decompilation:
 
-1. **Weather Zeroing:** If `CurrentWeather` or `WeatherStarted` are configured on an area interior, the engine forcibly zeroes them immediately on load.
-2. **Camera Array Bounds:** If a `CameraList` contains 51 or more entries, it triggers an immediate engine-level loader failure. 
-3. **Stealth Clamping Constraint:** The engine triggers hard integer clamping on `StealthXPCurrent` against the `StealthXPMax` bounds thresholds during evaluation.
-4. **Volume Sub-Type Truncation:** If `AmbientSndDayVol` or `GeneratedType` exceed 255, the engine natively wraps the integer into an 8-bit byte value, resulting in immediate data wrapping/corruption.
+1. **GIT-001 (Weather Zeroing):** Informs the user that if `CurrentWeather` or `WeatherStarted` are configured on an area interior, the engine forcibly zeroes them immediately on load.
+2. **GIT-002 (Camera Array Bounds):** Errors if a `CameraList` contains 51 or more entries, as it triggers an immediate engine-level loader failure. 
+3. **GIT-003 (Stealth Clamping Constraint):** Warns if `StealthXPCurrent` exceeds `StealthXPMax`, as the engine triggers hard integer clamping during evaluation.
+4. **GIT-004 (Volume Sub-Type Truncation):** Warns if `AmbientSndDayVol` or `AmbientSndNitVol` exceed 255, as the engine natively wraps the integer into an 8-bit byte value.
+5. **GIT-005 (Generated Type Truncation):** Warns if a sound's `GeneratedType` exceeds 255, as the engine truncates it to an 8-bit byte.
 
 ---
 

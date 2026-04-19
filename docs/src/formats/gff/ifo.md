@@ -13,7 +13,7 @@
 ### Data Model Structure
 
 Rakata parses the raw GFF structure into the `rakata_generics::Ifo` struct.
-- *(Note: `rakata-lint` does not currently implement behavioral validation for `.ifo` formats.)*
+- **Typestate Extraction:** By extracting the loosely-typed GFF binary into a strict Rust struct, Rakata natively implements robust parsing for all module-level configuration.
 
 
 ### Engine Audits & Decompilation
@@ -59,13 +59,13 @@ Certain blocks of data inside the `.ifo` are deliberately evaluated *only* when 
 
 ---
 
-### Proposed Linter Rules (Rakata-Lint)
+### Linter Rules
 
-While `rakata-lint` does not currently implement `.ifo` validation, the exact engine behaviors discovered during decompilation dictate these static constraints:
+The `rakata-lint` engine implements the following diagnostics based on exact engine behaviors discovered during decompilation:
 
-1. **Direction Fallback:** If `Mod_Entry_Dir_X` and `Mod_Entry_Dir_Y` both evaluate unconditionally to `0.0`, the engine forces an unrecorded fallback direction locking the player spawn sequence toward `(1.0, 0.0)`.
-2. **XP Dead-Scaling:** Since the `Mod_XPScale` default value evaluates to `10`, any unexpected baseline of `0` aggressively halts all localized XP acquisition flows.
-3. **Eternal Day/Night Bounds:** If `Mod_DawnHour` strictly equals `Mod_DuskHour`, the module becomes hopelessly locked into perpetual daylight configurations.
-4. **Void Area Initialization:** An empty `Mod_Area_list` array directly faults the load cycle, as the module has no physical payload layout to inject the player into.
-5. **Dangling NWM Structure:** Setting `Mod_IsNWMFile` to `1` without deploying the conditionally mandatory `Mod_NWMResName` evaluates to an unstable execution state.
+1. **IFO-001 (Direction Fallback):** Warns if `Mod_Entry_Dir_X` and `Mod_Entry_Dir_Y` both evaluate to `0.0`, as the engine forces an unrecorded fallback direction locking the player spawn sequence toward `(1.0, 0.0)`.
+2. **IFO-002 (XP Dead-Scaling):** Warns if `Mod_XPScale` is `0`, which aggressively halts all localized XP acquisition flows.
+3. **IFO-003 (Eternal Day/Night Bounds):** Warns if `Mod_DawnHour` strictly equals `Mod_DuskHour`, locking the module into perpetual daylight configurations.
+4. **IFO-004 (Void Area Initialization):** Errors if the `Mod_Area_list` array is empty, which directly faults the load cycle, as the module has no physical payload layout.
+5. **IFO-005 (Dangling NWM Structure):** Warns if `Mod_IsNWMFile` is set to `1` without deploying the conditionally mandatory `Mod_NWMResName`, which evaluates to an unstable execution state.
 

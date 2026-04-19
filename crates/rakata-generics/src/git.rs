@@ -264,7 +264,7 @@ impl GitWaypoint {
 pub struct GitSound {
     /// Template resref (`TemplateResRef`).
     pub template_resref: ResRef,
-    /// Generated type (`GeneratedType`).
+    /// Generated type (`GeneratedType`). Values > 255 are truncated and wrapped to an 8-bit byte on save by the engine.
     pub generated_type: u32,
     /// X position (`XPosition`).
     pub x_position: f32,
@@ -661,7 +661,7 @@ pub struct GitAreaProperties {
     pub unescapable: bool,
     /// Stealth XP maximum (`StealthXPMax`).
     pub stealth_xp_max: u32,
-    /// Current stealth XP count (`StealthXPCurrent`). Save-game state.
+    /// Current stealth XP count (`StealthXPCurrent`). Save-game state. Natively clamped by the engine to not exceed `StealthXPMax`.
     pub stealth_xp_current: u32,
     /// Stealth XP loss per detection (`StealthXPLoss`).
     pub stealth_xp_loss: u32,
@@ -687,9 +687,9 @@ pub struct GitAreaProperties {
     pub ambient_snd_day: i32,
     /// Night-time ambient sound ID (`AmbientSndNight`). References ambientsound.2da.
     pub ambient_snd_night: i32,
-    /// Daytime ambient sound volume (`AmbientSndDayVol`).
+    /// Daytime ambient sound volume (`AmbientSndDayVol`). Values outside 0-255 are truncated and wrapped to an 8-bit byte.
     pub ambient_snd_day_vol: i32,
-    /// Night-time ambient sound volume (`AmbientSndNitVol`).
+    /// Night-time ambient sound volume (`AmbientSndNitVol`). Values outside 0-255 are truncated and wrapped to an 8-bit byte.
     pub ambient_snd_nit_vol: i32,
 }
 
@@ -856,9 +856,9 @@ impl GitCamera {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Git {
     // --- Root scalars ---
-    /// Current weather type (`CurrentWeather`).
+    /// Current weather (`CurrentWeather`). If area is an interior, engine forcibly overrides to 0xFF.
     pub current_weather: u8,
-    /// Weather active flag (`WeatherStarted`).
+    /// Weather started flag (`WeatherStarted`). If area is an interior, engine forcibly overrides to 0 (false).
     pub weather_started: bool,
     /// Use-templates flag (`UseTemplates`).
     pub use_templates: bool,
@@ -890,7 +890,7 @@ pub struct Git {
     pub area_properties: Option<GitAreaProperties>,
 
     // --- Camera list ---
-    /// Static cameras (`CameraList`).
+    /// Static cameras (`CameraList`). Engine load failure occurs if array contains 51 or more entries.
     pub cameras: Vec<GitCamera>,
 }
 

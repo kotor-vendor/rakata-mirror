@@ -33,5 +33,15 @@ pub fn lint(utm: &Utm) -> Vec<LintDiagnostic> {
         });
     }
 
+    // UTM-003: Legacy Store UI Behavior
+    if !utm.can_buy && !utm.can_sell && utm.buy_sell_unknown_bits == 0 {
+        diagnostics.push(LintDiagnostic {
+            rule_id: "UTM-003",
+            fields: vec!["BuySellFlag".to_string()],
+            severity: Severity::Warning,
+            message: "BuySellFlag is 0 (missing or empty); the engine will fall back to legacy UI behaviors, forcefully clamping MarkUp to 100.".into(),
+        });
+    }
+
     diagnostics
 }

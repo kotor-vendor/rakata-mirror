@@ -2787,6 +2787,7 @@ dependencies = [
 name = "rakata-lint"
 version = "0.3.0"
 dependencies = [
+ "rakata-core",
  "rakata-formats",
  "rakata-generics",
  "thiserror 2.0.18",

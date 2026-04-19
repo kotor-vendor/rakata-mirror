@@ -21,7 +21,8 @@ pub fn lint(ifo: &Ifo) -> Vec<LintDiagnostic> {
             rule_id: "IFO-002",
             fields: vec!["Mod_XPScale".to_string()],
             severity: Severity::Warning,
-            message: "XP scale is 0, which will completely halt all localized XP acquisition".into(),
+            message: "XP scale is 0, which will completely halt all localized XP acquisition"
+                .into(),
         });
     }
 

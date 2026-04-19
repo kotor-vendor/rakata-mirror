@@ -41,7 +41,9 @@ pub fn lint(ute: &Ute) -> Vec<LintDiagnostic> {
             rule_id: "UTE-003",
             fields: dead_fields,
             severity: Severity::Info,
-            message: "File contains data in legacy artifacts that are completely ignored by the engine".into(),
+            message:
+                "File contains data in legacy artifacts that are completely ignored by the engine"
+                    .into(),
         });
     }
 

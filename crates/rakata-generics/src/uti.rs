@@ -59,7 +59,7 @@ pub const fn is_armor_base_item(base_item: i32) -> bool {
 /// Typed UTI model built from/to [`Gff`] data.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Uti {
-    /// Item template resref (`TemplateResRef`).
+    /// Item template resref (`TemplateResRef`). Never read by the K1 engine.
     pub template_resref: ResRef,
     /// Base item identifier (`BaseItem`).
     pub base_item: i32,
@@ -75,7 +75,7 @@ pub struct Uti {
     pub charges: u8,
     /// Maximum charges (`MaxCharges`).
     pub max_charges: u8,
-    /// Item cost (`Cost`).
+    /// Item cost (`Cost`). Ignored by the engine, which computes item cost dynamically.
     pub cost: u32,
     /// Maximum stack size (`StackSize`).
     pub stack_size: u16,
@@ -83,25 +83,25 @@ pub struct Uti {
     pub plot: bool,
     /// Additional cost modifier (`AddCost`).
     pub add_cost: u32,
-    /// Palette identifier (`PaletteID`).
+    /// Palette identifier (`PaletteID`). Never read by the K1 engine.
     pub palette_id: u8,
-    /// Toolset comment (`Comment`).
+    /// Toolset comment (`Comment`). Never read by the K1 engine.
     pub comment: String,
-    /// Model variation (`ModelVariation`).
+    /// Model variation (`ModelVariation`). If 0, the engine forces this to 1 at runtime.
     pub model_variation: u8,
-    /// Body variation (`BodyVariation`).
+    /// Body variation (`BodyVariation`). Ignored by the engine, which reads from `baseitems.2da` instead.
     pub body_variation: u8,
-    /// Texture variation (`TextureVar`).
+    /// Texture variation (`TextureVar`). Only evaluated conditionally if the item's 2DA `model_type` is exactly 1.
     pub texture_variation: u8,
-    /// Upgrade level (`UpgradeLevel`).
+    /// Upgrade level (`UpgradeLevel`). Never read by the K1 engine.
     pub upgrade_level: u8,
     /// Stolen flag (`Stolen`).
     pub stolen: bool,
     /// Identified flag (`Identified`).
     pub identified: bool,
-    /// Droppable flag (`Dropable`).
+    /// Droppable flag (`Dropable`). Explicitly sets bit 3 of the item's internal memory flags.
     pub droppable: bool,
-    /// Pickpocketable flag (`Pickpocketable`).
+    /// Pickpocketable flag (`Pickpocketable`). Explicitly sets bit 4 of the item's internal memory flags.
     pub pickpocketable: bool,
     /// Non-equippable flag (`NonEquippable`).
     pub non_equippable: bool,

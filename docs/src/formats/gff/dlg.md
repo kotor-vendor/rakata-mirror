@@ -30,12 +30,12 @@ Additionally, `StartingList` provides the dialogue entry points, while the `Stun
 
 | Field Category | Engine Property & Type | Notable Default or Behavioral Quirk |
 |---|---|---|
-| **Identity & Rules** | `CameraModel` (ResRef), `DelayEntry/Reply` (DWord) | Standard execution behaviors. |
-| **Identity & Rules** | `Skippable` (Byte) | Defaults to `1` (**True**). |
-| **Logic Hooks** | `EndConversation`, `EndConverAbort` (ResRefs) | Fire when the dialogue terminates abruptly or via conclusion. |
+| **Identity & Rules** | `CameraModel` (ResRef), `DelayEntry/Reply` (DWord) | `DelayEntry` and `DelayReply` safely default to `0` if missing. |
+| **Identity & Rules** | `Skippable` (Byte) | Explicitly defaults to `1` (**True**) if missing. |
+| **Logic Hooks** | `EndConversation`, `EndConverAbort` (ResRefs), `AmbientTrack` | Fire when the dialogue terminates abruptly or via conclusion. Fallback to empty strings `""` if missing. |
 | **Hardware Interfacing** | `ConversationType` (Int) | `0` = Cinematic, `1` = Computer, `2` = Special. Cinematic explicitly unstealths the party. |
-| **Hardware Interfacing** | `ComputerType` (Byte) | Only evaluated if `ConversationType` is `1`. Otherwise, completely dead data. |
-| **Equipment & Actions** | `UnequipItems`, `UnequipHItem`, `AnimatedCut` | `AnimatedCut` forces a global unpauseable state within the client if non-zero. |
+| **Hardware Interfacing** | `ComputerType` (Byte) | Only evaluated if `ConversationType` is `1`. Otherwise, standard camera positioning and animations are bypassed. |
+| **Equipment & Actions** | `UnequipItems`, `UnequipHItem`, `AnimatedCut`, `OldHitCheck` | `AnimatedCut` forces a global unpauseable state if non-zero. `AnimatedCut` and `OldHitCheck` default to `0`. |
 
 #### Shared Dialogue Node Properties (`LoadDialogBase`)
 These fields apply to both entries (NPC spoken) and replies (Player spoken), and are parsed via `LoadDialogBase`.

@@ -4,7 +4,7 @@
 
 Validate KotOR GFF resource files against engine-derived field schemas. The goal is to catch crash-causing errors, silent truncations, and dead data in mods before they hit the engine.
 
-All validation rules originate from Phase 0 Ghidra audits of `swkotor.exe` (K1 GOG build), documented in `docs/notes/evidence_log.md`.
+All validation rules originate from Ghidra audits of `swkotor.exe` (K1 GOG build), documented per-format in the main documentation under `docs/src/formats/gff/`.
 
 ## Design Principles
 
@@ -36,7 +36,7 @@ Gff { file_type, root: GffStruct }
 rakata-lint::lint(&gff)
     ├── match file_type → select schema
     ├── validate_schema(root, schema)   ← type checks, required fields, unrecognized
-    └── type_rules::lint_xxx(root)      ← behavioral rules (Phase 2+)
+    └── type_rules::lint_xxx(root)      ← contextual behavioral rules
     │
     ▼
 Vec<LintDiagnostic>
@@ -49,17 +49,15 @@ src/
 ├── lib.rs            Public API: lint(), re-exports
 ├── diagnostic.rs     LintDiagnostic, Severity
 ├── schema.rs         FieldSchema, GffType, validate_schema()
-└── schemas/          Per-type schema definitions
+└── rules/            Per-type contextual lint rules
     ├── mod.rs
-    ├── utw.rs        UTW (11 fields — simplest)
-    ├── utm.rs        UTM (6 scalar + ItemList)
-    ├── uts.rs        UTS (24 scalar + Sounds list)
-    ├── utt.rs        UTT (28 scalar + Geometry list)
-    ├── uti.rs        UTI (20 scalar + PropertiesList)
-    ├── utd.rs        UTD (56 fields)
-    ├── utp.rs        UTP (62 fields)
-    ├── utc.rs        UTC (most complex — 5 load functions)
-    └── are.rs        ARE (61 scalar + lists)
+    ├── are.rs        ARE rules
+    ├── utc.rs        UTC rules
+    ├── utd.rs        UTD rules
+    ├── uti.rs        UTI rules
+    ├── utp.rs        UTP rules
+    ├── utt.rs        UTT rules
+    └── utw.rs        UTW rules
 ```
 
 ## Diagnostic Rule IDs
@@ -69,21 +67,21 @@ Generic schema rules use the `SCHEMA-` prefix:
 - `SCHEMA-002` — Missing required field
 - `SCHEMA-003` — Unrecognized field (not read by K1 engine)
 
-Per-type behavioral rules use the type prefix (e.g., `UTW-001`, `UTC-003`). These are added in later phases as the behavioral rule functions are implemented.
+Per-type behavioral rules use the type prefix (e.g., `UTW-001`, `UTC-003`). These are added as the behavioral rule functions are implemented.
 
-## Phase Roadmap
+## Roadmap
 
-### Phase 1 (current): Schema Validation
-- Static field schemas for all 9 GFF generic types
+### Schema Validation (Complete)
+- Static field schemas for all 13 GFF generic types
 - Generic validator: type check + required field + unrecognized field
 - Tests against fixture files
 
-### Phase 2: Range & Reference Validation
+### Range & Reference Validation (Current)
 - Value range checks (e.g., Appearance ≤ 255, Gender ≤ 4, GoodEvil ≤ 100)
 - 2DA index validation (BaseItem, TrapType, Race, GenericType)
 - ResRef resolution checks (scripts, audio, templates)
 
-### Phase 3: Cross-Resource Consistency
+### Cross-Resource Consistency (Future)
 - Linked tag resolution (transition triggers → area tags)
 - Inventory item validation (UTC equipment → UTI existence)
 - Conversation tree integrity
@@ -96,4 +94,4 @@ Per-type behavioral rules use the type prefix (e.g., `UTW-001`, `UTC-003`). Thes
 
 ## Evidence Source
 
-Every field in every schema traces directly to a Ghidra decompilation of `swkotor.exe`. The mapping is documented in `docs/notes/evidence_log.md` under "GFF Generic Type Audits (Phase 0)".
+Every field in every schema traces directly to a Ghidra decompilation of `swkotor.exe`. The mapping is documented in the main project documentation under `docs/src/formats/gff/`.

@@ -32,7 +32,7 @@ pub fn lint(ifo: &Ifo) -> Vec<LintDiagnostic> {
             rule_id: "IFO-003",
             fields: vec!["Mod_DawnHour".to_string(), "Mod_DuskHour".to_string()],
             severity: Severity::Warning,
-            message: "Dawn and Dusk hours are identical; the module will be locked into perpetual daylight".into(),
+            message: "Dawn and Dusk hours are identical; the engine forcibly overrides transition indices to 3/4 to avoid lighting loop crashes.".into(),
         });
     }
 

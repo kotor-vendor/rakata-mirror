@@ -55,14 +55,12 @@ Sound Objects represent one of the most streamlined parsers in the engine. They 
 
 ---
 
-### Implemented Linter Rules (Rakata-Lint)
+### Linter Rules
 
-These static constraints are targeted for implementation under `rakata_lint::rules::uts`.
+The `rakata-lint` engine implements the following diagnostics based on exact engine behaviors discovered during decompilation:
 
-1. **Volume Ceiling:** *(Pending)* Prevents rendering distortion by asserting `Volume` stays strictly within the standard `0-127` engine byte threshold.
-2. **Float Sanity Parsing:** *(Pending)* Confirms `FixedVariance` mathematically parses as a valid `FLOAT`, protecting the engine from invalid arithmetic operations during randomization.
-3. **Audio Integrity:** *(Pending)* Asserts that every defined `Sound` reference resolves precisely to a physical audio stream in the active game modules.
-4. **Emitter Verification:** *(Pending)* Structurally ensures the emitter has at least 1 actively mapped `Sounds` entry to prevent dead objects from polluting active map memory.
-5. **Byte Truncation Warnings:** *(Pending)* Flags when `GeneratedType` overflows heavily past `255`, predicting the engine's physical byte wrap.
-
----
+1. **UTS-001 (Volume Ceiling):** Prevents rendering distortion by asserting `Volume` stays strictly within the standard `0-127` engine byte threshold.
+2. **UTS-002 (Audio Integrity):** Asserts that `Sounds` references are not blank, as the engine explicitly skips blank array values.
+3. **UTS-003 (Emitter Verification):** Structurally ensures the emitter has at least 1 actively mapped `Sounds` entry to prevent dead objects from polluting active map memory.
+4. **UTS-004 (Byte Truncation Warnings):** Flags when `GeneratedType` overflows heavily past `255`, predicting the engine's physical byte wrap.
+5. **UTS-005 (Legacy Engine Artifacts):** Warns if fields like `TemplateResRef`, `Elevation`, `Priority`, or `PaletteID` are populated, as these are ignored NWN artifacts.

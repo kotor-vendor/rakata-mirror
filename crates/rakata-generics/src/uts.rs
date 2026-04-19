@@ -87,6 +87,8 @@ pub struct Uts {
     pub palette_id: u8,
     /// Fixed variance (`FixedVariance`).
     pub fixed_variance: f32,
+    /// Generated type (`GeneratedType`).
+    pub generated_type: u32,
     /// Sound entries (`Sounds`).
     pub sounds: Vec<UtsSound>,
 }
@@ -119,6 +121,7 @@ impl Default for Uts {
             times: 0,
             palette_id: 0,
             fixed_variance: 0.0,
+            generated_type: 0,
             sounds: Vec::new(),
         }
     }
@@ -192,6 +195,7 @@ impl Uts {
             },
             palette_id: get_u8(root, "PaletteID").unwrap_or(0),
             fixed_variance: get_f32(root, "FixedVariance").unwrap_or(0.0),
+            generated_type: get_u32(root, "GeneratedType").unwrap_or(0),
             sounds,
         })
     }
@@ -277,6 +281,11 @@ impl Uts {
             &mut root,
             "FixedVariance",
             GffValue::Single(self.fixed_variance),
+        );
+        upsert_field(
+            &mut root,
+            "GeneratedType",
+            GffValue::UInt32(self.generated_type),
         );
 
         upsert_field(&mut root, "Priority", GffValue::UInt8(self.priority));
@@ -656,6 +665,7 @@ mod tests {
         assert_eq!(uts.volume, 120);
         assert_eq!(uts.volume_variation, 7);
         assert_eq!(uts.palette_id, 6);
+        assert_eq!(uts.generated_type, 0);
 
         assert_eq!(uts.sounds.len(), 4);
         assert_eq!(uts.sounds[0].sound, "c_drdastro_dead");
@@ -686,6 +696,7 @@ mod tests {
         assert_eq!(uts.interval_variation, 4_000);
         assert_eq!(uts.volume, 70);
         assert_eq!(uts.volume_variation, 0);
+        assert_eq!(uts.generated_type, 0);
 
         assert_eq!(uts.sounds.len(), 3);
         assert_eq!(uts.sounds[2].sound, "as_el_compsnd_04");

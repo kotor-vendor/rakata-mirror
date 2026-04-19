@@ -37,7 +37,7 @@ use thiserror::Error;
 /// Typed UTS model built from/to [`Gff`] data.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Uts {
-    /// Sound template resref (`TemplateResRef`).
+    /// Sound template resref (`TemplateResRef`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     pub template_resref: ResRef,
     /// Sound tag (`Tag`).
     pub tag: String,
@@ -57,7 +57,7 @@ pub struct Uts {
     pub random_position: bool,
     /// Random-pick flag (`Random`).
     pub random_pick: bool,
-    /// Elevation (`Elevation`).
+    /// Elevation (`Elevation`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     pub elevation: f32,
     /// Maximum distance (`MaxDistance`).
     pub max_distance: f32,
@@ -73,9 +73,9 @@ pub struct Uts {
     pub interval_variation: u32,
     /// Pitch variation (`PitchVariation`).
     pub pitch_variation: f32,
-    /// Priority (`Priority`).
+    /// Priority (`Priority`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     pub priority: u8,
-    /// Volume (`Volume`).
+    /// Volume (`Volume`). Values above 127 exceed the engine boundary and may cause severe distortion or clipping.
     pub volume: u8,
     /// Volume variation (`VolumeVrtn`).
     pub volume_variation: u8,
@@ -83,13 +83,13 @@ pub struct Uts {
     pub hours: u32,
     /// Time restriction (`Times`, canonical `UInt8`).
     pub times: u8,
-    /// Palette ID (`PaletteID`).
+    /// Palette ID (`PaletteID`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     pub palette_id: u8,
     /// Fixed variance (`FixedVariance`).
     pub fixed_variance: f32,
-    /// Generated type (`GeneratedType`).
+    /// Generated type (`GeneratedType`). Engine stores this as a single byte; values above 255 are aggressively truncated and corrupt behavior.
     pub generated_type: u32,
-    /// Sound entries (`Sounds`).
+    /// Sound entries (`Sounds`). If empty, the object is loaded as a completely dead node. Blank resrefs within the list are ignored and not mapped to playable memory.
     pub sounds: Vec<UtsSound>,
 }
 

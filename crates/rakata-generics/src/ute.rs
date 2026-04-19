@@ -212,19 +212,19 @@ impl UteCreature {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ute {
     // --- Identity ---
-    /// Encounter template resref (`TemplateResRef`).
+    /// Encounter template resref (`TemplateResRef`). Legacy artifact completely ignored by the engine.
     pub template_resref: ResRef,
     /// Encounter tag (`Tag`).
     pub tag: String,
     /// Localized encounter name (`LocalizedName`).
     pub name: GffLocalizedString,
-    /// Toolset comment (`Comment`).
+    /// Toolset comment (`Comment`). Legacy artifact completely ignored by the engine.
     pub comment: String,
-    /// Palette ID (`PaletteID`).
+    /// Palette ID (`PaletteID`). Legacy artifact completely ignored by the engine.
     pub palette_id: u8,
 
     // --- Spawn configuration ---
-    /// Whether the encounter is active (`Active`).
+    /// Whether the encounter is active (`Active`). Encounter must contain at least one creature if active.
     pub active: bool,
     /// Whether the encounter resets (`Reset`).
     pub reset: bool,
@@ -246,7 +246,7 @@ pub struct Ute {
     // --- Difficulty ---
     /// Difficulty index (`DifficultyIndex`).
     pub difficulty_index: i32,
-    /// Difficulty value (`Difficulty`).
+    /// Difficulty value (`Difficulty`). Ignored by the engine in favor of `difficulty_index` when statically defined.
     pub difficulty: i32,
 
     // --- Position ---
@@ -306,7 +306,7 @@ pub struct Ute {
     pub creatures: Vec<UteCreature>,
 
     // --- Geometry ---
-    /// Boundary geometry vertices (`Geometry`).
+    /// Boundary geometry vertices (`Geometry`). If an empty list is explicitly present in the data, the engine will crash on load.
     pub geometry: Vec<UteGeometryVertex>,
 
     // --- Spawn points ---

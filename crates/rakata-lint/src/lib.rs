@@ -100,6 +100,26 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
         if let Ok(uti) = Uti::from_gff(gff) {
             diagnostics.extend(rules::uti::lint(&uti));
         }
+    } else if &gff.file_type == b"GIT " {
+        if let Ok(git) = Git::from_gff(gff) {
+            diagnostics.extend(rules::git::lint(&git));
+        }
+    } else if &gff.file_type == b"IFO " {
+        if let Ok(ifo) = Ifo::from_gff(gff) {
+            diagnostics.extend(rules::ifo::lint(&ifo));
+        }
+    } else if &gff.file_type == b"UTE " {
+        if let Ok(ute) = Ute::from_gff(gff) {
+            diagnostics.extend(rules::ute::lint(&ute));
+        }
+    } else if &gff.file_type == b"UTM " {
+        if let Ok(utm) = Utm::from_gff(gff) {
+            diagnostics.extend(rules::utm::lint(&utm));
+        }
+    } else if &gff.file_type == b"UTS " {
+        if let Ok(uts) = Uts::from_gff(gff) {
+            diagnostics.extend(rules::uts::lint(&uts));
+        }
     }
 
     diagnostics

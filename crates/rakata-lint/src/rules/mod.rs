@@ -1,7 +1,12 @@
 pub mod are;
+pub mod git;
+pub mod ifo;
 pub mod utc;
 pub mod utd;
+pub mod ute;
 pub mod uti;
+pub mod utm;
 pub mod utp;
+pub mod uts;
 pub mod utt;
 pub mod utw;

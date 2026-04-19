@@ -43,7 +43,7 @@ use thiserror::Error;
 pub struct DlgLink {
     /// Condition script (`Active`). Empty resref means always active.
     pub active: ResRef,
-    /// Target node index (`Index`) in the corresponding node array.
+    /// Target node index (`Index`) in the corresponding node array. Exceeding bounds causes fatal engine load failure.
     pub index: u32,
     /// Display-inactive flag (`DisplayInactive`). Only meaningful on
     /// entry->reply links; defaults to false for reply->entry links.
@@ -157,15 +157,15 @@ pub struct DlgNode {
     pub plot_index: i32,
     /// Plot XP percentage (`PlotXPPercentage`).
     pub plot_xp_percentage: f32,
-    /// Delay in milliseconds (`Delay`).
+    /// Delay in milliseconds (`Delay`). If maxed (0xFFFFFFFF) with no sound and parent delay 0, node terminates instantly.
     pub delay: u32,
     /// Fade type (`FadeType`).
     pub fade_type: u8,
-    /// Fade color as RGB floats (`FadeColor`). GFF Vector3 type.
+    /// Fade color as RGB floats (`FadeColor`). GFF Vector3 type. Discarded if `FadeType` is 0.
     pub fade_color: [f32; 3],
-    /// Fade delay in seconds (`FadeDelay`).
+    /// Fade delay in seconds (`FadeDelay`). Discarded if `FadeType` is 0.
     pub fade_delay: f32,
-    /// Fade length in seconds (`FadeLength`).
+    /// Fade length in seconds (`FadeLength`). Discarded if `FadeType` is 0.
     pub fade_length: f32,
     /// Sound resref (`Sound`).
     pub sound: ResRef,
@@ -181,7 +181,7 @@ pub struct DlgNode {
     pub listener: String,
     /// Camera angle preset (`CameraAngle`).
     pub camera_angle: u32,
-    /// Static camera ID (`CameraID`).
+    /// Static camera ID (`CameraID`). Ignored by engine unless `CameraAngle` is 6.
     pub camera_id: i32,
     /// Camera height offset (`CamHeightOffset`).
     pub cam_height_offset: f32,
@@ -365,21 +365,21 @@ pub struct Dlg {
     // --- Conversation config ---
     /// Camera model resref (`CameraModel`).
     pub camera_model: ResRef,
-    /// Delay before entry lines in ms (`DelayEntry`).
+    /// Delay before entry lines in ms (`DelayEntry`). If missing, safely defaults to 0.
     pub delay_entry: u32,
-    /// Delay before reply lines in ms (`DelayReply`).
+    /// Delay before reply lines in ms (`DelayReply`). If missing, safely defaults to 0.
     pub delay_reply: u32,
-    /// End-conversation script (`EndConversation`).
+    /// End-conversation script (`EndConversation`). Fallback to empty string `""` if missing.
     pub end_conversation: ResRef,
-    /// End-conversation-abort script (`EndConverAbort`).
+    /// End-conversation-abort script (`EndConverAbort`). Fallback to empty string `""` if missing.
     pub end_conver_abort: ResRef,
-    /// Skippable flag (`Skippable`).
+    /// Skippable flag (`Skippable`). Explicitly defaults to `1` (True) if missing.
     pub skippable: bool,
     /// Conversation type (`ConversationType`).
     pub conversation_type: i32,
-    /// Computer type (`ComputerType`).
+    /// Computer type (`ComputerType`). Ignored by engine unless `ConversationType` is 1.
     pub computer_type: u8,
-    /// Ambient music track (`AmbientTrack`).
+    /// Ambient music track (`AmbientTrack`). Fallback to empty string `""` if missing.
     pub ambient_track: ResRef,
     /// Unequip-items flag (`UnequipItems`).
     pub unequip_items: bool,

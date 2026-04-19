@@ -19,7 +19,7 @@ A Merchant breaks down into three main categories:
 2. **Economic Metrics**: The percentages controlling price scaling when buying or selling items, alongside basic shop rules (e.g., `MarkUp`, `MarkDown`, `BuySellFlag`).
 3. **Store Inventory (`ItemList`)**: The list of items actively available in the shop's stock, including rules for infinite regeneration.
 
-- **State Validation:** `rakata-lint` checks the data against engine constraints to ensure merchants don't silently fail during initialization.
+- **Typestate Extraction:** By mapping the raw GFF structure into the strict `rakata_generics::Utm` struct, fields like `MarkUp`, `BuySellFlag`, and inventory lists are safely constrained to proper domain types (e.g., bounds-checked `i32` or strictly formatted `ResRef`).
 
 
 ### Engine Audits & Decompilation
@@ -54,13 +54,9 @@ Because `.utm` evaluating is structurally straightforward, the engine bypasses h
 
 ---
 
-### Implemented Linter Rules (Rakata-Lint)
+### Linter Rules
 
-These static constraints are targeted for implementation under `rakata_lint::rules::utm`.
+The `rakata-lint` engine implements the following diagnostics based on exact engine behaviors discovered during decompilation:
 
-1. **Economic Bounding:** *(Pending)* Ensures `MarkUp` and `MarkDown` exist natively as `INT` types, preventing memory reads from failing parsing boundaries.
-2. **Flag Enforcement:** *(Pending)* Actively asserts `BuySellFlag` and `Infinite` map strictly to `BYTE` logic to prevent memory overhang collisions.
-3. **Reference Mapping:** *(Pending)* Confirms `OnOpenStore` script hooks perfectly resolve to active files natively.
-4. **Inventory Integrity:** *(Pending)* Prevents broken shops by verifying `InventoryRes` strings identically match standard 16-character limits natively linking to valid `.uti` items.
-
----
+1. **UTM-001 (Legacy Grid Coordinates):** Flags instances where `Repos_PosX` or `Repos_PosY` are defined on inventory items. These are legacy artifacts from older games and the engine completely ignores them.
+2. **UTM-002 (Unknown Buy/Sell Flags):** Warns if `BuySellFlag` evaluates with any bits active outside the canonical buy (bit 0) and sell (bit 1) toggles.

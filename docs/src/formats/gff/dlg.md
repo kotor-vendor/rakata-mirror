@@ -14,7 +14,6 @@
 
 Rakata parses the raw GFF structure into the `rakata_generics::Dlg` struct.
 - **Typestate Extraction:** By extracting the loosely-typed GFF binary into a strict Rust struct, Rakata replaces unsafe dynamic string queries with compile-time guaranteed data types (such as `DlgAnimation` and `DlgCamera` models).
-- *(Note: `rakata-lint` does not currently implement behavioral validation for `.dlg` formats.)*
 
 
 ### Engine Audits & Decompilation
@@ -76,15 +75,15 @@ Dialogues operate as highly interconnected link-lists.
 
 ---
 
-### Proposed Linter Rules
+### Linter Rules
 
-The `rakata-lint` dialogue ruleset has not been formally implemented yet. However, the following diagnostics are heavily recommended to combat engine failure domains directly derived from these decompilation audits:
+The `rakata-lint` dialogue ruleset implements the following diagnostics to combat engine failure domains directly derived from these decompilation audits:
 
-1. **Camera Angle Compliance:** Detect if `CameraID` holds a value while `CameraAngle` is anything other than `6`, warning that the data is ignored by the engine.
-2. **Conversation Type Mismatch:** Warn if a `ComputerType` sub-property is set, but the parent `ConversationType` is not explicitly flagged to `1` (Computer Dialog).
-3. **Ghost Delay Flags:** Warn when an entry delay is maxed (`0xFFFFFFFF`), but execution triggers evaluate to an instantaneous termination sequence (Warning on `Sound` invalidation).
-4. **Fatal Bounds Checking:** Statically trace every `Index` parameter in node link-lists to ensure they never exceed array bounds and cause an engine hard-stop.
-5. **Context Zeroing:** Inform the developer if fade delays are configured, but the parent `FadeType` is `0`, causing the engine to discard the timings.
+1. **DLG-001 (Camera Angle Compliance):** Detects if `CameraID` holds a value while `CameraAngle` is anything other than `6`, warning that the data is ignored by the engine.
+2. **DLG-002 (Conversation Type Mismatch):** Warns if a `ComputerType` sub-property is set, but the parent `ConversationType` is not explicitly flagged to `1` (Computer Dialog).
+3. **DLG-003 (Ghost Delay Flags):** Warns when an entry delay is maxed (`0xFFFFFFFF`), but execution triggers evaluate to an instantaneous termination sequence.
+4. **DLG-004 (Fatal Bounds Checking):** Statically traces every `Index` parameter in node link-lists to ensure they never exceed array bounds and cause an engine hard-stop.
+5. **DLG-005 (Context Zeroing):** Informs the developer if fade delays are configured, but the parent `FadeType` is `0`, causing the engine to discard the timings.
 
 ---
 

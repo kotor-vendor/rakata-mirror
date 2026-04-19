@@ -79,7 +79,7 @@ pub struct Utd {
     pub open_lock_diff: u8,
     /// Open lock difficulty modifier (`OpenLockDiffMod`, K2-oriented field).
     pub open_lock_diff_mod: i8,
-    /// Current hit points (`CurrentHP`).
+    /// Current hit points (`CurrentHP`). Engine clamps this to `maximum_hp` on template load.
     pub current_hp: i16,
     /// Maximum hit points (`HP`).
     pub maximum_hp: i16,
@@ -91,7 +91,7 @@ pub struct Utd {
     pub reflex: u8,
     /// Will save (`Will`).
     pub will: u8,
-    /// Plot flag (`Plot`).
+    /// Plot flag (`Plot`). If `is_static` is true, the engine will force this to true at runtime.
     pub plot: bool,
     /// Invulnerable flag (`Invulnerable`).
     pub invulnerable: bool,
@@ -103,8 +103,10 @@ pub struct Utd {
     pub not_blastable: bool,
     /// Interruptable flag (`Interruptable`).
     pub interruptable: bool,
-    /// Portrait ID (`PortraitId`).
+    /// Portrait ID (`PortraitId`). If `< 0xFFFE`, the engine completely shadows and ignores the string `Portrait` resref field.
     pub portrait_id: u16,
+    /// Portrait resref (`Portrait`). Ignored by the engine if `portrait_id` is `< 0xFFFE`.
+    pub portrait: ResRef,
     /// Palette ID (`PaletteID`).
     pub palette_id: u8,
     /// Trap-detectable flag (`TrapDetectable`).
@@ -201,6 +203,7 @@ impl Default for Utd {
             not_blastable: false,
             interruptable: false,
             portrait_id: 0,
+            portrait: ResRef::blank(),
             palette_id: 0,
             trap_detectable: false,
             trap_detect_dc: 0,
@@ -369,6 +372,7 @@ impl Utd {
             not_blastable: get_bool(root, "NotBlastable").unwrap_or(false),
             interruptable: get_bool(root, "Interruptable").unwrap_or(false),
             portrait_id: get_u16(root, "PortraitId").unwrap_or(0),
+            portrait: get_resref(root, "Portrait").unwrap_or_default(),
             palette_id: get_u8(root, "PaletteID").unwrap_or(0),
             trap_detectable: trap.detectable,
             trap_detect_dc: trap.detect_dc,
@@ -522,6 +526,7 @@ impl Utd {
             GffValue::UInt8(u8::from(self.interruptable)),
         );
         upsert_field(&mut root, "PortraitId", GffValue::UInt16(self.portrait_id));
+        upsert_field(&mut root, "Portrait", GffValue::ResRef(self.portrait));
         upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
 
         self.trap_settings()

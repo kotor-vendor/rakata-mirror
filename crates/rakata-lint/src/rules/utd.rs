@@ -33,5 +33,19 @@ pub fn lint(utd: &Utd) -> Vec<LintDiagnostic> {
         });
     }
 
+    // UTD-003: PortraitId shadowing.
+    // Documentation: If PortraitId < 0xFFFE, the Portrait string resref is ignored.
+    if utd.portrait_id < 0xFFFE && !utd.portrait.is_blank() {
+        diagnostics.push(LintDiagnostic {
+            rule_id: "UTD-003",
+            fields: vec!["PortraitId".to_string(), "Portrait".to_string()],
+            severity: Severity::Warning,
+            message: format!(
+                "PortraitId is {} (< 0xFFFE), so the engine will completely shadow and ignore the Portrait resref '{}'",
+                utd.portrait_id, utd.portrait
+            ),
+        });
+    }
+
     diagnostics
 }

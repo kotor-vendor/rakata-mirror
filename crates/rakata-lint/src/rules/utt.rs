@@ -93,10 +93,11 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-006",
             fields: vec!["PortraitId".to_string(), "Portrait".to_string()],
-            severity: Severity::Info,
-            message:
-                "Portrait ResRef is ignored because PortraitId takes precedence (value < 0xFFFE)"
-                    .into(),
+            severity: Severity::Warning,
+            message: format!(
+                "PortraitId is {} (< 0xFFFE), so the engine will completely shadow and ignore the Portrait resref '{}'",
+                utt.portrait_id, utt.portrait
+            ),
         });
     }
 

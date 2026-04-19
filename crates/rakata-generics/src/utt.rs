@@ -47,21 +47,21 @@ pub struct Utt {
     pub faction_id: u32,
     /// Cursor identifier (`Cursor`).
     pub cursor_id: u8,
-    /// Highlight height (`HighlightHeight`).
+    /// Highlight height (`HighlightHeight`). Values <= 0.0 are ignored and default to 0.1.
     pub highlight_height: f32,
     /// Key name (`KeyName`).
     pub key_name: String,
-    /// Trigger type id (`Type`).
+    /// Trigger type id (`Type`). Type 1 (Transition) requires a linked destination. Type 2 (Trap) is required for trap flags to function.
     pub type_id: i32,
     /// Trap-detectable flag (`TrapDetectable`).
     pub trap_detectable: bool,
-    /// Trap detect DC (`TrapDetectDC`).
+    /// Trap detect DC (`TrapDetectDC`). Ignored by the engine; trap DCs are derived dynamically from traps.2da.
     pub trap_detect_dc: u8,
     /// Trap-disarmable flag (`TrapDisarmable`).
     pub trap_disarmable: bool,
-    /// Trap disarm DC (`DisarmDC`).
+    /// Trap disarm DC (`DisarmDC`). Ignored by the engine; trap DCs are derived dynamically from traps.2da.
     pub trap_disarm_dc: u8,
-    /// Trap enabled flag (`TrapFlag`).
+    /// Trap enabled flag (`TrapFlag`). Engine ignores this if `type_id` is not 2 (Trap).
     pub is_trap: bool,
     /// Trap one-shot flag (`TrapOneShot`).
     pub trap_one_shot: bool,
@@ -71,7 +71,7 @@ pub struct Utt {
     pub on_disarm: ResRef,
     /// On-trap-triggered script (`OnTrapTriggered`).
     pub on_trap_triggered: ResRef,
-    /// On-click script (`OnClick`).
+    /// On-click script (`OnClick`). Only fires for Transition triggers (Type 1). Ignored on Generic triggers.
     pub on_click: ResRef,
     /// On-heartbeat script (`ScriptHeartbeat`).
     pub on_heartbeat: ResRef,
@@ -89,19 +89,19 @@ pub struct Utt {
     pub linked_to_module: ResRef,
     /// Localized transition destination text (`TransitionDestin`).
     pub transition_destination: GffLocalizedString,
-    /// Party-required flag (`PartyRequired`).
+    /// Party-required flag (`PartyRequired`). Legacy NWN data never read by the K1 engine.
     pub party_required: bool,
     /// Set-by-player-party flag (`SetByPlayerParty`).
     pub set_by_player_party: bool,
-    /// Portrait ID (`PortraitId`).
+    /// Portrait ID (`PortraitId`). If `< 0xFFFE`, the engine completely shadows and ignores the string `Portrait` resref field.
     pub portrait_id: u16,
-    /// Portrait resref (`Portrait`).
+    /// Portrait resref (`Portrait`). Ignored by the engine if `portrait_id` is `< 0xFFFE`.
     pub portrait: ResRef,
     /// Loadscreen ID (`LoadScreenID`).
     pub loadscreen_id: u16,
     /// Palette ID (`PaletteID`).
     pub palette_id: u8,
-    /// Geometry polygon vertices (`Geometry`).
+    /// Geometry polygon vertices (`Geometry`). Engine requires at least 3 vertices to form a valid polygon.
     pub geometry: Vec<GitTriggerPoint>,
 }
 

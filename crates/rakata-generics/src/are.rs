@@ -69,7 +69,7 @@ pub struct Are {
     pub creator_id: i32,
     /// Area format version (`Version`).
     pub version: u32,
-    /// Area tag (`Tag`).
+    /// Area tag (`Tag`). Engine always lowercases this on load.
     pub tag: String,
     /// Localized area name (`Name`).
     pub name: GffLocalizedString,
@@ -99,19 +99,19 @@ pub struct Are {
     pub grass_prob_ur: f32,
     /// Sun fog enabled (`SunFogOn`).
     pub fog_enabled: bool,
-    /// Sun fog near distance (`SunFogNear`).
+    /// Sun fog near distance (`SunFogNear`). Clamped to >= 0.0 by the engine.
     pub fog_near: f32,
-    /// Sun fog far distance (`SunFogFar`).
+    /// Sun fog far distance (`SunFogFar`). Clamped to >= 0.0 by the engine.
     pub fog_far: f32,
     /// Sun shadows enabled (`SunShadows`).
     pub shadows: bool,
     /// Shadow opacity (`ShadowOpacity`).
     pub shadow_opacity: u8,
-    /// Wind power (`WindPower`).
+    /// Wind power (`WindPower`). Engine discards if interior. Truncated to byte (0-255) at runtime.
     pub wind_power: i32,
     /// Unescapable area flag (`Unescapable`).
     pub unescapable: bool,
-    /// Disable transit flag (`DisableTransit`).
+    /// Disable transit flag (`DisableTransit`). Toolset/K2-specific, ignored by K1 engine.
     pub disable_transit: bool,
     /// Stealth XP enabled (`StealthXPEnabled`).
     pub stealth_xp: bool,
@@ -133,11 +133,11 @@ pub struct Are {
     pub flags: u32,
     /// Load screen ID (`LoadScreenID`).
     pub loadscreen_id: u16,
-    /// Chance of rain (`ChanceRain`, K2).
+    /// Chance of rain (`ChanceRain`, K2). Engine discards if interior. Truncated to byte (0-255) at runtime.
     pub chance_rain: i32,
-    /// Chance of snow (`ChanceSnow`, K2).
+    /// Chance of snow (`ChanceSnow`, K2). Engine discards if interior. Truncated to byte (0-255) at runtime.
     pub chance_snow: i32,
-    /// Chance of lightning (`ChanceLightning`, K2).
+    /// Chance of lightning (`ChanceLightning`, K2). Engine discards if interior. Truncated to byte (0-255) at runtime.
     pub chance_lightning: i32,
     /// Chance of fog (`ChanceFog`).
     pub chance_fog: i32,
@@ -151,9 +151,9 @@ pub struct Are {
     pub moon_diffuse_color: u32,
     /// Moon fog enabled (`MoonFogOn`).
     pub moon_fog_enabled: bool,
-    /// Moon fog near distance (`MoonFogNear`).
+    /// Moon fog near distance (`MoonFogNear`). Clamped to >= 0.0 by the engine.
     pub moon_fog_near: f32,
-    /// Moon fog far distance (`MoonFogFar`).
+    /// Moon fog far distance (`MoonFogFar`). Clamped to >= 0.0 by the engine.
     pub moon_fog_far: f32,
     /// Moon fog color (`MoonFogColor`).
     pub moon_fog_color: u32,
@@ -205,11 +205,11 @@ pub struct Are {
     pub day_night_cycle: u8,
     /// No-rest flag (`NoRest`).
     pub no_rest: bool,
-    /// No-hang-back flag (`NoHangBack`).
+    /// No-hang-back flag (`NoHangBack`). Toolset/K2-specific, ignored by K1 engine.
     pub no_hang_back: bool,
-    /// Player-only flag (`PlayerOnly`).
+    /// Player-only flag (`PlayerOnly`). Toolset/K2-specific, ignored by K1 engine.
     pub player_only: bool,
-    /// Player-vs-player mode (`PlayerVsPlayer`).
+    /// Player-vs-player mode (`PlayerVsPlayer`). Toolset/K2-specific, ignored by K1 engine.
     pub player_vs_player: u8,
     /// Transition pending flag (`TransPending`, save-state).
     pub trans_pending: u8,

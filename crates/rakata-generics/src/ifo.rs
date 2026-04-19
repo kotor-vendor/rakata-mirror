@@ -98,7 +98,7 @@ pub struct Ifo {
     pub is_save_game: bool,
     /// Whether this is an NWM file (`Mod_IsNWMFile`).
     pub is_nwm_file: bool,
-    /// NWM resource name, only meaningful when `is_nwm_file` is true (`Mod_NWMResName`).
+    /// NWM resource name, only meaningful when `is_nwm_file` is true (`Mod_NWMResName`). If empty when flagged as NWM, execution becomes unstable.
     pub nwm_res_name: String,
 
     // --- Module identity ---
@@ -126,19 +126,19 @@ pub struct Ifo {
     pub entry_y: f32,
     /// Entry Z coordinate (`Mod_Entry_Z`).
     pub entry_z: f32,
-    /// Entry facing direction X (`Mod_Entry_Dir_X`).
+    /// Entry facing direction X (`Mod_Entry_Dir_X`). If X and Y are both 0.0, engine locks spawn facing east (1.0, 0.0).
     pub entry_dir_x: f32,
-    /// Entry facing direction Y (`Mod_Entry_Dir_Y`).
+    /// Entry facing direction Y (`Mod_Entry_Dir_Y`). If X and Y are both 0.0, engine locks spawn facing east (1.0, 0.0).
     pub entry_dir_y: f32,
 
     // --- Time / day-night ---
-    /// Minutes per game hour (`Mod_MinPerHour`).
+    /// Minutes per game hour (`Mod_MinPerHour`). If missing, defaults to 2.
     pub min_per_hour: u8,
-    /// Dawn hour (`Mod_DawnHour`).
+    /// Dawn hour (`Mod_DawnHour`). If equal to dusk hour, module is locked into perpetual daylight. If missing, defaults to 6.
     pub dawn_hour: u8,
-    /// Dusk hour (`Mod_DuskHour`).
+    /// Dusk hour (`Mod_DuskHour`). If equal to dawn hour, module is locked into perpetual daylight. If missing, defaults to 18.
     pub dusk_hour: u8,
-    /// XP scale multiplier (`Mod_XPScale`).
+    /// XP scale multiplier (`Mod_XPScale`). Setting to 0 completely halts localized XP acquisition. If missing, defaults to 10.
     pub xp_scale: u8,
 
     // --- Save-game-only: calendar state ---
@@ -212,7 +212,7 @@ pub struct Ifo {
     pub on_equip_item: ResRef,
 
     // --- Lists ---
-    /// Module areas (`Mod_Area_list`).
+    /// Module areas (`Mod_Area_list`). An empty list will fault the engine load cycle.
     pub areas: Vec<IfoArea>,
     /// Expansion list (`Mod_Expan_List`).
     pub expansion_list: Vec<IfoExpansion>,

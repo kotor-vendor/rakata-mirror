@@ -49,7 +49,7 @@ pub struct Utm {
     pub can_buy: bool,
     /// Whether store can sell to the player (bit 1 of `BuySellFlag`).
     pub can_sell: bool,
-    /// Preserved unknown bits from `BuySellFlag`.
+    /// Preserved unknown bits from `BuySellFlag`. Only bit 0 (buy) and bit 1 (sell) are standard.
     pub buy_sell_unknown_bits: u8,
     /// Inventory entries (`ItemList`).
     pub inventory: Vec<UtmInventoryItem>,
@@ -170,9 +170,9 @@ pub struct UtmInventoryItem {
     pub infinite: bool,
     /// Droppable flag (`Dropable`).
     pub droppable: bool,
-    /// Repository position X (`Repos_PosX`).
+    /// Repository position X (`Repos_PosX`). Legacy field completely ignored by the engine, which builds the UI dynamically.
     pub repos_pos_x: u16,
-    /// Repository position Y (`Repos_PosY`).
+    /// Repository position Y (`Repos_PosY`). Legacy field completely ignored by the engine, which builds the UI dynamically.
     pub repos_pos_y: u16,
 }
 

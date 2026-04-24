@@ -61,106 +61,90 @@ pub fn validate_schema(
                         (
                             rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
                             GffValue::UInt8(v),
-                        ) => {
-                            if i64::from(*v) < *min || i64::from(*v) > *max {
-                                diagnostics.push(LintDiagnostic {
-                                    rule_id: "SCHEMA-004",
-                                    fields: vec![field_path.clone()],
-                                    severity: Severity::Warning,
-                                    message: format!("value {v} out of bounds [{min}, {max}]"),
-                                });
-                            }
+                        ) if i64::from(*v) < *min || i64::from(*v) > *max => {
+                            diagnostics.push(LintDiagnostic {
+                                rule_id: "SCHEMA-004",
+                                fields: vec![field_path.clone()],
+                                severity: Severity::Warning,
+                                message: format!("value {v} out of bounds [{min}, {max}]"),
+                            });
                         }
                         (
                             rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
                             GffValue::Int8(v),
-                        ) => {
-                            if i64::from(*v) < *min || i64::from(*v) > *max {
-                                diagnostics.push(LintDiagnostic {
-                                    rule_id: "SCHEMA-004",
-                                    fields: vec![field_path.clone()],
-                                    severity: Severity::Warning,
-                                    message: format!("value {v} out of bounds [{min}, {max}]"),
-                                });
-                            }
+                        ) if i64::from(*v) < *min || i64::from(*v) > *max => {
+                            diagnostics.push(LintDiagnostic {
+                                rule_id: "SCHEMA-004",
+                                fields: vec![field_path.clone()],
+                                severity: Severity::Warning,
+                                message: format!("value {v} out of bounds [{min}, {max}]"),
+                            });
                         }
                         (
                             rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
                             GffValue::UInt16(v),
-                        ) => {
-                            if i64::from(*v) < *min || i64::from(*v) > *max {
-                                diagnostics.push(LintDiagnostic {
-                                    rule_id: "SCHEMA-004",
-                                    fields: vec![field_path.clone()],
-                                    severity: Severity::Warning,
-                                    message: format!("value {v} out of bounds [{min}, {max}]"),
-                                });
-                            }
+                        ) if i64::from(*v) < *min || i64::from(*v) > *max => {
+                            diagnostics.push(LintDiagnostic {
+                                rule_id: "SCHEMA-004",
+                                fields: vec![field_path.clone()],
+                                severity: Severity::Warning,
+                                message: format!("value {v} out of bounds [{min}, {max}]"),
+                            });
                         }
                         (
                             rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
                             GffValue::Int16(v),
-                        ) => {
-                            if i64::from(*v) < *min || i64::from(*v) > *max {
-                                diagnostics.push(LintDiagnostic {
-                                    rule_id: "SCHEMA-004",
-                                    fields: vec![field_path.clone()],
-                                    severity: Severity::Warning,
-                                    message: format!("value {v} out of bounds [{min}, {max}]"),
-                                });
-                            }
+                        ) if i64::from(*v) < *min || i64::from(*v) > *max => {
+                            diagnostics.push(LintDiagnostic {
+                                rule_id: "SCHEMA-004",
+                                fields: vec![field_path.clone()],
+                                severity: Severity::Warning,
+                                message: format!("value {v} out of bounds [{min}, {max}]"),
+                            });
                         }
                         (
                             rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
                             GffValue::UInt32(v),
-                        ) => {
-                            if i64::from(*v) < *min || i64::from(*v) > *max {
-                                diagnostics.push(LintDiagnostic {
-                                    rule_id: "SCHEMA-004",
-                                    fields: vec![field_path.clone()],
-                                    severity: Severity::Warning,
-                                    message: format!("value {v} out of bounds [{min}, {max}]"),
-                                });
-                            }
+                        ) if i64::from(*v) < *min || i64::from(*v) > *max => {
+                            diagnostics.push(LintDiagnostic {
+                                rule_id: "SCHEMA-004",
+                                fields: vec![field_path.clone()],
+                                severity: Severity::Warning,
+                                message: format!("value {v} out of bounds [{min}, {max}]"),
+                            });
                         }
                         (
                             rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
                             GffValue::Int32(v),
-                        ) => {
-                            if i64::from(*v) < *min || i64::from(*v) > *max {
-                                diagnostics.push(LintDiagnostic {
-                                    rule_id: "SCHEMA-004",
-                                    fields: vec![field_path.clone()],
-                                    severity: Severity::Warning,
-                                    message: format!("value {v} out of bounds [{min}, {max}]"),
-                                });
-                            }
+                        ) if i64::from(*v) < *min || i64::from(*v) > *max => {
+                            diagnostics.push(LintDiagnostic {
+                                rule_id: "SCHEMA-004",
+                                fields: vec![field_path.clone()],
+                                severity: Severity::Warning,
+                                message: format!("value {v} out of bounds [{min}, {max}]"),
+                            });
                         }
                         (
                             rakata_formats::gff_schema::FieldConstraint::RangeFloat(min, max),
                             GffValue::Single(v),
-                        ) => {
-                            if f64::from(*v) < *min || f64::from(*v) > *max {
-                                diagnostics.push(LintDiagnostic {
-                                    rule_id: "SCHEMA-004",
-                                    fields: vec![field_path.clone()],
-                                    severity: Severity::Warning,
-                                    message: format!("value {v} out of bounds [{min}, {max}]"),
-                                });
-                            }
+                        ) if f64::from(*v) < *min || f64::from(*v) > *max => {
+                            diagnostics.push(LintDiagnostic {
+                                rule_id: "SCHEMA-004",
+                                fields: vec![field_path.clone()],
+                                severity: Severity::Warning,
+                                message: format!("value {v} out of bounds [{min}, {max}]"),
+                            });
                         }
                         (
                             rakata_formats::gff_schema::FieldConstraint::RangeFloat(min, max),
                             GffValue::Double(v),
-                        ) => {
-                            if *v < *min || *v > *max {
-                                diagnostics.push(LintDiagnostic {
-                                    rule_id: "SCHEMA-004",
-                                    fields: vec![field_path.clone()],
-                                    severity: Severity::Warning,
-                                    message: format!("value {v} out of bounds [{min}, {max}]"),
-                                });
-                            }
+                        ) if *v < *min || *v > *max => {
+                            diagnostics.push(LintDiagnostic {
+                                rule_id: "SCHEMA-004",
+                                fields: vec![field_path.clone()],
+                                severity: Severity::Warning,
+                                message: format!("value {v} out of bounds [{min}, {max}]"),
+                            });
                         }
                         _ => {}
                     }

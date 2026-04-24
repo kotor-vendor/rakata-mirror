@@ -610,43 +610,19 @@ fn parse_node_field(
     }
 
     // Type-specific fields.
-    match data {
-        MdlNodeData::Skin(skin) => {
-            if parse_skin_field(toks, ln, p, skin)? {
-                return Ok(());
-            }
-        }
-        MdlNodeData::Dangly(dangly) => {
-            if parse_dangly_field(toks, ln, p, dangly)? {
-                return Ok(());
-            }
-        }
-        MdlNodeData::Aabb(aabb) => {
-            if parse_aabb_field(toks, ln, p, aabb)? {
-                return Ok(());
-            }
-        }
-        MdlNodeData::Light(light) => {
-            if parse_light_field(toks, ln, p, light)? {
-                return Ok(());
-            }
-        }
-        MdlNodeData::Emitter(emitter) => {
-            if parse_emitter_field(toks, ln, p, emitter)? {
-                return Ok(());
-            }
-        }
-        MdlNodeData::Reference(reference) => {
-            if parse_reference_field(toks, ln, reference)? {
-                return Ok(());
-            }
-        }
-        MdlNodeData::AnimMesh(animmesh) => {
-            if parse_animmesh_field(toks, ln, p, animmesh)? {
-                return Ok(());
-            }
-        }
-        _ => {}
+    let handled = match data {
+        MdlNodeData::Skin(skin) => parse_skin_field(toks, ln, p, skin)?,
+        MdlNodeData::Dangly(dangly) => parse_dangly_field(toks, ln, p, dangly)?,
+        MdlNodeData::Aabb(aabb) => parse_aabb_field(toks, ln, p, aabb)?,
+        MdlNodeData::Light(light) => parse_light_field(toks, ln, p, light)?,
+        MdlNodeData::Emitter(emitter) => parse_emitter_field(toks, ln, p, emitter)?,
+        MdlNodeData::Reference(reference) => parse_reference_field(toks, ln, reference)?,
+        MdlNodeData::AnimMesh(animmesh) => parse_animmesh_field(toks, ln, p, animmesh)?,
+        _ => false,
+    };
+
+    if handled {
+        return Ok(());
     }
 
     // Unknown fields silently skipped (matching engine behavior).

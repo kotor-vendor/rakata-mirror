@@ -4,6 +4,10 @@ Rakata is a clean-room Rust implementation of *Knights of the Old Republic* (Kot
 
 This Wiki serves as the definitive reference manual for **KOTOR Formats and Engine Behaviors**, designed to decouple format knowledge from the underlying Rust source code.
 
+## Requirements
+
+- **Rust Version:** `1.85.0` or newer.
+
 ## Documentation Domains
 
 Rakata's documentation operates on two tiers: the **Software API** and the **Format Specifications**.

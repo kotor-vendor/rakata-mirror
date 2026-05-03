@@ -64,6 +64,60 @@ impl GffLabel {
         Ok(Self { bytes, len })
     }
 
+    /// Constructs a [`GffLabel`] from a string literal at compile time.
+    ///
+    /// Use this for hardcoded labels in source code. Invalid input becomes
+    /// a compile error when the call appears in a `const` context, and
+    /// panics immediately at the call site otherwise -- validation cannot
+    /// be deferred into a runtime data path.
+    ///
+    /// For runtime input (binary parsing, JSON, user data), use
+    /// [`GffLabel::new`] which returns a [`Result`].
+    ///
+    /// ```
+    /// # use rakata_formats::gff::GffLabel;
+    /// const TAG: GffLabel = GffLabel::from_static("Tag");
+    /// assert_eq!(TAG.as_str(), "Tag");
+    /// ```
+    ///
+    /// Invalid literals are rejected at compile time when used in a
+    /// `const` context:
+    ///
+    /// ```compile_fail
+    /// # use rakata_formats::gff::GffLabel;
+    /// const BAD: GffLabel = GffLabel::from_static("Tag!");
+    /// ```
+    #[allow(clippy::as_conversions)]
+    pub const fn from_static(value: &'static str) -> Self {
+        let bytes = value.as_bytes();
+        let len = bytes.len();
+        assert!(len <= MAX_GFF_LABEL_LEN, "GFF label exceeds 16 bytes");
+
+        let mut storage = [0u8; MAX_GFF_LABEL_LEN];
+        let mut i = 0;
+        while i < len {
+            let b = bytes[i];
+            assert!(
+                (b >= b'A' && b <= b'Z')
+                    || (b >= b'a' && b <= b'z')
+                    || (b >= b'0' && b <= b'9')
+                    || b == b'_'
+                    || b == b' ',
+                "GFF label contains invalid character (allowed: [A-Za-z0-9_ ])"
+            );
+            storage[i] = b;
+            i += 1;
+        }
+
+        // len is bounded by MAX_GFF_LABEL_LEN (16), so the cast is lossless.
+        // u8::try_from is not const-stable on stable Rust, so `as` is the
+        // only available option in a const context.
+        Self {
+            bytes: storage,
+            len: len as u8,
+        }
+    }
+
     /// Returns the string representation of the label.
     pub fn as_str(&self) -> &str {
         // SAFETY-equivalent: all bytes in [0..len) are guaranteed to be ASCII
@@ -179,5 +233,48 @@ mod tests {
         assert_eq!(s, "test_label");
         let back: GffLabel = s.try_into().expect("valid");
         assert_eq!(back, original);
+    }
+
+    #[test]
+    fn from_static_accepts_valid_label() {
+        const TAG: GffLabel = GffLabel::from_static("Tag");
+        assert_eq!(TAG.as_str(), "Tag");
+        assert_eq!(TAG.len(), 3);
+    }
+
+    #[test]
+    fn from_static_accepts_label_with_space() {
+        // GIT files use labels like "Creature List", "Door List" -- the
+        // space character must remain valid for K1 vanilla content.
+        const LIST: GffLabel = GffLabel::from_static("Creature List");
+        assert_eq!(LIST.as_str(), "Creature List");
+    }
+
+    #[test]
+    fn from_static_accepts_max_length() {
+        const MAX: GffLabel = GffLabel::from_static("a234567890123456");
+        assert_eq!(MAX.len(), 16);
+    }
+
+    #[test]
+    fn from_static_matches_new_for_valid_input() {
+        let runtime = GffLabel::new("Equip_ItemList").expect("valid");
+        const COMPILE_TIME: GffLabel = GffLabel::from_static("Equip_ItemList");
+        assert_eq!(runtime, COMPILE_TIME);
+    }
+
+    #[test]
+    #[should_panic(expected = "GFF label exceeds 16 bytes")]
+    fn from_static_rejects_too_long_at_runtime() {
+        // Outside a const context the assert! degrades to a runtime panic.
+        // Invalid literals in a `const` binding fail to compile (covered by
+        // the doctest on `from_static`).
+        let _ = GffLabel::from_static("this_label_is_longer_than_sixteen");
+    }
+
+    #[test]
+    #[should_panic(expected = "GFF label contains invalid character")]
+    fn from_static_rejects_invalid_char_at_runtime() {
+        let _ = GffLabel::from_static("bad!name");
     }
 }

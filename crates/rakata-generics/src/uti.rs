@@ -65,9 +65,9 @@ pub struct Uti {
     pub base_item: i32,
     /// Localized item name (`LocalizedName`).
     pub name: GffLocalizedString,
-    /// Localized description shown before identification (`Description`).
+    /// Localized description shown before identification (`Description`). If `description_identified` is missing, the engine duplicates this string into it so identification mechanics never crash.
     pub description_unidentified: GffLocalizedString,
-    /// Localized description shown when identified (`DescIdentified`).
+    /// Localized description shown when identified (`DescIdentified`). If `description_unidentified` is missing, the engine duplicates this string into it so identification mechanics never crash.
     pub description_identified: GffLocalizedString,
     /// Item tag (`Tag`).
     pub tag: String,
@@ -97,7 +97,7 @@ pub struct Uti {
     pub upgrade_level: u8,
     /// Stolen flag (`Stolen`).
     pub stolen: bool,
-    /// Identified flag (`Identified`).
+    /// Identified flag (`Identified`). The engine unconditionally hardcodes this to `true` during `SaveItem` serialization, so any value other than `true` is dead data once a save is written.
     pub identified: bool,
     /// Droppable flag (`Dropable`). Explicitly sets bit 3 of the item's internal memory flags.
     pub droppable: bool,
@@ -338,7 +338,7 @@ pub struct UtiProperty {
     pub param1: u8,
     /// Param1 value (`Param1Value`).
     pub param1_value: u8,
-    /// Property identifier (`PropertyName`).
+    /// Property identifier (`PropertyName`). The engine routes IDs `10`, `37`, `46`, and `53` (Cast Power, Trap, etc.) into the active player-ability table; all other IDs are silently applied as passive stat modifiers.
     pub property_name: u16,
     /// Property subtype (`Subtype`).
     pub subtype: u16,

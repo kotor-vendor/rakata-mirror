@@ -157,7 +157,7 @@ pub struct DlgNode {
     pub plot_index: i32,
     /// Plot XP percentage (`PlotXPPercentage`).
     pub plot_xp_percentage: f32,
-    /// Delay in milliseconds (`Delay`). If maxed (0xFFFFFFFF) with no sound and parent delay 0, node terminates instantly.
+    /// Delay in milliseconds (`Delay`). The sentinel value `0xFFFFFFFF` instructs the engine to read from the root `delay_entry` / `delay_reply` instead and modulate `wait_flags`. With no sound and parent delay 0, the node terminates instantly.
     pub delay: u32,
     /// Fade type (`FadeType`).
     pub fade_type: u8,
@@ -167,11 +167,11 @@ pub struct DlgNode {
     pub fade_delay: f32,
     /// Fade length in seconds (`FadeLength`). Discarded if `FadeType` is 0.
     pub fade_length: f32,
-    /// Sound resref (`Sound`).
+    /// Sound resref (`Sound`). If playback fails, the engine falls back to `vo_resref`.
     pub sound: ResRef,
-    /// Voice-over resref (`VO_ResRef`).
+    /// Voice-over resref (`VO_ResRef`). Played as a fallback when `sound` fails to execute.
     pub vo_resref: ResRef,
-    /// Sound-exists flag (`SoundExists`).
+    /// Sound-exists flag (`SoundExists`). The engine forcibly downgrades this to `false` if both `sound` and `vo_resref` fail to play.
     pub sound_exists: bool,
     /// Per-node animations (`AnimList`).
     pub animations: Vec<DlgAnimation>,
@@ -191,7 +191,7 @@ pub struct DlgNode {
     pub camera_animation: u16,
     /// Camera video effect (`CamVidEffect`).
     pub cam_vid_effect: i32,
-    /// Camera field of view (`CamFieldOfView`).
+    /// Camera field of view (`CamFieldOfView`). Aggressively validated; the engine forces this to `-1.0` if the field is missing or explicitly negative.
     pub cam_field_of_view: f32,
 
     // --- Links to other nodes ---
@@ -375,7 +375,7 @@ pub struct Dlg {
     pub end_conver_abort: ResRef,
     /// Skippable flag (`Skippable`). Explicitly defaults to `1` (True) if missing.
     pub skippable: bool,
-    /// Conversation type (`ConversationType`).
+    /// Conversation type (`ConversationType`). `0` = Cinematic, `1` = Computer, `2` = Special. The Cinematic variant explicitly unstealths the entire party at runtime.
     pub conversation_type: i32,
     /// Computer type (`ComputerType`). Ignored by engine unless `ConversationType` is 1.
     pub computer_type: u8,
@@ -385,7 +385,7 @@ pub struct Dlg {
     pub unequip_items: bool,
     /// Unequip-head-item flag (`UnequipHItem`).
     pub unequip_h_item: bool,
-    /// Animated-cutscene flag (`AnimatedCut`).
+    /// Animated-cutscene flag (`AnimatedCut`). When non-zero, the engine forces a global unpauseable state for the duration of the conversation.
     pub animated_cut: bool,
     /// Old-hit-check flag (`OldHitCheck`).
     pub old_hit_check: bool,

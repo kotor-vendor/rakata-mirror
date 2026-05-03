@@ -136,7 +136,7 @@ pub struct Ifo {
     pub min_per_hour: u8,
     /// Dawn hour (`Mod_DawnHour`). If equal to dusk hour, module is locked into perpetual daylight. If missing, defaults to 6.
     pub dawn_hour: u8,
-    /// Dusk hour (`Mod_DuskHour`). If equal to dawn hour, module is locked into perpetual daylight. If missing, defaults to 18.
+    /// Dusk hour (`Mod_DuskHour`). If equal to dawn hour, module is locked into perpetual daylight. If missing, defaults to 18. Engine derives a continuous day/night state flag from `dawn_hour`, `dusk_hour`, and the current hour: `1` = Day, `2` = Night, `3` = Dawn, `4` = Dusk.
     pub dusk_hour: u8,
     /// XP scale multiplier (`Mod_XPScale`). Setting to 0 completely halts localized XP acquisition. If missing, defaults to 10.
     pub xp_scale: u8,
@@ -176,7 +176,7 @@ pub struct Ifo {
     pub next_obj_id_1: u32,
 
     // --- Save-game-only: Mod_Hak (written but not read by engine) ---
-    /// Hak pack name (`Mod_Hak`, save-only).
+    /// Hak pack name (`Mod_Hak`, save-only). The save routine writes this string into save-games as a leftover NWN legacy artifact, but `LoadModuleStart` completely ignores it - cannot be used to hook custom override archives.
     pub hak: String,
 
     // --- Scripts (15) ---
@@ -208,11 +208,11 @@ pub struct Ifo {
     pub on_player_rest: ResRef,
     /// On-player-level-up script (`Mod_OnPlrLvlUp`).
     pub on_player_level_up: ResRef,
-    /// On-equip-item script (`Mod_OnEquipItem`).
+    /// On-equip-item script (`Mod_OnEquipItem`). Asymmetric I/O: the engine loads this during `LoadModuleStart` but entirely omits it from `SaveModuleIFOStart` save-game serialization.
     pub on_equip_item: ResRef,
 
     // --- Lists ---
-    /// Module areas (`Mod_Area_list`). An empty list will fault the engine load cycle.
+    /// Module areas (`Mod_Area_list`). An empty list will fault the engine load cycle. The format technically supports multiple entries (NWN legacy), but the KOTOR engine strictly enforces a single active area boundary per module.
     pub areas: Vec<IfoArea>,
     /// Expansion list (`Mod_Expan_List`).
     pub expansion_list: Vec<IfoExpansion>,

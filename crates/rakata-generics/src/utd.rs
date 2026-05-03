@@ -43,7 +43,7 @@ pub struct Utd {
     pub name: GffLocalizedString,
     /// Localized door description (`Description`).
     pub description: GffLocalizedString,
-    /// Toolset comment (`Comment`).
+    /// Toolset comment (`Comment`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     pub comment: String,
     /// Conversation resref (`Conversation`).
     pub conversation: ResRef,
@@ -51,11 +51,11 @@ pub struct Utd {
     pub faction_id: u32,
     /// Generic door type id (`GenericType`).
     pub appearance_id: u8,
-    /// Optional appearance table index (`Appearance`).
+    /// Optional appearance table index (`Appearance`). Engine truncates to a single byte; values above 255 wrap to 0 and break door model rendering.
     pub unused_appearance_id: u32,
     /// Open state (`OpenState`).
     pub open_state: u8,
-    /// Animation state (`AnimationState`).
+    /// Animation state (`AnimationState`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     pub animation_state: u8,
     /// Auto-remove-key flag (`AutoRemoveKey`).
     pub auto_remove_key: bool,
@@ -101,13 +101,13 @@ pub struct Utd {
     pub is_static: bool,
     /// Not-blastable flag (`NotBlastable`, K2-oriented field).
     pub not_blastable: bool,
-    /// Interruptable flag (`Interruptable`).
+    /// Interruptable flag (`Interruptable`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     pub interruptable: bool,
-    /// Portrait ID (`PortraitId`). If `< 0xFFFE`, the engine completely shadows and ignores the string `Portrait` resref field.
+    /// Portrait ID (`PortraitId`). If `< 0xFFFE`, the engine completely shadows and ignores the string `Portrait` resref field. If `0`, the engine hardcodes the lookup to portrait id `0x22E`.
     pub portrait_id: u16,
     /// Portrait resref (`Portrait`). Ignored by the engine if `portrait_id` is `< 0xFFFE`.
     pub portrait: ResRef,
-    /// Palette ID (`PaletteID`).
+    /// Palette ID (`PaletteID`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     pub palette_id: u8,
     /// Trap-detectable flag (`TrapDetectable`).
     pub trap_detectable: bool,
@@ -141,7 +141,7 @@ pub struct Utd {
     pub on_open: ResRef,
     /// On-spell-cast-at script (`OnSpellCastAt`).
     pub on_spell_cast_at: ResRef,
-    /// On-trap-triggered script (`OnTrapTriggered`).
+    /// On-trap-triggered script (`OnTrapTriggered`). If empty, null, or literally named `"default"`, the engine pulls the standard script from `traps.2da` keyed by `trap_type`.
     pub on_trap_triggered: ResRef,
     /// On-unlock script (`OnUnlock`).
     pub on_unlock: ResRef,

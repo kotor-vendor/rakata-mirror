@@ -42,13 +42,13 @@ pub struct Utp {
     pub name: GffLocalizedString,
     /// Localized description (`Description`).
     pub description: GffLocalizedString,
-    /// Toolset comment (`Comment`).
+    /// Toolset comment (`Comment`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     pub comment: String,
     /// Conversation resref (`Conversation`).
     pub conversation: ResRef,
     /// Faction identifier (`Faction`).
     pub faction_id: u32,
-    /// Appearance identifier (`Appearance`).
+    /// Appearance identifier (`Appearance`). Engine truncates to a single byte; values above 255 wrap to 0 and break placeable model rendering.
     pub appearance_id: u32,
     /// Animation state (`AnimationState`).
     pub animation_state: u8,
@@ -94,7 +94,7 @@ pub struct Utp {
     pub min1_hp: bool,
     /// Not-blastable flag (`NotBlastable`, K2-oriented field).
     pub not_blastable: bool,
-    /// Static flag (`Static`).
+    /// Static flag (`Static`). If missing from the binary, the engine derives this as the inverse of `useable`.
     pub is_static: bool,
     /// Useable flag (`Useable`).
     pub useable: bool,
@@ -108,17 +108,17 @@ pub struct Utp {
     pub ground_pile: bool,
     /// Light-state flag (`LightState`).
     pub light_state: bool,
-    /// Interruptable flag (`Interruptable`).
+    /// Interruptable flag (`Interruptable`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     pub interruptable: bool,
     /// Portrait ID (`PortraitId`). If `< 0xFFFE`, the engine completely shadows and ignores the string `Portrait` resref field.
     pub portrait_id: u16,
     /// Portrait resref (`Portrait`). Ignored by the engine if `portrait_id` is `< 0xFFFE`.
     pub portrait: ResRef,
-    /// Palette ID (`PaletteID`).
+    /// Palette ID (`PaletteID`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     pub palette_id: u8,
     /// Body-bag type (`BodyBag`).
     pub bodybag_id: u8,
-    /// Type ID (`Type`).
+    /// Type ID (`Type`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     pub type_id: u8,
     /// Is-body-bag flag (`IsBodyBag`).
     pub is_body_bag: bool,
@@ -168,7 +168,7 @@ pub struct Utp {
     pub on_dialog: ResRef,
     /// On-end-dialogue script (`OnEndDialogue`).
     pub on_end_dialogue: ResRef,
-    /// On-trap-triggered script (`OnTrapTriggered`).
+    /// On-trap-triggered script (`OnTrapTriggered`). If empty, the engine falls back to the default script in `traps.2da` keyed by `trap_type`.
     pub on_trap_triggered: ResRef,
     /// On-fail-to-open script (`OnFailToOpen`). Dead data for placeables; this hook is specific to doors (UTD).
     pub on_fail_to_open: ResRef,

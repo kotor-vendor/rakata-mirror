@@ -61,13 +61,17 @@ The `CSWSDoor` parser natively guarantees strict state adjustments upon parsing.
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These static constraints are targeted for implementation under `rakata_lint::rules::utd`.
+These diagnostics are implemented under `rakata_lint::rules::utd`.
 
-1. **Truncation Faults:** *(Pending)* Flags `Appearance` values over `255` to prevent the engine from wrapping the 32-bit integer out of bounds.
-2. **Static Parity:** Asserts that `Plot` is active if `Static` is also active.
-3. **Invalid Hooks:** *(Pending)* Scans for explicitly empty or `"default"` `OnTrapTriggered` references that invoke the `traps.2da` fallback.
-4. **Portrait Anomalies:** *(Pending)* Detects `PortraitId` mappings equal to `0` or `>= 0xFFFE`.
-5. **HP Bounds:** Ensures initialized `CurrentHP` safely rests at or below the standard `HP` total.
+1. **UTD-001 (Static Parity):** Warns when `Static=true` but `Plot=false`; the engine forces Plot to true at runtime.
+2. **UTD-002 (HP Bounds):** Errors when `CurrentHP > HP`; the engine clamps to `HP` on template load.
+3. **UTD-003 (Portrait Shadowing):** Warns when `PortraitId < 0xFFFE` and `Portrait` resref is set; the resref is ignored at runtime.
+
+#### Pending
+
+- **Appearance Truncation:** Flags `Appearance` values above 255 (engine truncates to a single byte).
+- **Trap Hook Fallback Detection:** Scans for empty / null / literally-named `"default"` `OnTrapTriggered` references that silently invoke the `traps.2da` fallback.
+- **Portrait Zero Hardcode:** Detects `PortraitId == 0` mappings since the engine hardcodes lookup to `0x22E`.
 
 ---
 

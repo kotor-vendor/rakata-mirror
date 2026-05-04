@@ -74,14 +74,19 @@ The engine strictly validates parameters when loading a `.utc` file. Improper fo
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These static constraints are targeted for implementation under `rakata_lint::rules::utc`.
+These diagnostics are implemented under `rakata_lint::rules::utc`.
 
-1. **Class Duplications:** Checks if a creature is misconfigured with identical core class identifiers (preventing Game Crash Error `0x5f7`).
-2. **Race Bounds:** Asserts the mapped `Race` identifier exists against the actual row bounds of the compiled `racialtypes.2da` map (preventing Game Crash Error `0x5f4`).
-3. **Class Limit:** Ensures the creature never exceeds the hard-limit of two defined classes.
-4. **Structure Clamping:** Flags invalid scalars by actively verifying `Gender` (max 4) and `GoodEvil` (max 100) configurations, directly mirroring the binary's hard clamp logic.
-5. **Appearance Correction:** Detects unconfigured `Appearance_Head` fields tracking to 0, predicting the engine's hard override to 1.
-6. **Dead Field Tracking:** Validates that legacy or ignored values (like `SaveWill` and `SaveFortitude`) aren't configured, saving payload evaluation cost.
+1. **UTC-001 (Appearance Correction):** Warns when `Appearance_Head == 0`; the engine forces this to 1 at runtime.
+2. **UTC-002 (Class Limit):** Warns when more than 2 entries appear in `ClassList`; the engine ignores classes beyond the second.
+3. **UTC-003 (Class Duplications):** Errors when duplicate class IDs exist in `ClassList`; causes a fatal engine crash (`0x5f7`) on load.
+4. **UTC-004 (Dead Save Fields):** Informs when `SaveWill` or `SaveFortitude` are populated; the engine reads `willbonus`/`fortbonus` instead.
+5. **UTC-005 (Gender Clamp):** Warns when `Gender > 4`; the engine clamps to a maximum of 4.
+6. **UTC-006 (GoodEvil Clamp):** Warns when `GoodEvil > 100`; the engine clamps to a maximum of 100.
+7. **UTC-007 (Toolset / Legacy Fields):** Informs when any of `Comment`, `Morale*`, `PaletteID`, `BodyVariation`, `TextureVar`, `BlindSpot`, `MultiplierSet`, `NoPermDeath`, `IgnoreCrePath`, `Hologram`, `WillNotRender`, or `LawfulChaotic` are set; never read by the K1 engine.
+
+#### Pending
+
+- **Race Bounds:** Asserts that `Race` resolves against `racialtypes.2da`; out-of-range values trigger fatal engine crash `0x5f4`. (Requires 2DA loader integration -- Phase 2.)
 
 ---
 

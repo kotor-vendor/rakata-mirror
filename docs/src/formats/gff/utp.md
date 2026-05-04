@@ -60,13 +60,17 @@ Because Placeables act as physical junctions for event hooking, they expose a ma
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These static constraints are targeted for implementation under `rakata_lint::rules::utp`.
+These diagnostics are implemented under `rakata_lint::rules::utp`.
 
-1. **Appearance Truncation:** *(Pending)* Prevents rendering crashes by asserting `Appearance` never mathematically exceeds `255`.
-2. **Plot Chaining Context:** *(Pending)* Asserts that if `Static=1` is defined, `Plot` must explicitly match the forced reality of being indestructible.
-3. **Ghost Value Detection:** *(Pending)* Warns when `GroundPile` defaults to anything structurally since the engine forces it to `1`.
-4. **Dead Hook Pruning:** *(Pending)* Flags `OnFailToOpen` instances because Placeables physically lack the event memory map to trigger it.
-5. **HP Health Ceiling:** *(Pending)* Confirms `CurrentHP` is less than or mathematically equal to `HP`, preventing immediate game-break physics on spawn.
-6. **Animation Conditional Limits:** *(Pending)* Verifies that custom `AnimationState` indices are strictly guarded by `Open==0` closures.
+1. **UTP-001 (Plot Chaining Context):** Warns when `Static=true` but `Plot=false`; the engine forces Plot to true at runtime.
+2. **UTP-002 (Ghost Value Detection):** Informs when `GroundPile=false` since the engine immediately overwrites this to true on load.
+3. **UTP-003 (Dead Hook Pruning):** Flags `OnFailToOpen` instances because placeables ignore this event hook (it is door-exclusive).
+4. **UTP-004 (HP Health Ceiling):** Errors when `CurrentHP > HP`; the engine clamps to `HP` on template load.
+5. **UTP-005 (Portrait Shadowing):** Warns when `PortraitId < 0xFFFE` and `Portrait` resref is set; the resref is ignored at runtime.
+
+#### Pending
+
+- **Appearance Truncation:** Prevents rendering breakage by asserting `Appearance` never exceeds 255 (engine truncates above that to 0).
+- **Animation Conditional Limits:** Verifies that custom `AnimationState` indices are strictly guarded by `Open==0` closures.
 
 ---

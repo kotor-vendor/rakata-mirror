@@ -75,15 +75,15 @@ Dialogues operate as highly interconnected link-lists.
 
 ---
 
-### Linter Rules
+### Implemented Linter Rules (Rakata-Lint)
 
-The `rakata-lint` dialogue ruleset implements the following diagnostics to combat engine failure domains directly derived from these decompilation audits:
+These diagnostics are implemented under `rakata_lint::rules::dlg`.
 
-1. **DLG-001 (Camera Angle Compliance):** Detects if `CameraID` holds a value while `CameraAngle` is anything other than `6`, warning that the data is ignored by the engine.
-2. **DLG-002 (Conversation Type Mismatch):** Warns if a `ComputerType` sub-property is set, but the parent `ConversationType` is not explicitly flagged to `1` (Computer Dialog).
-3. **DLG-003 (Ghost Delay Flags):** Warns when an entry delay is maxed (`0xFFFFFFFF`), but execution triggers evaluate to an instantaneous termination sequence.
-4. **DLG-004 (Fatal Bounds Checking):** Statically traces every `Index` parameter in node link-lists to ensure they never exceed array bounds and cause an engine hard-stop.
-5. **DLG-005 (Context Zeroing):** Informs the developer if fade delays are configured, but the parent `FadeType` is `0`, causing the engine to discard the timings.
+1. **DLG-001 (Camera Angle Compliance):** Warns when `CameraID` is populated while `CameraAngle != 6`; the engine forces the ID to -1.
+2. **DLG-002 (Conversation Type Mismatch):** Warns when `ComputerType` is set but `ConversationType != 1` (Computer Dialog); ComputerType is dead data otherwise.
+3. **DLG-003 (Ghost Delay Flags):** Warns when an entry delay is maxed (`0xFFFFFFFF`) but no sound/VO is configured and the parent fallback delay is 0; the node terminates instantly.
+4. **DLG-004 (Fatal Bounds Checking):** Errors when any `Index` in a node's link list, the starting list, or a reply list exceeds the target array bounds; this triggers a fatal engine load failure.
+5. **DLG-005 (Context Zeroing):** Warns when `FadeDelay`, `FadeLength`, or `FadeColor` are configured but `FadeType=0`; the engine discards the timings.
 
 ---
 

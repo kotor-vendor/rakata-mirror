@@ -59,13 +59,13 @@ Certain blocks of data inside the `.ifo` are deliberately evaluated *only* when 
 
 ---
 
-### Linter Rules
+### Implemented Linter Rules (Rakata-Lint)
 
-The `rakata-lint` engine implements the following diagnostics based on exact engine behaviors discovered during decompilation:
+These diagnostics are implemented under `rakata_lint::rules::ifo`.
 
-1. **IFO-001 (Direction Fallback):** Warns if `Mod_Entry_Dir_X` and `Mod_Entry_Dir_Y` both evaluate to `0.0`, as the engine forces an unrecorded fallback direction locking the player spawn sequence toward `(1.0, 0.0)`.
-2. **IFO-002 (XP Dead-Scaling):** Warns if `Mod_XPScale` is `0`, which aggressively halts all localized XP acquisition flows.
-3. **IFO-003 (Eternal Day/Night Bounds):** Warns if `Mod_DawnHour` strictly equals `Mod_DuskHour`, locking the module into perpetual daylight configurations.
-4. **IFO-004 (Void Area Initialization):** Errors if the `Mod_Area_list` array is empty, which directly faults the load cycle, as the module has no physical payload layout.
-5. **IFO-005 (Dangling NWM Structure):** Warns if `Mod_IsNWMFile` is set to `1` without deploying the conditionally mandatory `Mod_NWMResName`, which evaluates to an unstable execution state.
+1. **IFO-001 (Direction Fallback):** Warns when `Mod_Entry_Dir_X` and `Mod_Entry_Dir_Y` both evaluate to `0.0`; the engine forces an unrecorded fallback direction locking spawn toward `(1.0, 0.0)`.
+2. **IFO-002 (XP Dead-Scaling):** Warns when `Mod_XPScale == 0`; aggressively halts all localized XP acquisition.
+3. **IFO-003 (Eternal Day/Night Bounds):** Warns when `Mod_DawnHour == Mod_DuskHour`; locks the module into perpetual daylight (engine forces transition indices to 3 or 4).
+4. **IFO-004 (Void Area Initialization):** Errors when `Mod_Area_list` is empty; directly faults the load cycle.
+5. **IFO-005 (Dangling NWM Structure):** Warns when `Mod_IsNWMFile=true` without `Mod_NWMResName`; evaluates to an unstable execution state.
 

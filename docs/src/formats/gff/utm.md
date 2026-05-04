@@ -54,9 +54,10 @@ Because `.utm` evaluating is structurally straightforward, the engine bypasses h
 
 ---
 
-### Linter Rules
+### Implemented Linter Rules (Rakata-Lint)
 
-The `rakata-lint` engine implements the following diagnostics based on exact engine behaviors discovered during decompilation:
+These diagnostics are implemented under `rakata_lint::rules::utm`.
 
-1. **UTM-001 (Legacy Grid Coordinates):** Flags instances where `Repos_PosX` or `Repos_PosY` are defined on inventory items. These are legacy artifacts from older games and the engine completely ignores them.
-2. **UTM-002 (Unknown Buy/Sell Flags):** Warns if `BuySellFlag` evaluates with any bits active outside the canonical buy (bit 0) and sell (bit 1) toggles.
+1. **UTM-001 (Legacy Grid Coordinates):** Informs when inventory items contain non-zero `Repos_PosX` or `Repos_PosY`; the engine builds its shop UI dynamically and ignores these coordinates.
+2. **UTM-002 (Unknown Buy/Sell Flags):** Warns when `BuySellFlag` has bits set outside the canonical buy (bit 0) and sell (bit 1) toggles.
+3. **UTM-003 (Legacy Store UI Fallback):** Warns when `BuySellFlag == 0` (missing or empty); the engine falls back to legacy UI behaviors and forcefully clamps `MarkUp` to 100.

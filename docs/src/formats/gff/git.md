@@ -75,15 +75,15 @@ Standard loaders evaluate the generic `ObjectId`, process the localized position
 
 ---
 
-### Linter Rules
+### Implemented Linter Rules (Rakata-Lint)
 
-The `rakata-lint` engine implements the following diagnostics based on exact engine behaviors discovered during decompilation:
+These diagnostics are implemented under `rakata_lint::rules::git`.
 
-1. **GIT-001 (Weather Zeroing):** Informs the user that if `CurrentWeather` or `WeatherStarted` are configured on an area interior, the engine forcibly zeroes them immediately on load.
-2. **GIT-002 (Camera Array Bounds):** Errors if a `CameraList` contains 51 or more entries, as it triggers an immediate engine-level loader failure. 
-3. **GIT-003 (Stealth Clamping Constraint):** Warns if `StealthXPCurrent` exceeds `StealthXPMax`, as the engine triggers hard integer clamping during evaluation.
-4. **GIT-004 (Volume Sub-Type Truncation):** Warns if `AmbientSndDayVol` or `AmbientSndNitVol` exceed 255, as the engine natively wraps the integer into an 8-bit byte value.
-5. **GIT-005 (Generated Type Truncation):** Warns if a sound's `GeneratedType` exceeds 255, as the engine truncates it to an 8-bit byte.
+1. **GIT-001 (Weather Zeroing):** Informs when `CurrentWeather != 0xFF` or `WeatherStarted=true` is configured; if the area is an interior, the engine forcibly zeros these on load.
+2. **GIT-002 (Camera Array Bounds):** Errors when `CameraList` contains 51 or more entries; triggers an immediate engine-level loader failure.
+3. **GIT-003 (Stealth Clamping):** Warns when `StealthXPCurrent > StealthXPMax`; the engine clamps on evaluation.
+4. **GIT-004 (Ambient Volume Truncation):** Warns when `AmbientSndDayVol` or `AmbientSndNitVol` are outside `0..=255`; the engine truncates to an 8-bit byte.
+5. **GIT-005 (Sound GeneratedType Truncation):** Warns when any sound's `GeneratedType` exceeds 255; the engine truncates to an 8-bit byte on save.
 
 ---
 

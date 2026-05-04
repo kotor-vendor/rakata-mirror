@@ -55,11 +55,13 @@ The following documents the engine's exact load sequence and field requirements 
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These static constraints are targeted for implementation under `rakata_lint::rules::utw`.
+These diagnostics are implemented under `rakata_lint::rules::utw`.
 
-1. **Tag enforcement:** *(Pending)* Flags if `Tag` is completely empty, as waypoints are primarily targeted by scripts.
-2. **Boolean Clamping:** *(Pending)* Ensures `HasMapNote` acts properly as a BYTE constraint.
-3. **Double-Gating Check:** *(Pending)* Detects dead data patterns where `MapNote` or `MapNoteEnabled` are defined but `HasMapNote` is configured to `0`.
-4. **Orientation Warnings:** *(Pending)* Warns if orientation vectors do not mathematically normalize to ~`1.0`, documenting the engine's forced correction.
+1. **UTW-001 (Map Note Double-Gating):** Warns when `MapNote` or `MapNoteEnabled` are populated but `HasMapNote=false`; this data is silently discarded by the engine.
+2. **UTW-002 (Orientation Warnings):** Informs when the orientation vector magnitude is not within ~0.001 of 1.0; the engine forcibly normalizes at load.
+
+#### Pending
+
+- **Tag Enforcement:** Flags empty `Tag` values since waypoints are primarily targeted by name from scripts.
 
 ---

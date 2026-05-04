@@ -55,12 +55,12 @@ Sound Objects represent one of the most streamlined parsers in the engine. They 
 
 ---
 
-### Linter Rules
+### Implemented Linter Rules (Rakata-Lint)
 
-The `rakata-lint` engine implements the following diagnostics based on exact engine behaviors discovered during decompilation:
+These diagnostics are implemented under `rakata_lint::rules::uts`.
 
-1. **UTS-001 (Volume Ceiling):** Prevents rendering distortion by asserting `Volume` stays strictly within the standard `0-127` engine byte threshold.
-2. **UTS-002 (Audio Integrity):** Asserts that `Sounds` references are not blank, as the engine explicitly skips blank array values.
-3. **UTS-003 (Emitter Verification):** Structurally ensures the emitter has at least 1 actively mapped `Sounds` entry to prevent dead objects from polluting active map memory.
-4. **UTS-004 (Byte Truncation Warnings):** Flags when `GeneratedType` overflows heavily past `255`, predicting the engine's physical byte wrap.
-5. **UTS-005 (Legacy Engine Artifacts):** Warns if fields like `TemplateResRef`, `Elevation`, `Priority`, or `PaletteID` are populated, as these are ignored NWN artifacts.
+1. **UTS-001 (Volume Ceiling):** Warns when `Volume > 127`; values outside the engine's byte threshold cause distortion or clipping.
+2. **UTS-002 (Audio Integrity):** Warns when the `Sounds` list contains blank entries; the engine skips them silently.
+3. **UTS-003 (Emitter Verification):** Errors when the `Sounds` list is empty; the object loads as a dead audio node.
+4. **UTS-004 (GeneratedType Truncation):** Errors when `GeneratedType > 255`; the engine truncates to a single byte and corrupts intended behavior.
+5. **UTS-005 (Legacy Engine Artifacts):** Informs when `TemplateResRef`, `Elevation`, `Priority`, or `PaletteID` are populated; never natively evaluated by the K1 engine.

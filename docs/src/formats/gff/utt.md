@@ -57,12 +57,18 @@ A Trigger breaks down into four main categories:
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These static constraints are targets for implementation under `rakata_lint::rules::utt`.
+These diagnostics are implemented under `rakata_lint::rules::utt`.
 
-1. **Trap Type Verification:** *(Pending)* Warns if a trigger has its `TrapFlag` set but its `Type` is not equal to `2`. The engine will ignore its trap settings in this state.
-2. **Transition Enforcement:** *(Pending)* Flags triggers where `Type==1` is set but no `LinkedTo` or `TransitionDestination` is defined.
-3. **Height Bounding:** *(Pending)* Detects configuration patterns where `HighlightHeight` is `≤ 0.0`, triggering the mandatory engine fallback to `0.1`.
-4. **Default Script Identification:** *(Pending)* Identifies empty or `"default"` `OnTrapTriggered` entries to explicitly document which default script the engine will pull from `traps.2da`.
-5. **Geometry Safety:** *(Pending)* Ensures that the trigger's geometry contains at least 3 vertices to form a valid map boundary.
+1. **UTT-001 (Transition Enforcement):** Warns when `Type==1` (Transition) but no destination (`LinkedTo`, `LinkedToModule`, or `TransitionDestin`) is configured.
+2. **UTT-002 (Trap Consistency):** Informs when `TrapDetectDC`/`DisarmDC` are set (engine reads from `traps.2da`); also warns when `TrapFlag=true` but `Type != 2`.
+3. **UTT-003 (Geometry Safety):** Warns when the trigger's geometry contains fewer than 3 vertices.
+4. **UTT-004 (OnClick on Generic Trigger):** Informs when `OnClick` is set on a Generic trigger (`Type==0`); the event only fires for Transition triggers.
+5. **UTT-005 (Highlight Bounding):** Informs when `HighlightHeight <= 0.0`; the engine falls back to a default of `0.1`.
+6. **UTT-006 (Portrait Shadowing):** Warns when `PortraitId < 0xFFFE` and `Portrait` resref is set; the resref is ignored at runtime.
+7. **UTT-007 (PartyRequired Dead Data):** Informs when `PartyRequired` is set; the K1 engine never reads this field.
+
+#### Pending
+
+- **Default Script Identification:** Identifies empty / null / literally-named `"default"` `OnTrapTriggered` entries that silently invoke the `traps.2da` fallback.
 
 ---

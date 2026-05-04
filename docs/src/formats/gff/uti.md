@@ -62,14 +62,19 @@ The engine rigorously evaluates base-item mapping constraints from 2DA arrays an
 | **Superseded Legacy Fields** | Directly supplying static `Cost` or `BodyVariation` values is a byproduct of older file versions; these remain inherently unused overhead compared to the physical runtime 2DA evaluation. |
 | **Passive Legacy Artifacts** | General nodes left over from older tools (like `TemplateResRef`, `Comment`, `PaletteID`, and explicitly `UpgradeLevel`) are bypassed on load entirely. |
 
-#### Linter Rules
+### Implemented Linter Rules (Rakata-Lint)
 
-These rules are documented for engine parity but are not yet implemented into `rakata-lint/src/rules/`.
+These diagnostics are implemented under `rakata_lint::rules::uti`.
 
-1. **Dead Cost Fields:** *(Pending)* Diagnoses static `.uti` files configured with explicit `Cost` declarations tracking identically to dead data.
-2. **Model Truncation Safety:** *(Pending)* Throws a validation error if `ModelVariation` statically rests at `0` to prevent runtime geometric wrapping to `1`.
-3. **Dead Body Overrides:** *(Pending)* Flags redundant definitions of `BodyVariation` to eliminate `baseitems.2da` duplicate resolution.
-4. **Valid Capability Bounds:** *(Pending)* Scans all properties directly ensuring `PropertyName`, `UpgradeType` (`0xFF`), and `UsesPerDay` (`0xFF`) meet standard operational targets.
+1. **UTI-001 (Model Truncation Safety):** Warns when `ModelVariation == 0`; the engine forces this to 1 at runtime.
+2. **UTI-002 (Dead Cost Fields):** Informs when `Cost` is set; the engine ignores this and computes item cost dynamically.
+3. **UTI-003 (Dead Body Overrides):** Informs when `BodyVariation` is set; the engine queries `baseitems.2da` instead.
+4. **UTI-004 (Toolset-Only Fields):** Informs when any of `TemplateResRef`, `Comment`, `PaletteID`, or `UpgradeLevel` are set; never read by the K1 engine.
+5. **UTI-005 (Conditional TextureVar):** Informs when `TextureVar` is set; only evaluated if the base item's 2DA `model_type` is exactly 1.
+
+#### Pending
+
+- **Valid Capability Bounds:** Scans `PropertiesList` entries to ensure `PropertyName`, `UpgradeType` (`0xFF` sentinel), and `UsesPerDay` (`0xFF` sentinel) meet operational targets.
 
 
 ---

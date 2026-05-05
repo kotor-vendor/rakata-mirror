@@ -5,13 +5,26 @@
 //! and the module's resource directory.
 //!
 //! Phase 2A introduces the type machinery in stages so each commit
-//! leaves the workspace building. This first commit only adds the
-//! [`TwoDaName`] newtype; the [`LintContext`](crate::context::LintContext)
-//! struct and 2DA cache land in subsequent commits.
+//! leaves the workspace building:
+//!
+//! - **A1** (committed): [`TwoDaName`] newtype.
+//! - **A2** (this commit): [`LintContext`] struct skeleton and
+//!   [`LintContextError`] enum. Methods compile but the resolver
+//!   plumbing is stubbed -- [`twoda`](LintContext::twoda) returns
+//!   `Err(TwoDaMissing)` and
+//!   [`resource_exists`](LintContext::resource_exists) returns `false`.
+//! - **A3**: real 2DA cache wiring via the resolver.
+//! - **A4**: real `resource_exists` via the resolver.
+//! - **A5**: `lint_with_context` entry point in `lib.rs`.
 
+use std::collections::HashMap;
 use std::fmt::{Display, Formatter};
 
-use rakata_core::{ResRef, ResRefError};
+use rakata_core::{ResRef, ResRefError, ResourceTypeCode};
+use rakata_extract::Resolver;
+use rakata_formats::twoda::{TwoDa, TwoDaBinaryError};
+
+use crate::diagnostic::LintDiagnostic;
 
 /// A validated 2DA table name (e.g. `racialtypes`, `appearance`).
 ///
@@ -24,15 +37,9 @@ use rakata_core::{ResRef, ResRefError};
 ///
 /// The name does **not** include the `.2da` extension; that comes from
 /// the [`ResourceTypeCode`](rakata_core::ResourceTypeCode) at lookup time.
-// Constructor and accessors are unused this commit; the LintContext
-// 2DA cache that consumes them lands in commit A2 (skeleton) and A3
-// (real wiring). Suppressing `dead_code` for one commit so the type
-// can land in isolation per the Phase 2A staging plan.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct TwoDaName(ResRef);
 
-#[allow(dead_code)]
 impl TwoDaName {
     /// Creates a 2DA name from a string slice, validating against the
     /// underlying [`ResRef`] character set.
@@ -61,6 +68,102 @@ impl Display for TwoDaName {
 impl AsRef<ResRef> for TwoDaName {
     fn as_ref(&self) -> &ResRef {
         &self.0
+    }
+}
+
+/// Errors produced by [`LintContext`] operations that depend on
+/// external resources (2DA tables, module resource lookups).
+///
+/// These errors flow back to the rule that requested the lookup;
+/// rules can choose to emit a `LINT-CTX-*` diagnostic, skip the check,
+/// or propagate the error depending on whether the missing context is
+/// fatal to the rule's purpose.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum LintContextError {
+    /// The named 2DA could not be resolved through any configured source.
+    #[error("2DA `{name}` not found in resource tree")]
+    TwoDaMissing {
+        /// Name of the 2DA the rule requested.
+        name: TwoDaName,
+    },
+    /// The named 2DA was located but failed to parse.
+    #[error("2DA `{name}` failed to parse")]
+    TwoDaParse {
+        /// Name of the 2DA whose bytes failed to parse.
+        name: TwoDaName,
+        /// Underlying parse error from the 2DA reader.
+        #[source]
+        source: TwoDaBinaryError,
+    },
+}
+
+/// Read-side context shared across Phase 2 lint rules.
+///
+/// Holds a borrowed [`Resolver`] for resref-to-bytes lookups and an
+/// owned, lazily-populated cache of parsed 2DA tables. Constructed
+/// once by the caller and threaded through every rule that needs
+/// external context.
+///
+/// Single-threaded by design: rules take `&mut LintContext` for
+/// cache-mutating calls and `&LintContext` for read-only ones. There
+/// is no interior mutability and no `Arc<Mutex<_>>`; if a rule needs
+/// data from two 2DAs, it should pull the typed primitives it needs
+/// out of the first borrow before requesting the next.
+pub(crate) struct LintContext<'a> {
+    /// External resource resolver (override / module / chitin tree).
+    resolver: &'a Resolver<'a>,
+    /// Parsed 2DA cache, keyed by table name. Lazily populated.
+    twoda_cache: HashMap<TwoDaName, TwoDa>,
+    /// Diagnostics about the context itself (e.g. "2DA `x` is missing,
+    /// rule UTC-008 was skipped"). Drained by the caller via
+    /// [`take_context_diagnostics`](Self::take_context_diagnostics).
+    context_diagnostics: Vec<LintDiagnostic>,
+}
+
+impl<'a> LintContext<'a> {
+    /// Constructs a new context backed by the given resolver.
+    ///
+    /// The resolver is borrowed for the lifetime of the context, so the
+    /// caller is free to keep adding sources to the resolver before
+    /// constructing the context but must not mutate it through that
+    /// reference once the context exists.
+    pub(crate) fn new(resolver: &'a Resolver<'a>) -> Self {
+        Self {
+            resolver,
+            twoda_cache: HashMap::new(),
+            context_diagnostics: Vec::new(),
+        }
+    }
+
+    /// Returns a reference to the named 2DA, lazily loading and caching
+    /// it on first request.
+    ///
+    /// **A2 stub:** real wiring lands in commit A3. Until then this
+    /// always reports the table as missing so the type signature is
+    /// stable and callers can be written against it.
+    pub(crate) fn twoda(&mut self, name: TwoDaName) -> Result<&TwoDa, LintContextError> {
+        // Touch resolver and cache so the fields are exercised before
+        // A3 lands; this also keeps `dead_code` quiet without an
+        // attribute-level allow.
+        let _ = (&self.resolver, &mut self.twoda_cache);
+        Err(LintContextError::TwoDaMissing { name })
+    }
+
+    /// Returns `true` when the resolver can answer the given
+    /// `(resref, kind)` query with a hit.
+    ///
+    /// **A2 stub:** real wiring lands in commit A4. Until then this
+    /// unconditionally returns `false`.
+    pub(crate) fn resource_exists(&self, _resref: &ResRef, _kind: ResourceTypeCode) -> bool {
+        let _ = self.resolver;
+        false
+    }
+
+    /// Drains diagnostics that the context itself produced (e.g.
+    /// notices about missing 2DAs blocking downstream rules) so the
+    /// caller can fold them into the final diagnostic vector.
+    pub(crate) fn take_context_diagnostics(&mut self) -> Vec<LintDiagnostic> {
+        std::mem::take(&mut self.context_diagnostics)
     }
 }
 
@@ -153,6 +256,59 @@ mod tests {
         assert!(
             set.contains(&b),
             "case-insensitive ResRef equality must propagate"
+        );
+    }
+
+    #[test]
+    fn lint_context_skeleton_constructs_with_empty_resolver() {
+        let resolver = Resolver::new();
+        let ctx = LintContext::new(&resolver);
+        assert!(ctx.twoda_cache.is_empty());
+        assert!(ctx.context_diagnostics.is_empty());
+    }
+
+    #[test]
+    fn twoda_stub_reports_missing_for_any_name() {
+        // Until commit A3 wires the resolver in, every twoda lookup
+        // surfaces TwoDaMissing so callers can be written against the
+        // final API without behavioral surprises.
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        let name = TwoDaName::new("appearance").expect("valid name");
+        let err = ctx.twoda(name).expect_err("stub must report missing");
+        assert!(matches!(err, LintContextError::TwoDaMissing { name: n } if n == name));
+    }
+
+    #[test]
+    fn resource_exists_stub_returns_false() {
+        let resolver = Resolver::new();
+        let ctx = LintContext::new(&resolver);
+        let resref = ResRef::new("any_resref").expect("valid resref");
+        assert!(!ctx.resource_exists(&resref, ResourceTypeCode::from_raw_id(2027)));
+    }
+
+    #[test]
+    fn take_context_diagnostics_drains_and_resets() {
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        ctx.context_diagnostics.push(LintDiagnostic {
+            rule_id: "LINT-CTX-TEST",
+            fields: vec![],
+            severity: crate::diagnostic::Severity::Info,
+            message: "synthetic".into(),
+        });
+        let drained = ctx.take_context_diagnostics();
+        assert_eq!(drained.len(), 1);
+        assert!(ctx.context_diagnostics.is_empty());
+    }
+
+    #[test]
+    fn lint_context_error_displays_table_name() {
+        let name = TwoDaName::new("racialtypes").expect("valid name");
+        let err = LintContextError::TwoDaMissing { name };
+        assert_eq!(
+            format!("{err}"),
+            "2DA `racialtypes` not found in resource tree"
         );
     }
 }

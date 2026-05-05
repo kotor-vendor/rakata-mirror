@@ -32,6 +32,11 @@
 #![deny(missing_docs)]
 #![warn(clippy::as_conversions)]
 
+// Phase 2A staging: the context module is fully internal until
+// commit A5 introduces `lint_with_context`. The module-level
+// `dead_code` allow keeps the foundation commits self-contained
+// without per-item attribute churn; remove this allow when A5 lands.
+#[allow(dead_code)]
 mod context;
 mod diagnostic;
 mod rules;

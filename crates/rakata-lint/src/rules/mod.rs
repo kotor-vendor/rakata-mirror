@@ -1,5 +1,6 @@
 pub mod are;
 pub mod dlg;
+pub mod dlg_range;
 pub mod git;
 pub mod git_range;
 pub mod ifo;

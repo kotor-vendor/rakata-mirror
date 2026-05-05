@@ -11,13 +11,15 @@
 //! - **A2** (committed): [`LintContext`] struct skeleton and
 //!   [`LintContextError`] enum.
 //! - **A3** (committed): real 2DA cache wiring via the resolver.
-//! - **A4** (this commit):
-//!   [`resource_exists`](LintContext::resource_exists) now delegates
-//!   to the resolver and returns whether the `(resref, kind)` query
-//!   produces a hit. The resulting bytes are discarded -- lint rules
-//!   only need the existence answer, and at our scale (tens of
-//!   lookups per file) the resolver's internal read cost is fine.
-//! - **A5**: `lint_with_context` entry point in `lib.rs`.
+//! - **A4** (committed):
+//!   [`resource_exists`](LintContext::resource_exists) wired via the
+//!   resolver.
+//! - **A5** (this commit): [`LintContext`] is exposed publicly so
+//!   external callers can construct it; the new
+//!   [`lint_with_context`](crate::lint_with_context) entry point in
+//!   `lib.rs` runs the standard `lint()` pass and drains any context
+//!   diagnostics into the result. Phase 2B rule modules will hook
+//!   into the dispatcher inside `lint_with_context` as they land.
 
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
@@ -112,14 +114,14 @@ pub(crate) enum LintContextError {
 /// is no interior mutability and no `Arc<Mutex<_>>`; if a rule needs
 /// data from two 2DAs, it should pull the typed primitives it needs
 /// out of the first borrow before requesting the next.
-pub(crate) struct LintContext<'a> {
+pub struct LintContext<'a> {
     /// External resource resolver (override / module / chitin tree).
     resolver: &'a Resolver<'a>,
     /// Parsed 2DA cache, keyed by table name. Lazily populated.
     twoda_cache: HashMap<TwoDaName, TwoDa>,
     /// Diagnostics about the context itself (e.g. "2DA `x` is missing,
-    /// rule UTC-008 was skipped"). Drained by the caller via
-    /// [`take_context_diagnostics`](Self::take_context_diagnostics).
+    /// rule UTC-008 was skipped"). Drained by `lint_with_context` at
+    /// the end of each pass.
     context_diagnostics: Vec<LintDiagnostic>,
 }
 
@@ -130,7 +132,7 @@ impl<'a> LintContext<'a> {
     /// caller is free to keep adding sources to the resolver before
     /// constructing the context but must not mutate it through that
     /// reference once the context exists.
-    pub(crate) fn new(resolver: &'a Resolver<'a>) -> Self {
+    pub fn new(resolver: &'a Resolver<'a>) -> Self {
         Self {
             resolver,
             twoda_cache: HashMap::new(),

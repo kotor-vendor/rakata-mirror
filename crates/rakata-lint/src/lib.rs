@@ -32,16 +32,19 @@
 #![deny(missing_docs)]
 #![warn(clippy::as_conversions)]
 
-// Phase 2A staging: the context module is fully internal until
-// commit A5 introduces `lint_with_context`. The module-level
-// `dead_code` allow keeps the foundation commits self-contained
-// without per-item attribute churn; remove this allow when A5 lands.
+// `lint_with_context` exposes `LintContext` publicly and calls
+// `take_context_diagnostics`, but the cache-facing surface
+// (`twoda`, `resource_exists`, `TwoDaName`, `LintContextError`)
+// only gets exercised once Phase 2B rule modules land. Module-level
+// `dead_code` allow covers that gap; remove (or trim to specific
+// items) when B1 ships the first context-consuming rule.
 #[allow(dead_code)]
 mod context;
 mod diagnostic;
 mod rules;
 mod schema;
 
+pub use context::LintContext;
 pub use diagnostic::{LintDiagnostic, Severity};
 pub use rakata_formats::gff_schema::{FieldSchema, GffType};
 
@@ -129,4 +132,66 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
     }
 
     diagnostics
+}
+
+/// Lint a parsed GFF resource with access to external context (2DA
+/// tables, module resource resolution).
+///
+/// Runs the full Phase 1 pass (`[lint]`) and then dispatches Phase 2
+/// rules that require the supplied [`LintContext`]. Any diagnostics
+/// the context itself accumulated during the pass (e.g. notices about
+/// missing 2DAs that prevented downstream rules from running) are
+/// folded into the returned vector.
+///
+/// Reuse a single [`LintContext`] across multiple calls to share the
+/// 2DA cache; per-call accumulated context diagnostics are drained at
+/// the end of each call so the result reflects only the current GFF.
+pub fn lint_with_context(gff: &Gff, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
+    let mut diagnostics = lint(gff);
+    // Phase 2B rule modules will hook in here as they land. They will
+    // take `(typed_resource, ctx)` and append to `diagnostics`.
+    diagnostics.extend(ctx.take_context_diagnostics());
+    diagnostics
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rakata_extract::Resolver;
+    use rakata_formats::read_gff_from_bytes;
+
+    const TEST_UTW: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.utw"
+    ));
+
+    #[test]
+    fn lint_with_context_matches_lint_when_no_phase2_rules_exist() {
+        // Phase 2A foundation only; no Phase 2 rules dispatch yet, so
+        // lint_with_context must produce the same diagnostics as the
+        // bare lint() entry point. Once B1 lands a context-consuming
+        // rule the equivalence breaks and this test is replaced with
+        // per-rule coverage.
+        let gff = read_gff_from_bytes(TEST_UTW).expect("fixture parses");
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+
+        let baseline = lint(&gff);
+        let with_ctx = lint_with_context(&gff, &mut ctx);
+        assert_eq!(baseline, with_ctx);
+    }
+
+    #[test]
+    fn lint_with_context_drains_per_call_diagnostics() {
+        // Repeat calls must not accumulate context diagnostics across
+        // passes; the drain at the end of each call keeps the result
+        // scoped to the current GFF.
+        let gff = read_gff_from_bytes(TEST_UTW).expect("fixture parses");
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+
+        let first = lint_with_context(&gff, &mut ctx);
+        let second = lint_with_context(&gff, &mut ctx);
+        assert_eq!(first, second);
+    }
 }

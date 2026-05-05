@@ -190,6 +190,10 @@ pub fn lint_with_context(gff: &Gff, ctx: &mut LintContext<'_>) -> Vec<LintDiagno
         if let Ok(are) = Are::from_gff(gff) {
             diagnostics.extend(rules::are_range::lint(&are, ctx));
         }
+    } else if &gff.file_type == b"IFO " {
+        if let Ok(ifo) = Ifo::from_gff(gff) {
+            diagnostics.extend(rules::ifo_range::lint(&ifo, ctx));
+        }
     }
 
     diagnostics.extend(ctx.take_context_diagnostics());

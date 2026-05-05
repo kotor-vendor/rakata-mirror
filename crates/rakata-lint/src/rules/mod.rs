@@ -5,6 +5,7 @@ pub mod dlg_range;
 pub mod git;
 pub mod git_range;
 pub mod ifo;
+pub mod ifo_range;
 pub(crate) mod range;
 pub mod utc;
 pub mod utc_range;

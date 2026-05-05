@@ -4,11 +4,12 @@
 //! are dispatched from [`lint_with_context`](crate::lint_with_context)
 //! when the GFF file type is `UTD `.
 
+use rakata_core::{ResourceType, ResourceTypeCode};
 use rakata_generics::Utd;
 
 use crate::context::LintContext;
 use crate::diagnostic::{LintDiagnostic, Severity};
-use crate::rules::range::{check_against_2da, check_portrait_id};
+use crate::rules::range::{check_against_2da, check_portrait_id, check_resref_exists};
 
 /// Runs all Phase 2 range/reference rules for a typed UTD resource.
 pub(crate) fn lint(utd: &Utd, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
@@ -20,6 +21,56 @@ pub(crate) fn lint(utd: &Utd, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> 
         "UTD-005",
         "UTD-005 (portrait bounds)",
     ));
+    diagnostics.extend(referenced_resources_exist(utd, ctx));
+    diagnostics
+}
+
+/// **UTD-006 (Resref Existence):** warns when any of the door's
+/// referenced resources does not resolve.
+///
+/// Checks:
+/// - `Conversation`               -> .dlg
+/// - `Portrait`                   -> .tga
+/// - 15 `On*` script hooks        -> .ncs
+///
+/// `LinkedToModule` (area transition target) is not checked --
+/// module-file resolution is outside the Resolver's
+/// `(resref, ResourceTypeCode)` API and warrants its own rule shape.
+fn referenced_resources_exist(utd: &Utd, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
+    let dlg = ResourceTypeCode::from(ResourceType::Dlg);
+    let tga = ResourceTypeCode::from(ResourceType::Tga);
+    let ncs = ResourceTypeCode::from(ResourceType::Ncs);
+    let mut diagnostics = Vec::new();
+
+    if let Some(d) = check_resref_exists(ctx, &utd.conversation, dlg, "Conversation", "UTD-006") {
+        diagnostics.push(d);
+    }
+    if let Some(d) = check_resref_exists(ctx, &utd.portrait, tga, "Portrait", "UTD-006") {
+        diagnostics.push(d);
+    }
+
+    for (resref, name) in [
+        (&utd.on_closed, "OnClosed"),
+        (&utd.on_damaged, "OnDamaged"),
+        (&utd.on_death, "OnDeath"),
+        (&utd.on_disarm, "OnDisarm"),
+        (&utd.on_heartbeat, "OnHeartbeat"),
+        (&utd.on_lock, "OnLock"),
+        (&utd.on_melee_attacked, "OnMeleeAttacked"),
+        (&utd.on_open, "OnOpen"),
+        (&utd.on_spell_cast_at, "OnSpellCastAt"),
+        (&utd.on_trap_triggered, "OnTrapTriggered"),
+        (&utd.on_unlock, "OnUnlock"),
+        (&utd.on_user_defined, "OnUserDefined"),
+        (&utd.on_click, "OnClick"),
+        (&utd.on_fail_to_open, "OnFailToOpen"),
+        (&utd.on_dialog, "OnDialog"),
+    ] {
+        if let Some(d) = check_resref_exists(ctx, resref, ncs, name, "UTD-006") {
+            diagnostics.push(d);
+        }
+    }
+
     diagnostics
 }
 
@@ -181,5 +232,39 @@ mod tests {
         let diags = lint(&utd, &mut ctx);
         let portrait_diags: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTD-005").collect();
         assert_eq!(portrait_diags.len(), 1);
+    }
+
+    #[test]
+    fn missing_conversation_emits_utd_006_targeting_dlg() {
+        use rakata_core::ResRef;
+        let utd = Utd {
+            conversation: ResRef::new("convo_x").expect("valid"),
+            portrait_id: 0xFFFE, // suppress UTD-005
+            ..Utd::default()
+        };
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utd, &mut ctx);
+        let utd_006: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTD-006").collect();
+        assert_eq!(utd_006.len(), 1);
+        assert_eq!(utd_006[0].fields, vec!["Conversation".to_string()]);
+        assert!(utd_006[0].message.contains(".dlg"));
+    }
+
+    #[test]
+    fn missing_on_open_script_emits_utd_006_targeting_ncs() {
+        use rakata_core::ResRef;
+        let utd = Utd {
+            on_open: ResRef::new("k_open").expect("valid"),
+            portrait_id: 0xFFFE,
+            ..Utd::default()
+        };
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utd, &mut ctx);
+        let utd_006: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTD-006").collect();
+        assert_eq!(utd_006.len(), 1);
+        assert_eq!(utd_006[0].fields, vec!["OnOpen".to_string()]);
+        assert!(utd_006[0].message.contains(".ncs"));
     }
 }

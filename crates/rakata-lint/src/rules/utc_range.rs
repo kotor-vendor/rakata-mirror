@@ -14,6 +14,7 @@ use crate::diagnostic::{LintDiagnostic, Severity};
 pub(crate) fn lint(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
     diagnostics.extend(race_in_racialtypes(utc, ctx));
+    diagnostics.extend(class_ids_in_classes(utc, ctx));
     diagnostics
 }
 
@@ -68,6 +69,59 @@ fn race_in_racialtypes(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnost
     diagnostics
 }
 
+/// **UTC-009 (Class Bounds):** errors when any `ClassList[].Class`
+/// does not resolve to a row in `classes.2da`. Negative class ids are
+/// also flagged since a negative table index is undefined behavior on
+/// load.
+///
+/// Loads `classes.2da` once and iterates over every class entry, so
+/// the diagnostic reports each out-of-range entry separately.
+fn class_ids_in_classes(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
+    let mut diagnostics = Vec::new();
+    if utc.classes.is_empty() {
+        return diagnostics;
+    }
+    let table_name = TwoDaName::new("classes").expect("`classes` is a hardcoded valid 2DA name");
+
+    match ctx.twoda(table_name) {
+        Ok(table) => {
+            let row_count = table.row_count();
+            for (i, class) in utc.classes.iter().enumerate() {
+                let out_of_range = match usize::try_from(class.class_id) {
+                    Ok(idx) => idx >= row_count,
+                    Err(_) => true,
+                };
+                if out_of_range {
+                    diagnostics.push(LintDiagnostic {
+                        rule_id: "UTC-009",
+                        fields: vec![format!("ClassList[{i}].Class")],
+                        severity: Severity::Error,
+                        message: format!(
+                            "Class id {} (entry {i}) has no row in classes.2da ({row_count} rows); engine load failure",
+                            class.class_id
+                        ),
+                    });
+                }
+            }
+        }
+        Err(LintContextError::TwoDaMissing { .. }) => {
+            // Silent skip: see `race_in_racialtypes` rationale.
+        }
+        Err(LintContextError::TwoDaParse { name, source }) => {
+            diagnostics.push(LintDiagnostic {
+                rule_id: "LINT-CTX-001",
+                fields: vec!["ClassList".to_string()],
+                severity: Severity::Warning,
+                message: format!(
+                    "skipped UTC-009 (class bounds): 2DA `{name}` failed to parse: {source}"
+                ),
+            });
+        }
+    }
+
+    diagnostics
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,6 +129,7 @@ mod tests {
     use rakata_core::{ResourceType, ResourceTypeCode};
     use rakata_extract::{OverrideSource, Resolver, ResolverSourceRef};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
+    use rakata_generics::utc::UtcClass;
 
     /// Builds a minimal racialtypes.2da fixture with `row_count` rows.
     fn racialtypes_fixture(row_count: usize) -> Vec<u8> {
@@ -180,5 +235,140 @@ mod tests {
         assert_eq!(diag.rule_id, "LINT-CTX-001");
         assert_eq!(diag.severity, Severity::Warning);
         assert!(diag.message.contains("racialtypes"));
+    }
+
+    /// Builds a minimal classes.2da fixture with `row_count` rows.
+    fn classes_fixture(row_count: usize) -> Vec<u8> {
+        let rows = (0..row_count)
+            .map(|i| TwoDaRow {
+                label: i.to_string(),
+                cells: vec![format!("CLASS_{i}")],
+            })
+            .collect();
+        let table = TwoDa {
+            headers: vec!["label".to_string()],
+            rows,
+        };
+        write_twoda_to_vec(&table).expect("synthesize classes 2da fixture")
+    }
+
+    fn override_source_with_classes(row_count: usize) -> OverrideSource {
+        let bytes = classes_fixture(row_count);
+        let mut source = OverrideSource::new();
+        source
+            .add_entry(
+                "classes",
+                ResourceTypeCode::from(ResourceType::TwoDa),
+                bytes,
+                "test",
+            )
+            .expect("add classes entry");
+        source
+    }
+
+    fn utc_with_classes(class_ids: &[i32]) -> Utc {
+        Utc {
+            classes: class_ids
+                .iter()
+                .map(|&class_id| UtcClass {
+                    class_id,
+                    class_level: 1,
+                    powers: Vec::new(),
+                })
+                .collect(),
+            ..Utc::default()
+        }
+    }
+
+    #[test]
+    fn class_ids_within_table_emit_no_utc_009() {
+        let utc = utc_with_classes(&[2, 5]);
+        let overrides = override_source_with_classes(11);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        assert!(lint(&utc, &mut ctx).is_empty());
+    }
+
+    #[test]
+    fn class_id_out_of_range_emits_utc_009() {
+        let utc = utc_with_classes(&[42]);
+        let overrides = override_source_with_classes(11);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utc, &mut ctx);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].rule_id, "UTC-009");
+        assert_eq!(diags[0].severity, Severity::Error);
+        assert_eq!(diags[0].fields, vec!["ClassList[0].Class".to_string()]);
+        assert!(diags[0].message.contains("42"));
+    }
+
+    #[test]
+    fn negative_class_id_emits_utc_009() {
+        let utc = utc_with_classes(&[-1]);
+        let overrides = override_source_with_classes(11);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utc, &mut ctx);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].rule_id, "UTC-009");
+        assert!(diags[0].message.contains("-1"));
+    }
+
+    #[test]
+    fn multiple_out_of_range_classes_emit_one_diagnostic_each() {
+        let utc = utc_with_classes(&[3, 99, 100]);
+        let overrides = override_source_with_classes(11);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utc, &mut ctx);
+        let utc_009: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTC-009").collect();
+        assert_eq!(utc_009.len(), 2);
+        assert_eq!(utc_009[0].fields, vec!["ClassList[1].Class".to_string()]);
+        assert_eq!(utc_009[1].fields, vec!["ClassList[2].Class".to_string()]);
+    }
+
+    #[test]
+    fn empty_class_list_does_not_load_classes_2da() {
+        // Default Utc has no classes, so the rule should early-return
+        // without triggering a TwoDaMissing path even with no resolver.
+        let utc = Utc::default();
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        assert!(lint(&utc, &mut ctx).is_empty());
+    }
+
+    #[test]
+    fn missing_classes_2da_silently_skips_rule() {
+        let utc = utc_with_classes(&[42]);
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        assert!(
+            lint(&utc, &mut ctx).is_empty(),
+            "missing classes 2da must not produce false-positive diagnostics"
+        );
+    }
+
+    #[test]
+    fn corrupted_classes_2da_emits_lint_ctx_001_warning() {
+        let utc = utc_with_classes(&[0]);
+        let mut overrides = OverrideSource::new();
+        overrides
+            .add_entry(
+                "classes",
+                ResourceTypeCode::from(ResourceType::TwoDa),
+                b"not a 2da".to_vec(),
+                "test",
+            )
+            .expect("add corrupted entry");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utc, &mut ctx);
+        let ctx_diags: Vec<_> = diags
+            .iter()
+            .filter(|d| d.rule_id == "LINT-CTX-001")
+            .collect();
+        assert_eq!(ctx_diags.len(), 1);
+        assert!(ctx_diags[0].message.contains("classes"));
     }
 }

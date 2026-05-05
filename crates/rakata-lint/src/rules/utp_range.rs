@@ -4,11 +4,12 @@
 //! are dispatched from [`lint_with_context`](crate::lint_with_context)
 //! when the GFF file type is `UTP `.
 
+use rakata_core::{ResourceType, ResourceTypeCode};
 use rakata_generics::Utp;
 
 use crate::context::LintContext;
 use crate::diagnostic::{LintDiagnostic, Severity};
-use crate::rules::range::{check_against_2da, check_portrait_id};
+use crate::rules::range::{check_against_2da, check_portrait_id, check_resref_exists};
 
 /// Runs all Phase 2 range/reference rules for a typed UTP resource.
 pub(crate) fn lint(utp: &Utp, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
@@ -20,6 +21,70 @@ pub(crate) fn lint(utp: &Utp, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> 
         "UTP-007",
         "UTP-007 (portrait bounds)",
     ));
+    diagnostics.extend(referenced_resources_exist(utp, ctx));
+    diagnostics
+}
+
+/// **UTP-008 (Resref Existence):** warns when any of the placeable's
+/// referenced resources does not resolve.
+///
+/// Checks:
+/// - `Conversation`                       -> .dlg
+/// - `Portrait`                           -> .tga
+/// - 16 `On*` script hooks                -> .ncs
+/// - each `ItemList[i].InventoryRes`      -> .uti
+///
+/// `OnFailToOpen` is intentionally NOT checked here -- the existing
+/// `UTP-003` Phase 1 rule already warns that the placeable engine
+/// ignores it (door-exclusive). Adding existence-check on top would
+/// double-flag the same field.
+fn referenced_resources_exist(utp: &Utp, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
+    let dlg = ResourceTypeCode::from(ResourceType::Dlg);
+    let tga = ResourceTypeCode::from(ResourceType::Tga);
+    let ncs = ResourceTypeCode::from(ResourceType::Ncs);
+    let uti = ResourceTypeCode::from(ResourceType::Uti);
+    let mut diagnostics = Vec::new();
+
+    if let Some(d) = check_resref_exists(ctx, &utp.conversation, dlg, "Conversation", "UTP-008") {
+        diagnostics.push(d);
+    }
+    if let Some(d) = check_resref_exists(ctx, &utp.portrait, tga, "Portrait", "UTP-008") {
+        diagnostics.push(d);
+    }
+
+    for (resref, name) in [
+        (&utp.on_closed, "OnClosed"),
+        (&utp.on_damaged, "OnDamaged"),
+        (&utp.on_death, "OnDeath"),
+        (&utp.on_disarm, "OnDisarm"),
+        (&utp.on_heartbeat, "OnHeartbeat"),
+        (&utp.on_inventory, "OnInvDisturbed"),
+        (&utp.on_lock, "OnLock"),
+        (&utp.on_melee_attacked, "OnMeleeAttacked"),
+        (&utp.on_open, "OnOpen"),
+        (&utp.on_spell_cast_at, "OnSpellCastAt"),
+        (&utp.on_unlock, "OnUnlock"),
+        (&utp.on_used, "OnUsed"),
+        (&utp.on_user_defined, "OnUserDefined"),
+        (&utp.on_dialog, "OnDialog"),
+        (&utp.on_end_dialogue, "OnEndDialogue"),
+        (&utp.on_trap_triggered, "OnTrapTriggered"),
+    ] {
+        if let Some(d) = check_resref_exists(ctx, resref, ncs, name, "UTP-008") {
+            diagnostics.push(d);
+        }
+    }
+
+    diagnostics.extend(utp.inventory.iter().enumerate().filter_map(|(i, item)| {
+        check_resref_exists(
+            ctx,
+            &item.inventory_res,
+            uti,
+            format!("ItemList[{i}].InventoryRes"),
+            "UTP-008",
+        )
+    }));
+
     diagnostics
 }
 
@@ -183,5 +248,48 @@ mod tests {
         let diags = lint(&utp, &mut ctx);
         let portrait_diags: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTP-007").collect();
         assert_eq!(portrait_diags.len(), 1);
+    }
+
+    #[test]
+    fn missing_conversation_emits_utp_008_targeting_dlg() {
+        use rakata_core::ResRef;
+        let utp = Utp {
+            conversation: ResRef::new("convo_x").expect("valid"),
+            portrait_id: 0xFFFE,
+            ..Utp::default()
+        };
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utp, &mut ctx);
+        let utp_008: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTP-008").collect();
+        assert_eq!(utp_008.len(), 1);
+        assert_eq!(utp_008[0].fields, vec!["Conversation".to_string()]);
+        assert!(utp_008[0].message.contains(".dlg"));
+    }
+
+    #[test]
+    fn missing_inventory_item_emits_utp_008_indexed_path() {
+        use rakata_core::ResRef;
+        use rakata_generics::utp::UtpInventoryItem;
+        let utp = Utp {
+            inventory: vec![UtpInventoryItem {
+                inventory_res: ResRef::new("g_w_blade").expect("valid"),
+                droppable: false,
+                repos_pos_x: 0,
+                repos_pos_y: 0,
+            }],
+            portrait_id: 0xFFFE,
+            ..Utp::default()
+        };
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utp, &mut ctx);
+        let utp_008: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTP-008").collect();
+        assert_eq!(utp_008.len(), 1);
+        assert_eq!(
+            utp_008[0].fields,
+            vec!["ItemList[0].InventoryRes".to_string()]
+        );
+        assert!(utp_008[0].message.contains(".uti"));
     }
 }

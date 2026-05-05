@@ -1,5 +1,6 @@
 pub mod are;
 pub mod git;
+pub mod git_range;
 pub mod ifo;
 pub(crate) mod range;
 pub mod utc;

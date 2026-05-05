@@ -1,0 +1,217 @@
+//! Phase 2 range / resource-existence rules for `.git` (game-instance)
+//! resources.
+//!
+//! Dispatched from [`lint_with_context`](crate::lint_with_context)
+//! when the GFF file type is `GIT `.
+
+use rakata_core::{ResourceType, ResourceTypeCode};
+use rakata_generics::Git;
+
+use crate::context::LintContext;
+use crate::diagnostic::LintDiagnostic;
+use crate::rules::range::check_resref_exists;
+
+/// Runs all Phase 2 rules for a typed GIT resource.
+pub(crate) fn lint(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
+    let mut diagnostics = Vec::new();
+    diagnostics.extend(referenced_templates_exist(git, ctx));
+    diagnostics
+}
+
+/// **GIT-006 (Template Resref Existence):** warns when any instance
+/// in the area's lists points to a `TemplateResRef` that does not
+/// resolve to its expected typed template file.
+///
+/// GIT instances are spawned at runtime by reading the named template
+/// file from the override / module / chitin tree. A missing template
+/// either crashes the area load (for required object types) or
+/// silently drops the instance (for soft-fail types).
+///
+/// Per-list type mapping:
+/// - CreatureList[].TemplateResRef -> .utc
+/// - List[].TemplateResRef          -> .uti  (item instances)
+/// - Placeable List[].TemplateResRef -> .utp
+/// - SoundList[].TemplateResRef     -> .uts
+/// - TriggerList[].TemplateResRef   -> .utt
+/// - StoreList[].ResRef             -> .utm
+/// - Encounter List[].TemplateResRef -> .ute
+///
+/// Door and Waypoint instances are inlined in the GIT (no template
+/// reference) and are not checked. Trigger `LinkedToModule` (area
+/// transition target) is not checked here -- module-file resolution
+/// is outside the Resolver's `(resref, ResourceTypeCode)` API.
+fn referenced_templates_exist(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
+    let utc = ResourceTypeCode::from(ResourceType::Utc);
+    let uti = ResourceTypeCode::from(ResourceType::Uti);
+    let utp = ResourceTypeCode::from(ResourceType::Utp);
+    let uts = ResourceTypeCode::from(ResourceType::Uts);
+    let utt = ResourceTypeCode::from(ResourceType::Utt);
+    let utm = ResourceTypeCode::from(ResourceType::Utm);
+    let ute = ResourceTypeCode::from(ResourceType::Ute);
+
+    let mut diagnostics = Vec::new();
+
+    diagnostics.extend(git.creatures.iter().enumerate().filter_map(|(i, c)| {
+        check_resref_exists(
+            ctx,
+            &c.template_resref,
+            utc,
+            format!("CreatureList[{i}].TemplateResRef"),
+            "GIT-006",
+        )
+    }));
+    diagnostics.extend(git.items.iter().enumerate().filter_map(|(i, item)| {
+        check_resref_exists(
+            ctx,
+            &item.template_resref,
+            uti,
+            format!("List[{i}].TemplateResRef"),
+            "GIT-006",
+        )
+    }));
+    diagnostics.extend(git.placeables.iter().enumerate().filter_map(|(i, p)| {
+        check_resref_exists(
+            ctx,
+            &p.template_resref,
+            utp,
+            format!("Placeable List[{i}].TemplateResRef"),
+            "GIT-006",
+        )
+    }));
+    diagnostics.extend(git.sounds.iter().enumerate().filter_map(|(i, s)| {
+        check_resref_exists(
+            ctx,
+            &s.template_resref,
+            uts,
+            format!("SoundList[{i}].TemplateResRef"),
+            "GIT-006",
+        )
+    }));
+    diagnostics.extend(git.triggers.iter().enumerate().filter_map(|(i, t)| {
+        check_resref_exists(
+            ctx,
+            &t.template_resref,
+            utt,
+            format!("TriggerList[{i}].TemplateResRef"),
+            "GIT-006",
+        )
+    }));
+    diagnostics.extend(git.stores.iter().enumerate().filter_map(|(i, s)| {
+        check_resref_exists(
+            ctx,
+            &s.resref,
+            utm,
+            format!("StoreList[{i}].ResRef"),
+            "GIT-006",
+        )
+    }));
+    diagnostics.extend(git.encounters.iter().enumerate().filter_map(|(i, e)| {
+        check_resref_exists(
+            ctx,
+            &e.template_resref,
+            ute,
+            format!("Encounter List[{i}].TemplateResRef"),
+            "GIT-006",
+        )
+    }));
+
+    diagnostics
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use rakata_core::ResRef;
+    use rakata_extract::{OverrideSource, Resolver, ResolverSourceRef};
+    use rakata_generics::git::{GitCreature, GitItem, GitStore};
+
+    fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
+        let mut source = OverrideSource::new();
+        for (resref, kind) in entries {
+            source
+                .add_entry(resref, *kind, vec![0u8; 4], "test")
+                .expect("add entry");
+        }
+        source
+    }
+
+    #[test]
+    fn missing_creature_template_emits_diagnostic() {
+        let git = Git {
+            creatures: vec![GitCreature {
+                template_resref: ResRef::new("g_missing").expect("valid resref"),
+                ..GitCreature::default()
+            }],
+            ..Git::default()
+        };
+        let resolver = Resolver::new();
+        let ctx = LintContext::new(&resolver);
+        let diags = lint(&git, &ctx);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].rule_id, "GIT-006");
+        assert_eq!(
+            diags[0].fields,
+            vec!["CreatureList[0].TemplateResRef".to_string()]
+        );
+        assert!(diags[0].message.contains(".utc"));
+    }
+
+    #[test]
+    fn present_template_emits_no_diagnostic() {
+        let git = Git {
+            creatures: vec![GitCreature {
+                template_resref: ResRef::new("g_present").expect("valid resref"),
+                ..GitCreature::default()
+            }],
+            ..Git::default()
+        };
+        let utc = ResourceTypeCode::from(ResourceType::Utc);
+        let overrides = override_source_with(&[("g_present", utc)]);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let ctx = LintContext::new(&resolver);
+        assert!(lint(&git, &ctx).is_empty());
+    }
+
+    #[test]
+    fn store_uses_resref_field_path() {
+        let git = Git {
+            stores: vec![GitStore {
+                resref: ResRef::new("merchant_x").expect("valid resref"),
+                ..GitStore::default()
+            }],
+            ..Git::default()
+        };
+        let resolver = Resolver::new();
+        let ctx = LintContext::new(&resolver);
+        let diags = lint(&git, &ctx);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].fields, vec!["StoreList[0].ResRef".to_string()]);
+        assert!(diags[0].message.contains(".utm"));
+    }
+
+    #[test]
+    fn item_uses_uti_kind() {
+        let git = Git {
+            items: vec![GitItem {
+                template_resref: ResRef::new("g_w_blade").expect("valid resref"),
+                ..GitItem::default()
+            }],
+            ..Git::default()
+        };
+        let resolver = Resolver::new();
+        let ctx = LintContext::new(&resolver);
+        let diags = lint(&git, &ctx);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].fields, vec!["List[0].TemplateResRef".to_string()]);
+        assert!(diags[0].message.contains(".uti"));
+    }
+
+    #[test]
+    fn empty_git_emits_no_diagnostic() {
+        let git = Git::default();
+        let resolver = Resolver::new();
+        let ctx = LintContext::new(&resolver);
+        assert!(lint(&git, &ctx).is_empty());
+    }
+}

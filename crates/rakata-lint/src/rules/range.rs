@@ -43,16 +43,11 @@ use crate::diagnostic::{LintDiagnostic, Severity};
 /// If real-world testing shows specific missing references actually
 /// crash the engine, those rule sites can post-process the helper's
 /// output to escalate to `Error`.
-// Consumed starting from the first per-format resref-existence rule
-// (UTW-003 in the next commit). Allow dead_code for one commit so the
-// helper lands in isolation with its own unit tests; the first format
-// commit removes the attribute.
-#[allow(dead_code)]
 pub(super) fn check_resref_exists(
     ctx: &LintContext<'_>,
     resref: &ResRef,
     expected: ResourceTypeCode,
-    field_name: &'static str,
+    field_name: impl Into<String>,
     rule_id: &'static str,
 ) -> Option<LintDiagnostic> {
     if resref.is_empty() {
@@ -65,13 +60,14 @@ pub(super) fn check_resref_exists(
         .known_type()
         .map(|t| t.extension().to_string())
         .unwrap_or_else(|| format!("type {}", expected.raw_id()));
+    let field_name = field_name.into();
     Some(LintDiagnostic {
         rule_id,
-        fields: vec![field_name.to_string()],
-        severity: Severity::Warning,
         message: format!(
             "{field_name} resref `{resref}` does not resolve to a `.{kind_label}` resource in any configured source"
         ),
+        fields: vec![field_name],
+        severity: Severity::Warning,
     })
 }
 

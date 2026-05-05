@@ -13,6 +13,7 @@ pub mod utm;
 pub mod utp;
 pub mod utp_range;
 pub mod uts;
+pub mod uts_range;
 pub mod utt;
 pub mod utt_range;
 pub mod utw;

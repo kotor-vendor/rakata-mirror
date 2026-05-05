@@ -8,21 +8,22 @@
 //! leaves the workspace building:
 //!
 //! - **A1** (committed): [`TwoDaName`] newtype.
-//! - **A2** (this commit): [`LintContext`] struct skeleton and
-//!   [`LintContextError`] enum. Methods compile but the resolver
-//!   plumbing is stubbed -- [`twoda`](LintContext::twoda) returns
-//!   `Err(TwoDaMissing)` and
-//!   [`resource_exists`](LintContext::resource_exists) returns `false`.
-//! - **A3**: real 2DA cache wiring via the resolver.
+//! - **A2** (committed): [`LintContext`] struct skeleton and
+//!   [`LintContextError`] enum.
+//! - **A3** (this commit): real 2DA cache wiring via the resolver.
+//!   [`twoda`](LintContext::twoda) now resolves the named 2DA through
+//!   the configured [`Resolver`], parses it, caches the result, and
+//!   returns a borrowed reference. Repeat lookups hit the cache.
 //! - **A4**: real `resource_exists` via the resolver.
 //! - **A5**: `lint_with_context` entry point in `lib.rs`.
 
+use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::fmt::{Display, Formatter};
 
-use rakata_core::{ResRef, ResRefError, ResourceTypeCode};
+use rakata_core::{ResRef, ResRefError, ResourceType, ResourceTypeCode};
 use rakata_extract::Resolver;
-use rakata_formats::twoda::{TwoDa, TwoDaBinaryError};
+use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa, TwoDaBinaryError};
 
 use crate::diagnostic::LintDiagnostic;
 
@@ -138,15 +139,32 @@ impl<'a> LintContext<'a> {
     /// Returns a reference to the named 2DA, lazily loading and caching
     /// it on first request.
     ///
-    /// **A2 stub:** real wiring lands in commit A3. Until then this
-    /// always reports the table as missing so the type signature is
-    /// stable and callers can be written against it.
+    /// On a cache miss, the resolver is asked for the table; on hit
+    /// the bytes are parsed via [`read_twoda_from_bytes`] and the
+    /// owned [`TwoDa`] is inserted into the cache before returning a
+    /// borrowed reference.
+    ///
+    /// Errors:
+    /// - [`LintContextError::TwoDaMissing`] when no resolver source
+    ///   contains the requested table.
+    /// - [`LintContextError::TwoDaParse`] when the bytes are present
+    ///   but fail to parse as a valid 2DA.
     pub(crate) fn twoda(&mut self, name: TwoDaName) -> Result<&TwoDa, LintContextError> {
-        // Touch resolver and cache so the fields are exercised before
-        // A3 lands; this also keeps `dead_code` quiet without an
-        // attribute-level allow.
-        let _ = (&self.resolver, &mut self.twoda_cache);
-        Err(LintContextError::TwoDaMissing { name })
+        match self.twoda_cache.entry(name) {
+            Entry::Occupied(occupied) => Ok(occupied.into_mut()),
+            Entry::Vacant(vacant) => {
+                let result = self
+                    .resolver
+                    .resolve(
+                        name.as_resref(),
+                        ResourceTypeCode::from(ResourceType::TwoDa),
+                    )
+                    .ok_or(LintContextError::TwoDaMissing { name })?;
+                let twoda = read_twoda_from_bytes(result.data.as_ref())
+                    .map_err(|source| LintContextError::TwoDaParse { name, source })?;
+                Ok(vacant.insert(twoda))
+            }
+        }
     }
 
     /// Returns `true` when the resolver can answer the given
@@ -268,15 +286,83 @@ mod tests {
     }
 
     #[test]
-    fn twoda_stub_reports_missing_for_any_name() {
-        // Until commit A3 wires the resolver in, every twoda lookup
-        // surfaces TwoDaMissing so callers can be written against the
-        // final API without behavioral surprises.
+    fn twoda_returns_missing_when_no_source_contains_table() {
         let resolver = Resolver::new();
         let mut ctx = LintContext::new(&resolver);
         let name = TwoDaName::new("appearance").expect("valid name");
-        let err = ctx.twoda(name).expect_err("stub must report missing");
+        let err = ctx
+            .twoda(name)
+            .expect_err("empty resolver must surface missing");
         assert!(matches!(err, LintContextError::TwoDaMissing { name: n } if n == name));
+    }
+
+    #[test]
+    fn twoda_loads_parses_and_caches_table_via_resolver() {
+        use rakata_extract::{OverrideSource, ResolverSourceRef};
+        use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
+
+        let table = TwoDa {
+            headers: vec!["label".to_string(), "value".to_string()],
+            rows: vec![
+                TwoDaRow {
+                    label: "0".to_string(),
+                    cells: vec!["alpha".to_string(), "1".to_string()],
+                },
+                TwoDaRow {
+                    label: "1".to_string(),
+                    cells: vec!["beta".to_string(), "2".to_string()],
+                },
+            ],
+        };
+        let bytes = write_twoda_to_vec(&table).expect("write 2da fixture");
+
+        let mut overrides = OverrideSource::new();
+        overrides
+            .add_entry(
+                "appearance",
+                ResourceTypeCode::from(ResourceType::TwoDa),
+                bytes,
+                "test",
+            )
+            .expect("add override entry");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+
+        let name = TwoDaName::new("appearance").expect("valid name");
+        let loaded = ctx.twoda(name).expect("must resolve and parse");
+        assert_eq!(loaded.headers, vec!["label", "value"]);
+        assert_eq!(loaded.rows.len(), 2);
+        assert_eq!(loaded.rows[1].cells[0], "beta");
+
+        // Second call returns the cached table -- pointer equality
+        // confirms we did not re-parse from bytes.
+        let first_ptr = std::ptr::from_ref(ctx.twoda(name).expect("must resolve"));
+        let second_ptr = std::ptr::from_ref(ctx.twoda(name).expect("must resolve"));
+        assert_eq!(
+            first_ptr, second_ptr,
+            "cache must return the same allocation"
+        );
+    }
+
+    #[test]
+    fn twoda_surfaces_parse_error_when_bytes_are_invalid() {
+        use rakata_extract::{OverrideSource, ResolverSourceRef};
+
+        let mut overrides = OverrideSource::new();
+        overrides
+            .add_entry(
+                "broken",
+                ResourceTypeCode::from(ResourceType::TwoDa),
+                b"not a valid 2da file".to_vec(),
+                "test",
+            )
+            .expect("add override entry");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+
+        let name = TwoDaName::new("broken").expect("valid name");
+        let err = ctx.twoda(name).expect_err("invalid bytes must error");
+        assert!(matches!(err, LintContextError::TwoDaParse { name: n, .. } if n == name));
     }
 
     #[test]

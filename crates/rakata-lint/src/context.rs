@@ -174,11 +174,6 @@ impl<'a> LintContext<'a> {
     /// file, not millions) the resolver's internal read cost is
     /// acceptable. If profiling later shows this dominates, add a
     /// cheap existence-only path to the resolver and switch over.
-    // Wired and tested in A4 but not consumed by any rule until the
-    // Phase 2B B6 commits introduce per-format resref-existence rules.
-    // Remove the allow when the first format's _range module starts
-    // calling this.
-    #[allow(dead_code)]
     pub(crate) fn resource_exists(&self, resref: &ResRef, kind: ResourceTypeCode) -> bool {
         self.resolver.resolve(resref, kind).is_some()
     }

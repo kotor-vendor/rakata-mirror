@@ -6,6 +6,7 @@
 //! failure. This module factors that boilerplate out so each rule
 //! body only describes its own predicate.
 
+use rakata_core::{ResRef, ResourceTypeCode};
 use rakata_formats::twoda::TwoDa;
 
 use crate::context::{LintContext, LintContextError, TwoDaName};
@@ -25,6 +26,55 @@ use crate::diagnostic::{LintDiagnostic, Severity};
 /// `table_name` must be a valid [`TwoDaName`] string (ASCII alphanum +
 /// underscore + hyphen, max 16 bytes); the conversion is `expect`-ed
 /// because rule code passes hardcoded literals.
+/// Checks that a `ResRef` field resolves to a real resource through
+/// the [`LintContext`]'s resolver.
+///
+/// - Returns `None` for blank resrefs (no configured target -- not an
+///   error; the absence is meaningful and matches engine behaviour
+///   where blank fields are silently skipped).
+/// - Returns `None` when the resolver answers the lookup positively.
+/// - Returns a single `Warning`-severity diagnostic when the resref
+///   is set but does not resolve to any source.
+///
+/// Severity rationale: a missing referenced resource silently fails
+/// the engine call (e.g. an empty NSS run, no portrait drawn) rather
+/// than crashing the load. The user's intent was for the file to
+/// exist, so the diagnostic prompts them to add it or fix the typo.
+/// If real-world testing shows specific missing references actually
+/// crash the engine, those rule sites can post-process the helper's
+/// output to escalate to `Error`.
+// Consumed starting from the first per-format resref-existence rule
+// (UTW-003 in the next commit). Allow dead_code for one commit so the
+// helper lands in isolation with its own unit tests; the first format
+// commit removes the attribute.
+#[allow(dead_code)]
+pub(super) fn check_resref_exists(
+    ctx: &LintContext<'_>,
+    resref: &ResRef,
+    expected: ResourceTypeCode,
+    field_name: &'static str,
+    rule_id: &'static str,
+) -> Option<LintDiagnostic> {
+    if resref.is_empty() {
+        return None;
+    }
+    if ctx.resource_exists(resref, expected) {
+        return None;
+    }
+    let kind_label = expected
+        .known_type()
+        .map(|t| t.extension().to_string())
+        .unwrap_or_else(|| format!("type {}", expected.raw_id()));
+    Some(LintDiagnostic {
+        rule_id,
+        fields: vec![field_name.to_string()],
+        severity: Severity::Warning,
+        message: format!(
+            "{field_name} resref `{resref}` does not resolve to a `.{kind_label}` resource in any configured source"
+        ),
+    })
+}
+
 /// Checks that `portrait_id` (a GFF `PortraitId` field, type `u16`)
 /// resolves to a row in `portraits.2da`. The same rule shape applies
 /// to UTC, UTD, UTP, and UTT, so callers parameterise just the rule
@@ -187,6 +237,83 @@ mod tests {
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
         let mut ctx = LintContext::new(&resolver);
         assert!(check_portrait_id(&mut ctx, 30, "TEST-PORTRAIT", "test").is_empty());
+    }
+
+    #[test]
+    fn check_resref_exists_returns_none_for_blank_resref() {
+        let resolver = Resolver::new();
+        let ctx = LintContext::new(&resolver);
+        let blank = ResRef::blank();
+        let kind = ResourceTypeCode::from(ResourceType::Ncs);
+        assert!(check_resref_exists(&ctx, &blank, kind, "OnHeartbeat", "TEST-001").is_none());
+    }
+
+    #[test]
+    fn check_resref_exists_returns_none_when_resolver_hits() {
+        let mut overrides = OverrideSource::new();
+        overrides
+            .add_entry(
+                "k_present",
+                ResourceTypeCode::from(ResourceType::Ncs),
+                vec![0u8; 4],
+                "test",
+            )
+            .expect("add ncs entry");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let ctx = LintContext::new(&resolver);
+        let resref = ResRef::new("k_present").expect("valid resref");
+        let kind = ResourceTypeCode::from(ResourceType::Ncs);
+        assert!(check_resref_exists(&ctx, &resref, kind, "OnHeartbeat", "TEST-001").is_none());
+    }
+
+    #[test]
+    fn check_resref_exists_emits_warning_when_missing() {
+        let resolver = Resolver::new();
+        let ctx = LintContext::new(&resolver);
+        let resref = ResRef::new("k_missing").expect("valid resref");
+        let kind = ResourceTypeCode::from(ResourceType::Ncs);
+        let diag = check_resref_exists(&ctx, &resref, kind, "OnHeartbeat", "TEST-001")
+            .expect("must produce a diagnostic for unresolved resref");
+        assert_eq!(diag.rule_id, "TEST-001");
+        assert_eq!(diag.severity, Severity::Warning);
+        assert_eq!(diag.fields, vec!["OnHeartbeat".to_string()]);
+        assert!(diag.message.contains("k_missing"));
+        assert!(diag.message.contains(".ncs"));
+    }
+
+    #[test]
+    fn check_resref_exists_distinguishes_kind_for_same_resref() {
+        let mut overrides = OverrideSource::new();
+        overrides
+            .add_entry(
+                "shared",
+                ResourceTypeCode::from(ResourceType::Ncs),
+                vec![0u8; 4],
+                "test",
+            )
+            .expect("add ncs entry");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let ctx = LintContext::new(&resolver);
+        let resref = ResRef::new("shared").expect("valid resref");
+
+        // Looking for the .ncs hits.
+        assert!(check_resref_exists(
+            &ctx,
+            &resref,
+            ResourceTypeCode::from(ResourceType::Ncs),
+            "Field",
+            "TEST-002",
+        )
+        .is_none());
+        // Looking for a .dlg with the same resref misses.
+        assert!(check_resref_exists(
+            &ctx,
+            &resref,
+            ResourceTypeCode::from(ResourceType::Dlg),
+            "Field",
+            "TEST-002",
+        )
+        .is_some());
     }
 
     #[test]

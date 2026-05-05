@@ -32,6 +32,7 @@
 #![deny(missing_docs)]
 #![warn(clippy::as_conversions)]
 
+mod context;
 mod diagnostic;
 mod rules;
 mod schema;

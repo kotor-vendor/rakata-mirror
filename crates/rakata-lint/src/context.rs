@@ -10,11 +10,13 @@
 //! - **A1** (committed): [`TwoDaName`] newtype.
 //! - **A2** (committed): [`LintContext`] struct skeleton and
 //!   [`LintContextError`] enum.
-//! - **A3** (this commit): real 2DA cache wiring via the resolver.
-//!   [`twoda`](LintContext::twoda) now resolves the named 2DA through
-//!   the configured [`Resolver`], parses it, caches the result, and
-//!   returns a borrowed reference. Repeat lookups hit the cache.
-//! - **A4**: real `resource_exists` via the resolver.
+//! - **A3** (committed): real 2DA cache wiring via the resolver.
+//! - **A4** (this commit):
+//!   [`resource_exists`](LintContext::resource_exists) now delegates
+//!   to the resolver and returns whether the `(resref, kind)` query
+//!   produces a hit. The resulting bytes are discarded -- lint rules
+//!   only need the existence answer, and at our scale (tens of
+//!   lookups per file) the resolver's internal read cost is fine.
 //! - **A5**: `lint_with_context` entry point in `lib.rs`.
 
 use std::collections::hash_map::Entry;
@@ -170,11 +172,13 @@ impl<'a> LintContext<'a> {
     /// Returns `true` when the resolver can answer the given
     /// `(resref, kind)` query with a hit.
     ///
-    /// **A2 stub:** real wiring lands in commit A4. Until then this
-    /// unconditionally returns `false`.
-    pub(crate) fn resource_exists(&self, _resref: &ResRef, _kind: ResourceTypeCode) -> bool {
-        let _ = self.resolver;
-        false
+    /// The resolver's response bytes are discarded; lint rules only
+    /// need the existence answer. At our scale (tens of lookups per
+    /// file, not millions) the resolver's internal read cost is
+    /// acceptable. If profiling later shows this dominates, add a
+    /// cheap existence-only path to the resolver and switch over.
+    pub(crate) fn resource_exists(&self, resref: &ResRef, kind: ResourceTypeCode) -> bool {
+        self.resolver.resolve(resref, kind).is_some()
     }
 
     /// Drains diagnostics that the context itself produced (e.g.
@@ -366,11 +370,55 @@ mod tests {
     }
 
     #[test]
-    fn resource_exists_stub_returns_false() {
+    fn resource_exists_returns_false_when_no_source_holds_resource() {
         let resolver = Resolver::new();
         let ctx = LintContext::new(&resolver);
         let resref = ResRef::new("any_resref").expect("valid resref");
-        assert!(!ctx.resource_exists(&resref, ResourceTypeCode::from_raw_id(2027)));
+        assert!(!ctx.resource_exists(&resref, ResourceTypeCode::from(ResourceType::Utc)));
+    }
+
+    #[test]
+    fn resource_exists_returns_true_when_resolver_hits() {
+        use rakata_extract::{OverrideSource, ResolverSourceRef};
+
+        let mut overrides = OverrideSource::new();
+        overrides
+            .add_entry(
+                "g_brejik",
+                ResourceTypeCode::from(ResourceType::Utc),
+                vec![0u8; 4], // bytes are not parsed for existence checks
+                "test",
+            )
+            .expect("add override entry");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let ctx = LintContext::new(&resolver);
+
+        let present = ResRef::new("g_brejik").expect("valid resref");
+        let absent = ResRef::new("g_missing").expect("valid resref");
+        let utc_kind = ResourceTypeCode::from(ResourceType::Utc);
+        assert!(ctx.resource_exists(&present, utc_kind));
+        assert!(!ctx.resource_exists(&absent, utc_kind));
+    }
+
+    #[test]
+    fn resource_exists_distinguishes_kind_for_same_resref() {
+        use rakata_extract::{OverrideSource, ResolverSourceRef};
+
+        let mut overrides = OverrideSource::new();
+        overrides
+            .add_entry(
+                "shared",
+                ResourceTypeCode::from(ResourceType::Utc),
+                vec![0u8; 4],
+                "test",
+            )
+            .expect("add override entry");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let ctx = LintContext::new(&resolver);
+
+        let resref = ResRef::new("shared").expect("valid resref");
+        assert!(ctx.resource_exists(&resref, ResourceTypeCode::from(ResourceType::Utc)));
+        assert!(!ctx.resource_exists(&resref, ResourceTypeCode::from(ResourceType::Uti)));
     }
 
     #[test]

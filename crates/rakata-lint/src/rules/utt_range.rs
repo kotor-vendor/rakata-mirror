@@ -4,11 +4,12 @@
 //! are dispatched from [`lint_with_context`](crate::lint_with_context)
 //! when the GFF file type is `UTT `.
 
+use rakata_core::{ResourceType, ResourceTypeCode};
 use rakata_generics::Utt;
 
 use crate::context::LintContext;
 use crate::diagnostic::LintDiagnostic;
-use crate::rules::range::check_portrait_id;
+use crate::rules::range::{check_portrait_id, check_resref_exists};
 
 /// Runs all Phase 2 range/reference rules for a typed UTT resource.
 pub(crate) fn lint(utt: &Utt, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
@@ -19,6 +20,41 @@ pub(crate) fn lint(utt: &Utt, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> 
         "UTT-008",
         "UTT-008 (portrait bounds)",
     ));
+    diagnostics.extend(referenced_resources_exist(utt, ctx));
+    diagnostics
+}
+
+/// **UTT-009 (Resref Existence):** warns when any of the trigger's
+/// referenced resources does not resolve.
+///
+/// Checks:
+/// - `OnDisarm`, `OnTrapTriggered`, `OnClick`, `OnHeartbeat`,
+///   `OnEnter`, `OnExit`, `OnUserDefined` -> .ncs
+/// - `Portrait`                            -> .tga
+///
+/// `LinkedToModule` (area transition target) is not checked --
+/// module-file resolution is outside the Resolver's
+/// `(resref, ResourceTypeCode)` API.
+fn referenced_resources_exist(utt: &Utt, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
+    let ncs = ResourceTypeCode::from(ResourceType::Ncs);
+    let tga = ResourceTypeCode::from(ResourceType::Tga);
+    let mut diagnostics = Vec::new();
+
+    for (resref, name, kind) in [
+        (&utt.on_disarm, "OnDisarm", ncs),
+        (&utt.on_trap_triggered, "OnTrapTriggered", ncs),
+        (&utt.on_click, "OnClick", ncs),
+        (&utt.on_heartbeat, "OnHeartbeat", ncs),
+        (&utt.on_enter, "OnEnter", ncs),
+        (&utt.on_exit, "OnExit", ncs),
+        (&utt.on_user_defined, "OnUserDefined", ncs),
+        (&utt.portrait, "Portrait", tga),
+    ] {
+        if let Some(d) = check_resref_exists(ctx, resref, kind, name, "UTT-009") {
+            diagnostics.push(d);
+        }
+    }
+
     diagnostics
 }
 
@@ -101,5 +137,38 @@ mod tests {
         let resolver = Resolver::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utt, &mut ctx).is_empty());
+    }
+
+    #[test]
+    fn missing_on_enter_script_emits_utt_009() {
+        use rakata_core::ResRef;
+        let utt = Utt {
+            on_enter: ResRef::new("k_missing").expect("valid"),
+            portrait_id: 0xFFFE,
+            ..Utt::default()
+        };
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utt, &mut ctx);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].rule_id, "UTT-009");
+        assert_eq!(diags[0].fields, vec!["OnEnter".to_string()]);
+        assert!(diags[0].message.contains(".ncs"));
+    }
+
+    #[test]
+    fn missing_portrait_resref_emits_utt_009_targeting_tga() {
+        use rakata_core::ResRef;
+        let utt = Utt {
+            portrait: ResRef::new("po_x").expect("valid"),
+            portrait_id: 0xFFFE,
+            ..Utt::default()
+        };
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utt, &mut ctx);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].fields, vec!["Portrait".to_string()]);
+        assert!(diags[0].message.contains(".tga"));
     }
 }

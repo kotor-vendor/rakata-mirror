@@ -52,11 +52,6 @@ impl TwoDaName {
         Ok(Self(ResRef::new(name)?))
     }
 
-    /// Returns the canonical lowercase name (no `.2da` suffix).
-    pub(crate) fn as_str(&self) -> &str {
-        self.0.as_str()
-    }
-
     /// Returns a reference to the underlying [`ResRef`] for resolver
     /// lookups that take `&ResRef` directly.
     pub(crate) fn as_resref(&self) -> &ResRef {
@@ -179,6 +174,11 @@ impl<'a> LintContext<'a> {
     /// file, not millions) the resolver's internal read cost is
     /// acceptable. If profiling later shows this dominates, add a
     /// cheap existence-only path to the resolver and switch over.
+    // Wired and tested in A4 but not consumed by any rule until the
+    // Phase 2B B6 commits introduce per-format resref-existence rules.
+    // Remove the allow when the first format's _range module starts
+    // calling this.
+    #[allow(dead_code)]
     pub(crate) fn resource_exists(&self, resref: &ResRef, kind: ResourceTypeCode) -> bool {
         self.resolver.resolve(resref, kind).is_some()
     }
@@ -208,14 +208,13 @@ mod tests {
             "creaturespeed",
         ] {
             let parsed = TwoDaName::new(name).expect("vanilla 2da name must validate");
-            assert_eq!(parsed.as_str(), name);
+            assert_eq!(parsed.to_string(), name);
         }
     }
 
     #[test]
-    fn round_trips_via_as_str_and_display() {
+    fn display_renders_name_without_2da_suffix() {
         let name = TwoDaName::new("portraits").expect("valid name");
-        assert_eq!(name.as_str(), "portraits");
         assert_eq!(format!("{name}"), "portraits");
     }
 
@@ -244,7 +243,7 @@ mod tests {
     fn lowercases_uppercase_input() {
         // ResRef canonicalises to lowercase, so TwoDaName inherits that.
         let name = TwoDaName::new("Appearance").expect("valid name");
-        assert_eq!(name.as_str(), "appearance");
+        assert_eq!(name.to_string(), "appearance");
     }
 
     #[test]

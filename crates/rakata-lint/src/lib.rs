@@ -32,13 +32,6 @@
 #![deny(missing_docs)]
 #![warn(clippy::as_conversions)]
 
-// `lint_with_context` exposes `LintContext` publicly and calls
-// `take_context_diagnostics`, but the cache-facing surface
-// (`twoda`, `resource_exists`, `TwoDaName`, `LintContextError`)
-// only gets exercised once Phase 2B rule modules land. Module-level
-// `dead_code` allow covers that gap; remove (or trim to specific
-// items) when B1 ships the first context-consuming rule.
-#[allow(dead_code)]
 mod context;
 mod diagnostic;
 mod rules;
@@ -148,8 +141,13 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
 /// the end of each call so the result reflects only the current GFF.
 pub fn lint_with_context(gff: &Gff, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
     let mut diagnostics = lint(gff);
-    // Phase 2B rule modules will hook in here as they land. They will
-    // take `(typed_resource, ctx)` and append to `diagnostics`.
+
+    if &gff.file_type == b"UTC " {
+        if let Ok(utc) = Utc::from_gff(gff) {
+            diagnostics.extend(rules::utc_range::lint(&utc, ctx));
+        }
+    }
+
     diagnostics.extend(ctx.take_context_diagnostics());
     diagnostics
 }
@@ -166,12 +164,10 @@ mod tests {
     ));
 
     #[test]
-    fn lint_with_context_matches_lint_when_no_phase2_rules_exist() {
-        // Phase 2A foundation only; no Phase 2 rules dispatch yet, so
-        // lint_with_context must produce the same diagnostics as the
-        // bare lint() entry point. Once B1 lands a context-consuming
-        // rule the equivalence breaks and this test is replaced with
-        // per-rule coverage.
+    fn lint_with_context_matches_lint_for_unsupported_phase2_fixtures() {
+        // The UTW fixture has no Phase 2 rules dispatched against it,
+        // so lint_with_context's output should match plain lint(). UTC
+        // fixtures need their own coverage in rules::utc_range::tests.
         let gff = read_gff_from_bytes(TEST_UTW).expect("fixture parses");
         let resolver = Resolver::new();
         let mut ctx = LintContext::new(&resolver);

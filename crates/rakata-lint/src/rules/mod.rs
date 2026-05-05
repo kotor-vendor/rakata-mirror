@@ -2,6 +2,7 @@ pub mod are;
 pub mod git;
 pub mod ifo;
 pub mod utc;
+pub mod utc_range;
 pub mod utd;
 pub mod ute;
 pub mod uti;

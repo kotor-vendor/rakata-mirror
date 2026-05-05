@@ -7,8 +7,9 @@
 
 use rakata_generics::Utc;
 
-use crate::context::{LintContext, LintContextError, TwoDaName};
+use crate::context::LintContext;
 use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::rules::range::check_against_2da;
 
 /// Runs all Phase 2 range/reference rules for a typed UTC resource.
 pub(crate) fn lint(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
@@ -19,107 +20,70 @@ pub(crate) fn lint(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> 
 }
 
 /// **UTC-008 (Race Bounds):** errors when `Race` does not resolve to a
-/// row in `racialtypes.2da`. An out-of-range race id is the engine
-/// crash `0x5f4` on load.
-///
-/// On context errors:
-/// - Missing 2DA: skip silently (the user is likely linting without a
-///   full game install configured; emitting a diagnostic per rule per
-///   file would be noisy false signal).
-/// - Parse failure: emit a `LINT-CTX-001` warning so the user knows
-///   their 2DA bytes are corrupt and the rule could not run.
+/// row in `racialtypes.2da`. An out-of-range race id triggers engine
+/// load crash `0x5f4`.
 fn race_in_racialtypes(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
-    let mut diagnostics = Vec::new();
-    let table_name =
-        TwoDaName::new("racialtypes").expect("`racialtypes` is a hardcoded valid 2DA name");
-
-    match ctx.twoda(table_name) {
-        Ok(table) => {
+    check_against_2da(
+        ctx,
+        "racialtypes",
+        "UTC-008 (race bounds)",
+        "Race",
+        |table| {
             if usize::from(utc.race_id) >= table.row_count() {
-                diagnostics.push(LintDiagnostic {
+                vec![LintDiagnostic {
                     rule_id: "UTC-008",
                     fields: vec!["Race".to_string()],
                     severity: Severity::Error,
                     message: format!(
-                        "Race id {} has no row in racialtypes.2da ({} rows); engine load crash 0x5f4",
-                        utc.race_id,
-                        table.row_count()
-                    ),
-                });
-            }
-        }
-        Err(LintContextError::TwoDaMissing { .. }) => {
-            // Silent skip: caller has not configured a resource source
-            // that contains racialtypes.2da. We do not know whether
-            // this is intentional (isolated lint) or a misconfig, so
-            // keep the rule output to verifiable claims only.
-        }
-        Err(LintContextError::TwoDaParse { name, source }) => {
-            diagnostics.push(LintDiagnostic {
-                rule_id: "LINT-CTX-001",
-                fields: vec!["Race".to_string()],
-                severity: Severity::Warning,
-                message: format!(
-                    "skipped UTC-008 (race bounds): 2DA `{name}` failed to parse: {source}"
+                    "Race id {} has no row in racialtypes.2da ({} rows); engine load crash 0x5f4",
+                    utc.race_id,
+                    table.row_count()
                 ),
-            });
-        }
-    }
-
-    diagnostics
+                }]
+            } else {
+                Vec::new()
+            }
+        },
+    )
 }
 
 /// **UTC-009 (Class Bounds):** errors when any `ClassList[].Class`
 /// does not resolve to a row in `classes.2da`. Negative class ids are
 /// also flagged since a negative table index is undefined behavior on
-/// load.
-///
-/// Loads `classes.2da` once and iterates over every class entry, so
-/// the diagnostic reports each out-of-range entry separately.
+/// load. Each out-of-range entry produces a separate diagnostic with
+/// its `ClassList[i].Class` field path.
 fn class_ids_in_classes(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
-    let mut diagnostics = Vec::new();
     if utc.classes.is_empty() {
-        return diagnostics;
+        return Vec::new();
     }
-    let table_name = TwoDaName::new("classes").expect("`classes` is a hardcoded valid 2DA name");
-
-    match ctx.twoda(table_name) {
-        Ok(table) => {
+    check_against_2da(
+        ctx,
+        "classes",
+        "UTC-009 (class bounds)",
+        "ClassList",
+        |table| {
             let row_count = table.row_count();
-            for (i, class) in utc.classes.iter().enumerate() {
+            utc.classes
+            .iter()
+            .enumerate()
+            .filter_map(|(i, class)| {
                 let out_of_range = match usize::try_from(class.class_id) {
                     Ok(idx) => idx >= row_count,
                     Err(_) => true,
                 };
-                if out_of_range {
-                    diagnostics.push(LintDiagnostic {
-                        rule_id: "UTC-009",
-                        fields: vec![format!("ClassList[{i}].Class")],
-                        severity: Severity::Error,
-                        message: format!(
-                            "Class id {} (entry {i}) has no row in classes.2da ({row_count} rows); engine load failure",
-                            class.class_id
-                        ),
-                    });
-                }
-            }
-        }
-        Err(LintContextError::TwoDaMissing { .. }) => {
-            // Silent skip: see `race_in_racialtypes` rationale.
-        }
-        Err(LintContextError::TwoDaParse { name, source }) => {
-            diagnostics.push(LintDiagnostic {
-                rule_id: "LINT-CTX-001",
-                fields: vec!["ClassList".to_string()],
-                severity: Severity::Warning,
-                message: format!(
-                    "skipped UTC-009 (class bounds): 2DA `{name}` failed to parse: {source}"
-                ),
-            });
-        }
-    }
-
-    diagnostics
+                out_of_range.then(|| LintDiagnostic {
+                    rule_id: "UTC-009",
+                    fields: vec![format!("ClassList[{i}].Class")],
+                    severity: Severity::Error,
+                    message: format!(
+                        "Class id {} (entry {i}) has no row in classes.2da ({row_count} rows); engine load failure",
+                        class.class_id
+                    ),
+                })
+            })
+            .collect()
+        },
+    )
 }
 
 #[cfg(test)]

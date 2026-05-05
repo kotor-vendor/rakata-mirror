@@ -1,0 +1,146 @@
+//! Phase 2 range / 2DA-bounded rules for `.utd` (door) resources.
+//!
+//! These rules require a [`LintContext`] to resolve 2DA tables. They
+//! are dispatched from [`lint_with_context`](crate::lint_with_context)
+//! when the GFF file type is `UTD `.
+
+use rakata_generics::Utd;
+
+use crate::context::LintContext;
+use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::rules::range::check_against_2da;
+
+/// Runs all Phase 2 range/reference rules for a typed UTD resource.
+pub(crate) fn lint(utd: &Utd, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
+    let mut diagnostics = Vec::new();
+    diagnostics.extend(generic_type_in_genericdoors(utd, ctx));
+    diagnostics
+}
+
+/// **UTD-004 (Generic Door Type Bounds):** errors when `GenericType`
+/// does not resolve to a row in `genericdoors.2da`. The engine reads
+/// this `u8` field as a direct row index when looking up the door's
+/// model and behaviour profile.
+///
+/// Note: the legacy `Appearance` (u32) field carries a separate
+/// truncation issue handled by a future "Appearance Truncation" rule;
+/// this rule only checks the actually-consumed `GenericType`.
+fn generic_type_in_genericdoors(utd: &Utd, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
+    check_against_2da(
+        ctx,
+        "genericdoors",
+        "UTD-004 (generic door type bounds)",
+        "GenericType",
+        |table| {
+            if usize::from(utd.appearance_id) >= table.row_count() {
+                vec![LintDiagnostic {
+                    rule_id: "UTD-004",
+                    fields: vec!["GenericType".to_string()],
+                    severity: Severity::Error,
+                    message: format!(
+                        "GenericType id {} has no row in genericdoors.2da ({} rows); engine renders missing model",
+                        utd.appearance_id,
+                        table.row_count()
+                    ),
+                }]
+            } else {
+                Vec::new()
+            }
+        },
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use rakata_core::{ResourceType, ResourceTypeCode};
+    use rakata_extract::{OverrideSource, Resolver, ResolverSourceRef};
+    use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
+
+    fn genericdoors_fixture(row_count: usize) -> Vec<u8> {
+        let rows = (0..row_count)
+            .map(|i| TwoDaRow {
+                label: i.to_string(),
+                cells: vec![format!("DOOR_{i}")],
+            })
+            .collect();
+        let table = TwoDa {
+            headers: vec!["label".to_string()],
+            rows,
+        };
+        write_twoda_to_vec(&table).expect("synthesize genericdoors fixture")
+    }
+
+    fn override_source_with_genericdoors(row_count: usize) -> OverrideSource {
+        let bytes = genericdoors_fixture(row_count);
+        let mut source = OverrideSource::new();
+        source
+            .add_entry(
+                "genericdoors",
+                ResourceTypeCode::from(ResourceType::TwoDa),
+                bytes,
+                "test",
+            )
+            .expect("add genericdoors entry");
+        source
+    }
+
+    fn utd_with_generic_type(appearance_id: u8) -> Utd {
+        Utd {
+            appearance_id,
+            ..Utd::default()
+        }
+    }
+
+    #[test]
+    fn generic_type_within_table_emits_no_diagnostic() {
+        let utd = utd_with_generic_type(8);
+        let overrides = override_source_with_genericdoors(20);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        assert!(lint(&utd, &mut ctx).is_empty());
+    }
+
+    #[test]
+    fn generic_type_out_of_range_emits_utd_004_error() {
+        let utd = utd_with_generic_type(99);
+        let overrides = override_source_with_genericdoors(20);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utd, &mut ctx);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].rule_id, "UTD-004");
+        assert_eq!(diags[0].severity, Severity::Error);
+        assert_eq!(diags[0].fields, vec!["GenericType".to_string()]);
+        assert!(diags[0].message.contains("99"));
+    }
+
+    #[test]
+    fn missing_genericdoors_2da_silently_skips_rule() {
+        let utd = utd_with_generic_type(99);
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        assert!(lint(&utd, &mut ctx).is_empty());
+    }
+
+    #[test]
+    fn corrupted_genericdoors_2da_emits_lint_ctx_001_warning() {
+        let utd = utd_with_generic_type(0);
+        let mut overrides = OverrideSource::new();
+        overrides
+            .add_entry(
+                "genericdoors",
+                ResourceTypeCode::from(ResourceType::TwoDa),
+                b"not a 2da".to_vec(),
+                "test",
+            )
+            .expect("add corrupted entry");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utd, &mut ctx);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].rule_id, "LINT-CTX-001");
+        assert!(diags[0].message.contains("genericdoors"));
+    }
+}

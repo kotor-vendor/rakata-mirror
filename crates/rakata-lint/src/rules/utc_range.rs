@@ -16,6 +16,7 @@ pub(crate) fn lint(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> 
     let mut diagnostics = Vec::new();
     diagnostics.extend(race_in_racialtypes(utc, ctx));
     diagnostics.extend(class_ids_in_classes(utc, ctx));
+    diagnostics.extend(appearance_in_appearance(utc, ctx));
     diagnostics
 }
 
@@ -82,6 +83,35 @@ fn class_ids_in_classes(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnos
                 })
             })
             .collect()
+        },
+    )
+}
+
+/// **UTC-010 (Appearance Bounds):** errors when `Appearance` does not
+/// resolve to a row in `appearance.2da`. The engine reads the value
+/// as a 16-bit index without truncation, so any out-of-range id
+/// produces a missing model on load.
+fn appearance_in_appearance(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
+    check_against_2da(
+        ctx,
+        "appearance",
+        "UTC-010 (appearance bounds)",
+        "Appearance",
+        |table| {
+            if usize::from(utc.appearance_id) >= table.row_count() {
+                vec![LintDiagnostic {
+                    rule_id: "UTC-010",
+                    fields: vec!["Appearance".to_string()],
+                    severity: Severity::Error,
+                    message: format!(
+                        "Appearance id {} has no row in appearance.2da ({} rows); engine renders missing model",
+                        utc.appearance_id,
+                        table.row_count()
+                    ),
+                }]
+            } else {
+                Vec::new()
+            }
         },
     )
 }
@@ -334,5 +364,72 @@ mod tests {
             .collect();
         assert_eq!(ctx_diags.len(), 1);
         assert!(ctx_diags[0].message.contains("classes"));
+    }
+
+    /// Builds a minimal appearance.2da fixture with `row_count` rows.
+    fn appearance_fixture(row_count: usize) -> Vec<u8> {
+        let rows = (0..row_count)
+            .map(|i| TwoDaRow {
+                label: i.to_string(),
+                cells: vec![format!("APP_{i}")],
+            })
+            .collect();
+        let table = TwoDa {
+            headers: vec!["label".to_string()],
+            rows,
+        };
+        write_twoda_to_vec(&table).expect("synthesize appearance fixture")
+    }
+
+    fn override_source_with_appearance(row_count: usize) -> OverrideSource {
+        let bytes = appearance_fixture(row_count);
+        let mut source = OverrideSource::new();
+        source
+            .add_entry(
+                "appearance",
+                ResourceTypeCode::from(ResourceType::TwoDa),
+                bytes,
+                "test",
+            )
+            .expect("add appearance entry");
+        source
+    }
+
+    fn utc_with_appearance(appearance_id: u16) -> Utc {
+        Utc {
+            appearance_id,
+            ..Utc::default()
+        }
+    }
+
+    #[test]
+    fn appearance_within_table_emits_no_diagnostic() {
+        let utc = utc_with_appearance(150);
+        let overrides = override_source_with_appearance(800);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        assert!(lint(&utc, &mut ctx).is_empty());
+    }
+
+    #[test]
+    fn appearance_out_of_range_emits_utc_010_error() {
+        let utc = utc_with_appearance(9999);
+        let overrides = override_source_with_appearance(800);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utc, &mut ctx);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].rule_id, "UTC-010");
+        assert_eq!(diags[0].severity, Severity::Error);
+        assert_eq!(diags[0].fields, vec!["Appearance".to_string()]);
+        assert!(diags[0].message.contains("9999"));
+    }
+
+    #[test]
+    fn missing_appearance_2da_silently_skips_rule() {
+        let utc = utc_with_appearance(9999);
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        assert!(lint(&utc, &mut ctx).is_empty());
     }
 }

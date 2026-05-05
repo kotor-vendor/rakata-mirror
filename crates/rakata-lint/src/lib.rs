@@ -122,6 +122,10 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
         if let Ok(uts) = Uts::from_gff(gff) {
             diagnostics.extend(rules::uts::lint(&uts));
         }
+    } else if &gff.file_type == b"DLG " {
+        if let Ok(dlg) = Dlg::from_gff(gff) {
+            diagnostics.extend(rules::dlg::lint(&dlg));
+        }
     }
 
     diagnostics

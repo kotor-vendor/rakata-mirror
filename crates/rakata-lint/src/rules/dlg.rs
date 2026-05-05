@@ -28,20 +28,29 @@ pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
             rule_id: "DLG-002",
             fields: vec!["ComputerType".to_string(), "ConversationType".to_string()],
             severity: Severity::Warning,
-            message: "ComputerType is populated but ConversationType is not 1; this is dead data".into(),
+            message: "ComputerType is populated but ConversationType is not 1; this is dead data"
+                .into(),
         });
     }
 
     // DLG-003: Ghost Delay Flags. Node delay is 0xFFFFFFFF, sound and vo_resref are blank, and fallback delay is 0.
     let mut ghost_delay = false;
     for node in dlg.entries.iter() {
-        if node.delay == u32::MAX && node.sound.is_empty() && node.vo_resref.is_empty() && dlg.delay_entry == 0 {
+        if node.delay == u32::MAX
+            && node.sound.is_empty()
+            && node.vo_resref.is_empty()
+            && dlg.delay_entry == 0
+        {
             ghost_delay = true;
             break;
         }
     }
     for node in dlg.replies.iter() {
-        if node.delay == u32::MAX && node.sound.is_empty() && node.vo_resref.is_empty() && dlg.delay_reply == 0 {
+        if node.delay == u32::MAX
+            && node.sound.is_empty()
+            && node.vo_resref.is_empty()
+            && dlg.delay_reply == 0
+        {
             ghost_delay = true;
             break;
         }
@@ -56,37 +65,24 @@ pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
     }
 
     // DLG-004: Fatal Bounds Checking. Node links pointing out of bounds.
-    let entries_len = dlg.entries.len() as u32;
-    let replies_len = dlg.replies.len() as u32;
-    
-    let mut bad_starts = false;
-    for link in &dlg.starting_list {
-        if link.index >= entries_len {
-            bad_starts = true;
-            break;
-        }
-    }
-    
-    let mut bad_entry_links = false;
-    for node in &dlg.entries {
-        for link in &node.links {
-            if link.index >= replies_len {
-                bad_entry_links = true;
-                break;
-            }
-        }
-    }
-    
-    let mut bad_reply_links = false;
-    for node in &dlg.replies {
-        for link in &node.links {
-            if link.index >= entries_len {
-                bad_reply_links = true;
-                break;
-            }
-        }
-    }
-    
+    let entries_len = dlg.entries.len();
+    let replies_len = dlg.replies.len();
+
+    let bad_starts = dlg
+        .starting_list
+        .iter()
+        .any(|link| usize::try_from(link.index).map_or(true, |idx| idx >= entries_len));
+    let bad_entry_links = dlg.entries.iter().any(|node| {
+        node.links
+            .iter()
+            .any(|link| usize::try_from(link.index).map_or(true, |idx| idx >= replies_len))
+    });
+    let bad_reply_links = dlg.replies.iter().any(|node| {
+        node.links
+            .iter()
+            .any(|link| usize::try_from(link.index).map_or(true, |idx| idx >= entries_len))
+    });
+
     if bad_starts || bad_entry_links || bad_reply_links {
         diagnostics.push(LintDiagnostic {
             rule_id: "DLG-004",
@@ -97,15 +93,12 @@ pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
     }
 
     // DLG-005: Context Zeroing. FadeType is 0, but FadeDelay, FadeLength or FadeColor are set.
-    let mut context_zeroing = false;
-    for node in dlg.entries.iter().chain(dlg.replies.iter()) {
-        if node.fade_type == 0 {
-            if node.fade_delay > 0.0 || node.fade_length > 0.0 || node.fade_color != [0.0, 0.0, 0.0] {
-                context_zeroing = true;
-                break;
-            }
-        }
-    }
+    let context_zeroing = dlg.entries.iter().chain(dlg.replies.iter()).any(|node| {
+        node.fade_type == 0
+            && (node.fade_delay > 0.0
+                || node.fade_length > 0.0
+                || node.fade_color != [0.0, 0.0, 0.0])
+    });
     if context_zeroing {
         diagnostics.push(LintDiagnostic {
             rule_id: "DLG-005",

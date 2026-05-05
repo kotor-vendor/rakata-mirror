@@ -158,6 +158,10 @@ pub fn lint_with_context(gff: &Gff, ctx: &mut LintContext<'_>) -> Vec<LintDiagno
         if let Ok(utp) = Utp::from_gff(gff) {
             diagnostics.extend(rules::utp_range::lint(&utp, ctx));
         }
+    } else if &gff.file_type == b"UTT " {
+        if let Ok(utt) = Utt::from_gff(gff) {
+            diagnostics.extend(rules::utt_range::lint(&utt, ctx));
+        }
     }
 
     diagnostics.extend(ctx.take_context_diagnostics());

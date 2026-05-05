@@ -25,6 +25,40 @@ use crate::diagnostic::{LintDiagnostic, Severity};
 /// `table_name` must be a valid [`TwoDaName`] string (ASCII alphanum +
 /// underscore + hyphen, max 16 bytes); the conversion is `expect`-ed
 /// because rule code passes hardcoded literals.
+/// Checks that `portrait_id` (a GFF `PortraitId` field, type `u16`)
+/// resolves to a row in `portraits.2da`. The same rule shape applies
+/// to UTC, UTD, UTP, and UTT, so callers parameterise just the rule
+/// id and label.
+///
+/// The sentinel `0xFFFE` and above means "no portrait id, use the
+/// string `Portrait` resref instead" -- the rule is silent in that
+/// case since the lookup is intentionally bypassed.
+pub(super) fn check_portrait_id(
+    ctx: &mut LintContext<'_>,
+    portrait_id: u16,
+    rule_id: &'static str,
+    rule_label: &'static str,
+) -> Vec<LintDiagnostic> {
+    if portrait_id >= 0xFFFE {
+        return Vec::new();
+    }
+    check_against_2da(ctx, "portraits", rule_label, "PortraitId", |table| {
+        if usize::from(portrait_id) >= table.row_count() {
+            vec![LintDiagnostic {
+                rule_id,
+                fields: vec!["PortraitId".to_string()],
+                severity: Severity::Error,
+                message: format!(
+                    "PortraitId {portrait_id} has no row in portraits.2da ({} rows); engine renders missing portrait",
+                    table.row_count()
+                ),
+            }]
+        } else {
+            Vec::new()
+        }
+    })
+}
+
 pub(super) fn check_against_2da<F>(
     ctx: &mut LintContext<'_>,
     table_name: &'static str,
@@ -108,6 +142,64 @@ mod tests {
         assert_eq!(diag.fields, vec!["Race".to_string()]);
         assert!(diag.message.contains("UTC-008 (test)"));
         assert!(diag.message.contains("broken"));
+    }
+
+    fn portraits_fixture(row_count: usize) -> Vec<u8> {
+        let rows = (0..row_count)
+            .map(|i| TwoDaRow {
+                label: i.to_string(),
+                cells: vec![format!("PORTRAIT_{i}")],
+            })
+            .collect();
+        let table = TwoDa {
+            headers: vec!["label".to_string()],
+            rows,
+        };
+        write_twoda_to_vec(&table).expect("synthesize portraits fixture")
+    }
+
+    fn override_source_with_portraits(row_count: usize) -> OverrideSource {
+        let bytes = portraits_fixture(row_count);
+        let mut source = OverrideSource::new();
+        source
+            .add_entry(
+                "portraits",
+                ResourceTypeCode::from(ResourceType::TwoDa),
+                bytes,
+                "test",
+            )
+            .expect("add portraits entry");
+        source
+    }
+
+    #[test]
+    fn check_portrait_id_skips_when_sentinel_value() {
+        // 0xFFFE is the "use string Portrait field" sentinel; no lookup.
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        assert!(check_portrait_id(&mut ctx, 0xFFFE, "TEST-PORTRAIT", "test").is_empty());
+        assert!(check_portrait_id(&mut ctx, 0xFFFF, "TEST-PORTRAIT", "test").is_empty());
+    }
+
+    #[test]
+    fn check_portrait_id_passes_within_table() {
+        let overrides = override_source_with_portraits(150);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        assert!(check_portrait_id(&mut ctx, 30, "TEST-PORTRAIT", "test").is_empty());
+    }
+
+    #[test]
+    fn check_portrait_id_emits_error_when_out_of_range() {
+        let overrides = override_source_with_portraits(150);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        let diags = check_portrait_id(&mut ctx, 9000, "TEST-PORTRAIT", "test");
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].rule_id, "TEST-PORTRAIT");
+        assert_eq!(diags[0].severity, Severity::Error);
+        assert_eq!(diags[0].fields, vec!["PortraitId".to_string()]);
+        assert!(diags[0].message.contains("9000"));
     }
 
     #[test]

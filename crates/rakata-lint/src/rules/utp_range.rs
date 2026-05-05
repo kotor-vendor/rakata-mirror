@@ -8,12 +8,18 @@ use rakata_generics::Utp;
 
 use crate::context::LintContext;
 use crate::diagnostic::{LintDiagnostic, Severity};
-use crate::rules::range::check_against_2da;
+use crate::rules::range::{check_against_2da, check_portrait_id};
 
 /// Runs all Phase 2 range/reference rules for a typed UTP resource.
 pub(crate) fn lint(utp: &Utp, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
     diagnostics.extend(appearance_in_placeables(utp, ctx));
+    diagnostics.extend(check_portrait_id(
+        ctx,
+        utp.portrait_id,
+        "UTP-007",
+        "UTP-007 (portrait bounds)",
+    ));
     diagnostics
 }
 
@@ -144,5 +150,38 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "LINT-CTX-001");
         assert!(diags[0].message.contains("placeables"));
+    }
+
+    #[test]
+    fn portrait_out_of_range_emits_utp_007() {
+        let utp = Utp {
+            portrait_id: 9000,
+            ..Utp::default()
+        };
+        let mut overrides = OverrideSource::new();
+        overrides
+            .add_entry(
+                "portraits",
+                ResourceTypeCode::from(ResourceType::TwoDa),
+                {
+                    let table = TwoDa {
+                        headers: vec!["label".to_string()],
+                        rows: (0..150)
+                            .map(|i| TwoDaRow {
+                                label: i.to_string(),
+                                cells: vec![format!("P_{i}")],
+                            })
+                            .collect(),
+                    };
+                    write_twoda_to_vec(&table).expect("portraits fixture")
+                },
+                "test",
+            )
+            .expect("add portraits");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utp, &mut ctx);
+        let portrait_diags: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTP-007").collect();
+        assert_eq!(portrait_diags.len(), 1);
     }
 }

@@ -9,7 +9,7 @@ use rakata_generics::Utc;
 
 use crate::context::LintContext;
 use crate::diagnostic::{LintDiagnostic, Severity};
-use crate::rules::range::check_against_2da;
+use crate::rules::range::{check_against_2da, check_portrait_id};
 
 /// Runs all Phase 2 range/reference rules for a typed UTC resource.
 pub(crate) fn lint(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
@@ -17,6 +17,12 @@ pub(crate) fn lint(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> 
     diagnostics.extend(race_in_racialtypes(utc, ctx));
     diagnostics.extend(class_ids_in_classes(utc, ctx));
     diagnostics.extend(appearance_in_appearance(utc, ctx));
+    diagnostics.extend(check_portrait_id(
+        ctx,
+        utc.portrait_id,
+        "UTC-011",
+        "UTC-011 (portrait bounds)",
+    ));
     diagnostics
 }
 
@@ -431,5 +437,38 @@ mod tests {
         let resolver = Resolver::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utc, &mut ctx).is_empty());
+    }
+
+    #[test]
+    fn portrait_out_of_range_emits_utc_011() {
+        let utc = Utc {
+            portrait_id: 9000,
+            ..Utc::default()
+        };
+        let mut overrides = OverrideSource::new();
+        overrides
+            .add_entry(
+                "portraits",
+                ResourceTypeCode::from(ResourceType::TwoDa),
+                {
+                    let table = TwoDa {
+                        headers: vec!["label".to_string()],
+                        rows: (0..150)
+                            .map(|i| TwoDaRow {
+                                label: i.to_string(),
+                                cells: vec![format!("P_{i}")],
+                            })
+                            .collect(),
+                    };
+                    write_twoda_to_vec(&table).expect("portraits fixture")
+                },
+                "test",
+            )
+            .expect("add portraits");
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utc, &mut ctx);
+        let portrait_diags: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTC-011").collect();
+        assert_eq!(portrait_diags.len(), 1);
     }
 }

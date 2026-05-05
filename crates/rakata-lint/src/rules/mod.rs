@@ -8,6 +8,7 @@ pub mod utc_range;
 pub mod utd;
 pub mod utd_range;
 pub mod ute;
+pub mod ute_range;
 pub mod uti;
 pub mod uti_range;
 pub mod utm;

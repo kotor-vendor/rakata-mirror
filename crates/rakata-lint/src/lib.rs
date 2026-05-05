@@ -174,6 +174,10 @@ pub fn lint_with_context(gff: &Gff, ctx: &mut LintContext<'_>) -> Vec<LintDiagno
         if let Ok(git) = Git::from_gff(gff) {
             diagnostics.extend(rules::git_range::lint(&git, ctx));
         }
+    } else if &gff.file_type == b"UTE " {
+        if let Ok(ute) = Ute::from_gff(gff) {
+            diagnostics.extend(rules::ute_range::lint(&ute, ctx));
+        }
     }
 
     diagnostics.extend(ctx.take_context_diagnostics());

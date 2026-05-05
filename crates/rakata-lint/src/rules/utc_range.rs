@@ -5,11 +5,12 @@
 //! from [`lint_with_context`](crate::lint_with_context) when the GFF
 //! file type is `UTC `.
 
+use rakata_core::{ResourceType, ResourceTypeCode};
 use rakata_generics::Utc;
 
 use crate::context::LintContext;
 use crate::diagnostic::{LintDiagnostic, Severity};
-use crate::rules::range::{check_against_2da, check_portrait_id};
+use crate::rules::range::{check_against_2da, check_portrait_id, check_resref_exists};
 
 /// Runs all Phase 2 range/reference rules for a typed UTC resource.
 pub(crate) fn lint(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
@@ -23,6 +24,7 @@ pub(crate) fn lint(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> 
         "UTC-011",
         "UTC-011 (portrait bounds)",
     ));
+    diagnostics.extend(referenced_resources_exist(utc, ctx));
     diagnostics
 }
 
@@ -120,6 +122,73 @@ fn appearance_in_appearance(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDia
             }
         },
     )
+}
+
+/// **UTC-012 (Resref Existence):** warns when any of the creature's
+/// referenced resources does not resolve.
+///
+/// Checks:
+/// - `Conversation`            -> .dlg
+/// - `Portrait`                -> .tga
+/// - 14 `On*` script hooks     -> .ncs
+/// - each `Equip_ItemList[i].EquippedRes` -> .uti
+/// - each `ItemList[i].InventoryRes`      -> .uti
+fn referenced_resources_exist(utc: &Utc, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
+    let dlg = ResourceTypeCode::from(ResourceType::Dlg);
+    let tga = ResourceTypeCode::from(ResourceType::Tga);
+    let ncs = ResourceTypeCode::from(ResourceType::Ncs);
+    let uti = ResourceTypeCode::from(ResourceType::Uti);
+    let mut diagnostics = Vec::new();
+
+    if let Some(d) = check_resref_exists(ctx, &utc.conversation, dlg, "Conversation", "UTC-012") {
+        diagnostics.push(d);
+    }
+    if let Some(d) = check_resref_exists(ctx, &utc.portrait_resref, tga, "Portrait", "UTC-012") {
+        diagnostics.push(d);
+    }
+
+    for (resref, name) in [
+        (&utc.on_end_dialog, "ScriptEndDialogu"),
+        (&utc.on_blocked, "ScriptOnBlocked"),
+        (&utc.on_heartbeat, "ScriptHeartbeat"),
+        (&utc.on_notice, "ScriptOnNotice"),
+        (&utc.on_spell, "ScriptSpellAt"),
+        (&utc.on_attacked, "ScriptAttacked"),
+        (&utc.on_damaged, "ScriptDamaged"),
+        (&utc.on_disturbed, "ScriptDisturbed"),
+        (&utc.on_end_round, "ScriptEndRound"),
+        (&utc.on_dialog, "ScriptDialogue"),
+        (&utc.on_spawn, "ScriptSpawn"),
+        (&utc.on_rested, "ScriptRested"),
+        (&utc.on_death, "ScriptDeath"),
+        (&utc.on_user_defined, "ScriptUserDefine"),
+    ] {
+        if let Some(d) = check_resref_exists(ctx, resref, ncs, name, "UTC-012") {
+            diagnostics.push(d);
+        }
+    }
+
+    diagnostics.extend(utc.equipment.iter().enumerate().filter_map(|(i, e)| {
+        check_resref_exists(
+            ctx,
+            &e.resref,
+            uti,
+            format!("Equip_ItemList[{i}].EquippedRes"),
+            "UTC-012",
+        )
+    }));
+
+    diagnostics.extend(utc.inventory.iter().enumerate().filter_map(|(i, item)| {
+        check_resref_exists(
+            ctx,
+            &item.resref,
+            uti,
+            format!("ItemList[{i}].InventoryRes"),
+            "UTC-012",
+        )
+    }));
+
+    diagnostics
 }
 
 #[cfg(test)]
@@ -437,6 +506,45 @@ mod tests {
         let resolver = Resolver::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utc, &mut ctx).is_empty());
+    }
+
+    #[test]
+    fn missing_conversation_emits_utc_012_targeting_dlg() {
+        let utc = Utc {
+            conversation: rakata_core::ResRef::new("convo_x").expect("valid"),
+            ..Utc::default()
+        };
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utc, &mut ctx);
+        let utc_012: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTC-012").collect();
+        assert_eq!(utc_012.len(), 1);
+        assert_eq!(utc_012[0].fields, vec!["Conversation".to_string()]);
+        assert!(utc_012[0].message.contains(".dlg"));
+    }
+
+    #[test]
+    fn missing_inventory_item_emits_utc_012_indexed_path() {
+        let utc = Utc {
+            inventory: vec![rakata_generics::utc::UtcInventoryItem {
+                entry_id: 0,
+                resref: rakata_core::ResRef::new("g_w_blade").expect("valid"),
+                droppable: false,
+                repos_pos_x: None,
+                repos_pos_y: None,
+            }],
+            ..Utc::default()
+        };
+        let resolver = Resolver::new();
+        let mut ctx = LintContext::new(&resolver);
+        let diags = lint(&utc, &mut ctx);
+        let utc_012: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTC-012").collect();
+        assert_eq!(utc_012.len(), 1);
+        assert_eq!(
+            utc_012[0].fields,
+            vec!["ItemList[0].InventoryRes".to_string()]
+        );
+        assert!(utc_012[0].message.contains(".uti"));
     }
 
     #[test]

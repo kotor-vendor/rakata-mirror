@@ -7,9 +7,10 @@
 //! body only describes its own predicate.
 
 use rakata_core::{ResRef, ResourceTypeCode};
+use rakata_extract::{TwoDaCacheError, TwoDaName};
 use rakata_formats::twoda::TwoDa;
 
-use crate::context::{LintContext, LintContextError, TwoDaName};
+use crate::context::LintContext;
 use crate::diagnostic::{LintDiagnostic, Severity};
 
 /// Runs `on_ok` against the named 2DA, with shared handling of context
@@ -118,15 +119,19 @@ where
     let name = TwoDaName::new(table_name)
         .expect("rule code must pass hardcoded valid 2DA names to check_against_2da");
 
-    match ctx.twoda(name) {
+    match ctx.twoda_cache.twoda(name.as_str()) {
         Ok(table) => on_ok(table),
-        Err(LintContextError::TwoDaMissing { .. }) => Vec::new(),
-        Err(LintContextError::TwoDaParse { name, source }) => vec![LintDiagnostic {
+        Err(TwoDaCacheError::Missing { .. }) => Vec::new(),
+        Err(TwoDaCacheError::Parse { name, source }) => vec![LintDiagnostic {
             rule_id: "LINT-CTX-001",
             fields: vec![skip_field.into()],
             severity: Severity::Warning,
             message: format!("skipped {rule_label}: 2DA `{name}` failed to parse: {source}"),
         }],
+        Err(TwoDaCacheError::InvalidName { .. }) => unreachable!(
+            "name was sourced from a TwoDaName that has already passed ResRef \
+             validation, so the cache cannot reject it as InvalidName"
+        ),
     }
 }
 

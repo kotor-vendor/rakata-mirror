@@ -48,6 +48,13 @@ impl TwoDaName {
     pub fn as_resref(&self) -> &ResRef {
         &self.0
     }
+
+    /// Returns the canonical lowercase string form of the name,
+    /// suitable for passing to [`TwoDaCache::twoda`] without an
+    /// extra round trip through [`TwoDaName::new`].
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
 }
 
 impl Display for TwoDaName {
@@ -136,6 +143,11 @@ impl<'a> TwoDaCache<'a> {
     /// is validated, the resolver is asked for the table, and on hit
     /// the bytes are parsed via [`read_twoda_from_bytes`] before being
     /// inserted into the cache.
+    ///
+    /// Callers that already hold a [`TwoDaName`] can pass
+    /// `name.as_str()` to avoid re-allocating; the validation step is
+    /// cheap (byte-level scan) and never fails for a string sourced
+    /// from a [`TwoDaName`].
     ///
     /// Errors:
     /// - [`TwoDaCacheError::InvalidName`] when `name` fails [`ResRef`]
@@ -326,6 +338,28 @@ mod tests {
             err,
             TwoDaCacheError::Parse { name, .. } if name.to_string() == "broken"
         ));
+    }
+
+    #[test]
+    fn twoda_name_as_str_returns_canonical_form() {
+        let name = TwoDaName::new("Appearance").expect("valid name");
+        assert_eq!(name.as_str(), "appearance");
+    }
+
+    #[test]
+    fn twoda_accepts_as_str_round_trip_from_typed_name() {
+        // A caller holding a TwoDaName can pass `name.as_str()` to
+        // the &str entry point and reach the cached slot it would
+        // have reached by passing the literal directly.
+        let table = fixture_table();
+        let overrides = override_with_table("appearance", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let name = TwoDaName::new("appearance").expect("valid name");
+        let via_literal = std::ptr::from_ref(cache.twoda("appearance").expect("must resolve"));
+        let via_typed = std::ptr::from_ref(cache.twoda(name.as_str()).expect("must resolve"));
+        assert_eq!(via_literal, via_typed);
     }
 
     #[test]

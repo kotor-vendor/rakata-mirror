@@ -27,7 +27,7 @@ An Item breaks down into four main categories:
 
 The following information documents the engine's exact load sequence and field requirements for `.uti` files mapped from `swkotor.exe`. 
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from the primary dispatcher `CSWSItem::LoadDataFromGff` at `0x0055fcd0` and the active-property predicate `CSWSItem::IsFriendlyUsableItem` at `0x00553900`.)*
+*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from the primary dispatcher `CSWSItem::LoadDataFromGff` at `0x0055fcd0`, the active-property predicate `CSWSItem::IsFriendlyUsableItem` at `0x00553900`, the property-string resolver `CSWSItem::GetPropertyStrings` at `0x00554e00`, and the IPRP table loaders `CTwoDimArrays::LoadIPRPCostTables` at `0x005c4730` / `LoadIPRPParamTables` at `0x005c49c0`.)*
 
 #### Structural Load Phasing
 
@@ -56,6 +56,40 @@ The engine rigorously evaluates base-item mapping constraints from 2DA arrays an
 | **Data-Driven Property Kinds** | The engine does **not** hardcode a "PropertyName N -> semantic kind" table. Property-kind classification (Damage Bonus, Ability Bonus, Save Bonus, etc.) is resolved entirely by reading the `Label` column of `itempropdef.2da` at the row indexed by `PropertyName`. Mods that add new rows surface as new property kinds without engine changes. |
 | **Property Field Defaults** | When a `PropertiesList` entry omits a field, the engine fills it from a fixed table: `Useable=1` for active properties (`PropertyName` 10/37/46/53), `Useable=0` for passive ones; `UsesPerDay=0xFF` and `UpgradeType=0xFF` -- both `0xFF` values function as "not set" sentinels rather than valid row indices. |
 | **Bit Flags Application** | The `Dropable` boolean explicitly sets bit 3 of the item's internal memory flags, while `Pickpocketable` sets bit 4. Missing fields safely default to `0`. |
+
+#### Property Table Dispatch
+
+A `UtiProperty` carries three indices that point through three separate registry-of-registries chains. The engine holds no hardcoded mapping for any of them; every dispatch is a 2DA cell read, so mods that extend the underlying tables surface without engine modification.
+
+**Per-property subtype dispatch** (resolved at display time inside `GetPropertyStrings` at `0x00554e00`):
+
+| Step | 2DA | Indexed By | Column Read | Purpose |
+|---|---|---|---|---|
+| 1 | `itempropdef.2da` | `PropertyName` | `Name` (INT) | TLK strref for the property's display name (e.g. "Damage Bonus"). |
+| 2 | `itempropdef.2da` | `PropertyName` | `SubTypeResRef` (string) | Resref of the per-property subtype 2DA (e.g. `iprp_damagecost`). Empty/missing means the property has no subtype dimension. |
+| 3 | *(subtype 2DA from step 2)* | `Subtype` | `Name` (INT) | TLK strref for the subtype's display name (e.g. "Acid"). |
+
+**Cost-table dispatch** (resolved eagerly at startup inside `LoadIPRPCostTables` at `0x005c4730`):
+
+| Step | 2DA | Indexed By | Column Read | Purpose |
+|---|---|---|---|---|
+| 1 | `iprp_costtable.2da` | `CostTable` | `Name` (string) | Resref of the cost-specific 2DA (e.g. `iprp_meleecost`). Used as a resref despite the column name suggesting a label. |
+| 2 | `iprp_costtable.2da` | `CostTable` | `ClientLoad` (INT, optional) | When set and the engine is running in client mode, the loader skips loading this row's cost 2DA. Treated as server-only. |
+| 3 | *(cost 2DA from step 1)* | `CostValue` | *(table-specific)* | The row at `CostValue` carries the cost effect for this property; column layout varies per cost table. |
+
+**Param-table dispatch** (resolved eagerly at startup inside `LoadIPRPParamTables` at `0x005c49c0`):
+
+| Step | 2DA | Indexed By | Column Read | Purpose |
+|---|---|---|---|---|
+| 1 | `iprp_paramtable.2da` | `Param1` | `TableResRef` (string) | Resref of the param-specific 2DA. |
+| 2 | *(param 2DA from step 1)* | `Param1Value` | *(table-specific)* | The row at `Param1Value` carries the parameter value for this property; column layout varies per param table. |
+
+**Engine constraints:**
+
+- Both `iprp_costtable.2da` and `iprp_paramtable.2da` row counts are stored as `byte` (`u8`) in `CTwoDimArrays`. Rows past index 255 are silently truncated by the loader and the affected per-property tables never get loaded into memory.
+- Column-name lookups in 2DAs are **case-sensitive** at the engine API (`C2DA::GetINTEntry` / `GetCExoStringEntry` compare verbatim). The exact spellings the engine uses are `Name`, `SubTypeResRef`, `TableResRef`, `Label`, and `ClientLoad`.
+- The subtype 2DA listed in `SubTypeResRef` is loaded **lazily on display** via `GetPropertyStrings`, not eagerly at startup. A missing subtype 2DA fails only the call that needs it, not the whole game load.
+- The `Name` column on every level of the dispatch is a TLK strref. The `Label` column on the same row holds a developer-readable identifier (e.g. `Damage_Bonus`) that does not require talktable resolution.
 
 #### Legacy & Ignored Data
 

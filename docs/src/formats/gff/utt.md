@@ -57,7 +57,9 @@ A Trigger breaks down into four main categories:
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These diagnostics are implemented under `rakata_lint::rules::utt`.
+#### Phase 1 (intra-resource, no context)
+
+Implemented under `rakata_lint::rules::utt`.
 
 1. **UTT-001 (Transition Enforcement):** Warns when `Type==1` (Transition) but no destination (`LinkedTo`, `LinkedToModule`, or `TransitionDestin`) is configured.
 2. **UTT-002 (Trap Consistency):** Informs when `TrapDetectDC`/`DisarmDC` are set (engine reads from `traps.2da`); also warns when `TrapFlag=true` but `Type != 2`.
@@ -66,6 +68,13 @@ These diagnostics are implemented under `rakata_lint::rules::utt`.
 5. **UTT-005 (Highlight Bounding):** Informs when `HighlightHeight <= 0.0`; the engine falls back to a default of `0.1`.
 6. **UTT-006 (Portrait Shadowing):** Warns when `PortraitId < 0xFFFE` and `Portrait` resref is set; the resref is ignored at runtime.
 7. **UTT-007 (PartyRequired Dead Data):** Informs when `PartyRequired` is set; the K1 engine never reads this field.
+
+#### Phase 2 (range / 2DA / resref existence, requires `LintContext`)
+
+Implemented under `rakata_lint::rules::utt_range`.
+
+8. **UTT-008 (Portrait Bounds):** Errors when `PortraitId` (when not the `0xFFFE` "use string Portrait" sentinel) does not resolve to a row in `portraits.2da`.
+9. **UTT-009 (Resref Existence):** Warns when any of `OnDisarm`, `OnTrapTriggered`, `OnClick`, `OnHeartbeat`, `OnEnter`, `OnExit`, or `OnUserDefined` (.ncs), or `Portrait` (.tga), does not resolve in the configured resource sources. `LinkedToModule` (area transition) is deferred to Phase 3.
 
 #### Pending
 

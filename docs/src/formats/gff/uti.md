@@ -27,7 +27,7 @@ An Item breaks down into four main categories:
 
 The following information documents the engine's exact load sequence and field requirements for `.uti` files mapped from `swkotor.exe`. 
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from the primary dispatcher `CSWSItem::LoadDataFromGff` at `0x0055fcd0`.)*
+*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from the primary dispatcher `CSWSItem::LoadDataFromGff` at `0x0055fcd0` and the active-property predicate `CSWSItem::IsFriendlyUsableItem` at `0x00553900`.)*
 
 #### Structural Load Phasing
 
@@ -53,6 +53,8 @@ The engine rigorously evaluates base-item mapping constraints from 2DA arrays an
 | **Cost Generation Fallback** | The physical `Cost` integer provided in the file is dead data. The engine strictly computes economic value actively via `GetCost()` calculations based on its properties, completely ignoring your defined value. |
 | **Identifier Enforcement** | During explicit serializing via `SaveItem` (when the player creates a save game), the engine actively forces and hardcodes `Identified` to `1` unconditionally. |
 | **Property Capabilities** | Item properties are structurally split into Active and Passive memory tables at load. The engine evaluates every `PropertyName` index: any ID strictly mapping to `10`, `37`, `46`, or `53` (e.g., Cast Power, Trap) is actively hooked as a usable player ability, while all other integers are silently applied as passive stat modifiers. |
+| **Data-Driven Property Kinds** | The engine does **not** hardcode a "PropertyName N -> semantic kind" table. Property-kind classification (Damage Bonus, Ability Bonus, Save Bonus, etc.) is resolved entirely by reading the `Label` column of `itempropdef.2da` at the row indexed by `PropertyName`. Mods that add new rows surface as new property kinds without engine changes. |
+| **Property Field Defaults** | When a `PropertiesList` entry omits a field, the engine fills it from a fixed table: `Useable=1` for active properties (`PropertyName` 10/37/46/53), `Useable=0` for passive ones; `UsesPerDay=0xFF` and `UpgradeType=0xFF` -- both `0xFF` values function as "not set" sentinels rather than valid row indices. |
 | **Bit Flags Application** | The `Dropable` boolean explicitly sets bit 3 of the item's internal memory flags, while `Pickpocketable` sets bit 4. Missing fields safely default to `0`. |
 
 #### Legacy & Ignored Data

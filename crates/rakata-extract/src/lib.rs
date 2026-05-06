@@ -105,6 +105,8 @@ pub use resolver::TpcWithTxiHandoffResult;
 pub use talktable::TalkTable;
 /// Errors returned by talktable primitives.
 pub use talktable::TalkTableError;
+/// Compile-time-validated [`TwoDaName`] constants for vanilla K1 2DAs.
+pub use twoda_cache::tables;
 /// Resolver-backed lazy cache of parsed 2DA tables.
 pub use twoda_cache::TwoDaCache;
 /// Errors produced by [`TwoDaCache`] operations.

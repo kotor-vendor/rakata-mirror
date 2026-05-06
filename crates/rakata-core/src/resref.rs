@@ -69,6 +69,45 @@ impl ResRef {
         Ok(Self { bytes, len })
     }
 
+    /// `const`-friendly version of [`Self::new`] suitable for
+    /// declaring `pub const` resref constants at compile time.
+    ///
+    /// Same validation rules as [`Self::new`] (ASCII alphanumerics,
+    /// underscore, or hyphen; max 16 bytes; canonicalized to
+    /// lowercase). Implemented as a `while`-loop port that stays
+    /// inside `const fn`-stable primitives instead of relying on
+    /// the trait-driven `chars()` iterator the runtime version
+    /// uses.
+    pub const fn const_new(value: &str) -> Result<Self, ResRefError> {
+        let raw = value.as_bytes();
+        if raw.len() > MAX_RESREF_LEN {
+            return Err(ResRefError::TooLong {
+                len: raw.len(),
+                max: MAX_RESREF_LEN,
+            });
+        }
+        let mut bytes = [0u8; MAX_RESREF_LEN];
+        let mut i = 0;
+        while i < raw.len() {
+            let b = raw[i];
+            if !(b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
+                // CLIPPY: char::from_u32 is not const-stable, and every
+                // u8 is a valid Unicode scalar value (latin-1 range) so
+                // the cast is sound.
+                #[allow(clippy::as_conversions)]
+                return Err(ResRefError::InvalidChar { ch: b as char });
+            }
+            bytes[i] = b.to_ascii_lowercase();
+            i += 1;
+        }
+        // CLIPPY: u8::try_from is not const-stable as of 1.85, and the
+        // length is already bounded above by MAX_RESREF_LEN = 16, so
+        // truncation cannot occur.
+        #[allow(clippy::as_conversions)]
+        let len = raw.len() as u8;
+        Ok(Self { bytes, len })
+    }
+
     /// Returns an empty resource reference.
     pub const fn blank() -> Self {
         Self {
@@ -228,5 +267,47 @@ mod tests {
         assert_eq!(s, "test_resref");
         let back: ResRef = s.try_into().expect("valid");
         assert_eq!(back, original);
+    }
+
+    #[test]
+    fn const_new_accepts_valid_resref() {
+        let parsed = ResRef::const_new("itempropdef").expect("valid");
+        assert_eq!(parsed.as_str(), "itempropdef");
+    }
+
+    #[test]
+    fn const_new_lowercases_uppercase_input() {
+        let parsed = ResRef::const_new("ItemPropDef").expect("valid");
+        assert_eq!(parsed.as_str(), "itempropdef");
+    }
+
+    #[test]
+    fn const_new_rejects_too_long() {
+        let err = ResRef::const_new("this_name_is_longer_than_sixteen").expect_err("must fail");
+        assert!(matches!(err, ResRefError::TooLong { .. }));
+    }
+
+    #[test]
+    fn const_new_rejects_invalid_character() {
+        let err = ResRef::const_new("bad!name").expect_err("must fail");
+        assert_eq!(err, ResRefError::InvalidChar { ch: '!' });
+    }
+
+    #[test]
+    fn const_new_matches_runtime_new_for_valid_inputs() {
+        for name in ["appearance", "Hk-47", "iprp_damagecost", "T3-M4"] {
+            let runtime = ResRef::new(name).expect("valid");
+            let compile_time = ResRef::const_new(name).expect("valid");
+            assert_eq!(runtime, compile_time, "mismatch for `{name}`");
+        }
+    }
+
+    #[test]
+    fn const_new_can_be_called_in_const_context() {
+        // The point of `const_new`: this declaration would fail to
+        // compile if the function weren't usable in a `const`.
+        const APPEARANCE: Result<ResRef, ResRefError> = ResRef::const_new("appearance");
+        let parsed = APPEARANCE.expect("compile-time-valid");
+        assert_eq!(parsed.as_str(), "appearance");
     }
 }

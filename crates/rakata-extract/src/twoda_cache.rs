@@ -55,6 +55,30 @@ impl TwoDaName {
     pub fn as_str(&self) -> &str {
         self.0.as_str()
     }
+
+    /// `const`-friendly constructor for `pub const` table-name
+    /// declarations.
+    ///
+    /// Validation runs at compile time via [`ResRef::const_new`]; an
+    /// invalid input panics during compilation rather than at first
+    /// use. Mirrors `http::HeaderName::from_static`. Use this only
+    /// for hardcoded vanilla / known table names whose validity you
+    /// can verify by inspection -- runtime-discovered names should
+    /// go through [`Self::new`] instead.
+    pub const fn from_static(name: &'static str) -> Self {
+        match ResRef::const_new(name) {
+            Ok(resref) => Self(resref),
+            // String literal failed ResRef validation -- this is a
+            // programmer error, not a recoverable runtime condition.
+            Err(_) => panic!("invalid 2DA name passed to TwoDaName::from_static"),
+        }
+    }
+}
+
+impl AsRef<str> for TwoDaName {
+    fn as_ref(&self) -> &str {
+        self.0.as_str()
+    }
 }
 
 impl Display for TwoDaName {
@@ -138,25 +162,28 @@ impl<'a> TwoDaCache<'a> {
     /// Returns a reference to the named 2DA, lazily loading and caching
     /// it on first request.
     ///
-    /// `name` is the bare table name without the `.2da` extension
-    /// (e.g. `"itempropdef"`, `"baseitems"`). On a cache miss the name
-    /// is validated, the resolver is asked for the table, and on hit
-    /// the bytes are parsed via [`read_twoda_from_bytes`] before being
-    /// inserted into the cache.
+    /// `name` is anything that yields a bare table name string without
+    /// the `.2da` extension. Two natural inputs:
+    /// - a `&str` literal (`cache.twoda("itempropdef")`),
+    /// - a [`TwoDaName`] constant from the [`tables`] module
+    ///   (`cache.twoda(tables::ITEMPROPDEF)`).
     ///
-    /// Callers that already hold a [`TwoDaName`] can pass
-    /// `name.as_str()` to avoid re-allocating; the validation step is
-    /// cheap (byte-level scan) and never fails for a string sourced
-    /// from a [`TwoDaName`].
+    /// On a cache miss the name is validated, the resolver is asked
+    /// for the table, and on hit the bytes are parsed via
+    /// [`read_twoda_from_bytes`] before being inserted into the
+    /// cache.
     ///
     /// Errors:
-    /// - [`TwoDaCacheError::InvalidName`] when `name` fails [`ResRef`]
-    ///   validation.
+    /// - [`TwoDaCacheError::InvalidName`] when the resolved string
+    ///   fails [`ResRef`] validation. Cannot fire when the input is a
+    ///   [`TwoDaName`] (already validated) or a [`tables`] constant
+    ///   (validated at compile time).
     /// - [`TwoDaCacheError::Missing`] when no resolver source contains
     ///   the requested table.
     /// - [`TwoDaCacheError::Parse`] when the bytes are present but
     ///   fail to parse as a valid 2DA.
-    pub fn twoda(&mut self, name: &str) -> Result<&TwoDa, TwoDaCacheError> {
+    pub fn twoda(&mut self, name: impl AsRef<str>) -> Result<&TwoDa, TwoDaCacheError> {
+        let name = name.as_ref();
         let validated = TwoDaName::new(name).map_err(|source| TwoDaCacheError::InvalidName {
             name: name.to_string(),
             source,
@@ -181,6 +208,36 @@ impl<'a> TwoDaCache<'a> {
             }
         }
     }
+}
+
+/// Compile-time-validated [`TwoDaName`] constants for the vanilla
+/// K1 2DA tables the workspace currently consumes.
+///
+/// Constants land here as new tables get used; growing the module is
+/// a one-line `pub const FOO: TwoDaName = TwoDaName::from_static("foo");`
+/// addition. Mod-extended or runtime-discovered tables go through
+/// [`TwoDaName::new`] at the call site instead.
+pub mod tables {
+    use super::TwoDaName;
+
+    /// `appearance.2da` -- character / creature appearance table.
+    pub const APPEARANCE: TwoDaName = TwoDaName::from_static("appearance");
+    /// `baseitems.2da` -- base item type table (model, equip slot,
+    /// weapon class, etc.).
+    pub const BASEITEMS: TwoDaName = TwoDaName::from_static("baseitems");
+    /// `classes.2da` -- character class definitions.
+    pub const CLASSES: TwoDaName = TwoDaName::from_static("classes");
+    /// `genericdoors.2da` -- door appearance / model table.
+    pub const GENERICDOORS: TwoDaName = TwoDaName::from_static("genericdoors");
+    /// `itempropdef.2da` -- master item-property kind table; root of
+    /// the per-property subtype dispatch chain.
+    pub const ITEMPROPDEF: TwoDaName = TwoDaName::from_static("itempropdef");
+    /// `placeables.2da` -- placeable appearance table.
+    pub const PLACEABLES: TwoDaName = TwoDaName::from_static("placeables");
+    /// `portraits.2da` -- character portrait list.
+    pub const PORTRAITS: TwoDaName = TwoDaName::from_static("portraits");
+    /// `racialtypes.2da` -- creature race table.
+    pub const RACIALTYPES: TwoDaName = TwoDaName::from_static("racialtypes");
 }
 
 #[cfg(test)]
@@ -369,6 +426,41 @@ mod tests {
         assert_eq!(
             format!("{err}"),
             "2DA `racialtypes` not found in resource tree"
+        );
+    }
+
+    #[test]
+    fn from_static_produces_valid_name_for_known_tables() {
+        // Every `tables::*` entry must round-trip without panic. If a
+        // future addition contains an invalid character, the const
+        // initialization would fail at compile time -- this test is a
+        // belt-and-suspenders check that the runtime values match.
+        assert_eq!(tables::ITEMPROPDEF.as_str(), "itempropdef");
+        assert_eq!(tables::BASEITEMS.as_str(), "baseitems");
+        assert_eq!(tables::PORTRAITS.as_str(), "portraits");
+        assert_eq!(tables::APPEARANCE.as_str(), "appearance");
+    }
+
+    #[test]
+    fn twoda_accepts_typed_constant_via_as_ref() {
+        // The cache method takes `impl AsRef<str>`, so a `TwoDaName`
+        // (which impls AsRef<str>) is interchangeable with a `&str`
+        // literal at the call site.
+        let table = fixture_table();
+        let overrides = override_with_table("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let via_constant = std::ptr::from_ref(
+            cache
+                .twoda(tables::ITEMPROPDEF)
+                .expect("constant must resolve"),
+        );
+        let via_literal =
+            std::ptr::from_ref(cache.twoda("itempropdef").expect("literal must resolve"));
+        assert_eq!(
+            via_constant, via_literal,
+            "typed constant and literal must hash to the same cache slot"
         );
     }
 

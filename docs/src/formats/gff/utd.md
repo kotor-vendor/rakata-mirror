@@ -61,15 +61,25 @@ The `CSWSDoor` parser natively guarantees strict state adjustments upon parsing.
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These diagnostics are implemented under `rakata_lint::rules::utd`.
+#### Phase 1 (intra-resource, no context)
+
+Implemented under `rakata_lint::rules::utd`.
 
 1. **UTD-001 (Static Parity):** Warns when `Static=true` but `Plot=false`; the engine forces Plot to true at runtime.
 2. **UTD-002 (HP Bounds):** Errors when `CurrentHP > HP`; the engine clamps to `HP` on template load.
 3. **UTD-003 (Portrait Shadowing):** Warns when `PortraitId < 0xFFFE` and `Portrait` resref is set; the resref is ignored at runtime.
 
+#### Phase 2 (range / 2DA / resref existence, requires `LintContext`)
+
+Implemented under `rakata_lint::rules::utd_range`.
+
+4. **UTD-004 (Generic Door Type Bounds):** Errors when `GenericType` does not resolve to a row in `genericdoors.2da`; engine renders missing model.
+5. **UTD-005 (Portrait Bounds):** Errors when `PortraitId` (when not the `0xFFFE` "use string Portrait" sentinel) does not resolve to a row in `portraits.2da`.
+6. **UTD-006 (Resref Existence):** Warns when `Conversation` (.dlg), `Portrait` (.tga), or any of the 15 `On*` script hooks (.ncs) does not resolve in the configured resource sources. `LinkedToModule` (area transition) is deferred to Phase 3.
+
 #### Pending
 
-- **Appearance Truncation:** Flags `Appearance` values above 255 (engine truncates to a single byte).
+- **Appearance Truncation:** Flags legacy `Appearance` (u32) values above 255 (engine truncates to a single byte).
 - **Trap Hook Fallback Detection:** Scans for empty / null / literally-named `"default"` `OnTrapTriggered` references that silently invoke the `traps.2da` fallback.
 - **Portrait Zero Hardcode:** Detects `PortraitId == 0` mappings since the engine hardcodes lookup to `0x22E`.
 

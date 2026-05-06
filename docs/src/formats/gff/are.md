@@ -80,7 +80,9 @@ KOTOR handles dynamic sunlight constraints separately between Sun and Moon.
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These diagnostics are implemented under `rakata_lint::rules::are`.
+#### Phase 1 (intra-resource, no context)
+
+Implemented under `rakata_lint::rules::are`.
 
 1. **ARE-001 (Context Discards):** Warns when interior areas (`Flags & 1`) carry non-zero `ChanceRain`, `ChanceSnow`, `ChanceLightning`, or `WindPower`; the engine discards weather for interiors.
 2. **ARE-002 (Weather Truncation):** Warns when `ChanceRain`, `ChanceSnow`, `ChanceLightning`, or `WindPower` exceed 255; the engine truncates these to bytes at runtime.
@@ -88,8 +90,15 @@ These diagnostics are implemented under `rakata_lint::rules::are`.
 4. **ARE-004 (Tag Lowercasing):** Warns when `Tag` contains uppercase characters; the engine lowercases area tags on load.
 5. **ARE-005 (Toolset / K2 Fields):** Informs when `DisableTransit`, `NoHangBack`, `PlayerOnly`, or `PlayerVsPlayer` are set; never read by the K1 engine.
 
+#### Phase 2 (resource existence, requires `LintContext`)
+
+Implemented under `rakata_lint::rules::are_range`.
+
+6. **ARE-006 (Resref Existence):** Warns when any of `OnEnter`, `OnExit`, `OnHeartbeat`, or `OnUserDefined` (.ncs) does not resolve, or when any `Rooms[i].PartSounds[j].Sound` (.wav) does not resolve in the configured resource sources.
+
 #### Pending
 
 - **Grass Texture Fallback:** Informs when `Grass_TexName` is empty; the engine treats this as the literal string `"grass"`.
+- **Texture / MiniGame Resref Existence:** `DefaultEnvMap`, `Grass_TexName`, and the nested MiniGame model / track / music graph -- ResourceTypeCode mapping for engine-specific texture and model packs is still being audited.
 
 ---

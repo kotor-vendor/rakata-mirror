@@ -22,6 +22,8 @@ pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-uts-utt-utw-bootstrap";
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
+/// Resolver-backed decoded views over typed generic models.
+pub mod decoded;
 /// Typed DLG (`.dlg`) model and conversion helpers.
 pub mod dlg;
 /// Typed GIT (`.git`) model and conversion helpers.
@@ -77,6 +79,10 @@ pub use are::AreMiniGameObstacle;
 pub use are::AreMiniGamePlayer;
 /// Typed nested room model for ARE resources.
 pub use are::AreRoom;
+/// One decoded item-property entry surfaced via [`UtiDecoded`].
+pub use decoded::DecodedProperty;
+/// Decoded view over a [`Uti`].
+pub use decoded::UtiDecoded;
 /// Reads typed DLG data from a reader.
 pub use dlg::read_dlg;
 /// Reads typed DLG data from bytes.

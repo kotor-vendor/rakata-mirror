@@ -1,0 +1,317 @@
+//! Resolver-backed decoded views over typed generic models.
+//!
+//! Typed generic structs (`Uti`, `Utc`, ...) expose engine integers
+//! verbatim because the on-disk format does. This module layers a
+//! decoded view on top: callers borrow a [`TwoDaCache`] and ask for
+//! `view = thing.decoded(&mut cache)`, then query the view with
+//! semantics-bearing methods (e.g. `view.is_weapon()`,
+//! `view.damage_bonuses()`).
+//!
+//! ## Mod-friendliness
+//!
+//! Decoding reads against the user's actually-loaded 2DA tables via
+//! the [`Resolver`](rakata_extract::Resolver) the cache borrows.
+//! Properties whose `PropertyName` does not resolve in
+//! `itempropdef.2da` round-trip into [`DecodedProperty::Unknown`]
+//! with `property_label = None`; properties whose row exists but
+//! whose label is not yet typed surface as `Unknown` carrying the
+//! resolved label so consumers can still display something useful.
+//! Subtype `u16` ids stay raw on every variant so mods that extend
+//! an existing property's `iprp_*.2da` subtype range do not get
+//! downgraded to `Unknown`.
+
+use rakata_extract::TwoDaCache;
+
+use crate::uti::Uti;
+
+/// One decoded item-property entry.
+///
+/// The shape grows variants as more property kinds get typed; until
+/// a variant exists for a given engine kind, callers receive
+/// [`DecodedProperty::Unknown`] carrying every raw field plus the
+/// human-readable property label resolved from `itempropdef.2da`
+/// when reachable.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DecodedProperty {
+    /// Property kind for which no typed variant exists yet, or whose
+    /// `PropertyName` does not resolve in `itempropdef.2da`. Carries
+    /// every raw field so consumers can still introspect or
+    /// round-trip.
+    Unknown {
+        /// Raw `PropertyName` (engine row index into
+        /// `itempropdef.2da`).
+        property_id: u16,
+        /// Human-readable label from `itempropdef.2da`'s `label`
+        /// column when the row resolves; `None` when the row is
+        /// absent or the table cannot be loaded.
+        property_label: Option<String>,
+        /// Raw `Subtype` id (row index into the property kind's
+        /// `iprp_*.2da` subtype table).
+        subtype: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// `iprp_*.2da`).
+        cost_value: u16,
+        /// Raw `Param1` id (row index into `iprp_paramtable.2da`).
+        param1: u8,
+        /// Raw `Param1Value` id (row index into the param-table's
+        /// `iprp_*.2da`).
+        param1_value: u8,
+    },
+}
+
+/// Decoded view over a [`Uti`].
+///
+/// Borrows the source `Uti` and owns a precomputed
+/// [`Vec<DecodedProperty>`] so per-property queries stay cheap. The
+/// view holds no `&mut TwoDaCache` borrow once constructed -- that
+/// borrow only lives for the duration of [`Uti::decoded`].
+#[derive(Debug)]
+pub struct UtiDecoded<'a> {
+    // Both fields are exposed by the upcoming view-query commit
+    // (`properties()` accessor, `is_armor()` delegate).
+    #[allow(dead_code)]
+    uti: &'a Uti,
+    #[allow(dead_code)]
+    decoded_properties: Vec<DecodedProperty>,
+}
+
+impl Uti {
+    /// Decodes this UTI against the given 2DA cache, returning a
+    /// best-effort view.
+    ///
+    /// The decoder is infallible: missing or malformed
+    /// `itempropdef.2da` is tolerated -- every property simply
+    /// receives `property_label = None`. This matches the
+    /// mod-friendliness contract: a partial environment must still
+    /// produce a usable view.
+    pub fn decoded(&self, cache: &mut TwoDaCache) -> UtiDecoded<'_> {
+        let propdef = cache.twoda("itempropdef").ok();
+        let decoded_properties = self
+            .properties
+            .iter()
+            .map(|p| DecodedProperty::Unknown {
+                property_id: p.property_name,
+                property_label: propdef
+                    .and_then(|table| table.cell(usize::from(p.property_name), "label"))
+                    .map(str::to_string),
+                subtype: p.subtype,
+                cost_table: p.cost_table,
+                cost_value: p.cost_value,
+                param1: p.param1,
+                param1_value: p.param1_value,
+            })
+            .collect();
+        UtiDecoded {
+            uti: self,
+            decoded_properties,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::uti::UtiProperty;
+    use rakata_core::{ResourceType, ResourceTypeCode};
+    use rakata_extract::{OverrideSource, Resolver, ResolverSourceRef};
+    use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
+
+    fn property(property_name: u16, subtype: u16) -> UtiProperty {
+        UtiProperty {
+            cost_table: 1,
+            cost_value: 5,
+            param1: 0xFF,
+            param1_value: 0,
+            property_name,
+            subtype,
+            chance_appear: 100,
+            useable: None,
+            uses_per_day: None,
+            upgrade_type: None,
+        }
+    }
+
+    fn itempropdef_with_labels(labels: &[(usize, &str)]) -> TwoDa {
+        let max_row = labels.iter().map(|(idx, _)| *idx).max().unwrap_or(0);
+        let mut rows = Vec::with_capacity(max_row + 1);
+        for row_index in 0..=max_row {
+            let label = labels
+                .iter()
+                .find(|(idx, _)| *idx == row_index)
+                .map(|(_, label)| (*label).to_string())
+                .unwrap_or_default();
+            rows.push(TwoDaRow {
+                label: row_index.to_string(),
+                cells: vec![label],
+            });
+        }
+        TwoDa {
+            headers: vec!["label".to_string()],
+            rows,
+        }
+    }
+
+    fn override_with_2da(name: &str, table: &TwoDa) -> OverrideSource {
+        let bytes = write_twoda_to_vec(table).expect("write 2da fixture");
+        let mut overrides = OverrideSource::new();
+        overrides
+            .add_entry(
+                name,
+                ResourceTypeCode::from(ResourceType::TwoDa),
+                bytes,
+                "test",
+            )
+            .expect("add override entry");
+        overrides
+    }
+
+    #[test]
+    fn decodes_every_property_into_unknown_variant() {
+        let uti = Uti {
+            properties: vec![property(0, 1), property(7, 12), property(45, 0)],
+            ..Uti::default()
+        };
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let view = uti.decoded(&mut cache);
+        assert_eq!(view.decoded_properties.len(), 3);
+        assert!(view
+            .decoded_properties
+            .iter()
+            .all(|p| matches!(p, DecodedProperty::Unknown { .. })));
+    }
+
+    #[test]
+    fn unknown_carries_raw_fields_through_unchanged() {
+        let raw = property(0, 0);
+        let mut shaped = raw.clone();
+        shaped.property_name = 7;
+        shaped.subtype = 12;
+        shaped.cost_table = 3;
+        shaped.cost_value = 99;
+        shaped.param1 = 4;
+        shaped.param1_value = 200;
+        let uti = Uti {
+            properties: vec![shaped.clone()],
+            ..Uti::default()
+        };
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let view = uti.decoded(&mut cache);
+        let DecodedProperty::Unknown {
+            property_id,
+            subtype,
+            cost_table,
+            cost_value,
+            param1,
+            param1_value,
+            ..
+        } = &view.decoded_properties[0];
+        assert_eq!(*property_id, 7);
+        assert_eq!(*subtype, 12);
+        assert_eq!(*cost_table, 3);
+        assert_eq!(*cost_value, 99);
+        assert_eq!(*param1, 4);
+        assert_eq!(*param1_value, 200);
+    }
+
+    #[test]
+    fn property_label_resolves_from_itempropdef_when_present() {
+        let table =
+            itempropdef_with_labels(&[(0, "Ability_Bonus"), (1, "AC_Bonus"), (7, "Damage_Bonus")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(7, 0), property(0, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::Unknown { property_label, .. } = &view.decoded_properties[0];
+        assert_eq!(property_label.as_deref(), Some("Damage_Bonus"));
+        let DecodedProperty::Unknown { property_label, .. } = &view.decoded_properties[1];
+        assert_eq!(property_label.as_deref(), Some("Ability_Bonus"));
+    }
+
+    #[test]
+    fn property_label_is_none_when_row_is_absent() {
+        // itempropdef has rows 0, 1, 2 only; PropertyName 99 is past
+        // the last row -- decode must surface label=None cleanly.
+        let table = itempropdef_with_labels(&[(0, "Ability_Bonus"), (1, "AC_Bonus")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(99, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::Unknown { property_label, .. } = &view.decoded_properties[0];
+        assert!(property_label.is_none());
+    }
+
+    #[test]
+    fn property_label_is_none_when_itempropdef_is_missing() {
+        // No source contains itempropdef.2da -- decode must still
+        // succeed, with every property surfacing label=None.
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(0, 0), property(7, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        for prop in &view.decoded_properties {
+            let DecodedProperty::Unknown { property_label, .. } = prop;
+            assert!(property_label.is_none());
+        }
+    }
+
+    #[test]
+    fn mod_added_property_label_surfaces_via_unknown() {
+        // Vanilla itempropdef has ~50 rows. A "mod" extends the table
+        // with row 200 carrying a custom label. Decoding an item that
+        // references that row must produce Unknown with the mod's
+        // label intact -- this is the mod-friendliness contract.
+        let table = itempropdef_with_labels(&[(200, "FakeMod_GrantsCookies")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(200, 5)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::Unknown {
+            property_id,
+            property_label,
+            subtype,
+            ..
+        } = &view.decoded_properties[0];
+        assert_eq!(*property_id, 200);
+        assert_eq!(property_label.as_deref(), Some("FakeMod_GrantsCookies"));
+        assert_eq!(*subtype, 5);
+    }
+
+    #[test]
+    fn empty_property_list_decodes_to_empty_view() {
+        let uti = Uti::default();
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let view = uti.decoded(&mut cache);
+        assert!(view.decoded_properties.is_empty());
+    }
+}

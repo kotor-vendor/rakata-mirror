@@ -20,7 +20,7 @@
 //! an existing property's `iprp_*.2da` subtype range do not get
 //! downgraded to `Unknown`.
 
-use rakata_extract::TwoDaCache;
+use rakata_extract::{tables, TwoDaCache};
 
 use crate::uti::Uti;
 
@@ -98,7 +98,7 @@ impl DecodedProperty {
             } => (*property_id, *subtype),
         };
         let subtype_resref = {
-            let propdef = cache.twoda("itempropdef").ok()?;
+            let propdef = cache.twoda(tables::ITEMPROPDEF).ok()?;
             propdef
                 .cell(usize::from(property_id), "SubTypeResRef")?
                 .to_string()
@@ -159,7 +159,7 @@ impl Uti {
     /// mod-friendliness contract: a partial environment must still
     /// produce a usable view.
     pub fn decoded(&self, cache: &mut TwoDaCache) -> UtiDecoded<'_> {
-        let propdef = cache.twoda("itempropdef").ok();
+        let propdef = cache.twoda(tables::ITEMPROPDEF).ok();
         let decoded_properties = self
             .properties
             .iter()

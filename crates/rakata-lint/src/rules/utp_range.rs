@@ -5,6 +5,7 @@
 //! when the GFF file type is `UTP `.
 
 use rakata_core::{ResourceType, ResourceTypeCode};
+use rakata_extract::tables;
 use rakata_generics::Utp;
 
 use crate::context::LintContext;
@@ -97,7 +98,7 @@ fn referenced_resources_exist(utp: &Utp, ctx: &LintContext<'_>) -> Vec<LintDiagn
 fn appearance_in_placeables(utp: &Utp, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
     check_against_2da(
         ctx,
-        "placeables",
+        tables::PLACEABLES,
         "UTP-006 (appearance bounds)",
         "Appearance",
         |table| {

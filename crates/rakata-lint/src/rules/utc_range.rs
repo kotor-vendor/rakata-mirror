@@ -6,6 +6,7 @@
 //! file type is `UTC `.
 
 use rakata_core::{ResourceType, ResourceTypeCode};
+use rakata_extract::tables;
 use rakata_generics::Utc;
 
 use crate::context::LintContext;
@@ -34,7 +35,7 @@ pub(crate) fn lint(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> 
 fn race_in_racialtypes(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
     check_against_2da(
         ctx,
-        "racialtypes",
+        tables::RACIALTYPES,
         "UTC-008 (race bounds)",
         "Race",
         |table| {
@@ -67,7 +68,7 @@ fn class_ids_in_classes(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnos
     }
     check_against_2da(
         ctx,
-        "classes",
+        tables::CLASSES,
         "UTC-009 (class bounds)",
         "ClassList",
         |table| {
@@ -102,7 +103,7 @@ fn class_ids_in_classes(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnos
 fn appearance_in_appearance(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
     check_against_2da(
         ctx,
-        "appearance",
+        tables::APPEARANCE,
         "UTC-010 (appearance bounds)",
         "Appearance",
         |table| {

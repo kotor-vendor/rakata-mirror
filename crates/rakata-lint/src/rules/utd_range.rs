@@ -5,6 +5,7 @@
 //! when the GFF file type is `UTD `.
 
 use rakata_core::{ResourceType, ResourceTypeCode};
+use rakata_extract::tables;
 use rakata_generics::Utd;
 
 use crate::context::LintContext;
@@ -85,7 +86,7 @@ fn referenced_resources_exist(utd: &Utd, ctx: &LintContext<'_>) -> Vec<LintDiagn
 fn generic_type_in_genericdoors(utd: &Utd, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
     check_against_2da(
         ctx,
-        "genericdoors",
+        tables::GENERICDOORS,
         "UTD-004 (generic door type bounds)",
         "GenericType",
         |table| {

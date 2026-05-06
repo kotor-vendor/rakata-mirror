@@ -4,6 +4,7 @@
 //! are dispatched from [`lint_with_context`](crate::lint_with_context)
 //! when the GFF file type is `UTI `.
 
+use rakata_extract::tables;
 use rakata_generics::Uti;
 
 use crate::context::LintContext;
@@ -28,7 +29,7 @@ pub(crate) fn lint(uti: &Uti, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> 
 fn base_item_in_baseitems(uti: &Uti, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> {
     check_against_2da(
         ctx,
-        "baseitems",
+        tables::BASEITEMS,
         "UTI-006 (base item bounds)",
         "BaseItem",
         |table| {

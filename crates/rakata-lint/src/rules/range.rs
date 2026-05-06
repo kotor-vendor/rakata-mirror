@@ -7,7 +7,7 @@
 //! body only describes its own predicate.
 
 use rakata_core::{ResRef, ResourceTypeCode};
-use rakata_extract::{TwoDaCacheError, TwoDaName};
+use rakata_extract::{tables, TwoDaCacheError};
 use rakata_formats::twoda::TwoDa;
 
 use crate::context::LintContext;
@@ -89,7 +89,7 @@ pub(super) fn check_portrait_id(
     if portrait_id >= 0xFFFE {
         return Vec::new();
     }
-    check_against_2da(ctx, "portraits", rule_label, "PortraitId", |table| {
+    check_against_2da(ctx, tables::PORTRAITS, rule_label, "PortraitId", |table| {
         if usize::from(portrait_id) >= table.row_count() {
             vec![LintDiagnostic {
                 rule_id,
@@ -106,9 +106,27 @@ pub(super) fn check_portrait_id(
     })
 }
 
+/// Runs `on_ok` against the named 2DA, with shared handling of cache
+/// errors.
+///
+/// - On a successful load, returns whatever diagnostics `on_ok`
+///   produces against the parsed table.
+/// - On [`TwoDaCacheError::Missing`] returns an empty vector (silent
+///   skip -- callers running without a configured resolver should not
+///   see false-positive context noise per rule per file).
+/// - On [`TwoDaCacheError::Parse`] or [`TwoDaCacheError::InvalidName`]
+///   returns a single `LINT-CTX-001` warning naming the rule that was
+///   skipped and the underlying error. `InvalidName` only fires for
+///   programmer errors (a rule passing a malformed table name); it
+///   surfaces as a diagnostic rather than panicking so a typo in a
+///   single rule does not crash the whole lint pass.
+///
+/// `table_name` accepts any `impl AsRef<str>`, so callers can pass
+/// either a [`tables`] constant (e.g. `tables::PORTRAITS`) or a bare
+/// `&str` for ad-hoc test fixtures.
 pub(super) fn check_against_2da<F>(
     ctx: &mut LintContext<'_>,
-    table_name: &'static str,
+    table_name: impl AsRef<str>,
     rule_label: &'static str,
     skip_field: impl Into<String>,
     on_ok: F,
@@ -116,22 +134,22 @@ pub(super) fn check_against_2da<F>(
 where
     F: FnOnce(&TwoDa) -> Vec<LintDiagnostic>,
 {
-    let name = TwoDaName::new(table_name)
-        .expect("rule code must pass hardcoded valid 2DA names to check_against_2da");
-
-    match ctx.twoda_cache.twoda(name.as_str()) {
+    let skip_field = skip_field.into();
+    match ctx.twoda_cache.twoda(table_name.as_ref()) {
         Ok(table) => on_ok(table),
         Err(TwoDaCacheError::Missing { .. }) => Vec::new(),
         Err(TwoDaCacheError::Parse { name, source }) => vec![LintDiagnostic {
             rule_id: "LINT-CTX-001",
-            fields: vec![skip_field.into()],
+            fields: vec![skip_field],
             severity: Severity::Warning,
             message: format!("skipped {rule_label}: 2DA `{name}` failed to parse: {source}"),
         }],
-        Err(TwoDaCacheError::InvalidName { .. }) => unreachable!(
-            "name was sourced from a TwoDaName that has already passed ResRef \
-             validation, so the cache cannot reject it as InvalidName"
-        ),
+        Err(TwoDaCacheError::InvalidName { name, source }) => vec![LintDiagnostic {
+            rule_id: "LINT-CTX-001",
+            fields: vec![skip_field],
+            severity: Severity::Warning,
+            message: format!("skipped {rule_label}: invalid 2DA name `{name}`: {source}"),
+        }],
     }
 }
 

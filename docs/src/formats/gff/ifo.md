@@ -61,11 +61,24 @@ Certain blocks of data inside the `.ifo` are deliberately evaluated *only* when 
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These diagnostics are implemented under `rakata_lint::rules::ifo`.
+#### Phase 1 (intra-resource, no context)
+
+Implemented under `rakata_lint::rules::ifo`.
 
 1. **IFO-001 (Direction Fallback):** Warns when `Mod_Entry_Dir_X` and `Mod_Entry_Dir_Y` both evaluate to `0.0`; the engine forces an unrecorded fallback direction locking spawn toward `(1.0, 0.0)`.
 2. **IFO-002 (XP Dead-Scaling):** Warns when `Mod_XPScale == 0`; aggressively halts all localized XP acquisition.
 3. **IFO-003 (Eternal Day/Night Bounds):** Warns when `Mod_DawnHour == Mod_DuskHour`; locks the module into perpetual daylight (engine forces transition indices to 3 or 4).
 4. **IFO-004 (Void Area Initialization):** Errors when `Mod_Area_list` is empty; directly faults the load cycle.
 5. **IFO-005 (Dangling NWM Structure):** Warns when `Mod_IsNWMFile=true` without `Mod_NWMResName`; evaluates to an unstable execution state.
+
+#### Phase 2 (resource existence, requires `LintContext`)
+
+Implemented under `rakata_lint::rules::ifo_range`.
+
+6. **IFO-006 (Resref Existence):** Warns when `Mod_Entry_Area` (.are), any `Mod_Area_list[i].Area_Name` (.are), or any of the 15 `Mod_On*` script hooks (.ncs) does not resolve in the configured resource sources.
+
+#### Pending
+
+- **Mod_StartMovie (.bik):** No `ResourceTypeCode` variant for the Bink movie format yet.
+- **Mod_CutSceneList[i].CutScene_Name:** Engine resolution is .dlg or .bik depending on context (audit deferred).
 

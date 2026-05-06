@@ -31,6 +31,15 @@ use crate::uti::Uti;
 /// [`DecodedProperty::Unknown`] carrying every raw field plus the
 /// human-readable property label resolved from `itempropdef.2da`
 /// when reachable.
+///
+/// ## Subtype dispatch
+///
+/// The per-property subtype id is preserved as a raw `u16` on every
+/// variant. To resolve it to a human-readable label, call
+/// [`DecodedProperty::subtype_label`], which walks the dispatch
+/// chain documented under "Property Table Dispatch" in the UTI
+/// engine audit (`itempropdef.SubTypeResRef` -> per-property
+/// `iprp_*.2da` -> `label` column at the subtype row).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DecodedProperty {
     /// Property kind for which no typed variant exists yet, or whose
@@ -59,6 +68,49 @@ pub enum DecodedProperty {
         /// `iprp_*.2da`).
         param1_value: u8,
     },
+}
+
+impl DecodedProperty {
+    /// Resolves a developer-readable label for this property's
+    /// subtype by walking the engine's per-property subtype dispatch
+    /// chain.
+    ///
+    /// Returns `None` when any step of the chain fails to resolve:
+    /// - the source `PropertyName` row is absent from
+    ///   `itempropdef.2da`,
+    /// - the row's `SubTypeResRef` cell is empty (the property has
+    ///   no subtype dimension at all),
+    /// - the per-property subtype 2DA cannot be loaded,
+    /// - the `Subtype` row is past the loaded subtype 2DA's row
+    ///   count, or
+    /// - any 2DA in the chain is missing or malformed.
+    ///
+    /// The returned string is the developer-readable `label` column
+    /// (e.g. `"Acid"` from `iprp_damagecost.2da`), not a TLK-resolved
+    /// display name. Tooling that needs the localized display name
+    /// must resolve the `Name` column against a talktable separately.
+    pub fn subtype_label(&self, cache: &mut TwoDaCache) -> Option<String> {
+        let (property_id, subtype) = match self {
+            DecodedProperty::Unknown {
+                property_id,
+                subtype,
+                ..
+            } => (*property_id, *subtype),
+        };
+        let subtype_resref = {
+            let propdef = cache.twoda("itempropdef").ok()?;
+            propdef
+                .cell(usize::from(property_id), "SubTypeResRef")?
+                .to_string()
+        };
+        if subtype_resref.is_empty() {
+            return None;
+        }
+        let subtype_table = cache.twoda(&subtype_resref).ok()?;
+        subtype_table
+            .cell(usize::from(subtype), "label")
+            .map(str::to_string)
+    }
 }
 
 /// Decoded view over a [`Uti`].
@@ -381,5 +433,213 @@ mod tests {
 
         let view = uti.decoded(&mut cache);
         assert!(!view.is_armor());
+    }
+
+    /// Builds an `itempropdef.2da` fixture with both the `label` and
+    /// `SubTypeResRef` columns populated per row. Empty `subtype_resref`
+    /// matches a property that has no subtype dimension (engine
+    /// short-circuits the dispatch).
+    fn itempropdef_with_subtypes(rows: &[(usize, &str, &str)]) -> TwoDa {
+        let max_row = rows.iter().map(|(idx, _, _)| *idx).max().unwrap_or(0);
+        let mut table_rows = Vec::with_capacity(max_row + 1);
+        for row_index in 0..=max_row {
+            let (label, subtype_resref) = rows
+                .iter()
+                .find(|(idx, _, _)| *idx == row_index)
+                .map(|(_, label, sr)| ((*label).to_string(), (*sr).to_string()))
+                .unwrap_or_default();
+            table_rows.push(TwoDaRow {
+                label: row_index.to_string(),
+                cells: vec![label, subtype_resref],
+            });
+        }
+        TwoDa {
+            headers: vec!["label".to_string(), "SubTypeResRef".to_string()],
+            rows: table_rows,
+        }
+    }
+
+    /// Builds a per-property subtype 2DA (e.g. `iprp_damagecost.2da`)
+    /// with just the `label` column populated.
+    fn subtype_2da(labels: &[(usize, &str)]) -> TwoDa {
+        // The actual game tables carry a Name (StrRef) column too, but
+        // the helper only consumes `label`, so we keep the fixture
+        // minimal.
+        itempropdef_with_labels(labels)
+    }
+
+    fn add_2da_entry(overrides: &mut OverrideSource, name: &str, table: &TwoDa) {
+        let bytes = write_twoda_to_vec(table).expect("write 2da fixture");
+        overrides
+            .add_entry(
+                name,
+                ResourceTypeCode::from(ResourceType::TwoDa),
+                bytes,
+                "test",
+            )
+            .expect("add override entry");
+    }
+
+    #[test]
+    fn subtype_label_resolves_full_chain_for_known_property() {
+        // PropertyName 7 -> "Damage_Bonus" -> iprp_damagecost.2da
+        // Subtype 5 -> "Acid"
+        let propdef = itempropdef_with_subtypes(&[
+            (0, "Ability_Bonus", "iprp_abilities"),
+            (7, "Damage_Bonus", "iprp_damagecost"),
+        ]);
+        let damagecost = subtype_2da(&[(0, "Bludgeoning"), (5, "Acid")]);
+
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "iprp_damagecost", &damagecost);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::Unknown {
+            property_id: 7,
+            property_label: Some("Damage_Bonus".to_string()),
+            subtype: 5,
+            cost_table: 0,
+            cost_value: 0,
+            param1: 0,
+            param1_value: 0,
+        };
+        assert_eq!(prop.subtype_label(&mut cache).as_deref(), Some("Acid"));
+    }
+
+    #[test]
+    fn subtype_label_returns_none_for_property_with_empty_subtype_resref() {
+        // Property 7 exists but has no subtype dimension (empty
+        // SubTypeResRef cell). Engine short-circuits; helper does too.
+        let propdef = itempropdef_with_subtypes(&[(7, "Light", "")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::Unknown {
+            property_id: 7,
+            property_label: Some("Light".to_string()),
+            subtype: 0,
+            cost_table: 0,
+            cost_value: 0,
+            param1: 0,
+            param1_value: 0,
+        };
+        assert!(prop.subtype_label(&mut cache).is_none());
+    }
+
+    #[test]
+    fn subtype_label_returns_none_when_subtype_table_resref_is_missing() {
+        // Property 99 isn't in itempropdef at all (row absent). No
+        // dispatch chain to walk.
+        let propdef = itempropdef_with_subtypes(&[(0, "Ability_Bonus", "iprp_abilities")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::Unknown {
+            property_id: 99,
+            property_label: None,
+            subtype: 0,
+            cost_table: 0,
+            cost_value: 0,
+            param1: 0,
+            param1_value: 0,
+        };
+        assert!(prop.subtype_label(&mut cache).is_none());
+    }
+
+    #[test]
+    fn subtype_label_returns_none_when_subtype_table_cannot_be_loaded() {
+        // itempropdef points at iprp_damagecost but no source provides
+        // that 2DA. Helper must not panic.
+        let propdef = itempropdef_with_subtypes(&[(7, "Damage_Bonus", "iprp_damagecost")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::Unknown {
+            property_id: 7,
+            property_label: Some("Damage_Bonus".to_string()),
+            subtype: 0,
+            cost_table: 0,
+            cost_value: 0,
+            param1: 0,
+            param1_value: 0,
+        };
+        assert!(prop.subtype_label(&mut cache).is_none());
+    }
+
+    #[test]
+    fn subtype_label_returns_none_when_subtype_row_is_out_of_bounds() {
+        // Subtype 99 is past the loaded subtype table's row count.
+        let propdef = itempropdef_with_subtypes(&[(7, "Damage_Bonus", "iprp_damagecost")]);
+        let damagecost = subtype_2da(&[(0, "Bludgeoning"), (1, "Slashing")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "iprp_damagecost", &damagecost);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::Unknown {
+            property_id: 7,
+            property_label: Some("Damage_Bonus".to_string()),
+            subtype: 99,
+            cost_table: 0,
+            cost_value: 0,
+            param1: 0,
+            param1_value: 0,
+        };
+        assert!(prop.subtype_label(&mut cache).is_none());
+    }
+
+    #[test]
+    fn subtype_label_returns_none_when_itempropdef_is_missing() {
+        // No 2DAs at all. Helper must not panic.
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::Unknown {
+            property_id: 7,
+            property_label: None,
+            subtype: 5,
+            cost_table: 0,
+            cost_value: 0,
+            param1: 0,
+            param1_value: 0,
+        };
+        assert!(prop.subtype_label(&mut cache).is_none());
+    }
+
+    #[test]
+    fn subtype_label_resolves_mod_extended_subtype_row() {
+        // Vanilla iprp_damagecost typically stops short of row 200; a
+        // mod adds row 200 carrying a custom label. The helper must
+        // surface that label without downgrading to None.
+        let propdef = itempropdef_with_subtypes(&[(7, "Damage_Bonus", "iprp_damagecost")]);
+        let damagecost = subtype_2da(&[(200, "FakeMod_PsionicBurn")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "iprp_damagecost", &damagecost);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::Unknown {
+            property_id: 7,
+            property_label: Some("Damage_Bonus".to_string()),
+            subtype: 200,
+            cost_table: 0,
+            cost_value: 0,
+            param1: 0,
+            param1_value: 0,
+        };
+        assert_eq!(
+            prop.subtype_label(&mut cache).as_deref(),
+            Some("FakeMod_PsionicBurn")
+        );
     }
 }

@@ -57,10 +57,18 @@ Sound Objects represent one of the most streamlined parsers in the engine. They 
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These diagnostics are implemented under `rakata_lint::rules::uts`.
+#### Phase 1 (intra-resource, no context)
+
+Implemented under `rakata_lint::rules::uts`.
 
 1. **UTS-001 (Volume Ceiling):** Warns when `Volume > 127`; values outside the engine's byte threshold cause distortion or clipping.
 2. **UTS-002 (Audio Integrity):** Warns when the `Sounds` list contains blank entries; the engine skips them silently.
 3. **UTS-003 (Emitter Verification):** Errors when the `Sounds` list is empty; the object loads as a dead audio node.
 4. **UTS-004 (GeneratedType Truncation):** Errors when `GeneratedType > 255`; the engine truncates to a single byte and corrupts intended behavior.
 5. **UTS-005 (Legacy Engine Artifacts):** Informs when `TemplateResRef`, `Elevation`, `Priority`, or `PaletteID` are populated; never natively evaluated by the K1 engine.
+
+#### Phase 2 (resource existence, requires `LintContext`)
+
+Implemented under `rakata_lint::rules::uts_range`.
+
+6. **UTS-006 (Sound Resref Existence):** Warns when any non-blank `Sounds[i].Sound` does not resolve to a `.wav` resource in the configured sources. Blank entries are skipped (UTS-002 already covers them).

@@ -60,7 +60,9 @@ Because Placeables act as physical junctions for event hooking, they expose a ma
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These diagnostics are implemented under `rakata_lint::rules::utp`.
+#### Phase 1 (intra-resource, no context)
+
+Implemented under `rakata_lint::rules::utp`.
 
 1. **UTP-001 (Plot Chaining Context):** Warns when `Static=true` but `Plot=false`; the engine forces Plot to true at runtime.
 2. **UTP-002 (Ghost Value Detection):** Informs when `GroundPile=false` since the engine immediately overwrites this to true on load.
@@ -68,9 +70,17 @@ These diagnostics are implemented under `rakata_lint::rules::utp`.
 4. **UTP-004 (HP Health Ceiling):** Errors when `CurrentHP > HP`; the engine clamps to `HP` on template load.
 5. **UTP-005 (Portrait Shadowing):** Warns when `PortraitId < 0xFFFE` and `Portrait` resref is set; the resref is ignored at runtime.
 
+#### Phase 2 (range / 2DA / resref existence, requires `LintContext`)
+
+Implemented under `rakata_lint::rules::utp_range`.
+
+6. **UTP-006 (Appearance Bounds):** Errors when `Appearance` does not resolve to a row in `placeables.2da`; engine renders missing model.
+7. **UTP-007 (Portrait Bounds):** Errors when `PortraitId` (when not the `0xFFFE` "use string Portrait" sentinel) does not resolve to a row in `portraits.2da`.
+8. **UTP-008 (Resref Existence):** Warns when `Conversation` (.dlg), `Portrait` (.tga), any of the 16 `On*` script hooks (.ncs), or `ItemList[i].InventoryRes` (.uti) does not resolve in the configured resource sources. `OnFailToOpen` is intentionally NOT included -- UTP-003 already flags it as door-exclusive dead data.
+
 #### Pending
 
-- **Appearance Truncation:** Prevents rendering breakage by asserting `Appearance` never exceeds 255 (engine truncates above that to 0).
+- **Appearance Truncation:** Warns when `Appearance` exceeds 255 (engine truncates to a single byte before lookup, distinct from the row-count check in UTP-006).
 - **Animation Conditional Limits:** Verifies that custom `AnimationState` indices are strictly guarded by `Open==0` closures.
 
 ---

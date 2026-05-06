@@ -69,12 +69,20 @@ The engine rigorously evaluates geometric and spatial boundaries. Improper defin
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These diagnostics are implemented under `rakata_lint::rules::ute`.
+#### Phase 1 (intra-resource, no context)
+
+Implemented under `rakata_lint::rules::ute`.
 
 1. **UTE-001 (Dead Difficulty Traces):** Warns when `Difficulty > 0` while `DifficultyIndex >= 0`; the engine ignores the static `Difficulty` in favor of the 2DA lookup.
 2. **UTE-002 (Deficient Spawn Loops):** Warns when an encounter is marked `Active=true` but `CreatureList` is empty.
 3. **UTE-003 (Dead Field Evaluation):** Informs when `TemplateResRef`, `Comment`, or `PaletteID` are populated; never read by the K1 engine.
 4. **UTE-004 (Geometry Integrity Risk):** Warns when `Geometry` has 0 vertices; an explicitly defined empty geometry array crashes the engine on load.
+
+#### Phase 2 (resource existence, requires `LintContext`)
+
+Implemented under `rakata_lint::rules::ute_range`.
+
+5. **UTE-005 (Resref Existence):** Warns when any of `OnEntered`, `OnExit`, `OnHeartbeat`, `OnExhausted`, or `OnUserDefined` (.ncs) does not resolve, or when any `CreatureList[i].ResRef` (.utc) does not resolve in the configured resource sources.
 
 ---
 

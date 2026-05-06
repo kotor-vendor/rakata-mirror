@@ -64,7 +64,9 @@ The engine rigorously evaluates base-item mapping constraints from 2DA arrays an
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These diagnostics are implemented under `rakata_lint::rules::uti`.
+#### Phase 1 (intra-resource, no context)
+
+Implemented under `rakata_lint::rules::uti`.
 
 1. **UTI-001 (Model Truncation Safety):** Warns when `ModelVariation == 0`; the engine forces this to 1 at runtime.
 2. **UTI-002 (Dead Cost Fields):** Informs when `Cost` is set; the engine ignores this and computes item cost dynamically.
@@ -72,9 +74,16 @@ These diagnostics are implemented under `rakata_lint::rules::uti`.
 4. **UTI-004 (Toolset-Only Fields):** Informs when any of `TemplateResRef`, `Comment`, `PaletteID`, or `UpgradeLevel` are set; never read by the K1 engine.
 5. **UTI-005 (Conditional TextureVar):** Informs when `TextureVar` is set; only evaluated if the base item's 2DA `model_type` is exactly 1.
 
+#### Phase 2 (range / 2DA, requires `LintContext`)
+
+Implemented under `rakata_lint::rules::uti_range`.
+
+6. **UTI-006 (Base Item Bounds):** Errors when `BaseItem` does not resolve to a row in `baseitems.2da` (or is negative); the engine indexes the table directly to look up model type, equip slot, and weapon class -- an invalid id either crashes the load or produces a corrupt item.
+
 #### Pending
 
 - **Valid Capability Bounds:** Scans `PropertiesList` entries to ensure `PropertyName`, `UpgradeType` (`0xFF` sentinel), and `UsesPerDay` (`0xFF` sentinel) meet operational targets.
+- **Resref Existence:** UTI's only ResRef field is the toolset-only `TemplateResRef` (never read by the engine), so the per-format resref-existence rule from B6 was deliberately omitted.
 
 
 ---

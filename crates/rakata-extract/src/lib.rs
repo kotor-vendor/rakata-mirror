@@ -26,6 +26,8 @@ pub mod keyfile;
 pub mod resolver;
 /// Talktable (`TLK`) extraction primitives.
 pub mod talktable;
+/// Resolver-backed lazy 2DA table cache for decoders.
+pub mod twoda_cache;
 /// Crate-internal shared utilities.
 mod util;
 
@@ -103,3 +105,9 @@ pub use resolver::TpcWithTxiHandoffResult;
 pub use talktable::TalkTable;
 /// Errors returned by talktable primitives.
 pub use talktable::TalkTableError;
+/// Resolver-backed lazy cache of parsed 2DA tables.
+pub use twoda_cache::TwoDaCache;
+/// Errors produced by [`TwoDaCache`] operations.
+pub use twoda_cache::TwoDaCacheError;
+/// Validated 2DA table name (cache key).
+pub use twoda_cache::TwoDaName;

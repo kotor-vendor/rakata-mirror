@@ -77,13 +77,21 @@ Dialogues operate as highly interconnected link-lists.
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These diagnostics are implemented under `rakata_lint::rules::dlg`.
+#### Phase 1 (intra-resource, no context)
+
+Implemented under `rakata_lint::rules::dlg`.
 
 1. **DLG-001 (Camera Angle Compliance):** Warns when `CameraID` is populated while `CameraAngle != 6`; the engine forces the ID to -1.
 2. **DLG-002 (Conversation Type Mismatch):** Warns when `ComputerType` is set but `ConversationType != 1` (Computer Dialog); ComputerType is dead data otherwise.
 3. **DLG-003 (Ghost Delay Flags):** Warns when an entry delay is maxed (`0xFFFFFFFF`) but no sound/VO is configured and the parent fallback delay is 0; the node terminates instantly.
 4. **DLG-004 (Fatal Bounds Checking):** Errors when any `Index` in a node's link list, the starting list, or a reply list exceeds the target array bounds; this triggers a fatal engine load failure.
 5. **DLG-005 (Context Zeroing):** Warns when `FadeDelay`, `FadeLength`, or `FadeColor` are configured but `FadeType=0`; the engine discards the timings.
+
+#### Phase 2 (resource existence, requires `LintContext`)
+
+Implemented under `rakata_lint::rules::dlg_range`.
+
+6. **DLG-006 (Resref Existence):** Warns when any of `EndConversation` / `EndConverAbort` (.ncs), `CameraModel` (.mdl), `AmbientTrack` (.wav), per-stunt `StuntList[i].StuntModel` (.mdl), or per-node `Script` (.ncs), `Sound` / `VO_ResRef` (.wav), and `Links[j].Active` condition scripts (.ncs) do not resolve in the configured resource sources.
 
 ---
 

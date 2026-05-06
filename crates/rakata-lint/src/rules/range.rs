@@ -13,20 +13,6 @@ use rakata_formats::twoda::TwoDa;
 use crate::context::LintContext;
 use crate::diagnostic::{LintDiagnostic, Severity};
 
-/// Runs `on_ok` against the named 2DA, with shared handling of context
-/// errors.
-///
-/// - On a successful load, returns whatever diagnostics `on_ok`
-///   produces against the parsed table.
-/// - On `TwoDaMissing`, returns an empty vector (silent skip --
-///   callers running without a configured resolver should not see
-///   false-positive context noise per rule per file).
-/// - On `TwoDaParse`, returns a single `LINT-CTX-001` warning naming
-///   the rule that was skipped and the underlying parse error.
-///
-/// `table_name` must be a valid [`TwoDaName`] string (ASCII alphanum +
-/// underscore + hyphen, max 16 bytes); the conversion is `expect`-ed
-/// because rule code passes hardcoded literals.
 /// Checks that a `ResRef` field resolves to a real resource through
 /// the [`LintContext`]'s resolver.
 ///

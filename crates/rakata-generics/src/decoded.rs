@@ -69,12 +69,32 @@ pub enum DecodedProperty {
 /// borrow only lives for the duration of [`Uti::decoded`].
 #[derive(Debug)]
 pub struct UtiDecoded<'a> {
-    // Both fields are exposed by the upcoming view-query commit
-    // (`properties()` accessor, `is_armor()` delegate).
-    #[allow(dead_code)]
     uti: &'a Uti,
-    #[allow(dead_code)]
     decoded_properties: Vec<DecodedProperty>,
+}
+
+impl<'a> UtiDecoded<'a> {
+    /// Returns the precomputed decoded properties as a borrowed
+    /// slice.
+    ///
+    /// The order matches the source [`Uti::properties`] ordering;
+    /// callers that need a particular property look it up by index
+    /// or filter the slice.
+    pub fn properties(&self) -> &[DecodedProperty] {
+        &self.decoded_properties
+    }
+
+    /// Returns `true` when the source UTI's `BaseItem` belongs to
+    /// the canonical armor base-item set.
+    ///
+    /// Pure delegation to [`Uti::is_armor`] -- the underlying check
+    /// is a const lookup against the hardcoded armor base-item id
+    /// set and needs no 2DA cache. Re-exposed here so callers that
+    /// only hold a [`UtiDecoded`] do not have to reach back to the
+    /// source `Uti`.
+    pub fn is_armor(&self) -> bool {
+        self.uti.is_armor()
+    }
 }
 
 impl Uti {
@@ -177,7 +197,7 @@ mod tests {
         let mut cache = TwoDaCache::new(&resolver);
 
         let view = uti.decoded(&mut cache);
-        assert_eq!(view.decoded_properties.len(), 3);
+        assert_eq!(view.properties().len(), 3);
         assert!(view
             .decoded_properties
             .iter()
@@ -210,7 +230,7 @@ mod tests {
             param1,
             param1_value,
             ..
-        } = &view.decoded_properties[0];
+        } = &view.properties()[0];
         assert_eq!(*property_id, 7);
         assert_eq!(*subtype, 12);
         assert_eq!(*cost_table, 3);
@@ -233,9 +253,9 @@ mod tests {
         };
         let view = uti.decoded(&mut cache);
 
-        let DecodedProperty::Unknown { property_label, .. } = &view.decoded_properties[0];
+        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0];
         assert_eq!(property_label.as_deref(), Some("Damage_Bonus"));
-        let DecodedProperty::Unknown { property_label, .. } = &view.decoded_properties[1];
+        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[1];
         assert_eq!(property_label.as_deref(), Some("Ability_Bonus"));
     }
 
@@ -254,7 +274,7 @@ mod tests {
         };
         let view = uti.decoded(&mut cache);
 
-        let DecodedProperty::Unknown { property_label, .. } = &view.decoded_properties[0];
+        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0];
         assert!(property_label.is_none());
     }
 
@@ -271,7 +291,7 @@ mod tests {
         };
         let view = uti.decoded(&mut cache);
 
-        for prop in &view.decoded_properties {
+        for prop in view.properties() {
             let DecodedProperty::Unknown { property_label, .. } = prop;
             assert!(property_label.is_none());
         }
@@ -299,7 +319,7 @@ mod tests {
             property_label,
             subtype,
             ..
-        } = &view.decoded_properties[0];
+        } = &view.properties()[0];
         assert_eq!(*property_id, 200);
         assert_eq!(property_label.as_deref(), Some("FakeMod_GrantsCookies"));
         assert_eq!(*subtype, 5);
@@ -312,6 +332,54 @@ mod tests {
         let mut cache = TwoDaCache::new(&resolver);
 
         let view = uti.decoded(&mut cache);
-        assert!(view.decoded_properties.is_empty());
+        assert!(view.properties().is_empty());
+    }
+
+    #[test]
+    fn properties_accessor_preserves_source_order() {
+        let uti = Uti {
+            properties: vec![property(7, 0), property(0, 0), property(45, 0)],
+            ..Uti::default()
+        };
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let view = uti.decoded(&mut cache);
+        let ids: Vec<u16> = view
+            .properties()
+            .iter()
+            .map(|DecodedProperty::Unknown { property_id, .. }| *property_id)
+            .collect();
+        assert_eq!(ids, vec![7, 0, 45]);
+    }
+
+    #[test]
+    fn is_armor_delegates_to_source_uti_for_armor_base_item() {
+        // Base item 35 is in the armor block per `is_armor_base_item`.
+        let uti = Uti {
+            base_item: 35,
+            ..Uti::default()
+        };
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let view = uti.decoded(&mut cache);
+        assert!(view.is_armor());
+        // Sanity: matches the source's own pure check.
+        assert_eq!(view.is_armor(), uti.is_armor());
+    }
+
+    #[test]
+    fn is_armor_returns_false_for_non_armor_base_item() {
+        // Base item 0 (typically a melee weapon slot) is not armor.
+        let uti = Uti {
+            base_item: 0,
+            ..Uti::default()
+        };
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let view = uti.decoded(&mut cache);
+        assert!(!view.is_armor());
     }
 }

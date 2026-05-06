@@ -77,13 +77,21 @@ Standard loaders evaluate the generic `ObjectId`, process the localized position
 
 ### Implemented Linter Rules (Rakata-Lint)
 
-These diagnostics are implemented under `rakata_lint::rules::git`.
+#### Phase 1 (intra-resource, no context)
+
+Implemented under `rakata_lint::rules::git`.
 
 1. **GIT-001 (Weather Zeroing):** Informs when `CurrentWeather != 0xFF` or `WeatherStarted=true` is configured; if the area is an interior, the engine forcibly zeros these on load.
 2. **GIT-002 (Camera Array Bounds):** Errors when `CameraList` contains 51 or more entries; triggers an immediate engine-level loader failure.
 3. **GIT-003 (Stealth Clamping):** Warns when `StealthXPCurrent > StealthXPMax`; the engine clamps on evaluation.
 4. **GIT-004 (Ambient Volume Truncation):** Warns when `AmbientSndDayVol` or `AmbientSndNitVol` are outside `0..=255`; the engine truncates to an 8-bit byte.
 5. **GIT-005 (Sound GeneratedType Truncation):** Warns when any sound's `GeneratedType` exceeds 255; the engine truncates to an 8-bit byte on save.
+
+#### Phase 2 (resource existence, requires `LintContext`)
+
+Implemented under `rakata_lint::rules::git_range`.
+
+6. **GIT-006 (Template Resref Existence):** Warns when any per-instance `TemplateResRef` does not resolve to its expected typed template file: `CreatureList[].TemplateResRef` (.utc), `List[].TemplateResRef` (.uti, item instances), `Placeable List[].TemplateResRef` (.utp), `SoundList[].TemplateResRef` (.uts), `TriggerList[].TemplateResRef` (.utt), `StoreList[].ResRef` (.utm), and `Encounter List[].TemplateResRef` (.ute). Door and Waypoint instances are inlined and have no template; trigger `LinkedToModule` is deferred to Phase 3 cross-resource checks.
 
 ---
 

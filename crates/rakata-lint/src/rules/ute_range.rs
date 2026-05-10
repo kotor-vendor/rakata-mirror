@@ -26,9 +26,9 @@ pub(crate) fn lint(ute: &Ute, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
 ///   `OnUserDefined`           -> .ncs (script hooks)
 /// - each `CreatureList[i].ResRef` -> .utc (creature templates)
 ///
-/// The toolset-only top-level `TemplateResRef` is skipped per the
-/// general B6 rule -- it is documented as legacy/unused by the
-/// engine and would be noise on most real encounters.
+/// The toolset-only top-level `TemplateResRef` is skipped -- it is
+/// documented as legacy/unused by the engine and would be noise on
+/// most real encounters.
 fn referenced_resources_exist(ute: &Ute, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
     let ncs = ResourceTypeCode::from(ResourceType::Ncs);
     let utc = ResourceTypeCode::from(ResourceType::Utc);

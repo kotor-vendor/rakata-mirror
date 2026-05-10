@@ -2,8 +2,7 @@ use crate::diagnostic::{LintDiagnostic, Severity};
 use rakata_generics::Utc;
 use std::collections::HashSet;
 
-/// Run specific multi-field integrity validation constraints for `.utc` files.
-/// Identifies conflicts such as duplicate class arrays and ignored save values.
+/// Phase 1 lint rules for `.utc` (creature) files.
 pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 

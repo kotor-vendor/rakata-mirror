@@ -1,13 +1,11 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
 use rakata_generics::Utp;
 
-/// Run specific multi-field integrity validation constraints for `.utp` files.
-/// Identifies Engine forcing behaviors and dead data.
+/// Phase 1 lint rules for `.utp` (placeable) files.
 pub fn lint(utp: &Utp) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 
-    // UTP-001: Static forces Plot.
-    // Documentation: Static=1 forces plot=1.
+    // UTP-001: Static=1 forces Plot=1.
     if utp.is_static && !utp.plot {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-001",
@@ -19,8 +17,7 @@ pub fn lint(utp: &Utp) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTP-002: GroundPile forced to 1.
-    // Documentation: Engine reads value then immediately overwrites with 1.
+    // UTP-002: Engine reads GroundPile then immediately overwrites it with 1.
     if !utp.ground_pile {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-002",
@@ -30,8 +27,7 @@ pub fn lint(utp: &Utp) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTP-003: OnFailToOpen is dead data for placeables.
-    // Documentation: OnFailToOpen is door-specific (UTD), NOT read by placeable engine.
+    // UTP-003: OnFailToOpen is door-specific (UTD); the placeable engine never reads it.
     if !utp.on_fail_to_open.is_blank() {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-003",
@@ -43,8 +39,7 @@ pub fn lint(utp: &Utp) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTP-004: CurrentHP clamped to HP.
-    // Documentation: CurrentHP clamped to HP on template load.
+    // UTP-004: CurrentHP is clamped to HP on template load.
     if utp.current_hp > utp.maximum_hp {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-004",
@@ -57,8 +52,7 @@ pub fn lint(utp: &Utp) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTP-005: PortraitId shadowing.
-    // Documentation: If PortraitId < 0xFFFE, the Portrait string resref is ignored.
+    // UTP-005: When PortraitId < 0xFFFE, the engine ignores the Portrait resref.
     if utp.portrait_id < 0xFFFE && !utp.portrait.is_blank() {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-005",

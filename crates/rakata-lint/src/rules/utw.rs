@@ -1,8 +1,7 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
 use rakata_generics::Utw;
 
-/// Run specific multi-field integrity validation constraints for `.utw` files.
-/// Identifies dead map note data and non-unit orientation vectors.
+/// Phase 1 lint rules for `.utw` (waypoint) files.
 pub fn lint(utw: &Utw) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 

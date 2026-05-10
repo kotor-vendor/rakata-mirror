@@ -1,13 +1,11 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
 use rakata_generics::Utd;
 
-/// Run specific multi-field integrity validation constraints for `.utd` files.
-/// Identifies Engine forcing behaviors and dead data.
+/// Phase 1 lint rules for `.utd` (door) files.
 pub fn lint(utd: &Utd) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 
-    // UTD-001: Static forces Plot.
-    // Documentation: Static=1 forces plot=1.
+    // UTD-001: Static=1 forces Plot=1.
     if utd.is_static && !utd.plot {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTD-001",
@@ -19,8 +17,7 @@ pub fn lint(utd: &Utd) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTD-002: CurrentHP clamped to HP.
-    // Documentation: CurrentHP clamped to HP on template load.
+    // UTD-002: CurrentHP is clamped to HP on template load.
     if utd.current_hp > utd.maximum_hp {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTD-002",
@@ -33,8 +30,7 @@ pub fn lint(utd: &Utd) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTD-003: PortraitId shadowing.
-    // Documentation: If PortraitId < 0xFFFE, the Portrait string resref is ignored.
+    // UTD-003: When PortraitId < 0xFFFE, the engine ignores the Portrait resref.
     if utd.portrait_id < 0xFFFE && !utd.portrait.is_blank() {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTD-003",

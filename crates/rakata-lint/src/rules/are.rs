@@ -1,8 +1,7 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
 use rakata_generics::Are;
 
-/// Run specific multi-field integrity validation constraints for `.are` files.
-/// Identifies conflicts such as indoor locations being configured with weather.
+/// Phase 1 lint rules for `.are` (area) files.
 pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 

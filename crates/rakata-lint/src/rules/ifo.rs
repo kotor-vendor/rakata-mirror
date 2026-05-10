@@ -1,7 +1,7 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
 use rakata_generics::Ifo;
 
-/// Run specific multi-field integrity validation constraints for `.ifo` files.
+/// Phase 1 lint rules for `.ifo` (module info) files.
 pub fn lint(ifo: &Ifo) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 

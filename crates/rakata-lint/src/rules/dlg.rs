@@ -1,7 +1,7 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
 use rakata_generics::Dlg;
 
-/// Run specific multi-field integrity validation constraints for `.dlg` files.
+/// Phase 1 lint rules for `.dlg` (dialogue) files.
 pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 

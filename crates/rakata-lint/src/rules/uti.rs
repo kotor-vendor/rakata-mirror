@@ -1,8 +1,7 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
 use rakata_generics::Uti;
 
-/// Run specific multi-field integrity validation constraints for `.uti` files.
-/// Identifies conflicts such as engine defaults and ignored fields.
+/// Phase 1 lint rules for `.uti` (item) files.
 pub fn lint(uti: &Uti) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 

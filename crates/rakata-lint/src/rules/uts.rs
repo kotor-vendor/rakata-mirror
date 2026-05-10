@@ -2,7 +2,7 @@ use crate::diagnostic::{LintDiagnostic, Severity};
 use rakata_core::ResRef;
 use rakata_generics::Uts;
 
-/// Run specific multi-field integrity validation constraints for `.uts` files.
+/// Phase 1 lint rules for `.uts` (sound) files.
 pub fn lint(uts: &Uts) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 

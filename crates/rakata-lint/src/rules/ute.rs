@@ -1,7 +1,7 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
 use rakata_generics::Ute;
 
-/// Run specific multi-field integrity validation constraints for `.ute` files.
+/// Phase 1 lint rules for `.ute` (encounter) files.
 pub fn lint(ute: &Ute) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 

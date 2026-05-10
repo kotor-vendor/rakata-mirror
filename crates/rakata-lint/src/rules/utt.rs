@@ -1,13 +1,11 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
 use rakata_generics::Utt;
 
-/// Run specific multi-field integrity validation constraints for `.utt` files.
-/// Identifies Engine forcing behaviors and dead data.
+/// Phase 1 lint rules for `.utt` (trigger) files.
 pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 
-    // UTT-001: Transition Fields Validation
-    // Documentation: If Type==1 (Transition), it should have a meaningful link.
+    // UTT-001: Transition triggers (Type==1) need a destination configured.
     if utt.type_id == 1
         && utt.linked_to.is_empty()
         && utt.linked_to_module.is_blank()
@@ -27,9 +25,8 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTT-002: Trap Consistency
-    // Documentation: TrapDetectDC/DisarmDC are ignored by engine (pulled from 2DA).
-    // Also if TrapFlag=1 but Type!=2, engine won't treat it as a trap.
+    // UTT-002: TrapDetectDC/DisarmDC are pulled from `traps.2da`, not from
+    // the `.utt` fields. TrapFlag=1 with Type!=2 also fails to register as a trap.
     if utt.trap_detect_dc != 0 || utt.trap_disarm_dc != 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-002",
@@ -48,8 +45,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTT-003: Geometry vertex count < 3.
-    // Documentation: Triggers must be polygons with at least 3 vertices.
+    // UTT-003: Trigger geometry needs at least 3 vertices to form a polygon.
     if utt.geometry.len() < 3 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-003",
@@ -62,9 +58,8 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTT-004: OnClick default bug.
-    // Documentation: OnClick only fires for Transition triggers (Type 1), not Generic triggers (Type 0).
-    // Toolset often defaults OnClick to void_script.
+    // UTT-004: OnClick fires only for Transition triggers (Type 1), not Generic
+    // triggers (Type 0). Toolsets often default OnClick to `void_script`.
     if utt.type_id == 0 && !utt.on_click.is_blank() {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-004",
@@ -75,8 +70,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTT-005: HighlightHeight clamping.
-    // Documentation: Values <= 0.0 are ignored by the engine, defaulting to 0.1.
+    // UTT-005: HighlightHeight values <= 0.0 are ignored; engine defaults to 0.1.
     if utt.highlight_height <= 0.0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-005",
@@ -87,8 +81,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTT-006: Portrait ResRef shadowing.
-    // Documentation: If PortraitId < 0xFFFE, the Portrait ResRef field is ignored.
+    // UTT-006: When PortraitId < 0xFFFE, the engine ignores the Portrait resref.
     if utt.portrait_id < 0xFFFE && !utt.portrait.is_blank() {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-006",
@@ -101,8 +94,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTT-007: PartyRequired is dead data.
-    // Documentation: PartyRequired was a NWN field never read by the K1 engine.
+    // UTT-007: PartyRequired is an NWN field; the K1 engine never reads it.
     if utt.party_required {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-007",

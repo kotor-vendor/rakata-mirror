@@ -5,6 +5,10 @@ pub mod dump;
 
 use clap::Subcommand;
 
+use rakata_core::ResourceType;
+use rakata_extract::GameResources;
+use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa};
+
 // TODO: add `twoda diff` for comparing override vs vanilla 2DA
 // tables (mod-conflict investigation).
 
@@ -29,4 +33,39 @@ pub enum TwodaCommand {
         /// API).
         column: String,
     },
+}
+
+/// Resolve and parse the named 2DA from the given game installation,
+/// or print an error to stderr and exit with code 1.
+///
+/// `table_name` is canonicalized to lowercase before the resolver
+/// lookup. Logs `Found ... in <source>` to stderr on success so
+/// callers can pipe stdout cleanly.
+pub fn load_2da(game: &GameResources, table_name: &str) -> TwoDa {
+    let normalized = table_name.to_lowercase();
+    let bytes = match game.find(&normalized, ResourceType::TwoDa) {
+        Ok(Some((data, source))) => {
+            eprintln!(
+                "Found `{normalized}.2da` in {source} ({} bytes)",
+                data.len()
+            );
+            data
+        }
+        Ok(None) => {
+            eprintln!("2DA `{normalized}` not found in any archive");
+            std::process::exit(1);
+        }
+        Err(e) => {
+            eprintln!("Error searching archives: {e}");
+            std::process::exit(1);
+        }
+    };
+
+    match read_twoda_from_bytes(&bytes) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("Failed to parse 2DA bytes: {e}");
+            std::process::exit(1);
+        }
+    }
 }

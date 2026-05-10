@@ -2,10 +2,8 @@
 
 use std::path::Path;
 
-use rakata_core::ResourceType;
-use rakata_formats::twoda::read_twoda_from_bytes;
-
 use crate::common::open_game;
+use crate::twoda::load_2da;
 
 /// Read the named 2DA from the game install and write every row to
 /// stdout as tab-separated values, with the header row first.
@@ -16,34 +14,7 @@ use crate::common::open_game;
 /// against a full Resolver pipeline instead.
 pub fn run(game_dir: &Path, table_name: &str) {
     let game = open_game(game_dir);
-
-    let normalized = table_name.to_lowercase();
-    let bytes = match game.find(&normalized, ResourceType::TwoDa) {
-        Ok(Some((data, source))) => {
-            eprintln!(
-                "Found `{normalized}.2da` in {source} ({} bytes)",
-                data.len()
-            );
-            data
-        }
-        Ok(None) => {
-            eprintln!("2DA `{normalized}` not found in any archive");
-            std::process::exit(1);
-        }
-        Err(e) => {
-            eprintln!("Error searching archives: {e}");
-            std::process::exit(1);
-        }
-    };
-
-    let table = match read_twoda_from_bytes(&bytes) {
-        Ok(t) => t,
-        Err(e) => {
-            eprintln!("Failed to parse 2DA bytes: {e}");
-            std::process::exit(1);
-        }
-    };
-
+    let table = load_2da(&game, table_name);
     print_tsv(&table);
 }
 

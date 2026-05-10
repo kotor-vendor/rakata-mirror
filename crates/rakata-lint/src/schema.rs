@@ -18,6 +18,8 @@ use crate::diagnostic::{LintDiagnostic, Severity};
 /// - **Missing required fields** (`SCHEMA-002`): required field not present.
 /// - **Unrecognized fields** (`SCHEMA-003`): field not in schema (may be
 ///   toolset-only, K2, or a typo).
+/// - **Constraint bounds** (`SCHEMA-004`): numeric value outside the
+///   `RangeInt` or `RangeFloat` constraint declared on the schema entry.
 ///
 /// When a schema entry has `children`, validation recurses:
 /// - **List** fields: each element struct is validated against the child schema.

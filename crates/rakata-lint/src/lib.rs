@@ -1,9 +1,9 @@
 //! GFF resource validation for KotOR modding.
 //!
-//! `rakata-lint` validates raw GFF files against engine-derived field schemas
-//! produced by Phase 0 Ghidra audits of `swkotor.exe`. It operates on parsed
-//! [`Gff`](rakata_formats::gff::Gff) data - not typed generics - so it sees
-//! every field in the binary, including unmodeled ones.
+//! `rakata-lint` validates raw GFF files against engine-derived field
+//! schemas drawn from Ghidra audits of `swkotor.exe`. It operates on
+//! parsed [`Gff`](rakata_formats::gff::Gff) data -- not typed generics
+//! -- so it sees every field in the binary, including unmodeled ones.
 //!
 //! # Usage
 //!
@@ -19,14 +19,21 @@
 //! }
 //! ```
 //!
-//! # Phases
+//! # Rule Layers
 //!
-//! - **Phase 1** (current): Schema validation - field type checks, required
-//!   field checks, unrecognized field reporting, recursive sub-list validation.
-//! - **Phase 2** (planned): Range and reference validation - 2DA lookups,
-//!   ResRef resolution.
-//! - **Phase 3** (planned): Cross-resource consistency - linked tags, inventory
-//!   items, conversations.
+//! - **Schema rules** (always run via [`lint`]): type checks, required
+//!   field checks, unrecognized field reporting, recursive sub-list
+//!   validation, and constraint bounds. Emit `SCHEMA-*` diagnostics.
+//! - **Phase 1 -- intra-resource behavioral rules** (also via [`lint`]):
+//!   per-format engine-derived value rules, dead-data detection,
+//!   context-aware field rules. Emit `<TYPE>-NNN` diagnostics
+//!   (e.g. `UTC-001`).
+//! - **Phase 2 -- range / 2DA / resref-existence rules** (via
+//!   [`lint_with_context`]): 2DA row-count checks, portrait bounds,
+//!   ResRef resolution against the configured resolver. Need a
+//!   [`LintContext`].
+//! - **Phase 3 -- cross-resource consistency** (planned): linked
+//!   tags, inventory items, conversations, StrRef -> TLK validation.
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
@@ -73,7 +80,7 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
 
     let mut diagnostics = validate_schema(&gff.root, schema, "");
 
-    // Dispatch type-specific contextual rules relying on decentralized rulesets
+    // Phase 1 dispatch: per-format intra-resource rule sets.
     if &gff.file_type == b"ARE " {
         if let Ok(are) = Are::from_gff(gff) {
             diagnostics.extend(rules::are::lint(&are));

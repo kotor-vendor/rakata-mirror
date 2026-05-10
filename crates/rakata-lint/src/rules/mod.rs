@@ -1,3 +1,10 @@
+//! Per-format rule modules.
+//!
+//! Each GFF generic format has a paired rule module: `<type>.rs` for
+//! Phase 1 intra-resource rules and `<type>_range.rs` for Phase 2
+//! range / 2DA / resref-existence rules. The `range` module hosts
+//! shared helpers used by every Phase 2 module.
+
 pub mod are;
 pub mod are_range;
 pub mod dlg;

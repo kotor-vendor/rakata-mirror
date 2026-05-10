@@ -36,9 +36,10 @@ pub fn write_rim<W: Write>(writer: &mut W, rim: &Rim) -> Result<(), RimBinaryErr
     writer.write_all(&rim.reserved_0x18)?;
 
     for (index, resource) in rim.resources.iter().enumerate() {
-        // ResRef guarantees ASCII-only content and length <= 16, so we can
-        // write the bytes directly without encoding or validation.
-        let resref_bytes = resource.resref.as_str().as_bytes();
+        // ResRef stores Windows-1252 bytes (the engine's native
+        // encoding) capped at 16 bytes, which is exactly the on-disk
+        // shape, so we write `as_bytes()` directly with no transcoding.
+        let resref_bytes = resource.resref.as_bytes();
         let mut key_resref = [0_u8; 16];
         key_resref[..resref_bytes.len()].copy_from_slice(resref_bytes);
         writer.write_all(&key_resref)?;

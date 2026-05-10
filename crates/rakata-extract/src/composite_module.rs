@@ -384,7 +384,7 @@ impl CompositeModule {
     }
 
     /// Resolves a resource using composite precedence.
-    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), resource_type = resource_type.raw_id())))]
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref, resource_type = resource_type.raw_id())))]
     pub fn resolve(
         &self,
         resref: &ResRef,
@@ -780,8 +780,11 @@ mod tests {
             CompositeModule::from_archives("m01aa", Some(sample_main_rim(b"main")), None, None)
                 .expect("composite should build");
 
+        // Characters with no Windows-1252 mapping (CJK, emoji) are
+        // the only resref inputs the validator still rejects post
+        // engine audit. See resref.rs for the full rule set.
         let err = module
-            .resolve_raw("bad!name", ResourceType::Dlg.type_id())
+            .resolve_raw("名前", ResourceType::Dlg.type_id())
             .expect_err("invalid resref must fail");
         assert!(matches!(err, CompositeModuleError::InvalidResRef { .. }));
     }

@@ -4,6 +4,32 @@ The Odyssey Engine's resource resolution dictates exactly how the game searches 
 
 ---
 
+## ResRef Validation
+
+A `ResRef` is the engine's primary resource identifier: a fixed 16-byte buffer used everywhere a resource needs to be named (KEY/BIF entries, RIM keys, GFF resref fields, save-game resource handles, network messages, etc.).
+
+### Engine Audits & Decompilation
+
+The following documents how `swkotor.exe` constructs and stores `CResRef` instances.
+
+*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from the constructor family `CResRef::CResRef` at `0x00405ed0`, `0x00405ef0`, `0x00406d60`, `0x00406d80`, `0x00406da0`, and the network read path `CSWMessage::ReadCResRef` at `0x004d6180`.)*
+
+| Engine Rule | Runtime Behavior |
+|---|---|
+| **Verbatim Byte Copy** | Every `CResRef` constructor performs a straight memcpy of up to 16 bytes from the source into the internal buffer. There is no character classification, no rejection of "invalid" bytes, and no separate `ValidResRef` helper anywhere in the binary. |
+| **No Character Whitelist** | The engine recognizes no `[A-Za-z0-9_-]` style restriction. The binary contains no "invalid resref" or "bad resref" error strings. Real vanilla content depends on this freedom: `chitin.key` includes upgrade-modifier resrefs containing `+`, RIM key tables include `!`, and similar punctuation appears in script and texture names across the vanilla corpus. |
+| **16-Byte Cap** | Inputs longer than 16 bytes are silently truncated by the constructor (`if (0xf < param_2) { param_2 = 0x10; }`). The remaining buffer is zero-padded. |
+| **No UTF-8 Awareness** | The engine treats the buffer as raw bytes. There is no encoding-aware comparison. Resources stored under a non-ASCII byte sequence in the source data would be looked up by exact byte equality (after the engine's case-insensitive comparison logic kicks in elsewhere). |
+| **Default Construction** | The empty constructor (`0x00405ed0`) zeros all 16 bytes. A null-pointer source falls through to the same all-zero state. |
+
+### How Rakata Models This
+
+`rakata_core::ResRef` accepts any single ASCII byte (`0..=0x7F`) up to 16 bytes and lowercases ASCII letters for canonicalization (matching the engine's case-insensitive lookup). Multi-byte UTF-8 input is rejected because Rust's `&str` API forces inputs to be UTF-8 valid, and a multi-byte sequence in a `&str` cannot represent the same byte the engine would store under Windows-1252 conventions; round-tripping such input would silently corrupt the lookup key. Vanilla content is exclusively single-byte and unaffected.
+
+The 16-byte cap and case-insensitive canonicalization match the engine. The ASCII-only restriction is a Rust-side safety net rather than an engine constraint.
+
+---
+
 ## TXI Sidecar Lookup 
 
 Texture Extensions (TXIs) are independent ascii text configurations used to override material instructions for specific graphics.

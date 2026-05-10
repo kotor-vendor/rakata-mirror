@@ -298,7 +298,7 @@ impl OverrideSource {
     }
 
     /// Resolves one resource from the override source.
-    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), resource_type = resource_type.raw_id())))]
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref, resource_type = resource_type.raw_id())))]
     pub fn resolve(&self, resref: &ResRef, resource_type: ResourceTypeCode) -> Option<&[u8]> {
         let resolved = self
             .key_index
@@ -376,7 +376,7 @@ impl<'a> KeyBifSource<'a> {
     }
 
     /// Resolves one resource using KEY/BIF metadata.
-    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), resource_type = resource_type.raw_id())))]
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref, resource_type = resource_type.raw_id())))]
     pub fn resolve(
         &self,
         resref: &ResRef,
@@ -541,7 +541,7 @@ impl<'a> Resolver<'a> {
     }
 
     /// Resolves one resource using configured source precedence.
-    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), resource_type = resource_type.raw_id())))]
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref, resource_type = resource_type.raw_id())))]
     pub fn resolve(
         &self,
         resref: &ResRef,
@@ -562,7 +562,7 @@ impl<'a> Resolver<'a> {
     ///    precedence (not bound to the texture's winning source).
     ///
     /// If texture resolution fails, returns `None` even if a `TXI` exists.
-    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), texture_type = texture_type.raw_id())))]
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref, texture_type = texture_type.raw_id())))]
     pub fn resolve_texture_with_txi(
         &self,
         resref: &ResRef,
@@ -610,7 +610,7 @@ impl<'a> Resolver<'a> {
 
     /// Resolves one `TPC` resource, parses it, and returns handoff-ready
     /// container parts plus an optional external `TXI` sidecar.
-    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str())))]
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref)))]
     pub fn resolve_tpc_with_txi_handoff(
         &self,
         resref: &ResRef,
@@ -656,7 +656,7 @@ impl<'a> Resolver<'a> {
     ///    precedence (not bound to the MDL's winning source).
     ///
     /// If MDL resolution fails, returns `None` even if an MDX exists.
-    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str())))]
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref)))]
     pub fn resolve_mdl_with_mdx(&self, resref: &ResRef) -> Option<MdlWithMdxResult<'_>> {
         let mdl = self.resolve(resref, ResourceTypeCode::from(ResourceType::Mdl))?;
         let mdx_type = ResourceTypeCode::from(ResourceType::Mdx);
@@ -684,7 +684,7 @@ impl<'a> Resolver<'a> {
 
     /// Resolves one MDL model resource, parses it (with MDX vertex data if
     /// available), and returns a handoff-ready parsed model.
-    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str())))]
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref)))]
     pub fn resolve_mdl_with_mdx_handoff(
         &self,
         resref: &ResRef,
@@ -1125,8 +1125,11 @@ mod tests {
     #[test]
     fn resolver_raw_query_validates_resref() {
         let resolver = Resolver::new();
+        // Characters with no Windows-1252 mapping (CJK, emoji) are
+        // the only resref inputs the validator still rejects post
+        // engine audit. See resref.rs for the full rule set.
         let err = resolver
-            .resolve_raw("bad!name", ResourceType::Dlg.type_id())
+            .resolve_raw("名前", ResourceType::Dlg.type_id())
             .expect_err("invalid resref should fail");
         assert!(matches!(err, ResolverError::InvalidResRef { .. }));
     }
@@ -1386,8 +1389,11 @@ mod tests {
     #[test]
     fn tpc_handoff_raw_query_validates_resref() {
         let resolver = Resolver::new();
+        // Characters with no Windows-1252 mapping (CJK, emoji) are
+        // the only resref inputs the validator still rejects post
+        // engine audit. See resref.rs for the full rule set.
         let err = resolver
-            .resolve_tpc_with_txi_handoff_raw("bad!name")
+            .resolve_tpc_with_txi_handoff_raw("名前")
             .expect_err("invalid resref should fail");
         assert!(matches!(err, TpcHandoffError::InvalidResRef { .. }));
     }

@@ -357,7 +357,7 @@ mod tests {
         let erf = read_erf_from_bytes(TEST_MOD).expect("fixture should parse");
         assert_eq!(erf.file_type, ErfFileType::Mod);
         assert_eq!(erf.resources.len(), 3);
-        assert_eq!(erf.resources[0].resref.as_str(), "001ebo");
+        assert_eq!(erf.resources[0].resref.as_bytes(), b"001ebo");
         assert!(!erf.resources[0].data.is_empty());
     }
 

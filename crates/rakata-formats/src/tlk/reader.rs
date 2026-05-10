@@ -159,7 +159,7 @@ mod tests {
         assert_eq!(parsed.language_id, LanguageId::from_raw(0));
         assert_eq!(parsed.entries.len(), 2);
         assert_eq!(parsed.entries[0].text, "Hello \u{20ac} world");
-        assert_eq!(parsed.entries[0].voiceover.as_str(), "n_gendro");
+        assert_eq!(parsed.entries[0].voiceover.as_bytes(), b"n_gendro");
         assert!(parsed.entries[0].sound_length_present);
         assert!((parsed.entries[0].sound_length - 1.5).abs() < f32::EPSILON);
     }
@@ -332,23 +332,6 @@ mod tests {
 
         let err = read_tlk_from_bytes(&bytes).expect_err("read must fail");
         assert!(matches!(err, TlkBinaryError::TextDecoding { .. }));
-    }
-
-    #[test]
-    fn reader_rejects_invalid_sound_resref_token() {
-        let mut tlk = Tlk::new(0);
-        tlk.entries
-            .push(TlkEntry::new("ok", ResRef::new("voice").expect("valid")));
-
-        let mut bytes = write_tlk_to_vec(&tlk).expect("write should succeed");
-        let entry_base = FILE_HEADER_SIZE;
-        bytes[entry_base + 4] = b'!';
-
-        let err = read_tlk_from_bytes(&bytes).expect_err("read must fail");
-        assert!(matches!(
-            err,
-            TlkBinaryError::InvalidSoundResRef { entry_index: 0, .. }
-        ));
     }
 
     #[test]

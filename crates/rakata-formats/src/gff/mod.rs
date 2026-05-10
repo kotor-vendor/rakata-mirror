@@ -538,7 +538,7 @@ pub mod serde_json_fmt {
                 GffValue::Single(x) => Self::Single(*x),
                 GffValue::Double(x) => Self::Double(*x),
                 GffValue::String(x) => Self::String(x.clone()),
-                GffValue::ResRef(x) => Self::ResRef(x.as_str().to_owned()),
+                GffValue::ResRef(x) => Self::ResRef(x.to_string()),
                 GffValue::LocalizedString(x) => {
                     Self::LocalizedString(GffLocalizedStringDto::from(x))
                 }

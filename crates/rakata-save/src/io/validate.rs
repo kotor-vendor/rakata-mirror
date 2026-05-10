@@ -269,13 +269,13 @@ fn validate_character_source(
         .iter()
         .find(|resource| {
             resource.resource_type.known_type() == Some(ResourceType::Ifo)
-                && resource.resref.as_str() == "module"
+                && resource.resref.as_bytes() == b"module"
         })
         .or_else(|| {
             module_archive
                 .resources
                 .iter()
-                .find(|resource| resource.resref.as_str() == "module")
+                .find(|resource| resource.resref.as_bytes() == b"module")
         });
 
     let Some(module_ifo) = module_ifo else {

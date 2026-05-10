@@ -88,7 +88,7 @@ impl KeyFile {
     }
 
     /// Returns the first matching KEY entry for `(resref, type)`.
-    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), resource_type = resource_type.raw_id())))]
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref, resource_type = resource_type.raw_id())))]
     pub fn resource_entry(
         &self,
         resref: &ResRef,
@@ -167,7 +167,7 @@ impl KeyFile {
     /// This uses seek-based I/O to read only the requested resource from the
     /// BIF file, avoiding loading the entire (often hundreds of MB) BIF into
     /// memory.
-    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref.as_str(), resource_type = resource_type.raw_id())))]
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref, resource_type = resource_type.raw_id())))]
     pub fn resource(
         &self,
         resref: &ResRef,

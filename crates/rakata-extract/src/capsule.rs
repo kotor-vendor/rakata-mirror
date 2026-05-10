@@ -24,8 +24,9 @@ use rakata_formats::{
 /// Read-only capsule resource view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CapsuleResourceRef<'a> {
-    /// Resource name.
-    pub resref: &'a str,
+    /// Resource name (borrowed). Use `.as_bytes()` for raw byte access
+    /// or the Display impl (`format!("{resref}")`) for a string view.
+    pub resref: &'a ResRef,
     /// Raw on-disk type code.
     pub resource_type: ResourceTypeCode,
     /// Borrowed payload bytes.
@@ -153,7 +154,7 @@ fn build_capsule_index(archive: &CapsuleArchive) -> HashMap<(ResRef, ResourceTyp
 
 fn erf_resource_ref(resource: &ErfResource) -> CapsuleResourceRef<'_> {
     CapsuleResourceRef {
-        resref: resource.resref.as_str(),
+        resref: &resource.resref,
         resource_type: resource.resource_type,
         data: &resource.data,
     }
@@ -161,7 +162,7 @@ fn erf_resource_ref(resource: &ErfResource) -> CapsuleResourceRef<'_> {
 
 fn rim_resource_ref(resource: &RimResource) -> CapsuleResourceRef<'_> {
     CapsuleResourceRef {
-        resref: resource.resref.as_str(),
+        resref: &resource.resref,
         resource_type: resource.resource_type,
         data: &resource.data,
     }

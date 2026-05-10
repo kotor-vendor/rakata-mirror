@@ -136,8 +136,8 @@ mod tests {
             table
                 .sound(StrRef::from_raw(0))
                 .expect("entry has sound")
-                .as_str(),
-            "n_gend001"
+                .as_bytes(),
+            b"n_gend001"
         );
         assert_eq!(table.string(StrRef::from_raw(-1)), None);
         assert_eq!(table.string(StrRef::from_raw(9999)), None);

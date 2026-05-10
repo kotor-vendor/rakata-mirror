@@ -26,10 +26,10 @@ use crate::resolver::Resolver;
 /// A validated 2DA table name (e.g. `racialtypes`, `appearance`).
 ///
 /// Wraps [`ResRef`] so cache keys are distinguishable from arbitrary
-/// resrefs at the type level. Vanilla K1 2DA names use the same
-/// character set [`ResRef`] enforces (ASCII alphanumerics, underscore,
-/// hyphen) and the 16-byte limit, so the inner [`ResRef`] validation
-/// is sufficient.
+/// resrefs at the type level. Layers an ASCII-only check on top of
+/// `ResRef`'s broader Windows-1252 acceptance: vanilla K1 2DA names
+/// are pure ASCII, and `chitin.key`'s filename table is ASCII-only,
+/// so an extended-character 2DA name would not resolve anyway.
 ///
 /// The name does **not** include the `.2da` extension -- the
 /// [`ResourceTypeCode`] supplies that at resolver lookup time.
@@ -37,10 +37,29 @@ use crate::resolver::Resolver;
 pub struct TwoDaName(ResRef);
 
 impl TwoDaName {
-    /// Creates a 2DA name from a string, validating against the
-    /// underlying [`ResRef`] character set.
+    /// Creates a 2DA name from a string.
+    ///
+    /// 2DA filenames are conventionally ASCII; this constructor
+    /// enforces that invariant on top of [`ResRef`]'s broader
+    /// Windows-1252 acceptance, since extended-character 2DA names
+    /// would not round-trip through `chitin.key`'s ASCII-only
+    /// filename table anyway.
     pub fn new(name: impl AsRef<str>) -> Result<Self, ResRefError> {
-        Ok(Self(ResRef::new(name)?))
+        let resref = ResRef::new(name)?;
+        if !resref.as_bytes().iter().all(u8::is_ascii) {
+            // Find the first non-ASCII byte to report which character
+            // tripped the rejection.
+            let bad = resref
+                .as_bytes()
+                .iter()
+                .find(|b| !b.is_ascii())
+                .copied()
+                .expect("just verified at least one byte fails is_ascii");
+            return Err(ResRefError::InvalidChar {
+                ch: char::from(bad),
+            });
+        }
+        Ok(Self(resref))
     }
 
     /// Returns a reference to the underlying [`ResRef`] for resolver
@@ -52,8 +71,15 @@ impl TwoDaName {
     /// Returns the canonical lowercase string form of the name,
     /// suitable for passing to [`TwoDaCache::twoda`] without an
     /// extra round trip through [`TwoDaName::new`].
+    ///
+    /// `TwoDaName` enforces an ASCII-only invariant on construction
+    /// (2DA filenames are conventionally ASCII), so this can return
+    /// a borrowed `&str` directly.
     pub fn as_str(&self) -> &str {
-        self.0.as_str()
+        // SAFETY-equivalent: TwoDaName::new and ::from_static both
+        // verify the bytes are ASCII before constructing, so the
+        // underlying ResRef bytes are guaranteed valid UTF-8.
+        std::str::from_utf8(self.0.as_bytes()).expect("TwoDaName bytes are ASCII by construction")
     }
 
     /// `const`-friendly constructor for `pub const` table-name
@@ -77,7 +103,7 @@ impl TwoDaName {
 
 impl AsRef<str> for TwoDaName {
     fn as_ref(&self) -> &str {
-        self.0.as_str()
+        self.as_str()
     }
 }
 
@@ -264,9 +290,14 @@ mod tests {
     }
 
     #[test]
-    fn twoda_name_rejects_extension_in_input() {
-        let err = TwoDaName::new("appearance.2da").expect_err("must reject");
-        assert!(matches!(err, ResRefError::InvalidChar { ch: '.' }));
+    fn twoda_name_rejects_non_ascii_input() {
+        // ResRef accepts any byte that round-trips through Windows-1252,
+        // so `é` (0xE9) is a valid resref byte. TwoDaName layers an
+        // ASCII-only check on top because 2DA filenames in chitin.key
+        // are conventionally ASCII, so the constructor still rejects
+        // here even though plain ResRef::new would accept.
+        let err = TwoDaName::new("café").expect_err("must reject");
+        assert!(matches!(err, ResRefError::InvalidChar { .. }));
     }
 
     #[test]
@@ -277,11 +308,11 @@ mod tests {
 
     #[test]
     fn twoda_name_implements_asref_resref_for_resolver_calls() {
-        fn takes_resref(r: &ResRef) -> &str {
-            r.as_str()
+        fn takes_resref(r: &ResRef) -> Vec<u8> {
+            r.as_bytes().to_vec()
         }
         let name = TwoDaName::new("baseitems").expect("valid name");
-        assert_eq!(takes_resref(name.as_ref()), "baseitems");
+        assert_eq!(takes_resref(name.as_ref()), b"baseitems");
     }
 
     fn fixture_table() -> TwoDa {
@@ -328,16 +359,20 @@ mod tests {
     }
 
     #[test]
-    fn twoda_returns_invalid_name_for_garbage_input() {
+    fn twoda_returns_invalid_name_for_non_ascii_input() {
+        // The cache rejects only non-ASCII / multi-byte UTF-8 input;
+        // arbitrary ASCII bytes (`+`, `!`, space, etc.) are valid in
+        // resrefs per the engine audit. Use a multi-byte UTF-8 string
+        // to trigger the InvalidName path.
         let resolver = Resolver::new();
         let mut cache = TwoDaCache::new(&resolver);
         let err = cache
-            .twoda("bad name")
-            .expect_err("garbage name must surface InvalidName");
+            .twoda("café")
+            .expect_err("non-ASCII name must surface InvalidName");
         assert!(matches!(
             err,
-            TwoDaCacheError::InvalidName { ref name, source: ResRefError::InvalidChar { ch: ' ' } }
-                if name == "bad name"
+            TwoDaCacheError::InvalidName { ref name, source: ResRefError::InvalidChar { .. } }
+                if name == "café"
         ));
     }
 
@@ -467,9 +502,9 @@ mod tests {
     #[test]
     fn invalid_name_error_displays_caller_input() {
         let err = TwoDaCacheError::InvalidName {
-            name: "bad name".to_string(),
-            source: ResRefError::InvalidChar { ch: ' ' },
+            name: "café".to_string(),
+            source: ResRefError::InvalidChar { ch: 'é' },
         };
-        assert_eq!(format!("{err}"), "invalid 2DA name `bad name`");
+        assert_eq!(format!("{err}"), "invalid 2DA name `café`");
     }
 }

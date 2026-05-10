@@ -193,9 +193,10 @@ impl GameResources {
             let label = rim_label(rim_path);
             for res in &rim.resources {
                 if res.resource_type == type_code {
-                    let key = res.resref.as_str().to_string();
-                    if seen.insert(key) {
-                        f(res.resref.as_str(), res.data.clone(), &label);
+                    let key = res.resref.to_string();
+                    if !seen.contains(&key) {
+                        f(&key, res.data.clone(), &label);
+                        seen.insert(key);
                     }
                 }
             }
@@ -326,19 +327,14 @@ fn for_each_pair_in_rim(
         .collect();
 
     for primary in primaries {
-        let key = primary.resref.as_str().to_string();
-        if !seen.insert(key) {
+        let key = primary.resref.to_string();
+        if !seen.insert(key.clone()) {
             continue;
         }
         let companion = rim
             .resource(&primary.resref, companion_code)
             .map(|d| d.to_vec());
-        f(
-            primary.resref.as_str(),
-            primary.data.clone(),
-            companion,
-            label,
-        );
+        f(&key, primary.data.clone(), companion, label);
     }
 }
 
@@ -357,14 +353,14 @@ fn for_each_key_resource(
         .collect();
 
     for entry in entries {
-        let lc = entry.resref.as_str().to_string();
-        if !seen.insert(lc) {
+        let lc = entry.resref.to_string();
+        if !seen.insert(lc.clone()) {
             continue;
         }
         let data = chitin
             .key_file()
             .read_resource_by_seek(entry.resource_id.bif_index(), entry.resource_id)?;
-        f(entry.resref.as_str(), data, "KEY/BIF");
+        f(&lc, data, "KEY/BIF");
     }
 
     Ok(())
@@ -386,8 +382,8 @@ fn for_each_key_resource_pair(
         .collect();
 
     for entry in entries {
-        let lc = entry.resref.as_str().to_string();
-        if !seen.insert(lc) {
+        let lc = entry.resref.to_string();
+        if !seen.insert(lc.clone()) {
             continue;
         }
         let data = chitin
@@ -397,7 +393,7 @@ fn for_each_key_resource_pair(
         // Look up companion in KEY.
         let companion = chitin.key_file().resource(&entry.resref, companion_code)?;
 
-        f(entry.resref.as_str(), data, companion, "KEY/BIF");
+        f(&lc, data, companion, "KEY/BIF");
     }
 
     Ok(())

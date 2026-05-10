@@ -285,7 +285,7 @@ fn door_parsing_prefers_typed_git_matching_module_resref() {
         .resources
         .iter()
         .find(|resource| {
-            resource.resref.as_str() == "tar_m03aa"
+            resource.resref.as_bytes() == b"tar_m03aa"
                 && resource.resource_type.known_type() == Some(ResourceType::Git)
         })
         .expect("typed git resource should exist");
@@ -669,13 +669,13 @@ fn parse_module_ifo_gff(savegame_path: &Path, module_resref: &str) -> Gff {
         .iter()
         .find(|resource| {
             resource.resource_type.known_type() == Some(ResourceType::Ifo)
-                && resource.resref.as_str() == "module"
+                && resource.resref.as_bytes() == b"module"
         })
         .or_else(|| {
             module_archive
                 .resources
                 .iter()
-                .find(|resource| resource.resref.as_str() == "module")
+                .find(|resource| resource.resref.as_bytes() == b"module")
         })
         .expect("module archive should contain module.ifo");
     read_gff_from_bytes(&module_ifo.data).expect("module.ifo should parse")
@@ -691,10 +691,11 @@ fn parse_sidecar_gff(savegame_path: &Path, filename: &str) -> Gff {
 }
 
 fn resource_bytes(archive: &Erf, resref: &str) -> Vec<u8> {
+    let needle = resref.to_ascii_lowercase();
     archive
         .resources
         .iter()
-        .find(|resource| resource.resref.as_str().eq_ignore_ascii_case(resref))
+        .find(|resource| resource.resref.as_bytes() == needle.as_bytes())
         .map(|resource| resource.data.clone())
         .expect("resource should exist")
 }
@@ -949,7 +950,7 @@ fn write_fixture_save_with_real_pifo_fallback() -> Result<Option<PathBuf>, SaveE
     let Some(pifo_resource) = archive
         .resources
         .iter()
-        .find(|resource| resource.resref.as_str() == "pifo")
+        .find(|resource| resource.resref.as_bytes() == b"pifo")
     else {
         cleanup_dir(&save_dir);
         return Ok(None);

@@ -29,7 +29,7 @@ pub(super) fn find_resource_index_opt(archive: &Erf, name: &str) -> Option<usize
     archive
         .resources
         .iter()
-        .position(|resource| resource.resref.as_str() == name_lower)
+        .position(|resource| resource.resref.as_bytes() == name_lower.as_bytes())
 }
 
 pub(super) fn find_file_case_insensitive(
@@ -129,8 +129,8 @@ pub(super) fn parse_characters(archive: &Erf, nfo: &SaveNfoModel) -> Vec<Charact
     }
 
     for resource in &archive.resources {
-        let resref = resource.resref.as_str();
-        if resref != "pc" && !resref.starts_with("availnpc") {
+        let resref_bytes = resource.resref.as_bytes();
+        if resref_bytes != b"pc" && !resref_bytes.starts_with(b"availnpc") {
             continue;
         }
         let Ok(gff) = read_gff_from_bytes(&resource.data) else {
@@ -147,7 +147,7 @@ pub(super) fn parse_characters(archive: &Erf, nfo: &SaveNfoModel) -> Vec<Charact
             }
         }
         characters.push(CharacterModel {
-            source: resref.into(),
+            source: resource.resref.to_string(),
             leader_list_index: None,
             tag,
             first_name,
@@ -162,20 +162,20 @@ fn parse_module_leader(archive: &Erf, module_resref: &str) -> Option<CharacterMo
     let module = archive
         .resources
         .iter()
-        .find(|resource| resource.resref.as_str() == module_resref_lower)?;
+        .find(|resource| resource.resref.as_bytes() == module_resref_lower.as_bytes())?;
     let module_archive = read_save_archive_from_bytes(&module.data).ok()?;
     let module_ifo = module_archive
         .resources
         .iter()
         .find(|resource| {
             resource.resource_type.known_type() == Some(ResourceType::Ifo)
-                && resource.resref.as_str() == "module"
+                && resource.resref.as_bytes() == b"module"
         })
         .or_else(|| {
             module_archive
                 .resources
                 .iter()
-                .find(|resource| resource.resref.as_str() == "module")
+                .find(|resource| resource.resref.as_bytes() == b"module")
         })?;
     let gff = read_gff_from_bytes(&module_ifo.data).ok()?;
     let (leader_index, leader) = read_leader_from_module_ifo_gff(&gff)?;
@@ -196,7 +196,7 @@ fn parse_pifo_leader(archive: &Erf) -> Option<CharacterModel> {
     let pifo = archive
         .resources
         .iter()
-        .find(|resource| resource.resref.as_str() == "pifo")?;
+        .find(|resource| resource.resref.as_bytes() == b"pifo")?;
     let gff = read_gff_from_bytes(&pifo.data).ok()?;
     let (leader_index, leader) = read_leader_from_module_ifo_gff(&gff)?;
     let tag = read_optional_string(leader, "pifo.ifo", "Tag")
@@ -225,7 +225,7 @@ pub(super) fn parse_inventory(archive: &Erf) -> Result<Vec<InventoryItemModel>, 
     let inventory = archive
         .resources
         .iter()
-        .find(|resource| resource.resref.as_str() == "inventory")
+        .find(|resource| resource.resref.as_bytes() == b"inventory")
         .ok_or(SaveEditorError::MissingResource {
             resource: "inventory",
         })?;
@@ -254,7 +254,7 @@ pub(super) fn parse_doors(archive: &Erf, module_resref: &str) -> Vec<DoorModel> 
     let Some(module) = archive
         .resources
         .iter()
-        .find(|resource| resource.resref.as_str() == module_resref_lower)
+        .find(|resource| resource.resref.as_bytes() == module_resref_lower.as_bytes())
     else {
         return Vec::new();
     };
@@ -301,7 +301,7 @@ pub(super) fn read_module_git_gff(
     // fallbacks (typed-any or structural), add it as explicit opt-in behavior.
     for (index, resource) in module_archive.resources.iter().enumerate() {
         if resource.resource_type.known_type() != Some(ResourceType::Git)
-            || !resource_matches_module_git_resref(resource.resref.as_str(), preferred_resref)
+            || !resource_matches_module_git_resref(resource.resref.as_bytes(), preferred_resref)
         {
             continue;
         }
@@ -315,16 +315,16 @@ pub(super) fn read_module_git_gff(
     None
 }
 
-fn resource_matches_module_git_resref(resource_resref: &str, module_resref: &str) -> bool {
-    // resource_resref is already lowercase (from ResRef::as_str), so lowercase module_resref
+fn resource_matches_module_git_resref(resource_resref: &[u8], module_resref: &str) -> bool {
+    // resource_resref is already lowercase (ResRef stores lowercased bytes), so lowercase module_resref to match.
     let module_lower = module_resref.to_ascii_lowercase();
-    if resource_resref == module_lower {
+    if resource_resref == module_lower.as_bytes() {
         return true;
     }
 
     module_lower
         .split_once('_')
-        .is_some_and(|(_, area_resref)| resource_resref == area_resref)
+        .is_some_and(|(_, area_resref)| resource_resref == area_resref.as_bytes())
 }
 
 pub(super) fn parse_globals(gff: &Gff) -> Result<GlobalsModel, SaveEditorError> {

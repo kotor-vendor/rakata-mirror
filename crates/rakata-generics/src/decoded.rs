@@ -235,6 +235,60 @@ pub enum DecodedProperty {
         /// Daily-use cap. See [`Self::CastSpell`].
         uses_per_day: Option<u8>,
     },
+    /// Thieves-tools active property (vanilla `itempropdef.2da`
+    /// label `ThievesTools`, row 37). Routed into the active-property
+    /// table alongside `CastSpell`. No subtype dimension; the cost
+    /// fields carry the magnitude (the security-skill bonus the
+    /// tool grants while equipped).
+    ///
+    /// `subtype_id` is preserved for shape parity even though the
+    /// engine ignores it. `useable` and `uses_per_day` follow the
+    /// same active-property decoding rules documented on
+    /// [`Self::CastSpell`].
+    ThievesTools {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `ThievesTools` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+        /// Whether the item can be activated. See [`Self::CastSpell`].
+        useable: bool,
+        /// Daily-use cap. See [`Self::CastSpell`].
+        uses_per_day: Option<u8>,
+    },
+    /// Computer-spike active property (vanilla `itempropdef.2da`
+    /// label `Computer_Spike`, row 53). Routed into the
+    /// active-property table alongside `CastSpell`. No subtype
+    /// dimension; the cost fields carry the magnitude (the
+    /// computer-use skill bonus the spike grants).
+    ///
+    /// `subtype_id` is preserved for shape parity even though the
+    /// engine ignores it. `useable` and `uses_per_day` follow the
+    /// same active-property decoding rules documented on
+    /// [`Self::CastSpell`].
+    ComputerSpike {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Computer_Spike` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+        /// Whether the item can be activated. See [`Self::CastSpell`].
+        useable: bool,
+        /// Daily-use cap. See [`Self::CastSpell`].
+        uses_per_day: Option<u8>,
+    },
     /// On-hit effect property (vanilla `itempropdef.2da` label
     /// `OnHit`, row 32). The subtype identifies which on-hit effect
     /// (Daze, Stun, Wound, ...) fires when the weapon connects.
@@ -359,6 +413,16 @@ impl DecodedProperty {
                 ..
             }
             | DecodedProperty::Trap {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::ThievesTools {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::ComputerSpike {
                 property_id,
                 subtype_id,
                 ..
@@ -517,6 +581,22 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
             uses_per_day: active_uses_per_day(p.uses_per_day),
         },
         Some("Trap") => DecodedProperty::Trap {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+            useable: active_useable(p.useable),
+            uses_per_day: active_uses_per_day(p.uses_per_day),
+        },
+        Some("ThievesTools") => DecodedProperty::ThievesTools {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+            useable: active_useable(p.useable),
+            uses_per_day: active_uses_per_day(p.uses_per_day),
+        },
+        Some("Computer_Spike") => DecodedProperty::ComputerSpike {
             property_id: p.property_name,
             subtype_id: p.subtype,
             cost_table: p.cost_table,
@@ -1557,6 +1637,125 @@ mod tests {
     }
 
     #[test]
+    fn thieves_tools_label_routes_to_typed_variant_with_active_defaults() {
+        // Vanilla itempropdef row 37 carries the label `ThievesTools`.
+        // The decoder routes it to ThievesTools and applies the
+        // active-property defaults (useable = true when GFF omits
+        // Useable, uses_per_day = None for the 0xFF sentinel).
+        let table = itempropdef_with_labels(&[(37, "ThievesTools")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut shaped = active_property(37, 0);
+        shaped.cost_table = 1;
+        shaped.cost_value = 4;
+        shaped.uses_per_day = Some(0xFF);
+        let uti = Uti {
+            properties: vec![shaped],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::ThievesTools {
+            property_id,
+            cost_table,
+            cost_value,
+            useable,
+            uses_per_day,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected ThievesTools variant for `ThievesTools` label");
+        };
+        assert_eq!(*property_id, 37);
+        assert_eq!(*cost_table, 1);
+        assert_eq!(*cost_value, 4);
+        assert!(*useable);
+        assert!(uses_per_day.is_none());
+    }
+
+    #[test]
+    fn thieves_tools_subtype_label_returns_none_for_subtypeless_property() {
+        // ThievesTools carries no SubTypeResRef in vanilla. The
+        // helper must short-circuit to None rather than dispatching
+        // against an unrelated table.
+        let propdef = itempropdef_with_subtypes(&[(37, "ThievesTools", "")]);
+        let overrides = override_with_2da("itempropdef", &propdef);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::ThievesTools {
+            property_id: 37,
+            subtype_id: 0,
+            cost_table: 1,
+            cost_value: 4,
+            useable: true,
+            uses_per_day: None,
+        };
+        assert!(prop.subtype_label(&mut cache).is_none());
+    }
+
+    #[test]
+    fn computer_spike_label_routes_to_typed_variant() {
+        // Vanilla itempropdef row 53 carries the label
+        // `Computer_Spike` (with underscore). The decoder routes it
+        // to ComputerSpike. Note the Rust variant drops the
+        // underscore per Rust naming conventions, but the dispatch
+        // matches the verbatim vanilla label.
+        let table = itempropdef_with_labels(&[(53, "Computer_Spike")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut shaped = active_property(53, 0);
+        shaped.cost_table = 1;
+        shaped.cost_value = 5;
+        shaped.useable = Some(true);
+        shaped.uses_per_day = Some(2);
+        let uti = Uti {
+            properties: vec![shaped],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::ComputerSpike {
+            property_id,
+            cost_table,
+            cost_value,
+            useable,
+            uses_per_day,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected ComputerSpike variant for `Computer_Spike` label");
+        };
+        assert_eq!(*property_id, 53);
+        assert_eq!(*cost_table, 1);
+        assert_eq!(*cost_value, 5);
+        assert!(*useable);
+        assert_eq!(*uses_per_day, Some(2));
+    }
+
+    #[test]
+    fn computer_spike_subtype_label_returns_none_for_subtypeless_property() {
+        let propdef = itempropdef_with_subtypes(&[(53, "Computer_Spike", "")]);
+        let overrides = override_with_2da("itempropdef", &propdef);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::ComputerSpike {
+            property_id: 53,
+            subtype_id: 0,
+            cost_table: 1,
+            cost_value: 5,
+            useable: true,
+            uses_per_day: Some(2),
+        };
+        assert!(prop.subtype_label(&mut cache).is_none());
+    }
+
+    #[test]
     fn properties_accessor_preserves_source_order() {
         let uti = Uti {
             properties: vec![property(7, 0), property(0, 0), property(45, 0)],
@@ -1580,6 +1779,8 @@ mod tests {
                 | DecodedProperty::OnHit { property_id, .. }
                 | DecodedProperty::CastSpell { property_id, .. }
                 | DecodedProperty::Trap { property_id, .. }
+                | DecodedProperty::ThievesTools { property_id, .. }
+                | DecodedProperty::ComputerSpike { property_id, .. }
                 | DecodedProperty::Unknown { property_id, .. } => *property_id,
             })
             .collect();

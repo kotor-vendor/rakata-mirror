@@ -1,5 +1,6 @@
 //! 2DA inspection subcommands.
 
+pub mod cell;
 pub mod dump;
 
 use std::path::PathBuf;
@@ -20,5 +21,18 @@ pub enum TwodaCommand {
         /// Bare 2DA table name without the `.2da` extension
         /// (e.g. `itempropdef`, `baseitems`, `iprp_abilities`).
         table_name: String,
+    },
+    /// Look up a single cell in a named 2DA by row index and column
+    /// name. Prints just the cell value.
+    Cell {
+        /// Path to game installation directory.
+        game_dir: PathBuf,
+        /// Bare 2DA table name without the `.2da` extension.
+        table_name: String,
+        /// Row index (0-based).
+        row: usize,
+        /// Column header name (case-sensitive, matches the engine
+        /// API).
+        column: String,
     },
 }

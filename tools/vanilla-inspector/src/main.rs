@@ -44,6 +44,12 @@ fn main() {
                 game_dir,
                 table_name,
             } => twoda::dump::run(&game_dir, &table_name),
+            twoda::TwodaCommand::Cell {
+                game_dir,
+                table_name,
+                row,
+                column,
+            } => twoda::cell::run(&game_dir, &table_name, row, &column),
         },
     }
 }

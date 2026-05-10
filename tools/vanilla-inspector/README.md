@@ -34,9 +34,12 @@ vanilla-inspector mdl rewrite-all <GAME_DIR> <OUTPUT_DIR>
 ```bash
 # Print a named 2DA as tab-separated values (header row first)
 vanilla-inspector twoda dump <GAME_DIR> <TABLE_NAME>
+
+# Look up a single cell by row index and column name
+vanilla-inspector twoda cell <GAME_DIR> <TABLE_NAME> <ROW> <COLUMN>
 ```
 
-`<GAME_DIR>` is the K1 installation root (the directory holding `chitin.key`, `data/`, `modules/`, etc.). `<TABLE_NAME>` is the bare 2DA name without the `.2da` extension (e.g. `itempropdef`, `baseitems`, `iprp_abilities`).
+`<GAME_DIR>` is the K1 installation root (the directory holding `chitin.key`, `data/`, `modules/`, etc.). `<TABLE_NAME>` is the bare 2DA name without the `.2da` extension (e.g. `itempropdef`, `baseitems`, `iprp_abilities`). `<COLUMN>` is the case-sensitive column header as the engine API reads it.
 
 ## Why It Lives Here
 

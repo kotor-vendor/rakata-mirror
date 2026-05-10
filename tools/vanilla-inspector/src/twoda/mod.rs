@@ -16,7 +16,7 @@ use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa};
 #[derive(Subcommand)]
 pub enum TwodaCommand {
     /// Read a named 2DA from a game install and print every row as
-    /// tab-separated values.
+    /// a column-aligned table.
     Dump {
         /// Bare 2DA table name without the `.2da` extension
         /// (e.g. `itempropdef`, `baseitems`, `iprp_abilities`).

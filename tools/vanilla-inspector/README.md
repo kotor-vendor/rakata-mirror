@@ -38,7 +38,7 @@ vanilla-inspector mdl rewrite-all <OUTPUT_DIR>
 ### 2DA tables
 
 ```bash
-# Print a named 2DA as tab-separated values (header row first)
+# Print a named 2DA as a column-aligned table (header row first)
 vanilla-inspector twoda dump <TABLE_NAME>
 
 # Look up a single cell by row index and column name

@@ -8,38 +8,44 @@ Runs `rakata-formats` reader/writer code against the actual vanilla game corpus 
 
 ## Usage
 
-The CLI groups subcommands by format.
+Every subcommand needs a path to the K1 installation root (the directory holding `chitin.key`, `data/`, `modules/`, etc.). Pass it as a global `--game-dir` flag, or set the `RAKATA_K1_GAME_DIR` environment variable once and omit the flag.
+
+```bash
+# Either form works:
+vanilla-inspector --game-dir /path/to/kotor twoda dump itempropdef
+RAKATA_K1_GAME_DIR=/path/to/kotor vanilla-inspector twoda dump itempropdef
+```
 
 ### MDL/MDX
 
 ```bash
 # Pull a single MDL+MDX pair out of game archives
-vanilla-inspector mdl extract <GAME_DIR> <RESREF> [--output <DIR>]
+vanilla-inspector mdl extract <RESREF> [--output <DIR>]
 
 # Roundtrip a single model and emit a byte-level diff
-vanilla-inspector mdl inspect <GAME_DIR> <RESREF> [--output <DIR>]
+vanilla-inspector mdl inspect <RESREF> [--output <DIR>]
 
 # Binary roundtrip across the full vanilla model corpus
-vanilla-inspector mdl corpus <GAME_DIR>
+vanilla-inspector mdl corpus
 
 # ASCII roundtrip across the full vanilla model corpus
-vanilla-inspector mdl ascii-corpus <GAME_DIR>
+vanilla-inspector mdl ascii-corpus
 
 # Rewrite every MDL+MDX through the reader/writer pipeline into an output directory
-vanilla-inspector mdl rewrite-all <GAME_DIR> <OUTPUT_DIR>
+vanilla-inspector mdl rewrite-all <OUTPUT_DIR>
 ```
 
 ### 2DA tables
 
 ```bash
 # Print a named 2DA as tab-separated values (header row first)
-vanilla-inspector twoda dump <GAME_DIR> <TABLE_NAME>
+vanilla-inspector twoda dump <TABLE_NAME>
 
 # Look up a single cell by row index and column name
-vanilla-inspector twoda cell <GAME_DIR> <TABLE_NAME> <ROW> <COLUMN>
+vanilla-inspector twoda cell <TABLE_NAME> <ROW> <COLUMN>
 ```
 
-`<GAME_DIR>` is the K1 installation root (the directory holding `chitin.key`, `data/`, `modules/`, etc.). `<TABLE_NAME>` is the bare 2DA name without the `.2da` extension (e.g. `itempropdef`, `baseitems`, `iprp_abilities`). `<COLUMN>` is the case-sensitive column header as the engine API reads it.
+`<TABLE_NAME>` is the bare 2DA name without the `.2da` extension (e.g. `itempropdef`, `baseitems`, `iprp_abilities`). `<COLUMN>` is the case-sensitive column header as the engine API reads it.
 
 ## Why It Lives Here
 

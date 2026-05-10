@@ -4,18 +4,13 @@ use std::fs;
 use std::path::Path;
 
 use rakata_core::ResourceType;
-use rakata_extract::GameResources;
 use rakata_formats::{read_mdl_from_bytes, write_mdl_with_mdx_to_vec};
+
+use crate::common::open_game;
 
 /// Rewrite all MDL+MDX files through the reader/writer pipeline.
 pub fn run(game_dir: &Path, output_dir: &Path) {
-    let game = match GameResources::open(game_dir) {
-        Ok(g) => g,
-        Err(e) => {
-            eprintln!("Failed to open game directory: {e}");
-            std::process::exit(1);
-        }
-    };
+    let game = open_game(game_dir);
 
     if !output_dir.exists() {
         fs::create_dir_all(output_dir).expect("failed to create output directory");

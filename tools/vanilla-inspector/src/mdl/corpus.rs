@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use rakata_core::ResourceType;
-use rakata_extract::GameResources;
 use rakata_formats::{read_mdl_from_bytes, write_mdl_with_mdx_to_vec};
 
+use crate::common::open_game;
 use crate::mdl::{compare, stats};
 
 /// Aggregated statistics for the binary roundtrip corpus test.
@@ -58,13 +58,7 @@ struct MdlSmallDiffReport {
 
 /// Binary roundtrip validation across the entire model corpus.
 pub fn run(game_dir: &Path) {
-    let game = match GameResources::open(game_dir) {
-        Ok(g) => g,
-        Err(e) => {
-            eprintln!("Failed to open game directory: {}", e);
-            std::process::exit(1);
-        }
-    };
+    let game = open_game(game_dir);
 
     println!("=== MDL+MDX Full Roundtrip Test ===\n");
 

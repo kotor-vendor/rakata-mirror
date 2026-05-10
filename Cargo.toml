@@ -10,7 +10,7 @@ license = "GPL-3.0-or-later"
 publish = false
 
 [workspace.dependencies]
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive", "env"] }
 csv = "1.3"
 ddsfile = "0.5"
 encoding_rs = "0.8"

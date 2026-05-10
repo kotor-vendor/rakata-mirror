@@ -4,22 +4,16 @@ use std::fs;
 use std::path::Path;
 
 use rakata_core::ResourceType;
-use rakata_extract::GameResources;
 use rakata_formats::{
     read_mdl_ascii_from_str, read_mdl_from_bytes, write_mdl_ascii_to_string, Mdl,
 };
 
+use crate::common::open_game;
 use crate::mdl::{compare, stats};
 
 /// ASCII roundtrip validation: binary -> ASCII -> read back -> compare.
 pub fn run(game_dir: &Path) {
-    let game = match GameResources::open(game_dir) {
-        Ok(g) => g,
-        Err(e) => {
-            eprintln!("Failed to open game directory: {}", e);
-            std::process::exit(1);
-        }
-    };
+    let game = open_game(game_dir);
 
     println!("=== MDL ASCII Round-trip Corpus Test ===\n");
 

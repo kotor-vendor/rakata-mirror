@@ -3,24 +3,19 @@
 use std::path::Path;
 
 use rakata_core::ResourceType;
-use rakata_extract::GameResources;
 use rakata_formats::twoda::read_twoda_from_bytes;
+
+use crate::common::open_game;
 
 /// Read the named 2DA from the game install and write every row to
 /// stdout as tab-separated values, with the header row first.
 ///
-/// Reads through [`GameResources::find`], so the search order is RIM
-/// files then KEY/BIF. Override directory precedence is not applied
-/// here. For override-aware lookups, run against a full Resolver
-/// pipeline instead.
+/// Reads through [`rakata_extract::GameResources::find`], so the
+/// search order is RIM files then KEY/BIF. Override directory
+/// precedence is not applied here. For override-aware lookups, run
+/// against a full Resolver pipeline instead.
 pub fn run(game_dir: &Path, table_name: &str) {
-    let game = match GameResources::open(game_dir) {
-        Ok(g) => g,
-        Err(e) => {
-            eprintln!("Failed to open game directory: {e}");
-            std::process::exit(1);
-        }
-    };
+    let game = open_game(game_dir);
 
     let normalized = table_name.to_lowercase();
     let bytes = match game.find(&normalized, ResourceType::TwoDa) {

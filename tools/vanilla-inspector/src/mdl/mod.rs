@@ -17,8 +17,6 @@ use clap::Subcommand;
 pub enum MdlCommand {
     /// Extract an MDL+MDX pair from game archives.
     Extract {
-        /// Path to game installation directory.
-        game_dir: PathBuf,
         /// Resource reference name of the model.
         resref: String,
         /// Output directory (default: current directory).
@@ -27,8 +25,6 @@ pub enum MdlCommand {
     },
     /// Roundtrip a single model and show byte-level diff.
     Inspect {
-        /// Path to game installation directory.
-        game_dir: PathBuf,
         /// Resource reference name of the model.
         resref: String,
         /// Output directory for roundtrip artifacts.
@@ -36,19 +32,11 @@ pub enum MdlCommand {
         output: Option<PathBuf>,
     },
     /// Binary roundtrip validation across the entire model corpus.
-    Corpus {
-        /// Path to game installation directory.
-        game_dir: PathBuf,
-    },
+    Corpus,
     /// ASCII roundtrip validation across the entire model corpus.
-    AsciiCorpus {
-        /// Path to game installation directory.
-        game_dir: PathBuf,
-    },
+    AsciiCorpus,
     /// Rewrite all MDL+MDX files through the reader/writer pipeline to an output directory.
     RewriteAll {
-        /// Path to game installation directory.
-        game_dir: PathBuf,
         /// Output directory for rewritten files.
         output: PathBuf,
     },

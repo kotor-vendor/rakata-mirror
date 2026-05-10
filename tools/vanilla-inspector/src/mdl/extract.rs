@@ -4,17 +4,12 @@ use std::fs;
 use std::path::Path;
 
 use rakata_core::ResourceType;
-use rakata_extract::GameResources;
+
+use crate::common::open_game;
 
 /// Extract an MDL+MDX pair from game archives and write to disk.
 pub fn run(game_dir: &Path, resref: &str, output_dir: &Path) {
-    let game = match GameResources::open(game_dir) {
-        Ok(g) => g,
-        Err(e) => {
-            eprintln!("Failed to open game directory: {}", e);
-            std::process::exit(1);
-        }
-    };
+    let game = open_game(game_dir);
 
     let target = resref.to_lowercase();
     println!("Searching for MDL '{}' in game archives...", target);

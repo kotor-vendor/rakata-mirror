@@ -3,8 +3,6 @@
 pub mod cell;
 pub mod dump;
 
-use std::path::PathBuf;
-
 use clap::Subcommand;
 
 // TODO: add `twoda diff` for comparing override vs vanilla 2DA
@@ -16,8 +14,6 @@ pub enum TwodaCommand {
     /// Read a named 2DA from a game install and print every row as
     /// tab-separated values.
     Dump {
-        /// Path to game installation directory.
-        game_dir: PathBuf,
         /// Bare 2DA table name without the `.2da` extension
         /// (e.g. `itempropdef`, `baseitems`, `iprp_abilities`).
         table_name: String,
@@ -25,8 +21,6 @@ pub enum TwodaCommand {
     /// Look up a single cell in a named 2DA by row index and column
     /// name. Prints just the cell value.
     Cell {
-        /// Path to game installation directory.
-        game_dir: PathBuf,
         /// Bare 2DA table name without the `.2da` extension.
         table_name: String,
         /// Row index (0-based).

@@ -4,20 +4,14 @@ use std::fs;
 use std::path::Path;
 
 use rakata_core::ResourceType;
-use rakata_extract::GameResources;
 use rakata_formats::{read_mdl_from_bytes, write_mdl_with_mdx_to_vec, MdlNode, MdlNodeData};
 
+use crate::common::open_game;
 use crate::mdl::compare;
 
 /// Roundtrip a single model and show byte-level diff.
 pub fn run(game_dir: &Path, resref: &str, output_dir: Option<&Path>) {
-    let game = match GameResources::open(game_dir) {
-        Ok(g) => g,
-        Err(e) => {
-            eprintln!("Failed to open game directory: {}", e);
-            std::process::exit(1);
-        }
-    };
+    let game = open_game(game_dir);
 
     let target = resref.to_lowercase();
 

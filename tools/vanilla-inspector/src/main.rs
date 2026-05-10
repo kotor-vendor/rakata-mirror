@@ -2,15 +2,30 @@
 
 #![warn(clippy::as_conversions)]
 
+mod common;
 mod mdl;
 mod twoda;
 
-use clap::Parser;
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand};
 
 /// Vanilla game corpus inspection and validation tool.
 #[derive(Parser)]
 #[command(name = "vanilla-inspector")]
-enum Cli {
+struct Cli {
+    /// Path to game installation directory. Reads from
+    /// `RAKATA_K1_GAME_DIR` if not given on the CLI.
+    #[arg(long, env = "RAKATA_K1_GAME_DIR")]
+    game_dir: PathBuf,
+
+    #[command(subcommand)]
+    command: Command,
+}
+
+/// Top-level subcommands grouped by format.
+#[derive(Subcommand)]
+enum Command {
     /// MDL/MDX model format commands.
     #[command(subcommand)]
     Mdl(mdl::MdlCommand),
@@ -21,35 +36,28 @@ enum Cli {
 
 fn main() {
     let cli = Cli::parse();
-    match cli {
-        Cli::Mdl(cmd) => match cmd {
-            mdl::MdlCommand::Extract {
-                game_dir,
-                resref,
-                output,
-            } => mdl::extract::run(&game_dir, &resref, &output),
-            mdl::MdlCommand::Inspect {
-                game_dir,
-                resref,
-                output,
-            } => mdl::inspect::run(&game_dir, &resref, output.as_deref()),
-            mdl::MdlCommand::Corpus { game_dir } => mdl::corpus::run(&game_dir),
-            mdl::MdlCommand::AsciiCorpus { game_dir } => mdl::ascii_corpus::run(&game_dir),
-            mdl::MdlCommand::RewriteAll { game_dir, output } => {
-                mdl::rewrite_all::run(&game_dir, &output);
+    let game_dir = cli.game_dir.as_path();
+    match cli.command {
+        Command::Mdl(cmd) => match cmd {
+            mdl::MdlCommand::Extract { resref, output } => {
+                mdl::extract::run(game_dir, &resref, &output);
+            }
+            mdl::MdlCommand::Inspect { resref, output } => {
+                mdl::inspect::run(game_dir, &resref, output.as_deref());
+            }
+            mdl::MdlCommand::Corpus => mdl::corpus::run(game_dir),
+            mdl::MdlCommand::AsciiCorpus => mdl::ascii_corpus::run(game_dir),
+            mdl::MdlCommand::RewriteAll { output } => {
+                mdl::rewrite_all::run(game_dir, &output);
             }
         },
-        Cli::Twoda(cmd) => match cmd {
-            twoda::TwodaCommand::Dump {
-                game_dir,
-                table_name,
-            } => twoda::dump::run(&game_dir, &table_name),
+        Command::Twoda(cmd) => match cmd {
+            twoda::TwodaCommand::Dump { table_name } => twoda::dump::run(game_dir, &table_name),
             twoda::TwodaCommand::Cell {
-                game_dir,
                 table_name,
                 row,
                 column,
-            } => twoda::cell::run(&game_dir, &table_name, row, &column),
+            } => twoda::cell::run(game_dir, &table_name, row, &column),
         },
     }
 }

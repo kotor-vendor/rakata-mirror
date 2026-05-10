@@ -4,11 +4,13 @@ Corpus validation CLI for the K1 binary asset pipeline.
 
 ## Scope
 
-Runs `rakata-formats` reader/writer code against the actual vanilla game corpus to verify byte-for-byte roundtrip behavior, exercise edge cases the synthetic test fixtures don't reach, and surface format quirks that only show up at scale. Currently focused on MDL/MDX models; structured to grow additional format subcommands as they're needed.
+Runs `rakata-formats` reader/writer code against the actual vanilla game corpus to verify byte-for-byte roundtrip behavior, surface format quirks that only show up at scale, and pull authoritative reference data out of a real install for engine-audit and decoder work. Currently covers MDL/MDX models and 2DA table inspection; structured to grow additional format subcommands as they're needed.
 
 ## Usage
 
-The CLI groups subcommands by format. Today only MDL is wired up:
+The CLI groups subcommands by format.
+
+### MDL/MDX
 
 ```bash
 # Pull a single MDL+MDX pair out of game archives
@@ -27,7 +29,14 @@ vanilla-inspector mdl ascii-corpus <GAME_DIR>
 vanilla-inspector mdl rewrite-all <GAME_DIR> <OUTPUT_DIR>
 ```
 
-`<GAME_DIR>` is the K1 installation root (the directory holding `chitin.key`, `data/`, `modules/`, etc.).
+### 2DA tables
+
+```bash
+# Print a named 2DA as tab-separated values (header row first)
+vanilla-inspector twoda dump <GAME_DIR> <TABLE_NAME>
+```
+
+`<GAME_DIR>` is the K1 installation root (the directory holding `chitin.key`, `data/`, `modules/`, etc.). `<TABLE_NAME>` is the bare 2DA name without the `.2da` extension (e.g. `itempropdef`, `baseitems`, `iprp_abilities`).
 
 ## Why It Lives Here
 

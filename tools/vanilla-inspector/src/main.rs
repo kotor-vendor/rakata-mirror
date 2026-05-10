@@ -3,6 +3,7 @@
 #![warn(clippy::as_conversions)]
 
 mod mdl;
+mod twoda;
 
 use clap::Parser;
 
@@ -13,6 +14,9 @@ enum Cli {
     /// MDL/MDX model format commands.
     #[command(subcommand)]
     Mdl(mdl::MdlCommand),
+    /// 2DA table inspection commands.
+    #[command(subcommand)]
+    Twoda(twoda::TwodaCommand),
 }
 
 fn main() {
@@ -34,6 +38,12 @@ fn main() {
             mdl::MdlCommand::RewriteAll { game_dir, output } => {
                 mdl::rewrite_all::run(&game_dir, &output);
             }
+        },
+        Cli::Twoda(cmd) => match cmd {
+            twoda::TwodaCommand::Dump {
+                game_dir,
+                table_name,
+            } => twoda::dump::run(&game_dir, &table_name),
         },
     }
 }

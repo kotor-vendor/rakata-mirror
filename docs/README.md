@@ -1,24 +1,22 @@
 # Rakata Documentation
 
-This directory contains the source files for the Rakata documentation, built using [mdBook](https://rust-lang.github.io/mdBook/). 
-
-This documentation serves as both a developer reference for the internal Rakata software API as well as an exhaustive, offline-capable evidence log charting the Odyssey engine's file formats and execution behaviors.
+The mdBook source for the Rakata project documentation. Serves as both a developer reference for the workspace API and an offline-readable evidence log of the Odyssey engine's file formats and runtime behavior.
 
 ## Building and Viewing Locally
 
-To view the documentation locally, you will need to install `mdbook`:
+You will need `mdbook`:
 
 ```bash
 cargo install mdbook
 ```
 
-Once installed, you can start a local development server from this directory:
+From this directory, run a local development server:
 
 ```bash
 mdbook serve --open
 ```
 
-Or you can build the static HTML files directly into the `book/` directory:
+Or build static HTML into `book/`:
 
 ```bash
 mdbook build
@@ -26,10 +24,10 @@ mdbook build
 
 ## Directory Structure
 
-All markdown content is located in the `src/` directory. The structure is broken down by intent:
+All markdown content lives in `src/`. The structure breaks down by intent:
 
-*   **[Rakata Library Overview](src/index.md)**: High-level architectural goals, roadway, contributing guidelines, and software structure.
-*   **[Format Specifications](src/formats/index.md)**: Strict byte-level layouts and structural requirements for working with KOTOR binaries (GFF, MDL, MDX, 2DA, textures, etc).
-*   **[Engine Internals](src/internals/index.md)**: Long-form research notes, execution pipeline tracking (via Ghidra), and case-studies on structural engine/tooling bugs. Serves as the foundational rationale for the `rakata-lint` framework.
+- **[Rakata Library Overview](src/index.md)**: High-level architectural goals, roadmap, contributing guidelines, and software structure.
+- **[Format Specifications](src/formats/index.md)**: Byte-level layouts and structural requirements for K1 binaries (GFF, MDL, MDX, 2DA, textures, etc.).
+- **[Engine Internals](src/internals/index.md)**: Long-form research notes, Ghidra-driven execution traces, and case studies of structural engine / tooling bugs. The foundational rationale behind `rakata-lint`'s rules.
 
-> Note: The overarching table of contents is managed strictly within `src/SUMMARY.md`. Do not break links mapped within this file without updating the summary accordingly.
+> Note: the table of contents lives in `src/SUMMARY.md`. Keep it in sync when adding or moving pages.

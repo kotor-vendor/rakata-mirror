@@ -1,29 +1,35 @@
 # rakata-generics
 
-Higher-level typed wrappers around GFF-backed game resources.
+Typed wrappers around GFF-backed K1 game resources.
 
 ## Scope
 
-This crate builds on `rakata-formats` to provide structured, typed access to complex GFF resources. It handles the details of nested GFF struct conversion, defaulting behavior, and validation.
+Builds on `rakata-formats` to expose the 13 GFF generic resource types as Rust structs. Handles nested struct conversion, defaulting that matches engine behavior, and lossless roundtripping back to GFF bytes. Decoded views layer on top to surface engine semantics that raw integer fields hide.
 
 ## Supported Types
 
 - **`ARE`**: Area configuration and rooms.
 - **`DLG`**: Dialogue trees (nodes, links, animations, stunt cameras).
-- **`GIT`**: Game instance templates (module runtime state: placed creatures, doors, triggers, cameras, etc.).
+- **`GIT`**: Module runtime state (placed creatures, doors, triggers, cameras, etc.).
 - **`IFO`**: Module info (entry position, scripts, area list, expansion packs).
 - **`UTC`**: Creature templates.
 - **`UTD`**: Door templates.
 - **`UTE`**: Encounter templates (spawn settings, creature lists).
 - **`UTI`**: Item templates.
-- **`UTM`**: Merchant/Store templates.
+- **`UTM`**: Merchant / Store templates.
 - **`UTP`**: Placeable templates.
 - **`UTS`**: Sound templates.
 - **`UTT`**: Trigger templates.
 - **`UTW`**: Waypoint templates.
 
+## Decoded Views
+
+The `decoded` module provides resolver-backed views that interpret the raw integer fields the engine writes to disk. UTI is the first format with a decoded view (`Uti::decoded(&mut TwoDaCache) -> UtiDecoded<'_>`); UTC and others follow the same shape as work progresses.
+
+A decoded view walks each property against the user's actually-loaded 2DA tables, so mod-extended property kinds and subtypes surface correctly rather than getting dropped on the floor.
+
 ## Philosophy
 
-- **Typed Models**: Field values are converted to appropriate Rust types (e.g., `bool` instead of `0`/`1` `BYTE`).
-- **Loss-Aware**: Unknown fields or extended properties are preserved in a sidecar structure to ensure lossless roundtripping.
-- **Canonical Defaults**: Default values match the vanilla engine behavior where applicable.
+- **Typed Models**: Field values become appropriate Rust types (e.g., `bool` instead of `0`/`1` `BYTE`).
+- **Loss-Aware**: Unknown or extended fields ride along in a sidecar so byte-for-byte roundtrip survives.
+- **Canonical Defaults**: Default values match vanilla K1 behavior where applicable.

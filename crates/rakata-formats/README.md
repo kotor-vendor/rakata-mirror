@@ -1,10 +1,10 @@
 # rakata-formats
 
-Binary and text format readers/writers for KotOR resources.
+Binary readers and writers for K1 file formats.
 
 ## Scope
 
-Modules in this crate are implementation-focused and designed to support deterministic roundtrip behavior. They provide low-level `read_*` and `write_*` functions and in-memory container types.
+Low-level format I/O. Each module exposes `read_*` and `write_*` functions plus an in-memory container type, with deterministic byte-for-byte roundtrip behavior wherever the engine consumes bytes literally.
 
 ## Supported Formats
 
@@ -14,12 +14,12 @@ Modules in this crate are implementation-focused and designed to support determi
 - **Models/Layout**: `MDL`, `LYT`, `VIS`, `BWM`, `WOK`
 - **Audio**: `WAV` (PCM/ADPCM wrapper handling)
 - **Data Tables**: `2DA`
-- **Misc**: `LTR` (letter combo probabilities)
+- **Misc**: `LTR` (letter combination probabilities)
 - **Schema**: `GffSchema` trait and `FieldSchema` types for engine-derived GFF validation metadata
 
 ## Usage
 
-Each format module exposes standard I/O patterns:
+Each format module exposes the same I/O shape:
 
 ```rust
 // Reading from bytes

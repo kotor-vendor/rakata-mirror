@@ -22,14 +22,17 @@ use crate::diagnostic::LintDiagnostic;
 /// owned [`TwoDaCache`] for parsed 2DA tables. Constructed once by
 /// the caller and threaded through every rule that needs external
 /// context. The 2DA cache is exposed directly as a field; rule code
-/// reaches for it as `ctx.twoda_cache.twoda(name.as_str())` rather
-/// than going through a delegating method.
+/// reaches for it as `ctx.twoda_cache.twoda(tables::PORTRAITS)` for
+/// well-known vanilla tables, or `ctx.twoda_cache.twoda(name.as_str())`
+/// when the name is computed at runtime.
 ///
-/// Single-threaded by design: rules take `&mut LintContext` for
-/// cache-mutating calls and `&LintContext` for read-only ones. The
-/// cache uses no interior mutability and no `Arc<Mutex<_>>`; if a
-/// rule needs data from two 2DAs, it should pull the typed primitives
-/// it needs out of the first borrow before requesting the next.
+/// One `LintContext` is single-threaded -- rules take
+/// `&mut LintContext` for cache-mutating calls and `&LintContext` for
+/// read-only ones, and the cache itself uses no interior mutability.
+/// To lint many files in parallel, give each worker thread its own
+/// `LintContext` sharing the borrowed `&Resolver`. Per-thread caches
+/// fill independently and stay small (the hot set is a handful of
+/// vanilla tables), so they don't need synchronization.
 pub struct LintContext<'a> {
     /// External resource resolver (override / module / chitin tree).
     resolver: &'a Resolver<'a>,

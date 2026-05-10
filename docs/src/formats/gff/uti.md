@@ -91,6 +91,77 @@ A `UtiProperty` carries three indices that point through three separate registry
 - The subtype 2DA listed in `SubTypeResRef` is loaded **lazily on display** via `GetPropertyStrings`, not eagerly at startup. A missing subtype 2DA fails only the call that needs it, not the whole game load.
 - The `Name` column on every level of the dispatch is a TLK strref. The `Label` column on the same row holds a developer-readable identifier (e.g. `Damage_Bonus`) that does not require talktable resolution.
 
+#### Vanilla `itempropdef.2da` Label Reference
+
+The following table lists every label in the vanilla K1 `itempropdef.2da`. The decoder in `rakata_generics::decoded` matches on the `Label` column at the row indexed by `UtiProperty::property_name`. The `Subtype 2DA` column is the file's `SubTypeResRef` cell verbatim (lowercased per the engine's case-insensitive resref handling); an empty cell means the property has no subtype dimension.
+
+The four rows the engine treats as **active** (loaded into the per-character usable-ability table per `IsFriendlyUsableItem`) are marked. Every other row is passive.
+
+| Row | Label | Subtype 2DA | Notes |
+|---:|---|---|---|
+| 0 | `Ability` | `iprp_abilities` | |
+| 1 | `Armor` | -- | AC base bonus |
+| 2 | `ArmorAlignmentGroup` | `iprp_aligngrp` | |
+| 3 | `ArmorDamageType` | `iprp_combatdam` | |
+| 4 | `ArmorRacialGroup` | `racialtypes` | |
+| 5 | `Enhancement` | -- | Enhancement bonus to weapons |
+| 6 | `EnhancementAlignmentGroup` | `iprp_aligngrp` | |
+| 7 | `EnhancementRacialGroup` | `racialtypes` | |
+| 8 | `AttackPenalty` | -- | |
+| 9 | `BonusFeats` | `feat` | |
+| **10** | `CastSpell` | `spells` | **active** |
+| 11 | `Damage` | `iprp_damagetype` | |
+| 12 | `DamageAlignmentGroup` | `iprp_aligngrp` | |
+| 13 | `DamageRacialGroup` | `racialtypes` | |
+| 14 | `DamageImmunity` | `iprp_damagetype` | |
+| 15 | `DamagePenalty` | -- | |
+| 16 | `DamageReduced` | `iprp_protection` | |
+| 17 | `DamageResist` | `iprp_damagetype` | |
+| 18 | `Damage_Vulnerability` | `iprp_damagetype` | |
+| 19 | `DecreaseAbilityScore` | `iprp_abilities` | |
+| 20 | `DecreaseAC` | `iprp_acmodtype` | |
+| 21 | `DecreasedSkill` | `skills` | |
+| 22 | `DamageMelee` | `iprp_combatdam` | |
+| 23 | `DamageRanged` | `iprp_combatdam` | |
+| 24 | `Immunity` | `iprp_immunity` | |
+| 25 | `ImprovedMagicResist` | -- | |
+| 26 | `ImprovedSavingThrows` | `iprp_saveelement` | |
+| 27 | `ImprovedSavingThrowsSpecific` | `iprp_savingthrow` | |
+| 28 | `Keen` | -- | |
+| 29 | `Light` | -- | |
+| 30 | `Mighty` | -- | |
+| 31 | `DamageNone` | -- | |
+| 32 | `OnHit` | `iprp_onhit` | |
+| 33 | `ReducedSavingThrows` | `iprp_saveelement` | |
+| 34 | `ReducedSpecificSavingThrow` | `iprp_savingthrow` | |
+| 35 | `Regeneration` | -- | |
+| 36 | `Skill` | `skills` | |
+| **37** | `ThievesTools` | -- | **active** |
+| 38 | `AttackBonus` | -- | |
+| 39 | `AttackBonusAlignmentGroup` | `iprp_aligngrp` | |
+| 40 | `AttackBonusRacialGroup` | `racialtypes` | |
+| 41 | `ToHitPenalty` | -- | |
+| 42 | `UnlimitedAmmo` | `iprp_ammotype` | |
+| 43 | `UseLimitationAlignmentGroup` | `iprp_aligngrp` | |
+| 44 | `UseLimitationClass` | `classes` | |
+| 45 | `UseLimitationRacial` | `racialtypes` | |
+| **46** | `Trap` | `traps` | **active** |
+| 47 | `True_Seeing` | -- | |
+| 48 | `OnMonsterHit` | `iprp_monsterhit` | |
+| 49 | `Massive_Criticals` | -- | |
+| 50 | `Freedom_of_Movement` | -- | |
+| 51 | `Monster_damage` | -- | |
+| 52 | `Special_Walk` | `iprp_walk` | |
+| **53** | `Computer_Spike` | -- | **active** |
+| 54 | `Regeneration_Force_Points` | -- | |
+| 55 | `Blaster_Bolt_Deflect_Increase` | -- | |
+| 56 | `Blaster_Bolt_Defect_Decrease` | -- | Vanilla typo (`Defect` not `Deflect`); decoder must match the file spelling exactly. |
+| 57 | `Use_Limitation_Feat` | `feat` | |
+| 58 | `Droid_Repair_Kit` | -- | |
+| 59 | `Disguise` | `appearance` | |
+
+Mod content extends this table with rows past index 59. The decoder's typed-variant dispatch matches by `Label`, so a mod-added kind surfaces as `DecodedProperty::Unknown { property_label: Some("ModLabel"), .. }` instead of as a dispatch hole.
+
 #### Legacy & Ignored Data
 
 | Finding Type | Explanation |

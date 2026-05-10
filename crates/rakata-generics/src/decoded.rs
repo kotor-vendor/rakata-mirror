@@ -82,6 +82,63 @@ pub enum DecodedProperty {
         /// per-property `iprp_*.2da`).
         cost_value: u16,
     },
+    /// Damage bonus property (vanilla `itempropdef.2da` label
+    /// `Damage`, row 11). The subtype identifies which damage type
+    /// (Bludgeoning, Slashing, Acid, Cold, ...) the bonus applies to;
+    /// the cost fields carry the magnitude reference into the
+    /// cost-table dispatch chain.
+    ///
+    /// Distinct from `Damage_Vulnerability` (row 18) and the
+    /// alignment/race-conditional `DamageAlignmentGroup` /
+    /// `DamageRacialGroup` kinds, which remain in `Unknown`.
+    DamageBonus {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Damage` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `iprp_damagetype.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Damage immunity property (vanilla `itempropdef.2da` label
+    /// `DamageImmunity`, row 14). The subtype identifies which damage
+    /// type the immunity applies to; the cost fields carry the
+    /// percentage reference into the cost-table dispatch chain.
+    DamageImmunity {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `DamageImmunity` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `iprp_damagetype.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Damage resistance property (vanilla `itempropdef.2da` label
+    /// `DamageResist`, row 17). The subtype identifies which damage
+    /// type the resistance applies to; the cost fields carry the
+    /// soak-amount reference into the cost-table dispatch chain.
+    ///
+    /// Distinct from `DamageReduced` (row 16, backed by
+    /// `iprp_protection.2da` rather than `iprp_damagetype.2da`),
+    /// which remains in `Unknown`.
+    DamageResistance {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `DamageResist` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `iprp_damagetype.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
     /// Property kind for which no typed variant exists yet, or whose
     /// `PropertyName` does not resolve in `itempropdef.2da`. Carries
     /// every raw field so consumers can still introspect or
@@ -137,6 +194,21 @@ impl DecodedProperty {
                 ..
             }
             | DecodedProperty::SaveBonus {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::DamageBonus {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::DamageImmunity {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::DamageResistance {
                 property_id,
                 subtype_id,
                 ..
@@ -243,6 +315,24 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
             cost_value: p.cost_value,
         },
         Some("ImprovedSavingThrows") => DecodedProperty::SaveBonus {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("Damage") => DecodedProperty::DamageBonus {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("DamageImmunity") => DecodedProperty::DamageImmunity {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("DamageResist") => DecodedProperty::DamageResistance {
             property_id: p.property_name,
             subtype_id: p.subtype,
             cost_table: p.cost_table,
@@ -668,6 +758,195 @@ mod tests {
     }
 
     #[test]
+    fn damage_bonus_label_routes_to_typed_variant() {
+        // Vanilla itempropdef row 11 carries the label `Damage`. The
+        // decoder routes that property to the typed DamageBonus
+        // variant rather than Unknown.
+        let table = itempropdef_with_labels(&[(11, "Damage")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut shaped = property(11, 5);
+        shaped.cost_table = 4;
+        shaped.cost_value = 2;
+        let uti = Uti {
+            properties: vec![shaped],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::DamageBonus {
+            property_id,
+            subtype_id,
+            cost_table,
+            cost_value,
+        } = &view.properties()[0]
+        else {
+            panic!("expected DamageBonus variant for `Damage` label");
+        };
+        assert_eq!(*property_id, 11);
+        assert_eq!(*subtype_id, 5);
+        assert_eq!(*cost_table, 4);
+        assert_eq!(*cost_value, 2);
+    }
+
+    #[test]
+    fn damage_bonus_does_not_match_vulnerability_or_conditional_kinds() {
+        // Vanilla rows 12 (`DamageAlignmentGroup`), 13
+        // (`DamageRacialGroup`), and 18 (`Damage_Vulnerability`) sit
+        // adjacent to `Damage` in itempropdef. None of them belong in
+        // DamageBonus; all must fall through to Unknown.
+        let table = itempropdef_with_labels(&[
+            (12, "DamageAlignmentGroup"),
+            (13, "DamageRacialGroup"),
+            (18, "Damage_Vulnerability"),
+        ]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(12, 0), property(13, 0), property(18, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        for prop in view.properties() {
+            assert!(
+                matches!(prop, DecodedProperty::Unknown { .. }),
+                "expected Unknown for non-Damage label, got {prop:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn damage_immunity_label_routes_to_typed_variant() {
+        let table = itempropdef_with_labels(&[(14, "DamageImmunity")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(14, 7)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::DamageImmunity {
+            property_id,
+            subtype_id,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected DamageImmunity variant for `DamageImmunity` label");
+        };
+        assert_eq!(*property_id, 14);
+        assert_eq!(*subtype_id, 7);
+    }
+
+    #[test]
+    fn damage_resistance_label_routes_to_typed_variant() {
+        // Vanilla label is `DamageResist` (no `-ance` suffix), and
+        // that's what the decoder must match.
+        let table = itempropdef_with_labels(&[(17, "DamageResist")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(17, 3)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::DamageResistance {
+            property_id,
+            subtype_id,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected DamageResistance variant for `DamageResist` label");
+        };
+        assert_eq!(*property_id, 17);
+        assert_eq!(*subtype_id, 3);
+    }
+
+    #[test]
+    fn damage_resistance_does_not_match_damage_reduced() {
+        // Vanilla row 16 is `DamageReduced`, backed by
+        // iprp_protection.2da rather than iprp_damagetype.2da. The
+        // DamageResistance arm must not absorb it; the decoder routes
+        // it to Unknown until it gets its own typed variant.
+        let table = itempropdef_with_labels(&[(16, "DamageReduced")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(16, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
+            panic!("expected Unknown variant for `DamageReduced`");
+        };
+        assert_eq!(property_label.as_deref(), Some("DamageReduced"));
+    }
+
+    #[test]
+    fn damage_family_subtype_labels_resolve_via_iprp_damagetype() {
+        // All three damage-family variants share the iprp_damagetype
+        // subtype 2DA. Verify the subtype_label helper resolves each
+        // through that table.
+        let propdef = itempropdef_with_subtypes(&[
+            (11, "Damage", "iprp_damagetype"),
+            (14, "DamageImmunity", "iprp_damagetype"),
+            (17, "DamageResist", "iprp_damagetype"),
+        ]);
+        let damagetype = subtype_2da(&[
+            (0, "Bludgeoning"),
+            (1, "Slashing"),
+            (2, "Piercing"),
+            (5, "Acid"),
+            (6, "Cold"),
+        ]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "iprp_damagetype", &damagetype);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let bonus = DecodedProperty::DamageBonus {
+            property_id: 11,
+            subtype_id: 5,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(bonus.subtype_label(&mut cache).as_deref(), Some("Acid"));
+
+        let immunity = DecodedProperty::DamageImmunity {
+            property_id: 14,
+            subtype_id: 6,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(immunity.subtype_label(&mut cache).as_deref(), Some("Cold"));
+
+        let resistance = DecodedProperty::DamageResistance {
+            property_id: 17,
+            subtype_id: 1,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            resistance.subtype_label(&mut cache).as_deref(),
+            Some("Slashing")
+        );
+    }
+
+    #[test]
     fn properties_accessor_preserves_source_order() {
         let uti = Uti {
             properties: vec![property(7, 0), property(0, 0), property(45, 0)],
@@ -683,6 +962,9 @@ mod tests {
             .map(|prop| match prop {
                 DecodedProperty::AbilityBonus { property_id, .. }
                 | DecodedProperty::SaveBonus { property_id, .. }
+                | DecodedProperty::DamageBonus { property_id, .. }
+                | DecodedProperty::DamageImmunity { property_id, .. }
+                | DecodedProperty::DamageResistance { property_id, .. }
                 | DecodedProperty::Unknown { property_id, .. } => *property_id,
             })
             .collect();

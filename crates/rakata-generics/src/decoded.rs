@@ -175,6 +175,66 @@ pub enum DecodedProperty {
         /// per-property `iprp_*.2da`).
         cost_value: u16,
     },
+    /// Cast-spell active property (vanilla `itempropdef.2da` label
+    /// `CastSpell`, row 10). The engine routes this property into
+    /// the per-character usable-ability table (one of four
+    /// hardcoded "active" rows alongside `ThievesTools`, `Trap`, and
+    /// `Computer_Spike`). The subtype identifies which spell from
+    /// `spells.2da` the item casts.
+    ///
+    /// Active properties differ from passive ones in that the
+    /// `useable` and `uses_per_day` fields are load-bearing rather
+    /// than ignored. Both are decoded with the engine's defaults
+    /// applied:
+    /// - `useable` defaults to `true` for active properties when
+    ///   absent from the GFF; `false` only when explicitly set.
+    /// - `uses_per_day` decodes the `0xFF` engine sentinel into
+    ///   `None` (meaning "unlimited / not constrained"); explicit
+    ///   non-sentinel values come through as `Some(N)`.
+    CastSpell {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `CastSpell` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `spells.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+        /// Whether the item can be activated. `true` when the GFF
+        /// omits `Useable` (engine default for active properties)
+        /// or sets it to a non-zero value; `false` when explicitly
+        /// disabled.
+        useable: bool,
+        /// Daily-use cap. `None` when the GFF omits `UsesPerDay`
+        /// or stores the engine sentinel `0xFF` ("not set / no
+        /// limit"); `Some(N)` for explicit caps.
+        uses_per_day: Option<u8>,
+    },
+    /// Trap active property (vanilla `itempropdef.2da` label
+    /// `Trap`, row 46). Routed into the active-property table
+    /// alongside `CastSpell`. The subtype identifies which trap
+    /// from `traps.2da` deploys.
+    ///
+    /// `useable` and `uses_per_day` follow the same active-property
+    /// decoding rules documented on [`Self::CastSpell`].
+    Trap {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Trap` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `traps.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+        /// Whether the item can be activated. See [`Self::CastSpell`].
+        useable: bool,
+        /// Daily-use cap. See [`Self::CastSpell`].
+        uses_per_day: Option<u8>,
+    },
     /// On-hit effect property (vanilla `itempropdef.2da` label
     /// `OnHit`, row 32). The subtype identifies which on-hit effect
     /// (Daze, Stun, Wound, ...) fires when the weapon connects.
@@ -289,6 +349,16 @@ impl DecodedProperty {
                 ..
             }
             | DecodedProperty::OnHit {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::CastSpell {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::Trap {
                 property_id,
                 subtype_id,
                 ..
@@ -438,6 +508,22 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
             param1: p.param1,
             param1_value: p.param1_value,
         },
+        Some("CastSpell") => DecodedProperty::CastSpell {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+            useable: active_useable(p.useable),
+            uses_per_day: active_uses_per_day(p.uses_per_day),
+        },
+        Some("Trap") => DecodedProperty::Trap {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+            useable: active_useable(p.useable),
+            uses_per_day: active_uses_per_day(p.uses_per_day),
+        },
         _ => DecodedProperty::Unknown {
             property_id: p.property_name,
             property_label: label,
@@ -447,6 +533,27 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
             param1: p.param1,
             param1_value: p.param1_value,
         },
+    }
+}
+
+/// Coalesces the engine's "missing GFF field" default for active
+/// properties. Per the Ghidra audit, when an active-property entry
+/// omits `Useable`, the engine defaults the flag to `1` (active);
+/// passive entries default it to `0`. Active variants carry that
+/// default into the decoded model so consumers do not have to know
+/// the kind-specific rule.
+fn active_useable(raw: Option<bool>) -> bool {
+    raw.unwrap_or(true)
+}
+
+/// Coalesces the engine's `0xFF` "not set" sentinel on `UsesPerDay`
+/// into `None`. Both an absent GFF field and an explicit `0xFF`
+/// decode the same way; explicit non-sentinel values pass through
+/// unchanged.
+fn active_uses_per_day(raw: Option<u8>) -> Option<u8> {
+    match raw {
+        Some(0xFF) | None => None,
+        Some(value) => Some(value),
     }
 }
 
@@ -1266,6 +1373,189 @@ mod tests {
         assert!(prop.subtype_label(&mut cache).is_none());
     }
 
+    fn active_property(property_name: u16, subtype: u16) -> UtiProperty {
+        // Variant of `property` for active-property tests: starts with
+        // every active-loop field at "GFF omitted" so each test can opt
+        // into explicit values where it matters.
+        let mut p = property(property_name, subtype);
+        p.useable = None;
+        p.uses_per_day = None;
+        p
+    }
+
+    #[test]
+    fn cast_spell_label_routes_to_typed_variant_with_active_defaults() {
+        // Vanilla itempropdef row 10 carries the label `CastSpell`.
+        // The decoder routes it to CastSpell. With Useable and
+        // UsesPerDay omitted in the GFF, the active-property
+        // defaults apply: useable = true, uses_per_day = None.
+        let table = itempropdef_with_labels(&[(10, "CastSpell")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut shaped = active_property(10, 42);
+        shaped.cost_table = 3;
+        shaped.cost_value = 7;
+        let uti = Uti {
+            properties: vec![shaped],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::CastSpell {
+            property_id,
+            subtype_id,
+            cost_table,
+            cost_value,
+            useable,
+            uses_per_day,
+        } = &view.properties()[0]
+        else {
+            panic!("expected CastSpell variant for `CastSpell` label");
+        };
+        assert_eq!(*property_id, 10);
+        assert_eq!(*subtype_id, 42);
+        assert_eq!(*cost_table, 3);
+        assert_eq!(*cost_value, 7);
+        assert!(*useable);
+        assert!(uses_per_day.is_none());
+    }
+
+    #[test]
+    fn cast_spell_preserves_explicit_useable_false() {
+        // The active-loop default only applies when the GFF omits
+        // Useable. An explicit `Useable=false` must pass through; the
+        // engine treats the item as inactive in that case.
+        let table = itempropdef_with_labels(&[(10, "CastSpell")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut shaped = active_property(10, 0);
+        shaped.useable = Some(false);
+        let uti = Uti {
+            properties: vec![shaped],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::CastSpell { useable, .. } = &view.properties()[0] else {
+            panic!("expected CastSpell variant");
+        };
+        assert!(!*useable);
+    }
+
+    #[test]
+    fn cast_spell_coalesces_uses_per_day_sentinel_into_none() {
+        // The engine's `0xFF` sentinel means "not set"; both an
+        // omitted UsesPerDay and an explicit `0xFF` decode to None.
+        // A non-sentinel cap passes through as Some(N).
+        let table = itempropdef_with_labels(&[(10, "CastSpell")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut sentinel = active_property(10, 0);
+        sentinel.uses_per_day = Some(0xFF);
+        let mut explicit = active_property(10, 0);
+        explicit.uses_per_day = Some(3);
+        let uti = Uti {
+            properties: vec![sentinel, explicit],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::CastSpell { uses_per_day, .. } = &view.properties()[0] else {
+            panic!("expected CastSpell variant for sentinel");
+        };
+        assert!(uses_per_day.is_none());
+
+        let DecodedProperty::CastSpell { uses_per_day, .. } = &view.properties()[1] else {
+            panic!("expected CastSpell variant for explicit cap");
+        };
+        assert_eq!(*uses_per_day, Some(3));
+    }
+
+    #[test]
+    fn cast_spell_subtype_label_resolves_via_spells_2da() {
+        let propdef = itempropdef_with_subtypes(&[(10, "CastSpell", "spells")]);
+        let spells = subtype_2da(&[(0, "Cure_Wounds"), (5, "Force_Push")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "spells", &spells);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::CastSpell {
+            property_id: 10,
+            subtype_id: 5,
+            cost_table: 0,
+            cost_value: 0,
+            useable: true,
+            uses_per_day: None,
+        };
+        assert_eq!(
+            prop.subtype_label(&mut cache).as_deref(),
+            Some("Force_Push")
+        );
+    }
+
+    #[test]
+    fn trap_label_routes_to_typed_variant() {
+        let table = itempropdef_with_labels(&[(46, "Trap")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut shaped = active_property(46, 2);
+        shaped.uses_per_day = Some(1);
+        let uti = Uti {
+            properties: vec![shaped],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::Trap {
+            property_id,
+            subtype_id,
+            useable,
+            uses_per_day,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected Trap variant for `Trap` label");
+        };
+        assert_eq!(*property_id, 46);
+        assert_eq!(*subtype_id, 2);
+        assert!(*useable);
+        assert_eq!(*uses_per_day, Some(1));
+    }
+
+    #[test]
+    fn trap_subtype_label_resolves_via_traps_2da() {
+        let propdef = itempropdef_with_subtypes(&[(46, "Trap", "traps")]);
+        let traps = subtype_2da(&[(0, "Minor_Frag"), (3, "Deadly_Plasma")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "traps", &traps);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::Trap {
+            property_id: 46,
+            subtype_id: 3,
+            cost_table: 0,
+            cost_value: 0,
+            useable: true,
+            uses_per_day: Some(1),
+        };
+        assert_eq!(
+            prop.subtype_label(&mut cache).as_deref(),
+            Some("Deadly_Plasma")
+        );
+    }
+
     #[test]
     fn properties_accessor_preserves_source_order() {
         let uti = Uti {
@@ -1288,6 +1578,8 @@ mod tests {
                 | DecodedProperty::AcBonus { property_id, .. }
                 | DecodedProperty::EnhancementBonus { property_id, .. }
                 | DecodedProperty::OnHit { property_id, .. }
+                | DecodedProperty::CastSpell { property_id, .. }
+                | DecodedProperty::Trap { property_id, .. }
                 | DecodedProperty::Unknown { property_id, .. } => *property_id,
             })
             .collect();

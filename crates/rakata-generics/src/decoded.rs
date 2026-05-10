@@ -139,6 +139,71 @@ pub enum DecodedProperty {
         /// per-property `iprp_*.2da`).
         cost_value: u16,
     },
+    /// Armour-class bonus property (vanilla `itempropdef.2da` label
+    /// `Armor`, row 1). No subtype dimension; the cost fields carry
+    /// the bonus magnitude reference.
+    ///
+    /// `subtype_id` is preserved for shape parity across variants
+    /// even though the engine ignores it for this kind. Vanilla
+    /// content writes 0 here.
+    AcBonus {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Armor` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Enhancement bonus property (vanilla `itempropdef.2da` label
+    /// `Enhancement`, row 5). No subtype dimension; the cost fields
+    /// carry the bonus magnitude reference.
+    EnhancementBonus {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Enhancement` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// On-hit effect property (vanilla `itempropdef.2da` label
+    /// `OnHit`, row 32). The subtype identifies which on-hit effect
+    /// (Daze, Stun, Wound, ...) fires when the weapon connects.
+    ///
+    /// Unlike the other passive variants, OnHit's `param1` /
+    /// `param1_value` fields are load-bearing: they convey the
+    /// effect's magnitude / DC / duration through the
+    /// `iprp_paramtable.2da` dispatch chain. Both fields are
+    /// preserved on the typed variant so consumers do not have to
+    /// fall back to the raw `UtiProperty` to read them.
+    OnHit {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `OnHit` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `iprp_onhit.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+        /// Raw `Param1` id (row index into `iprp_paramtable.2da`).
+        /// Conveys the effect's parameter dimension (DC, magnitude,
+        /// duration depending on the on-hit kind).
+        param1: u8,
+        /// Raw `Param1Value` id (row index into the param-table's
+        /// `iprp_*.2da`).
+        param1_value: u8,
+    },
     /// Property kind for which no typed variant exists yet, or whose
     /// `PropertyName` does not resolve in `itempropdef.2da`. Carries
     /// every raw field so consumers can still introspect or
@@ -209,6 +274,21 @@ impl DecodedProperty {
                 ..
             }
             | DecodedProperty::DamageResistance {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::AcBonus {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::EnhancementBonus {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::OnHit {
                 property_id,
                 subtype_id,
                 ..
@@ -337,6 +417,26 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
             subtype_id: p.subtype,
             cost_table: p.cost_table,
             cost_value: p.cost_value,
+        },
+        Some("Armor") => DecodedProperty::AcBonus {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("Enhancement") => DecodedProperty::EnhancementBonus {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("OnHit") => DecodedProperty::OnHit {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+            param1: p.param1,
+            param1_value: p.param1_value,
         },
         _ => DecodedProperty::Unknown {
             property_id: p.property_name,
@@ -947,6 +1047,226 @@ mod tests {
     }
 
     #[test]
+    fn ac_bonus_label_routes_to_typed_variant() {
+        // Vanilla itempropdef row 1 carries the label `Armor`. The
+        // decoder routes it to AcBonus. The property has no subtype
+        // dimension; subtype_id is preserved for round-trip fidelity
+        // even though the engine ignores it.
+        let table = itempropdef_with_labels(&[(1, "Armor")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut shaped = property(1, 0);
+        shaped.cost_table = 2;
+        shaped.cost_value = 5;
+        let uti = Uti {
+            properties: vec![shaped],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::AcBonus {
+            property_id,
+            subtype_id,
+            cost_table,
+            cost_value,
+        } = &view.properties()[0]
+        else {
+            panic!("expected AcBonus variant for `Armor` label");
+        };
+        assert_eq!(*property_id, 1);
+        assert_eq!(*subtype_id, 0);
+        assert_eq!(*cost_table, 2);
+        assert_eq!(*cost_value, 5);
+    }
+
+    #[test]
+    fn ac_bonus_does_not_match_armor_conditional_kinds() {
+        // Vanilla rows 2 / 3 / 4 (`ArmorAlignmentGroup`,
+        // `ArmorDamageType`, `ArmorRacialGroup`) sit adjacent to
+        // `Armor` and start with the same prefix. None belong in
+        // AcBonus; all must fall through to Unknown.
+        let table = itempropdef_with_labels(&[
+            (2, "ArmorAlignmentGroup"),
+            (3, "ArmorDamageType"),
+            (4, "ArmorRacialGroup"),
+        ]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(2, 0), property(3, 0), property(4, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        for prop in view.properties() {
+            assert!(
+                matches!(prop, DecodedProperty::Unknown { .. }),
+                "expected Unknown for non-Armor label, got {prop:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn enhancement_bonus_label_routes_to_typed_variant() {
+        let table = itempropdef_with_labels(&[(5, "Enhancement")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut shaped = property(5, 0);
+        shaped.cost_table = 2;
+        shaped.cost_value = 3;
+        let uti = Uti {
+            properties: vec![shaped],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::EnhancementBonus {
+            property_id,
+            cost_table,
+            cost_value,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected EnhancementBonus variant for `Enhancement` label");
+        };
+        assert_eq!(*property_id, 5);
+        assert_eq!(*cost_table, 2);
+        assert_eq!(*cost_value, 3);
+    }
+
+    #[test]
+    fn enhancement_bonus_does_not_match_enhancement_conditional_kinds() {
+        // Vanilla rows 6 / 7 (`EnhancementAlignmentGroup`,
+        // `EnhancementRacialGroup`) start with the same prefix as
+        // `Enhancement`. They must not route to EnhancementBonus.
+        let table = itempropdef_with_labels(&[
+            (6, "EnhancementAlignmentGroup"),
+            (7, "EnhancementRacialGroup"),
+        ]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(6, 0), property(7, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        for prop in view.properties() {
+            assert!(matches!(prop, DecodedProperty::Unknown { .. }));
+        }
+    }
+
+    #[test]
+    fn on_hit_label_routes_to_typed_variant_with_param_fields() {
+        // Vanilla itempropdef row 32 carries the label `OnHit`. The
+        // decoder routes it to OnHit and preserves the param fields
+        // (which the engine consumes via iprp_paramtable.2da to convey
+        // the effect's magnitude / DC / duration).
+        let table = itempropdef_with_labels(&[(32, "OnHit")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut shaped = property(32, 4);
+        shaped.cost_table = 25;
+        shaped.cost_value = 1;
+        shaped.param1 = 1;
+        shaped.param1_value = 7;
+        let uti = Uti {
+            properties: vec![shaped],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::OnHit {
+            property_id,
+            subtype_id,
+            cost_table,
+            cost_value,
+            param1,
+            param1_value,
+        } = &view.properties()[0]
+        else {
+            panic!("expected OnHit variant for `OnHit` label");
+        };
+        assert_eq!(*property_id, 32);
+        assert_eq!(*subtype_id, 4);
+        assert_eq!(*cost_table, 25);
+        assert_eq!(*cost_value, 1);
+        assert_eq!(*param1, 1);
+        assert_eq!(*param1_value, 7);
+    }
+
+    #[test]
+    fn on_hit_does_not_match_on_monster_hit() {
+        // Vanilla row 48 is `OnMonsterHit`, a related but distinct
+        // kind that the OnHit arm must not absorb.
+        let table = itempropdef_with_labels(&[(48, "OnMonsterHit")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(48, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
+            panic!("expected Unknown variant for `OnMonsterHit`");
+        };
+        assert_eq!(property_label.as_deref(), Some("OnMonsterHit"));
+    }
+
+    #[test]
+    fn on_hit_subtype_label_resolves_via_iprp_onhit() {
+        let propdef = itempropdef_with_subtypes(&[(32, "OnHit", "iprp_onhit")]);
+        let onhit = subtype_2da(&[(0, "Sleep"), (1, "Daze"), (4, "Stun")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "iprp_onhit", &onhit);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::OnHit {
+            property_id: 32,
+            subtype_id: 4,
+            cost_table: 0,
+            cost_value: 0,
+            param1: 0,
+            param1_value: 0,
+        };
+        assert_eq!(prop.subtype_label(&mut cache).as_deref(), Some("Stun"));
+    }
+
+    #[test]
+    fn ac_bonus_subtype_label_returns_none_for_subtypeless_property() {
+        // `Armor` carries no SubTypeResRef in vanilla. The helper must
+        // short-circuit to None rather than treating subtype_id=0 as a
+        // valid row index against some unrelated table.
+        let propdef = itempropdef_with_subtypes(&[(1, "Armor", "")]);
+        let overrides = override_with_2da("itempropdef", &propdef);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::AcBonus {
+            property_id: 1,
+            subtype_id: 0,
+            cost_table: 2,
+            cost_value: 5,
+        };
+        assert!(prop.subtype_label(&mut cache).is_none());
+    }
+
+    #[test]
     fn properties_accessor_preserves_source_order() {
         let uti = Uti {
             properties: vec![property(7, 0), property(0, 0), property(45, 0)],
@@ -965,6 +1285,9 @@ mod tests {
                 | DecodedProperty::DamageBonus { property_id, .. }
                 | DecodedProperty::DamageImmunity { property_id, .. }
                 | DecodedProperty::DamageResistance { property_id, .. }
+                | DecodedProperty::AcBonus { property_id, .. }
+                | DecodedProperty::EnhancementBonus { property_id, .. }
+                | DecodedProperty::OnHit { property_id, .. }
                 | DecodedProperty::Unknown { property_id, .. } => *property_id,
             })
             .collect();

@@ -43,12 +43,12 @@ use crate::uti::{Uti, UtiProperty};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DecodedProperty {
     /// Ability-score bonus property (vanilla `itempropdef.2da` label
-    /// `Ability_Bonus`). The subtype identifies which ability score
+    /// `Ability`, row 0). The subtype identifies which ability score
     /// the bonus targets; the cost fields carry the magnitude
     /// reference into the cost-table dispatch chain.
     AbilityBonus {
         /// Raw `PropertyName` (the row in `itempropdef.2da` whose
-        /// `label` matched `Ability_Bonus` at decode time).
+        /// `label` matched `Ability` at decode time).
         property_id: u16,
         /// Raw `Subtype` id (row index into `iprp_abilities.2da`).
         /// Vanilla rows: 0=STR, 1=DEX, 2=CON, 3=INT, 4=WIS, 5=CHA.
@@ -208,7 +208,7 @@ impl Uti {
 /// resolved label.
 fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
     match label.as_deref() {
-        Some("Ability_Bonus") => DecodedProperty::AbilityBonus {
+        Some("Ability") => DecodedProperty::AbilityBonus {
             property_id: p.property_name,
             subtype_id: p.subtype,
             cost_table: p.cost_table,
@@ -448,10 +448,10 @@ mod tests {
 
     #[test]
     fn ability_bonus_label_routes_to_typed_variant() {
-        // itempropdef row 0 carries the canonical Ability_Bonus label.
-        // The decoder routes that property to the typed AbilityBonus
+        // Vanilla itempropdef row 0 carries the label `Ability`. The
+        // decoder routes that property to the typed AbilityBonus
         // variant rather than Unknown.
-        let table = itempropdef_with_labels(&[(0, "Ability_Bonus")]);
+        let table = itempropdef_with_labels(&[(0, "Ability")]);
         let overrides = override_with_2da("itempropdef", &table);
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
         let mut cache = TwoDaCache::new(&resolver);
@@ -472,7 +472,7 @@ mod tests {
             cost_value,
         } = &view.properties()[0]
         else {
-            panic!("expected AbilityBonus variant for `Ability_Bonus` label");
+            panic!("expected AbilityBonus variant for `Ability` label");
         };
         assert_eq!(*property_id, 0);
         assert_eq!(*subtype_id, 2); // CON in vanilla iprp_abilities ordering
@@ -485,7 +485,7 @@ mod tests {
         // A mod adds a new ability subtype past the vanilla 0..=5
         // range. The decode still routes to AbilityBonus and the raw
         // subtype id passes through.
-        let table = itempropdef_with_labels(&[(0, "Ability_Bonus")]);
+        let table = itempropdef_with_labels(&[(0, "Ability")]);
         let overrides = override_with_2da("itempropdef", &table);
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
         let mut cache = TwoDaCache::new(&resolver);
@@ -506,7 +506,7 @@ mod tests {
     fn ability_bonus_subtype_label_resolves_via_iprp_abilities() {
         // The subtype_label helper walks itempropdef.SubTypeResRef ->
         // iprp_abilities.label for an AbilityBonus variant.
-        let propdef = itempropdef_with_subtypes(&[(0, "Ability_Bonus", "iprp_abilities")]);
+        let propdef = itempropdef_with_subtypes(&[(0, "Ability", "iprp_abilities")]);
         let abilities = subtype_2da(&[
             (0, "STR"),
             (1, "DEX"),
@@ -628,11 +628,11 @@ mod tests {
 
     #[test]
     fn subtype_label_resolves_full_chain_for_known_property() {
-        // PropertyName 7 -> "Damage_Bonus" -> iprp_damagecost.2da
+        // PropertyName 7 -> "Damage" -> iprp_damagecost.2da
         // Subtype 5 -> "Acid"
         let propdef = itempropdef_with_subtypes(&[
-            (0, "Ability_Bonus", "iprp_abilities"),
-            (7, "Damage_Bonus", "iprp_damagecost"),
+            (0, "Ability", "iprp_abilities"),
+            (7, "Damage", "iprp_damagecost"),
         ]);
         let damagecost = subtype_2da(&[(0, "Bludgeoning"), (5, "Acid")]);
 
@@ -644,7 +644,7 @@ mod tests {
 
         let prop = DecodedProperty::Unknown {
             property_id: 7,
-            property_label: Some("Damage_Bonus".to_string()),
+            property_label: Some("Damage".to_string()),
             subtype: 5,
             cost_table: 0,
             cost_value: 0,
@@ -680,7 +680,7 @@ mod tests {
     fn subtype_label_returns_none_when_subtype_table_resref_is_missing() {
         // Property 99 isn't in itempropdef at all (row absent). No
         // dispatch chain to walk.
-        let propdef = itempropdef_with_subtypes(&[(0, "Ability_Bonus", "iprp_abilities")]);
+        let propdef = itempropdef_with_subtypes(&[(0, "Ability", "iprp_abilities")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
@@ -702,7 +702,7 @@ mod tests {
     fn subtype_label_returns_none_when_subtype_table_cannot_be_loaded() {
         // itempropdef points at iprp_damagecost but no source provides
         // that 2DA. Helper must not panic.
-        let propdef = itempropdef_with_subtypes(&[(7, "Damage_Bonus", "iprp_damagecost")]);
+        let propdef = itempropdef_with_subtypes(&[(7, "Damage", "iprp_damagecost")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
@@ -710,7 +710,7 @@ mod tests {
 
         let prop = DecodedProperty::Unknown {
             property_id: 7,
-            property_label: Some("Damage_Bonus".to_string()),
+            property_label: Some("Damage".to_string()),
             subtype: 0,
             cost_table: 0,
             cost_value: 0,
@@ -723,7 +723,7 @@ mod tests {
     #[test]
     fn subtype_label_returns_none_when_subtype_row_is_out_of_bounds() {
         // Subtype 99 is past the loaded subtype table's row count.
-        let propdef = itempropdef_with_subtypes(&[(7, "Damage_Bonus", "iprp_damagecost")]);
+        let propdef = itempropdef_with_subtypes(&[(7, "Damage", "iprp_damagecost")]);
         let damagecost = subtype_2da(&[(0, "Bludgeoning"), (1, "Slashing")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
@@ -733,7 +733,7 @@ mod tests {
 
         let prop = DecodedProperty::Unknown {
             property_id: 7,
-            property_label: Some("Damage_Bonus".to_string()),
+            property_label: Some("Damage".to_string()),
             subtype: 99,
             cost_table: 0,
             cost_value: 0,
@@ -766,7 +766,7 @@ mod tests {
         // Vanilla iprp_damagecost typically stops short of row 200; a
         // mod adds row 200 carrying a custom label. The helper must
         // surface that label without downgrading to None.
-        let propdef = itempropdef_with_subtypes(&[(7, "Damage_Bonus", "iprp_damagecost")]);
+        let propdef = itempropdef_with_subtypes(&[(7, "Damage", "iprp_damagecost")]);
         let damagecost = subtype_2da(&[(200, "FakeMod_PsionicBurn")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
@@ -776,7 +776,7 @@ mod tests {
 
         let prop = DecodedProperty::Unknown {
             property_id: 7,
-            property_label: Some("Damage_Bonus".to_string()),
+            property_label: Some("Damage".to_string()),
             subtype: 200,
             cost_table: 0,
             cost_value: 0,

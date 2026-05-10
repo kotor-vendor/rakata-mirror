@@ -59,6 +59,29 @@ pub enum DecodedProperty {
         /// per-property `iprp_*.2da`).
         cost_value: u16,
     },
+    /// Universal saving-throw bonus property (vanilla
+    /// `itempropdef.2da` label `ImprovedSavingThrows`, row 26). The
+    /// subtype identifies which save element (Universal, Acid, Cold,
+    /// ...) the bonus applies to; the cost fields carry the magnitude
+    /// reference into the cost-table dispatch chain.
+    ///
+    /// This variant covers `ImprovedSavingThrows` only. The narrower
+    /// `ImprovedSavingThrowsSpecific` (Fortitude/Reflex/Will) and the
+    /// matching `ReducedSavingThrows` / `ReducedSpecificSavingThrow`
+    /// kinds remain in `Unknown` until they get their own typed
+    /// variants.
+    SaveBonus {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `ImprovedSavingThrows` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `iprp_saveelement.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
     /// Property kind for which no typed variant exists yet, or whose
     /// `PropertyName` does not resolve in `itempropdef.2da`. Carries
     /// every raw field so consumers can still introspect or
@@ -109,6 +132,11 @@ impl DecodedProperty {
     pub fn subtype_label(&self, cache: &mut TwoDaCache) -> Option<String> {
         let (property_id, subtype) = match self {
             DecodedProperty::AbilityBonus {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::SaveBonus {
                 property_id,
                 subtype_id,
                 ..
@@ -209,6 +237,12 @@ impl Uti {
 fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
     match label.as_deref() {
         Some("Ability") => DecodedProperty::AbilityBonus {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("ImprovedSavingThrows") => DecodedProperty::SaveBonus {
             property_id: p.property_name,
             subtype_id: p.subtype,
             cost_table: p.cost_table,
@@ -531,6 +565,109 @@ mod tests {
     }
 
     #[test]
+    fn save_bonus_label_routes_to_typed_variant() {
+        // Vanilla itempropdef row 26 carries the label
+        // `ImprovedSavingThrows`. The decoder routes that property to
+        // the typed SaveBonus variant rather than Unknown.
+        let table = itempropdef_with_labels(&[(26, "ImprovedSavingThrows")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut shaped = property(26, 1);
+        shaped.cost_table = 2;
+        shaped.cost_value = 3;
+        let uti = Uti {
+            properties: vec![shaped],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::SaveBonus {
+            property_id,
+            subtype_id,
+            cost_table,
+            cost_value,
+        } = &view.properties()[0]
+        else {
+            panic!("expected SaveBonus variant for `ImprovedSavingThrows` label");
+        };
+        assert_eq!(*property_id, 26);
+        assert_eq!(*subtype_id, 1);
+        assert_eq!(*cost_table, 2);
+        assert_eq!(*cost_value, 3);
+    }
+
+    #[test]
+    fn save_bonus_preserves_raw_subtype_for_mod_extended_rows() {
+        // A mod adds a save element past the vanilla iprp_saveelement
+        // range. The decode still routes to SaveBonus and the raw
+        // subtype id passes through.
+        let table = itempropdef_with_labels(&[(26, "ImprovedSavingThrows")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(26, 200)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::SaveBonus { subtype_id, .. } = &view.properties()[0] else {
+            panic!("expected SaveBonus variant for mod-extended subtype");
+        };
+        assert_eq!(*subtype_id, 200);
+    }
+
+    #[test]
+    fn save_bonus_does_not_match_specific_variant_label() {
+        // Vanilla row 27 is `ImprovedSavingThrowsSpecific`, a distinct
+        // property kind that the SaveBonus arm must not absorb. The
+        // decoder routes it to Unknown until it gets its own variant.
+        let table = itempropdef_with_labels(&[(27, "ImprovedSavingThrowsSpecific")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(27, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
+            panic!("expected Unknown variant for `ImprovedSavingThrowsSpecific`");
+        };
+        assert_eq!(
+            property_label.as_deref(),
+            Some("ImprovedSavingThrowsSpecific")
+        );
+    }
+
+    #[test]
+    fn save_bonus_subtype_label_resolves_via_iprp_saveelement() {
+        // The subtype_label helper walks itempropdef.SubTypeResRef ->
+        // iprp_saveelement.label for a SaveBonus variant.
+        let propdef =
+            itempropdef_with_subtypes(&[(26, "ImprovedSavingThrows", "iprp_saveelement")]);
+        let saveelement = subtype_2da(&[(0, "Universal"), (1, "Acid"), (2, "Cold")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "iprp_saveelement", &saveelement);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::SaveBonus {
+            property_id: 26,
+            subtype_id: 2,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(prop.subtype_label(&mut cache).as_deref(), Some("Cold"));
+    }
+
+    #[test]
     fn properties_accessor_preserves_source_order() {
         let uti = Uti {
             properties: vec![property(7, 0), property(0, 0), property(45, 0)],
@@ -545,6 +682,7 @@ mod tests {
             .iter()
             .map(|prop| match prop {
                 DecodedProperty::AbilityBonus { property_id, .. }
+                | DecodedProperty::SaveBonus { property_id, .. }
                 | DecodedProperty::Unknown { property_id, .. } => *property_id,
             })
             .collect();

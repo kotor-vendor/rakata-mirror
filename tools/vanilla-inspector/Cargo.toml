@@ -10,3 +10,4 @@ clap.workspace = true
 rakata-core.workspace = true
 rakata-extract.workspace = true
 rakata-formats.workspace = true
+rakata-generics.workspace = true

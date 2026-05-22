@@ -139,6 +139,59 @@ pub enum DecodedProperty {
         /// per-property `iprp_*.2da`).
         cost_value: u16,
     },
+    /// Conditional damage bonus against a racial group (vanilla
+    /// `itempropdef.2da` label `DamageRacialGroup`, row 13). The
+    /// subtype identifies which row of `racialtypes.2da` the bonus
+    /// applies against; the cost fields carry the magnitude.
+    DamageRacialGroup {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `DamageRacialGroup` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `racialtypes.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Conditional damage bonus against an alignment group (vanilla
+    /// `itempropdef.2da` label `DamageAlignmentGroup`, row 12). The
+    /// subtype identifies which row of `iprp_aligngrp.2da` the bonus
+    /// applies against; the cost fields carry the magnitude.
+    DamageAlignmentGroup {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `DamageAlignmentGroup` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `iprp_aligngrp.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Conditional enhancement bonus against a racial group (vanilla
+    /// `itempropdef.2da` label `EnhancementRacialGroup`, row 7). The
+    /// subtype identifies which row of `racialtypes.2da` the bonus
+    /// applies against; the cost fields carry the magnitude.
+    ///
+    /// Sibling of `DamageRacialGroup` and shares the `racialtypes.2da`
+    /// dispatch chain. The alignment-group equivalent
+    /// (`EnhancementAlignmentGroup`, row 6) has zero corpus usage in
+    /// vanilla and stays in `Unknown` until a consumer asks.
+    EnhancementRacialGroup {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `EnhancementRacialGroup` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `racialtypes.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
     /// Armour-class bonus property (vanilla `itempropdef.2da` label
     /// `Armor`, row 1). No subtype dimension; the cost fields carry
     /// the bonus magnitude reference.
@@ -492,6 +545,21 @@ impl DecodedProperty {
                 property_id,
                 subtype_id,
                 ..
+            }
+            | DecodedProperty::DamageRacialGroup {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::DamageAlignmentGroup {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::EnhancementRacialGroup {
+                property_id,
+                subtype_id,
+                ..
             } => (*property_id, *subtype_id),
             DecodedProperty::Unknown {
                 property_id,
@@ -683,6 +751,24 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
             cost_value: p.cost_value,
         },
         Some("UseLimitationAlignmentGroup") => DecodedProperty::UseLimitationAlignmentGroup {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("DamageRacialGroup") => DecodedProperty::DamageRacialGroup {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("DamageAlignmentGroup") => DecodedProperty::DamageAlignmentGroup {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("EnhancementRacialGroup") => DecodedProperty::EnhancementRacialGroup {
             property_id: p.property_name,
             subtype_id: p.subtype,
             cost_table: p.cost_table,
@@ -1163,32 +1249,29 @@ mod tests {
     }
 
     #[test]
-    fn damage_bonus_does_not_match_vulnerability_or_conditional_kinds() {
-        // Vanilla rows 12 (`DamageAlignmentGroup`), 13
-        // (`DamageRacialGroup`), and 18 (`Damage_Vulnerability`) sit
-        // adjacent to `Damage` in itempropdef. None of them belong in
-        // DamageBonus; all must fall through to Unknown.
-        let table = itempropdef_with_labels(&[
-            (12, "DamageAlignmentGroup"),
-            (13, "DamageRacialGroup"),
-            (18, "Damage_Vulnerability"),
-        ]);
+    fn damage_bonus_does_not_match_vulnerability_or_unrelated_kinds() {
+        // Vanilla row 18 (`Damage_Vulnerability`) sits adjacent to
+        // `Damage` in itempropdef and shares the prefix. It must not
+        // route to DamageBonus; the decoder leaves it in Unknown
+        // until it gets its own typed variant. The conditional
+        // siblings DamageAlignmentGroup (row 12) and DamageRacialGroup
+        // (row 13) now have their own typed variants and are covered
+        // elsewhere; this test focuses on the prefix-trap case.
+        let table = itempropdef_with_labels(&[(18, "Damage_Vulnerability")]);
         let overrides = override_with_2da("itempropdef", &table);
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
-            properties: vec![property(12, 0), property(13, 0), property(18, 0)],
+            properties: vec![property(18, 0)],
             ..Uti::default()
         };
         let view = uti.decoded(&mut cache);
 
-        for prop in view.properties() {
-            assert!(
-                matches!(prop, DecodedProperty::Unknown { .. }),
-                "expected Unknown for non-Damage label, got {prop:?}"
-            );
-        }
+        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
+            panic!("expected Unknown variant for `Damage_Vulnerability`");
+        };
+        assert_eq!(property_label.as_deref(), Some("Damage_Vulnerability"));
     }
 
     #[test]
@@ -1412,27 +1495,28 @@ mod tests {
     }
 
     #[test]
-    fn enhancement_bonus_does_not_match_enhancement_conditional_kinds() {
-        // Vanilla rows 6 / 7 (`EnhancementAlignmentGroup`,
-        // `EnhancementRacialGroup`) start with the same prefix as
-        // `Enhancement`. They must not route to EnhancementBonus.
-        let table = itempropdef_with_labels(&[
-            (6, "EnhancementAlignmentGroup"),
-            (7, "EnhancementRacialGroup"),
-        ]);
+    fn enhancement_bonus_does_not_match_unused_alignment_sibling() {
+        // Vanilla row 6 (`EnhancementAlignmentGroup`) shares a prefix
+        // with `Enhancement` and has zero corpus usage, so it stays
+        // in Unknown by design. The EnhancementBonus arm must not
+        // absorb it. The sibling `EnhancementRacialGroup` (row 7)
+        // does have corpus usage and has its own typed variant
+        // covered elsewhere.
+        let table = itempropdef_with_labels(&[(6, "EnhancementAlignmentGroup")]);
         let overrides = override_with_2da("itempropdef", &table);
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
-            properties: vec![property(6, 0), property(7, 0)],
+            properties: vec![property(6, 0)],
             ..Uti::default()
         };
         let view = uti.decoded(&mut cache);
 
-        for prop in view.properties() {
-            assert!(matches!(prop, DecodedProperty::Unknown { .. }));
-        }
+        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
+            panic!("expected Unknown variant for `EnhancementAlignmentGroup`");
+        };
+        assert_eq!(property_label.as_deref(), Some("EnhancementAlignmentGroup"));
     }
 
     #[test]
@@ -1945,6 +2029,142 @@ mod tests {
     }
 
     #[test]
+    fn damage_racial_group_label_routes_to_typed_variant() {
+        let table = itempropdef_with_labels(&[(13, "DamageRacialGroup")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut shaped = property(13, 3);
+        shaped.cost_table = 4;
+        shaped.cost_value = 2;
+        let uti = Uti {
+            properties: vec![shaped],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::DamageRacialGroup {
+            property_id,
+            subtype_id,
+            cost_table,
+            cost_value,
+        } = &view.properties()[0]
+        else {
+            panic!("expected DamageRacialGroup variant for `DamageRacialGroup` label");
+        };
+        assert_eq!(*property_id, 13);
+        assert_eq!(*subtype_id, 3);
+        assert_eq!(*cost_table, 4);
+        assert_eq!(*cost_value, 2);
+    }
+
+    #[test]
+    fn damage_alignment_group_label_routes_to_typed_variant() {
+        let table = itempropdef_with_labels(&[(12, "DamageAlignmentGroup")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(12, 4)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::DamageAlignmentGroup {
+            property_id,
+            subtype_id,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected DamageAlignmentGroup variant for `DamageAlignmentGroup` label");
+        };
+        assert_eq!(*property_id, 12);
+        assert_eq!(*subtype_id, 4);
+    }
+
+    #[test]
+    fn enhancement_racial_group_label_routes_to_typed_variant() {
+        let table = itempropdef_with_labels(&[(7, "EnhancementRacialGroup")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(7, 3)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::EnhancementRacialGroup {
+            property_id,
+            subtype_id,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected EnhancementRacialGroup variant for `EnhancementRacialGroup` label");
+        };
+        assert_eq!(*property_id, 7);
+        assert_eq!(*subtype_id, 3);
+    }
+
+    #[test]
+    fn conditional_bonus_family_subtype_labels_resolve_via_their_2das() {
+        // DamageRacialGroup and EnhancementRacialGroup share
+        // `racialtypes.2da`; DamageAlignmentGroup uses
+        // `iprp_aligngrp.2da`. Verify each resolves through the
+        // correct table.
+        let propdef = itempropdef_with_subtypes(&[
+            (7, "EnhancementRacialGroup", "racialtypes"),
+            (12, "DamageAlignmentGroup", "iprp_aligngrp"),
+            (13, "DamageRacialGroup", "racialtypes"),
+        ]);
+        let racial = subtype_2da(&[(0, "Human"), (3, "Wookiee")]);
+        let aligngrp = subtype_2da(&[(0, "Lawful_Good"), (4, "Chaotic_Evil")]);
+
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "racialtypes", &racial);
+        add_2da_entry(&mut overrides, "iprp_aligngrp", &aligngrp);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let damage_racial = DecodedProperty::DamageRacialGroup {
+            property_id: 13,
+            subtype_id: 3,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            damage_racial.subtype_label(&mut cache).as_deref(),
+            Some("Wookiee")
+        );
+
+        let damage_alignment = DecodedProperty::DamageAlignmentGroup {
+            property_id: 12,
+            subtype_id: 4,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            damage_alignment.subtype_label(&mut cache).as_deref(),
+            Some("Chaotic_Evil")
+        );
+
+        let enhancement_racial = DecodedProperty::EnhancementRacialGroup {
+            property_id: 7,
+            subtype_id: 3,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            enhancement_racial.subtype_label(&mut cache).as_deref(),
+            Some("Wookiee")
+        );
+    }
+
+    #[test]
     fn use_limitation_family_subtype_labels_resolve_via_their_2das() {
         // All three use-limitation variants back onto different
         // subtype tables. Verify the helper resolves each through
@@ -2026,6 +2246,9 @@ mod tests {
                 | DecodedProperty::UseLimitationFeat { property_id, .. }
                 | DecodedProperty::UseLimitationRacial { property_id, .. }
                 | DecodedProperty::UseLimitationAlignmentGroup { property_id, .. }
+                | DecodedProperty::DamageRacialGroup { property_id, .. }
+                | DecodedProperty::DamageAlignmentGroup { property_id, .. }
+                | DecodedProperty::EnhancementRacialGroup { property_id, .. }
                 | DecodedProperty::Unknown { property_id, .. } => *property_id,
             })
             .collect();

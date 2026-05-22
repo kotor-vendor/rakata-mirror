@@ -77,7 +77,13 @@ struct GffParser<'a> {
 
 impl<'a> GffParser<'a> {
     fn read_struct(&self, struct_index: usize, depth: usize) -> Result<GffStruct, GffBinaryError> {
-        if depth > self.header.struct_count {
+        // Depth alternates struct -> field -> nested struct, growing by
+        // one per hop. The longest legitimate acyclic path visits each
+        // struct once and reads its fields, so max depth is
+        // 2 * struct_count - 1. Use 2 * struct_count as the trip
+        // bound (saturating for paranoia against malformed headers).
+        let depth_limit = self.header.struct_count.saturating_mul(2);
+        if depth > depth_limit {
             return Err(GffBinaryError::InvalidData(
                 "detected nested struct cycle while reading".into(),
             ));
@@ -857,6 +863,33 @@ mod tests {
 
         let err = read_gff_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, GffBinaryError::InvalidFieldType(99)));
+    }
+
+    #[test]
+    fn accepts_two_struct_gff_with_nested_list_entry() {
+        // Regression for a false-positive cycle-detection trip: when
+        // a GFF has only two structs total (root plus one list entry)
+        // the reader used to reject it with a bogus
+        // "detected nested struct cycle" error because the depth
+        // bound was set to `struct_count` (2) while reading the list
+        // entry's fields legitimately needs depth 3. About a quarter
+        // of vanilla K1 .uti blueprints hit this shape.
+        let mut entry = GffStruct::new(0);
+        entry.push_field("PropertyName", GffValue::UInt16(11));
+        entry.push_field("Subtype", GffValue::UInt16(5));
+
+        let mut root = GffStruct::new(-1);
+        root.push_field("PropertiesList", GffValue::List(vec![entry]));
+
+        let gff = Gff::generic(root);
+        let bytes = write_gff_to_vec(&gff).expect("write should succeed");
+        let parsed = read_gff_from_bytes(&bytes).expect("two-struct GFF should parse");
+
+        let GffValue::List(list) = find_field(&parsed.root, "PropertiesList") else {
+            panic!("PropertiesList should be a list");
+        };
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].field("PropertyName"), Some(&GffValue::UInt16(11)));
     }
 
     #[test]

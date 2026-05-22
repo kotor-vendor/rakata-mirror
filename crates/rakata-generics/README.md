@@ -24,7 +24,13 @@ Builds on `rakata-formats` to expose the 13 GFF generic resource types as Rust s
 
 ## Decoded Views
 
-The `decoded` module provides resolver-backed views that interpret the raw integer fields the engine writes to disk. UTI is the first format with a decoded view (`Uti::decoded(&mut TwoDaCache) -> UtiDecoded<'_>`); UTC and others follow the same shape as work progresses.
+The `decoded` module provides resolver-backed views that interpret the raw integer fields the engine writes to disk. UTI is the first format with a decoded view; UTC and others follow the same shape as work progresses.
+
+Decoded views split into two stages so cross-scope analysis (vanilla vs modded, save / module VFS scoping) is a first-class operation:
+
+- `Uti::project(itempropdef) -> UtiProjection<'_>` -- file-native dispatch of properties into typed variants. Cheap and scope-free; one projection feeds one or many snapshots.
+- `UtiProjection::snapshot(&mut TwoDaCache) -> UtiSnapshot<'_>` -- resolves the projection against a per-scope context, caching baseitems cells and cost-table magnitudes. All query methods on the snapshot are borrow-free `&self` reads.
+- `Uti::snapshot(&mut TwoDaCache) -> UtiSnapshot<'_>` -- single-scope shortcut equivalent to `project(...).snapshot(...)`.
 
 A decoded view walks each property against the user's actually-loaded 2DA tables, so mod-extended property kinds and subtypes surface correctly rather than getting dropped on the floor.
 

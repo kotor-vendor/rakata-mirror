@@ -79,12 +79,17 @@ pub use are::AreMiniGameObstacle;
 pub use are::AreMiniGamePlayer;
 /// Typed nested room model for ARE resources.
 pub use are::AreRoom;
-/// One decoded item-property entry surfaced via [`UtiDecoded`].
+/// One decoded item-property entry surfaced via [`UtiProjection`] /
+/// [`UtiSnapshot`].
 pub use decoded::DecodedProperty;
-/// Categorical filter for [`UtiDecoded::has_property_kind`].
+/// Categorical filter for [`UtiSnapshot::has_property_kind`].
 pub use decoded::PropertyKindFilter;
-/// Decoded view over a [`Uti`].
-pub use decoded::UtiDecoded;
+/// File-native projection of a [`Uti`] (typed-variant dispatch only,
+/// no per-scope resolution).
+pub use decoded::UtiProjection;
+/// Per-scope snapshot of a [`Uti`] built from a [`UtiProjection`] and
+/// a 2DA cache; queries read from cached resolutions and take `&self`.
+pub use decoded::UtiSnapshot;
 /// Reads typed DLG data from a reader.
 pub use dlg::read_dlg;
 /// Reads typed DLG data from bytes.

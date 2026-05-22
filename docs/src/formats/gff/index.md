@@ -45,6 +45,9 @@ While the `gff.md` reference explains the layout of raw GFF nodes, the engine fr
 
 Because `rakata-lint` provides deep behavioral validation over these blueprints natively, we have comprehensively audited how the K1 GOG executable (`swkotor.exe`) maps these layouts into active memory via its `Load*FromGFF` functions.
 
+> [!NOTE]
+> The typed blueprint structs documented below (`Utc`, `Uti`, `Are`, `Git`, `Dlg`, `Ifo`, `Utd`, `Ute`, `Utm`, `Utp`, `Uts`, `Utt`, `Utw`) are **projections** over raw GFF, not replacements. Each `from_gff` extracts only the documented fields and silently drops anything else; `to_gff` writes only those documented fields. The raw `Gff` tree stays alongside the typed view for callers that need byte-exact fidelity. See [Typed Views and Raw GFF](../../architecture.md#typed-views-and-raw-gff) in the architecture guide for the full rationale and the choose-which-layer guidance.
+
 #### The Blueprint Engine Audits
 The audits listed in this section's navigation bar are formal, decompilation-backed blueprints cataloging KOTOR's physical constraints. They document the exact fields, load phrasing, and engine rule evaluations that supersede any generic structural validity. 
 

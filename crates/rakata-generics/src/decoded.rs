@@ -320,6 +320,59 @@ pub enum DecodedProperty {
         /// per-property `iprp_*.2da`).
         cost_value: u16,
     },
+    /// Bonus-feat property (vanilla `itempropdef.2da` label
+    /// `BonusFeats`, row 9). The subtype identifies which row of
+    /// `feat.2da` the item grants while equipped. The cost fields
+    /// are usually unused for this property kind (the engine grants
+    /// the feat directly rather than scaling by magnitude).
+    BonusFeats {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `BonusFeats` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `feat.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Immunity property (vanilla `itempropdef.2da` label `Immunity`,
+    /// row 24). The subtype identifies which row of `iprp_immunity.2da`
+    /// the item grants immunity to (e.g. Mind-Affecting, Paralysis).
+    /// The cost fields carry the immunity strength reference.
+    Immunity {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Immunity` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `iprp_immunity.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Skill bonus property (vanilla `itempropdef.2da` label `Skill`,
+    /// row 36). The subtype identifies which row of `skills.2da`
+    /// (Persuade, Demolitions, ...) gets the bonus; the cost fields
+    /// carry the magnitude.
+    ///
+    /// Distinct from `DecreasedSkill` (row 21, also backed by
+    /// `skills.2da`), which has zero corpus usage in vanilla items
+    /// and stays in `Unknown`.
+    Skill {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Skill` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `skills.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
     /// Feat-restricted use property (vanilla `itempropdef.2da` label
     /// `Use_Limitation_Feat`, row 57). The subtype identifies which
     /// feat from `feat.2da` the wielder must possess to equip or
@@ -677,6 +730,21 @@ impl DecodedProperty {
                 property_id,
                 subtype_id,
                 ..
+            }
+            | DecodedProperty::BonusFeats {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::Immunity {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::Skill {
+                property_id,
+                subtype_id,
+                ..
             } => (*property_id, *subtype_id),
             DecodedProperty::Unknown {
                 property_id,
@@ -916,6 +984,24 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
             cost_value: p.cost_value,
         },
         Some("Monster_damage") => DecodedProperty::MonsterDamage {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("BonusFeats") => DecodedProperty::BonusFeats {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("Immunity") => DecodedProperty::Immunity {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("Skill") => DecodedProperty::Skill {
             property_id: p.property_name,
             subtype_id: p.subtype,
             cost_table: p.cost_table,
@@ -2297,6 +2383,157 @@ mod tests {
     }
 
     #[test]
+    fn bonus_feats_label_routes_to_typed_variant() {
+        let table = itempropdef_with_labels(&[(9, "BonusFeats")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(9, 12)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::BonusFeats {
+            property_id,
+            subtype_id,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected BonusFeats variant for `BonusFeats` label");
+        };
+        assert_eq!(*property_id, 9);
+        assert_eq!(*subtype_id, 12);
+    }
+
+    #[test]
+    fn immunity_label_routes_to_typed_variant() {
+        let table = itempropdef_with_labels(&[(24, "Immunity")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(24, 5)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::Immunity {
+            property_id,
+            subtype_id,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected Immunity variant for `Immunity` label");
+        };
+        assert_eq!(*property_id, 24);
+        assert_eq!(*subtype_id, 5);
+    }
+
+    #[test]
+    fn skill_label_routes_to_typed_variant() {
+        let table = itempropdef_with_labels(&[(36, "Skill")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(36, 2)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::Skill {
+            property_id,
+            subtype_id,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected Skill variant for `Skill` label");
+        };
+        assert_eq!(*property_id, 36);
+        assert_eq!(*subtype_id, 2);
+    }
+
+    #[test]
+    fn skill_does_not_match_decreased_skill_sibling() {
+        // Vanilla row 21 is `DecreasedSkill`, also backed by
+        // `skills.2da`. It has zero corpus usage in vanilla items
+        // and stays in Unknown until a consumer asks; the Skill arm
+        // must not absorb it.
+        let table = itempropdef_with_labels(&[(21, "DecreasedSkill")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(21, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
+            panic!("expected Unknown for `DecreasedSkill`");
+        };
+        assert_eq!(property_label.as_deref(), Some("DecreasedSkill"));
+    }
+
+    #[test]
+    fn misc_2da_backed_singleton_subtype_labels_resolve_via_their_2das() {
+        // BonusFeats -> feat.2da, Immunity -> iprp_immunity.2da,
+        // Skill -> skills.2da. Verify each resolves through the
+        // correct table.
+        let propdef = itempropdef_with_subtypes(&[
+            (9, "BonusFeats", "feat"),
+            (24, "Immunity", "iprp_immunity"),
+            (36, "Skill", "skills"),
+        ]);
+        let feats = subtype_2da(&[(0, "Toughness"), (12, "Force_Sensitive")]);
+        let immunities = subtype_2da(&[(0, "Mind_Affecting"), (5, "Paralysis")]);
+        let skills = subtype_2da(&[(0, "Computer_Use"), (2, "Persuade")]);
+
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "feat", &feats);
+        add_2da_entry(&mut overrides, "iprp_immunity", &immunities);
+        add_2da_entry(&mut overrides, "skills", &skills);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let feat = DecodedProperty::BonusFeats {
+            property_id: 9,
+            subtype_id: 12,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            feat.subtype_label(&mut cache).as_deref(),
+            Some("Force_Sensitive")
+        );
+
+        let immunity = DecodedProperty::Immunity {
+            property_id: 24,
+            subtype_id: 5,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            immunity.subtype_label(&mut cache).as_deref(),
+            Some("Paralysis")
+        );
+
+        let skill = DecodedProperty::Skill {
+            property_id: 36,
+            subtype_id: 2,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(skill.subtype_label(&mut cache).as_deref(), Some("Persuade"));
+    }
+
+    #[test]
     fn use_limitation_feat_label_routes_to_typed_variant() {
         // Vanilla itempropdef row 57 carries the label
         // `Use_Limitation_Feat` (with underscores). The decoder
@@ -2627,6 +2864,9 @@ mod tests {
                 | DecodedProperty::MassiveCriticals { property_id, .. }
                 | DecodedProperty::BlasterBoltDeflectIncrease { property_id, .. }
                 | DecodedProperty::MonsterDamage { property_id, .. }
+                | DecodedProperty::BonusFeats { property_id, .. }
+                | DecodedProperty::Immunity { property_id, .. }
+                | DecodedProperty::Skill { property_id, .. }
                 | DecodedProperty::Unknown { property_id, .. } => *property_id,
             })
             .collect();

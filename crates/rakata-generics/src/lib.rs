@@ -81,6 +81,8 @@ pub use are::AreMiniGamePlayer;
 pub use are::AreRoom;
 /// One decoded item-property entry surfaced via [`UtiDecoded`].
 pub use decoded::DecodedProperty;
+/// Categorical filter for [`UtiDecoded::has_property_kind`].
+pub use decoded::PropertyKindFilter;
 /// Decoded view over a [`Uti`].
 pub use decoded::UtiDecoded;
 /// Reads typed DLG data from a reader.

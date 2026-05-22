@@ -1235,6 +1235,112 @@ impl<'a> UtiDecoded<'a> {
     pub fn model_type(&self) -> Option<u8> {
         self.base_item_info.as_ref().and_then(|b| b.model_type)
     }
+
+    /// Returns `true` when any decoded property on this item falls
+    /// into the given [`PropertyKindFilter`] family.
+    ///
+    /// `Unknown` variants never match any filter; consumers wanting
+    /// to inspect unknown property kinds should walk
+    /// [`Self::properties`] directly. For exact-variant queries (a
+    /// specific kind rather than a family), pattern-match against
+    /// the typed [`DecodedProperty`] variants directly.
+    pub fn has_property_kind(&self, filter: PropertyKindFilter) -> bool {
+        self.decoded_properties
+            .iter()
+            .any(|prop| filter.matches(prop))
+    }
+}
+
+/// Categorical filter for [`UtiDecoded::has_property_kind`].
+///
+/// Each variant maps to a family of typed [`DecodedProperty`]
+/// variants that share a semantic theme (damage modification,
+/// wielder restriction, active-use, etc.). The filters are not
+/// exclusive: `DamageImmunity` and `DamageResistance` count under
+/// [`PropertyKindFilter::Damage`], so an item with one or the other
+/// matches the `Damage` filter.
+///
+/// Property kinds that do not naturally cluster with a family
+/// (`OnHit`, `Light`, `BonusFeats`, `Skill`, `Immunity`,
+/// `Regeneration*`, `Disguise`, `MagicResistBonus`, `Keen`,
+/// `MassiveCriticals`, `BlasterBoltDeflectIncrease`,
+/// `MonsterDamage`, `DamageNone`, `TrueSeeing`) are not surfaced by
+/// any filter; callers needing them pattern-match the typed
+/// variants directly via [`UtiDecoded::properties`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PropertyKindFilter {
+    /// Any damage-family property: `DamageBonus`, `DamageImmunity`,
+    /// `DamageResistance`, `DamageRacialGroup`,
+    /// `DamageAlignmentGroup`, or `DamagePenalty`.
+    Damage,
+    /// Ability-score bonus (`AbilityBonus`).
+    Ability,
+    /// Saving-throw bonus or penalty, universal or specific:
+    /// `SaveBonus`, `SaveBonusSpecific`, `SavePenalty`,
+    /// `SavePenaltySpecific`.
+    Save,
+    /// Attack bonus or penalty: `AttackBonus`,
+    /// `AttackBonusAlignmentGroup`, `AttackPenalty`.
+    Attack,
+    /// Enhancement bonus, flat or conditional: `EnhancementBonus`,
+    /// `EnhancementRacialGroup`, `EnhancementAlignmentGroup`.
+    Enhancement,
+    /// Wielder-restriction property: `UseLimitationFeat`,
+    /// `UseLimitationRacial`, `UseLimitationAlignmentGroup`.
+    UseLimitation,
+    /// Engine-active property routed into the per-character
+    /// usable-ability table: `CastSpell`, `Trap`, `ThievesTools`,
+    /// `ComputerSpike`.
+    Active,
+}
+
+impl PropertyKindFilter {
+    fn matches(self, prop: &DecodedProperty) -> bool {
+        match self {
+            Self::Damage => matches!(
+                prop,
+                DecodedProperty::DamageBonus { .. }
+                    | DecodedProperty::DamageImmunity { .. }
+                    | DecodedProperty::DamageResistance { .. }
+                    | DecodedProperty::DamageRacialGroup { .. }
+                    | DecodedProperty::DamageAlignmentGroup { .. }
+                    | DecodedProperty::DamagePenalty { .. }
+            ),
+            Self::Ability => matches!(prop, DecodedProperty::AbilityBonus { .. }),
+            Self::Save => matches!(
+                prop,
+                DecodedProperty::SaveBonus { .. }
+                    | DecodedProperty::SaveBonusSpecific { .. }
+                    | DecodedProperty::SavePenalty { .. }
+                    | DecodedProperty::SavePenaltySpecific { .. }
+            ),
+            Self::Attack => matches!(
+                prop,
+                DecodedProperty::AttackBonus { .. }
+                    | DecodedProperty::AttackBonusAlignmentGroup { .. }
+                    | DecodedProperty::AttackPenalty { .. }
+            ),
+            Self::Enhancement => matches!(
+                prop,
+                DecodedProperty::EnhancementBonus { .. }
+                    | DecodedProperty::EnhancementRacialGroup { .. }
+                    | DecodedProperty::EnhancementAlignmentGroup { .. }
+            ),
+            Self::UseLimitation => matches!(
+                prop,
+                DecodedProperty::UseLimitationFeat { .. }
+                    | DecodedProperty::UseLimitationRacial { .. }
+                    | DecodedProperty::UseLimitationAlignmentGroup { .. }
+            ),
+            Self::Active => matches!(
+                prop,
+                DecodedProperty::CastSpell { .. }
+                    | DecodedProperty::Trap { .. }
+                    | DecodedProperty::ThievesTools { .. }
+                    | DecodedProperty::ComputerSpike { .. }
+            ),
+        }
+    }
 }
 
 impl Uti {
@@ -4037,6 +4143,159 @@ mod tests {
                 ..Uti::default()
             };
             assert_eq!(uti.decoded(&mut cache).model_type(), Some(expected));
+        }
+    }
+
+    #[test]
+    fn has_property_kind_matches_each_family() {
+        // Build a Uti carrying one property from each family the
+        // filter enum covers, then confirm each filter matches.
+        let table = itempropdef_with_labels(&[
+            (0, "Ability"),
+            (10, "CastSpell"),
+            (11, "Damage"),
+            (26, "ImprovedSavingThrows"),
+            (38, "AttackBonus"),
+            (5, "Enhancement"),
+            (57, "Use_Limitation_Feat"),
+        ]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![
+                property(0, 0),
+                property(10, 0),
+                property(11, 0),
+                property(26, 0),
+                property(38, 0),
+                property(5, 0),
+                property(57, 0),
+            ],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        assert!(view.has_property_kind(PropertyKindFilter::Ability));
+        assert!(view.has_property_kind(PropertyKindFilter::Active));
+        assert!(view.has_property_kind(PropertyKindFilter::Damage));
+        assert!(view.has_property_kind(PropertyKindFilter::Save));
+        assert!(view.has_property_kind(PropertyKindFilter::Attack));
+        assert!(view.has_property_kind(PropertyKindFilter::Enhancement));
+        assert!(view.has_property_kind(PropertyKindFilter::UseLimitation));
+    }
+
+    #[test]
+    fn has_property_kind_returns_false_for_unrepresented_families() {
+        // Item with only an AbilityBonus should match Ability but
+        // none of the other filters.
+        let table = itempropdef_with_labels(&[(0, "Ability")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(0, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        assert!(view.has_property_kind(PropertyKindFilter::Ability));
+        for filter in [
+            PropertyKindFilter::Damage,
+            PropertyKindFilter::Save,
+            PropertyKindFilter::Attack,
+            PropertyKindFilter::Enhancement,
+            PropertyKindFilter::UseLimitation,
+            PropertyKindFilter::Active,
+        ] {
+            assert!(
+                !view.has_property_kind(filter),
+                "unexpected match for {filter:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn has_property_kind_damage_covers_full_damage_family() {
+        // The Damage filter is the broadest: it should match
+        // DamageBonus, DamageImmunity, DamageResistance,
+        // DamageRacialGroup, DamageAlignmentGroup, and DamagePenalty.
+        // (DamageNone is intentionally excluded from the filter set.)
+        let table = itempropdef_with_labels(&[
+            (11, "Damage"),
+            (12, "DamageAlignmentGroup"),
+            (13, "DamageRacialGroup"),
+            (14, "DamageImmunity"),
+            (15, "DamagePenalty"),
+            (17, "DamageResist"),
+        ]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        for row in [11_u16, 12, 13, 14, 15, 17] {
+            let uti = Uti {
+                properties: vec![property(row, 0)],
+                ..Uti::default()
+            };
+            let view = uti.decoded(&mut cache);
+            assert!(
+                view.has_property_kind(PropertyKindFilter::Damage),
+                "expected Damage filter to match row {row}"
+            );
+        }
+    }
+
+    #[test]
+    fn has_property_kind_does_not_match_unknown_variants() {
+        // A property whose label has no typed dispatch arm becomes
+        // Unknown; no filter family includes Unknown.
+        let table = itempropdef_with_labels(&[(200, "FakeMod_GrantsCookies")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(200, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        for filter in [
+            PropertyKindFilter::Damage,
+            PropertyKindFilter::Ability,
+            PropertyKindFilter::Save,
+            PropertyKindFilter::Attack,
+            PropertyKindFilter::Enhancement,
+            PropertyKindFilter::UseLimitation,
+            PropertyKindFilter::Active,
+        ] {
+            assert!(
+                !view.has_property_kind(filter),
+                "Unknown variant should not match {filter:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn has_property_kind_returns_false_for_empty_property_list() {
+        let uti = Uti::default();
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+        let view = uti.decoded(&mut cache);
+
+        for filter in [
+            PropertyKindFilter::Damage,
+            PropertyKindFilter::Ability,
+            PropertyKindFilter::Save,
+            PropertyKindFilter::Attack,
+            PropertyKindFilter::Enhancement,
+            PropertyKindFilter::UseLimitation,
+            PropertyKindFilter::Active,
+        ] {
+            assert!(!view.has_property_kind(filter));
         }
     }
 

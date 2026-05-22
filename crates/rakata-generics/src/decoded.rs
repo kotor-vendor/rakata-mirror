@@ -236,9 +236,8 @@ pub enum DecodedProperty {
     /// applies against; the cost fields carry the magnitude.
     ///
     /// Sibling of `DamageRacialGroup` and shares the `racialtypes.2da`
-    /// dispatch chain. The alignment-group equivalent
-    /// (`EnhancementAlignmentGroup`, row 6) has zero corpus usage in
-    /// vanilla and stays in `Unknown` until a consumer asks.
+    /// dispatch chain. The alignment-group equivalent is
+    /// [`Self::EnhancementAlignmentGroup`].
     EnhancementRacialGroup {
         /// Raw `PropertyName` (the row in `itempropdef.2da` whose
         /// `label` matched `EnhancementRacialGroup` at decode time).
@@ -250,6 +249,83 @@ pub enum DecodedProperty {
         /// Raw `CostValue` id (row index into the cost-table's
         /// per-property `iprp_*.2da`).
         cost_value: u16,
+    },
+    /// Conditional enhancement bonus against an alignment group
+    /// (vanilla `itempropdef.2da` label `EnhancementAlignmentGroup`,
+    /// row 6). The subtype identifies which row of
+    /// `iprp_aligngrp.2da` the bonus applies against; the cost
+    /// fields carry the magnitude. Sibling of
+    /// [`Self::EnhancementRacialGroup`] and [`Self::DamageAlignmentGroup`].
+    EnhancementAlignmentGroup {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `EnhancementAlignmentGroup` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `iprp_aligngrp.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Conditional attack-bonus against an alignment group (vanilla
+    /// `itempropdef.2da` label `AttackBonusAlignmentGroup`, row 39).
+    /// The subtype identifies which row of `iprp_aligngrp.2da` the
+    /// bonus applies against; the cost fields carry the magnitude.
+    AttackBonusAlignmentGroup {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `AttackBonusAlignmentGroup` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `iprp_aligngrp.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// True-seeing property (vanilla `itempropdef.2da` label
+    /// `True_Seeing`, row 47). Grants the wearer the ability to see
+    /// through invisibility / stealth. No subtype dimension; the
+    /// cost fields carry the engine-side magnitude reference.
+    TrueSeeing {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `True_Seeing` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Light-source property (vanilla `itempropdef.2da` label
+    /// `Light`, row 29). Makes the item emit light when equipped or
+    /// dropped. No subtype dimension, but row 29 in `itempropdef.2da`
+    /// declares a `param1resref`, so the engine consumes `param1` /
+    /// `param1_value` to convey brightness or colour parameters.
+    /// Both param fields are preserved on the typed variant so
+    /// consumers do not have to fall back to the raw `UtiProperty`
+    /// to read them.
+    Light {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Light` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+        /// Raw `Param1` id (row index into `iprp_paramtable.2da`).
+        param1: u8,
+        /// Raw `Param1Value` id (row index into the param-table's
+        /// `iprp_*.2da`).
+        param1_value: u8,
     },
     /// Armour-class bonus property (vanilla `itempropdef.2da` label
     /// `Armor`, row 1). No subtype dimension; the cost fields carry
@@ -901,6 +977,26 @@ impl DecodedProperty {
                 subtype_id,
                 ..
             }
+            | DecodedProperty::EnhancementAlignmentGroup {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::AttackBonusAlignmentGroup {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::TrueSeeing {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::Light {
+                property_id,
+                subtype_id,
+                ..
+            }
             | DecodedProperty::AttackBonus {
                 property_id,
                 subtype_id,
@@ -1207,6 +1303,32 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
             cost_table: p.cost_table,
             cost_value: p.cost_value,
         },
+        Some("EnhancementAlignmentGroup") => DecodedProperty::EnhancementAlignmentGroup {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("AttackBonusAlignmentGroup") => DecodedProperty::AttackBonusAlignmentGroup {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("True_Seeing") => DecodedProperty::TrueSeeing {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("Light") => DecodedProperty::Light {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+            param1: p.param1,
+            param1_value: p.param1_value,
+        },
         Some("AttackBonus") => DecodedProperty::AttackBonus {
             property_id: p.property_name,
             subtype_id: p.subtype,
@@ -1297,7 +1419,7 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
             cost_table: p.cost_table,
             cost_value: p.cost_value,
         },
-        // The 24 itempropdef.2da rows below have no vanilla .uti
+        // The itempropdef.2da rows below have no vanilla .uti
         // references per `vanilla-inspector uti property-stats` and
         // fall through to Unknown by design. Anyone needing one can
         // add a typed variant in minutes: the uti.md reference table
@@ -1305,23 +1427,14 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
         //
         // Grouped by family for promotion convenience:
         //   Armor-conditional        : rows 2, 3, 4
-        //   Enhancement-conditional  : row 6
-        //   AttackBonus-conditional  : rows 39, 40
+        //   AttackBonus-conditional  : row 40
         //   Damage extensions        : rows 16, 18, 22, 23
         //   Negative/decrease mirrors: rows 19, 20, 21, 41
         //   Use-limitation extras    : row 44
-        //   Special properties       : 29, 30, 42, 47, 48, 50, 52, 56, 58
+        //   Special properties       : 30, 42, 48, 50, 52, 56, 58
         //
         // Re-run `vanilla-inspector uti property-stats` before
         // promoting any row to confirm this list is still current.
-        //
-        // Note: rows 37 (ThievesTools), 46 (Trap), 53 (Computer_Spike)
-        // are typed despite zero corpus use. The engine hardcodes
-        // PropertyName 10 / 37 / 46 / 53 as its only active-property
-        // rows (loaded into the per-character usable-ability table
-        // per `IsFriendlyUsableItem`); typing all four keeps the
-        // `useable` / `uses_per_day` decoding in one place rather
-        // than scattered between Unknown and the typed variants.
         _ => DecodedProperty::Unknown {
             property_id: p.property_name,
             property_label: label,
@@ -2122,28 +2235,33 @@ mod tests {
     }
 
     #[test]
-    fn enhancement_bonus_does_not_match_unused_alignment_sibling() {
-        // Vanilla row 6 (`EnhancementAlignmentGroup`) shares a prefix
-        // with `Enhancement` and has zero corpus usage, so it stays
-        // in Unknown by design. The EnhancementBonus arm must not
-        // absorb it. The sibling `EnhancementRacialGroup` (row 7)
-        // does have corpus usage and has its own typed variant
-        // covered elsewhere.
-        let table = itempropdef_with_labels(&[(6, "EnhancementAlignmentGroup")]);
+    fn enhancement_bonus_does_not_match_its_conditional_siblings() {
+        // Rows 6 (`EnhancementAlignmentGroup`) and 7
+        // (`EnhancementRacialGroup`) share the `Enhancement` prefix
+        // but are distinct typed variants. The EnhancementBonus arm
+        // must not absorb either; each routes to its own typed kind.
+        let table = itempropdef_with_labels(&[
+            (6, "EnhancementAlignmentGroup"),
+            (7, "EnhancementRacialGroup"),
+        ]);
         let overrides = override_with_2da("itempropdef", &table);
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
-            properties: vec![property(6, 0)],
+            properties: vec![property(6, 0), property(7, 0)],
             ..Uti::default()
         };
         let view = uti.decoded(&mut cache);
 
-        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
-            panic!("expected Unknown variant for `EnhancementAlignmentGroup`");
-        };
-        assert_eq!(property_label.as_deref(), Some("EnhancementAlignmentGroup"));
+        assert!(matches!(
+            view.properties()[0],
+            DecodedProperty::EnhancementAlignmentGroup { .. }
+        ));
+        assert!(matches!(
+            view.properties()[1],
+            DecodedProperty::EnhancementRacialGroup { .. }
+        ));
     }
 
     #[test]
@@ -2583,12 +2701,13 @@ mod tests {
     }
 
     #[test]
-    fn attack_bonus_does_not_match_attack_bonus_conditional_kinds() {
-        // Vanilla rows 39 (`AttackBonusAlignmentGroup`) and 40
-        // (`AttackBonusRacialGroup`) share the `AttackBonus` prefix.
-        // Both have zero corpus usage in vanilla items and stay in
-        // Unknown by design. The AttackBonus arm must not absorb
-        // them.
+    fn attack_bonus_does_not_match_its_conditional_siblings() {
+        // Vanilla row 39 (`AttackBonusAlignmentGroup`) has corpus
+        // usage and is now a typed variant; row 40
+        // (`AttackBonusRacialGroup`) has zero corpus usage and stays
+        // in Unknown. The plain `AttackBonus` arm must not absorb
+        // either: row 39 routes to its own typed kind, row 40 to
+        // Unknown.
         let table = itempropdef_with_labels(&[
             (39, "AttackBonusAlignmentGroup"),
             (40, "AttackBonusRacialGroup"),
@@ -2603,12 +2722,14 @@ mod tests {
         };
         let view = uti.decoded(&mut cache);
 
-        for prop in view.properties() {
-            assert!(
-                matches!(prop, DecodedProperty::Unknown { .. }),
-                "expected Unknown for non-AttackBonus prefix sibling, got {prop:?}"
-            );
-        }
+        assert!(matches!(
+            view.properties()[0],
+            DecodedProperty::AttackBonusAlignmentGroup { .. }
+        ));
+        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[1] else {
+            panic!("expected Unknown for `AttackBonusRacialGroup`");
+        };
+        assert_eq!(property_label.as_deref(), Some("AttackBonusRacialGroup"));
     }
 
     #[test]
@@ -3369,8 +3490,141 @@ mod tests {
     }
 
     #[test]
+    fn newly_visible_alignment_and_special_variants_route_to_typed() {
+        // After the GFF reader's cycle-detection bound was widened
+        // to allow flat one-entry property lists, four more rows
+        // surfaced in the corpus survey and got typed variants:
+        // EnhancementAlignmentGroup (row 6, 5 items),
+        // AttackBonusAlignmentGroup (row 39, 1 item), Light (row 29,
+        // 3 items, with param fields), and TrueSeeing (row 47,
+        // 1 item). Pins routing for all four.
+        let table = itempropdef_with_labels(&[
+            (6, "EnhancementAlignmentGroup"),
+            (29, "Light"),
+            (39, "AttackBonusAlignmentGroup"),
+            (47, "True_Seeing"),
+        ]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut light_prop = property(29, 0);
+        light_prop.param1 = 9;
+        light_prop.param1_value = 4;
+        let uti = Uti {
+            properties: vec![property(6, 2), light_prop, property(39, 3), property(47, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::EnhancementAlignmentGroup {
+            subtype_id: ealignment_subtype,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected EnhancementAlignmentGroup for row 6");
+        };
+        assert_eq!(*ealignment_subtype, 2);
+
+        let DecodedProperty::Light {
+            param1,
+            param1_value,
+            ..
+        } = &view.properties()[1]
+        else {
+            panic!("expected Light for row 29");
+        };
+        assert_eq!(*param1, 9);
+        assert_eq!(*param1_value, 4);
+
+        let DecodedProperty::AttackBonusAlignmentGroup {
+            subtype_id: ab_alignment_subtype,
+            ..
+        } = &view.properties()[2]
+        else {
+            panic!("expected AttackBonusAlignmentGroup for row 39");
+        };
+        assert_eq!(*ab_alignment_subtype, 3);
+
+        assert!(matches!(
+            view.properties()[3],
+            DecodedProperty::TrueSeeing { .. }
+        ));
+    }
+
+    #[test]
+    fn alignment_group_variants_subtype_labels_resolve_via_iprp_aligngrp() {
+        // EnhancementAlignmentGroup (row 6) and
+        // AttackBonusAlignmentGroup (row 39) both back onto
+        // iprp_aligngrp.2da, the same table as the existing
+        // UseLimitationAlignmentGroup and DamageAlignmentGroup
+        // variants. Verify both new variants resolve through it.
+        let propdef = itempropdef_with_subtypes(&[
+            (6, "EnhancementAlignmentGroup", "iprp_aligngrp"),
+            (39, "AttackBonusAlignmentGroup", "iprp_aligngrp"),
+        ]);
+        let aligngrp = subtype_2da(&[(0, "Lawful_Good"), (2, "Neutral"), (4, "Chaotic_Evil")]);
+
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "iprp_aligngrp", &aligngrp);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let enhancement = DecodedProperty::EnhancementAlignmentGroup {
+            property_id: 6,
+            subtype_id: 4,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            enhancement.subtype_label(&mut cache).as_deref(),
+            Some("Chaotic_Evil")
+        );
+
+        let attack = DecodedProperty::AttackBonusAlignmentGroup {
+            property_id: 39,
+            subtype_id: 0,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            attack.subtype_label(&mut cache).as_deref(),
+            Some("Lawful_Good")
+        );
+    }
+
+    #[test]
+    fn light_and_true_seeing_short_circuit_subtype_label() {
+        // Light (row 29) and TrueSeeing (row 47) carry no
+        // SubTypeResRef in vanilla; the helper must return None.
+        let propdef = itempropdef_with_subtypes(&[(29, "Light", ""), (47, "True_Seeing", "")]);
+        let overrides = override_with_2da("itempropdef", &propdef);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let light = DecodedProperty::Light {
+            property_id: 29,
+            subtype_id: 0,
+            cost_table: 0,
+            cost_value: 0,
+            param1: 9,
+            param1_value: 4,
+        };
+        assert!(light.subtype_label(&mut cache).is_none());
+
+        let true_seeing = DecodedProperty::TrueSeeing {
+            property_id: 47,
+            subtype_id: 0,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert!(true_seeing.subtype_label(&mut cache).is_none());
+    }
+
+    #[test]
     fn deferred_zero_use_rows_stay_in_unknown_by_design() {
-        // The decoder intentionally leaves the 24 vanilla itempropdef
+        // The decoder intentionally leaves the vanilla itempropdef
         // rows with no .uti corpus references in Unknown. This test
         // pins a representative subset across the families listed in
         // the deferral comment at the `_ => Unknown` arm in
@@ -3379,14 +3633,11 @@ mod tests {
         // deferral comment.
         let table = itempropdef_with_labels(&[
             (2, "ArmorAlignmentGroup"),
-            (6, "EnhancementAlignmentGroup"),
             (16, "DamageReduced"),
             (19, "DecreaseAbilityScore"),
             (22, "DamageMelee"),
-            (29, "Light"),
-            (39, "AttackBonusAlignmentGroup"),
+            (40, "AttackBonusRacialGroup"),
             (44, "UseLimitationClass"),
-            (47, "True_Seeing"),
             (48, "OnMonsterHit"),
             (56, "Blaster_Bolt_Defect_Decrease"),
         ]);
@@ -3397,14 +3648,11 @@ mod tests {
         let uti = Uti {
             properties: vec![
                 property(2, 0),
-                property(6, 0),
                 property(16, 0),
                 property(19, 0),
                 property(22, 0),
-                property(29, 0),
-                property(39, 0),
+                property(40, 0),
                 property(44, 0),
-                property(47, 0),
                 property(48, 0),
                 property(56, 0),
             ],
@@ -3455,6 +3703,10 @@ mod tests {
                 | DecodedProperty::DamageRacialGroup { property_id, .. }
                 | DecodedProperty::DamageAlignmentGroup { property_id, .. }
                 | DecodedProperty::EnhancementRacialGroup { property_id, .. }
+                | DecodedProperty::EnhancementAlignmentGroup { property_id, .. }
+                | DecodedProperty::AttackBonusAlignmentGroup { property_id, .. }
+                | DecodedProperty::TrueSeeing { property_id, .. }
+                | DecodedProperty::Light { property_id, .. }
                 | DecodedProperty::AttackBonus { property_id, .. }
                 | DecodedProperty::Keen { property_id, .. }
                 | DecodedProperty::MassiveCriticals { property_id, .. }

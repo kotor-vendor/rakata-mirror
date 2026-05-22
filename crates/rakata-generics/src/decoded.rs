@@ -21,6 +21,7 @@
 //! downgraded to `Unknown`.
 
 use rakata_extract::{tables, TwoDaCache};
+use rakata_formats::twoda::TwoDa;
 
 use crate::uti::{Uti, UtiProperty};
 
@@ -1100,10 +1101,70 @@ impl DecodedProperty {
 /// [`Vec<DecodedProperty>`] so per-property queries stay cheap. The
 /// view holds no `&mut TwoDaCache` borrow once constructed -- that
 /// borrow only lives for the duration of [`Uti::decoded`].
+///
+/// Combat / equip queries (`is_weapon`, `is_consumable`,
+/// `equip_slot_mask`, `model_type`) read against a snapshot of the
+/// relevant `baseitems.2da` row taken at decode time. When that 2DA
+/// is unavailable or the item's `base_item` does not resolve to a
+/// row, those queries return `false` / `None` as appropriate.
 #[derive(Debug)]
 pub struct UtiDecoded<'a> {
     uti: &'a Uti,
     decoded_properties: Vec<DecodedProperty>,
+    base_item_info: Option<BaseItemInfo>,
+}
+
+/// Cached subset of a `baseitems.2da` row, taken once at decode
+/// time so the combat / equip queries on [`UtiDecoded`] can answer
+/// without holding a 2DA cache borrow.
+#[derive(Debug, Clone, Copy, Default)]
+struct BaseItemInfo {
+    /// `baseitems.2da#weaponwield` column. `0` means the item is
+    /// not a wielded weapon.
+    weapon_wield: u8,
+    /// `baseitems.2da#stacking` column. Values greater than 1 mark
+    /// the item as stackable (the engine's signal for consumables
+    /// such as stim packs, grenades, and med kits).
+    stacking: u8,
+    /// `baseitems.2da#equipableslots` column, parsed from the
+    /// hex-string form (e.g. `0x00010`). `None` when the cell is
+    /// absent or unparseable.
+    equip_slot_mask: Option<u32>,
+    /// `baseitems.2da#modeltype` column. `None` when the cell is
+    /// absent or unparseable. Vanilla content uses `0`, `1`, or
+    /// `2`.
+    model_type: Option<u8>,
+}
+
+impl BaseItemInfo {
+    /// Reads the row at `base_item` from a parsed `baseitems.2da`.
+    /// Returns `None` if the row does not exist; missing per-cell
+    /// values fall back to the type defaults.
+    fn from_row(table: &TwoDa, base_item: i32) -> Option<Self> {
+        let row = usize::try_from(base_item).ok()?;
+        if row >= table.rows.len() {
+            return None;
+        }
+        Some(Self {
+            weapon_wield: parse_u8_cell(table, row, "weaponwield").unwrap_or(0),
+            stacking: parse_u8_cell(table, row, "stacking").unwrap_or(0),
+            equip_slot_mask: parse_hex_u32_cell(table, row, "equipableslots"),
+            model_type: parse_u8_cell(table, row, "modeltype"),
+        })
+    }
+}
+
+fn parse_u8_cell(table: &TwoDa, row: usize, column: &str) -> Option<u8> {
+    table.cell(row, column).and_then(|s| s.trim().parse().ok())
+}
+
+fn parse_hex_u32_cell(table: &TwoDa, row: usize, column: &str) -> Option<u32> {
+    let raw = table.cell(row, column)?.trim();
+    let stripped = raw
+        .strip_prefix("0x")
+        .or_else(|| raw.strip_prefix("0X"))
+        .unwrap_or(raw);
+    u32::from_str_radix(stripped, 16).ok()
 }
 
 impl<'a> UtiDecoded<'a> {
@@ -1128,6 +1189,52 @@ impl<'a> UtiDecoded<'a> {
     pub fn is_armor(&self) -> bool {
         self.uti.is_armor()
     }
+
+    /// Returns `true` when the item's `baseitems.2da` row marks it
+    /// as a wielded weapon (`weaponwield > 0`).
+    ///
+    /// Returns `false` when `baseitems.2da` is unavailable, the
+    /// `base_item` does not resolve to a row, or the cell is
+    /// missing / unparseable.
+    pub fn is_weapon(&self) -> bool {
+        self.base_item_info
+            .as_ref()
+            .is_some_and(|b| b.weapon_wield > 0)
+    }
+
+    /// Returns `true` when the item is consumable, defined by the
+    /// engine's signal `stacking > 1` (stim packs, grenades, med
+    /// kits all stack; equipment does not).
+    ///
+    /// Returns `false` when `baseitems.2da` is unavailable, the
+    /// `base_item` does not resolve to a row, or the cell is
+    /// missing / unparseable.
+    pub fn is_consumable(&self) -> bool {
+        self.base_item_info.as_ref().is_some_and(|b| b.stacking > 1)
+    }
+
+    /// Returns the item's equipable-slot bitmask from
+    /// `baseitems.2da#equipableslots`, parsed from its hex-string
+    /// form.
+    ///
+    /// Returns `None` when `baseitems.2da` is unavailable, the
+    /// `base_item` does not resolve to a row, or the cell is
+    /// missing / unparseable.
+    pub fn equip_slot_mask(&self) -> Option<u32> {
+        self.base_item_info.as_ref().and_then(|b| b.equip_slot_mask)
+    }
+
+    /// Returns the item's model-type id from
+    /// `baseitems.2da#modeltype`.
+    ///
+    /// The value gates whether the engine consults the UTI's
+    /// `TextureVar` field (only when `model_type == 1` per the
+    /// UTI engine audit). Returns `None` when `baseitems.2da` is
+    /// unavailable, the `base_item` does not resolve to a row, or
+    /// the cell is missing / unparseable.
+    pub fn model_type(&self) -> Option<u8> {
+        self.base_item_info.as_ref().and_then(|b| b.model_type)
+    }
 }
 
 impl Uti {
@@ -1140,20 +1247,29 @@ impl Uti {
     /// malformed `itempropdef.2da` is tolerated: every property
     /// receives the `Unknown` path with `property_label = None`.
     pub fn decoded(&self, cache: &mut TwoDaCache) -> UtiDecoded<'_> {
-        let propdef = cache.twoda(tables::ITEMPROPDEF).ok();
-        let decoded_properties = self
-            .properties
-            .iter()
-            .map(|p| {
-                let label = propdef
-                    .and_then(|table| table.cell(usize::from(p.property_name), "label"))
-                    .map(str::to_string);
-                decode_property(p, label)
-            })
-            .collect();
+        // Inner block releases the itempropdef borrow before the
+        // baseitems lookup. `TwoDaCache::twoda` takes `&mut self` so
+        // two concurrent borrows are not allowed.
+        let decoded_properties = {
+            let propdef = cache.twoda(tables::ITEMPROPDEF).ok();
+            self.properties
+                .iter()
+                .map(|p| {
+                    let label = propdef
+                        .and_then(|table| table.cell(usize::from(p.property_name), "label"))
+                        .map(str::to_string);
+                    decode_property(p, label)
+                })
+                .collect()
+        };
+        let base_item_info = cache
+            .twoda(tables::BASEITEMS)
+            .ok()
+            .and_then(|table| BaseItemInfo::from_row(table, self.base_item));
         UtiDecoded {
             uti: self,
             decoded_properties,
+            base_item_info,
         }
     }
 }
@@ -3756,6 +3872,193 @@ mod tests {
 
         let view = uti.decoded(&mut cache);
         assert!(!view.is_armor());
+    }
+
+    /// Builds a `baseitems.2da` fixture with the columns the combat /
+    /// equip queries read. Each `(row_index, weaponwield, stacking,
+    /// equipableslots, modeltype)` tuple populates one row; intermediate
+    /// rows get blank cells.
+    fn baseitems_with_rows(rows: &[(usize, &str, &str, &str, &str)]) -> TwoDa {
+        let max_row = rows.iter().map(|(idx, ..)| *idx).max().unwrap_or(0);
+        let mut table_rows = Vec::with_capacity(max_row + 1);
+        for row_index in 0..=max_row {
+            let cells = rows
+                .iter()
+                .find(|(idx, ..)| *idx == row_index)
+                .map(|(_, ww, st, eq, mt)| {
+                    vec![
+                        (*ww).to_string(),
+                        (*st).to_string(),
+                        (*eq).to_string(),
+                        (*mt).to_string(),
+                    ]
+                })
+                .unwrap_or_else(|| vec![String::new(); 4]);
+            table_rows.push(TwoDaRow {
+                label: row_index.to_string(),
+                cells,
+            });
+        }
+        TwoDa {
+            headers: vec![
+                "weaponwield".to_string(),
+                "stacking".to_string(),
+                "equipableslots".to_string(),
+                "modeltype".to_string(),
+            ],
+            rows: table_rows,
+        }
+    }
+
+    #[test]
+    fn combat_equip_queries_default_to_safe_values_without_baseitems() {
+        // No `baseitems.2da` in any source: queries return their
+        // documented "we don't know" defaults rather than panicking.
+        let uti = Uti {
+            base_item: 2,
+            ..Uti::default()
+        };
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let view = uti.decoded(&mut cache);
+        assert!(!view.is_weapon());
+        assert!(!view.is_consumable());
+        assert!(view.equip_slot_mask().is_none());
+        assert!(view.model_type().is_none());
+    }
+
+    #[test]
+    fn combat_equip_queries_default_when_base_item_row_is_absent() {
+        // `baseitems.2da` is loaded but does not contain row 99.
+        // Queries should behave as if the table were missing.
+        let table = baseitems_with_rows(&[(2, "2", "1", "0x00030", "0")]);
+        let overrides = override_with_2da("baseitems", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            base_item: 99,
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+        assert!(!view.is_weapon());
+        assert!(!view.is_consumable());
+        assert!(view.equip_slot_mask().is_none());
+        assert!(view.model_type().is_none());
+    }
+
+    #[test]
+    fn is_weapon_reads_weaponwield_column() {
+        // Row 2 in vanilla baseitems is Long_Sword with weaponwield=2.
+        // Row 35 is an armor row with weaponwield blank (-> 0).
+        let table =
+            baseitems_with_rows(&[(2, "2", "1", "0x00030", "0"), (35, "", "1", "0x00018", "0")]);
+        let overrides = override_with_2da("baseitems", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let weapon = Uti {
+            base_item: 2,
+            ..Uti::default()
+        };
+        assert!(weapon.decoded(&mut cache).is_weapon());
+
+        let armor = Uti {
+            base_item: 35,
+            ..Uti::default()
+        };
+        assert!(!armor.decoded(&mut cache).is_weapon());
+    }
+
+    #[test]
+    fn is_consumable_reads_stacking_column() {
+        // Vanilla consumables like stim packs / grenades / med kits
+        // have stacking > 1 (typically 99). Equipment has stacking
+        // exactly 1. The threshold is `> 1`.
+        let table = baseitems_with_rows(&[
+            (60, "0", "99", "0x40000", "0"),
+            (35, "0", "1", "0x00018", "0"),
+        ]);
+        let overrides = override_with_2da("baseitems", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let stim = Uti {
+            base_item: 60,
+            ..Uti::default()
+        };
+        assert!(stim.decoded(&mut cache).is_consumable());
+
+        let armor = Uti {
+            base_item: 35,
+            ..Uti::default()
+        };
+        assert!(!armor.decoded(&mut cache).is_consumable());
+    }
+
+    #[test]
+    fn equip_slot_mask_parses_hex_string_with_or_without_prefix() {
+        // The vanilla cell stores hex with `0x` prefix
+        // (e.g. `0x00030`). Tolerate uppercase prefix and a bare
+        // hex string too, in case mod tables omit the prefix.
+        let table = baseitems_with_rows(&[
+            (2, "2", "1", "0x00030", "0"),
+            (3, "2", "1", "0X00030", "0"),
+            (4, "2", "1", "00030", "0"),
+        ]);
+        let overrides = override_with_2da("baseitems", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        for base in [2, 3, 4] {
+            let uti = Uti {
+                base_item: base,
+                ..Uti::default()
+            };
+            assert_eq!(uti.decoded(&mut cache).equip_slot_mask(), Some(0x0030));
+        }
+    }
+
+    #[test]
+    fn model_type_reads_numeric_column() {
+        let table = baseitems_with_rows(&[
+            (2, "2", "1", "0x00030", "0"),
+            (38, "0", "1", "0x00018", "1"),
+            (75, "0", "1", "0x00400", "2"),
+        ]);
+        let overrides = override_with_2da("baseitems", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        for (base, expected) in [(2, 0_u8), (38, 1), (75, 2)] {
+            let uti = Uti {
+                base_item: base,
+                ..Uti::default()
+            };
+            assert_eq!(uti.decoded(&mut cache).model_type(), Some(expected));
+        }
+    }
+
+    #[test]
+    fn combat_equip_queries_return_field_defaults_for_unparseable_cells() {
+        // A row exists but cells are unparseable (non-numeric). Each
+        // query falls back to its documented safe default rather than
+        // crashing or surfacing garbage.
+        let table = baseitems_with_rows(&[(2, "junk", "stuff", "not-hex", "wat")]);
+        let overrides = override_with_2da("baseitems", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            base_item: 2,
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+        assert!(!view.is_weapon());
+        assert!(!view.is_consumable());
+        assert!(view.equip_slot_mask().is_none());
+        assert!(view.model_type().is_none());
     }
 
     /// Builds an `itempropdef.2da` fixture with both the `label` and

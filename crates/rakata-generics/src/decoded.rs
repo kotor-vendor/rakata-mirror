@@ -82,6 +82,65 @@ pub enum DecodedProperty {
         /// per-property `iprp_*.2da`).
         cost_value: u16,
     },
+    /// Specific saving-throw bonus property (vanilla
+    /// `itempropdef.2da` label `ImprovedSavingThrowsSpecific`, row
+    /// 27). Narrower sibling of [`Self::SaveBonus`]: the subtype
+    /// identifies which specific saving throw (Fortitude, Reflex,
+    /// Will) the bonus applies to, indexed into
+    /// `iprp_savingthrow.2da` rather than the element-based
+    /// `iprp_saveelement.2da`.
+    SaveBonusSpecific {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `ImprovedSavingThrowsSpecific` at decode
+        /// time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `iprp_savingthrow.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Universal saving-throw penalty property (vanilla
+    /// `itempropdef.2da` label `ReducedSavingThrows`, row 33).
+    /// Negative mirror of [`Self::SaveBonus`]: same subtype 2DA
+    /// (`iprp_saveelement`) but the cost fields carry a penalty
+    /// magnitude rather than a bonus.
+    SavePenalty {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `ReducedSavingThrows` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `iprp_saveelement.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Specific saving-throw penalty property (vanilla
+    /// `itempropdef.2da` label `ReducedSpecificSavingThrow`, row 34).
+    /// Negative mirror of [`Self::SaveBonusSpecific`]: same subtype
+    /// 2DA (`iprp_savingthrow`) but the cost fields carry a penalty
+    /// magnitude rather than a bonus.
+    ///
+    /// The vanilla label uses singular `Throw` (where the bonus
+    /// counterpart uses plural `Throws`); the dispatch matches the
+    /// exact vanilla spelling.
+    SavePenaltySpecific {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `ReducedSpecificSavingThrow` at decode
+        /// time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `iprp_savingthrow.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
     /// Damage bonus property (vanilla `itempropdef.2da` label
     /// `Damage`, row 11). The subtype identifies which damage type
     /// (Bludgeoning, Slashing, Acid, Cold, ...) the bonus applies to;
@@ -626,6 +685,21 @@ impl DecodedProperty {
                 subtype_id,
                 ..
             }
+            | DecodedProperty::SaveBonusSpecific {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::SavePenalty {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::SavePenaltySpecific {
+                property_id,
+                subtype_id,
+                ..
+            }
             | DecodedProperty::DamageBonus {
                 property_id,
                 subtype_id,
@@ -848,6 +922,24 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
             cost_value: p.cost_value,
         },
         Some("ImprovedSavingThrows") => DecodedProperty::SaveBonus {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("ImprovedSavingThrowsSpecific") => DecodedProperty::SaveBonusSpecific {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("ReducedSavingThrows") => DecodedProperty::SavePenalty {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("ReducedSpecificSavingThrow") => DecodedProperty::SavePenaltySpecific {
             property_id: p.property_name,
             subtype_id: p.subtype,
             cost_table: p.cost_table,
@@ -1401,28 +1493,50 @@ mod tests {
     }
 
     #[test]
-    fn save_bonus_does_not_match_specific_variant_label() {
-        // Vanilla row 27 is `ImprovedSavingThrowsSpecific`, a distinct
-        // property kind that the SaveBonus arm must not absorb. The
-        // decoder routes it to Unknown until it gets its own variant.
-        let table = itempropdef_with_labels(&[(27, "ImprovedSavingThrowsSpecific")]);
+    fn save_bonus_does_not_match_save_penalty_or_specific_kinds() {
+        // The four save-throw labels split into four distinct typed
+        // variants: SaveBonus (universal positive), SaveBonusSpecific
+        // (per-throw positive), SavePenalty (universal negative),
+        // SavePenaltySpecific (per-throw negative). This test pins
+        // the routing for all four to catch any future regression
+        // that collapses them or mis-routes one into another.
+        let table = itempropdef_with_labels(&[
+            (26, "ImprovedSavingThrows"),
+            (27, "ImprovedSavingThrowsSpecific"),
+            (33, "ReducedSavingThrows"),
+            (34, "ReducedSpecificSavingThrow"),
+        ]);
         let overrides = override_with_2da("itempropdef", &table);
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
-            properties: vec![property(27, 0)],
+            properties: vec![
+                property(26, 0),
+                property(27, 0),
+                property(33, 0),
+                property(34, 0),
+            ],
             ..Uti::default()
         };
         let view = uti.decoded(&mut cache);
 
-        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
-            panic!("expected Unknown variant for `ImprovedSavingThrowsSpecific`");
-        };
-        assert_eq!(
-            property_label.as_deref(),
-            Some("ImprovedSavingThrowsSpecific")
-        );
+        assert!(matches!(
+            view.properties()[0],
+            DecodedProperty::SaveBonus { .. }
+        ));
+        assert!(matches!(
+            view.properties()[1],
+            DecodedProperty::SaveBonusSpecific { .. }
+        ));
+        assert!(matches!(
+            view.properties()[2],
+            DecodedProperty::SavePenalty { .. }
+        ));
+        assert!(matches!(
+            view.properties()[3],
+            DecodedProperty::SavePenaltySpecific { .. }
+        ));
     }
 
     #[test]
@@ -1445,6 +1559,63 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(prop.subtype_label(&mut cache).as_deref(), Some("Cold"));
+    }
+
+    #[test]
+    fn save_throw_family_subtype_labels_resolve_via_their_2das() {
+        // SaveBonus / SavePenalty use `iprp_saveelement.2da` (the
+        // universal element table); SaveBonusSpecific /
+        // SavePenaltySpecific use `iprp_savingthrow.2da` (the
+        // per-throw table). Verify each variant resolves through
+        // the correct table.
+        let propdef = itempropdef_with_subtypes(&[
+            (26, "ImprovedSavingThrows", "iprp_saveelement"),
+            (27, "ImprovedSavingThrowsSpecific", "iprp_savingthrow"),
+            (33, "ReducedSavingThrows", "iprp_saveelement"),
+            (34, "ReducedSpecificSavingThrow", "iprp_savingthrow"),
+        ]);
+        let saveelement = subtype_2da(&[(0, "Universal"), (1, "Acid"), (2, "Cold")]);
+        let savingthrow = subtype_2da(&[(0, "Fortitude"), (1, "Reflex"), (2, "Will")]);
+
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "iprp_saveelement", &saveelement);
+        add_2da_entry(&mut overrides, "iprp_savingthrow", &savingthrow);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let specific_bonus = DecodedProperty::SaveBonusSpecific {
+            property_id: 27,
+            subtype_id: 2,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            specific_bonus.subtype_label(&mut cache).as_deref(),
+            Some("Will")
+        );
+
+        let universal_penalty = DecodedProperty::SavePenalty {
+            property_id: 33,
+            subtype_id: 1,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            universal_penalty.subtype_label(&mut cache).as_deref(),
+            Some("Acid")
+        );
+
+        let specific_penalty = DecodedProperty::SavePenaltySpecific {
+            property_id: 34,
+            subtype_id: 0,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            specific_penalty.subtype_label(&mut cache).as_deref(),
+            Some("Fortitude")
+        );
     }
 
     #[test]
@@ -2843,6 +3014,9 @@ mod tests {
             .map(|prop| match prop {
                 DecodedProperty::AbilityBonus { property_id, .. }
                 | DecodedProperty::SaveBonus { property_id, .. }
+                | DecodedProperty::SaveBonusSpecific { property_id, .. }
+                | DecodedProperty::SavePenalty { property_id, .. }
+                | DecodedProperty::SavePenaltySpecific { property_id, .. }
                 | DecodedProperty::DamageBonus { property_id, .. }
                 | DecodedProperty::DamageImmunity { property_id, .. }
                 | DecodedProperty::DamageResistance { property_id, .. }

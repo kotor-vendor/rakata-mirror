@@ -432,6 +432,127 @@ pub enum DecodedProperty {
         /// per-property `iprp_*.2da`).
         cost_value: u16,
     },
+    /// Flat attack penalty property (vanilla `itempropdef.2da` label
+    /// `AttackPenalty`, row 8). Mirror of [`Self::AttackBonus`]: same
+    /// subtypeless shape, cost fields carry the magnitude of the
+    /// penalty rather than the bonus.
+    AttackPenalty {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `AttackPenalty` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Flat damage penalty property (vanilla `itempropdef.2da` label
+    /// `DamagePenalty`, row 15). Subtypeless mirror of
+    /// [`Self::DamageBonus`]: cost fields carry the penalty
+    /// magnitude.
+    DamagePenalty {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `DamagePenalty` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Magic-resistance bonus (vanilla `itempropdef.2da` label
+    /// `ImprovedMagicResist`, row 25). No subtype dimension; the cost
+    /// fields carry the resist magnitude.
+    MagicResistBonus {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `ImprovedMagicResist` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// No-damage marker property (vanilla `itempropdef.2da` label
+    /// `DamageNone`, row 31). Flags a weapon as dealing no
+    /// damage on hit (used on unarmed strikes, training weapons,
+    /// and similar). No subtype dimension and no meaningful cost
+    /// payload; the fields are preserved for round-trip fidelity.
+    DamageNone {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `DamageNone` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Hit-point regeneration property (vanilla `itempropdef.2da`
+    /// label `Regeneration`, row 35). Restores HP per round while
+    /// equipped. No subtype dimension; the cost fields carry the
+    /// magnitude.
+    ///
+    /// The force-points counterpart [`Self::RegenerationForcePoints`]
+    /// applies to FP rather than HP.
+    Regeneration {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Regeneration` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Force-point regeneration property (vanilla `itempropdef.2da`
+    /// label `Regeneration_Force_Points`, row 54). Restores FP per
+    /// round while equipped. No subtype dimension; the cost fields
+    /// carry the magnitude.
+    RegenerationForcePoints {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Regeneration_Force_Points` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Disguise property (vanilla `itempropdef.2da` label `Disguise`,
+    /// row 59). The subtype identifies which row of `appearance.2da`
+    /// the wearer takes on while the item is equipped (used by mask
+    /// items that change the player's apparent species).
+    Disguise {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Disguise` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `appearance.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
     /// Feat-restricted use property (vanilla `itempropdef.2da` label
     /// `Use_Limitation_Feat`, row 57). The subtype identifies which
     /// feat from `feat.2da` the wielder must possess to equip or
@@ -819,6 +940,41 @@ impl DecodedProperty {
                 property_id,
                 subtype_id,
                 ..
+            }
+            | DecodedProperty::AttackPenalty {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::DamagePenalty {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::MagicResistBonus {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::DamageNone {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::Regeneration {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::RegenerationForcePoints {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::Disguise {
+                property_id,
+                subtype_id,
+                ..
             } => (*property_id, *subtype_id),
             DecodedProperty::Unknown {
                 property_id,
@@ -1099,6 +1255,73 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
             cost_table: p.cost_table,
             cost_value: p.cost_value,
         },
+        Some("AttackPenalty") => DecodedProperty::AttackPenalty {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("DamagePenalty") => DecodedProperty::DamagePenalty {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("ImprovedMagicResist") => DecodedProperty::MagicResistBonus {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("DamageNone") => DecodedProperty::DamageNone {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("Regeneration") => DecodedProperty::Regeneration {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("Regeneration_Force_Points") => DecodedProperty::RegenerationForcePoints {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("Disguise") => DecodedProperty::Disguise {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        // The 24 itempropdef.2da rows below have no vanilla .uti
+        // references per `vanilla-inspector uti property-stats` and
+        // fall through to Unknown by design. Anyone needing one can
+        // add a typed variant in minutes: the uti.md reference table
+        // names each row's label and subtype 2DA.
+        //
+        // Grouped by family for promotion convenience:
+        //   Armor-conditional        : rows 2, 3, 4
+        //   Enhancement-conditional  : row 6
+        //   AttackBonus-conditional  : rows 39, 40
+        //   Damage extensions        : rows 16, 18, 22, 23
+        //   Negative/decrease mirrors: rows 19, 20, 21, 41
+        //   Use-limitation extras    : row 44
+        //   Special properties       : 29, 30, 42, 47, 48, 50, 52, 56, 58
+        //
+        // Re-run `vanilla-inspector uti property-stats` before
+        // promoting any row to confirm this list is still current.
+        //
+        // Note: rows 37 (ThievesTools), 46 (Trap), 53 (Computer_Spike)
+        // are typed despite zero corpus use. The engine hardcodes
+        // PropertyName 10 / 37 / 46 / 53 as its only active-property
+        // rows (loaded into the per-character usable-ability table
+        // per `IsFriendlyUsableItem`); typing all four keeps the
+        // `useable` / `uses_per_day` decoding in one place rather
+        // than scattered between Unknown and the typed variants.
         _ => DecodedProperty::Unknown {
             property_id: p.property_name,
             property_label: label,
@@ -2999,6 +3222,205 @@ mod tests {
     }
 
     #[test]
+    fn low_volume_catchall_variants_route_to_typed_variants() {
+        // Seven low-volume vanilla rows get their own typed variants
+        // in this batch: AttackPenalty (4 items), DamagePenalty (1),
+        // ImprovedMagicResist (4), DamageNone (3), Regeneration (6),
+        // Regeneration_Force_Points (4), and Disguise (2). This test
+        // pins the routing for all seven at once.
+        let table = itempropdef_with_labels(&[
+            (8, "AttackPenalty"),
+            (15, "DamagePenalty"),
+            (25, "ImprovedMagicResist"),
+            (31, "DamageNone"),
+            (35, "Regeneration"),
+            (54, "Regeneration_Force_Points"),
+            (59, "Disguise"),
+        ]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![
+                property(8, 0),
+                property(15, 0),
+                property(25, 0),
+                property(31, 0),
+                property(35, 0),
+                property(54, 0),
+                property(59, 7),
+            ],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        assert!(matches!(
+            view.properties()[0],
+            DecodedProperty::AttackPenalty { .. }
+        ));
+        assert!(matches!(
+            view.properties()[1],
+            DecodedProperty::DamagePenalty { .. }
+        ));
+        assert!(matches!(
+            view.properties()[2],
+            DecodedProperty::MagicResistBonus { .. }
+        ));
+        assert!(matches!(
+            view.properties()[3],
+            DecodedProperty::DamageNone { .. }
+        ));
+        assert!(matches!(
+            view.properties()[4],
+            DecodedProperty::Regeneration { .. }
+        ));
+        assert!(matches!(
+            view.properties()[5],
+            DecodedProperty::RegenerationForcePoints { .. }
+        ));
+        let DecodedProperty::Disguise { subtype_id, .. } = &view.properties()[6] else {
+            panic!("expected Disguise variant for `Disguise` label");
+        };
+        assert_eq!(*subtype_id, 7);
+    }
+
+    #[test]
+    fn low_volume_subtypeless_variants_short_circuit_subtype_label() {
+        // Six of the seven low-volume variants have no SubTypeResRef
+        // in vanilla. The helper must short-circuit to None for each.
+        let propdef = itempropdef_with_subtypes(&[
+            (8, "AttackPenalty", ""),
+            (15, "DamagePenalty", ""),
+            (25, "ImprovedMagicResist", ""),
+            (31, "DamageNone", ""),
+            (35, "Regeneration", ""),
+            (54, "Regeneration_Force_Points", ""),
+        ]);
+        let overrides = override_with_2da("itempropdef", &propdef);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        for prop in [
+            DecodedProperty::AttackPenalty {
+                property_id: 8,
+                subtype_id: 0,
+                cost_table: 0,
+                cost_value: 0,
+            },
+            DecodedProperty::DamagePenalty {
+                property_id: 15,
+                subtype_id: 0,
+                cost_table: 0,
+                cost_value: 0,
+            },
+            DecodedProperty::MagicResistBonus {
+                property_id: 25,
+                subtype_id: 0,
+                cost_table: 0,
+                cost_value: 0,
+            },
+            DecodedProperty::DamageNone {
+                property_id: 31,
+                subtype_id: 0,
+                cost_table: 0,
+                cost_value: 0,
+            },
+            DecodedProperty::Regeneration {
+                property_id: 35,
+                subtype_id: 0,
+                cost_table: 0,
+                cost_value: 0,
+            },
+            DecodedProperty::RegenerationForcePoints {
+                property_id: 54,
+                subtype_id: 0,
+                cost_table: 0,
+                cost_value: 0,
+            },
+        ] {
+            assert!(
+                prop.subtype_label(&mut cache).is_none(),
+                "expected None subtype_label for subtypeless variant, got {prop:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn disguise_subtype_label_resolves_via_appearance_2da() {
+        let propdef = itempropdef_with_subtypes(&[(59, "Disguise", "appearance")]);
+        let appearance = subtype_2da(&[(0, "Human"), (7, "Tusken_Raider")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "appearance", &appearance);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let prop = DecodedProperty::Disguise {
+            property_id: 59,
+            subtype_id: 7,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            prop.subtype_label(&mut cache).as_deref(),
+            Some("Tusken_Raider")
+        );
+    }
+
+    #[test]
+    fn deferred_zero_use_rows_stay_in_unknown_by_design() {
+        // The decoder intentionally leaves the 24 vanilla itempropdef
+        // rows with no .uti corpus references in Unknown. This test
+        // pins a representative subset across the families listed in
+        // the deferral comment at the `_ => Unknown` arm in
+        // `decode_property`. If a future batch types any of these,
+        // remove the corresponding entry here and update the
+        // deferral comment.
+        let table = itempropdef_with_labels(&[
+            (2, "ArmorAlignmentGroup"),
+            (6, "EnhancementAlignmentGroup"),
+            (16, "DamageReduced"),
+            (19, "DecreaseAbilityScore"),
+            (22, "DamageMelee"),
+            (29, "Light"),
+            (39, "AttackBonusAlignmentGroup"),
+            (44, "UseLimitationClass"),
+            (47, "True_Seeing"),
+            (48, "OnMonsterHit"),
+            (56, "Blaster_Bolt_Defect_Decrease"),
+        ]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![
+                property(2, 0),
+                property(6, 0),
+                property(16, 0),
+                property(19, 0),
+                property(22, 0),
+                property(29, 0),
+                property(39, 0),
+                property(44, 0),
+                property(47, 0),
+                property(48, 0),
+                property(56, 0),
+            ],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        for prop in view.properties() {
+            assert!(
+                matches!(prop, DecodedProperty::Unknown { .. }),
+                "expected Unknown for deferred row, got {prop:?}"
+            );
+        }
+    }
+
+    #[test]
     fn properties_accessor_preserves_source_order() {
         let uti = Uti {
             properties: vec![property(7, 0), property(0, 0), property(45, 0)],
@@ -3041,6 +3463,13 @@ mod tests {
                 | DecodedProperty::BonusFeats { property_id, .. }
                 | DecodedProperty::Immunity { property_id, .. }
                 | DecodedProperty::Skill { property_id, .. }
+                | DecodedProperty::AttackPenalty { property_id, .. }
+                | DecodedProperty::DamagePenalty { property_id, .. }
+                | DecodedProperty::MagicResistBonus { property_id, .. }
+                | DecodedProperty::DamageNone { property_id, .. }
+                | DecodedProperty::Regeneration { property_id, .. }
+                | DecodedProperty::RegenerationForcePoints { property_id, .. }
+                | DecodedProperty::Disguise { property_id, .. }
                 | DecodedProperty::Unknown { property_id, .. } => *property_id,
             })
             .collect();

@@ -109,7 +109,24 @@ Because we want our extraction to perfectly mirror vanilla behavior, lookups are
 
 ### Strongly-Typed Data (`rakata-generics`)
 
-When we parse a `.utc` Character file, `rakata-formats` just hands us a raw GFF tree of untyped labels and values. `rakata-generics` wraps those raw data blobs in strongly-typed Rust structs (like `Character`, `Item`, `Door`). This guarantees that if a developer needs to access a character's "Strength" stat, they get a guaranteed `u8` property rather than blindly guessing string handles inside a raw binary tree.
+When we parse a `.utc` Character file, `rakata-formats` just hands us a raw GFF tree of untyped labels and values. `rakata-generics` wraps those raw data blobs in strongly-typed Rust structs (`Utc`, `Uti`, `Are`, `Git`, `Dlg`, `Ifo`, and friends). This guarantees that if a developer needs to access a character's "Strength" stat, they get a guaranteed `u8` property rather than blindly guessing string handles inside a raw binary tree.
+
+#### Typed Views and Raw GFF
+
+These typed structs sit **beside** the raw `Gff` tree, not on top of it. They are projections, not replacements. You construct one with `Uti::from_gff(&gff)` and round-trip back with `uti.to_gff()`; the original `Gff` stays accessible the whole time.
+
+The projection layer follows one load-bearing rule: **model what's enumerated; drop what isn't.** `from_gff` extracts the fields each typed view documents and silently ignores anything else; `to_gff` writes only those documented fields. There is intentionally no `extra_fields: Vec<GffField>` accumulator on `Utc` / `Uti` / `Are` / etc. that would round-trip unmodelled fields through the typed layer.
+
+The reason is correctness. Unmodelled fields often depend semantically on neighbouring fields (a savegame's animation state only makes sense at the exact moment of save; a toolset's custom annotations describe a specific revision). If the typed view silently preserved them while a caller edited a modelled field, the output would be internally inconsistent. The staleness contract is real, but it belongs explicitly with whoever needs byte-exact preservation, not buried inside a layer whose only job is type-safe access to known fields.
+
+This naturally splits into two audiences served by one storage layer:
+
+*   **Tools** (save editor, mod linter, format inspector) reach for the typed views. They want type-safe access to known fields and don't care about unmodelled bytes.
+*   **Engines or byte-fidelity workflows** (a future engine shim, a roundtrip auditor, anyone preserving toolset annotations) work directly with the raw `Gff` from `rakata-formats`. They own the staleness contract explicitly.
+
+The one place where projection meets enumeration-by-design is `rakata_generics::decoded::DecodedProperty`. UTI item properties carry a `PropertyName` that indexes into `itempropdef.2da`, a table mods can extend with new rows. The enum has an `Unknown` variant that preserves the raw fields for one entry within an enumerated list, so an unrecognized property kind still surfaces through the decode pass instead of being dropped. It is a per-entry catch-all, not a struct-level accumulator, and the staleness risk is low because property entries are independent records.
+
+When in doubt: if you need byte-exact preservation across a parse-then-write cycle, work with the raw `Gff`. If you need ergonomic, type-safe access to the fields Rakata has audited, work with the typed view.
 
 ### High-Level Interaction (`rakata-save` & `rakata-lint`)
 

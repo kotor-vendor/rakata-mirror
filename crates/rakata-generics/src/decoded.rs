@@ -175,6 +175,57 @@ pub enum DecodedProperty {
         /// per-property `iprp_*.2da`).
         cost_value: u16,
     },
+    /// Feat-restricted use property (vanilla `itempropdef.2da` label
+    /// `Use_Limitation_Feat`, row 57). The subtype identifies which
+    /// feat from `feat.2da` the wielder must possess to equip or
+    /// activate the item.
+    ///
+    /// Passive property: the engine consults the subtype at equip
+    /// time and rejects use if the wielder lacks the feat. `useable`
+    /// and `uses_per_day` are not consumed for this kind.
+    UseLimitationFeat {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Use_Limitation_Feat` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `feat.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Race-restricted use property (vanilla `itempropdef.2da` label
+    /// `UseLimitationRacial`, row 45). The subtype identifies which
+    /// row of `racialtypes.2da` the wielder must match.
+    UseLimitationRacial {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `UseLimitationRacial` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `racialtypes.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Alignment-restricted use property (vanilla `itempropdef.2da`
+    /// label `UseLimitationAlignmentGroup`, row 43). The subtype
+    /// identifies which row of `iprp_aligngrp.2da` the wielder's
+    /// alignment must satisfy.
+    UseLimitationAlignmentGroup {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `UseLimitationAlignmentGroup` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id (row index into `iprp_aligngrp.2da`).
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
     /// Cast-spell active property (vanilla `itempropdef.2da` label
     /// `CastSpell`, row 10). The engine routes this property into
     /// the per-character usable-ability table (one of four
@@ -426,6 +477,21 @@ impl DecodedProperty {
                 property_id,
                 subtype_id,
                 ..
+            }
+            | DecodedProperty::UseLimitationFeat {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::UseLimitationRacial {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::UseLimitationAlignmentGroup {
+                property_id,
+                subtype_id,
+                ..
             } => (*property_id, *subtype_id),
             DecodedProperty::Unknown {
                 property_id,
@@ -603,6 +669,24 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
             cost_value: p.cost_value,
             useable: active_useable(p.useable),
             uses_per_day: active_uses_per_day(p.uses_per_day),
+        },
+        Some("Use_Limitation_Feat") => DecodedProperty::UseLimitationFeat {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("UseLimitationRacial") => DecodedProperty::UseLimitationRacial {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("UseLimitationAlignmentGroup") => DecodedProperty::UseLimitationAlignmentGroup {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
         },
         _ => DecodedProperty::Unknown {
             property_id: p.property_name,
@@ -1756,6 +1840,164 @@ mod tests {
     }
 
     #[test]
+    fn use_limitation_feat_label_routes_to_typed_variant() {
+        // Vanilla itempropdef row 57 carries the label
+        // `Use_Limitation_Feat` (with underscores). The decoder
+        // routes that property to UseLimitationFeat with the raw
+        // feat row as subtype.
+        let table = itempropdef_with_labels(&[(57, "Use_Limitation_Feat")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(57, 42)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::UseLimitationFeat {
+            property_id,
+            subtype_id,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected UseLimitationFeat variant for `Use_Limitation_Feat` label");
+        };
+        assert_eq!(*property_id, 57);
+        assert_eq!(*subtype_id, 42);
+    }
+
+    #[test]
+    fn use_limitation_racial_label_routes_to_typed_variant() {
+        let table = itempropdef_with_labels(&[(45, "UseLimitationRacial")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(45, 3)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::UseLimitationRacial {
+            property_id,
+            subtype_id,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected UseLimitationRacial variant for `UseLimitationRacial` label");
+        };
+        assert_eq!(*property_id, 45);
+        assert_eq!(*subtype_id, 3);
+    }
+
+    #[test]
+    fn use_limitation_alignment_group_label_routes_to_typed_variant() {
+        let table = itempropdef_with_labels(&[(43, "UseLimitationAlignmentGroup")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(43, 2)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::UseLimitationAlignmentGroup {
+            property_id,
+            subtype_id,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!(
+                "expected UseLimitationAlignmentGroup variant for \
+                 `UseLimitationAlignmentGroup` label"
+            );
+        };
+        assert_eq!(*property_id, 43);
+        assert_eq!(*subtype_id, 2);
+    }
+
+    #[test]
+    fn use_limitation_does_not_match_unused_class_sibling() {
+        // Vanilla row 44 is `UseLimitationClass`, the fourth member
+        // of the family. It has zero corpus usage and is intentionally
+        // left in Unknown until a consumer asks. The other
+        // use-limitation arms must not absorb it.
+        let table = itempropdef_with_labels(&[(44, "UseLimitationClass")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(44, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
+            panic!("expected Unknown variant for `UseLimitationClass`");
+        };
+        assert_eq!(property_label.as_deref(), Some("UseLimitationClass"));
+    }
+
+    #[test]
+    fn use_limitation_family_subtype_labels_resolve_via_their_2das() {
+        // All three use-limitation variants back onto different
+        // subtype tables. Verify the helper resolves each through
+        // the correct 2DA.
+        let propdef = itempropdef_with_subtypes(&[
+            (43, "UseLimitationAlignmentGroup", "iprp_aligngrp"),
+            (45, "UseLimitationRacial", "racialtypes"),
+            (57, "Use_Limitation_Feat", "feat"),
+        ]);
+        let aligngrp = subtype_2da(&[(0, "Lawful_Good"), (4, "Chaotic_Evil")]);
+        let racial = subtype_2da(&[(0, "Human"), (3, "Wookiee")]);
+        let feats = subtype_2da(&[(0, "Toughness"), (42, "Force_Sensitive")]);
+
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "iprp_aligngrp", &aligngrp);
+        add_2da_entry(&mut overrides, "racialtypes", &racial);
+        add_2da_entry(&mut overrides, "feat", &feats);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let alignment = DecodedProperty::UseLimitationAlignmentGroup {
+            property_id: 43,
+            subtype_id: 4,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            alignment.subtype_label(&mut cache).as_deref(),
+            Some("Chaotic_Evil")
+        );
+
+        let racial = DecodedProperty::UseLimitationRacial {
+            property_id: 45,
+            subtype_id: 3,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(racial.subtype_label(&mut cache).as_deref(), Some("Wookiee"));
+
+        let feat = DecodedProperty::UseLimitationFeat {
+            property_id: 57,
+            subtype_id: 42,
+            cost_table: 0,
+            cost_value: 0,
+        };
+        assert_eq!(
+            feat.subtype_label(&mut cache).as_deref(),
+            Some("Force_Sensitive")
+        );
+    }
+
+    #[test]
     fn properties_accessor_preserves_source_order() {
         let uti = Uti {
             properties: vec![property(7, 0), property(0, 0), property(45, 0)],
@@ -1781,6 +2023,9 @@ mod tests {
                 | DecodedProperty::Trap { property_id, .. }
                 | DecodedProperty::ThievesTools { property_id, .. }
                 | DecodedProperty::ComputerSpike { property_id, .. }
+                | DecodedProperty::UseLimitationFeat { property_id, .. }
+                | DecodedProperty::UseLimitationRacial { property_id, .. }
+                | DecodedProperty::UseLimitationAlignmentGroup { property_id, .. }
                 | DecodedProperty::Unknown { property_id, .. } => *property_id,
             })
             .collect();

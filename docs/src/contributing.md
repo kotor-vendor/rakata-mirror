@@ -70,6 +70,7 @@ To keep the codebase consistently safe, lean, and fast, we heavily rely on a few
 *   **No Primitive Obsession**: We heavily utilize strongly-typed wrappers (like `ResRef`) rather than passing raw `[u8; 16]` or `String` primitives around.
 *   **Strict Error Handling**: We explicitly forbid `.unwrap()` and `.unwrap_unchecked()` in library code. Everything must propagate cleanly via `Result` using typed error enums (managed via `thiserror`).
 *   **Composition over Hierarchy**: We prefer lean, flat structs and trait combinators over deep, messy object-oriented class hierarchies.
+*   **Honest Projections in Typed Views**: Typed views over GFF in `rakata-generics` (`Utc`, `Uti`, `Are`, `Git`, `Dlg`, `Ifo`, `Utd`, `Ute`, `Utm`, `Utp`, `Uts`, `Utt`, `Utw`) model only the fields they enumerate. `from_gff` silently drops unmodelled fields and `to_gff` writes only the modelled ones. Do not add an `extra_fields` accumulator on the struct; callers that need byte-exact preservation work with the raw `Gff` tree directly. See [Typed Views and Raw GFF](architecture.md#typed-views-and-raw-gff) for the rationale.
 *   **Iterators over Loops**: We prefer functional iterator chains (`map`, `filter`, `fold`) over maintaining manual mutable state in `for` loops.
 *   **Zero-cost Features**: Optional functionality (like `serde` serialization or `tracing` telemetry) must introduce absolutely zero overhead when disabled.
 *   **Safe by Default**: We use `#![forbid(unsafe_code)]` across all core parser crates to enforce strict memory safety boundaries.

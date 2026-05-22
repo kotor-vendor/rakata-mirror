@@ -91,6 +91,74 @@ A `UtiProperty` carries three indices that point through three separate registry
 - The subtype 2DA listed in `SubTypeResRef` is loaded **lazily on display** via `GetPropertyStrings`, not eagerly at startup. A missing subtype 2DA fails only the call that needs it, not the whole game load.
 - The `Name` column on every level of the dispatch is a TLK strref. The `Label` column on the same row holds a developer-readable identifier (e.g. `Damage_Bonus`) that does not require talktable resolution.
 
+#### Cost-Table Magnitude Resolution
+
+The cost-table dispatch chain documented above ends at "the row at `CostValue` carries the cost effect for this property; column layout varies per cost table." This section pins down the column layout for vanilla K1's `iprp_costtable.2da` entries and how each `Apply<PropertyKind>` handler reads from them, sourced from the `CSWSItemPropertyHandler::Apply*` family in `swkotor.exe` (handlers cluster around `0x004e5490`-`0x004e7e80` and `0x004e9230`-`0x004e9390`).
+
+**`iprp_costtable.2da` (vanilla K1) — index to per-cost 2DA mapping:**
+
+| Index | `Name` (resref of per-cost 2DA) | `Label` | `ClientLoad` |
+|---:|---|---|---:|
+| 0 | `IPRP_BASE1` | `Base1` | 0 |
+| 1 | `IPRP_BONUSCOST` | `Bonus` | 0 |
+| 2 | `IPRP_MELEECOST` | `Melee` | 1 |
+| 3 | `IPRP_CHARGECOST` | `SpellUse` | 0 |
+| 4 | `IPRP_DAMAGECOST` | `Damage` | 0 |
+| 5 | `IPRP_IMMUNCOST` | `Immune` | 0 |
+| 6 | `IPRP_SOAKCOST` | `DamageSoak` | 0 |
+| 7 | `IPRP_RESISTCOST` | `DamageResist` | 0 |
+| 8 | `IPRP_BLADECOST` | `DancingScimitar` | 0 |
+| 9 | `IPRP_SLOTSCOST` | `Slots` | 0 |
+| 10 | `IPRP_WEIGHTCOST` | `Weight` | 0 |
+| 11 | `IPRP_SRCOST` | `SpellResist` | 0 |
+| 12 | `IPRP_STAMINACOST` | `Stamina` | 0 |
+| 13 | `IPRP_SPELLLVCOST` | `SpellLevel` | 0 |
+| 14 | `IPRP_AMMOCOST` | `Ammo` | 0 |
+| 15 | `IPRP_REDCOST` | `WeightReduction` | 0 |
+| 16 | `IPRP_SPELLCOST` | `Spells` | 0 |
+| 17 | `IPRP_TRAPCOST` | `Traps` | 0 |
+| 18 | `IPRP_LIGHTCOST` | `Light` | 1 |
+| 19 | `IPRP_MONSTCOST` | `Monster_Cost` | 0 |
+| 20 | `IPRP_NEG5COST` | `Negative_Modifiers` | 0 |
+| 21 | `IPRP_NEG10COST` | `Negative_Modifiers` | 0 |
+| 22 | `IPRP_DAMVULCOST` | `Damage_vulnerability` | 0 |
+| 23 | `IPRP_SPELLLVLIMM` | `Spell_Level_Immunity` | 0 |
+| 24 | `IPRP_ONHITCOST` | `OnHitCosts` | 0 |
+| 25 | `IPRP_ONHITDC` | `OnHitDC_saves` | 0 |
+
+**Per-handler magnitude resolution.** Each `Apply<Kind>` handler that needs a cost-table magnitude calls `CTwoDimArrays::GetIPRPCostTable(<index>)` then `C2DA::GetINTEntry(table, row=CostValue, column, out)`. The integer that comes back is the engine-side magnitude (in the units appropriate to the property kind: bonus number, damage soak amount, save delta, etc.). The column name is read **case-sensitively**; the only two columns the vanilla handlers consult are `Value` and `Amount`.
+
+| Handler | CostTable index | Per-cost 2DA | Column | Post-processing |
+|---|---:|---|---|---|
+| `ApplyAbilityBonus` | 1 | `iprp_bonuscost` | `Value` | -- |
+| `ApplyACBonus` | 1 | `iprp_bonuscost` | `Value` | -- |
+| `ApplyImprovedSavingThrow` | 1 | `iprp_bonuscost` | `Value` | -- |
+| `ApplyDamageReduction` | 6 | `iprp_soakcost` | `Amount` | -- |
+| `ApplyDamageResistance` | 7 | `iprp_resistcost` | `Amount` | -- |
+| `ApplyImprovedForceResistance` | 11 (`0xB`) | `iprp_srcost` | `Value` | -- |
+| `ApplyAttackPenalty` | 20 (`0x14`) | `iprp_neg5cost` | `Value` | negate |
+| `ApplyDamagePenalty` | 20 (`0x14`) | `iprp_neg5cost` | `Value` | negate |
+| `ApplyReducedSavingThrows` | 20 (`0x14`) | `iprp_neg5cost` | `Value` | none (table holds negatives) |
+| `ApplyDecreasedAC` | 20 (`0x14`) | `iprp_neg5cost` | `Value` | negate |
+| `ApplyDecreasedAbilityScore` | 21 (`0x15`) | `iprp_neg10cost` | `Value` | negate |
+| `ApplyDecreasedSkillModifier` | 21 (`0x15`) | `iprp_neg10cost` | `Value` | negate |
+| `ApplyDamageVulnerability` | 22 (`0x16`) | `iprp_damvulcost` | `Value` | -- |
+| `ApplyDamageImmunity` | *dynamic* (`property.cost_table`) | per-property | `Value` | -- |
+
+**Handlers that bypass the cost-table dispatch.** A surprising number of vanilla handlers do **not** call `GetIPRPCostTable` at all and instead consume `CostValue` (or another property field) directly as the magnitude:
+
+- `ApplyDamageBonus` (covers `PropertyName` 11 `Damage`, 12 `DamageAlignmentGroup`, and 13 `DamageRacialGroup` in one switch) reads `CostValue` straight as the damage amount. There is no per-cost 2DA lookup. The `iprp_damagecost.2da` table is used for cost calculation (`GetCost`), not for damage-magnitude resolution.
+- `ApplyEnhancementBonus` and `ApplyAttackBonus` read `(Rules->internal).all_2DAs->iprp_meleecost` via direct struct-field access (not through `GetIPRPCostTable`), then read column `Value`. Equivalent to a cost-table-index `2` (`iprp_meleecost`) dispatch, just inlined.
+- `ApplySkillBonus` and `ApplyBonusFeat` read the magnitude / feat id from the property struct directly.
+- `ApplyImmunity` switches on the subtype id and assigns one of ten hardcoded engine constants; no 2DA is consulted.
+- `ApplyRegeneration` uses `CostValue` as the regen amount and a hardcoded `6000` ms tick interval; no 2DA.
+
+**Implications for decoded magnitude resolution.** A decoder that resolves property magnitudes should:
+
+1. First check whether the property kind is on the cost-table list above; if yes, read the resolved magnitude from the listed cost 2DA at row `CostValue`, column `Value` or `Amount`, with the documented post-processing.
+2. If the property kind is on the bypass list, the magnitude is `CostValue` directly (or, for `ApplyImmunity`, hardcoded per subtype).
+3. For `ApplyDamageImmunity`, the cost-table index is read from the property's own `CostTable` field rather than being hardcoded per handler; mod-extended cost tables resolve through the same path.
+
 #### Vanilla `itempropdef.2da` Label Reference
 
 The following table lists every label in the vanilla K1 `itempropdef.2da`. The decoder in `rakata_generics::decoded` matches on the `Label` column at the row indexed by `UtiProperty::property_name`. The `Subtype 2DA` column is the file's `SubTypeResRef` cell verbatim (lowercased per the engine's case-insensitive resref handling); an empty cell means the property has no subtype dimension.

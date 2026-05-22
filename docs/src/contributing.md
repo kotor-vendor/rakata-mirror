@@ -9,7 +9,7 @@ Welcome to the Rakata workspace! This guide outlines how we build, how we test, 
 
 ## Clean Room Implementation
 
-To ensure everything we build is 100% our own original work and we aren't accidentally borrowing from other community tools (if you're curious about why we're so strict about this, check out [`docs/LEGAL.md`](LEGAL.md)):
+To ensure everything we build is 100% our own original work and we aren't accidentally borrowing from other community tools (if you're curious about why we're so strict about this, check out [`docs/src/legal.md`](legal.md)):
 
 1.  **Reference Policy**: Treat existing tools (like PyKotor) as behavioral references, not copy sources.
 2.  **No Copy-Paste**: Do not copy source code blocks, large comments, or docstrings from third-party sources into Rust files.
@@ -17,7 +17,7 @@ To ensure everything we build is 100% our own original work and we aren't accide
 4.  **Reverse Engineering**:
     *   Behavior verification via disassembly tools (e.g., Ghidra) is allowed for interoperability analysis.
     *   Do not copy decompiled code into source files.
-    *   Record findings as paraphrased behavior notes natively within the relevant format specification under [`docs/src/formats/`](formats/README.md).
+    *   Record findings as paraphrased behavior notes natively within the relevant format specification under [`docs/src/formats/`](formats/index.md).
 
 ### What belongs in the Engine Audits
 
@@ -97,4 +97,4 @@ If a writer zeroes out or silently drops a reserved field you parsed, we conside
 
 ## Release Process
 
-*(**TODO**: We haven't cut an official production release yet! Right now we are aggressively building out the [`rakata-lint`](../crates/rakata-lint/) engine rules and expanding our format coverage. Once we officially stabilize `v0.3.0` to crates.io, we'll formalize our exact release checklist, dependency license refreshes, and CI pipelines here.)*
+*(**TODO**: We haven't cut an official production release yet! Right now we are aggressively building out the [`rakata-lint`](../../crates/rakata-lint/) engine rules and expanding our format coverage. Once we officially stabilize `v0.3.0` to crates.io, we'll formalize our exact release checklist, dependency license refreshes, and CI pipelines here.)*

@@ -37,7 +37,7 @@ The entire `formats/` specification manual effectively serves as Rakata's formal
 Navigate through the sidebar to explore our exhaustive, decoupled format libraries:
 * **[Archive Formats](formats/archive_formats.md)** – Detailed overviews of encapsulated containers (`BIF`, `KEY`, `ERF`, `RIM`).
 * **[GFF Structure](formats/gff.md)** – The bedrock of KOTOR's data, exposing the `13` distinct blueprint constraints (Creatures, Dialogues, Triggers, etc.).
-* **[3D Models & Mesh](formats/mdl_mdx.md)** – MDL/MDX structures and binary walkmesh topologies.
+* **[3D Models & Mesh](formats/models/index.md)** – MDL/MDX structures and binary walkmesh topologies.
 * **[Textures](formats/texture_formats.md) & [Audio](formats/audio_formats.md)** – Overviews detailing graphic compression (`TPC`, `DDS`) and MP3/Miles Sound System wrappers.
 * **[Text & Data Formats](formats/text_data_formats.md)** – Localized Talk Tables (`TLK`), rule mappings (`2DA`), and hierarchical layout geometries (`LYT`, `VIS`).
 

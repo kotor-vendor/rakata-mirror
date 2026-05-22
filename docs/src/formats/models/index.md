@@ -3,7 +3,7 @@
 At the heart of the Odyssey Engine's visual presentation is a proprietary structural design for interpreting and rendering 3D geometry. Modern formats like `.glTF` or `.fbx` bundle all visual and physical data into a single asset. KotOR however, splits this data across several distinct files. The engine strictly decouples the node hierarchy tree, the raw vertex buffers, and the mathematical collision boundaries.
 
 > [!NOTE]
-> *If you are looking for the exact underlying raw Ghidra decompilation notes detailing the K1 Engine's `InputBinary::Read` pipeline and structural layout bytes, please refer to the preserved [Raw MDL Decompilation Archive](../../internals/raw_mdl_decompilation.md).*
+> *If you are looking for the exact underlying Ghidra-derived notes detailing the K1 Engine's `InputBinary::Read` pipeline and structural layout bytes, please refer to the [MDL & MDX Deep Dive](../../internals/mdl_deep_dive.md).*
 
 ---
 

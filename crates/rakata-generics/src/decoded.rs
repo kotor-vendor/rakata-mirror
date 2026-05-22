@@ -228,6 +228,98 @@ pub enum DecodedProperty {
         /// per-property `iprp_*.2da`).
         cost_value: u16,
     },
+    /// Flat attack bonus property (vanilla `itempropdef.2da` label
+    /// `AttackBonus`, row 38). No subtype dimension; the cost fields
+    /// carry the bonus magnitude reference. Heavily used in vanilla
+    /// across weapons and accessories.
+    AttackBonus {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `AttackBonus` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Keen property (vanilla `itempropdef.2da` label `Keen`, row
+    /// 28). Widens the critical-hit threat range on the weapon. No
+    /// subtype dimension; the cost fields carry the magnitude.
+    Keen {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Keen` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Massive criticals property (vanilla `itempropdef.2da` label
+    /// `Massive_Criticals`, row 49). Adds extra damage on a critical
+    /// hit. No subtype dimension; the cost fields carry the damage
+    /// magnitude.
+    MassiveCriticals {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Massive_Criticals` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Blaster-bolt deflection bonus (vanilla `itempropdef.2da` label
+    /// `Blaster_Bolt_Deflect_Increase`, row 55). Improves the deflect
+    /// chance on a lightsaber. No subtype dimension; the cost fields
+    /// carry the magnitude.
+    ///
+    /// Distinct from `Blaster_Bolt_Defect_Decrease` (row 56, vanilla
+    /// typo with `Defect`), which has near-zero corpus usage and
+    /// stays in `Unknown`.
+    BlasterBoltDeflectIncrease {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Blaster_Bolt_Deflect_Increase` at decode
+        /// time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
+    /// Monster damage property (vanilla `itempropdef.2da` label
+    /// `Monster_damage`, row 51). Engine uses this on monster claws,
+    /// bites, and similar natural weapons. No subtype dimension; the
+    /// cost fields carry the damage magnitude.
+    ///
+    /// The vanilla label uses lowercase `d` in `damage`; the dispatch
+    /// match arm matches that spelling verbatim.
+    MonsterDamage {
+        /// Raw `PropertyName` (the row in `itempropdef.2da` whose
+        /// `label` matched `Monster_damage` at decode time).
+        property_id: u16,
+        /// Raw `Subtype` id. Not consumed by the engine for this
+        /// property kind; surfaced for round-trip fidelity.
+        subtype_id: u16,
+        /// Raw `CostTable` id (row index into `iprp_costtable.2da`).
+        cost_table: u8,
+        /// Raw `CostValue` id (row index into the cost-table's
+        /// per-property `iprp_*.2da`).
+        cost_value: u16,
+    },
     /// Feat-restricted use property (vanilla `itempropdef.2da` label
     /// `Use_Limitation_Feat`, row 57). The subtype identifies which
     /// feat from `feat.2da` the wielder must possess to equip or
@@ -560,6 +652,31 @@ impl DecodedProperty {
                 property_id,
                 subtype_id,
                 ..
+            }
+            | DecodedProperty::AttackBonus {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::Keen {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::MassiveCriticals {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::BlasterBoltDeflectIncrease {
+                property_id,
+                subtype_id,
+                ..
+            }
+            | DecodedProperty::MonsterDamage {
+                property_id,
+                subtype_id,
+                ..
             } => (*property_id, *subtype_id),
             DecodedProperty::Unknown {
                 property_id,
@@ -769,6 +886,36 @@ fn decode_property(p: &UtiProperty, label: Option<String>) -> DecodedProperty {
             cost_value: p.cost_value,
         },
         Some("EnhancementRacialGroup") => DecodedProperty::EnhancementRacialGroup {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("AttackBonus") => DecodedProperty::AttackBonus {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("Keen") => DecodedProperty::Keen {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("Massive_Criticals") => DecodedProperty::MassiveCriticals {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("Blaster_Bolt_Deflect_Increase") => DecodedProperty::BlasterBoltDeflectIncrease {
+            property_id: p.property_name,
+            subtype_id: p.subtype,
+            cost_table: p.cost_table,
+            cost_value: p.cost_value,
+        },
+        Some("Monster_damage") => DecodedProperty::MonsterDamage {
             property_id: p.property_name,
             subtype_id: p.subtype,
             cost_table: p.cost_table,
@@ -1924,6 +2071,232 @@ mod tests {
     }
 
     #[test]
+    fn attack_bonus_label_routes_to_typed_variant() {
+        // Vanilla itempropdef row 38 carries the label `AttackBonus`.
+        // The decoder routes that property to AttackBonus.
+        let table = itempropdef_with_labels(&[(38, "AttackBonus")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let mut shaped = property(38, 0);
+        shaped.cost_table = 2;
+        shaped.cost_value = 3;
+        let uti = Uti {
+            properties: vec![shaped],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::AttackBonus {
+            property_id,
+            cost_table,
+            cost_value,
+            ..
+        } = &view.properties()[0]
+        else {
+            panic!("expected AttackBonus variant for `AttackBonus` label");
+        };
+        assert_eq!(*property_id, 38);
+        assert_eq!(*cost_table, 2);
+        assert_eq!(*cost_value, 3);
+    }
+
+    #[test]
+    fn attack_bonus_does_not_match_attack_bonus_conditional_kinds() {
+        // Vanilla rows 39 (`AttackBonusAlignmentGroup`) and 40
+        // (`AttackBonusRacialGroup`) share the `AttackBonus` prefix.
+        // Both have zero corpus usage in vanilla items and stay in
+        // Unknown by design. The AttackBonus arm must not absorb
+        // them.
+        let table = itempropdef_with_labels(&[
+            (39, "AttackBonusAlignmentGroup"),
+            (40, "AttackBonusRacialGroup"),
+        ]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(39, 0), property(40, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        for prop in view.properties() {
+            assert!(
+                matches!(prop, DecodedProperty::Unknown { .. }),
+                "expected Unknown for non-AttackBonus prefix sibling, got {prop:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn keen_label_routes_to_typed_variant() {
+        let table = itempropdef_with_labels(&[(28, "Keen")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(28, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::Keen { property_id, .. } = &view.properties()[0] else {
+            panic!("expected Keen variant for `Keen` label");
+        };
+        assert_eq!(*property_id, 28);
+    }
+
+    #[test]
+    fn massive_criticals_label_routes_to_typed_variant() {
+        // Vanilla label has an underscore (`Massive_Criticals`); the
+        // Rust variant drops it per naming convention but the
+        // dispatch matches the underscored form verbatim.
+        let table = itempropdef_with_labels(&[(49, "Massive_Criticals")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(49, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::MassiveCriticals { property_id, .. } = &view.properties()[0] else {
+            panic!("expected MassiveCriticals variant for `Massive_Criticals` label");
+        };
+        assert_eq!(*property_id, 49);
+    }
+
+    #[test]
+    fn blaster_bolt_deflect_increase_label_routes_to_typed_variant() {
+        let table = itempropdef_with_labels(&[(55, "Blaster_Bolt_Deflect_Increase")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(55, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::BlasterBoltDeflectIncrease { property_id, .. } = &view.properties()[0]
+        else {
+            panic!("expected BlasterBoltDeflectIncrease variant for the vanilla label");
+        };
+        assert_eq!(*property_id, 55);
+    }
+
+    #[test]
+    fn blaster_bolt_deflect_does_not_absorb_vanilla_typo_sibling() {
+        // Vanilla row 56 is `Blaster_Bolt_Defect_Decrease` (note the
+        // typo: `Defect` rather than `Deflect`). It has near-zero
+        // corpus usage and stays in Unknown by design. The
+        // BlasterBoltDeflectIncrease arm must not absorb it; the
+        // dispatch matches the exact vanilla spellings, not
+        // normalized forms.
+        let table = itempropdef_with_labels(&[(56, "Blaster_Bolt_Defect_Decrease")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(56, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
+            panic!("expected Unknown for the vanilla-typo sibling");
+        };
+        assert_eq!(
+            property_label.as_deref(),
+            Some("Blaster_Bolt_Defect_Decrease")
+        );
+    }
+
+    #[test]
+    fn monster_damage_label_routes_to_typed_variant() {
+        // Vanilla label uses lowercase `d` (`Monster_damage`); the
+        // dispatch matches that exact spelling.
+        let table = itempropdef_with_labels(&[(51, "Monster_damage")]);
+        let overrides = override_with_2da("itempropdef", &table);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let uti = Uti {
+            properties: vec![property(51, 0)],
+            ..Uti::default()
+        };
+        let view = uti.decoded(&mut cache);
+
+        let DecodedProperty::MonsterDamage { property_id, .. } = &view.properties()[0] else {
+            panic!("expected MonsterDamage variant for `Monster_damage` label");
+        };
+        assert_eq!(*property_id, 51);
+    }
+
+    #[test]
+    fn subtypeless_single_magnitude_variants_short_circuit_subtype_label() {
+        // None of the new subtypeless variants carry a SubTypeResRef
+        // in vanilla, so the helper must short-circuit to None
+        // rather than dispatching against an unrelated table.
+        let propdef = itempropdef_with_subtypes(&[
+            (28, "Keen", ""),
+            (38, "AttackBonus", ""),
+            (49, "Massive_Criticals", ""),
+            (51, "Monster_damage", ""),
+            (55, "Blaster_Bolt_Deflect_Increase", ""),
+        ]);
+        let overrides = override_with_2da("itempropdef", &propdef);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        for prop in [
+            DecodedProperty::Keen {
+                property_id: 28,
+                subtype_id: 0,
+                cost_table: 0,
+                cost_value: 0,
+            },
+            DecodedProperty::AttackBonus {
+                property_id: 38,
+                subtype_id: 0,
+                cost_table: 0,
+                cost_value: 0,
+            },
+            DecodedProperty::MassiveCriticals {
+                property_id: 49,
+                subtype_id: 0,
+                cost_table: 0,
+                cost_value: 0,
+            },
+            DecodedProperty::MonsterDamage {
+                property_id: 51,
+                subtype_id: 0,
+                cost_table: 0,
+                cost_value: 0,
+            },
+            DecodedProperty::BlasterBoltDeflectIncrease {
+                property_id: 55,
+                subtype_id: 0,
+                cost_table: 0,
+                cost_value: 0,
+            },
+        ] {
+            assert!(
+                prop.subtype_label(&mut cache).is_none(),
+                "expected None subtype_label for subtypeless variant, got {prop:?}"
+            );
+        }
+    }
+
+    #[test]
     fn use_limitation_feat_label_routes_to_typed_variant() {
         // Vanilla itempropdef row 57 carries the label
         // `Use_Limitation_Feat` (with underscores). The decoder
@@ -2249,6 +2622,11 @@ mod tests {
                 | DecodedProperty::DamageRacialGroup { property_id, .. }
                 | DecodedProperty::DamageAlignmentGroup { property_id, .. }
                 | DecodedProperty::EnhancementRacialGroup { property_id, .. }
+                | DecodedProperty::AttackBonus { property_id, .. }
+                | DecodedProperty::Keen { property_id, .. }
+                | DecodedProperty::MassiveCriticals { property_id, .. }
+                | DecodedProperty::BlasterBoltDeflectIncrease { property_id, .. }
+                | DecodedProperty::MonsterDamage { property_id, .. }
                 | DecodedProperty::Unknown { property_id, .. } => *property_id,
             })
             .collect();

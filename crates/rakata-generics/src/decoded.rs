@@ -1140,6 +1140,14 @@ pub struct UtiSnapshot<'a> {
     uti: &'a Uti,
     decoded_properties: Vec<DecodedProperty>,
     base_item_info: Option<BaseItemInfo>,
+    /// Per-property resolved magnitudes, indexed in lockstep with
+    /// `decoded_properties`. `None` for properties whose kind has no
+    /// magnitude semantics (most current variants) or whose
+    /// resolution failed at snapshot time. Populated via
+    /// [`resolve_magnitude`]; the cost-table magnitude resolution
+    /// subsection of `docs/src/formats/gff/uti.md` documents the
+    /// recipe per property kind.
+    resolved_magnitudes: Vec<Option<i32>>,
 }
 
 /// Cached subset of a `baseitems.2da` row, taken once at snapshot
@@ -1186,6 +1194,10 @@ fn parse_u8_cell(table: &TwoDa, row: usize, column: &str) -> Option<u8> {
     table.cell(row, column).and_then(|s| s.trim().parse().ok())
 }
 
+fn parse_i32_cell(table: &TwoDa, row: usize, column: &str) -> Option<i32> {
+    table.cell(row, column).and_then(|s| s.trim().parse().ok())
+}
+
 fn parse_hex_u32_cell(table: &TwoDa, row: usize, column: &str) -> Option<u32> {
     let raw = table.cell(row, column)?.trim();
     let stripped = raw
@@ -1193,6 +1205,72 @@ fn parse_hex_u32_cell(table: &TwoDa, row: usize, column: &str) -> Option<u32> {
         .or_else(|| raw.strip_prefix("0X"))
         .unwrap_or(raw);
     u32::from_str_radix(stripped, 16).ok()
+}
+
+/// Resolves a single property's runtime magnitude in engine units.
+///
+/// Returns `None` for property kinds with no magnitude semantics
+/// (subtype-only kinds, active uses-per-day kinds, etc.) and for
+/// failed lookups (missing 2DA, out-of-range row, unparseable cell).
+/// The per-kind recipe follows the "Cost-Table Magnitude Resolution"
+/// subsection of `docs/src/formats/gff/uti.md`.
+fn resolve_magnitude(prop: &DecodedProperty, cache: &mut TwoDaCache) -> Option<i32> {
+    match prop {
+        // Bypass handler per the audit: ApplyDamageBonus reads
+        // CostValue directly as the damage amount with no per-cost
+        // 2DA lookup. The iprp_damagecost.2da table is used for cost
+        // calculation (GetCost), not for damage-magnitude resolution.
+        DecodedProperty::DamageBonus { cost_value, .. } => Some(i32::from(*cost_value)),
+        // ApplyAbilityBonus calls GetIPRPCostTable(1) -> iprp_bonuscost
+        // with a hardcoded index. The property's cost_table field is
+        // ignored by the handler, so the lookup table is fixed here
+        // too.
+        DecodedProperty::AbilityBonus { cost_value, .. } => {
+            let table = cache.twoda("iprp_bonuscost").ok()?;
+            parse_i32_cell(table, usize::from(*cost_value), "Value")
+        }
+        // ApplyDamageImmunity reads the cost-table index from each
+        // property's cost_table field (dynamic), then walks
+        // iprp_costtable -> per-cost 2DA. Mod-extended cost tables
+        // resolve through the same path.
+        DecodedProperty::DamageImmunity {
+            cost_table,
+            cost_value,
+            ..
+        } => resolve_dynamic_magnitude(cache, *cost_table, *cost_value, "Value"),
+        _ => None,
+    }
+}
+
+/// Walks the cost-table dispatch chain for property kinds whose
+/// per-cost 2DA is read from the property's own `cost_table` field
+/// rather than hardcoded by the engine handler.
+///
+/// `iprp_costtable.2da[cost_table]#Name` resolves to a per-cost 2DA
+/// resref; that table's row at `cost_value`, column `column`, holds
+/// the magnitude. Any missing link in the chain surfaces as `None`.
+fn resolve_dynamic_magnitude(
+    cache: &mut TwoDaCache,
+    cost_table: u8,
+    cost_value: u16,
+    column: &str,
+) -> Option<i32> {
+    // The cost 2DA name has to be cloned out before re-borrowing the
+    // cache for the second lookup; the borrow into iprp_costtable
+    // would otherwise alias the cache mutation that loads the
+    // per-cost table.
+    let cost_2da_name = {
+        let costtable = cache.twoda("iprp_costtable").ok()?;
+        costtable
+            .cell(usize::from(cost_table), "Name")?
+            .trim()
+            .to_lowercase()
+    };
+    if cost_2da_name.is_empty() {
+        return None;
+    }
+    let table = cache.twoda(&cost_2da_name).ok()?;
+    parse_i32_cell(table, usize::from(cost_value), column)
 }
 
 impl<'a> UtiProjection<'a> {
@@ -1230,10 +1308,16 @@ impl<'a> UtiProjection<'a> {
             .twoda(tables::BASEITEMS)
             .ok()
             .and_then(|table| BaseItemInfo::from_row(table, self.uti.base_item));
+        let resolved_magnitudes = self
+            .decoded_properties
+            .iter()
+            .map(|prop| resolve_magnitude(prop, cache))
+            .collect();
         UtiSnapshot {
             uti: self.uti,
             decoded_properties: self.decoded_properties.clone(),
             base_item_info,
+            resolved_magnitudes,
         }
     }
 }
@@ -1319,6 +1403,85 @@ impl<'a> UtiSnapshot<'a> {
         self.decoded_properties
             .iter()
             .any(|prop| filter.matches(prop))
+    }
+
+    /// Iterates this item's [`DecodedProperty::AbilityBonus`]
+    /// properties, yielding `(subtype_id, magnitude)` pairs.
+    ///
+    /// `subtype_id` indexes into `iprp_abilities.2da` (vanilla rows
+    /// 0..=5 cover STR/DEX/CON/INT/WIS/CHA). `magnitude` is the
+    /// resolved bonus value from `iprp_bonuscost.2da#Value` at row
+    /// `cost_value`, per the cost-table magnitude resolution
+    /// subsection of `docs/src/formats/gff/uti.md`. The cost-table
+    /// index is hardcoded by the engine handler for this kind, so the
+    /// property's `cost_table` field is ignored.
+    ///
+    /// Properties whose magnitude could not be resolved at snapshot
+    /// time are silently skipped.
+    pub fn ability_bonuses(&self) -> impl Iterator<Item = (u16, i32)> + '_ {
+        self.iter_resolved_magnitudes(|prop| match prop {
+            DecodedProperty::AbilityBonus { subtype_id, .. } => Some(*subtype_id),
+            _ => None,
+        })
+    }
+
+    /// Iterates this item's [`DecodedProperty::DamageBonus`]
+    /// properties, yielding `(subtype_id, magnitude)` pairs.
+    ///
+    /// `subtype_id` indexes into `iprp_damagetype.2da`. `magnitude`
+    /// is `cost_value` taken directly: per the audit, the engine's
+    /// `ApplyDamageBonus` handler bypasses cost-table dispatch and
+    /// reads `CostValue` as the damage amount.
+    ///
+    /// Properties whose magnitude could not be resolved at snapshot
+    /// time are silently skipped.
+    pub fn damage_bonuses(&self) -> impl Iterator<Item = (u16, i32)> + '_ {
+        self.iter_resolved_magnitudes(|prop| match prop {
+            DecodedProperty::DamageBonus { subtype_id, .. } => Some(*subtype_id),
+            _ => None,
+        })
+    }
+
+    /// Iterates this item's [`DecodedProperty::DamageImmunity`]
+    /// properties, yielding `(subtype_id, magnitude)` pairs.
+    ///
+    /// `subtype_id` indexes into `iprp_damagetype.2da` (which damage
+    /// type the immunity applies to). `magnitude` is read by walking
+    /// the dynamic cost-table dispatch chain
+    /// (`iprp_costtable.2da[cost_table]#Name` -> per-cost 2DA at row
+    /// `cost_value`, column `Value`), per the cost-table magnitude
+    /// resolution subsection of `docs/src/formats/gff/uti.md`. The
+    /// cost-table index is read from each property's `cost_table`
+    /// field, so mod-extended cost tables resolve through the same
+    /// path.
+    ///
+    /// Properties whose magnitude could not be resolved at snapshot
+    /// time are silently skipped.
+    pub fn damage_immunities(&self) -> impl Iterator<Item = (u16, i32)> + '_ {
+        self.iter_resolved_magnitudes(|prop| match prop {
+            DecodedProperty::DamageImmunity { subtype_id, .. } => Some(*subtype_id),
+            _ => None,
+        })
+    }
+
+    /// Shared iterator skeleton for the per-kind magnitude iterators.
+    /// `pick_subtype` returns `Some(subtype_id)` for properties of
+    /// the kind the caller wants, `None` otherwise. The combined
+    /// iterator yields `(subtype_id, magnitude)` only when the kind
+    /// matches and the snapshot has a resolved magnitude for that
+    /// property.
+    fn iter_resolved_magnitudes<F>(&self, pick_subtype: F) -> impl Iterator<Item = (u16, i32)> + '_
+    where
+        F: Fn(&DecodedProperty) -> Option<u16> + 'static,
+    {
+        self.decoded_properties
+            .iter()
+            .zip(self.resolved_magnitudes.iter())
+            .filter_map(move |(prop, magnitude)| {
+                let subtype = pick_subtype(prop)?;
+                let value = (*magnitude)?;
+                Some((subtype, value))
+            })
     }
 }
 
@@ -4752,5 +4915,269 @@ mod tests {
         assert_eq!(sugar.is_consumable(), explicit.is_consumable());
         assert_eq!(sugar.equip_slot_mask(), explicit.equip_slot_mask());
         assert_eq!(sugar.model_type(), explicit.model_type());
+    }
+
+    // -- Property-bundle iterators (magnitude resolution) --
+
+    /// Builds an `iprp_costtable.2da` fixture with a `Name` column
+    /// holding the per-cost 2DA resref for each declared row.
+    /// Intermediate rows get an empty `Name`.
+    fn iprp_costtable_with_entries(rows: &[(usize, &str)]) -> TwoDa {
+        let max_row = rows.iter().map(|(idx, _)| *idx).max().unwrap_or(0);
+        let mut table_rows = Vec::with_capacity(max_row + 1);
+        for row_index in 0..=max_row {
+            let name = rows
+                .iter()
+                .find(|(idx, _)| *idx == row_index)
+                .map(|(_, name)| (*name).to_string())
+                .unwrap_or_default();
+            table_rows.push(TwoDaRow {
+                label: row_index.to_string(),
+                cells: vec![name],
+            });
+        }
+        TwoDa {
+            headers: vec!["Name".to_string()],
+            rows: table_rows,
+        }
+    }
+
+    /// Builds a generic per-cost 2DA (`iprp_bonuscost`,
+    /// `iprp_immuncost`, etc.) with a `Value` column holding the
+    /// magnitude for each declared row. Intermediate rows get an
+    /// empty cell.
+    fn cost_value_2da(rows: &[(usize, i32)]) -> TwoDa {
+        let max_row = rows.iter().map(|(idx, _)| *idx).max().unwrap_or(0);
+        let mut table_rows = Vec::with_capacity(max_row + 1);
+        for row_index in 0..=max_row {
+            let value = rows
+                .iter()
+                .find(|(idx, _)| *idx == row_index)
+                .map(|(_, value)| value.to_string())
+                .unwrap_or_default();
+            table_rows.push(TwoDaRow {
+                label: row_index.to_string(),
+                cells: vec![value],
+            });
+        }
+        TwoDa {
+            headers: vec!["Value".to_string()],
+            rows: table_rows,
+        }
+    }
+
+    /// Builds a UTI carrying one property with explicit cost-table
+    /// addressing. The decoder cares only about `property_name`,
+    /// `subtype`, `cost_table`, and `cost_value` for the kinds the
+    /// iterators yield; other fields take their default sentinels.
+    fn property_with_cost(
+        property_name: u16,
+        subtype: u16,
+        cost_table: u8,
+        cost_value: u16,
+    ) -> UtiProperty {
+        UtiProperty {
+            cost_table,
+            cost_value,
+            param1: 0xFF,
+            param1_value: 0,
+            property_name,
+            subtype,
+            chance_appear: 100,
+            useable: None,
+            uses_per_day: None,
+            upgrade_type: None,
+        }
+    }
+
+    #[test]
+    fn damage_bonuses_yields_cost_value_as_magnitude() {
+        // ApplyDamageBonus is a bypass handler: CostValue is the
+        // damage amount directly. No per-cost 2DA needs to be in
+        // the resolver, only itempropdef for typed dispatch.
+        let uti = Uti {
+            properties: vec![
+                property_with_cost(11, 3, 4, 7),
+                property_with_cost(11, 5, 4, 12),
+            ],
+            ..Uti::default()
+        };
+        let propdef = itempropdef_with_labels(&[(11, "Damage")]);
+        let overrides = override_with_2da("itempropdef", &propdef);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = uti.snapshot(&mut cache);
+        let yielded: Vec<(u16, i32)> = snapshot.damage_bonuses().collect();
+        assert_eq!(yielded, vec![(3, 7), (5, 12)]);
+    }
+
+    #[test]
+    fn ability_bonuses_resolve_magnitude_from_iprp_bonuscost_value() {
+        // ApplyAbilityBonus reads iprp_bonuscost row at CostValue,
+        // column Value, with the cost-table index hardcoded by the
+        // handler. The property's cost_table field is irrelevant
+        // and should not influence resolution.
+        let uti = Uti {
+            properties: vec![
+                property_with_cost(0, 2, 99, 4), // STR, cost_value 4 -> 2
+                property_with_cost(0, 4, 99, 7), // WIS, cost_value 7 -> 5
+            ],
+            ..Uti::default()
+        };
+        let propdef = itempropdef_with_labels(&[(0, "Ability")]);
+        let bonuscost = cost_value_2da(&[(4, 2), (7, 5)]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "iprp_bonuscost", &bonuscost);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = uti.snapshot(&mut cache);
+        let yielded: Vec<(u16, i32)> = snapshot.ability_bonuses().collect();
+        assert_eq!(yielded, vec![(2, 2), (4, 5)]);
+    }
+
+    #[test]
+    fn ability_bonuses_yield_nothing_when_iprp_bonuscost_missing() {
+        // Resolver has itempropdef so the AbilityBonus variant
+        // dispatches, but iprp_bonuscost is absent. The iterator
+        // silently skips properties whose magnitude could not be
+        // resolved rather than panicking or yielding a sentinel.
+        let uti = Uti {
+            properties: vec![property_with_cost(0, 2, 1, 4)],
+            ..Uti::default()
+        };
+        let propdef = itempropdef_with_labels(&[(0, "Ability")]);
+        let overrides = override_with_2da("itempropdef", &propdef);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = uti.snapshot(&mut cache);
+        assert_eq!(snapshot.ability_bonuses().count(), 0);
+    }
+
+    #[test]
+    fn damage_immunities_walk_dynamic_cost_table_dispatch() {
+        // ApplyDamageImmunity reads the cost-table index from each
+        // property's cost_table field. The vanilla path uses index
+        // 5 -> iprp_immuncost. Verify the dispatch follows the
+        // iprp_costtable.Name resref and looks up the magnitude.
+        let uti = Uti {
+            properties: vec![property_with_cost(14, 8, 5, 3)],
+            ..Uti::default()
+        };
+        let propdef = itempropdef_with_labels(&[(14, "DamageImmunity")]);
+        // Index 5 -> "iprp_immuncost", matching vanilla's layout.
+        let costtable = iprp_costtable_with_entries(&[(5, "IPRP_IMMUNCOST")]);
+        let immuncost = cost_value_2da(&[(3, 50)]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "iprp_costtable", &costtable);
+        add_2da_entry(&mut overrides, "iprp_immuncost", &immuncost);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = uti.snapshot(&mut cache);
+        let yielded: Vec<(u16, i32)> = snapshot.damage_immunities().collect();
+        assert_eq!(yielded, vec![(8, 50)]);
+    }
+
+    #[test]
+    fn damage_immunities_follow_mod_extended_cost_table_index() {
+        // Mod-extended cost-table scenario: iprp_costtable carries a
+        // row past vanilla's range pointing at a new cost 2DA. The
+        // iterator must follow the dispatch via the property's own
+        // cost_table field rather than hardcoding the vanilla index.
+        let uti = Uti {
+            properties: vec![property_with_cost(14, 8, 26, 1)],
+            ..Uti::default()
+        };
+        let propdef = itempropdef_with_labels(&[(14, "DamageImmunity")]);
+        let costtable = iprp_costtable_with_entries(&[(26, "mod_immuncost")]);
+        let modded_cost = cost_value_2da(&[(1, 75)]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "iprp_costtable", &costtable);
+        add_2da_entry(&mut overrides, "mod_immuncost", &modded_cost);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = uti.snapshot(&mut cache);
+        let yielded: Vec<(u16, i32)> = snapshot.damage_immunities().collect();
+        assert_eq!(yielded, vec![(8, 75)]);
+    }
+
+    #[test]
+    fn iterators_only_yield_matching_kind() {
+        // An item carries one of each magnitude-resolvable kind.
+        // Each iterator must yield only its own kind.
+        let uti = Uti {
+            properties: vec![
+                property_with_cost(0, 2, 1, 4),  // AbilityBonus
+                property_with_cost(11, 3, 4, 7), // DamageBonus
+                property_with_cost(14, 8, 5, 3), // DamageImmunity
+            ],
+            ..Uti::default()
+        };
+        let propdef =
+            itempropdef_with_labels(&[(0, "Ability"), (11, "Damage"), (14, "DamageImmunity")]);
+        let bonuscost = cost_value_2da(&[(4, 2)]);
+        let costtable = iprp_costtable_with_entries(&[(5, "iprp_immuncost")]);
+        let immuncost = cost_value_2da(&[(3, 50)]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut overrides, "iprp_bonuscost", &bonuscost);
+        add_2da_entry(&mut overrides, "iprp_costtable", &costtable);
+        add_2da_entry(&mut overrides, "iprp_immuncost", &immuncost);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = uti.snapshot(&mut cache);
+        assert_eq!(snapshot.ability_bonuses().collect::<Vec<_>>(), vec![(2, 2)]);
+        assert_eq!(snapshot.damage_bonuses().collect::<Vec<_>>(), vec![(3, 7)]);
+        assert_eq!(
+            snapshot.damage_immunities().collect::<Vec<_>>(),
+            vec![(8, 50)]
+        );
+    }
+
+    #[test]
+    fn one_projection_yields_diverging_magnitudes_per_scope() {
+        // Mod conflict scenario for magnitude resolution: same UTI
+        // bytes, two scopes whose iprp_bonuscost rebalances the
+        // ability bonus magnitude. The shared projection survives;
+        // each per-scope snapshot reports its own resolution.
+        let uti = Uti {
+            properties: vec![property_with_cost(0, 2, 1, 4)],
+            ..Uti::default()
+        };
+        let propdef = itempropdef_with_labels(&[(0, "Ability")]);
+
+        let vanilla_bonus = cost_value_2da(&[(4, 2)]);
+        let mut vanilla_overrides = OverrideSource::new();
+        add_2da_entry(&mut vanilla_overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut vanilla_overrides, "iprp_bonuscost", &vanilla_bonus);
+        let vanilla_resolver =
+            Resolver::new().with_source(ResolverSourceRef::Override(&vanilla_overrides));
+
+        let mod_bonus = cost_value_2da(&[(4, 6)]); // Mod rebalances row 4 from +2 to +6.
+        let mut mod_overrides = OverrideSource::new();
+        add_2da_entry(&mut mod_overrides, "itempropdef", &propdef);
+        add_2da_entry(&mut mod_overrides, "iprp_bonuscost", &mod_bonus);
+        let mod_resolver = Resolver::new().with_source(ResolverSourceRef::Override(&mod_overrides));
+
+        let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
+        let mut mod_cache = TwoDaCache::new(&mod_resolver);
+
+        let projection = {
+            let propdef_ref = vanilla_cache.twoda(tables::ITEMPROPDEF).ok();
+            uti.project(propdef_ref)
+        };
+        let vanilla = projection.snapshot(&mut vanilla_cache);
+        let modded = projection.snapshot(&mut mod_cache);
+
+        assert_eq!(vanilla.ability_bonuses().collect::<Vec<_>>(), vec![(2, 2)]);
+        assert_eq!(modded.ability_bonuses().collect::<Vec<_>>(), vec![(2, 6)]);
     }
 }

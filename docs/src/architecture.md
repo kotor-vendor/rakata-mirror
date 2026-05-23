@@ -128,6 +128,24 @@ The one place where projection meets enumeration-by-design is `rakata_generics::
 
 When in doubt: if you need byte-exact preservation across a parse-then-write cycle, work with the raw `Gff`. If you need ergonomic, type-safe access to the fields Rakata has audited, work with the typed view.
 
+#### Decoded Views: Projection and Snapshot
+
+The typed structs (`Uti`, `Utc`, etc.) bring file-native fields into Rust types. A second layer on top, the **decoded view**, resolves those file-native fields against external context. For UTI, that context is the 2DA tables the engine consults at item-property evaluation time: `itempropdef.2da` for property-kind dispatch, `baseitems.2da` for combat / equip metadata, the `iprp_*` cost tables for magnitude resolution.
+
+A decoded view splits into two stages so cross-scope analysis is a first-class operation:
+
+*   **`Uti::project(itempropdef) -> UtiProjection<'_>`**. File-native typed-variant dispatch. Cheap, scope-free, takes only the minimal context (the property-kind dispatch table) needed to pick variants. The projection is the intermediate from which one or many snapshots are built.
+*   **`UtiProjection::snapshot(&mut TwoDaCache) -> UtiSnapshot<'_>`**. Resolves the projection against a full per-scope context. Loads every table the snapshot's query methods could need and caches the resolved values. All query methods on the snapshot are `&self` borrow-free reads against that cached snapshot.
+*   **`Uti::snapshot(&mut TwoDaCache) -> UtiSnapshot<'_>`**. Single-scope shortcut for `project(...).snapshot(...)`. Most callers want this.
+
+The split exists because tools, the linter, and a future engine shim want to ask "what does this UTI look like under condition X" without re-running the file-native dispatch step for each context. Mod conflict analysis (does this item resolve differently with mod A loaded?), vanilla-vs-modded diffs, and the upcoming save / module VFS scoping ([Codeberg #27](https://codeberg.org/Synchro/rakata/issues/27), [#28](https://codeberg.org/Synchro/rakata/issues/28)) all reduce to "build one projection, snapshot under several contexts, compare." The projection step is shared across snapshots; only the per-scope resolution repeats.
+
+Snapshots do not retain the cache borrow once constructed. To query a snapshot under a different scope, call `projection.snapshot(&mut other_cache)` again on the same projection. The typed-variant dispatch is not redone.
+
+The cost-table magnitude resolution recipe each UTI snapshot bakes in is documented in the [Cost-Table Magnitude Resolution](formats/gff/uti.md#cost-table-magnitude-resolution) subsection of the UTI engine audit: which `iprp_costtable.2da` index every typed property kind dispatches through, which column carries the magnitude, and which handlers bypass the dispatch chain entirely.
+
+This split applies to every future decoded view (`UtcSnapshot`, `AreSnapshot`, etc.) so the cross-format shape stays uniform.
+
 ### High-Level Interaction (`rakata-save` & `rakata-lint`)
 
 Finally, crates at the top of the stack use our extraction logic and strongly typed generic structs to actually *do* things. `rakata-lint` compares typed structs against vanilla constraints to catch modding errors, while `rakata-save` gracefully handles unpacking, editing, and re-compressing massive save-game directories without corrupting the player's campaign!

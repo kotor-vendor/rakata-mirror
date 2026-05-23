@@ -19,7 +19,7 @@ The workspace is organized into focused crates and tools:
 ### Libraries (`crates/`)
 
 - **`rakata-core`**: Foundational primitives (`ResRef`, `ResourceType`, `ResourceId`, `StrRef`) and core utilities (text encoding, filesystem helpers, resource-type detection).
-- **`rakata-formats`**: Binary readers/writers for the K1 file formats: GFF, ERF, RIM, KEY/BIF, MDL/MDX, TPC, TGA, 2DA, TLK, and more. See [FORMATS](docs/src/formats/index.md).
+- **`rakata-formats`**: Binary readers/writers for the K1 file formats: GFF, ERF, RIM, KEY/BIF, MDL/MDX, TPC, TGA, 2DA, TLK, and more. See [FORMATS](https://synchro.codeberg.page/rakata/formats/index.html).
 - **`rakata-generics`**: Typed wrappers around all 13 GFF-backed game resources (UTC, UTI, UTD, UTE, UTM, UTP, UTS, UTT, UTW, ARE, DLG, GIT, IFO) plus decoded views over their semantic content.
 - **`rakata-extract`**: Resource resolution (`Resolver`), composite module handling (`.rim` + `_s.rim` + `_dlg.erf`), 2DA caching, and game-installation access (`GameResources`).
 - **`rakata-lint`**: Resource validation against engine-derived field schemas. Catches crash-causing mod errors before they hit the engine.
@@ -39,11 +39,11 @@ The workspace is organized into focused crates and tools:
 
 ## Documentation
 
-- **[Architecture](docs/src/architecture.md)**: Workspace boundaries and design principles.
-- **[Format Support](docs/src/formats/index.md)**: Implementation status and provenance for K1 formats.
-- **[Roadmap](docs/src/roadmap.md)**: Implementation phases and future goals.
-- **[Contributing](docs/src/contributing.md)**: Licensing, clean-room policy, and testing standards.
-- **[Legal & Compliance](docs/src/legal.md)**: Interoperability statutes and project intent.
+- **[Architecture](https://synchro.codeberg.page/rakata/architecture.html)**: Workspace boundaries and design principles.
+- **[Format Support](https://synchro.codeberg.page/rakata/formats/index.html)**: Implementation status and provenance for K1 formats.
+- **[Roadmap](https://synchro.codeberg.page/rakata/roadmap.html)**: Implementation phases and future goals.
+- **[Contributing](https://synchro.codeberg.page/rakata/contributing.html)**: Licensing, clean-room policy, and testing standards.
+- **[Legal & Compliance](https://synchro.codeberg.page/rakata/legal.html)**: Interoperability statutes and project intent.
 
 ## License
 

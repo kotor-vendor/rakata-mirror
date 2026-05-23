@@ -22,7 +22,7 @@ Builds on `rakata-formats` to expose the 13 GFF generic resource types as Rust s
 - **`UTT`**: Trigger templates.
 - **`UTW`**: Waypoint templates.
 
-## Decoded Views
+## Decoded Views: Projection and Snapshot
 
 The `decoded` module provides resolver-backed views that interpret the raw integer fields the engine writes to disk. UTI is the first format with a decoded view; UTC and others follow the same shape as work progresses.
 
@@ -37,5 +37,5 @@ A decoded view walks each property against the user's actually-loaded 2DA tables
 ## Philosophy
 
 - **Typed Models**: Field values become appropriate Rust types (e.g., `bool` instead of `0`/`1` `BYTE`).
-- **Loss-Aware**: Unknown or extended fields ride along in a sidecar so byte-for-byte roundtrip survives.
+- **Honest Projections**: Typed views model only the fields they enumerate. `from_gff` silently drops unmodelled fields and `to_gff` writes only the modelled ones. Anyone needing byte-exact preservation works with the raw `Gff` tree from `rakata-formats`; see the [Typed Views and Raw GFF](https://synchro.codeberg.page/rakata/architecture.html#typed-views-and-raw-gff) architecture section for the rule and the choose-which-layer guidance.
 - **Canonical Defaults**: Default values match vanilla K1 behavior where applicable.

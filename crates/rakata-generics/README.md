@@ -4,7 +4,7 @@ Typed wrappers around GFF-backed K1 game resources.
 
 ## Scope
 
-Builds on `rakata-formats` to expose the 13 GFF generic resource types as Rust structs. Handles nested struct conversion, defaulting that matches engine behavior, and lossless roundtripping back to GFF bytes. Decoded views layer on top to surface engine semantics that raw integer fields hide.
+Builds on `rakata-formats` to expose the 13 GFF generic resource types as Rust structs. Handles nested struct conversion and defaulting that matches engine behavior. `from_gff` / `to_gff` are honest projections: the typed view roundtrips the fields it enumerates, and byte-exact preservation of unmodelled fields stays with the raw `Gff` tree from `rakata-formats`. Decoded views layer on top to surface engine semantics that raw integer fields hide.
 
 ## Supported Types
 

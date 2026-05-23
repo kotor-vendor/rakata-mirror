@@ -19,7 +19,7 @@ Diagnostics never short-circuit -- the rules collect everything they find and re
 |---|---|---|
 | Schema | Type checks, required fields, unrecognized fields | Complete |
 | Phase 1 | Intra-resource sanity (engine-derived value rules, dead-data detection, context-aware field rules) | Complete |
-| Phase 2 | Range checks against 2DA row counts, ResRef existence, portrait bounds | Complete (modulo UTI-007, blocked on `rakata-generics::decoded`) |
+| Phase 2 | Range checks against 2DA row counts, ResRef existence, portrait bounds | Complete |
 | Phase 3 | Cross-resource consistency (LinkedTo -> waypoint, inventory -> UTI templates, StrRef -> TLK, etc.) | Planned |
 
 ## Diagnostic Rule IDs

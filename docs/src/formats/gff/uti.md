@@ -254,10 +254,10 @@ Implemented under `rakata_lint::rules::uti`.
 Implemented under `rakata_lint::rules::uti_range`.
 
 6. **UTI-006 (Base Item Bounds):** Errors when `BaseItem` does not resolve to a row in `baseitems.2da` (or is negative); the engine indexes the table directly to look up model type, equip slot, and weapon class -- an invalid id either crashes the load or produces a corrupt item.
+7. **UTI-007 (Valid Capability Bounds):** Errors per `PropertiesList` entry when `PropertyName` does not resolve to a row in `itempropdef.2da`, or when `Subtype` does not resolve to a row in the per-property `iprp_*.2da` named by `itempropdef[PropertyName].SubTypeResRef` (skipped when the row has no `SubTypeResRef`, i.e. the property kind has no subtype dimension). `UpgradeType` and `UsesPerDay` use the engine's `0xFF` "not set" sentinel; both the absent-field and explicit-`0xFF` forms decode as "not set" and the rule does not flag either.
 
 #### Pending
 
-- **Valid Capability Bounds:** Scans `PropertiesList` entries to ensure `PropertyName`, `UpgradeType` (`0xFF` sentinel), and `UsesPerDay` (`0xFF` sentinel) meet operational targets.
 - **Resref Existence:** UTI's only ResRef field is the toolset-only `TemplateResRef` (never read by the engine), so the per-format resref-existence rule from B6 was deliberately omitted.
 
 

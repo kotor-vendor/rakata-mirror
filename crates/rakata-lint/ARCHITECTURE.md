@@ -95,11 +95,10 @@ Lint-context diagnostics use the `LINT-CTX-` prefix. They surface when the conte
 - Dead-data detection (toolset-only fields, fields the engine ignores)
 - Context-aware field rules (e.g. UTI's TextureVar only matters when base item's model_type == 1)
 
-### Phase 2: Range / Reference Validation (Complete modulo UTI-007)
+### Phase 2: Range / Reference Validation (Complete)
 - Value range checks (e.g., Appearance <= 255, Gender <= 4, GoodEvil <= 100)
-- 2DA index validation (BaseItem, TrapType, Race, GenericType, etc.)
+- 2DA index validation (BaseItem, TrapType, Race, GenericType, PropertyName, Subtype, etc.)
 - ResRef resolution checks (scripts, audio, templates)
-- UTI-007 (Valid Capability Bounds) deferred pending direct UtiSnapshot integration
 
 ### Phase 3: Cross-Resource Consistency (Planned)
 - Linked tag resolution (transition triggers -> area tags)

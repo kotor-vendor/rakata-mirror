@@ -7,8 +7,8 @@ publish.workspace = true
 
 [dependencies]
 clap.workspace = true
+crossbeam-channel.workspace = true
 rakata-core.workspace = true
 rakata-extract.workspace = true
 rakata-formats.workspace = true
 rakata-generics.workspace = true
-rayon.workspace = true

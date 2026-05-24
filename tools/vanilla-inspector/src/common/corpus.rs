@@ -1,4 +1,4 @@
-//! Parallel corpus walker with per-source-group heartbeat output.
+//! Streaming parallel corpus walker with per-source-group heartbeat output.
 //!
 //! Shared by every `vanilla-inspector` subcommand that needs to walk
 //! every resource of a given type across the install (roundtrip
@@ -9,92 +9,111 @@
 //! ```ignore
 //! Corpus::new(&vfs).for_each(
 //!     ResourceType::Utc,
-//!     || MyStats::default(),
-//!     |resref, data| parse_one(resref, data),  // parallel
-//!     |acc, item| acc.absorb(item),             // serial
+//!     MyStats::default,
+//!     |resref, data| parse_one(resref, data),  // parallel, many threads
+//!     |acc, item| acc.absorb(item),             // serial, single thread
 //! )?;
 //! ```
 //!
-//! `worker` runs in parallel across resources within each source
-//! group (one module, all of chitin, the `Override/` directory, one
-//! extra-override layer). `combine` runs serially after each group
-//! drains, so the accumulator never needs to be `Sync`. The walker
-//! prints a single stderr heartbeat per group transition so users
-//! can tell the corpus walk is making progress rather than wedged.
+//! `worker` runs in parallel across many threads pulling from a
+//! bounded queue. `combine` runs serially on the calling thread,
+//! folding each per-resource `Item` into the accumulator as workers
+//! produce results. The accumulator never needs to be `Sync`.
 //!
-//! ## Why per-group and not corpus-wide
+//! ## Streaming pipeline
 //!
-//! Buffering every resource at once would balloon memory for the
-//! MDL corpus (hundreds of MB across thousands of paired MDL+MDX).
-//! Per-group bounds the peak at one module's worth of bytes, which
-//! comfortably fits even for chitin (the largest single group). It
-//! also keeps the heartbeat meaningful: each group transition is a
-//! genuine milestone.
+//! Three roles, each on its own OS thread (spawned via
+//! `std::thread::scope` so they can borrow from the calling stack):
+//!
+//! 1. **Producer.** Runs `GameVfs::for_each_resource(_pair)`, tracks
+//!    tier transitions to emit the stderr heartbeat, and sends owned
+//!    byte tuples through a bounded `crossbeam-channel`.
+//! 2. **Workers.** N threads pulling work items from the channel,
+//!    running `worker`, pushing results through a second bounded
+//!    channel.
+//! 3. **Reducer.** The calling thread reads results and folds them
+//!    into the accumulator via `combine`.
+//!
+//! ## Memory bound
+//!
+//! Total in-flight items at any moment is roughly
+//! `2 * channel_cap + worker_count` (one batch in the work queue,
+//! one currently being processed per worker, one batch in the result
+//! queue). With `channel_cap = max(worker_count, 4)`, that caps at
+//! `~3 * worker_count` items regardless of how large any individual
+//! tier group is. Compared to the prior buffer-per-tier-group
+//! design, this keeps memory bounded even when chitin yields
+//! thousands of resources in a single group.
 //!
 //! ## Why not push this into rakata-extract
 //!
 //! See `feedback_parallelism_strategy` memory note. The library
 //! stays sync and tool-layer code picks the parallelism strategy.
 
+use std::thread;
+
+use crossbeam_channel::{bounded, Sender};
+
 use rakata_core::{ResRef, ResourceType};
 use rakata_extract::{GameVfs, GameVfsError, ResourceOrigin};
-use rayon::prelude::*;
 
-/// Builds parallel walks of every resource of a given type across the
-/// install, with per-source-group heartbeat output.
+/// Builds streaming parallel walks of every resource of a given type
+/// across the install, with per-source-group heartbeat output.
 pub struct Corpus<'a> {
     vfs: &'a GameVfs,
+    worker_count: usize,
 }
 
 impl<'a> Corpus<'a> {
-    /// Wraps a [`GameVfs`] for corpus iteration.
+    /// Wraps a [`GameVfs`] for corpus iteration. Worker count defaults
+    /// to the platform's reported parallelism (cores / hardware
+    /// threads), falling back to 4 if the query fails.
     pub fn new(vfs: &'a GameVfs) -> Self {
-        Self { vfs }
+        let worker_count = thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(4);
+        Self { vfs, worker_count }
     }
 
-    /// Walks every resource of `resource_type`. `worker` runs in
-    /// parallel across resources within each source group; `combine`
-    /// folds each per-resource `Item` into the accumulator serially
-    /// after the group drains.
+    /// Walks every resource of `resource_type` through the streaming
+    /// pipeline. `worker` runs in parallel; `combine` folds each
+    /// per-resource `Item` into the accumulator serially as results
+    /// arrive.
     ///
-    /// Returns the final accumulator. Bubbles up [`GameVfsError`]
-    /// from the underlying tier walk; the per-resource `worker` is
-    /// infallible by contract (consumers encode failure in `Item`).
+    /// Bubbles up [`GameVfsError`] from the underlying tier walk;
+    /// the per-resource `worker` is infallible by contract
+    /// (consumers encode failure in `Item`).
     pub fn for_each<I, A>(
         &self,
         resource_type: ResourceType,
-        identity: impl Fn() -> A,
+        identity: impl FnOnce() -> A,
         worker: impl Fn(&ResRef, &[u8]) -> I + Send + Sync,
-        mut combine: impl FnMut(A, I) -> A,
+        combine: impl FnMut(A, I) -> A,
     ) -> Result<A, GameVfsError>
     where
         I: Send,
         A: Send,
     {
         let module_total = self.vfs.list_modules().map(|m| m.len()).unwrap_or(0);
-        let mut buffer: SingleBuffer = Vec::new();
-        let mut current_group: Option<String> = None;
-        let mut module_index: usize = 0;
-        let mut acc: A = identity();
-
-        self.vfs
-            .for_each_resource(resource_type, |resref, data, origin| {
-                let group_label = group_label(&origin);
-                if current_group.as_deref() != Some(group_label.as_str()) {
-                    acc = drain_single(
-                        &mut buffer,
-                        std::mem::replace(&mut acc, identity()),
-                        &worker,
-                        &mut combine,
-                    );
-                    emit_heartbeat(&origin, &group_label, &mut module_index, module_total);
-                    current_group = Some(group_label);
-                }
-                buffer.push((*resref, data.to_vec()));
-            })?;
-
-        acc = drain_single(&mut buffer, acc, &worker, &mut combine);
-        Ok(acc)
+        let vfs = self.vfs;
+        run_pipeline(
+            self.worker_count,
+            identity,
+            move |(r, d): (ResRef, Vec<u8>)| worker(&r, &d),
+            combine,
+            move |work_tx: Sender<(ResRef, Vec<u8>)>| {
+                let mut current_group: Option<String> = None;
+                let mut module_index: usize = 0;
+                vfs.for_each_resource(resource_type, |resref, data, origin| {
+                    announce_group(&origin, &mut current_group, &mut module_index, module_total);
+                    // SendError here would mean every worker has
+                    // exited (panic / dropped scope). The walk can't
+                    // be aborted from the callback either way, so we
+                    // swallow and let the walk run to completion.
+                    let _ = work_tx.send((*resref, data.to_vec()));
+                })
+            },
+        )
     }
 
     /// Paired variant of [`Self::for_each`]: primary + optional
@@ -105,42 +124,122 @@ impl<'a> Corpus<'a> {
         &self,
         primary: ResourceType,
         companion: ResourceType,
-        identity: impl Fn() -> A,
+        identity: impl FnOnce() -> A,
         worker: impl Fn(&ResRef, &[u8], Option<&[u8]>) -> I + Send + Sync,
-        mut combine: impl FnMut(A, I) -> A,
+        combine: impl FnMut(A, I) -> A,
     ) -> Result<A, GameVfsError>
     where
         I: Send,
         A: Send,
     {
         let module_total = self.vfs.list_modules().map(|m| m.len()).unwrap_or(0);
-        let mut buffer: PairBuffer = Vec::new();
-        let mut current_group: Option<String> = None;
-        let mut module_index: usize = 0;
-        let mut acc: A = identity();
-
-        self.vfs.for_each_resource_pair(
-            primary,
-            companion,
-            |resref, primary, companion, origin| {
-                let group_label = group_label(&origin);
-                if current_group.as_deref() != Some(group_label.as_str()) {
-                    acc = drain_pair(
-                        &mut buffer,
-                        std::mem::replace(&mut acc, identity()),
-                        &worker,
-                        &mut combine,
-                    );
-                    emit_heartbeat(&origin, &group_label, &mut module_index, module_total);
-                    current_group = Some(group_label);
-                }
-                buffer.push((*resref, primary.to_vec(), companion.map(|c| c.to_vec())));
+        let vfs = self.vfs;
+        run_pipeline(
+            self.worker_count,
+            identity,
+            move |(r, p, c): (ResRef, Vec<u8>, Option<Vec<u8>>)| worker(&r, &p, c.as_deref()),
+            combine,
+            move |work_tx: Sender<(ResRef, Vec<u8>, Option<Vec<u8>>)>| {
+                let mut current_group: Option<String> = None;
+                let mut module_index: usize = 0;
+                vfs.for_each_resource_pair(
+                    primary,
+                    companion,
+                    |resref, primary, companion, origin| {
+                        announce_group(
+                            &origin,
+                            &mut current_group,
+                            &mut module_index,
+                            module_total,
+                        );
+                        let _ = work_tx.send((
+                            *resref,
+                            primary.to_vec(),
+                            companion.map(|c| c.to_vec()),
+                        ));
+                    },
+                )
             },
-        )?;
-
-        acc = drain_pair(&mut buffer, acc, &worker, &mut combine);
-        Ok(acc)
+        )
     }
+}
+
+/// Generic streaming pipeline. Shared between `for_each` and
+/// `for_each_pair`; the only thing that varies is the work-item type
+/// and how the producer yields it.
+fn run_pipeline<Item, I, A>(
+    worker_count: usize,
+    identity: impl FnOnce() -> A,
+    worker: impl Fn(Item) -> I + Send + Sync,
+    mut combine: impl FnMut(A, I) -> A,
+    producer: impl FnOnce(Sender<Item>) -> Result<(), GameVfsError> + Send,
+) -> Result<A, GameVfsError>
+where
+    Item: Send,
+    I: Send,
+    A: Send,
+{
+    // Bound channels at `max(worker_count, 4)` so producer can keep
+    // every worker fed without ballooning memory when one worker
+    // stalls. See the module-level "Memory bound" doc for the full
+    // accounting.
+    let channel_cap = worker_count.max(4);
+    let (work_tx, work_rx) = bounded::<Item>(channel_cap);
+    let (result_tx, result_rx) = bounded::<I>(channel_cap);
+    let worker = &worker;
+
+    thread::scope(|s| -> Result<A, GameVfsError> {
+        for _ in 0..worker_count {
+            let rx = work_rx.clone();
+            let tx = result_tx.clone();
+            s.spawn(move || {
+                while let Ok(item) = rx.recv() {
+                    let out = worker(item);
+                    if tx.send(out).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        // Drop the originals so the only living clones are the
+        // workers'. When producer finishes and drops `work_tx`,
+        // workers see EOF on `work_rx`. When workers exit and drop
+        // their `result_tx` clones, the reducer sees EOF on
+        // `result_rx`.
+        drop(work_rx);
+        drop(result_tx);
+
+        let producer_handle = s.spawn(move || producer(work_tx));
+
+        let mut acc = identity();
+        while let Ok(item) = result_rx.recv() {
+            acc = combine(acc, item);
+        }
+
+        producer_handle.join().expect("producer thread panicked")?;
+        Ok(acc)
+    })
+}
+
+/// Detect a tier-group transition and emit the heartbeat. Mutates
+/// `current_group` and `module_index` in place.
+fn announce_group(
+    origin: &ResourceOrigin,
+    current_group: &mut Option<String>,
+    module_index: &mut usize,
+    module_total: usize,
+) {
+    let label = group_label(origin);
+    if current_group.as_deref() == Some(label.as_str()) {
+        return;
+    }
+    if matches!(origin, ResourceOrigin::Module { .. }) {
+        *module_index += 1;
+        eprintln!("[{module_index}/{module_total}] module {label}");
+    } else {
+        eprintln!("[{label}]");
+    }
+    *current_group = Some(label);
 }
 
 fn group_label(origin: &ResourceOrigin) -> String {
@@ -150,73 +249,4 @@ fn group_label(origin: &ResourceOrigin) -> String {
         ResourceOrigin::OverrideDir { .. } => "<override>".to_string(),
         ResourceOrigin::ExtraOverride { .. } => "<extra-override>".to_string(),
     }
-}
-
-fn emit_heartbeat(
-    origin: &ResourceOrigin,
-    group_label: &str,
-    module_index: &mut usize,
-    module_total: usize,
-) {
-    if matches!(origin, ResourceOrigin::Module { .. }) {
-        *module_index += 1;
-        eprintln!("[{module_index}/{module_total}] module {group_label}");
-    } else {
-        eprintln!("[{group_label}]");
-    }
-}
-
-/// Trait alias for the single-resource worker. `Sync` so rayon can
-/// share a `&Worker` across threads; `Send` for completeness.
-trait SingleWorker<I>: Fn(&ResRef, &[u8]) -> I + Send + Sync {}
-impl<I, F: Fn(&ResRef, &[u8]) -> I + Send + Sync> SingleWorker<I> for F {}
-
-/// Trait alias for the paired-resource worker.
-trait PairWorker<I>: Fn(&ResRef, &[u8], Option<&[u8]>) -> I + Send + Sync {}
-impl<I, F: Fn(&ResRef, &[u8], Option<&[u8]>) -> I + Send + Sync> PairWorker<I> for F {}
-
-type SingleBuffer = Vec<(ResRef, Vec<u8>)>;
-type PairBuffer = Vec<(ResRef, Vec<u8>, Option<Vec<u8>>)>;
-
-fn drain_single<I, A>(
-    buffer: &mut SingleBuffer,
-    mut acc: A,
-    worker: &impl SingleWorker<I>,
-    combine: &mut impl FnMut(A, I) -> A,
-) -> A
-where
-    I: Send,
-    A: Send,
-{
-    if buffer.is_empty() {
-        return acc;
-    }
-    let items: Vec<I> = buffer.par_drain(..).map(|(r, d)| worker(&r, &d)).collect();
-    for item in items {
-        acc = combine(acc, item);
-    }
-    acc
-}
-
-fn drain_pair<I, A>(
-    buffer: &mut PairBuffer,
-    mut acc: A,
-    worker: &impl PairWorker<I>,
-    combine: &mut impl FnMut(A, I) -> A,
-) -> A
-where
-    I: Send,
-    A: Send,
-{
-    if buffer.is_empty() {
-        return acc;
-    }
-    let items: Vec<I> = buffer
-        .par_drain(..)
-        .map(|(r, p, c)| worker(&r, &p, c.as_deref()))
-        .collect();
-    for item in items {
-        acc = combine(acc, item);
-    }
-    acc
 }

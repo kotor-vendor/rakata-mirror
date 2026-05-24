@@ -272,6 +272,91 @@ pub enum DecodedFeat {
         /// Raw `feat_id`.
         feat_id: u16,
     },
+    /// `feat.2da` label `JEDI_DEFENSE`. Vanilla row 55.
+    JediDefense {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `ADVANCED_JEDI_DEFENSE`. Vanilla row 1.
+    AdvancedJediDefense {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `MASTER_JEDI_DEFENSE`. Vanilla row 24.
+    MasterJediDefense {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `FORCE_FOCUS`. Vanilla row 88. Sense-school
+    /// focus tier.
+    ForceFocus {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `FORCE_FOCUS_ADVANCED`. Vanilla row 89.
+    ForceFocusAdvanced {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `FORCE_FOCUS_MASTERY`. Vanilla row 90.
+    ForceFocusMastery {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_FORCE_FOCUS_ALTER`. Vanilla row 86.
+    /// Alter-school focus, deprecated by Bioware but still loaded.
+    ForceFocusAlter {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_FORCE_FOCUS_CONTROL`. Vanilla row 87.
+    /// Control-school focus, deprecated by Bioware but still loaded.
+    ForceFocusControl {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `FORCE_JUMP`. Vanilla row 101.
+    ForceJump {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `FORCE_JUMP_ADVANCED`. Vanilla row 102.
+    ForceJumpAdvanced {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `FORCE_JUMP_MASTERY`. Vanilla row 103.
+    ForceJumpMastery {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `FORCE_IMMUNITY_FEAR`. Vanilla row 98.
+    ForceImmunityFear {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `FORCE_IMMUNITY_STUN`. Vanilla row 99.
+    ForceImmunityStun {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `FORCE_IMMUNITY_PARALYSIS`. Vanilla row 100.
+    ForceImmunityParalysis {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `BATTLE_MEDITATION`. Vanilla row 94. Bastila
+    /// signature feat.
+    BattleMeditation {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `FORCE_CAMOFLAGE`. Vanilla row 97. Spelling
+    /// reflects the vanilla label, which is missing the second `u`.
+    ForceCamoflage {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
     /// Feat identity could not be matched to any typed variant.
     /// Carries the raw `feat_id` plus the resolved label when
     /// reachable so consumers can still display something useful for
@@ -336,6 +421,22 @@ impl DecodedFeat {
             | Self::TwoWeaponFighting { feat_id }
             | Self::TwoWeaponAdvanced { feat_id }
             | Self::TwoWeaponMastery { feat_id }
+            | Self::JediDefense { feat_id }
+            | Self::AdvancedJediDefense { feat_id }
+            | Self::MasterJediDefense { feat_id }
+            | Self::ForceFocus { feat_id }
+            | Self::ForceFocusAdvanced { feat_id }
+            | Self::ForceFocusMastery { feat_id }
+            | Self::ForceFocusAlter { feat_id }
+            | Self::ForceFocusControl { feat_id }
+            | Self::ForceJump { feat_id }
+            | Self::ForceJumpAdvanced { feat_id }
+            | Self::ForceJumpMastery { feat_id }
+            | Self::ForceImmunityFear { feat_id }
+            | Self::ForceImmunityStun { feat_id }
+            | Self::ForceImmunityParalysis { feat_id }
+            | Self::BattleMeditation { feat_id }
+            | Self::ForceCamoflage { feat_id }
             | Self::Unknown { feat_id, .. } => *feat_id,
         }
     }
@@ -421,9 +522,31 @@ fn dispatch_feat(feat_id: u16, feat_table: Option<&TwoDa>) -> DecodedFeat {
         Some("TWO_WEAPON_FIGHTING") => DecodedFeat::TwoWeaponFighting { feat_id },
         Some("TWO_WEAPON_ADVANCED") => DecodedFeat::TwoWeaponAdvanced { feat_id },
         Some("TWO_WEAPON_MASTERY") => DecodedFeat::TwoWeaponMastery { feat_id },
-        // Subsequent commits land Force, survival, and long-tail
-        // variants here. Everything else falls through to Unknown
-        // carrying its resolved label (when reachable).
+        // Jedi defensive ladder.
+        Some("JEDI_DEFENSE") => DecodedFeat::JediDefense { feat_id },
+        Some("ADVANCED_JEDI_DEFENSE") => DecodedFeat::AdvancedJediDefense { feat_id },
+        Some("MASTER_JEDI_DEFENSE") => DecodedFeat::MasterJediDefense { feat_id },
+        // Force focus ladder (sense / alter / control schools).
+        Some("FORCE_FOCUS") => DecodedFeat::ForceFocus { feat_id },
+        Some("FORCE_FOCUS_ADVANCED") => DecodedFeat::ForceFocusAdvanced { feat_id },
+        Some("FORCE_FOCUS_MASTERY") => DecodedFeat::ForceFocusMastery { feat_id },
+        Some("XXXX_FORCE_FOCUS_ALTER") => DecodedFeat::ForceFocusAlter { feat_id },
+        Some("XXXX_FORCE_FOCUS_CONTROL") => DecodedFeat::ForceFocusControl { feat_id },
+        // Force jump ladder.
+        Some("FORCE_JUMP") => DecodedFeat::ForceJump { feat_id },
+        Some("FORCE_JUMP_ADVANCED") => DecodedFeat::ForceJumpAdvanced { feat_id },
+        Some("FORCE_JUMP_MASTERY") => DecodedFeat::ForceJumpMastery { feat_id },
+        // Force immunity trio.
+        Some("FORCE_IMMUNITY_FEAR") => DecodedFeat::ForceImmunityFear { feat_id },
+        Some("FORCE_IMMUNITY_STUN") => DecodedFeat::ForceImmunityStun { feat_id },
+        Some("FORCE_IMMUNITY_PARALYSIS") => DecodedFeat::ForceImmunityParalysis { feat_id },
+        // Force singletons.
+        Some("BATTLE_MEDITATION") => DecodedFeat::BattleMeditation { feat_id },
+        // Vanilla label is missing the second `u`; preserved verbatim.
+        Some("FORCE_CAMOFLAGE") => DecodedFeat::ForceCamoflage { feat_id },
+        // Subsequent commits land survival and long-tail variants
+        // here. Everything else falls through to Unknown carrying
+        // its resolved label (when reachable).
         _ => DecodedFeat::Unknown {
             feat_id,
             feat_label: label,
@@ -2123,6 +2246,22 @@ mod tests {
             DecodedFeat::TwoWeaponFighting { .. } => "TwoWeaponFighting",
             DecodedFeat::TwoWeaponAdvanced { .. } => "TwoWeaponAdvanced",
             DecodedFeat::TwoWeaponMastery { .. } => "TwoWeaponMastery",
+            DecodedFeat::JediDefense { .. } => "JediDefense",
+            DecodedFeat::AdvancedJediDefense { .. } => "AdvancedJediDefense",
+            DecodedFeat::MasterJediDefense { .. } => "MasterJediDefense",
+            DecodedFeat::ForceFocus { .. } => "ForceFocus",
+            DecodedFeat::ForceFocusAdvanced { .. } => "ForceFocusAdvanced",
+            DecodedFeat::ForceFocusMastery { .. } => "ForceFocusMastery",
+            DecodedFeat::ForceFocusAlter { .. } => "ForceFocusAlter",
+            DecodedFeat::ForceFocusControl { .. } => "ForceFocusControl",
+            DecodedFeat::ForceJump { .. } => "ForceJump",
+            DecodedFeat::ForceJumpAdvanced { .. } => "ForceJumpAdvanced",
+            DecodedFeat::ForceJumpMastery { .. } => "ForceJumpMastery",
+            DecodedFeat::ForceImmunityFear { .. } => "ForceImmunityFear",
+            DecodedFeat::ForceImmunityStun { .. } => "ForceImmunityStun",
+            DecodedFeat::ForceImmunityParalysis { .. } => "ForceImmunityParalysis",
+            DecodedFeat::BattleMeditation { .. } => "BattleMeditation",
+            DecodedFeat::ForceCamoflage { .. } => "ForceCamoflage",
             DecodedFeat::Unknown { .. } => "<unknown>",
         }
     }
@@ -2227,6 +2366,65 @@ mod tests {
             (91, "IMPROVED_FLURRY"),
             (92, "IMPROVED_RAPID_SHOT"),
         ])
+    }
+
+    fn force_feats_2da() -> TwoDa {
+        label_only_2da(&[
+            (1, "ADVANCED_JEDI_DEFENSE"),
+            (24, "MASTER_JEDI_DEFENSE"),
+            (55, "JEDI_DEFENSE"),
+            (86, "XXXX_FORCE_FOCUS_ALTER"),
+            (87, "XXXX_FORCE_FOCUS_CONTROL"),
+            (88, "FORCE_FOCUS"),
+            (89, "FORCE_FOCUS_ADVANCED"),
+            (90, "FORCE_FOCUS_MASTERY"),
+            (94, "BATTLE_MEDITATION"),
+            (97, "FORCE_CAMOFLAGE"),
+            (98, "FORCE_IMMUNITY_FEAR"),
+            (99, "FORCE_IMMUNITY_STUN"),
+            (100, "FORCE_IMMUNITY_PARALYSIS"),
+            (101, "FORCE_JUMP"),
+            (102, "FORCE_JUMP_ADVANCED"),
+            (103, "FORCE_JUMP_MASTERY"),
+        ])
+    }
+
+    #[test]
+    fn feats_dispatch_force_jedi_labels_to_typed_variants() {
+        let utc = Utc {
+            feats: vec![
+                1, 24, 55, 86, 87, 88, 89, 90, 94, 97, 98, 99, 100, 101, 102, 103,
+            ],
+            ..Utc::default()
+        };
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &force_feats_2da());
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                "AdvancedJediDefense",
+                "MasterJediDefense",
+                "JediDefense",
+                "ForceFocusAlter",
+                "ForceFocusControl",
+                "ForceFocus",
+                "ForceFocusAdvanced",
+                "ForceFocusMastery",
+                "BattleMeditation",
+                "ForceCamoflage",
+                "ForceImmunityFear",
+                "ForceImmunityStun",
+                "ForceImmunityParalysis",
+                "ForceJump",
+                "ForceJumpAdvanced",
+                "ForceJumpMastery",
+            ]
+        );
     }
 
     #[test]

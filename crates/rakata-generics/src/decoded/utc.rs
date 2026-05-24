@@ -11,7 +11,7 @@
 use rakata_extract::{tables, TwoDaCache};
 use rakata_formats::twoda::TwoDa;
 
-use crate::utc::{Utc, UtcClass, UtcSpecialAbility};
+use crate::utc::{Utc, UtcClass, UtcEquipmentItem, UtcInventoryItem, UtcSpecialAbility};
 
 /// File-native projection of a [`Utc`].
 ///
@@ -699,6 +699,38 @@ impl<'a> UtcSnapshot<'a> {
     pub fn special_abilities(&self) -> &[DecodedSpecialAbility] {
         &self.decoded_special_abilities
     }
+
+    /// Returns the source UTC's `Equip_ItemList` as a borrowed slice,
+    /// exposing slot id + UTI resref + drop flag per entry.
+    ///
+    /// Resolution of each `resref` to a [`UtiSnapshot`] is a
+    /// cross-resource walk (it requires a [`Resolver`] to fetch the
+    /// referenced UTI's bytes) and lives in the cross-resource lint
+    /// scope rather than in the UTC decoded view. This accessor
+    /// exists so consumers can route equipment access through the
+    /// snapshot for API consistency with the rest of the query
+    /// surface; the data itself is the raw [`UtcEquipmentItem`]
+    /// slice from the source UTC.
+    ///
+    /// [`UtiSnapshot`]: super::uti::UtiSnapshot
+    /// [`Resolver`]: rakata_extract::Resolver
+    pub fn equipment(&self) -> &[UtcEquipmentItem] {
+        &self.utc.equipment
+    }
+
+    /// Returns the source UTC's `ItemList` as a borrowed slice,
+    /// exposing entry id + UTI resref + drop flag + grid position
+    /// per entry.
+    ///
+    /// Same cross-resource caveat as [`Self::equipment`]: resolving
+    /// each `resref` to a [`UtiSnapshot`] requires a [`Resolver`]
+    /// and lives in cross-resource lint scope.
+    ///
+    /// [`UtiSnapshot`]: super::uti::UtiSnapshot
+    /// [`Resolver`]: rakata_extract::Resolver
+    pub fn inventory(&self) -> &[UtcInventoryItem] {
+        &self.utc.inventory
+    }
 }
 
 /// Categorical filter for [`UtcSnapshot::has_class`].
@@ -1246,6 +1278,31 @@ mod tests {
             }
             other => panic!("expected Unknown, got {other:?}"),
         }
+    }
+
+    // -- Equipment / inventory passthroughs --
+
+    #[test]
+    fn equipment_and_inventory_passthrough_source_slices() {
+        use rakata_core::ResRef;
+
+        let equip_resref = ResRef::new("g_w_blstrpstl001").expect("valid resref");
+        let inv_resref = ResRef::new("g_i_medeqpmnt01").expect("valid resref");
+        let utc = Utc {
+            equipment: vec![UtcEquipmentItem::new(2, equip_resref)],
+            inventory: vec![UtcInventoryItem::new(0, inv_resref)],
+            ..Utc::default()
+        };
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        assert_eq!(snapshot.equipment().len(), 1);
+        assert_eq!(snapshot.equipment()[0].slot_id, 2);
+        assert_eq!(snapshot.equipment()[0].resref, equip_resref);
+        assert_eq!(snapshot.inventory().len(), 1);
+        assert_eq!(snapshot.inventory()[0].entry_id, 0);
+        assert_eq!(snapshot.inventory()[0].resref, inv_resref);
     }
 
     // -- DecodedSpecialAbility dispatch --

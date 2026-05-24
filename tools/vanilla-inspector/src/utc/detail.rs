@@ -28,7 +28,7 @@ use rakata_core::ResourceType;
 use rakata_formats::read_gff_from_bytes;
 use rakata_generics::Utc;
 
-use crate::common::open_game;
+use crate::common::{open_game, Corpus};
 
 /// Which UTC list field to detail.
 #[derive(Copy, Clone, Debug, ValueEnum)]
@@ -54,36 +54,23 @@ impl ListKind {
 pub fn run(game_dir: &Path, list: ListKind) {
     let game = open_game(game_dir);
 
-    let mut rows: Vec<DetailRow> = Vec::new();
-    let mut decode_failures: u32 = 0;
-
-    game.for_each_resource(ResourceType::Utc, |resref, data, _origin| {
-        let gff = match read_gff_from_bytes(data) {
-            Ok(gff) => gff,
-            Err(_) => {
-                decode_failures += 1;
-                return;
-            }
-        };
-        let utc = match Utc::from_gff(&gff) {
-            Ok(utc) => utc,
-            Err(_) => {
-                decode_failures += 1;
-                return;
-            }
-        };
-        if let Some(row) = extract(&utc, list, resref.to_string()) {
-            rows.push(row);
-        }
-    })
-    .expect("failed to iterate UTC resources");
+    let survey = Corpus::new(&game)
+        .for_each(
+            ResourceType::Utc,
+            DetailSurvey::default,
+            |resref, data| process_one(resref.to_string(), data, list),
+            combine,
+        )
+        .expect("failed to iterate UTC resources");
 
     eprintln!(
-        "Listing UTCs with non-empty {} ({} entries, {decode_failures} decode failures)",
+        "Listing UTCs with non-empty {} ({} entries, {} decode failures)",
         list.label(),
-        rows.len()
+        survey.rows.len(),
+        survey.decode_failures,
     );
 
+    let mut rows = survey.rows;
     rows.sort_by(|a, b| b.total.cmp(&a.total).then_with(|| a.resref.cmp(&b.resref)));
 
     for row in &rows {
@@ -101,10 +88,43 @@ pub fn run(game_dir: &Path, list: ListKind) {
     }
 }
 
+#[derive(Default)]
+struct DetailSurvey {
+    rows: Vec<DetailRow>,
+    decode_failures: u32,
+}
+
+/// Per-resource outcome the worker produces.
+enum DetailOutcome {
+    DecodeFailed,
+    Decoded(Option<DetailRow>),
+}
+
 struct DetailRow {
     resref: String,
     total: i64,
     per_id: Vec<(i64, i64)>,
+}
+
+fn process_one(id: String, data: &[u8], list: ListKind) -> DetailOutcome {
+    let gff = match read_gff_from_bytes(data) {
+        Ok(gff) => gff,
+        Err(_) => return DetailOutcome::DecodeFailed,
+    };
+    let utc = match Utc::from_gff(&gff) {
+        Ok(utc) => utc,
+        Err(_) => return DetailOutcome::DecodeFailed,
+    };
+    DetailOutcome::Decoded(extract(&utc, list, id))
+}
+
+fn combine(mut s: DetailSurvey, outcome: DetailOutcome) -> DetailSurvey {
+    match outcome {
+        DetailOutcome::DecodeFailed => s.decode_failures += 1,
+        DetailOutcome::Decoded(Some(row)) => s.rows.push(row),
+        DetailOutcome::Decoded(None) => {}
+    }
+    s
 }
 
 fn extract(utc: &Utc, list: ListKind, resref: String) -> Option<DetailRow> {

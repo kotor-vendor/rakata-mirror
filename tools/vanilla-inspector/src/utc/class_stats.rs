@@ -16,7 +16,7 @@
 //! sorts by item-count descending so the most load-bearing classes
 //! surface first.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
@@ -25,7 +25,7 @@ use rakata_formats::read_gff_from_bytes;
 use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa};
 use rakata_generics::Utc;
 
-use crate::common::open_game;
+use crate::common::{open_game, Corpus};
 
 /// Walk every UTC resource in the install and write a frequency table
 /// of which `classes.2da` rows the corpus consumes.
@@ -33,62 +33,44 @@ pub fn run(game_dir: &Path) {
     let game = open_game(game_dir);
     let classes_table = load_classes(&game);
 
-    let mut stats: BTreeMap<i32, ClassStats> = BTreeMap::new();
-    let mut total_items: u32 = 0;
-    let mut decoded_items: u32 = 0;
-    let mut decode_failures: Vec<(String, String)> = Vec::new();
-
-    game.for_each_resource(ResourceType::Utc, |resref, data, _origin| {
-        total_items += 1;
-        let gff = match read_gff_from_bytes(data) {
-            Ok(gff) => gff,
-            Err(e) => {
-                decode_failures.push((resref.to_string(), format!("gff parse: {e}")));
-                return;
-            }
-        };
-        let utc = match Utc::from_gff(&gff) {
-            Ok(utc) => utc,
-            Err(e) => {
-                decode_failures.push((resref.to_string(), format!("utc decode: {e}")));
-                return;
-            }
-        };
-        decoded_items += 1;
-
-        let mut seen_in_this_item: BTreeSet<i32> = BTreeSet::new();
-        for class in &utc.classes {
-            let entry = stats.entry(class.class_id).or_default();
-            entry.occurrences += 1;
-            entry.total_levels = entry
-                .total_levels
-                .saturating_add(i64::from(class.class_level));
-            if seen_in_this_item.insert(class.class_id) {
-                entry.items += 1;
-            }
-        }
-    })
-    .expect("failed to iterate UTC resources");
+    let survey = Corpus::new(&game)
+        .for_each(
+            ResourceType::Utc,
+            SurveyStats::default,
+            |resref, data| process_one(resref.to_string(), data),
+            combine,
+        )
+        .expect("failed to iterate UTC resources");
 
     eprintln!(
-        "Scanned {total_items} UTC resources ({decoded_items} decoded, {} failed)",
-        decode_failures.len()
+        "Scanned {} UTC resources ({} decoded, {} failed)",
+        survey.total_items,
+        survey.decoded_items,
+        survey.decode_failures.len()
     );
 
-    print_table(&stats, classes_table.as_ref());
+    print_table(&survey.stats, classes_table.as_ref());
 
-    if !decode_failures.is_empty() {
+    if !survey.decode_failures.is_empty() {
         eprintln!("\nDecode failures:");
-        for (resref, err) in decode_failures.iter().take(20) {
+        for (resref, err) in survey.decode_failures.iter().take(20) {
             eprintln!("  {resref}: {err}");
         }
-        if decode_failures.len() > 20 {
+        if survey.decode_failures.len() > 20 {
             eprintln!(
                 "  ... and {} more (showing first 20)",
-                decode_failures.len() - 20
+                survey.decode_failures.len() - 20
             );
         }
     }
+}
+
+#[derive(Default)]
+struct SurveyStats {
+    total_items: u32,
+    decoded_items: u32,
+    decode_failures: Vec<(String, String)>,
+    stats: BTreeMap<i32, ClassStats>,
 }
 
 #[derive(Default)]
@@ -96,6 +78,80 @@ struct ClassStats {
     items: u32,
     occurrences: u32,
     total_levels: i64,
+}
+
+/// Per-resource outcome the worker produces. Folded into
+/// `SurveyStats` by `combine`.
+enum SurveyOutcome {
+    DecodeFailed {
+        id: String,
+        error: String,
+    },
+    Decoded {
+        /// One entry per class_id seen in this UTC, pre-aggregated
+        /// from that UTC's class list.
+        contributions: Vec<(i32, ClassContribution)>,
+    },
+}
+
+struct ClassContribution {
+    occurrences: u32,
+    total_levels: i64,
+}
+
+fn process_one(id: String, data: &[u8]) -> SurveyOutcome {
+    let gff = match read_gff_from_bytes(data) {
+        Ok(gff) => gff,
+        Err(e) => {
+            return SurveyOutcome::DecodeFailed {
+                id,
+                error: format!("gff parse: {e}"),
+            };
+        }
+    };
+    let utc = match Utc::from_gff(&gff) {
+        Ok(utc) => utc,
+        Err(e) => {
+            return SurveyOutcome::DecodeFailed {
+                id,
+                error: format!("utc decode: {e}"),
+            };
+        }
+    };
+
+    let mut per_class: BTreeMap<i32, ClassContribution> = BTreeMap::new();
+    for class in &utc.classes {
+        let entry = per_class
+            .entry(class.class_id)
+            .or_insert(ClassContribution {
+                occurrences: 0,
+                total_levels: 0,
+            });
+        entry.occurrences += 1;
+        entry.total_levels = entry
+            .total_levels
+            .saturating_add(i64::from(class.class_level));
+    }
+    SurveyOutcome::Decoded {
+        contributions: per_class.into_iter().collect(),
+    }
+}
+
+fn combine(mut s: SurveyStats, outcome: SurveyOutcome) -> SurveyStats {
+    s.total_items += 1;
+    match outcome {
+        SurveyOutcome::DecodeFailed { id, error } => s.decode_failures.push((id, error)),
+        SurveyOutcome::Decoded { contributions } => {
+            s.decoded_items += 1;
+            for (class_id, contrib) in contributions {
+                let entry = s.stats.entry(class_id).or_default();
+                entry.items += 1;
+                entry.occurrences += contrib.occurrences;
+                entry.total_levels = entry.total_levels.saturating_add(contrib.total_levels);
+            }
+        }
+    }
+    s
 }
 
 fn load_classes(game: &GameVfs) -> Option<TwoDa> {

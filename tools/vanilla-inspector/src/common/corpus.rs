@@ -60,8 +60,6 @@ impl<'a> Corpus<'a> {
     /// Returns the final accumulator. Bubbles up [`GameVfsError`]
     /// from the underlying tier walk; the per-resource `worker` is
     /// infallible by contract (consumers encode failure in `Item`).
-    // First user lands in the follow-up survey-command migration.
-    #[allow(dead_code)]
     pub fn for_each<I, A>(
         &self,
         resource_type: ResourceType,
@@ -180,7 +178,6 @@ impl<I, F: Fn(&ResRef, &[u8], Option<&[u8]>) -> I + Send + Sync> PairWorker<I> f
 type SingleBuffer = Vec<(ResRef, Vec<u8>)>;
 type PairBuffer = Vec<(ResRef, Vec<u8>, Option<Vec<u8>>)>;
 
-#[allow(dead_code)] // Used by `for_each`, which has its own dead-code allow until the survey-command migration lands.
 fn drain_single<I, A>(
     buffer: &mut SingleBuffer,
     mut acc: A,

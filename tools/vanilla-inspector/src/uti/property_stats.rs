@@ -17,7 +17,7 @@ use rakata_formats::read_gff_from_bytes;
 use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa};
 use rakata_generics::Uti;
 
-use crate::common::open_game;
+use crate::common::{open_game, Corpus};
 
 /// Walk every UTI resource in the install and write a frequency
 /// table of which `PropertyName` rows the corpus consumes.
@@ -34,66 +34,107 @@ pub fn run(game_dir: &Path) {
     let game = open_game(game_dir);
     let propdef = load_itempropdef(&game);
 
-    let mut stats: BTreeMap<u16, RowStats> = BTreeMap::new();
-    let mut total_items: u32 = 0;
-    let mut decoded_items: u32 = 0;
-    let mut decode_failures: Vec<(String, String)> = Vec::new();
-
-    game.for_each_resource(ResourceType::Uti, |resref, data, _origin| {
-        total_items += 1;
-        let gff = match read_gff_from_bytes(data) {
-            Ok(gff) => gff,
-            Err(e) => {
-                decode_failures.push((resref.to_string(), format!("gff parse: {e}")));
-                return;
-            }
-        };
-        let uti = match Uti::from_gff(&gff) {
-            Ok(uti) => uti,
-            Err(e) => {
-                decode_failures.push((resref.to_string(), format!("uti decode: {e}")));
-                return;
-            }
-        };
-        decoded_items += 1;
-
-        let mut seen_in_this_item: std::collections::BTreeSet<u16> =
-            std::collections::BTreeSet::new();
-        for property in &uti.properties {
-            let entry = stats.entry(property.property_name).or_default();
-            entry.occurrences += 1;
-            if seen_in_this_item.insert(property.property_name) {
-                entry.items += 1;
-            }
-        }
-    })
-    .expect("failed to iterate UTI resources");
+    let survey = Corpus::new(&game)
+        .for_each(
+            ResourceType::Uti,
+            SurveyStats::default,
+            |resref, data| process_one(resref.to_string(), data),
+            combine,
+        )
+        .expect("failed to iterate UTI resources");
 
     eprintln!(
-        "Scanned {total_items} UTI resources ({decoded_items} decoded, {} failed)",
-        decode_failures.len()
+        "Scanned {} UTI resources ({} decoded, {} failed)",
+        survey.total_items,
+        survey.decoded_items,
+        survey.decode_failures.len()
     );
 
-    print_table(&stats, propdef.as_ref());
+    print_table(&survey.stats, propdef.as_ref());
 
-    if !decode_failures.is_empty() {
+    if !survey.decode_failures.is_empty() {
         eprintln!("\nDecode failures:");
-        for (resref, err) in decode_failures.iter().take(20) {
+        for (resref, err) in survey.decode_failures.iter().take(20) {
             eprintln!("  {resref}: {err}");
         }
-        if decode_failures.len() > 20 {
+        if survey.decode_failures.len() > 20 {
             eprintln!(
                 "  ... and {} more (showing first 20)",
-                decode_failures.len() - 20
+                survey.decode_failures.len() - 20
             );
         }
     }
 }
 
 #[derive(Default)]
+struct SurveyStats {
+    total_items: u32,
+    decoded_items: u32,
+    decode_failures: Vec<(String, String)>,
+    stats: BTreeMap<u16, RowStats>,
+}
+
+#[derive(Default)]
 struct RowStats {
     items: u32,
     occurrences: u32,
+}
+
+enum SurveyOutcome {
+    DecodeFailed {
+        id: String,
+        error: String,
+    },
+    Decoded {
+        /// One entry per distinct property_name seen in this UTI,
+        /// with its occurrence count in that UTI.
+        contributions: Vec<(u16, u32)>,
+    },
+}
+
+fn process_one(id: String, data: &[u8]) -> SurveyOutcome {
+    let gff = match read_gff_from_bytes(data) {
+        Ok(gff) => gff,
+        Err(e) => {
+            return SurveyOutcome::DecodeFailed {
+                id,
+                error: format!("gff parse: {e}"),
+            };
+        }
+    };
+    let uti = match Uti::from_gff(&gff) {
+        Ok(uti) => uti,
+        Err(e) => {
+            return SurveyOutcome::DecodeFailed {
+                id,
+                error: format!("uti decode: {e}"),
+            };
+        }
+    };
+
+    let mut per_prop: BTreeMap<u16, u32> = BTreeMap::new();
+    for property in &uti.properties {
+        *per_prop.entry(property.property_name).or_insert(0) += 1;
+    }
+    SurveyOutcome::Decoded {
+        contributions: per_prop.into_iter().collect(),
+    }
+}
+
+fn combine(mut s: SurveyStats, outcome: SurveyOutcome) -> SurveyStats {
+    s.total_items += 1;
+    match outcome {
+        SurveyOutcome::DecodeFailed { id, error } => s.decode_failures.push((id, error)),
+        SurveyOutcome::Decoded { contributions } => {
+            s.decoded_items += 1;
+            for (property_name, occurrences) in contributions {
+                let entry = s.stats.entry(property_name).or_default();
+                entry.items += 1;
+                entry.occurrences += occurrences;
+            }
+        }
+    }
+    s
 }
 
 fn load_itempropdef(game: &GameVfs) -> Option<TwoDa> {

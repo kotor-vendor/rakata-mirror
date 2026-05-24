@@ -15,7 +15,7 @@
 //! surface first. Used to prioritize which spell ids need typed
 //! `DecodedSpecialAbility` variants in the UTC decoded view.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
@@ -24,7 +24,7 @@ use rakata_formats::read_gff_from_bytes;
 use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa};
 use rakata_generics::Utc;
 
-use crate::common::open_game;
+use crate::common::{open_game, Corpus};
 
 /// Walk every UTC resource in the install and write a frequency table
 /// of which `spells.2da` rows the corpus's special-ability lists consume.
@@ -32,65 +32,107 @@ pub fn run(game_dir: &Path) {
     let game = open_game(game_dir);
     let spells_table = load_spells(&game);
 
-    let mut stats: BTreeMap<u16, SpellStats> = BTreeMap::new();
-    let mut total_items: u32 = 0;
-    let mut decoded_items: u32 = 0;
-    let mut decode_failures: Vec<(String, String)> = Vec::new();
-
-    game.for_each_resource(ResourceType::Utc, |resref, data, _origin| {
-        total_items += 1;
-        let gff = match read_gff_from_bytes(data) {
-            Ok(gff) => gff,
-            Err(e) => {
-                decode_failures.push((resref.to_string(), format!("gff parse: {e}")));
-                return;
-            }
-        };
-        let utc = match Utc::from_gff(&gff) {
-            Ok(utc) => utc,
-            Err(e) => {
-                decode_failures.push((resref.to_string(), format!("utc decode: {e}")));
-                return;
-            }
-        };
-        decoded_items += 1;
-
-        let mut seen_in_this_item: BTreeSet<u16> = BTreeSet::new();
-        for ability in &utc.special_abilities {
-            let entry = stats.entry(ability.spell_id).or_default();
-            entry.occurrences += 1;
-            if seen_in_this_item.insert(ability.spell_id) {
-                entry.items += 1;
-            }
-        }
-    })
-    .expect("failed to iterate UTC resources");
+    let survey = Corpus::new(&game)
+        .for_each(
+            ResourceType::Utc,
+            SurveyStats::default,
+            |resref, data| process_one(resref.to_string(), data),
+            combine,
+        )
+        .expect("failed to iterate UTC resources");
 
     eprintln!(
-        "Scanned {total_items} UTC resources ({decoded_items} decoded, {} failed)",
-        decode_failures.len()
+        "Scanned {} UTC resources ({} decoded, {} failed)",
+        survey.total_items,
+        survey.decoded_items,
+        survey.decode_failures.len()
     );
 
-    print_table(&stats, spells_table.as_ref());
+    print_table(&survey.stats, spells_table.as_ref());
 
-    if !decode_failures.is_empty() {
+    if !survey.decode_failures.is_empty() {
         eprintln!("\nDecode failures:");
-        for (resref, err) in decode_failures.iter().take(20) {
+        for (resref, err) in survey.decode_failures.iter().take(20) {
             eprintln!("  {resref}: {err}");
         }
-        if decode_failures.len() > 20 {
+        if survey.decode_failures.len() > 20 {
             eprintln!(
                 "  ... and {} more (showing first 20)",
-                decode_failures.len() - 20
+                survey.decode_failures.len() - 20
             );
         }
     }
 }
 
 #[derive(Default)]
+struct SurveyStats {
+    total_items: u32,
+    decoded_items: u32,
+    decode_failures: Vec<(String, String)>,
+    stats: BTreeMap<u16, SpellStats>,
+}
+
+#[derive(Default)]
 struct SpellStats {
     items: u32,
     occurrences: u32,
+}
+
+enum SurveyOutcome {
+    DecodeFailed {
+        id: String,
+        error: String,
+    },
+    Decoded {
+        /// One entry per distinct spell_id seen in this UTC, with
+        /// its occurrence count in that UTC.
+        contributions: Vec<(u16, u32)>,
+    },
+}
+
+fn process_one(id: String, data: &[u8]) -> SurveyOutcome {
+    let gff = match read_gff_from_bytes(data) {
+        Ok(gff) => gff,
+        Err(e) => {
+            return SurveyOutcome::DecodeFailed {
+                id,
+                error: format!("gff parse: {e}"),
+            };
+        }
+    };
+    let utc = match Utc::from_gff(&gff) {
+        Ok(utc) => utc,
+        Err(e) => {
+            return SurveyOutcome::DecodeFailed {
+                id,
+                error: format!("utc decode: {e}"),
+            };
+        }
+    };
+
+    let mut per_spell: BTreeMap<u16, u32> = BTreeMap::new();
+    for ability in &utc.special_abilities {
+        *per_spell.entry(ability.spell_id).or_insert(0) += 1;
+    }
+    SurveyOutcome::Decoded {
+        contributions: per_spell.into_iter().collect(),
+    }
+}
+
+fn combine(mut s: SurveyStats, outcome: SurveyOutcome) -> SurveyStats {
+    s.total_items += 1;
+    match outcome {
+        SurveyOutcome::DecodeFailed { id, error } => s.decode_failures.push((id, error)),
+        SurveyOutcome::Decoded { contributions } => {
+            s.decoded_items += 1;
+            for (spell_id, occurrences) in contributions {
+                let entry = s.stats.entry(spell_id).or_default();
+                entry.items += 1;
+                entry.occurrences += occurrences;
+            }
+        }
+    }
+    s
 }
 
 fn load_spells(game: &GameVfs) -> Option<TwoDa> {

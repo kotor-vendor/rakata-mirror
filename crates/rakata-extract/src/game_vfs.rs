@@ -51,7 +51,7 @@ use rakata_formats::{
 use thiserror::Error;
 
 use crate::chitin::{Chitin, ChitinError};
-use crate::composite_module::{CompositeModule, CompositeModuleSource};
+use crate::composite_module::{CompositeModule, CompositeModuleError, CompositeModuleSource};
 
 use crate::util::{cmp_ascii_case_insensitive, trace_debug};
 
@@ -503,8 +503,19 @@ impl GameVfs {
         &self.extra_overrides
     }
 
-    /// Returns the currently active module, when any.
-    pub fn active_module(&self) -> Option<&CompositeModule> {
+    /// Returns the root name of the currently active module, when
+    /// one is mounted (e.g. `"danm13"` after `load_module("danm13")`).
+    pub fn active_module(&self) -> Option<&str> {
+        self.active_module
+            .as_ref()
+            .map(CompositeModule::module_root)
+    }
+
+    /// Returns the active module bundle directly, when one is
+    /// mounted. Use this when you need to inspect the composite's
+    /// per-source provenance; otherwise [`Self::active_module`]
+    /// gives you just the name.
+    pub fn active_module_handle(&self) -> Option<&CompositeModule> {
         self.active_module.as_ref()
     }
 
@@ -521,6 +532,54 @@ impl GameVfs {
     pub fn with_override(mut self, source: OverrideSource) -> Self {
         self.push_override(source);
         self
+    }
+
+    /// Mounts a module from `<game_root>/modules/` as the active
+    /// module tier.
+    ///
+    /// `name` is the module root (e.g. `"danm13"`, `"m01aa"`); the
+    /// loader walks the modules directory for `{name}.rim`,
+    /// `{name}_s.rim`, `{name}_dlg.erf`, `{name}.mod` and composes
+    /// the bundle. The `modules/` directory is matched
+    /// case-insensitively the same way `Override/` is in
+    /// [`Self::from_game_root`].
+    ///
+    /// Idempotent: calling `load_module` again replaces whatever was
+    /// previously active. Reloading the same name re-reads from
+    /// disk. Returns [`GameVfsError::NoGameRoot`] when the VFS was
+    /// constructed via [`Self::new`] rather than
+    /// [`Self::from_game_root`], and [`GameVfsError::ModuleNotFound`]
+    /// when no source files exist for `name` under `modules/`.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(name = name)))]
+    pub fn load_module(&mut self, name: &str) -> Result<(), GameVfsError> {
+        let Some(game_root) = self.game_root.as_ref() else {
+            return Err(GameVfsError::NoGameRoot);
+        };
+        let modules_dir = find_case_insensitive_directory(game_root, "modules")
+            .map_err(|source| GameVfsError::Io {
+                path: game_root.clone(),
+                source,
+            })?
+            .unwrap_or_else(|| game_root.join("modules"));
+        let module = match CompositeModule::load_from_directory(&modules_dir, name) {
+            Ok(m) => m,
+            Err(CompositeModuleError::MissingAllSources { module_root }) => {
+                return Err(GameVfsError::ModuleNotFound { name: module_root });
+            }
+            Err(other) => return Err(other.into()),
+        };
+        trace_debug!(module = module.module_root(), "active module mounted");
+        self.active_module = Some(module);
+        Ok(())
+    }
+
+    /// Clears the active module tier.
+    ///
+    /// No-op when no module is loaded.
+    pub fn unload_module(&mut self) {
+        if let Some(_m) = self.active_module.take() {
+            trace_debug!(module = _m.module_root(), "active module unmounted");
+        }
     }
 
     /// Resolves one resource using tier precedence.
@@ -815,6 +874,23 @@ pub enum GameVfsError {
     /// Loading `chitin.key` from the game root failed.
     #[error("chitin.key load failed: {0}")]
     ChitinLoad(#[from] ChitinError),
+    /// Module load failure not covered by [`Self::ModuleNotFound`]
+    /// (e.g. one of the module's archive files exists but failed
+    /// to parse).
+    #[error("module load failed: {0}")]
+    Module(#[from] CompositeModuleError),
+    /// `load_module` was called against a `GameVfs` that has no
+    /// game root (built via [`GameVfs::new`] rather than
+    /// [`GameVfs::from_game_root`]).
+    #[error("cannot load module: GameVfs was not built from a game root")]
+    NoGameRoot,
+    /// No module source files exist for the requested name under
+    /// `<game_root>/modules/`.
+    #[error("module `{name}` has no source files under modules/")]
+    ModuleNotFound {
+        /// Requested module name.
+        name: String,
+    },
 }
 
 /// Errors produced by TPC handoff helper operations.

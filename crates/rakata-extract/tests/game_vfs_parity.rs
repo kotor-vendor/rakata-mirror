@@ -9,13 +9,28 @@
 
 use std::error::Error;
 use std::fs;
+use std::path::Path;
 
 use rakata_core::ResRef;
 use rakata_core::{ResourceId, ResourceType, ResourceTypeCode};
 use rakata_extract::game_vfs::OverrideInput;
-use rakata_extract::{GameVfs, OverrideSource, ResolutionProvenance};
-use rakata_formats::{write_bif_to_vec, write_key_to_vec, Bif, Key};
+use rakata_extract::{GameVfs, GameVfsError, OverrideSource, ResolutionProvenance};
+use rakata_formats::{write_bif_to_vec, write_key_to_vec, write_rim_to_vec, Bif, Key, Rim};
 use tempfile::TempDir;
+
+fn write_module_rim(
+    modules_dir: &Path,
+    module_root: &str,
+    resref: &str,
+    resource_type: ResourceTypeCode,
+    payload: &[u8],
+) -> Result<(), Box<dyn Error>> {
+    let mut rim = Rim::new();
+    rim.push_resource(ResRef::new(resref)?, resource_type, payload.to_vec());
+    let bytes = write_rim_to_vec(&rim)?;
+    fs::write(modules_dir.join(format!("{module_root}.rim")), bytes)?;
+    Ok(())
+}
 
 fn write_stub_install(temp_root: &std::path::Path) -> Result<ResourceId, Box<dyn Error>> {
     let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
@@ -143,6 +158,220 @@ fn resolver_override_dir_loses_to_extra_override_layer() -> Result<(), Box<dyn E
         .resolve(&resref, ResourceTypeCode::from(ResourceType::Uti))
         .expect("must resolve");
     assert_eq!(&*resolved.data, b"extras-version");
+
+    Ok(())
+}
+
+// -- Active-module tier (load_module / unload_module) --
+
+#[test]
+fn load_module_mounts_active_module_tier() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+
+    let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+    write_module_rim(
+        &modules_dir,
+        "danm13",
+        "danm13_dlg",
+        dlg_type,
+        b"module-data",
+    )?;
+
+    let mut vfs = GameVfs::from_game_root(temp.path())?;
+    assert!(vfs.active_module().is_none());
+
+    let module_only = ResRef::new("danm13_dlg")?;
+    assert!(
+        vfs.resolve(&module_only, dlg_type).is_none(),
+        "module resource must not resolve before load_module"
+    );
+
+    vfs.load_module("danm13")?;
+    assert_eq!(vfs.active_module(), Some("danm13"));
+
+    let resolved = vfs
+        .resolve(&module_only, dlg_type)
+        .expect("module tier must serve the resource after load_module");
+    assert!(matches!(
+        resolved.provenance,
+        ResolutionProvenance::Composite(_)
+    ));
+    assert_eq!(&*resolved.data, b"module-data");
+
+    Ok(())
+}
+
+#[test]
+fn unload_module_clears_active_module_tier() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+
+    let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+    write_module_rim(
+        &modules_dir,
+        "danm13",
+        "danm13_dlg",
+        dlg_type,
+        b"module-data",
+    )?;
+
+    let mut vfs = GameVfs::from_game_root(temp.path())?;
+    vfs.load_module("danm13")?;
+    let module_only = ResRef::new("danm13_dlg")?;
+    assert!(vfs.resolve(&module_only, dlg_type).is_some());
+
+    vfs.unload_module();
+    assert!(vfs.active_module().is_none());
+    assert!(
+        vfs.resolve(&module_only, dlg_type).is_none(),
+        "module-only resource must stop resolving after unload"
+    );
+
+    Ok(())
+}
+
+#[test]
+fn load_module_reloading_same_name_is_idempotent() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+
+    let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+    write_module_rim(
+        &modules_dir,
+        "danm13",
+        "danm13_dlg",
+        dlg_type,
+        b"first-load",
+    )?;
+
+    let mut vfs = GameVfs::from_game_root(temp.path())?;
+    vfs.load_module("danm13")?;
+    let module_only = ResRef::new("danm13_dlg")?;
+    assert_eq!(
+        &*vfs.resolve(&module_only, dlg_type).unwrap().data,
+        b"first-load"
+    );
+
+    // Rewrite the underlying RIM, then reload. The active module
+    // should reflect the new bytes.
+    write_module_rim(&modules_dir, "danm13", "danm13_dlg", dlg_type, b"reloaded")?;
+    vfs.load_module("danm13")?;
+    assert_eq!(
+        &*vfs.resolve(&module_only, dlg_type).unwrap().data,
+        b"reloaded"
+    );
+
+    Ok(())
+}
+
+#[test]
+fn load_module_different_name_swaps_active_module() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+
+    let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+    write_module_rim(
+        &modules_dir,
+        "danm13",
+        "danm13_dlg",
+        dlg_type,
+        b"danm13-data",
+    )?;
+    write_module_rim(&modules_dir, "m01aa", "m01aa_dlg", dlg_type, b"m01aa-data")?;
+
+    let mut vfs = GameVfs::from_game_root(temp.path())?;
+    vfs.load_module("danm13")?;
+    assert_eq!(vfs.active_module(), Some("danm13"));
+    let danm13_resource = ResRef::new("danm13_dlg")?;
+    let m01aa_resource = ResRef::new("m01aa_dlg")?;
+    assert!(vfs.resolve(&danm13_resource, dlg_type).is_some());
+    assert!(vfs.resolve(&m01aa_resource, dlg_type).is_none());
+
+    vfs.load_module("m01aa")?;
+    assert_eq!(vfs.active_module(), Some("m01aa"));
+    assert!(
+        vfs.resolve(&danm13_resource, dlg_type).is_none(),
+        "previously-active module's resources stop resolving after swap"
+    );
+    assert!(vfs.resolve(&m01aa_resource, dlg_type).is_some());
+
+    Ok(())
+}
+
+#[test]
+fn load_module_missing_name_returns_module_not_found() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+
+    let mut vfs = GameVfs::from_game_root(temp.path())?;
+    let err = vfs
+        .load_module("nope")
+        .expect_err("no module files for `nope` must surface as ModuleNotFound");
+    assert!(matches!(err, GameVfsError::ModuleNotFound { ref name } if name == "nope"));
+    assert!(vfs.active_module().is_none());
+
+    Ok(())
+}
+
+#[test]
+fn load_module_without_game_root_returns_no_game_root() -> Result<(), Box<dyn Error>> {
+    let mut vfs = GameVfs::new();
+    let err = vfs
+        .load_module("danm13")
+        .expect_err("GameVfs::new has no game root, load_module must fail");
+    assert!(matches!(err, GameVfsError::NoGameRoot));
+    Ok(())
+}
+
+#[test]
+fn active_module_takes_precedence_over_override_dir() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+
+    let uti_type = ResourceTypeCode::from(ResourceType::Uti);
+    // Override/ holds an item; module holds a different one for the
+    // same resref. Module wins because it's a higher tier.
+    let override_dir = temp.path().join("Override");
+    fs::create_dir(&override_dir)?;
+    fs::write(override_dir.join("g_w_blstr.uti"), b"override-version")?;
+
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+    write_module_rim(
+        &modules_dir,
+        "danm13",
+        "g_w_blstr",
+        uti_type,
+        b"module-version",
+    )?;
+
+    let mut vfs = GameVfs::from_game_root(temp.path())?;
+    vfs.load_module("danm13")?;
+
+    let resref = ResRef::new("g_w_blstr")?;
+    let resolved = vfs.resolve(&resref, uti_type).expect("must resolve");
+    assert!(matches!(
+        resolved.provenance,
+        ResolutionProvenance::Composite(_)
+    ));
+    assert_eq!(&*resolved.data, b"module-version");
+
+    // After unloading, the override layer becomes the winner again.
+    vfs.unload_module();
+    let resolved = vfs.resolve(&resref, uti_type).expect("must still resolve");
+    assert_eq!(resolved.provenance, ResolutionProvenance::Override);
+    assert_eq!(&*resolved.data, b"override-version");
 
     Ok(())
 }

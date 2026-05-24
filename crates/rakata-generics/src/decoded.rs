@@ -9,6 +9,8 @@
 //! architecture guide applies uniformly: every decoded view splits into
 //! a cheap, scope-free projection and a per-scope resolved snapshot.
 
+pub mod utc;
 pub mod uti;
 
+pub use utc::{UtcProjection, UtcSnapshot};
 pub use uti::{DecodedProperty, PropertyKindFilter, UtiProjection, UtiSnapshot};

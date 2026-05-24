@@ -84,6 +84,12 @@ pub use are::AreRoom;
 pub use decoded::DecodedProperty;
 /// Categorical filter for [`UtiSnapshot::has_property_kind`].
 pub use decoded::PropertyKindFilter;
+/// File-native projection of a [`Utc`] (wraps the source UTC ready to
+/// feed one or more per-scope snapshots).
+pub use decoded::UtcProjection;
+/// Per-scope snapshot of a [`Utc`] built from a [`UtcProjection`] and
+/// a 2DA cache; queries read from cached resolutions and take `&self`.
+pub use decoded::UtcSnapshot;
 /// File-native projection of a [`Uti`] (typed-variant dispatch only,
 /// no per-scope resolution).
 pub use decoded::UtiProjection;

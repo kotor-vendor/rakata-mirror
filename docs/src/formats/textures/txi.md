@@ -12,7 +12,7 @@ TXI files (or TPC appended arrays) are highly forgiving plain-text metadata bloc
 
 ### Data Model Structure
 
-`rakata-formats` inherently pairs TXI payload access alongside its target texture. When querying the virtual `resolver`, textures are natively returned as a combined `TextureWithTxiResult` object. This architecture guarantees that the raw graphic bytes and their exact applied TXI rule block are inextricably tracked as a coupled pair throughout the virtual environment.
+`rakata-formats` inherently pairs TXI payload access alongside its target texture. When querying through `GameVfs`, textures are natively returned as a combined `TextureWithTxiResult` object. This architecture guarantees that the raw graphic bytes and their exact applied TXI rule block are inextricably tracked as a coupled pair throughout the virtual environment.
 
 ### Engine Audits & Decompilation
 

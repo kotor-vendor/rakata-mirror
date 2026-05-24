@@ -104,7 +104,7 @@ While `rakata-formats` gives us the ability to parse isolated bytes, the game en
 
 1.  **Primitives**: Grabbing a file out of a single archive (like unpacking a standalone ERF or BIF file).
 2.  **Composition**: Treating related archive sets as a single "Module" (like grouping a `.mod` file with its matching `_s.rim` and `_dlg.erf` files so they load transparently together).
-3.  **Game-wide**: Creating a unified `GameResources` tree that maps out the *entire* game installation. 
+3.  **Game-wide**: A `GameVfs` rooted at one install that owns each tier (chitin / BIFs, the `Override/` directory, caller-pushed extra overrides, and the single active `CompositeModule`) and resolves resrefs through them in engine precedence order. A future save tier ([Codeberg #28](https://codeberg.org/Synchro/rakata/issues/28)) will sit above the active module when it lands. See [Resource System & Resolution](formats/resource_system.md#tiered-resolution-gamevfs) for the full tier order.
 
 Because we want our extraction to perfectly mirror vanilla behavior, lookups are strictly **case-insensitive**, and loading precedence is explicitly designed to mirror how the original game works (so a file in the `Override` folder automatically beats a file buried in a `BIF` archive). 
 
@@ -139,7 +139,7 @@ A decoded view splits into two stages so cross-scope analysis is a first-class o
 *   **`UtiProjection::snapshot(&mut TwoDaCache) -> UtiSnapshot<'_>`**. Resolves the projection against a full per-scope context. Loads every table the snapshot's query methods could need and caches the resolved values. All query methods on the snapshot are `&self` borrow-free reads against that cached snapshot.
 *   **`Uti::snapshot(&mut TwoDaCache) -> UtiSnapshot<'_>`**. Single-scope shortcut for `project(...).snapshot(...)`. Most callers want this.
 
-The split exists because tools, the linter, and a future engine shim want to ask "what does this UTI look like under condition X" without re-running the file-native dispatch step for each context. Mod conflict analysis (does this item resolve differently with mod A loaded?), vanilla-vs-modded diffs, and the upcoming save / module VFS scoping ([Codeberg #27](https://codeberg.org/Synchro/rakata/issues/27), [#28](https://codeberg.org/Synchro/rakata/issues/28)) all reduce to "build one projection, snapshot under several contexts, compare." The projection step is shared across snapshots; only the per-scope resolution repeats.
+The split exists because tools, the linter, and a future engine shim want to ask "what does this UTI look like under condition X" without re-running the file-native dispatch step for each context. Mod conflict analysis (does this item resolve differently with mod A loaded?), vanilla-vs-modded diffs, and the upcoming save tier on top of the tiered resource VFS ([Codeberg #28](https://codeberg.org/Synchro/rakata/issues/28)) all reduce to "build one projection, snapshot under several contexts, compare." The projection step is shared across snapshots; only the per-scope resolution repeats.
 
 Snapshots do not retain the cache borrow once constructed. To query a snapshot under a different scope, call `projection.snapshot(&mut other_cache)` again on the same projection. The typed-variant dispatch is not redone.
 

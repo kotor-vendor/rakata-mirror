@@ -12,10 +12,9 @@ use crate::twoda::load_2da;
 /// stdout, aligned into columns with a dashed divider under the
 /// header row.
 ///
-/// Reads through [`rakata_extract::GameResources::find`], so the
-/// search order is RIM files then KEY/BIF. Override directory
-/// precedence is not applied here. For override-aware lookups, run
-/// against a full GameVfs pipeline instead.
+/// Reads through [`rakata_extract::GameVfs::resolve`], so any
+/// `Override/` copy of the table beats the chitin/BIF copy, matching
+/// engine precedence.
 pub fn run(game_dir: &Path, table_name: &str) {
     let game = open_game(game_dir);
     let table = load_2da(&game, table_name);

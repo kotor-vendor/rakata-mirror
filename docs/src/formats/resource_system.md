@@ -46,7 +46,7 @@ The following documents the engine's exact load sequence for `TXI` sidecar files
 | **Total Independence** | Because `AurResGet` only checks the raw filename and the `.txi` extension, it performs a totally fresh, global search through the game's file systems. It does not know or care where the parent texture actually came from (like a specific BIF archive). |
 
 > [!NOTE]
-> Because it is entirely independent from the parent texture handle, `swkotor.exe` supports pulling a TXI from the `/override` folder even if the parent texture was sourced natively from a `KEY/BIF` package. Rakata maintains this independent sidecar lookup model natively via the `rakata_extract::resolver::TextureWithTxiResult` logic to guarantee resolver parity.
+> Because it is entirely independent from the parent texture handle, `swkotor.exe` supports pulling a TXI from the `/override` folder even if the parent texture was sourced natively from a `KEY/BIF` package. Rakata maintains this independent sidecar lookup model natively via `rakata_extract::GameVfs::resolve_texture_with_txi`, which walks each tier looking for the texture and then walks the tiers again from the top for the sidecar.
 
 ---
 
@@ -100,6 +100,39 @@ The following documents the engine's exact load sequence for module assemblies m
 | **RIM Fallback Chains** | If the `.mod` file doesn't exist, the system catches the failure and immediately shifts to look for the `<root>_s.rim` fallback. |
 | **Area Extension Probes** | Throughout the module loading process, the engine actively probes for the `<root>_a.rim` and `<root>_adx.rim` extension files to violently merge in the physical area geometry. |
 
+---
+
+## Tiered Resolution: `GameVfs`
+
+Module composition handles one module's archives. The next layer up is the install-wide resolution order: when the engine asks for a single resource by name, which tier wins?
+
+`rakata-extract` models this through `GameVfs`. It owns the install and exposes a single `resolve(resref, type)` entry point that walks tiers in engine precedence order.
+
+### Tier Order
+
+From highest priority to lowest:
+
+**1. Caller-pushed extra overrides** (in push order, last pushed wins) \
+**2. Active module** (the single `CompositeModule` mounted via `load_module`) \
+**3. `Override/` directory** (loose files under the install root) \
+**4. `chitin.key` / BIFs** (the base game corpus)
+
+A future save tier ([Codeberg #28](https://codeberg.org/Synchro/rakata/issues/28)) will sit above the active module when it lands; the slot is already designed in.
+
+### Why Tiers, Not a Flat Search
+
+The engine maintains a single active module at a time, mounted explicitly when the player enters an area and unmounted when they leave. A flat "search every archive on disk" model would let a resource from one module bleed into another. `GameVfs::resolve` only consults the currently-mounted module, matching engine semantics.
+
+### Resolution vs Enumeration
+
+`resolve` answers the engine question: one resref, one winner, tier precedence applies. Catalogue tooling (asset browsers, corpus surveys) needs the opposite shape: every resource of a given type, including every module under `modules/`, with no false "one answer wins" precedence. `GameVfs::for_each_resource(type, callback)` and `for_each_resource_pair(primary, companion, callback)` cover that case. They walk every tier including every module's archives transiently, yielding a typed `ResourceOrigin` for each hit so the caller knows which tier (chitin, override, extra override, or which module) the bytes came from.
+
+### Catalogue Primitives
+
+`GameVfs` also exposes a small set of read-only catalogue helpers for tools that need to inspect the module catalogue without committing to a mount: `list_modules()` (sorted module roots), `has_module(name)`, `module_files(name)` (engine-precedence-ordered list of the archives that compose one module), `open_module(name)` (open a `CompositeModule` without touching `active_module`), and `load_module_at(directory, name)` (mount from an arbitrary directory for testing or mod-development workflows).
+
+---
+
 ## Downloadable Content Mounts (Xbox)
 
 > [!NOTE]
@@ -136,7 +169,7 @@ The catch is that the `LIVE%d` aliases are never registered. Aliases come from `
 
 ### How Rakata Models This
 
-Not yet. This tier is inert on a stock K1 PC install, Rakata's current target. Xbox-build support, and a possible content-bundle format built on this mechanism, is future work; the mount table above is the tier to add to the resolver when it lands.
+Not yet. This tier is inert on a stock K1 PC install, Rakata's current target. Xbox-build support, and a possible content-bundle format built on this mechanism, is future work; the mount table above is the tier to add to [`GameVfs`](#tiered-resolution-gamevfs) when it lands.
 
 ### Engine Audits & Decompilation
 

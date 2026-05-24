@@ -167,6 +167,111 @@ pub enum DecodedFeat {
         /// Raw `feat_id`.
         feat_id: u16,
     },
+    /// `feat.2da` label `POWER_ATTACK`. Vanilla row 28.
+    PowerAttack {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `IMPROVED_POWER_ATTACK`. Vanilla row 17.
+    ImprovedPowerAttack {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `MASTER_POWER_ATTACK`. Vanilla row 83.
+    MasterPowerAttack {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `POWER_BLAST`. Vanilla row 29.
+    PowerBlast {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `IMPROVED_POWER_BLAST`. Vanilla row 18.
+    ImprovedPowerBlast {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `MASTER_POWER_BLAST`. Vanilla row 82.
+    MasterPowerBlast {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `CRITICAL_STRIKE`. Vanilla row 8.
+    CriticalStrike {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `IMPROVED_CRITICAL_STRIKE`. Vanilla row 19.
+    ImprovedCriticalStrike {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `MASTER_CRITICAL_STRIKE`. Vanilla row 81.
+    MasterCriticalStrike {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `FLURRY`. Vanilla row 11.
+    Flurry {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `IMPROVED_FLURRY`. Vanilla row 91.
+    ImprovedFlurry {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `SNIPER_SHOT`. Vanilla row 31.
+    SniperShot {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `IMPROVED_SNIPER_SHOT`. Vanilla row 20.
+    ImprovedSniperShot {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `MASTER_SNIPER_SHOT`. Vanilla row 77.
+    MasterSniperShot {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `RAPID_SHOT`. Vanilla row 30.
+    RapidShot {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `IMPROVED_RAPID_SHOT`. Vanilla row 92.
+    ImprovedRapidShot {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `MULTI_SHOT`. Vanilla row 26.
+    MultiShot {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WHIRLWIND_ATTACK`. Vanilla row 53.
+    WhirlwindAttack {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `TWO_WEAPON_FIGHTING`. Vanilla row 3.
+    TwoWeaponFighting {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `TWO_WEAPON_ADVANCED`. Vanilla row 9.
+    TwoWeaponAdvanced {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `TWO_WEAPON_MASTERY`. Vanilla row 85.
+    TwoWeaponMastery {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
     /// Feat identity could not be matched to any typed variant.
     /// Carries the raw `feat_id` plus the resolved label when
     /// reachable so consumers can still display something useful for
@@ -210,6 +315,27 @@ impl DecodedFeat {
             | Self::WeaponSpecLightsaber { feat_id }
             | Self::WeaponSpecMeleeWeapons { feat_id }
             | Self::WeaponSpecSimpleWeapons { feat_id }
+            | Self::PowerAttack { feat_id }
+            | Self::ImprovedPowerAttack { feat_id }
+            | Self::MasterPowerAttack { feat_id }
+            | Self::PowerBlast { feat_id }
+            | Self::ImprovedPowerBlast { feat_id }
+            | Self::MasterPowerBlast { feat_id }
+            | Self::CriticalStrike { feat_id }
+            | Self::ImprovedCriticalStrike { feat_id }
+            | Self::MasterCriticalStrike { feat_id }
+            | Self::Flurry { feat_id }
+            | Self::ImprovedFlurry { feat_id }
+            | Self::SniperShot { feat_id }
+            | Self::ImprovedSniperShot { feat_id }
+            | Self::MasterSniperShot { feat_id }
+            | Self::RapidShot { feat_id }
+            | Self::ImprovedRapidShot { feat_id }
+            | Self::MultiShot { feat_id }
+            | Self::WhirlwindAttack { feat_id }
+            | Self::TwoWeaponFighting { feat_id }
+            | Self::TwoWeaponAdvanced { feat_id }
+            | Self::TwoWeaponMastery { feat_id }
             | Self::Unknown { feat_id, .. } => *feat_id,
         }
     }
@@ -266,9 +392,38 @@ fn dispatch_feat(feat_id: u16, feat_table: Option<&TwoDa>) -> DecodedFeat {
         Some("WEAPON_SPEC_LIGHTSABER") => DecodedFeat::WeaponSpecLightsaber { feat_id },
         Some("WEAPON_SPEC_MELEE_WEAPONS") => DecodedFeat::WeaponSpecMeleeWeapons { feat_id },
         Some("XXXX_WEAPON_SPEC_SIMPLE_WEAPONS") => DecodedFeat::WeaponSpecSimpleWeapons { feat_id },
-        // Subsequent commits land combat-technique, Force, survival,
-        // and long-tail variants here. Everything else falls through
-        // to Unknown carrying its resolved label (when reachable).
+        // Power Attack ladder.
+        Some("POWER_ATTACK") => DecodedFeat::PowerAttack { feat_id },
+        Some("IMPROVED_POWER_ATTACK") => DecodedFeat::ImprovedPowerAttack { feat_id },
+        Some("MASTER_POWER_ATTACK") => DecodedFeat::MasterPowerAttack { feat_id },
+        // Power Blast ladder.
+        Some("POWER_BLAST") => DecodedFeat::PowerBlast { feat_id },
+        Some("IMPROVED_POWER_BLAST") => DecodedFeat::ImprovedPowerBlast { feat_id },
+        Some("MASTER_POWER_BLAST") => DecodedFeat::MasterPowerBlast { feat_id },
+        // Critical Strike ladder.
+        Some("CRITICAL_STRIKE") => DecodedFeat::CriticalStrike { feat_id },
+        Some("IMPROVED_CRITICAL_STRIKE") => DecodedFeat::ImprovedCriticalStrike { feat_id },
+        Some("MASTER_CRITICAL_STRIKE") => DecodedFeat::MasterCriticalStrike { feat_id },
+        // Flurry ladder.
+        Some("FLURRY") => DecodedFeat::Flurry { feat_id },
+        Some("IMPROVED_FLURRY") => DecodedFeat::ImprovedFlurry { feat_id },
+        // Sniper Shot ladder.
+        Some("SNIPER_SHOT") => DecodedFeat::SniperShot { feat_id },
+        Some("IMPROVED_SNIPER_SHOT") => DecodedFeat::ImprovedSniperShot { feat_id },
+        Some("MASTER_SNIPER_SHOT") => DecodedFeat::MasterSniperShot { feat_id },
+        // Rapid Shot ladder.
+        Some("RAPID_SHOT") => DecodedFeat::RapidShot { feat_id },
+        Some("IMPROVED_RAPID_SHOT") => DecodedFeat::ImprovedRapidShot { feat_id },
+        // Singletons (no improved or master tier in vanilla).
+        Some("MULTI_SHOT") => DecodedFeat::MultiShot { feat_id },
+        Some("WHIRLWIND_ATTACK") => DecodedFeat::WhirlwindAttack { feat_id },
+        // Two-Weapon ladder.
+        Some("TWO_WEAPON_FIGHTING") => DecodedFeat::TwoWeaponFighting { feat_id },
+        Some("TWO_WEAPON_ADVANCED") => DecodedFeat::TwoWeaponAdvanced { feat_id },
+        Some("TWO_WEAPON_MASTERY") => DecodedFeat::TwoWeaponMastery { feat_id },
+        // Subsequent commits land Force, survival, and long-tail
+        // variants here. Everything else falls through to Unknown
+        // carrying its resolved label (when reachable).
         _ => DecodedFeat::Unknown {
             feat_id,
             feat_label: label,
@@ -1947,6 +2102,27 @@ mod tests {
             DecodedFeat::WeaponSpecLightsaber { .. } => "WeaponSpecLightsaber",
             DecodedFeat::WeaponSpecMeleeWeapons { .. } => "WeaponSpecMeleeWeapons",
             DecodedFeat::WeaponSpecSimpleWeapons { .. } => "WeaponSpecSimpleWeapons",
+            DecodedFeat::PowerAttack { .. } => "PowerAttack",
+            DecodedFeat::ImprovedPowerAttack { .. } => "ImprovedPowerAttack",
+            DecodedFeat::MasterPowerAttack { .. } => "MasterPowerAttack",
+            DecodedFeat::PowerBlast { .. } => "PowerBlast",
+            DecodedFeat::ImprovedPowerBlast { .. } => "ImprovedPowerBlast",
+            DecodedFeat::MasterPowerBlast { .. } => "MasterPowerBlast",
+            DecodedFeat::CriticalStrike { .. } => "CriticalStrike",
+            DecodedFeat::ImprovedCriticalStrike { .. } => "ImprovedCriticalStrike",
+            DecodedFeat::MasterCriticalStrike { .. } => "MasterCriticalStrike",
+            DecodedFeat::Flurry { .. } => "Flurry",
+            DecodedFeat::ImprovedFlurry { .. } => "ImprovedFlurry",
+            DecodedFeat::SniperShot { .. } => "SniperShot",
+            DecodedFeat::ImprovedSniperShot { .. } => "ImprovedSniperShot",
+            DecodedFeat::MasterSniperShot { .. } => "MasterSniperShot",
+            DecodedFeat::RapidShot { .. } => "RapidShot",
+            DecodedFeat::ImprovedRapidShot { .. } => "ImprovedRapidShot",
+            DecodedFeat::MultiShot { .. } => "MultiShot",
+            DecodedFeat::WhirlwindAttack { .. } => "WhirlwindAttack",
+            DecodedFeat::TwoWeaponFighting { .. } => "TwoWeaponFighting",
+            DecodedFeat::TwoWeaponAdvanced { .. } => "TwoWeaponAdvanced",
+            DecodedFeat::TwoWeaponMastery { .. } => "TwoWeaponMastery",
             DecodedFeat::Unknown { .. } => "<unknown>",
         }
     }
@@ -2023,6 +2199,77 @@ mod tests {
                 "WeaponFocusLightsaber",
                 "WeaponFocusMeleeWeapons",
                 "WeaponFocusSimpleWeapons",
+            ]
+        );
+    }
+
+    fn combat_feats_2da() -> TwoDa {
+        label_only_2da(&[
+            (3, "TWO_WEAPON_FIGHTING"),
+            (8, "CRITICAL_STRIKE"),
+            (9, "TWO_WEAPON_ADVANCED"),
+            (11, "FLURRY"),
+            (17, "IMPROVED_POWER_ATTACK"),
+            (18, "IMPROVED_POWER_BLAST"),
+            (19, "IMPROVED_CRITICAL_STRIKE"),
+            (20, "IMPROVED_SNIPER_SHOT"),
+            (26, "MULTI_SHOT"),
+            (28, "POWER_ATTACK"),
+            (29, "POWER_BLAST"),
+            (30, "RAPID_SHOT"),
+            (31, "SNIPER_SHOT"),
+            (53, "WHIRLWIND_ATTACK"),
+            (77, "MASTER_SNIPER_SHOT"),
+            (81, "MASTER_CRITICAL_STRIKE"),
+            (82, "MASTER_POWER_BLAST"),
+            (83, "MASTER_POWER_ATTACK"),
+            (85, "TWO_WEAPON_MASTERY"),
+            (91, "IMPROVED_FLURRY"),
+            (92, "IMPROVED_RAPID_SHOT"),
+        ])
+    }
+
+    #[test]
+    fn feats_dispatch_combat_ladders_to_typed_variants() {
+        // Every combat-technique ladder, in feat_id order so the
+        // expected list is easy to read.
+        let utc = Utc {
+            feats: vec![
+                3, 8, 9, 11, 17, 18, 19, 20, 26, 28, 29, 30, 31, 53, 77, 81, 82, 83, 85, 91, 92,
+            ],
+            ..Utc::default()
+        };
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &combat_feats_2da());
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                "TwoWeaponFighting",
+                "CriticalStrike",
+                "TwoWeaponAdvanced",
+                "Flurry",
+                "ImprovedPowerAttack",
+                "ImprovedPowerBlast",
+                "ImprovedCriticalStrike",
+                "ImprovedSniperShot",
+                "MultiShot",
+                "PowerAttack",
+                "PowerBlast",
+                "RapidShot",
+                "SniperShot",
+                "WhirlwindAttack",
+                "MasterSniperShot",
+                "MasterCriticalStrike",
+                "MasterPowerBlast",
+                "MasterPowerAttack",
+                "TwoWeaponMastery",
+                "ImprovedFlurry",
+                "ImprovedRapidShot",
             ]
         );
     }

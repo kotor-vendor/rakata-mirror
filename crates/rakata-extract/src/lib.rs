@@ -81,6 +81,10 @@ pub use game_vfs::MdlWithMdxResult;
 pub use game_vfs::OverrideSource;
 /// Concrete provenance for GameVfs results.
 pub use game_vfs::ResolutionProvenance;
+/// Tier-tagged origin of a resource enumerated by
+/// [`GameVfs::for_each_resource`] or
+/// [`GameVfs::for_each_resource_pair`].
+pub use game_vfs::ResourceOrigin;
 /// Texture resource plus optional TXI sidecar resolution view.
 pub use game_vfs::TextureWithTxiResult;
 /// Conservative hint for interpreting TPC embedded payload bytes.

@@ -365,6 +365,68 @@ impl CompositeModule {
         &self.module_root
     }
 
+    /// Yields every resource of `resource_type` across all source
+    /// archives in composite-precedence order (dialog ERF first, then
+    /// supplemental RIM, then main / area RIM, then module mod).
+    ///
+    /// Each yielded tuple is `(resref, data, source)` where `source`
+    /// identifies which archive part contributed the hit. Iteration
+    /// does **not** dedup by resref; a resource that appears in
+    /// multiple parts yields once per part. Callers that want a
+    /// deduplicated view (matching [`Self::resolve`]'s "first hit
+    /// wins" semantic) can layer their own seen-set on top.
+    pub fn iter_resources(
+        &self,
+        resource_type: ResourceTypeCode,
+    ) -> impl Iterator<Item = (ResRef, &[u8], CompositeModuleSource)> + '_ {
+        let dialog = self.dialog_erf.iter().flat_map(move |erf| {
+            erf.resources
+                .iter()
+                .filter(move |r| r.resource_type == resource_type)
+                .map(|r| {
+                    (
+                        r.resref,
+                        r.data.as_slice(),
+                        CompositeModuleSource::DialogErf,
+                    )
+                })
+        });
+        let supplemental = self.supplemental_rim.iter().flat_map(move |rim| {
+            rim.resources
+                .iter()
+                .filter(move |r| r.resource_type == resource_type)
+                .map(|r| {
+                    (
+                        r.resref,
+                        r.data.as_slice(),
+                        CompositeModuleSource::SupplementalRim,
+                    )
+                })
+        });
+        let main_source = self
+            .main_rim_source
+            .unwrap_or(CompositeModuleSource::MainRim);
+        let main = self.main_rim.iter().flat_map(move |rim| {
+            rim.resources
+                .iter()
+                .filter(move |r| r.resource_type == resource_type)
+                .map(move |r| (r.resref, r.data.as_slice(), main_source))
+        });
+        let module_mod = self.module_mod.iter().flat_map(move |erf| {
+            erf.resources
+                .iter()
+                .filter(move |r| r.resource_type == resource_type)
+                .map(|r| {
+                    (
+                        r.resref,
+                        r.data.as_slice(),
+                        CompositeModuleSource::ModuleMod,
+                    )
+                })
+        });
+        dialog.chain(supplemental).chain(main).chain(module_mod)
+    }
+
     /// Returns `true` when the specified source archive is present.
     pub fn has_source(&self, source: CompositeModuleSource) -> bool {
         match source {

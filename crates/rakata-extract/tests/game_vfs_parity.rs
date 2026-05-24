@@ -375,3 +375,142 @@ fn active_module_takes_precedence_over_override_dir() -> Result<(), Box<dyn Erro
 
     Ok(())
 }
+
+// -- Install-wide enumeration (for_each_resource / _pair) --
+
+#[test]
+fn for_each_resource_walks_every_tier_and_every_module() -> Result<(), Box<dyn Error>> {
+    use rakata_extract::ResourceOrigin;
+
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+
+    let uti_type = ResourceTypeCode::from(ResourceType::Uti);
+    // Override/ contributes one UTI.
+    let override_dir = temp.path().join("Override");
+    fs::create_dir(&override_dir)?;
+    fs::write(override_dir.join("override_item.uti"), b"override-bytes")?;
+
+    // Two modules, each contributing one UTI.
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+    write_module_rim(
+        &modules_dir,
+        "danm13",
+        "danm13_item",
+        uti_type,
+        b"danm13-bytes",
+    )?;
+    write_module_rim(
+        &modules_dir,
+        "m01aa",
+        "m01aa_item",
+        uti_type,
+        b"m01aa-bytes",
+    )?;
+
+    let vfs = GameVfs::from_game_root(temp.path())?;
+
+    let mut hits: Vec<(String, Vec<u8>, ResourceOrigin)> = Vec::new();
+    vfs.for_each_resource(ResourceType::Uti, |resref, data, origin| {
+        hits.push((resref.to_string(), data.to_vec(), origin));
+    })?;
+
+    // Three distinct resrefs, one per source.
+    let names: std::collections::BTreeSet<&str> = hits.iter().map(|(n, _, _)| n.as_str()).collect();
+    assert_eq!(
+        names,
+        ["danm13_item", "m01aa_item", "override_item"]
+            .iter()
+            .copied()
+            .collect()
+    );
+
+    // Origins match where each came from.
+    for (name, _, origin) in &hits {
+        match name.as_str() {
+            "override_item" => assert!(matches!(origin, ResourceOrigin::OverrideDir { .. })),
+            "danm13_item" | "m01aa_item" => {
+                assert!(matches!(origin, ResourceOrigin::Module { .. }))
+            }
+            other => panic!("unexpected resource: {other}"),
+        }
+    }
+
+    Ok(())
+}
+
+#[test]
+fn for_each_resource_dedupes_with_first_tier_winning() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+
+    let uti_type = ResourceTypeCode::from(ResourceType::Uti);
+    // Same resref in three tiers: extra override, Override/, module.
+    let override_dir = temp.path().join("Override");
+    fs::create_dir(&override_dir)?;
+    fs::write(override_dir.join("g_w_blstr.uti"), b"override-dir")?;
+
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+    write_module_rim(&modules_dir, "danm13", "g_w_blstr", uti_type, b"module")?;
+
+    let extras = OverrideSource::from_inputs(vec![OverrideInput {
+        resref: "g_w_blstr".into(),
+        resource_type: uti_type,
+        data: b"extra".to_vec(),
+        source_label: "test/extra.uti".into(),
+    }])?;
+    let vfs = GameVfs::from_game_root(temp.path())?.with_override(extras);
+
+    let mut hits = Vec::new();
+    vfs.for_each_resource(ResourceType::Uti, |_resref, data, _origin| {
+        hits.push(data.to_vec());
+    })?;
+
+    // Only one yield, extra-override wins because it's highest tier.
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0], b"extra");
+
+    Ok(())
+}
+
+#[test]
+fn for_each_resource_pair_yields_companion_when_present() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+
+    // Override/ contributes an MDL and its MDX companion.
+    let override_dir = temp.path().join("Override");
+    fs::create_dir(&override_dir)?;
+    fs::write(override_dir.join("model.mdl"), b"mdl-bytes")?;
+    fs::write(override_dir.join("model.mdx"), b"mdx-bytes")?;
+    // And a second MDL with no companion.
+    fs::write(override_dir.join("lonely.mdl"), b"lonely-mdl")?;
+
+    let vfs = GameVfs::from_game_root(temp.path())?;
+
+    let mut hits: Vec<(String, Vec<u8>, Option<Vec<u8>>)> = Vec::new();
+    vfs.for_each_resource_pair(
+        ResourceType::Mdl,
+        ResourceType::Mdx,
+        |resref, primary, companion, _origin| {
+            hits.push((
+                resref.to_string(),
+                primary.to_vec(),
+                companion.map(|c| c.to_vec()),
+            ));
+        },
+    )?;
+
+    hits.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0].0, "lonely");
+    assert_eq!(hits[0].1, b"lonely-mdl");
+    assert_eq!(hits[0].2, None);
+    assert_eq!(hits[1].0, "model");
+    assert_eq!(hits[1].1, b"mdl-bytes");
+    assert_eq!(hits[1].2, Some(b"mdx-bytes".to_vec()));
+
+    Ok(())
+}

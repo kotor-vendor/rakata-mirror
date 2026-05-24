@@ -55,6 +55,44 @@ use crate::composite_module::{CompositeModule, CompositeModuleError, CompositeMo
 
 use crate::util::{cmp_ascii_case_insensitive, trace_debug};
 
+/// Source tier and tier-specific provenance for one
+/// enumeration hit.
+///
+/// Distinct from [`ResolutionProvenance`] because enumeration
+/// carries strictly more information: which extra-override layer
+/// (by push index), which module under `modules/` (by name), or
+/// which override-directory source label produced the hit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ResourceOrigin {
+    /// From `chitin.key` / BIFs.
+    Chitin {
+        /// BIF index from the KEY entry.
+        bif_index: u32,
+        /// Packed resource id from the KEY entry.
+        resource_id: ResourceId,
+    },
+    /// From the install's `Override/` directory.
+    OverrideDir {
+        /// Per-file source label (e.g. the filename).
+        source_label: String,
+    },
+    /// From a caller-pushed extra [`OverrideSource`]. `tier_index`
+    /// counts from 0 = first pushed.
+    ExtraOverride {
+        /// Index of this override in the push stack.
+        tier_index: usize,
+        /// Per-file source label from the override source.
+        source_label: String,
+    },
+    /// From an enumerated module under `<game_root>/modules/`.
+    Module {
+        /// Module root name (e.g. `"danm13"`).
+        name: String,
+        /// Which composite source archive contributed the hit.
+        source: CompositeModuleSource,
+    },
+}
+
 /// Concrete provenance for a resolved resource.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ResolutionProvenance {
@@ -409,6 +447,12 @@ impl OverrideSource {
         self.entries.is_empty()
     }
 
+    /// Returns all entries as a borrowed slice in insertion order
+    /// (post deterministic source-label sort).
+    pub fn entries(&self) -> &[OverrideEntry] {
+        &self.entries
+    }
+
     /// Resolves one resource from the override source.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref, resource_type = resource_type.raw_id())))]
     pub fn resolve(&self, resref: &ResRef, resource_type: ResourceTypeCode) -> Option<&[u8]> {
@@ -580,6 +624,264 @@ impl GameVfs {
         if let Some(_m) = self.active_module.take() {
             trace_debug!(module = _m.module_root(), "active module unmounted");
         }
+    }
+
+    /// Crate-internal helper that opens a module by name without
+    /// touching `active_module`. The public version of this helper
+    /// lands in a follow-up phase; for now this exists so the
+    /// `for_each_resource*` enumerators can iterate every module
+    /// under `modules/` without mutating the VFS state.
+    pub(crate) fn open_module_transient(
+        &self,
+        name: &str,
+    ) -> Result<CompositeModule, GameVfsError> {
+        let Some(game_root) = self.game_root.as_ref() else {
+            return Err(GameVfsError::NoGameRoot);
+        };
+        let modules_dir = find_case_insensitive_directory(game_root, "modules")
+            .map_err(|source| GameVfsError::Io {
+                path: game_root.clone(),
+                source,
+            })?
+            .unwrap_or_else(|| game_root.join("modules"));
+        match CompositeModule::load_from_directory(&modules_dir, name) {
+            Ok(m) => Ok(m),
+            Err(CompositeModuleError::MissingAllSources { module_root }) => {
+                Err(GameVfsError::ModuleNotFound { name: module_root })
+            }
+            Err(other) => Err(other.into()),
+        }
+    }
+
+    /// Crate-internal helper that returns the names of every module
+    /// discoverable under `<game_root>/modules/`. Each name is the
+    /// canonical module root with suffixes stripped (`.rim`,
+    /// `_s.rim`, `_dlg.erf`, `.mod`). The Phase 5 public
+    /// `list_modules` builds on top of this.
+    pub(crate) fn discover_module_names(&self) -> Result<Vec<String>, GameVfsError> {
+        use std::collections::BTreeSet;
+        let Some(game_root) = self.game_root.as_ref() else {
+            return Err(GameVfsError::NoGameRoot);
+        };
+        let modules_dir = match find_case_insensitive_directory(game_root, "modules") {
+            Ok(Some(path)) => path,
+            Ok(None) => return Ok(Vec::new()),
+            Err(source) => {
+                return Err(GameVfsError::Io {
+                    path: game_root.clone(),
+                    source,
+                });
+            }
+        };
+        let read_dir = match std::fs::read_dir(&modules_dir) {
+            Ok(rd) => rd,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(source) => {
+                return Err(GameVfsError::Io {
+                    path: modules_dir.clone(),
+                    source,
+                });
+            }
+        };
+        let suffixes = ["_s.rim", "_dlg.erf", "_a.rim", "_adx.rim", ".rim", ".mod"];
+        let mut names: BTreeSet<String> = BTreeSet::new();
+        for entry in read_dir {
+            let entry = entry.map_err(|source| GameVfsError::Io {
+                path: modules_dir.clone(),
+                source,
+            })?;
+            let file_name = entry.file_name();
+            let Some(filename) = file_name.to_str() else {
+                continue;
+            };
+            let lower = filename.to_ascii_lowercase();
+            for suffix in suffixes {
+                if let Some(stem) = lower.strip_suffix(suffix) {
+                    if !stem.is_empty() {
+                        names.insert(stem.to_string());
+                    }
+                    break;
+                }
+            }
+        }
+        Ok(names.into_iter().collect())
+    }
+
+    /// Yields every resource of `resource_type` across every tier:
+    /// chitin, override directory, extra overrides, and every
+    /// module under `modules/`.
+    ///
+    /// Deduplicates by resref. First hit wins, walking in tier
+    /// precedence order (extras → active module → modules under
+    /// `modules/` → override directory → chitin). The callback fires
+    /// with the winning bytes and the [`ResourceOrigin`] of the hit.
+    /// `active_module` is not mutated.
+    ///
+    /// Returns [`GameVfsError::NoGameRoot`] if the VFS has no game
+    /// root and there are modules to enumerate; an empty
+    /// `extra_overrides` and missing `chitin` / `override_dir`
+    /// surface as zero callback calls, not an error.
+    pub fn for_each_resource<F>(
+        &self,
+        resource_type: ResourceType,
+        mut callback: F,
+    ) -> Result<(), GameVfsError>
+    where
+        F: FnMut(&ResRef, &[u8], ResourceOrigin),
+    {
+        use std::collections::BTreeSet;
+        let type_code = ResourceTypeCode::from(resource_type);
+        let mut seen: BTreeSet<ResRef> = BTreeSet::new();
+
+        // Tier 1: extra overrides (last pushed has highest precedence).
+        for (idx, source) in self.extra_overrides.iter().enumerate().rev() {
+            for entry in source.entries() {
+                if entry.resource_type != type_code {
+                    continue;
+                }
+                if !seen.insert(entry.resref) {
+                    continue;
+                }
+                callback(
+                    &entry.resref,
+                    &entry.data,
+                    ResourceOrigin::ExtraOverride {
+                        tier_index: idx,
+                        source_label: entry.source_label.clone(),
+                    },
+                );
+            }
+        }
+
+        // Tier 2: active module.
+        if let Some(module) = &self.active_module {
+            for (resref, data, source) in module.iter_resources(type_code) {
+                if !seen.insert(resref) {
+                    continue;
+                }
+                callback(
+                    &resref,
+                    data,
+                    ResourceOrigin::Module {
+                        name: module.module_root().to_string(),
+                        source,
+                    },
+                );
+            }
+        }
+
+        // Tier 3: every other module under modules/ (enumerated for
+        // install-wide catalogue work). Each module opens
+        // transiently; active_module is not touched.
+        if self.game_root.is_some() {
+            let active_name = self
+                .active_module
+                .as_ref()
+                .map(CompositeModule::module_root);
+            let module_names = self.discover_module_names()?;
+            for name in module_names {
+                if Some(name.as_str()) == active_name {
+                    continue;
+                }
+                let module = self.open_module_transient(&name)?;
+                for (resref, data, source) in module.iter_resources(type_code) {
+                    if !seen.contains(&resref) {
+                        seen.insert(resref);
+                        callback(
+                            &resref,
+                            data,
+                            ResourceOrigin::Module {
+                                name: name.clone(),
+                                source,
+                            },
+                        );
+                    }
+                }
+            }
+        }
+
+        // Tier 4: install override directory.
+        for entry in self.override_dir.entries() {
+            if entry.resource_type != type_code {
+                continue;
+            }
+            if !seen.insert(entry.resref) {
+                continue;
+            }
+            callback(
+                &entry.resref,
+                &entry.data,
+                ResourceOrigin::OverrideDir {
+                    source_label: entry.source_label.clone(),
+                },
+            );
+        }
+
+        // Tier 5: chitin.
+        if let Some(chitin) = &self.chitin {
+            let key = chitin.key();
+            for entry in &key.resources {
+                if entry.resource_type != type_code {
+                    continue;
+                }
+                if seen.contains(&entry.resref) {
+                    continue;
+                }
+                let bif_index = entry.resource_id.bif_index();
+                let data = match chitin
+                    .key_file()
+                    .read_resource_by_seek(bif_index, entry.resource_id)
+                {
+                    Ok(d) => d,
+                    Err(err) => {
+                        #[cfg(feature = "tracing")]
+                        tracing::debug!(
+                            error = %err,
+                            "chitin enumeration: BIF seek failed, skipping"
+                        );
+                        let _ = err;
+                        continue;
+                    }
+                };
+                seen.insert(entry.resref);
+                callback(
+                    &entry.resref,
+                    &data,
+                    ResourceOrigin::Chitin {
+                        bif_index,
+                        resource_id: entry.resource_id,
+                    },
+                );
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Yields every primary resource of `primary_type` alongside
+    /// its optional same-resref companion of `companion_type`.
+    ///
+    /// Used for paired formats like MDL+MDX where consumers want to
+    /// pull both together. Same dedup + tier coverage as
+    /// [`Self::for_each_resource`]. The companion is resolved with
+    /// the standard tier walk via [`Self::resolve`] so a primary
+    /// found in one tier and a companion found in another both
+    /// come through correctly.
+    pub fn for_each_resource_pair<F>(
+        &self,
+        primary_type: ResourceType,
+        companion_type: ResourceType,
+        mut callback: F,
+    ) -> Result<(), GameVfsError>
+    where
+        F: FnMut(&ResRef, &[u8], Option<&[u8]>, ResourceOrigin),
+    {
+        let companion_code = ResourceTypeCode::from(companion_type);
+        self.for_each_resource(primary_type, |resref, data, origin| {
+            let companion = self.resolve(resref, companion_code);
+            let companion_data = companion.as_ref().map(|r| r.data.as_ref());
+            callback(resref, data, companion_data, origin);
+        })
     }
 
     /// Resolves one resource using tier precedence.

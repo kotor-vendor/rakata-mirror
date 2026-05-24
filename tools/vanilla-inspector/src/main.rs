@@ -5,6 +5,7 @@
 mod common;
 mod mdl;
 mod twoda;
+mod utc;
 mod uti;
 
 use std::path::PathBuf;
@@ -33,6 +34,9 @@ enum Command {
     /// 2DA table inspection commands.
     #[command(subcommand)]
     Twoda(twoda::TwodaCommand),
+    /// UTC (creature blueprint) inspection commands.
+    #[command(subcommand)]
+    Utc(utc::UtcCommand),
     /// UTI (item blueprint) inspection commands.
     #[command(subcommand)]
     Uti(uti::UtiCommand),
@@ -62,6 +66,9 @@ fn main() {
                 row,
                 column,
             } => twoda::cell::run(game_dir, &table_name, row, &column),
+        },
+        Command::Utc(cmd) => match cmd {
+            utc::UtcCommand::ClassStats => utc::class_stats::run(game_dir),
         },
         Command::Uti(cmd) => match cmd {
             uti::UtiCommand::PropertyStats => uti::property_stats::run(game_dir),

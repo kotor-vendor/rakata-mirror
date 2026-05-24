@@ -122,6 +122,22 @@ impl MdlExtraStats {
             *self.mdl_size_delta_dist.entry(delta).or_insert(0) += 1;
         }
     }
+
+    /// Merges per-model `other` into `self`. Lets workers accumulate
+    /// into a local `MdlExtraStats` and fold the result into the
+    /// shared corpus stats serially.
+    pub fn merge(&mut self, other: Self) {
+        self.mdl_size_exact += other.mdl_size_exact;
+        self.mdl_size_shorter += other.mdl_size_shorter;
+        self.mdl_size_longer += other.mdl_size_longer;
+        self.orphan_data_models += other.orphan_data_models;
+        self.orphan_data_total_floats += other.orphan_data_total_floats;
+        self.orphan_data_anim_models += other.orphan_data_anim_models;
+        self.orphan_data_anim_floats += other.orphan_data_anim_floats;
+        for (delta, count) in other.mdl_size_delta_dist {
+            *self.mdl_size_delta_dist.entry(delta).or_insert(0) += count;
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

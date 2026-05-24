@@ -1,8 +1,12 @@
 //! Helpers shared across vanilla-inspector subcommands.
 
+pub mod corpus;
+
 use std::path::Path;
 
 use rakata_extract::GameVfs;
+
+pub use corpus::Corpus;
 
 /// Open a game installation at the given path, or print an error to
 /// stderr and exit with code 1.

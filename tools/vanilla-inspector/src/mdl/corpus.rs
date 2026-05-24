@@ -4,10 +4,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use rakata_core::ResourceType;
-use rakata_extract::ResourceOrigin;
 use rakata_formats::{read_mdl_from_bytes, write_mdl_with_mdx_to_vec};
 
-use crate::common::open_game;
+use crate::common::{open_game, Corpus};
 use crate::mdl::{compare, stats};
 
 /// Aggregated statistics for the binary roundtrip corpus test.
@@ -45,6 +44,7 @@ struct CorpusStats {
     roundtrip_mdx_byte_mismatch: Vec<String>,
     mdl_diff_sizes: Vec<usize>,
     mdl_small_diff_reports: Vec<MdlSmallDiffReport>,
+    mdl_diff_samples: Vec<MdlDiffSample>,
 
     // Extra size/orphan metrics
     extra: stats::MdlExtraStats,
@@ -57,176 +57,181 @@ struct MdlSmallDiffReport {
     diffs: Vec<(usize, u8, u8)>,
 }
 
-/// Binary roundtrip validation across the entire model corpus.
-pub fn run(game_dir: &Path) {
-    let game = open_game(game_dir);
-
-    println!("=== MDL+MDX Full Roundtrip Test ===\n");
-
-    let mut s = CorpusStats::default();
-    // Per-module progress. Each module's archives parse + roundtrip
-    // sequentially, so without a heartbeat the user can't tell the
-    // walk is making progress vs. wedged on a model.
-    let module_total = game.list_modules().map(|m| m.len()).unwrap_or(0);
-    let mut current_tier: Option<String> = None;
-    let mut module_index: usize = 0;
-
-    game.for_each_resource_pair(
-        ResourceType::Mdl,
-        ResourceType::Mdx,
-        |resref, mdl_data, mdx_data, origin| {
-            let tier_label = match &origin {
-                ResourceOrigin::Module { name, .. } => name.as_str(),
-                ResourceOrigin::Chitin { .. } => "<chitin>",
-                ResourceOrigin::OverrideDir { .. } => "<override>",
-                ResourceOrigin::ExtraOverride { .. } => "<extra-override>",
-            };
-            if current_tier.as_deref() != Some(tier_label) {
-                if matches!(origin, ResourceOrigin::Module { .. }) {
-                    module_index += 1;
-                    eprintln!("[{module_index}/{module_total}] module {tier_label}");
-                } else {
-                    eprintln!("[{tier_label}]");
-                }
-                current_tier = Some(tier_label.to_string());
-            }
-
-            s.total += 1;
-            if mdx_data.is_some() {
-                s.with_mdx += 1;
-            } else {
-                s.without_mdx += 1;
-            }
-            let id = resref.to_string();
-            process_model(&mut s, &id, mdl_data, mdx_data);
-        },
-    )
-    .expect("corpus iteration failed");
-
-    print_report(&s);
+/// First-N byte-level diff sample for a mismatched model. Used to
+/// surface concrete examples in the final report.
+struct MdlDiffSample {
+    source: String,
+    delta: i64,
+    diffs: Vec<(usize, u8, u8)>,
+    size_note: Option<(usize, usize)>,
 }
 
-/// Parse a single MDL+MDX pair, collect stats, and attempt write roundtrip.
-fn process_model(s: &mut CorpusStats, source: &str, mdl_data: &[u8], mdx_data: Option<&[u8]>) {
-    // Step 1: Parse
+/// Per-model outcome produced by the parallel worker. Folded into
+/// `CorpusStats` serially by `combine` after each module drains.
+enum ModelOutcome {
+    ParseFailed {
+        id: String,
+        has_mdx: bool,
+        error: String,
+    },
+    // Boxed because the success path carries far more state (parsed
+    // mesh stats, optional roundtrip outcome, etc.) than the failure
+    // path. Keeps the enum compact at the cost of one alloc per
+    // model on the success branch.
+    Parsed(Box<ParsedModel>),
+}
+
+struct ParsedModel {
+    id: String,
+    has_mdx: bool,
+    mesh_stats: Vec<stats::MeshVertexStats>,
+    node_type_counts: BTreeMap<String, u32>,
+    anim_count: u32,
+    extra: stats::MdlExtraStats,
+    has_aabb: bool,
+    roundtrip: Option<RoundtripOutcome>,
+}
+
+enum RoundtripOutcome {
+    WriteFailed(String),
+    Written {
+        mdl_delta: i64,
+        mdl_match: MdlMatchOutcome,
+        mdx_match: MdxMatchOutcome,
+        reread: RereadOutcome,
+    },
+}
+
+enum MdlMatchOutcome {
+    Exact,
+    Diff {
+        diff_count: usize,
+        diff_samples: Vec<(usize, u8, u8)>,
+        size_note: Option<(usize, usize)>,
+        small_diff: Option<Vec<(usize, u8, u8)>>,
+    },
+}
+
+enum MdxMatchOutcome {
+    /// Either both sides empty (no companion expected and none
+    /// produced) or both sides match byte-exact.
+    Exact,
+    /// Bytes differ. `size_mismatch` is `Some` only when the byte
+    /// counts also differ.
+    Mismatch {
+        size_mismatch: Option<(usize, usize)>,
+    },
+}
+
+enum RereadOutcome {
+    Ok,
+    Differs(String),
+    Failed(String),
+}
+
+/// Binary roundtrip validation across the entire model corpus.
+pub fn run(game_dir: &Path, quick: bool) {
+    let game = open_game(game_dir);
+
+    if quick {
+        println!("=== MDL+MDX Parse-Only Corpus Test ===\n");
+    } else {
+        println!("=== MDL+MDX Full Roundtrip Test ===\n");
+    }
+
+    let stats = Corpus::new(&game)
+        .for_each_pair(
+            ResourceType::Mdl,
+            ResourceType::Mdx,
+            CorpusStats::default,
+            |resref, mdl_data, mdx_data| {
+                process_model(resref.to_string(), mdl_data, mdx_data, quick)
+            },
+            combine,
+        )
+        .expect("corpus iteration failed");
+
+    print_report(&stats, quick);
+}
+
+/// Parse one MDL+MDX pair and (unless `quick`) write it back, compare
+/// bytes, and re-read the output. Pure: no shared state. The result
+/// is folded into `CorpusStats` by `combine`.
+fn process_model(
+    id: String,
+    mdl_data: &[u8],
+    mdx_data: Option<&[u8]>,
+    quick: bool,
+) -> ModelOutcome {
+    let has_mdx = mdx_data.is_some();
+
     let mdl = match read_mdl_from_bytes(mdl_data, mdx_data) {
         Ok(m) => m,
         Err(e) => {
-            s.parse_fail.push((source.to_string(), e.to_string()));
-            return;
+            return ModelOutcome::ParseFailed {
+                id,
+                has_mdx,
+                error: e.to_string(),
+            };
         }
     };
-    s.parse_ok += 1;
 
-    if !mdl.animations.is_empty() {
-        s.models_with_anims += 1;
-        s.total_anims += u32::try_from(mdl.animations.len()).expect("animation count fits in u32");
-    }
+    let mut node_type_counts: BTreeMap<String, u32> = BTreeMap::new();
+    let mut mesh_stats: Vec<stats::MeshVertexStats> = Vec::new();
+    stats::collect_mesh_stats(&mdl.root_node, &mut mesh_stats, &mut node_type_counts);
 
-    // Collect orphan controller data metrics.
-    s.extra.collect_orphan_stats(&mdl);
+    let anim_count = u32::try_from(mdl.animations.len()).expect("animation count fits in u32");
 
-    // Step 2: Collect mesh stats
-    let mut mesh_stats = Vec::new();
-    stats::collect_mesh_stats(&mdl.root_node, &mut mesh_stats, &mut s.node_type_counts);
+    let mut extra = stats::MdlExtraStats::default();
+    extra.collect_orphan_stats(&mdl);
+    let has_aabb = stats::has_aabb_node(&mdl.root_node);
 
-    for stat in &mesh_stats {
-        s.total_mesh_nodes += 1;
-        s.total_verts += u64::from(stat.vertex_count);
-        if stat.has_positions {
-            s.meshes_with_positions += 1;
-        }
-        if stat.has_normals {
-            s.meshes_with_normals += 1;
-        }
-        if stat.has_vertex_colors {
-            s.meshes_with_colors += 1;
-        }
-        if stat.has_uv1 {
-            s.meshes_with_uv1 += 1;
-        }
-        if stat.has_uv2 {
-            s.meshes_with_uv2 += 1;
-        }
-        if stat.has_uv3 {
-            s.meshes_with_uv3 += 1;
-        }
-        if stat.has_uv4 {
-            s.meshes_with_uv4 += 1;
-        }
-        if stat.has_tangent_space {
-            s.meshes_with_tangent += 1;
-        }
-        let flags = stat.effective_flags();
-        if flags != 0 {
-            *s.vertex_flag_dist.entry(flags).or_insert(0) += 1;
-        }
-    }
+    let roundtrip = if quick {
+        None
+    } else {
+        Some(run_roundtrip(&mdl, mdl_data, mdx_data, &mut extra))
+    };
 
-    // Step 3: Write roundtrip
-    let model_has_aabb = stats::has_aabb_node(&mdl.root_node);
-    let write_result = match write_mdl_with_mdx_to_vec(&mdl) {
+    ModelOutcome::Parsed(Box::new(ParsedModel {
+        id,
+        has_mdx,
+        mesh_stats,
+        node_type_counts,
+        anim_count,
+        extra,
+        has_aabb,
+        roundtrip,
+    }))
+}
+
+fn run_roundtrip(
+    mdl: &rakata_formats::Mdl,
+    original_mdl: &[u8],
+    original_mdx: Option<&[u8]>,
+    extra: &mut stats::MdlExtraStats,
+) -> RoundtripOutcome {
+    let write_result = match write_mdl_with_mdx_to_vec(mdl) {
         Ok(r) => r,
-        Err(e) => {
-            s.roundtrip_fail.push((
-                source.to_string(),
-                format!("write: {}", e),
-                model_has_aabb,
-                0,
-            ));
-            return;
-        }
+        Err(e) => return RoundtripOutcome::WriteFailed(format!("write: {e}")),
     };
 
     let mdl_delta = i64::try_from(write_result.mdl_bytes.len())
         .expect("written MDL byte count fits in i64")
-        - i64::try_from(mdl_data.len()).expect("original MDL byte count fits in i64");
-    s.extra.record_size_delta(mdl_delta);
+        - i64::try_from(original_mdl.len()).expect("original MDL byte count fits in i64");
+    extra.record_size_delta(mdl_delta);
 
-    // MDL byte comparison
-    if write_result.mdl_bytes == mdl_data {
-        s.roundtrip_mdl_byte_exact += 1;
+    let mdl_match = if write_result.mdl_bytes == original_mdl {
+        MdlMatchOutcome::Exact
     } else {
-        // For the first 5 mismatches, report byte differences.
-        if s.roundtrip_mdl_byte_mismatch.len() < 5 {
-            let min_len = write_result.mdl_bytes.len().min(mdl_data.len());
-            let mut diffs = Vec::new();
-            for (i, (&ours, &vanilla)) in write_result
-                .mdl_bytes
-                .iter()
-                .zip(mdl_data.iter())
-                .enumerate()
-                .take(min_len)
-            {
-                if ours != vanilla && diffs.len() < 10 {
-                    diffs.push(format!(
-                        "  +0x{:04X}: ours=0x{:02X} vanilla=0x{:02X}",
-                        i, ours, vanilla
-                    ));
-                }
-            }
-            if write_result.mdl_bytes.len() != mdl_data.len() {
-                diffs.push(format!(
-                    "  size: ours={} vanilla={}",
-                    write_result.mdl_bytes.len(),
-                    mdl_data.len()
-                ));
-            }
-            println!("[MDL DIFF] {} (delta={}):", source, mdl_delta);
-            for d in &diffs {
-                println!("{}", d);
-            }
-        }
-
-        // Count total differing bytes for histogram
-        let min_len = write_result.mdl_bytes.len().min(mdl_data.len());
-        let max_len = write_result.mdl_bytes.len().max(mdl_data.len());
-        let mut diff_count = max_len - min_len;
+        let min_len = write_result.mdl_bytes.len().min(original_mdl.len());
+        let max_len = write_result.mdl_bytes.len().max(original_mdl.len());
+        let size_extra = max_len - min_len;
+        let mut diff_count = size_extra;
         let mut all_diffs: Vec<(usize, u8, u8)> = Vec::new();
         for (i, (&written, &vanilla)) in write_result
             .mdl_bytes
             .iter()
-            .zip(mdl_data.iter())
+            .zip(original_mdl.iter())
             .enumerate()
             .take(min_len)
         {
@@ -237,60 +242,217 @@ fn process_model(s: &mut CorpusStats, source: &str, mdl_data: &[u8], mdx_data: O
                 }
             }
         }
-        s.mdl_diff_sizes.push(diff_count);
-        if (1..=4).contains(&diff_count) && write_result.mdl_bytes.len() == mdl_data.len() {
-            s.mdl_small_diff_reports.push(MdlSmallDiffReport {
-                source: source.to_string(),
-                diffs: all_diffs,
-            });
-        }
-        s.roundtrip_mdl_byte_mismatch.push(source.to_string());
-    }
 
-    // MDX byte comparison
-    if let Some(orig_mdx) = mdx_data {
-        if write_result.mdx_bytes == orig_mdx {
-            s.roundtrip_mdx_byte_exact += 1;
+        let size_note = if write_result.mdl_bytes.len() != original_mdl.len() {
+            Some((original_mdl.len(), write_result.mdl_bytes.len()))
         } else {
-            s.roundtrip_mdx_byte_mismatch.push(source.to_string());
-        }
-        if write_result.mdx_bytes.len() != orig_mdx.len() {
-            s.roundtrip_mdx_size_mismatch.push((
-                source.to_string(),
-                orig_mdx.len(),
-                write_result.mdx_bytes.len(),
-            ));
-        }
-    } else if write_result.mdx_bytes.is_empty() {
-        s.roundtrip_mdx_byte_exact += 1;
-    } else {
-        s.roundtrip_mdx_byte_mismatch.push(source.to_string());
-    }
+            None
+        };
 
-    // Re-read the written data and verify structural equality
+        let small_diff = if (1..=4).contains(&diff_count)
+            && write_result.mdl_bytes.len() == original_mdl.len()
+        {
+            Some(all_diffs.clone())
+        } else {
+            None
+        };
+
+        let diff_samples = if all_diffs.len() > 4 {
+            all_diffs.into_iter().take(4).collect()
+        } else {
+            all_diffs
+        };
+
+        MdlMatchOutcome::Diff {
+            diff_count,
+            diff_samples,
+            size_note,
+            small_diff,
+        }
+    };
+
+    let mdx_match = match original_mdx {
+        Some(orig) => {
+            if write_result.mdx_bytes == orig {
+                MdxMatchOutcome::Exact
+            } else {
+                let size_mismatch = if write_result.mdx_bytes.len() != orig.len() {
+                    Some((orig.len(), write_result.mdx_bytes.len()))
+                } else {
+                    None
+                };
+                MdxMatchOutcome::Mismatch { size_mismatch }
+            }
+        }
+        None if write_result.mdx_bytes.is_empty() => MdxMatchOutcome::Exact,
+        None => MdxMatchOutcome::Mismatch {
+            size_mismatch: None,
+        },
+    };
+
     let mdx_for_reread = if write_result.mdx_bytes.is_empty() {
         None
     } else {
         Some(write_result.mdx_bytes.as_slice())
     };
-
-    match read_mdl_from_bytes(&write_result.mdl_bytes, mdx_for_reread) {
+    let reread = match read_mdl_from_bytes(&write_result.mdl_bytes, mdx_for_reread) {
         Ok(reread) => {
-            let diff = compare::describe_mdl_diff(&mdl, &reread);
-            if diff != "identical" {
-                s.roundtrip_fail
-                    .push((source.to_string(), diff, model_has_aabb, mdl_delta));
+            let diff = compare::describe_mdl_diff(mdl, &reread);
+            if diff == "identical" {
+                RereadOutcome::Ok
             } else {
-                s.roundtrip_ok += 1;
+                RereadOutcome::Differs(diff)
             }
         }
-        Err(e) => {
-            s.roundtrip_fail.push((
-                source.to_string(),
-                format!("re-read: {}", e),
-                model_has_aabb,
-                mdl_delta,
-            ));
+        Err(e) => RereadOutcome::Failed(format!("re-read: {e}")),
+    };
+
+    RoundtripOutcome::Written {
+        mdl_delta,
+        mdl_match,
+        mdx_match,
+        reread,
+    }
+}
+
+/// Fold one model's outcome into the running corpus stats. Runs
+/// serially after each module-batch drains, so the accumulator never
+/// needs to be `Sync`.
+fn combine(mut s: CorpusStats, outcome: ModelOutcome) -> CorpusStats {
+    s.total += 1;
+    match outcome {
+        ModelOutcome::ParseFailed { id, has_mdx, error } => {
+            if has_mdx {
+                s.with_mdx += 1;
+            } else {
+                s.without_mdx += 1;
+            }
+            s.parse_fail.push((id, error));
+        }
+        ModelOutcome::Parsed(parsed) => {
+            let ParsedModel {
+                id,
+                has_mdx,
+                mesh_stats,
+                node_type_counts,
+                anim_count,
+                extra,
+                has_aabb,
+                roundtrip,
+            } = *parsed;
+            if has_mdx {
+                s.with_mdx += 1;
+            } else {
+                s.without_mdx += 1;
+            }
+            s.parse_ok += 1;
+            if anim_count > 0 {
+                s.models_with_anims += 1;
+                s.total_anims += anim_count;
+            }
+            for (key, count) in node_type_counts {
+                *s.node_type_counts.entry(key).or_insert(0) += count;
+            }
+            for stat in mesh_stats {
+                s.total_mesh_nodes += 1;
+                s.total_verts += u64::from(stat.vertex_count);
+                if stat.has_positions {
+                    s.meshes_with_positions += 1;
+                }
+                if stat.has_normals {
+                    s.meshes_with_normals += 1;
+                }
+                if stat.has_vertex_colors {
+                    s.meshes_with_colors += 1;
+                }
+                if stat.has_uv1 {
+                    s.meshes_with_uv1 += 1;
+                }
+                if stat.has_uv2 {
+                    s.meshes_with_uv2 += 1;
+                }
+                if stat.has_uv3 {
+                    s.meshes_with_uv3 += 1;
+                }
+                if stat.has_uv4 {
+                    s.meshes_with_uv4 += 1;
+                }
+                if stat.has_tangent_space {
+                    s.meshes_with_tangent += 1;
+                }
+                let flags = stat.effective_flags();
+                if flags != 0 {
+                    *s.vertex_flag_dist.entry(flags).or_insert(0) += 1;
+                }
+            }
+            s.extra.merge(extra);
+
+            if let Some(roundtrip) = roundtrip {
+                fold_roundtrip(&mut s, &id, has_aabb, roundtrip);
+            }
+        }
+    }
+    s
+}
+
+fn fold_roundtrip(s: &mut CorpusStats, id: &str, has_aabb: bool, outcome: RoundtripOutcome) {
+    match outcome {
+        RoundtripOutcome::WriteFailed(err) => {
+            s.roundtrip_fail.push((id.to_string(), err, has_aabb, 0));
+        }
+        RoundtripOutcome::Written {
+            mdl_delta,
+            mdl_match,
+            mdx_match,
+            reread,
+        } => {
+            match mdl_match {
+                MdlMatchOutcome::Exact => s.roundtrip_mdl_byte_exact += 1,
+                MdlMatchOutcome::Diff {
+                    diff_count,
+                    diff_samples,
+                    size_note,
+                    small_diff,
+                } => {
+                    s.mdl_diff_sizes.push(diff_count);
+                    s.roundtrip_mdl_byte_mismatch.push(id.to_string());
+                    if let Some(diffs) = small_diff {
+                        s.mdl_small_diff_reports.push(MdlSmallDiffReport {
+                            source: id.to_string(),
+                            diffs,
+                        });
+                    }
+                    if s.mdl_diff_samples.len() < 5 {
+                        s.mdl_diff_samples.push(MdlDiffSample {
+                            source: id.to_string(),
+                            delta: mdl_delta,
+                            diffs: diff_samples,
+                            size_note,
+                        });
+                    }
+                }
+            }
+            match mdx_match {
+                MdxMatchOutcome::Exact => s.roundtrip_mdx_byte_exact += 1,
+                MdxMatchOutcome::Mismatch { size_mismatch } => {
+                    s.roundtrip_mdx_byte_mismatch.push(id.to_string());
+                    if let Some((orig, written)) = size_mismatch {
+                        s.roundtrip_mdx_size_mismatch
+                            .push((id.to_string(), orig, written));
+                    }
+                }
+            }
+            match reread {
+                RereadOutcome::Ok => s.roundtrip_ok += 1,
+                RereadOutcome::Differs(msg) => {
+                    s.roundtrip_fail
+                        .push((id.to_string(), msg, has_aabb, mdl_delta));
+                }
+                RereadOutcome::Failed(msg) => {
+                    s.roundtrip_fail
+                        .push((id.to_string(), msg, has_aabb, mdl_delta));
+                }
+            }
         }
     }
 }
@@ -299,9 +461,13 @@ fn process_model(s: &mut CorpusStats, source: &str, mdl_data: &[u8], mdx_data: O
 // Report
 // ---------------------------------------------------------------------------
 
-fn print_report(s: &CorpusStats) {
+fn print_report(s: &CorpusStats, quick: bool) {
     println!("\n============================================");
-    println!("MDL+MDX ROUNDTRIP SUMMARY");
+    if quick {
+        println!("MDL+MDX PARSE-ONLY SUMMARY");
+    } else {
+        println!("MDL+MDX ROUNDTRIP SUMMARY");
+    }
     println!("============================================");
     println!("Total MDL resources:     {}", s.total);
     println!("  with paired MDX:       {}", s.with_mdx);
@@ -315,7 +481,7 @@ fn print_report(s: &CorpusStats) {
 
     println!("Node type distribution:");
     for (typ, count) in &s.node_type_counts {
-        println!("  {:20} {}", typ, count);
+        println!("  {typ:20} {count}");
     }
 
     // Vertex attribute statistics
@@ -361,6 +527,11 @@ fn print_report(s: &CorpusStats) {
             attrs.push("tan");
         }
         println!("  {:#06x} ({:30}) -- {}x", flags, attrs.join("+"), count);
+    }
+
+    if quick {
+        print_parse_failures(s);
+        return;
     }
 
     // Write roundtrip
@@ -414,7 +585,7 @@ fn print_report(s: &CorpusStats) {
         let mut by_count: Vec<_> = s.extra.mdl_size_delta_dist.iter().collect();
         by_count.sort_by(|a, b| b.1.cmp(a.1));
         for (delta, count) in by_count.iter().take(15) {
-            println!("  delta={:+}: {} models", delta, count);
+            println!("  delta={delta:+}: {count} models");
         }
         if by_count.len() > 15 {
             println!("  ... and {} more delta values", by_count.len() - 15);
@@ -428,13 +599,30 @@ fn print_report(s: &CorpusStats) {
             s.roundtrip_mdl_byte_mismatch.len()
         );
         for (i, source) in s.roundtrip_mdl_byte_mismatch.iter().enumerate().take(20) {
-            println!("  [{}] {}", i, source);
+            println!("  [{i}] {source}");
         }
         if s.roundtrip_mdl_byte_mismatch.len() > 20 {
             println!(
                 "  ... and {} more",
                 s.roundtrip_mdl_byte_mismatch.len() - 20
             );
+        }
+    }
+
+    // MDL byte-diff samples (concrete first-N diffs for first 5 mismatched models)
+    if !s.mdl_diff_samples.is_empty() {
+        println!(
+            "\nMDL byte-diff samples (first {}):",
+            s.mdl_diff_samples.len()
+        );
+        for sample in &s.mdl_diff_samples {
+            println!("  {} (delta={}):", sample.source, sample.delta);
+            for (off, vanilla, written) in &sample.diffs {
+                println!("    +0x{off:04X}: ours=0x{written:02X} vanilla=0x{vanilla:02X}");
+            }
+            if let Some((orig, written)) = sample.size_note {
+                println!("    size: ours={written} vanilla={orig}");
+            }
         }
     }
 
@@ -466,11 +654,11 @@ fn print_report(s: &CorpusStats) {
             "\nMDL diff-byte histogram ({} mismatched models):",
             s.mdl_diff_sizes.len()
         );
-        println!("    1-4 bytes:    {:5}", bucket_1_4);
-        println!("    5-20 bytes:   {:5}", bucket_5_20);
-        println!("   21-100 bytes:  {:5}", bucket_21_100);
-        println!("  101-1000 bytes: {:5}", bucket_101_1000);
-        println!("  1001+ bytes:    {:5}", bucket_1001_plus);
+        println!("    1-4 bytes:    {bucket_1_4:5}");
+        println!("    5-20 bytes:   {bucket_5_20:5}");
+        println!("   21-100 bytes:  {bucket_21_100:5}");
+        println!("  101-1000 bytes: {bucket_101_1000:5}");
+        println!("  1001+ bytes:    {bucket_1001_plus:5}");
     }
 
     // MDL small diff analysis
@@ -486,17 +674,17 @@ fn print_report(s: &CorpusStats) {
         }
         println!("  By diff count:");
         for (n, count) in &by_count {
-            println!("    exactly {} byte(s) differ: {} models", n, count);
+            println!("    exactly {n} byte(s) differ: {count} models");
         }
 
         let show_count = s.mdl_small_diff_reports.len().min(10);
-        println!("\n  First {} models with 1-4 byte diffs:", show_count);
+        println!("\n  First {show_count} models with 1-4 byte diffs:");
         for (i, r) in s.mdl_small_diff_reports.iter().enumerate().take(show_count) {
             let diff_strs: Vec<String> = r
                 .diffs
                 .iter()
                 .map(|(off, vanilla, written)| {
-                    format!("+0x{:04X}: 0x{:02X}->0x{:02X}", off, vanilla, written)
+                    format!("+0x{off:04X}: 0x{vanilla:02X}->0x{written:02X}")
                 })
                 .collect();
             println!(
@@ -522,7 +710,7 @@ fn print_report(s: &CorpusStats) {
             s.roundtrip_mdx_byte_mismatch.len()
         );
         for (i, source) in s.roundtrip_mdx_byte_mismatch.iter().enumerate().take(20) {
-            println!("  [{}] {}", i, source);
+            println!("  [{i}] {source}");
         }
         if s.roundtrip_mdx_byte_mismatch.len() > 20 {
             println!(
@@ -541,10 +729,7 @@ fn print_report(s: &CorpusStats) {
         for (i, (source, orig, written)) in
             s.roundtrip_mdx_size_mismatch.iter().enumerate().take(20)
         {
-            println!(
-                "  [{}] {} -- original {} bytes, written {} bytes",
-                i, source, orig, written
-            );
+            println!("  [{i}] {source} -- original {orig} bytes, written {written} bytes");
         }
         if s.roundtrip_mdx_size_mismatch.len() > 20 {
             println!(
@@ -563,37 +748,37 @@ fn print_report(s: &CorpusStats) {
             .count();
         let without_aabb = s.roundtrip_fail.len() - with_aabb;
         println!("\nWrite roundtrip failures ({}):", s.roundtrip_fail.len());
-        println!("  WITH AABB nodes: {}", with_aabb);
-        println!("  WITHOUT AABB nodes: {}", without_aabb);
+        println!("  WITH AABB nodes: {with_aabb}");
+        println!("  WITHOUT AABB nodes: {without_aabb}");
 
         if without_aabb > 0 {
-            println!("  Failures WITHOUT AABB (all {}):", without_aabb);
+            println!("  Failures WITHOUT AABB (all {without_aabb}):");
             for (i, (source, err, _, delta)) in s
                 .roundtrip_fail
                 .iter()
                 .filter(|(_, _, has, _)| !has)
                 .enumerate()
             {
-                println!("    [{}] {} (delta={}) -- {}", i, source, delta, err);
+                println!("    [{i}] {source} (delta={delta}) -- {err}");
             }
         }
         println!();
         for (i, (source, err, has_aabb, delta)) in s.roundtrip_fail.iter().enumerate().take(30) {
-            println!(
-                "  [{}] {} (aabb={}, delta={}) -- {}",
-                i, source, has_aabb, delta, err
-            );
+            println!("  [{i}] {source} (aabb={has_aabb}, delta={delta}) -- {err}");
         }
         if s.roundtrip_fail.len() > 30 {
             println!("  ... and {} more", s.roundtrip_fail.len() - 30);
         }
     }
 
-    // Parse failures
+    print_parse_failures(s);
+}
+
+fn print_parse_failures(s: &CorpusStats) {
     if !s.parse_fail.is_empty() {
         println!("\n--- Parse Failures ({}) ---", s.parse_fail.len());
         for (i, (source, err)) in s.parse_fail.iter().enumerate().take(50) {
-            println!("  [{}] {} -- {}", i, source, err);
+            println!("  [{i}] {source} -- {err}");
         }
         if s.parse_fail.len() > 50 {
             println!("  ... and {} more", s.parse_fail.len() - 50);

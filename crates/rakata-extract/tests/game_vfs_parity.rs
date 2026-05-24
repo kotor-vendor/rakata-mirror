@@ -689,3 +689,47 @@ fn for_each_resource_pair_yields_companion_when_present() -> Result<(), Box<dyn 
 
     Ok(())
 }
+
+#[test]
+fn for_each_resource_pair_finds_companion_in_same_transient_module() -> Result<(), Box<dyn Error>> {
+    // Regression: the companion lookup for a primary yielded from a
+    // transient (non-active) module must consult that same module
+    // first. Previously the pair callback used GameVfs::resolve,
+    // which only knows about self.active_module and so returned None
+    // for every per-module MDL/MDX pair.
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+
+    let mdl_type = ResourceTypeCode::from(ResourceType::Mdl);
+    let mdx_type = ResourceTypeCode::from(ResourceType::Mdx);
+
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+    let mut rim = Rim::new();
+    rim.push_resource(ResRef::new("c_drd")?, mdl_type, b"mdl-bytes".to_vec());
+    rim.push_resource(ResRef::new("c_drd")?, mdx_type, b"mdx-bytes".to_vec());
+    fs::write(modules_dir.join("danm13.rim"), write_rim_to_vec(&rim)?)?;
+
+    let vfs = GameVfs::from_game_root(temp.path())?;
+    assert!(vfs.active_module().is_none());
+
+    let mut hits: Vec<(String, Vec<u8>, Option<Vec<u8>>)> = Vec::new();
+    vfs.for_each_resource_pair(
+        ResourceType::Mdl,
+        ResourceType::Mdx,
+        |resref, primary, companion, _origin| {
+            hits.push((
+                resref.to_string(),
+                primary.to_vec(),
+                companion.map(|c| c.to_vec()),
+            ));
+        },
+    )?;
+
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].0, "c_drd");
+    assert_eq!(hits[0].1, b"mdl-bytes");
+    assert_eq!(hits[0].2, Some(b"mdx-bytes".to_vec()));
+
+    Ok(())
+}

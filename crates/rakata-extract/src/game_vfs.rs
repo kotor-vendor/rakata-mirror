@@ -822,6 +822,60 @@ impl GameVfs {
     where
         F: FnMut(&ResRef, &[u8], ResourceOrigin),
     {
+        self.walk_tiers(resource_type, |resref, data, origin, _module_ctx| {
+            callback(resref, data, origin);
+        })
+    }
+
+    /// Yields every primary resource of `primary_type` alongside
+    /// its optional same-resref companion of `companion_type`.
+    ///
+    /// Used for paired formats like MDL+MDX where consumers want to
+    /// pull both together. Same dedup + tier coverage as
+    /// [`Self::for_each_resource`]. The companion lookup mirrors the
+    /// tier walk the engine would do *if the primary's tier were
+    /// active*: a primary yielded from the active module or a
+    /// transient module under `modules/` resolves its companion
+    /// against that same module first before falling through to
+    /// `Override/` and chitin. Primaries from other tiers resolve
+    /// companions via the standard [`Self::resolve`] walk.
+    pub fn for_each_resource_pair<F>(
+        &self,
+        primary_type: ResourceType,
+        companion_type: ResourceType,
+        mut callback: F,
+    ) -> Result<(), GameVfsError>
+    where
+        F: FnMut(&ResRef, &[u8], Option<&[u8]>, ResourceOrigin),
+    {
+        let companion_code = ResourceTypeCode::from(companion_type);
+        self.walk_tiers(primary_type, |resref, data, origin, module_ctx| {
+            let companion = self.resolve_with_module_override(
+                resref,
+                companion_code,
+                module_ctx.or(self.active_module.as_ref()),
+            );
+            let companion_data = companion.as_ref().map(|r| r.data.as_ref());
+            callback(resref, data, companion_data, origin);
+        })
+    }
+
+    /// Shared tier walk for [`Self::for_each_resource`] and
+    /// [`Self::for_each_resource_pair`].
+    ///
+    /// The callback receives `module_ctx = Some(&module)` when the
+    /// hit came from tier 2 (active module) or tier 3 (transient
+    /// module under `modules/`), so the paired enumerator can do
+    /// companion lookups against the right module. Other tiers pass
+    /// `None`.
+    fn walk_tiers<F>(
+        &self,
+        resource_type: ResourceType,
+        mut callback: F,
+    ) -> Result<(), GameVfsError>
+    where
+        F: FnMut(&ResRef, &[u8], ResourceOrigin, Option<&CompositeModule>),
+    {
         use std::collections::BTreeSet;
         let type_code = ResourceTypeCode::from(resource_type);
         let mut seen: BTreeSet<ResRef> = BTreeSet::new();
@@ -842,6 +896,7 @@ impl GameVfs {
                         tier_index: idx,
                         source_label: entry.source_label.clone(),
                     },
+                    None,
                 );
             }
         }
@@ -859,24 +914,31 @@ impl GameVfs {
                         name: module.module_root().to_string(),
                         source,
                     },
+                    Some(module),
                 );
             }
         }
 
         // Tier 3: every other module under modules/ (enumerated for
         // install-wide catalogue work). Each module opens
-        // transiently; active_module is not touched.
+        // transiently; active_module is not touched. modules_dir() is
+        // resolved once and reused across all per-module opens.
         if self.game_root.is_some() {
             let active_name = self
                 .active_module
                 .as_ref()
                 .map(CompositeModule::module_root);
+            let modules_dir = self.modules_dir().ok_or(GameVfsError::NoGameRoot)?;
             let module_names = self.list_modules()?;
             for name in module_names {
                 if Some(name.as_str()) == active_name {
                     continue;
                 }
-                let module = self.open_module(&name)?;
+                let module = match CompositeModule::load_from_directory(&modules_dir, &name) {
+                    Ok(m) => m,
+                    Err(CompositeModuleError::MissingAllSources { .. }) => continue,
+                    Err(other) => return Err(other.into()),
+                };
                 for (resref, data, source) in module.iter_resources(type_code) {
                     if !seen.contains(&resref) {
                         seen.insert(resref);
@@ -887,6 +949,7 @@ impl GameVfs {
                                 name: name.clone(),
                                 source,
                             },
+                            Some(&module),
                         );
                     }
                 }
@@ -907,6 +970,7 @@ impl GameVfs {
                 ResourceOrigin::OverrideDir {
                     source_label: entry.source_label.clone(),
                 },
+                None,
             );
         }
 
@@ -944,37 +1008,12 @@ impl GameVfs {
                         bif_index,
                         resource_id: entry.resource_id,
                     },
+                    None,
                 );
             }
         }
 
         Ok(())
-    }
-
-    /// Yields every primary resource of `primary_type` alongside
-    /// its optional same-resref companion of `companion_type`.
-    ///
-    /// Used for paired formats like MDL+MDX where consumers want to
-    /// pull both together. Same dedup + tier coverage as
-    /// [`Self::for_each_resource`]. The companion is resolved with
-    /// the standard tier walk via [`Self::resolve`] so a primary
-    /// found in one tier and a companion found in another both
-    /// come through correctly.
-    pub fn for_each_resource_pair<F>(
-        &self,
-        primary_type: ResourceType,
-        companion_type: ResourceType,
-        mut callback: F,
-    ) -> Result<(), GameVfsError>
-    where
-        F: FnMut(&ResRef, &[u8], Option<&[u8]>, ResourceOrigin),
-    {
-        let companion_code = ResourceTypeCode::from(companion_type);
-        self.for_each_resource(primary_type, |resref, data, origin| {
-            let companion = self.resolve(resref, companion_code);
-            let companion_data = companion.as_ref().map(|r| r.data.as_ref());
-            callback(resref, data, companion_data, origin);
-        })
     }
 
     /// Resolves one resource using tier precedence.
@@ -986,6 +1025,23 @@ impl GameVfs {
         resref: &ResRef,
         resource_type: ResourceTypeCode,
     ) -> Option<GameVfsResult<'_>> {
+        self.resolve_with_module_override(resref, resource_type, self.active_module.as_ref())
+    }
+
+    /// Tier walk with a substitutable tier-2 module.
+    ///
+    /// Behaves identically to [`Self::resolve`] except `module` takes
+    /// the place of `self.active_module` for the duration of this
+    /// call. Used by [`Self::for_each_resource_pair`] so a companion
+    /// lookup against a transient module (one being enumerated under
+    /// `modules/` but not currently active) sees that module's
+    /// resources in the tier-2 slot.
+    fn resolve_with_module_override<'a>(
+        &'a self,
+        resref: &ResRef,
+        resource_type: ResourceTypeCode,
+        module: Option<&'a CompositeModule>,
+    ) -> Option<GameVfsResult<'a>> {
         // Tier 1: extra overrides, last-pushed wins.
         for source in self.extra_overrides.iter().rev() {
             if let Some(data) = source.resolve(resref, resource_type) {
@@ -1003,8 +1059,8 @@ impl GameVfs {
             }
         }
 
-        // Tier 2: active module.
-        if let Some(module) = &self.active_module {
+        // Tier 2: active module (or caller-supplied stand-in).
+        if let Some(module) = module {
             if let Some(found) = module.resolve(resref, resource_type) {
                 trace_debug!(
                     source = ?found.source,

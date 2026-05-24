@@ -2,19 +2,18 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use rakata_formats::{
     write_gff_to_vec, write_save_archive_to_vec, Erf, ErfFileType, Gff, GffStruct, GffValue,
 };
+use tempfile::TempDir;
 
 use rakata_save::{discover_saves, SaveLayoutKind};
 
 #[test]
 fn discover_saves_finds_split_layouts() {
-    let root = unique_temp_path("discover-root");
-    fs::create_dir_all(&root).expect("temp root should create");
+    let temp = TempDir::new().expect("create tempdir");
+    let root = temp.path();
 
     let split_dir = root.join("Slot1");
     write_split_fixture_save(&split_dir);
@@ -22,18 +21,17 @@ fn discover_saves_finds_split_layouts() {
     fs::write(root.join("ignore.txt"), b"noop").expect("noise file should write");
     fs::create_dir_all(root.join("not-a-save")).expect("noise dir should create");
 
-    let discovered = discover_saves(&root).expect("discovery should succeed");
+    let discovered = discover_saves(root).expect("discovery should succeed");
     assert_eq!(discovered.len(), 1);
     assert!(discovered
         .iter()
         .any(|entry| entry.input_path == split_dir && entry.layout == SaveLayoutKind::Directory));
-
-    cleanup_path(&root);
 }
 
 #[test]
 fn discover_saves_accepts_direct_split_file_path() {
-    let save_dir = unique_temp_path("direct-split");
+    let temp = TempDir::new().expect("create tempdir");
+    let save_dir = temp.path().join("direct-split");
     write_split_fixture_save(&save_dir);
     let path = save_dir.join("savegame.sav");
 
@@ -41,19 +39,16 @@ fn discover_saves_accepts_direct_split_file_path() {
     assert_eq!(discovered.len(), 1);
     assert_eq!(discovered[0].input_path, save_dir);
     assert_eq!(discovered[0].layout, SaveLayoutKind::Directory);
-
-    cleanup_path(&discovered[0].input_path);
 }
 
 #[test]
 fn discover_saves_returns_empty_for_non_sav_file_path() {
-    let path = unique_temp_path("note.txt");
+    let temp = TempDir::new().expect("create tempdir");
+    let path = temp.path().join("note.txt");
     fs::write(&path, b"no").expect("text file should write");
 
     let discovered = discover_saves(&path).expect("discovery should succeed");
     assert!(discovered.is_empty());
-
-    cleanup_path(&path);
 }
 
 fn write_empty_savegame(path: &PathBuf) {
@@ -94,22 +89,4 @@ fn write_split_fixture_save(path: &PathBuf) {
     fs::write(path.join("savenfo.res"), bytes).expect("savenfo should write");
     fs::write(path.join("globalvars.res"), b"stub").expect("globalvars stub should write");
     fs::write(path.join("partytable.res"), b"stub").expect("partytable stub should write");
-}
-
-fn unique_temp_path(name: &str) -> PathBuf {
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system time should be after epoch")
-        .as_nanos();
-    std::env::temp_dir().join(format!("rakata-save-discovery-{timestamp}-{nonce}-{name}"))
-}
-
-fn cleanup_path(path: &PathBuf) {
-    if path.is_dir() {
-        let _ = fs::remove_dir_all(path);
-    } else {
-        let _ = fs::remove_file(path);
-    }
 }

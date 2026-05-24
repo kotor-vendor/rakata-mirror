@@ -10,3 +10,6 @@ chrono = "0.4"
 rakata-core = { workspace = true }
 rakata-formats = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile.workspace = true

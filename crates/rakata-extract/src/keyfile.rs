@@ -436,22 +436,9 @@ pub enum KeyFileError {
 mod tests {
     use super::*;
 
-    use std::time::{SystemTime, UNIX_EPOCH};
-
     use rakata_core::{ResourceId, ResourceType};
     use rakata_formats::{write_bif_to_vec, write_key_to_vec};
-
-    fn unique_test_dir() -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system clock should be after unix epoch")
-            .as_nanos();
-        std::env::temp_dir().join(format!(
-            "rakata_extract_keyfile_test_{}_{}",
-            std::process::id(),
-            nanos
-        ))
-    }
+    use tempfile::TempDir;
 
     #[test]
     fn resolves_resource_through_key_and_bif() {
@@ -475,7 +462,8 @@ mod tests {
         );
         let key_bytes = write_key_to_vec(&key).expect("write key");
 
-        let root = unique_test_dir();
+        let temp = TempDir::new().expect("create tempdir");
+        let root = temp.path();
         let data_dir = root.join("data");
         fs::create_dir_all(&data_dir).expect("create data dir");
         let bif_path = data_dir.join("templates.bif");
@@ -483,7 +471,7 @@ mod tests {
         fs::write(&bif_path, bif_bytes).expect("write bif");
         fs::write(&key_path, key_bytes).expect("write key");
 
-        let key_file = KeyFile::read_from_file_with_base(&key_path, &root).expect("load keyfile");
+        let key_file = KeyFile::read_from_file_with_base(&key_path, root).expect("load keyfile");
         let resref = ResRef::new("p_bastila").expect("valid resref");
         let data = key_file
             .resource(&resref, resource_type)
@@ -491,8 +479,6 @@ mod tests {
             .expect("resource exists");
         assert_eq!(data, b"npc");
         assert_eq!(key_file.bif_path_by_index(0), Some(bif_path));
-
-        fs::remove_dir_all(root).expect("cleanup");
     }
 
     #[test]
@@ -502,19 +488,17 @@ mod tests {
         key.push_bif_entry("data\\templates.bif", 0, 0);
         let key_bytes = write_key_to_vec(&key).expect("write key");
 
-        let root = unique_test_dir();
-        fs::create_dir_all(&root).expect("create root");
+        let temp = TempDir::new().expect("create tempdir");
+        let root = temp.path();
         let key_path = root.join("chitin.key");
         fs::write(&key_path, key_bytes).expect("write key");
 
-        let key_file = KeyFile::read_from_file_with_base(&key_path, &root).expect("load keyfile");
+        let key_file = KeyFile::read_from_file_with_base(&key_path, root).expect("load keyfile");
         let resref = ResRef::new("missing").expect("valid resref");
         let resolved = key_file
             .resource(&resref, resource_type)
             .expect("lookup should succeed");
         assert_eq!(resolved, None);
-
-        fs::remove_dir_all(root).expect("cleanup");
     }
 
     #[test]
@@ -539,7 +523,8 @@ mod tests {
         );
         let key_bytes = write_key_to_vec(&key).expect("write key");
 
-        let root = unique_test_dir();
+        let temp = TempDir::new().expect("create tempdir");
+        let root = temp.path();
         let data_dir = root.join("data");
         fs::create_dir_all(&data_dir).expect("create data dir");
         let bif_path = data_dir.join("templates.bif");
@@ -547,10 +532,8 @@ mod tests {
         fs::write(&bif_path, bif_bytes).expect("write bif");
         fs::write(&key_path, key_bytes).expect("write key");
 
-        let key_file = KeyFile::read_from_file_with_base(&key_path, &root).expect("load keyfile");
+        let key_file = KeyFile::read_from_file_with_base(&key_path, root).expect("load keyfile");
         assert_eq!(key_file.bif_path_by_index(0), Some(bif_path));
-
-        fs::remove_dir_all(root).expect("cleanup");
     }
 
     #[test]
@@ -575,7 +558,8 @@ mod tests {
         );
         let key_bytes = write_key_to_vec(&key).expect("write key");
 
-        let root = unique_test_dir();
+        let temp = TempDir::new().expect("create tempdir");
+        let root = temp.path();
         let data_dir = root.join("Data");
         fs::create_dir_all(&data_dir).expect("create data dir");
         let bif_path = data_dir.join("Templates.BIF");
@@ -583,9 +567,7 @@ mod tests {
         fs::write(&bif_path, bif_bytes).expect("write bif");
         fs::write(&key_path, key_bytes).expect("write key");
 
-        let key_file = KeyFile::read_from_file_with_base(&key_path, &root).expect("load keyfile");
+        let key_file = KeyFile::read_from_file_with_base(&key_path, root).expect("load keyfile");
         assert_eq!(key_file.bif_path_by_index(0), Some(bif_path));
-
-        fs::remove_dir_all(root).expect("cleanup");
     }
 }

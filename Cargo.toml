@@ -23,6 +23,7 @@ lzma-rust2 = { version = "0.13", default-features = false, features = ["std", "e
 num_enum = "0.7"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+tempfile = "3"
 thiserror = "2"
 tinytga = "0.5"
 tracing = "0.1"

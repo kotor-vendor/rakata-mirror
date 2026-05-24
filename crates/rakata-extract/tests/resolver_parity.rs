@@ -1,7 +1,5 @@
 use std::error::Error;
 use std::fs;
-use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use rakata_core::ResRef;
 use rakata_core::{ResourceId, ResourceType, ResourceTypeCode};
@@ -15,6 +13,7 @@ use rakata_formats::{
     write_tga_to_vec, write_tpc_to_vec, Bif, Dds, DdsD3dFormat, DdsNewD3dParams, Erf, ErfFileType,
     Key, Mdl, MdlMesh, MdlNode, MdlNodeData, Rim, Tga, Tpc, TpcHeader,
 };
+use tempfile::TempDir;
 
 const FIXTURE_TXI_CUBE: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -449,18 +448,6 @@ fn resolver_tpc_handoff_parity_embedded_payload_hints() -> Result<(), Box<dyn Er
     Ok(())
 }
 
-fn unique_test_dir() -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system clock should be after unix epoch")
-        .as_nanos();
-    std::env::temp_dir().join(format!(
-        "rakata_extract_resolver_parity_{}_{}",
-        std::process::id(),
-        nanos
-    ))
-}
-
 #[test]
 fn resolver_key_file_seek_source_resolves_from_disk() -> Result<(), Box<dyn Error>> {
     let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
@@ -483,13 +470,14 @@ fn resolver_key_file_seek_source_resolves_from_disk() -> Result<(), Box<dyn Erro
     );
     let key_bytes = write_key_to_vec(&key)?;
 
-    let root = unique_test_dir();
+    let temp = TempDir::new()?;
+    let root = temp.path();
     let data_dir = root.join("data");
     fs::create_dir_all(&data_dir)?;
     fs::write(data_dir.join("test.bif"), bif_bytes)?;
     fs::write(root.join("chitin.key"), key_bytes)?;
 
-    let key_file = KeyFile::read_from_file_with_base(root.join("chitin.key"), &root)?;
+    let key_file = KeyFile::read_from_file_with_base(root.join("chitin.key"), root)?;
 
     // KeyFile source resolves via seek-based I/O (no BIF loaded in memory).
     let resolver = Resolver::new().with_source(ResolverSourceRef::KeyFile(&key_file));
@@ -511,7 +499,6 @@ fn resolver_key_file_seek_source_resolves_from_disk() -> Result<(), Box<dyn Erro
     let missing = ResRef::new("missing")?;
     assert!(resolver.resolve(&missing, dlg_type).is_none());
 
-    fs::remove_dir_all(root)?;
     Ok(())
 }
 
@@ -537,13 +524,14 @@ fn resolver_key_file_respects_source_precedence_with_override() -> Result<(), Bo
     );
     let key_bytes = write_key_to_vec(&key)?;
 
-    let root = unique_test_dir();
+    let temp = TempDir::new()?;
+    let root = temp.path();
     let data_dir = root.join("data");
     fs::create_dir_all(&data_dir)?;
     fs::write(data_dir.join("test.bif"), bif_bytes)?;
     fs::write(root.join("chitin.key"), key_bytes)?;
 
-    let key_file = KeyFile::read_from_file_with_base(root.join("chitin.key"), &root)?;
+    let key_file = KeyFile::read_from_file_with_base(root.join("chitin.key"), root)?;
     let override_source = OverrideSource::from_inputs(vec![OverrideInput {
         resref: "module".into(),
         resource_type: dlg_type,
@@ -561,7 +549,6 @@ fn resolver_key_file_respects_source_precedence_with_override() -> Result<(), Bo
     assert_eq!(resolved.provenance, ResolutionProvenance::Override);
     assert_eq!(&*resolved.data, b"override-data");
 
-    fs::remove_dir_all(root)?;
     Ok(())
 }
 

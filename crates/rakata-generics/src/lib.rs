@@ -86,6 +86,9 @@ pub use decoded::DecodedClass;
 /// One decoded item-property entry surfaced via [`UtiProjection`] /
 /// [`UtiSnapshot`].
 pub use decoded::DecodedProperty;
+/// One decoded UTC special-ability entry surfaced via
+/// [`UtcSnapshot::special_abilities`].
+pub use decoded::DecodedSpecialAbility;
 /// Categorical filter for [`UtiSnapshot::has_property_kind`].
 pub use decoded::PropertyKindFilter;
 /// File-native projection of a [`Utc`] (wraps the source UTC ready to

@@ -11,7 +11,7 @@
 use rakata_extract::{tables, TwoDaCache};
 use rakata_formats::twoda::TwoDa;
 
-use crate::utc::{Utc, UtcClass};
+use crate::utc::{Utc, UtcClass, UtcSpecialAbility};
 
 /// File-native projection of a [`Utc`].
 ///
@@ -47,6 +47,7 @@ pub struct UtcSnapshot<'a> {
     portrait_info: Option<PortraitInfo>,
     soundset_info: Option<SoundsetInfo>,
     decoded_classes: Vec<DecodedClass>,
+    decoded_special_abilities: Vec<DecodedSpecialAbility>,
 }
 
 /// One decoded class entry from a UTC's `ClassList`, with the typed
@@ -295,6 +296,148 @@ impl SoundsetInfo {
     }
 }
 
+/// One decoded entry from a UTC's `SpecAbilityList`, dispatched by
+/// matching the `spells.2da` row's `label` cell against the small
+/// set of vanilla special-ability ids the corpus references.
+///
+/// Vanilla K1 references exactly three rows from special-ability
+/// entries (`SPECIAL_ABILITY_BODY_FUEL`, `SPECIAL_ABILITY_RAGE`,
+/// `MONSTER_ABILITY_SLAM_ATTACK`); each gets a typed variant. The
+/// `partymember.utc` template references a spell id that does not
+/// resolve in vanilla `spells.2da` (see the "Vanilla Data Anomalies"
+/// subsection of the UTC engine audit), and that falls into
+/// [`DecodedSpecialAbility::Unknown`] alongside any mod-added rows.
+///
+/// Every variant carries `spell_id` (preserved so callers can
+/// recover the source row id even after dispatch), `flags`
+/// (`SpellFlags`), and `caster_level` (`SpellCasterLevel`). The
+/// engine appends every list entry without deduplication, so a UTC
+/// carrying N entries with the same `spell_id` surfaces as N
+/// separate `DecodedSpecialAbility` values.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DecodedSpecialAbility {
+    /// `spells.2da` label `SPECIAL_ABILITY_BODY_FUEL`. Stackable in
+    /// vanilla -- the six Bastila variants each carry 99 entries.
+    BodyFuel {
+        /// Raw `spell_id`.
+        spell_id: u16,
+        /// Raw `SpellFlags`.
+        flags: u8,
+        /// Raw `SpellCasterLevel`.
+        caster_level: u8,
+    },
+    /// `spells.2da` label `SPECIAL_ABILITY_RAGE`. Wookiee racial.
+    Rage {
+        /// Raw `spell_id`.
+        spell_id: u16,
+        /// Raw `SpellFlags`.
+        flags: u8,
+        /// Raw `SpellCasterLevel`.
+        caster_level: u8,
+    },
+    /// `spells.2da` label `MONSTER_ABILITY_SLAM_ATTACK`. Monster
+    /// classes (Wraids, Katarn, Korriban monsters).
+    MonsterSlamAttack {
+        /// Raw `spell_id`.
+        spell_id: u16,
+        /// Raw `SpellFlags`.
+        flags: u8,
+        /// Raw `SpellCasterLevel`.
+        caster_level: u8,
+    },
+    /// Special ability could not be matched to a typed variant.
+    /// Covers mod-added rows, vanilla anomalies (the `partymember`
+    /// out-of-range `Spell = 299`), missing `spells.2da`, or any
+    /// vanilla label not in the typed set.
+    Unknown {
+        /// Raw `spell_id` from the GFF.
+        spell_id: u16,
+        /// Resolved `label` cell from `spells.2da` at row `spell_id`,
+        /// or `None` when the table is unavailable, the row does not
+        /// exist, or the label cell is missing.
+        spell_label: Option<String>,
+        /// Raw `SpellFlags`.
+        flags: u8,
+        /// Raw `SpellCasterLevel`.
+        caster_level: u8,
+    },
+}
+
+impl DecodedSpecialAbility {
+    /// Returns the raw `spell_id` regardless of variant.
+    pub fn spell_id(&self) -> u16 {
+        match self {
+            Self::BodyFuel { spell_id, .. }
+            | Self::Rage { spell_id, .. }
+            | Self::MonsterSlamAttack { spell_id, .. }
+            | Self::Unknown { spell_id, .. } => *spell_id,
+        }
+    }
+
+    /// Returns `SpellFlags` regardless of variant.
+    pub fn flags(&self) -> u8 {
+        match self {
+            Self::BodyFuel { flags, .. }
+            | Self::Rage { flags, .. }
+            | Self::MonsterSlamAttack { flags, .. }
+            | Self::Unknown { flags, .. } => *flags,
+        }
+    }
+
+    /// Returns `SpellCasterLevel` regardless of variant.
+    pub fn caster_level(&self) -> u8 {
+        match self {
+            Self::BodyFuel { caster_level, .. }
+            | Self::Rage { caster_level, .. }
+            | Self::MonsterSlamAttack { caster_level, .. }
+            | Self::Unknown { caster_level, .. } => *caster_level,
+        }
+    }
+}
+
+/// Resolves a `spells.2da` row label for a UTC special-ability entry,
+/// then dispatches into the typed [`DecodedSpecialAbility`] variant
+/// or `Unknown`. Dispatch is by `label` rather than by raw `spell_id`
+/// so a mod that re-numbers a vanilla ability still routes correctly.
+fn dispatch_special_ability(
+    ability: &UtcSpecialAbility,
+    spells_table: Option<&TwoDa>,
+) -> DecodedSpecialAbility {
+    let label = spells_table.and_then(|table| {
+        let row = usize::from(ability.spell_id);
+        if row >= table.rows.len() {
+            return None;
+        }
+        table.cell(row, "label").map(str::to_string)
+    });
+    let spell_id = ability.spell_id;
+    let flags = ability.spell_flags;
+    let caster_level = ability.spell_caster_level;
+    match label.as_deref() {
+        Some("SPECIAL_ABILITY_BODY_FUEL") => DecodedSpecialAbility::BodyFuel {
+            spell_id,
+            flags,
+            caster_level,
+        },
+        Some("SPECIAL_ABILITY_RAGE") => DecodedSpecialAbility::Rage {
+            spell_id,
+            flags,
+            caster_level,
+        },
+        Some("MONSTER_ABILITY_SLAM_ATTACK") => DecodedSpecialAbility::MonsterSlamAttack {
+            spell_id,
+            flags,
+            caster_level,
+        },
+        _ => DecodedSpecialAbility::Unknown {
+            spell_id,
+            spell_label: label,
+            flags,
+            caster_level,
+        },
+    }
+}
+
 /// Resolves a `classes.2da` row label for a UTC class entry, then
 /// dispatches into the typed [`DecodedClass`] variant or `Unknown`.
 ///
@@ -415,6 +558,14 @@ impl<'a> UtcProjection<'a> {
                 .map(|class| dispatch_class(class, classes_table))
                 .collect()
         };
+        let decoded_special_abilities = {
+            let spells_table = cache.twoda("spells").ok();
+            self.utc
+                .special_abilities
+                .iter()
+                .map(|ability| dispatch_special_ability(ability, spells_table))
+                .collect()
+        };
         UtcSnapshot {
             utc: self.utc,
             race_info,
@@ -422,6 +573,7 @@ impl<'a> UtcProjection<'a> {
             portrait_info,
             soundset_info,
             decoded_classes,
+            decoded_special_abilities,
         }
     }
 }
@@ -532,6 +684,20 @@ impl<'a> UtcSnapshot<'a> {
     /// over `has_class(ClassKindFilter::AnyDroid)`.
     pub fn is_droid(&self) -> bool {
         self.has_class(ClassKindFilter::AnyDroid)
+    }
+
+    /// Returns the typed-variant decoded special-ability entries as
+    /// a borrowed slice.
+    ///
+    /// The order matches the source [`Utc::special_abilities`]
+    /// ordering. The engine load path appends every entry without
+    /// deduplication (see the "Vanilla Data Anomalies" subsection of
+    /// the UTC engine audit), so a UTC carrying duplicate entries of
+    /// the same `spell_id` (e.g. the Bastila variants' 99 stacked
+    /// `BodyFuel` entries) surfaces as N separate slots in this
+    /// slice.
+    pub fn special_abilities(&self) -> &[DecodedSpecialAbility] {
+        &self.decoded_special_abilities
     }
 }
 
@@ -1080,6 +1246,117 @@ mod tests {
             }
             other => panic!("expected Unknown, got {other:?}"),
         }
+    }
+
+    // -- DecodedSpecialAbility dispatch --
+
+    fn ability_entry(spell_id: u16, flags: u8, caster_level: u8) -> UtcSpecialAbility {
+        UtcSpecialAbility {
+            spell_id,
+            spell_flags: flags,
+            spell_caster_level: caster_level,
+        }
+    }
+
+    fn vanilla_spells_2da() -> TwoDa {
+        // Vanilla rows the corpus actually references; the gaps in
+        // between rows are populated with empty labels for fidelity.
+        label_only_2da(&[
+            (52, "SPECIAL_ABILITY_BODY_FUEL"),
+            (63, "SPECIAL_ABILITY_RAGE"),
+            (83, "MONSTER_ABILITY_SLAM_ATTACK"),
+        ])
+    }
+
+    #[test]
+    fn special_abilities_dispatch_three_vanilla_labels_to_typed_variants() {
+        let utc = Utc {
+            special_abilities: vec![
+                ability_entry(52, 0, 1),
+                ability_entry(63, 0, 1),
+                ability_entry(83, 0, 1),
+            ],
+            ..Utc::default()
+        };
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "spells", &vanilla_spells_2da());
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        assert!(matches!(
+            snapshot.special_abilities()[0],
+            DecodedSpecialAbility::BodyFuel { .. }
+        ));
+        assert!(matches!(
+            snapshot.special_abilities()[1],
+            DecodedSpecialAbility::Rage { .. }
+        ));
+        assert!(matches!(
+            snapshot.special_abilities()[2],
+            DecodedSpecialAbility::MonsterSlamAttack { .. }
+        ));
+    }
+
+    #[test]
+    fn special_abilities_preserve_stacked_duplicates() {
+        // Mirrors the vanilla Bastila 99-stack pattern. The engine
+        // loader appends every entry; the decoder must do the same.
+        let utc = Utc {
+            special_abilities: (0..5).map(|_| ability_entry(52, 0, 1)).collect(),
+            ..Utc::default()
+        };
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "spells", &vanilla_spells_2da());
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        assert_eq!(snapshot.special_abilities().len(), 5);
+        for entry in snapshot.special_abilities() {
+            assert!(matches!(entry, DecodedSpecialAbility::BodyFuel { .. }));
+        }
+    }
+
+    #[test]
+    fn out_of_range_spell_id_surfaces_as_unknown_with_no_label() {
+        // The partymember.utc anomaly: spell_id 299 vs 132-row
+        // vanilla spells.2da. Must round-trip as Unknown carrying
+        // the raw id and no label.
+        let utc = Utc {
+            special_abilities: vec![ability_entry(299, 1, 1)],
+            ..Utc::default()
+        };
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "spells", &vanilla_spells_2da());
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        match &snapshot.special_abilities()[0] {
+            DecodedSpecialAbility::Unknown {
+                spell_id,
+                spell_label,
+                flags,
+                caster_level,
+            } => {
+                assert_eq!(*spell_id, 299);
+                assert!(spell_label.is_none());
+                assert_eq!(*flags, 1);
+                assert_eq!(*caster_level, 1);
+            }
+            other => panic!("expected Unknown, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn empty_special_ability_list_decodes_to_empty_slice() {
+        let utc = Utc::default();
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        assert!(snapshot.special_abilities().is_empty());
     }
 
     // -- ClassKindFilter / high-level helpers --

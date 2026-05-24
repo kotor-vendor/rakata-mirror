@@ -21,6 +21,15 @@ All validation rules originate from Ghidra audits of `swkotor.exe` (K1 GOG build
    - **Warning** — engine silently truncates, clamps, or ignores (e.g., Appearance > 255, Gender > 4)
    - **Info** — dead data, toolset-only fields, forced defaults (e.g., GroundPile always 1)
 
+6. **Reads the user's install, not a vanilla baseline** — every rule answers against the 2DAs and overrides the user actually loaded, the same way the engine does. The engine itself does not distinguish vanilla rows from mod-added rows, and neither does the linter. Specifically:
+   - Range checks bound against the loaded `TwoDa::rows.len()` from `TwoDaCache`, never against a hardcoded vanilla row count.
+   - Decoded-view-backed rules (e.g., UTI-007) read `DecodedProperty` / `DecodedFeat` / etc. variants, which are themselves label-keyed and route mod-added rows to the `Unknown` variant. Rules that ignore unknown variants do so by design, not by accident.
+   - ResRef existence checks go through `Resolver`, which honours every override source the caller provides. A rule asking "does this resref resolve?" gets the answer for the user's actual install.
+   - No rule hardcodes a vanilla resref naming pattern, a vanilla enum value set beyond what the engine binary itself enforces, or a vanilla row label.
+   - When a 2DA is missing or fails to parse, the rule emits a `LINT-CTX-*` diagnostic and skips, rather than silently passing or falsely flagging.
+
+   This is what makes the crate usable for pre-flight linting of mod packages without per-mod changes.
+
 ## Data Flow
 
 ```

@@ -83,6 +83,8 @@ pub use are::AreRoom;
 pub use decoded::ClassKindFilter;
 /// One decoded UTC class entry surfaced via [`UtcSnapshot::classes`].
 pub use decoded::DecodedClass;
+/// One decoded UTC feat entry surfaced via [`UtcSnapshot::feats`].
+pub use decoded::DecodedFeat;
 /// One decoded item-property entry surfaced via [`UtiProjection`] /
 /// [`UtiSnapshot`].
 pub use decoded::DecodedProperty;

@@ -12,5 +12,7 @@
 pub mod utc;
 pub mod uti;
 
-pub use utc::{ClassKindFilter, DecodedClass, DecodedSpecialAbility, UtcProjection, UtcSnapshot};
+pub use utc::{
+    ClassKindFilter, DecodedClass, DecodedFeat, DecodedSpecialAbility, UtcProjection, UtcSnapshot,
+};
 pub use uti::{DecodedProperty, PropertyKindFilter, UtiProjection, UtiSnapshot};

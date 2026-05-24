@@ -3,15 +3,82 @@
 //! Mirrors the two-stage shape established by [`UtiProjection`] /
 //! [`UtiSnapshot`] in [`super::uti`]. The projection wraps the source
 //! [`Utc`] reference for file-native access; the snapshot adds the
-//! resolved data the view's query methods read from. Coverage so far:
+//! resolved data the view's query methods read from. Coverage:
 //! scalar-id resolutions (race, appearance, portrait, soundset,
-//! alignment) plus typed [`DecodedClass`] variants over `ClassList`.
-//! Feats and special abilities follow.
+//! alignment), typed [`DecodedClass`] variants over `ClassList`,
+//! typed [`DecodedSpecialAbility`] variants over `SpecAbilityList`,
+//! and typed [`DecodedFeat`] variants over `FeatList`.
 
 use rakata_extract::{tables, TwoDaCache};
 use rakata_formats::twoda::TwoDa;
 
 use crate::utc::{Utc, UtcClass, UtcEquipmentItem, UtcInventoryItem, UtcSpecialAbility};
+
+/// One decoded entry from a UTC's `FeatList`, dispatched by matching
+/// the `feat.2da` row's `label` cell against the set of vanilla feat
+/// labels the corpus references.
+///
+/// Vanilla `FeatList` entries carry a single `Feat: u16` field, so
+/// every typed variant has the same shape: a raw `feat_id` preserved
+/// from the source GFF. Dispatch is by `label`, not by raw `feat_id`,
+/// so a mod that re-numbers a vanilla feat still routes to its typed
+/// variant.
+///
+/// Mod-added rows, vanilla feat rows the corpus never assigns, and
+/// missing or out-of-range entries all surface as
+/// [`DecodedFeat::Unknown`] carrying the raw id and the resolved
+/// label (when reachable).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DecodedFeat {
+    /// Feat identity could not be matched to any typed variant.
+    /// Carries the raw `feat_id` plus the resolved label when
+    /// reachable so consumers can still display something useful for
+    /// mod-added or untyped feats.
+    Unknown {
+        /// Raw `feat_id` from the GFF.
+        feat_id: u16,
+        /// Resolved `label` cell from `feat.2da` at row `feat_id`,
+        /// or `None` when the table is unavailable, the row does not
+        /// exist, or the label cell is missing.
+        feat_label: Option<String>,
+    },
+}
+
+impl DecodedFeat {
+    /// Returns the raw `feat_id` regardless of variant.
+    pub fn feat_id(&self) -> u16 {
+        match self {
+            Self::Unknown { feat_id, .. } => *feat_id,
+        }
+    }
+}
+
+/// Resolves a `feat.2da` row label for a UTC feat entry, then
+/// dispatches into the typed [`DecodedFeat`] variant or `Unknown`.
+///
+/// Dispatch is by `label`, not by raw `feat_id`, so a mod that
+/// re-numbers a vanilla feat still routes correctly. A missing
+/// `feat.2da`, an out-of-range `feat_id`, an absent `label` cell, or
+/// a label unknown to the dispatch table all surface as
+/// [`DecodedFeat::Unknown`] carrying whichever raw fields and
+/// resolved label could be recovered.
+fn dispatch_feat(feat_id: u16, feat_table: Option<&TwoDa>) -> DecodedFeat {
+    let label = feat_table.and_then(|table| {
+        let row = usize::from(feat_id);
+        if row >= table.rows.len() {
+            return None;
+        }
+        table.cell(row, "label").map(str::to_string)
+    });
+    // Typed variants land here in subsequent commits as each feat
+    // family gets its own arm dispatching on `label.as_deref()`.
+    // Until then, every vanilla and mod-added feat falls through to
+    // Unknown carrying its resolved label (when reachable).
+    DecodedFeat::Unknown {
+        feat_id,
+        feat_label: label,
+    }
+}
 
 /// File-native projection of a [`Utc`].
 ///
@@ -48,6 +115,7 @@ pub struct UtcSnapshot<'a> {
     soundset_info: Option<SoundsetInfo>,
     decoded_classes: Vec<DecodedClass>,
     decoded_special_abilities: Vec<DecodedSpecialAbility>,
+    decoded_feats: Vec<DecodedFeat>,
 }
 
 /// One decoded class entry from a UTC's `ClassList`, with the typed
@@ -527,9 +595,10 @@ impl<'a> UtcProjection<'a> {
     /// [`UtcSnapshot`].
     ///
     /// Loads `racialtypes.2da`, `appearance.2da`, `portraits.2da`,
-    /// `soundset.2da`, and `classes.2da` (each tolerated as missing)
-    /// and caches the rows the UTC's id fields point at, plus the
-    /// typed-variant dispatch of every `ClassList` entry. Multiple
+    /// `soundset.2da`, `classes.2da`, `spells.2da`, and `feat.2da`
+    /// (each tolerated as missing) and caches the rows the UTC's id
+    /// fields point at, plus the typed-variant dispatch of every
+    /// `ClassList`, `SpecAbilityList`, and `FeatList` entry. Multiple
     /// snapshots can be built from one projection, each capturing its
     /// own per-scope resolved data. The projection itself is
     /// unchanged and remains reusable across calls.
@@ -566,6 +635,14 @@ impl<'a> UtcProjection<'a> {
                 .map(|ability| dispatch_special_ability(ability, spells_table))
                 .collect()
         };
+        let decoded_feats = {
+            let feat_table = cache.twoda(tables::FEAT).ok();
+            self.utc
+                .feats
+                .iter()
+                .map(|feat_id| dispatch_feat(*feat_id, feat_table))
+                .collect()
+        };
         UtcSnapshot {
             utc: self.utc,
             race_info,
@@ -574,6 +651,7 @@ impl<'a> UtcProjection<'a> {
             soundset_info,
             decoded_classes,
             decoded_special_abilities,
+            decoded_feats,
         }
     }
 }
@@ -684,6 +762,19 @@ impl<'a> UtcSnapshot<'a> {
     /// over `has_class(ClassKindFilter::AnyDroid)`.
     pub fn is_droid(&self) -> bool {
         self.has_class(ClassKindFilter::AnyDroid)
+    }
+
+    /// Returns the typed-variant decoded feat entries as a borrowed
+    /// slice.
+    ///
+    /// The order matches the source [`Utc::feats`] ordering. The
+    /// engine load path appends every entry without deduplication,
+    /// so a UTC carrying duplicate `feat_id`s surfaces as N separate
+    /// slots. Each entry carries the raw `feat_id` regardless of
+    /// dispatch outcome; callers wanting the resolved label for an
+    /// `Unknown` walk the slice directly.
+    pub fn feats(&self) -> &[DecodedFeat] {
+        &self.decoded_feats
     }
 
     /// Returns the typed-variant decoded special-ability entries as
@@ -1599,5 +1690,171 @@ mod tests {
 
         assert_eq!(vanilla.race_label(), Some("Human"));
         assert_eq!(modded.race_label(), Some("Mandalorian"));
+    }
+
+    // -- DecodedFeat dispatch --
+
+    #[test]
+    fn feats_decode_to_unknown_carrying_resolved_label_when_2da_row_exists() {
+        // Vanilla feat row exists; with no typed dispatch arms wired
+        // in this commit, every entry surfaces as Unknown carrying
+        // the resolved label from feat.2da.
+        let utc = Utc {
+            feats: vec![5, 28],
+            ..Utc::default()
+        };
+        let feat = label_only_2da(&[(5, "ARMOUR_PROF_LIGHT"), (28, "POWER_ATTACK")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &feat);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        let feats = snapshot.feats();
+        assert_eq!(feats.len(), 2);
+        match &feats[0] {
+            DecodedFeat::Unknown {
+                feat_id,
+                feat_label,
+            } => {
+                assert_eq!(*feat_id, 5);
+                assert_eq!(feat_label.as_deref(), Some("ARMOUR_PROF_LIGHT"));
+            }
+        }
+        match &feats[1] {
+            DecodedFeat::Unknown {
+                feat_id,
+                feat_label,
+            } => {
+                assert_eq!(*feat_id, 28);
+                assert_eq!(feat_label.as_deref(), Some("POWER_ATTACK"));
+            }
+        }
+    }
+
+    #[test]
+    fn feat_decodes_to_unknown_with_no_label_when_id_out_of_range() {
+        // feat.2da has 2 rows but the UTC carries feat_id 99. Label
+        // resolution yields None; the raw id round-trips intact.
+        let utc = Utc {
+            feats: vec![99],
+            ..Utc::default()
+        };
+        let feat = label_only_2da(&[(0, ""), (1, "ADVANCED_JEDI_DEFENSE")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &feat);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        match &snapshot.feats()[0] {
+            DecodedFeat::Unknown {
+                feat_id,
+                feat_label,
+            } => {
+                assert_eq!(*feat_id, 99);
+                assert!(feat_label.is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn feat_decodes_to_unknown_with_no_label_when_feat_2da_unavailable() {
+        // Resolver knows nothing about feat.2da; every entry surfaces
+        // as Unknown with no label.
+        let utc = Utc {
+            feats: vec![5, 93],
+            ..Utc::default()
+        };
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        for entry in snapshot.feats() {
+            match entry {
+                DecodedFeat::Unknown { feat_label, .. } => assert!(feat_label.is_none()),
+            }
+        }
+    }
+
+    #[test]
+    fn empty_feat_list_decodes_to_empty_slice() {
+        let utc = Utc::default();
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        assert!(snapshot.feats().is_empty());
+    }
+
+    #[test]
+    fn feat_id_accessor_returns_raw_id_regardless_of_variant() {
+        let unknown = DecodedFeat::Unknown {
+            feat_id: 84,
+            feat_label: Some("TOUGHNESS".to_string()),
+        };
+        assert_eq!(unknown.feat_id(), 84);
+    }
+
+    #[test]
+    fn feats_preserve_stacked_duplicates() {
+        // Engine load path appends without dedup; UTC carrying the
+        // same feat_id N times surfaces as N separate slots.
+        let utc = Utc {
+            feats: vec![28, 28, 28],
+            ..Utc::default()
+        };
+        let feat = label_only_2da(&[(28, "POWER_ATTACK")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &feat);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        assert_eq!(snapshot.feats().len(), 3);
+        for entry in snapshot.feats() {
+            assert_eq!(entry.feat_id(), 28);
+        }
+    }
+
+    #[test]
+    fn one_projection_yields_diverging_feat_labels_per_scope() {
+        // Mod conflict scenario: same UTC, feat_id 28 labelled
+        // POWER_ATTACK in vanilla but rebadged in the mod. Until
+        // typed dispatch lands, both scopes surface as Unknown but
+        // carry the scope-specific resolved label.
+        let utc = Utc {
+            feats: vec![28],
+            ..Utc::default()
+        };
+
+        let vanilla_feat = label_only_2da(&[(28, "POWER_ATTACK")]);
+        let mut vanilla_overrides = OverrideSource::new();
+        add_2da_entry(&mut vanilla_overrides, "feat", &vanilla_feat);
+        let vanilla_resolver =
+            Resolver::new().with_source(ResolverSourceRef::Override(&vanilla_overrides));
+
+        let mod_feat = label_only_2da(&[(28, "MANDALORIAN_RAGE")]);
+        let mut mod_overrides = OverrideSource::new();
+        add_2da_entry(&mut mod_overrides, "feat", &mod_feat);
+        let mod_resolver = Resolver::new().with_source(ResolverSourceRef::Override(&mod_overrides));
+
+        let projection = utc.project();
+        let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
+        let mut mod_cache = TwoDaCache::new(&mod_resolver);
+
+        let vanilla = projection.snapshot(&mut vanilla_cache);
+        let modded = projection.snapshot(&mut mod_cache);
+
+        match &vanilla.feats()[0] {
+            DecodedFeat::Unknown { feat_label, .. } => {
+                assert_eq!(feat_label.as_deref(), Some("POWER_ATTACK"));
+            }
+        }
+        match &modded.feats()[0] {
+            DecodedFeat::Unknown { feat_label, .. } => {
+                assert_eq!(feat_label.as_deref(), Some("MANDALORIAN_RAGE"));
+            }
+        }
     }
 }

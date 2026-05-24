@@ -253,6 +253,9 @@ pub mod tables {
     pub const BASEITEMS: TwoDaName = TwoDaName::from_static("baseitems");
     /// `classes.2da` -- character class definitions.
     pub const CLASSES: TwoDaName = TwoDaName::from_static("classes");
+    /// `feat.2da` -- feat definitions (combat techniques, weapon and
+    /// armour proficiencies, Force feats, droid upgrades, etc.).
+    pub const FEAT: TwoDaName = TwoDaName::from_static("feat");
     /// `genericdoors.2da` -- door appearance / model table.
     pub const GENERICDOORS: TwoDaName = TwoDaName::from_static("genericdoors");
     /// `itempropdef.2da` -- master item-property kind table; root of

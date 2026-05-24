@@ -3,14 +3,15 @@
 //! Mirrors the two-stage shape established by [`UtiProjection`] /
 //! [`UtiSnapshot`] in [`super::uti`]. The projection wraps the source
 //! [`Utc`] reference for file-native access; the snapshot adds the
-//! resolved data the view's query methods read from. Subsequent
-//! commits add typed list variants for classes, feats, and special
-//! abilities; this stage covers the scalar-id resolutions.
+//! resolved data the view's query methods read from. Coverage so far:
+//! scalar-id resolutions (race, appearance, portrait, soundset,
+//! alignment) plus typed [`DecodedClass`] variants over `ClassList`.
+//! Feats and special abilities follow.
 
 use rakata_extract::{tables, TwoDaCache};
 use rakata_formats::twoda::TwoDa;
 
-use crate::utc::Utc;
+use crate::utc::{Utc, UtcClass};
 
 /// File-native projection of a [`Utc`].
 ///
@@ -31,9 +32,8 @@ pub struct UtcProjection<'a> {
 ///
 /// Built by [`UtcProjection::snapshot`] (or [`Utc::snapshot`] as a
 /// single-scope shortcut). Carries the source [`Utc`] plus cached
-/// scalar-id resolutions for race, appearance, portrait, and
-/// soundset. Subsequent commits add typed list variants for classes,
-/// feats, and special abilities.
+/// scalar-id resolutions (race, appearance, portrait, soundset) and
+/// the typed-variant projection of `ClassList`.
 ///
 /// All query methods take `&self` and read from the cached snapshot.
 /// The snapshot does not retain the [`TwoDaCache`] borrow once
@@ -46,6 +46,179 @@ pub struct UtcSnapshot<'a> {
     appearance_info: Option<AppearanceInfo>,
     portrait_info: Option<PortraitInfo>,
     soundset_info: Option<SoundsetInfo>,
+    decoded_classes: Vec<DecodedClass>,
+}
+
+/// One decoded class entry from a UTC's `ClassList`, with the typed
+/// variant chosen by matching the `class_id` row's `label` cell in
+/// `classes.2da`.
+///
+/// Vanilla K1 carries nine class kinds; each gets its own typed
+/// variant. Mod-added or unrecognized rows surface as
+/// [`DecodedClass::Unknown`] carrying the raw `class_id` and the
+/// resolved label (when present) so callers can still display
+/// something useful. Dispatch is by `label`, not by raw `class_id`,
+/// so a mod that re-numbers a vanilla class still routes to its
+/// typed variant.
+///
+/// Every variant carries `class_id` (the raw integer the GFF stored;
+/// preserved so callers can recover the source-side row identity
+/// even after dispatch), `level` (the entry's `class_level`), and
+/// `powers` (the per-entry `Vec<u16>` of force-power ids that
+/// resolve into `spells.2da`; left raw at this stage and typed in a
+/// later commit).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DecodedClass {
+    /// Vanilla `classes.2da` row label `Soldier` (vanilla row 0).
+    Soldier {
+        /// Raw `class_id` (the GFF integer the dispatch resolved from).
+        class_id: i32,
+        /// Raw `class_level` (entry's contribution to the character's
+        /// total level).
+        level: i16,
+        /// Raw `Vec<u16>` of force-power ids indexing `spells.2da`.
+        powers: Vec<u16>,
+    },
+    /// Vanilla `classes.2da` row label `Scout` (vanilla row 1).
+    Scout {
+        /// Raw `class_id`.
+        class_id: i32,
+        /// Raw `class_level`.
+        level: i16,
+        /// Raw force-power ids.
+        powers: Vec<u16>,
+    },
+    /// Vanilla `classes.2da` row label `Scoundrel` (vanilla row 2).
+    Scoundrel {
+        /// Raw `class_id`.
+        class_id: i32,
+        /// Raw `class_level`.
+        level: i16,
+        /// Raw force-power ids.
+        powers: Vec<u16>,
+    },
+    /// Vanilla `classes.2da` row label `JediGuardian` (vanilla row 3).
+    JediGuardian {
+        /// Raw `class_id`.
+        class_id: i32,
+        /// Raw `class_level`.
+        level: i16,
+        /// Raw force-power ids.
+        powers: Vec<u16>,
+    },
+    /// Vanilla `classes.2da` row label `JediConsular` (vanilla row 4).
+    JediConsular {
+        /// Raw `class_id`.
+        class_id: i32,
+        /// Raw `class_level`.
+        level: i16,
+        /// Raw force-power ids.
+        powers: Vec<u16>,
+    },
+    /// Vanilla `classes.2da` row label `JediSentinel` (vanilla row 5).
+    JediSentinel {
+        /// Raw `class_id`.
+        class_id: i32,
+        /// Raw `class_level`.
+        level: i16,
+        /// Raw force-power ids.
+        powers: Vec<u16>,
+    },
+    /// Vanilla `classes.2da` row label `CombatDroid` (vanilla row 6).
+    CombatDroid {
+        /// Raw `class_id`.
+        class_id: i32,
+        /// Raw `class_level`.
+        level: i16,
+        /// Raw force-power ids.
+        powers: Vec<u16>,
+    },
+    /// Vanilla `classes.2da` row label `ExpertDroid` (vanilla row 7).
+    ExpertDroid {
+        /// Raw `class_id`.
+        class_id: i32,
+        /// Raw `class_level`.
+        level: i16,
+        /// Raw force-power ids.
+        powers: Vec<u16>,
+    },
+    /// Vanilla `classes.2da` row label `Minion` (vanilla row 8).
+    Minion {
+        /// Raw `class_id`.
+        class_id: i32,
+        /// Raw `class_level`.
+        level: i16,
+        /// Raw force-power ids.
+        powers: Vec<u16>,
+    },
+    /// Class identity could not be matched to any typed variant.
+    /// Carries the raw fields plus the resolved label when reachable
+    /// so consumers can still display something useful for mod-added
+    /// or out-of-range classes.
+    Unknown {
+        /// Raw `class_id` from the GFF.
+        class_id: i32,
+        /// Resolved `label` cell from `classes.2da` at row `class_id`,
+        /// or `None` when the table is unavailable, the row does not
+        /// exist, or the label cell is missing.
+        class_label: Option<String>,
+        /// Raw `class_level`.
+        level: i16,
+        /// Raw force-power ids.
+        powers: Vec<u16>,
+    },
+}
+
+impl DecodedClass {
+    /// Returns the raw `class_id` the dispatch resolved from,
+    /// regardless of variant.
+    pub fn class_id(&self) -> i32 {
+        match self {
+            Self::Soldier { class_id, .. }
+            | Self::Scout { class_id, .. }
+            | Self::Scoundrel { class_id, .. }
+            | Self::JediGuardian { class_id, .. }
+            | Self::JediConsular { class_id, .. }
+            | Self::JediSentinel { class_id, .. }
+            | Self::CombatDroid { class_id, .. }
+            | Self::ExpertDroid { class_id, .. }
+            | Self::Minion { class_id, .. }
+            | Self::Unknown { class_id, .. } => *class_id,
+        }
+    }
+
+    /// Returns the entry's `class_level` regardless of variant.
+    pub fn level(&self) -> i16 {
+        match self {
+            Self::Soldier { level, .. }
+            | Self::Scout { level, .. }
+            | Self::Scoundrel { level, .. }
+            | Self::JediGuardian { level, .. }
+            | Self::JediConsular { level, .. }
+            | Self::JediSentinel { level, .. }
+            | Self::CombatDroid { level, .. }
+            | Self::ExpertDroid { level, .. }
+            | Self::Minion { level, .. }
+            | Self::Unknown { level, .. } => *level,
+        }
+    }
+
+    /// Returns the entry's raw force-power id slice regardless of
+    /// variant.
+    pub fn powers(&self) -> &[u16] {
+        match self {
+            Self::Soldier { powers, .. }
+            | Self::Scout { powers, .. }
+            | Self::Scoundrel { powers, .. }
+            | Self::JediGuardian { powers, .. }
+            | Self::JediConsular { powers, .. }
+            | Self::JediSentinel { powers, .. }
+            | Self::CombatDroid { powers, .. }
+            | Self::ExpertDroid { powers, .. }
+            | Self::Minion { powers, .. }
+            | Self::Unknown { powers, .. } => powers,
+        }
+    }
 }
 
 /// Cached subset of a `racialtypes.2da` row, taken once at snapshot
@@ -122,6 +295,85 @@ impl SoundsetInfo {
     }
 }
 
+/// Resolves a `classes.2da` row label for a UTC class entry, then
+/// dispatches into the typed [`DecodedClass`] variant or `Unknown`.
+///
+/// Dispatch is by `label`, not by raw `class_id`, so a mod that
+/// re-numbers a vanilla class still routes correctly. A missing
+/// `classes.2da`, an out-of-range `class_id`, an absent `label` cell,
+/// or a label unknown to the dispatch table all surface as
+/// [`DecodedClass::Unknown`] carrying whichever raw fields and
+/// resolved label could be recovered.
+fn dispatch_class(class: &UtcClass, classes_table: Option<&TwoDa>) -> DecodedClass {
+    let label = classes_table.and_then(|table| {
+        let row = usize::try_from(class.class_id).ok()?;
+        if row >= table.rows.len() {
+            return None;
+        }
+        table.cell(row, "label").map(str::to_string)
+    });
+    let class_id = class.class_id;
+    let level = class.class_level;
+    let powers = class.powers.clone();
+    match label.as_deref() {
+        Some("Soldier") => DecodedClass::Soldier {
+            class_id,
+            level,
+            powers,
+        },
+        Some("Scout") => DecodedClass::Scout {
+            class_id,
+            level,
+            powers,
+        },
+        Some("Scoundrel") => DecodedClass::Scoundrel {
+            class_id,
+            level,
+            powers,
+        },
+        Some("JediGuardian") => DecodedClass::JediGuardian {
+            class_id,
+            level,
+            powers,
+        },
+        Some("JediConsular") => DecodedClass::JediConsular {
+            class_id,
+            level,
+            powers,
+        },
+        Some("JediSentinel") => DecodedClass::JediSentinel {
+            class_id,
+            level,
+            powers,
+        },
+        Some("CombatDroid") => DecodedClass::CombatDroid {
+            class_id,
+            level,
+            powers,
+        },
+        Some("ExpertDroid") => DecodedClass::ExpertDroid {
+            class_id,
+            level,
+            powers,
+        },
+        Some("Minion") => DecodedClass::Minion {
+            class_id,
+            level,
+            powers,
+        },
+        // Anything else: mod-extended row, unrecognized vanilla
+        // label, missing 2DA, out-of-range id. Preserve raw fields
+        // plus the resolved label (when there is one) so consumers
+        // can still display something useful.
+        _ => DecodedClass::Unknown {
+            class_id,
+            class_label: label,
+            level,
+            powers,
+        },
+    }
+}
+
 impl<'a> UtcProjection<'a> {
     /// Returns a reference to the source UTC.
     pub fn as_utc(&self) -> &'a Utc {
@@ -131,12 +383,13 @@ impl<'a> UtcProjection<'a> {
     /// Resolves this projection against the given context, building a
     /// [`UtcSnapshot`].
     ///
-    /// Loads `racialtypes.2da`, `appearance.2da`, `portraits.2da`, and
-    /// `soundset.2da` (each tolerated as missing) and caches the row
-    /// the UTC's corresponding id field points at. Multiple snapshots
-    /// can be built from one projection, each capturing its own
-    /// per-scope resolved data. The projection itself is unchanged
-    /// and remains reusable across calls.
+    /// Loads `racialtypes.2da`, `appearance.2da`, `portraits.2da`,
+    /// `soundset.2da`, and `classes.2da` (each tolerated as missing)
+    /// and caches the rows the UTC's id fields point at, plus the
+    /// typed-variant dispatch of every `ClassList` entry. Multiple
+    /// snapshots can be built from one projection, each capturing its
+    /// own per-scope resolved data. The projection itself is
+    /// unchanged and remains reusable across calls.
     pub fn snapshot(&self, cache: &mut TwoDaCache) -> UtcSnapshot<'a> {
         let race_info = cache
             .twoda(tables::RACIALTYPES)
@@ -154,12 +407,21 @@ impl<'a> UtcProjection<'a> {
             .twoda("soundset")
             .ok()
             .and_then(|table| SoundsetInfo::from_row(table, self.utc.soundset_id));
+        let decoded_classes = {
+            let classes_table = cache.twoda(tables::CLASSES).ok();
+            self.utc
+                .classes
+                .iter()
+                .map(|class| dispatch_class(class, classes_table))
+                .collect()
+        };
         UtcSnapshot {
             utc: self.utc,
             race_info,
             appearance_info,
             portrait_info,
             soundset_info,
+            decoded_classes,
         }
     }
 }
@@ -218,6 +480,31 @@ impl<'a> UtcSnapshot<'a> {
     /// `100` at runtime regardless of what the GFF says.
     pub fn alignment(&self) -> u8 {
         self.utc.alignment.min(100)
+    }
+
+    /// Returns the typed-variant decoded class entries as a borrowed
+    /// slice.
+    ///
+    /// The order matches the source [`Utc::classes`] ordering;
+    /// callers iterate or filter the slice. Multi-class characters
+    /// surface as multiple entries in source order; the engine load
+    /// path caps at two distinct class types per UTC, but this slice
+    /// faithfully reflects whatever the GFF carries.
+    pub fn classes(&self) -> &[DecodedClass] {
+        &self.decoded_classes
+    }
+
+    /// Sums the `class_level` across every decoded class entry,
+    /// regardless of typed variant or [`DecodedClass::Unknown`]
+    /// status. Returns the character's effective total level.
+    ///
+    /// Computed in `i32` so accumulation of multiple class entries
+    /// cannot overflow the `i16` per-entry level type.
+    pub fn total_level(&self) -> i32 {
+        self.decoded_classes
+            .iter()
+            .map(|class| i32::from(class.level()))
+            .sum()
     }
 }
 
@@ -430,6 +717,290 @@ mod tests {
 
         let snapshot = utc.snapshot(&mut cache);
         assert_eq!(snapshot.alignment(), 100);
+    }
+
+    // -- DecodedClass dispatch --
+
+    fn class_entry(class_id: i32, level: i16, powers: Vec<u16>) -> UtcClass {
+        UtcClass {
+            class_id,
+            class_level: level,
+            powers,
+        }
+    }
+
+    #[test]
+    fn classes_dispatch_every_vanilla_label_to_its_typed_variant() {
+        // Build a UTC carrying one entry per vanilla class id and a
+        // classes.2da fixture whose labels match the vanilla layout.
+        let utc = Utc {
+            classes: vec![
+                class_entry(0, 1, vec![]),
+                class_entry(1, 1, vec![]),
+                class_entry(2, 1, vec![]),
+                class_entry(3, 1, vec![]),
+                class_entry(4, 1, vec![]),
+                class_entry(5, 1, vec![]),
+                class_entry(6, 1, vec![]),
+                class_entry(7, 1, vec![]),
+                class_entry(8, 1, vec![]),
+            ],
+            ..Utc::default()
+        };
+        let classes = label_only_2da(&[
+            (0, "Soldier"),
+            (1, "Scout"),
+            (2, "Scoundrel"),
+            (3, "JediGuardian"),
+            (4, "JediConsular"),
+            (5, "JediSentinel"),
+            (6, "CombatDroid"),
+            (7, "ExpertDroid"),
+            (8, "Minion"),
+        ]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "classes", &classes);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        let kinds: Vec<&str> = snapshot
+            .classes()
+            .iter()
+            .map(|class| match class {
+                DecodedClass::Soldier { .. } => "Soldier",
+                DecodedClass::Scout { .. } => "Scout",
+                DecodedClass::Scoundrel { .. } => "Scoundrel",
+                DecodedClass::JediGuardian { .. } => "JediGuardian",
+                DecodedClass::JediConsular { .. } => "JediConsular",
+                DecodedClass::JediSentinel { .. } => "JediSentinel",
+                DecodedClass::CombatDroid { .. } => "CombatDroid",
+                DecodedClass::ExpertDroid { .. } => "ExpertDroid",
+                DecodedClass::Minion { .. } => "Minion",
+                DecodedClass::Unknown { .. } => "<unknown>",
+            })
+            .collect();
+        assert_eq!(
+            kinds,
+            vec![
+                "Soldier",
+                "Scout",
+                "Scoundrel",
+                "JediGuardian",
+                "JediConsular",
+                "JediSentinel",
+                "CombatDroid",
+                "ExpertDroid",
+                "Minion",
+            ]
+        );
+    }
+
+    #[test]
+    fn classes_dispatch_by_label_so_mod_renumbered_class_still_routes() {
+        // Mod relocates JediGuardian to row 42 in classes.2da. The
+        // UTC's class_id is 42; dispatch is by label, so it still
+        // routes to DecodedClass::JediGuardian rather than Unknown.
+        let utc = Utc {
+            classes: vec![class_entry(42, 5, vec![])],
+            ..Utc::default()
+        };
+        let classes = label_only_2da(&[(42, "JediGuardian")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "classes", &classes);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        match &snapshot.classes()[0] {
+            DecodedClass::JediGuardian {
+                class_id, level, ..
+            } => {
+                // class_id preserved from the source GFF, not from
+                // any vanilla-default lookup.
+                assert_eq!(*class_id, 42);
+                assert_eq!(*level, 5);
+            }
+            other => panic!("expected JediGuardian, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn unknown_class_carries_resolved_label_when_2da_row_exists() {
+        // Mod adds row 9 with a label our dispatch does not know.
+        // Result is Unknown with the resolved label surfaced.
+        let utc = Utc {
+            classes: vec![class_entry(9, 3, vec![])],
+            ..Utc::default()
+        };
+        let classes = label_only_2da(&[(9, "DarkJediMaster")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "classes", &classes);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        match &snapshot.classes()[0] {
+            DecodedClass::Unknown {
+                class_id,
+                class_label,
+                level,
+                ..
+            } => {
+                assert_eq!(*class_id, 9);
+                assert_eq!(class_label.as_deref(), Some("DarkJediMaster"));
+                assert_eq!(*level, 3);
+            }
+            other => panic!("expected Unknown, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn unknown_class_carries_no_label_when_class_id_is_out_of_range() {
+        // class_id 99 has no row in the fixture; label resolution
+        // yields None.
+        let utc = Utc {
+            classes: vec![class_entry(99, 1, vec![])],
+            ..Utc::default()
+        };
+        let classes = label_only_2da(&[(0, "Soldier")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "classes", &classes);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        match &snapshot.classes()[0] {
+            DecodedClass::Unknown {
+                class_id,
+                class_label,
+                ..
+            } => {
+                assert_eq!(*class_id, 99);
+                assert!(class_label.is_none());
+            }
+            other => panic!("expected Unknown, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn unknown_class_carries_no_label_when_classes_2da_unavailable() {
+        // Resolver knows nothing about classes.2da; every entry
+        // surfaces as Unknown with no label.
+        let utc = Utc {
+            classes: vec![class_entry(3, 5, vec![])],
+            ..Utc::default()
+        };
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        match &snapshot.classes()[0] {
+            DecodedClass::Unknown {
+                class_id,
+                class_label,
+                level,
+                ..
+            } => {
+                assert_eq!(*class_id, 3);
+                assert!(class_label.is_none());
+                assert_eq!(*level, 5);
+            }
+            other => panic!("expected Unknown, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn class_powers_preserve_source_order_per_entry() {
+        let utc = Utc {
+            classes: vec![class_entry(4, 6, vec![100, 200, 50, 200])],
+            ..Utc::default()
+        };
+        let classes = label_only_2da(&[(4, "JediConsular")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "classes", &classes);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        // Duplicates are preserved (vanilla data can stack the same
+        // power id) and order matches the source Vec.
+        assert_eq!(snapshot.classes()[0].powers(), &[100, 200, 50, 200]);
+    }
+
+    #[test]
+    fn total_level_sums_across_typed_and_unknown_entries() {
+        // Multi-class character: typed JediGuardian (level 19) +
+        // typed JediSentinel (level 3) + an Unknown mod-class (level
+        // 4). Total is 19 + 3 + 4 = 26 regardless of dispatch outcome.
+        let utc = Utc {
+            classes: vec![
+                class_entry(3, 19, vec![]),
+                class_entry(5, 3, vec![]),
+                class_entry(99, 4, vec![]),
+            ],
+            ..Utc::default()
+        };
+        let classes = label_only_2da(&[(0, ""), (3, "JediGuardian"), (5, "JediSentinel")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "classes", &classes);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        assert_eq!(snapshot.total_level(), 26);
+    }
+
+    #[test]
+    fn one_projection_yields_diverging_class_kinds_per_scope() {
+        // Mod conflict scenario for class dispatch: same UTC,
+        // class_id 3 labelled JediGuardian in vanilla but rebadged
+        // as a custom name in the mod. The shared projection feeds
+        // two snapshots; each reports its own dispatch outcome.
+        let utc = Utc {
+            classes: vec![class_entry(3, 10, vec![])],
+            ..Utc::default()
+        };
+
+        let vanilla_classes = label_only_2da(&[(3, "JediGuardian")]);
+        let mut vanilla_overrides = OverrideSource::new();
+        add_2da_entry(&mut vanilla_overrides, "classes", &vanilla_classes);
+        let vanilla_resolver =
+            Resolver::new().with_source(ResolverSourceRef::Override(&vanilla_overrides));
+
+        let mod_classes = label_only_2da(&[(3, "MandalorianWarrior")]);
+        let mut mod_overrides = OverrideSource::new();
+        add_2da_entry(&mut mod_overrides, "classes", &mod_classes);
+        let mod_resolver = Resolver::new().with_source(ResolverSourceRef::Override(&mod_overrides));
+
+        let projection = utc.project();
+        let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
+        let mut mod_cache = TwoDaCache::new(&mod_resolver);
+
+        let vanilla = projection.snapshot(&mut vanilla_cache);
+        let modded = projection.snapshot(&mut mod_cache);
+
+        assert!(matches!(
+            vanilla.classes()[0],
+            DecodedClass::JediGuardian { .. }
+        ));
+        match &modded.classes()[0] {
+            DecodedClass::Unknown { class_label, .. } => {
+                assert_eq!(class_label.as_deref(), Some("MandalorianWarrior"));
+            }
+            other => panic!("expected Unknown, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn empty_class_list_decodes_to_empty_classes_slice() {
+        let utc = Utc::default();
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        assert!(snapshot.classes().is_empty());
+        assert_eq!(snapshot.total_level(), 0);
     }
 
     #[test]

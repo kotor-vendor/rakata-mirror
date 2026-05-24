@@ -79,6 +79,8 @@ pub use are::AreMiniGameObstacle;
 pub use are::AreMiniGamePlayer;
 /// Typed nested room model for ARE resources.
 pub use are::AreRoom;
+/// One decoded UTC class entry surfaced via [`UtcSnapshot::classes`].
+pub use decoded::DecodedClass;
 /// One decoded item-property entry surfaced via [`UtiProjection`] /
 /// [`UtiSnapshot`].
 pub use decoded::DecodedProperty;

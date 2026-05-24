@@ -4,6 +4,7 @@
 
 mod common;
 mod mdl;
+mod modules;
 mod twoda;
 mod utc;
 mod uti;
@@ -31,6 +32,9 @@ enum Command {
     /// MDL/MDX model format commands.
     #[command(subcommand)]
     Mdl(mdl::MdlCommand),
+    /// Module catalogue commands.
+    #[command(subcommand)]
+    Modules(modules::ModulesCommand),
     /// 2DA table inspection commands.
     #[command(subcommand)]
     Twoda(twoda::TwodaCommand),
@@ -58,6 +62,10 @@ fn main() {
             mdl::MdlCommand::RewriteAll { output } => {
                 mdl::rewrite_all::run(game_dir, &output);
             }
+        },
+        Command::Modules(cmd) => match cmd {
+            modules::ModulesCommand::List => modules::list::run(game_dir),
+            modules::ModulesCommand::Show { name } => modules::show::run(game_dir, &name),
         },
         Command::Twoda(cmd) => match cmd {
             twoda::TwodaCommand::Dump { table_name } => twoda::dump::run(game_dir, &table_name),

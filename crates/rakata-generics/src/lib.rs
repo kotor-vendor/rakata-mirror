@@ -91,6 +91,8 @@ pub use decoded::DecodedProperty;
 /// One decoded UTC special-ability entry surfaced via
 /// [`UtcSnapshot::special_abilities`].
 pub use decoded::DecodedSpecialAbility;
+/// Family / aggregation filter for [`UtcSnapshot::has_feat`].
+pub use decoded::FeatKindFilter;
 /// Categorical filter for [`UtiSnapshot::has_property_kind`].
 pub use decoded::PropertyKindFilter;
 /// File-native projection of a [`Utc`] (wraps the source UTC ready to

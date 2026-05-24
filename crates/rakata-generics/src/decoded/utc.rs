@@ -1560,6 +1560,16 @@ impl<'a> UtcSnapshot<'a> {
         &self.decoded_feats
     }
 
+    /// Returns `true` when any decoded feat entry matches the given
+    /// [`FeatKindFilter`].
+    ///
+    /// `Unknown` feat entries never match a typed-variant filter;
+    /// callers wanting to inspect unknown feat labels walk
+    /// [`Self::feats`] directly.
+    pub fn has_feat(&self, filter: FeatKindFilter) -> bool {
+        self.decoded_feats.iter().any(|feat| filter.matches(feat))
+    }
+
     /// Returns the typed-variant decoded special-ability entries as
     /// a borrowed slice.
     ///
@@ -1665,6 +1675,246 @@ impl ClassKindFilter {
             Self::AnyDroid => matches!(
                 class,
                 DecodedClass::CombatDroid { .. } | DecodedClass::ExpertDroid { .. }
+            ),
+        }
+    }
+}
+
+/// Family / aggregation filter for [`UtcSnapshot::has_feat`].
+///
+/// Each variant matches a ladder, family, or roll-up of typed
+/// [`DecodedFeat`] variants. There's no 1:1 named filter per typed
+/// feat because the vanilla feat set is too large for that to be
+/// useful; callers wanting an exact-variant test should match on
+/// [`DecodedFeat`] directly with `matches!`.
+///
+/// [`DecodedFeat::Unknown`] entries never match any filter. Callers
+/// wanting to inspect mod-added feat labels walk [`UtcSnapshot::feats`]
+/// directly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FeatKindFilter {
+    /// Any `ArmourProf*` variant.
+    AnyArmourProficiency,
+    /// Any `WeaponProf*` variant (including the deprecated `XXXX_`
+    /// rows still loaded by vanilla UTCs) plus `ProficiencyAll`.
+    AnyWeaponProficiency,
+    /// Any `WeaponFocus*` variant.
+    AnyWeaponFocus,
+    /// Any `WeaponSpec*` variant.
+    AnyWeaponSpecialization,
+    /// `PowerAttack`, `ImprovedPowerAttack`, or `MasterPowerAttack`.
+    AnyPowerAttack,
+    /// `PowerBlast`, `ImprovedPowerBlast`, or `MasterPowerBlast`.
+    AnyPowerBlast,
+    /// `CriticalStrike`, `ImprovedCriticalStrike`, or
+    /// `MasterCriticalStrike`.
+    AnyCriticalStrike,
+    /// `Flurry` or `ImprovedFlurry`.
+    AnyFlurry,
+    /// `SniperShot`, `ImprovedSniperShot`, or `MasterSniperShot`.
+    AnySniperShot,
+    /// `RapidShot` or `ImprovedRapidShot`.
+    AnyRapidShot,
+    /// `TwoWeaponFighting`, `TwoWeaponAdvanced`, or `TwoWeaponMastery`.
+    AnyTwoWeapon,
+    /// `JediDefense`, `AdvancedJediDefense`, or `MasterJediDefense`.
+    AnyJediDefense,
+    /// Any `ForceFocus*` variant (sense / alter / control schools).
+    AnyForceFocus,
+    /// `ForceJump`, `ForceJumpAdvanced`, or `ForceJumpMastery`.
+    AnyForceJump,
+    /// Any `ForceImmunity*` variant (fear / stun / paralysis).
+    AnyForceImmunity,
+    /// Any `SneakAttack*` variant (1D6 through 6D6).
+    AnySneakAttack,
+    /// `UncannyDodge1` or `UncannyDodge2`.
+    AnyUncannyDodge,
+    /// `Toughness`, `ImprovedToughness`, or `MasterToughness`.
+    AnyToughness,
+    /// `Conditioning`, `ImprovedConditioning`, or `MasterConditioning`.
+    AnyConditioning,
+    /// `ImplantLevel1`, `ImplantLevel2`, or `ImplantLevel3`.
+    AnyImplant,
+    /// `DroidUpgrade1`, `DroidUpgrade2`, or `DroidUpgrade3`.
+    AnyDroidUpgrade,
+    /// `Dueling`, `AdvancedDueling`, or `MasterDueling`.
+    AnyDueling,
+    /// `JediSense`, `KnightSense`, or `MasterSense`.
+    AnySense,
+    /// Any `*GuardStance` variant (deprecated by Bioware but still
+    /// wired into vanilla UTCs).
+    AnyGuardStance,
+    /// Any `SkillFocus*` variant (deprecated by Bioware but still
+    /// wired into a handful of vanilla UTCs).
+    AnySkillFocus,
+}
+
+impl FeatKindFilter {
+    fn matches(self, feat: &DecodedFeat) -> bool {
+        match self {
+            Self::AnyArmourProficiency => matches!(
+                feat,
+                DecodedFeat::ArmourProfLight { .. }
+                    | DecodedFeat::ArmourProfMedium { .. }
+                    | DecodedFeat::ArmourProfHeavy { .. }
+            ),
+            Self::AnyWeaponProficiency => matches!(
+                feat,
+                DecodedFeat::WeaponProfBlaster { .. }
+                    | DecodedFeat::WeaponProfBlasterRifle { .. }
+                    | DecodedFeat::WeaponProfHeavyWeapons { .. }
+                    | DecodedFeat::WeaponProfMeleeWeapons { .. }
+                    | DecodedFeat::WeaponProfLightsaber { .. }
+                    | DecodedFeat::WeaponProfGrenade { .. }
+                    | DecodedFeat::WeaponProfSimpleWeapons { .. }
+                    | DecodedFeat::ProficiencyAll { .. }
+            ),
+            Self::AnyWeaponFocus => matches!(
+                feat,
+                DecodedFeat::WeaponFocusBlaster { .. }
+                    | DecodedFeat::WeaponFocusBlasterRifle { .. }
+                    | DecodedFeat::WeaponFocusGrenade { .. }
+                    | DecodedFeat::WeaponFocusHeavyWeapons { .. }
+                    | DecodedFeat::WeaponFocusLightsaber { .. }
+                    | DecodedFeat::WeaponFocusMeleeWeapons { .. }
+                    | DecodedFeat::WeaponFocusSimpleWeapons { .. }
+            ),
+            Self::AnyWeaponSpecialization => matches!(
+                feat,
+                DecodedFeat::WeaponSpecBlaster { .. }
+                    | DecodedFeat::WeaponSpecBlasterRifle { .. }
+                    | DecodedFeat::WeaponSpecGrenade { .. }
+                    | DecodedFeat::WeaponSpecHeavyWeapons { .. }
+                    | DecodedFeat::WeaponSpecLightsaber { .. }
+                    | DecodedFeat::WeaponSpecMeleeWeapons { .. }
+                    | DecodedFeat::WeaponSpecSimpleWeapons { .. }
+            ),
+            Self::AnyPowerAttack => matches!(
+                feat,
+                DecodedFeat::PowerAttack { .. }
+                    | DecodedFeat::ImprovedPowerAttack { .. }
+                    | DecodedFeat::MasterPowerAttack { .. }
+            ),
+            Self::AnyPowerBlast => matches!(
+                feat,
+                DecodedFeat::PowerBlast { .. }
+                    | DecodedFeat::ImprovedPowerBlast { .. }
+                    | DecodedFeat::MasterPowerBlast { .. }
+            ),
+            Self::AnyCriticalStrike => matches!(
+                feat,
+                DecodedFeat::CriticalStrike { .. }
+                    | DecodedFeat::ImprovedCriticalStrike { .. }
+                    | DecodedFeat::MasterCriticalStrike { .. }
+            ),
+            Self::AnyFlurry => {
+                matches!(
+                    feat,
+                    DecodedFeat::Flurry { .. } | DecodedFeat::ImprovedFlurry { .. }
+                )
+            }
+            Self::AnySniperShot => matches!(
+                feat,
+                DecodedFeat::SniperShot { .. }
+                    | DecodedFeat::ImprovedSniperShot { .. }
+                    | DecodedFeat::MasterSniperShot { .. }
+            ),
+            Self::AnyRapidShot => matches!(
+                feat,
+                DecodedFeat::RapidShot { .. } | DecodedFeat::ImprovedRapidShot { .. }
+            ),
+            Self::AnyTwoWeapon => matches!(
+                feat,
+                DecodedFeat::TwoWeaponFighting { .. }
+                    | DecodedFeat::TwoWeaponAdvanced { .. }
+                    | DecodedFeat::TwoWeaponMastery { .. }
+            ),
+            Self::AnyJediDefense => matches!(
+                feat,
+                DecodedFeat::JediDefense { .. }
+                    | DecodedFeat::AdvancedJediDefense { .. }
+                    | DecodedFeat::MasterJediDefense { .. }
+            ),
+            Self::AnyForceFocus => matches!(
+                feat,
+                DecodedFeat::ForceFocus { .. }
+                    | DecodedFeat::ForceFocusAdvanced { .. }
+                    | DecodedFeat::ForceFocusMastery { .. }
+                    | DecodedFeat::ForceFocusAlter { .. }
+                    | DecodedFeat::ForceFocusControl { .. }
+            ),
+            Self::AnyForceJump => matches!(
+                feat,
+                DecodedFeat::ForceJump { .. }
+                    | DecodedFeat::ForceJumpAdvanced { .. }
+                    | DecodedFeat::ForceJumpMastery { .. }
+            ),
+            Self::AnyForceImmunity => matches!(
+                feat,
+                DecodedFeat::ForceImmunityFear { .. }
+                    | DecodedFeat::ForceImmunityStun { .. }
+                    | DecodedFeat::ForceImmunityParalysis { .. }
+            ),
+            Self::AnySneakAttack => matches!(
+                feat,
+                DecodedFeat::SneakAttack1D6 { .. }
+                    | DecodedFeat::SneakAttack2D6 { .. }
+                    | DecodedFeat::SneakAttack3D6 { .. }
+                    | DecodedFeat::SneakAttack4D6 { .. }
+                    | DecodedFeat::SneakAttack5D6 { .. }
+                    | DecodedFeat::SneakAttack6D6 { .. }
+            ),
+            Self::AnyUncannyDodge => matches!(
+                feat,
+                DecodedFeat::UncannyDodge1 { .. } | DecodedFeat::UncannyDodge2 { .. }
+            ),
+            Self::AnyToughness => matches!(
+                feat,
+                DecodedFeat::Toughness { .. }
+                    | DecodedFeat::ImprovedToughness { .. }
+                    | DecodedFeat::MasterToughness { .. }
+            ),
+            Self::AnyConditioning => matches!(
+                feat,
+                DecodedFeat::Conditioning { .. }
+                    | DecodedFeat::ImprovedConditioning { .. }
+                    | DecodedFeat::MasterConditioning { .. }
+            ),
+            Self::AnyImplant => matches!(
+                feat,
+                DecodedFeat::ImplantLevel1 { .. }
+                    | DecodedFeat::ImplantLevel2 { .. }
+                    | DecodedFeat::ImplantLevel3 { .. }
+            ),
+            Self::AnyDroidUpgrade => matches!(
+                feat,
+                DecodedFeat::DroidUpgrade1 { .. }
+                    | DecodedFeat::DroidUpgrade2 { .. }
+                    | DecodedFeat::DroidUpgrade3 { .. }
+            ),
+            Self::AnyDueling => matches!(
+                feat,
+                DecodedFeat::Dueling { .. }
+                    | DecodedFeat::AdvancedDueling { .. }
+                    | DecodedFeat::MasterDueling { .. }
+            ),
+            Self::AnySense => matches!(
+                feat,
+                DecodedFeat::JediSense { .. }
+                    | DecodedFeat::KnightSense { .. }
+                    | DecodedFeat::MasterSense { .. }
+            ),
+            Self::AnyGuardStance => matches!(
+                feat,
+                DecodedFeat::GuardStance { .. }
+                    | DecodedFeat::AdvancedGuardStance { .. }
+                    | DecodedFeat::MasterGuardStance { .. }
+            ),
+            Self::AnySkillFocus => matches!(
+                feat,
+                DecodedFeat::SkillFocusAwareness { .. }
+                    | DecodedFeat::SkillFocusTreatInjury { .. }
+                    | DecodedFeat::SkillFocusStealth { .. }
             ),
         }
     }
@@ -3174,5 +3424,149 @@ mod tests {
             }
             other => panic!("expected Unknown, got {other:?}"),
         }
+    }
+
+    // -- FeatKindFilter --
+
+    #[test]
+    fn has_feat_matches_each_family_filter() {
+        // One UTC carrying a representative feat per family, then
+        // every family filter is asserted to flip.
+        let mut overrides = OverrideSource::new();
+        // Merge fixtures so a single 2DA covers every label the
+        // dispatch tests below need.
+        let combined = label_only_2da(&[
+            (5, "ARMOUR_PROF_LIGHT"),
+            (28, "POWER_ATTACK"),
+            (39, "WEAPON_PROF_BLASTER"),
+            (32, "WEAPON_FOCUS_BLASTER"),
+            (46, "WEAPON_SPEC_BLASTER"),
+            (29, "POWER_BLAST"),
+            (8, "CRITICAL_STRIKE"),
+            (11, "FLURRY"),
+            (31, "SNIPER_SHOT"),
+            (30, "RAPID_SHOT"),
+            (3, "TWO_WEAPON_FIGHTING"),
+            (55, "JEDI_DEFENSE"),
+            (88, "FORCE_FOCUS"),
+            (101, "FORCE_JUMP"),
+            (98, "FORCE_IMMUNITY_FEAR"),
+            (60, "SNEAK_ATTACK_1D6"),
+            (56, "UNCANNY_DODGE_1"),
+            (84, "TOUGHNESS"),
+            (13, "CONDITIONING"),
+            (14, "IMPLANT_LEVEL_1"),
+            (78, "DROID_UPGRADE_1"),
+            (113, "DUELING"),
+            (107, "JEDI_SENSE"),
+            (54, "XXXX_GUARD_STANCE"),
+            (72, "XXXX_SKILL_FOCUS_AWARENESS"),
+        ]);
+        add_2da_entry(&mut overrides, "feat", &combined);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+
+        let utc = Utc {
+            feats: vec![
+                5, 28, 39, 32, 46, 29, 8, 11, 31, 30, 3, 55, 88, 101, 98, 60, 56, 84, 13, 14, 78,
+                113, 107, 54, 72,
+            ],
+            ..Utc::default()
+        };
+        let mut cache = TwoDaCache::new(&resolver);
+        let snapshot = utc.snapshot(&mut cache);
+
+        let cases = [
+            (FeatKindFilter::AnyArmourProficiency, true),
+            (FeatKindFilter::AnyWeaponProficiency, true),
+            (FeatKindFilter::AnyWeaponFocus, true),
+            (FeatKindFilter::AnyWeaponSpecialization, true),
+            (FeatKindFilter::AnyPowerAttack, true),
+            (FeatKindFilter::AnyPowerBlast, true),
+            (FeatKindFilter::AnyCriticalStrike, true),
+            (FeatKindFilter::AnyFlurry, true),
+            (FeatKindFilter::AnySniperShot, true),
+            (FeatKindFilter::AnyRapidShot, true),
+            (FeatKindFilter::AnyTwoWeapon, true),
+            (FeatKindFilter::AnyJediDefense, true),
+            (FeatKindFilter::AnyForceFocus, true),
+            (FeatKindFilter::AnyForceJump, true),
+            (FeatKindFilter::AnyForceImmunity, true),
+            (FeatKindFilter::AnySneakAttack, true),
+            (FeatKindFilter::AnyUncannyDodge, true),
+            (FeatKindFilter::AnyToughness, true),
+            (FeatKindFilter::AnyConditioning, true),
+            (FeatKindFilter::AnyImplant, true),
+            (FeatKindFilter::AnyDroidUpgrade, true),
+            (FeatKindFilter::AnyDueling, true),
+            (FeatKindFilter::AnySense, true),
+            (FeatKindFilter::AnyGuardStance, true),
+            (FeatKindFilter::AnySkillFocus, true),
+        ];
+        for (filter, expected) in cases {
+            assert_eq!(
+                snapshot.has_feat(filter),
+                expected,
+                "filter {filter:?} expected {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn has_feat_returns_false_for_empty_feat_list() {
+        let utc = Utc::default();
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+        let snapshot = utc.snapshot(&mut cache);
+        for filter in [
+            FeatKindFilter::AnyArmourProficiency,
+            FeatKindFilter::AnyPowerAttack,
+            FeatKindFilter::AnyForceJump,
+            FeatKindFilter::AnySneakAttack,
+        ] {
+            assert!(!snapshot.has_feat(filter));
+        }
+    }
+
+    #[test]
+    fn has_feat_never_matches_unknown_entries() {
+        // A UTC carrying only mod-added feats (Unknown variants) is
+        // never matched by any family filter, even ones whose name
+        // intuitively suggests the mod's intent.
+        let utc = Utc {
+            feats: vec![5000],
+            ..Utc::default()
+        };
+        let feat = label_only_2da(&[(5000, "MOD_POWER_ATTACK_REWORK")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &feat);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+        let snapshot = utc.snapshot(&mut cache);
+
+        assert!(matches!(snapshot.feats()[0], DecodedFeat::Unknown { .. }));
+        assert!(!snapshot.has_feat(FeatKindFilter::AnyPowerAttack));
+        assert!(!snapshot.has_feat(FeatKindFilter::AnyArmourProficiency));
+    }
+
+    #[test]
+    fn has_feat_distinguishes_specific_ladder_from_neighbour() {
+        // A UTC with Power Attack but no Power Blast: AnyPowerAttack
+        // flips on, AnyPowerBlast stays off. Same shape across
+        // ladders, this just sanity-checks the matchers don't bleed.
+        let utc = Utc {
+            feats: vec![28],
+            ..Utc::default()
+        };
+        let feat = label_only_2da(&[(28, "POWER_ATTACK")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &feat);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+        let snapshot = utc.snapshot(&mut cache);
+
+        assert!(snapshot.has_feat(FeatKindFilter::AnyPowerAttack));
+        assert!(!snapshot.has_feat(FeatKindFilter::AnyPowerBlast));
+        assert!(!snapshot.has_feat(FeatKindFilter::AnyCriticalStrike));
+        assert!(!snapshot.has_feat(FeatKindFilter::AnyForceJump));
     }
 }

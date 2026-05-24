@@ -484,6 +484,13 @@ impl OverrideSource {
 #[derive(Debug, Clone, Default)]
 pub struct GameVfs {
     game_root: Option<PathBuf>,
+    /// `<game_root>/modules/` resolved case-insensitively at
+    /// [`Self::from_game_root`] time. Cached because every public
+    /// method that touches modules (`load_module`, `open_module`,
+    /// `list_modules`, `module_files`, the tier-3 walk in
+    /// `walk_tiers`) needs it, and `find_case_insensitive_directory`
+    /// scans the install root on each call.
+    modules_dir: Option<PathBuf>,
     chitin: Option<Chitin>,
     override_dir: OverrideSource,
     extra_overrides: Vec<OverrideSource>,
@@ -511,12 +518,19 @@ impl GameVfs {
         let chitin = Chitin::read_from_root(&game_root)?;
         let override_path = game_root.join("override");
         let override_dir = OverrideSource::load_from_directory(&override_path)?;
+        let modules_dir = find_case_insensitive_directory(&game_root, "modules")
+            .map_err(|source| GameVfsError::Io {
+                path: game_root.clone(),
+                source,
+            })?
+            .unwrap_or_else(|| game_root.join("modules"));
         trace_debug!(
             override_entries = override_dir.len(),
             "resolver mounted on game root"
         );
         Ok(Self {
             game_root: Some(game_root),
+            modules_dir: Some(modules_dir),
             chitin: Some(chitin),
             override_dir,
             extra_overrides: Vec::new(),
@@ -596,7 +610,10 @@ impl GameVfs {
     /// when no source files exist for `name` under `modules/`.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(name = name)))]
     pub fn load_module(&mut self, name: &str) -> Result<(), GameVfsError> {
-        let modules_dir = self.modules_dir().ok_or(GameVfsError::NoGameRoot)?;
+        let modules_dir = self
+            .modules_dir()
+            .ok_or(GameVfsError::NoGameRoot)?
+            .to_path_buf();
         self.load_module_at(modules_dir, name)
     }
 
@@ -624,7 +641,7 @@ impl GameVfs {
     /// archive files exist for `name`.
     pub fn open_module(&self, name: &str) -> Result<CompositeModule, GameVfsError> {
         let modules_dir = self.modules_dir().ok_or(GameVfsError::NoGameRoot)?;
-        match CompositeModule::load_from_directory(&modules_dir, name) {
+        match CompositeModule::load_from_directory(modules_dir, name) {
             Ok(m) => Ok(m),
             Err(CompositeModuleError::MissingAllSources { module_root }) => {
                 Err(GameVfsError::ModuleNotFound { name: module_root })
@@ -668,21 +685,15 @@ impl GameVfs {
     }
 
     /// Returns the `<game_root>/modules/` directory path, resolved
-    /// case-insensitively against `game_root`. Returns `None` when
-    /// the VFS has no game root.
+    /// case-insensitively at [`Self::from_game_root`] time. Returns
+    /// `None` when the VFS has no game root.
     ///
-    /// The returned path falls back to the literal
-    /// `<game_root>/modules` join when the directory does not yet
-    /// exist on disk; this lets callers compose paths even on a
-    /// pristine install layout without a modules folder.
-    pub fn modules_dir(&self) -> Option<PathBuf> {
-        let game_root = self.game_root.as_ref()?;
-        Some(
-            find_case_insensitive_directory(game_root, "modules")
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| game_root.join("modules")),
-        )
+    /// Falls back to the literal `<game_root>/modules` join when no
+    /// such directory exists on disk at construction; this lets
+    /// callers compose paths even on a pristine install layout
+    /// without a modules folder.
+    pub fn modules_dir(&self) -> Option<&Path> {
+        self.modules_dir.as_deref()
     }
 
     /// Returns the canonical module root names discoverable under
@@ -699,25 +710,13 @@ impl GameVfs {
     /// game root.
     pub fn list_modules(&self) -> Result<Vec<String>, GameVfsError> {
         use std::collections::BTreeSet;
-        let Some(game_root) = self.game_root.as_ref() else {
-            return Err(GameVfsError::NoGameRoot);
-        };
-        let modules_dir = match find_case_insensitive_directory(game_root, "modules") {
-            Ok(Some(path)) => path,
-            Ok(None) => return Ok(Vec::new()),
-            Err(source) => {
-                return Err(GameVfsError::Io {
-                    path: game_root.clone(),
-                    source,
-                });
-            }
-        };
-        let read_dir = match std::fs::read_dir(&modules_dir) {
+        let modules_dir = self.modules_dir().ok_or(GameVfsError::NoGameRoot)?;
+        let read_dir = match std::fs::read_dir(modules_dir) {
             Ok(rd) => rd,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(source) => {
                 return Err(GameVfsError::Io {
-                    path: modules_dir.clone(),
+                    path: modules_dir.to_path_buf(),
                     source,
                 });
             }
@@ -726,7 +725,7 @@ impl GameVfs {
         let mut names: BTreeSet<String> = BTreeSet::new();
         for entry in read_dir {
             let entry = entry.map_err(|source| GameVfsError::Io {
-                path: modules_dir.clone(),
+                path: modules_dir.to_path_buf(),
                 source,
             })?;
             let file_name = entry.file_name();
@@ -752,9 +751,34 @@ impl GameVfs {
     /// Convenience check that avoids the
     /// `list_modules()?.iter().any(...)` boilerplate when a caller
     /// just wants to know whether a module is loadable before
-    /// committing to it.
+    /// committing to it. Probes the six candidate suffixes
+    /// (`_dlg.erf`, `_s.rim`, `_a.rim`, `_adx.rim`, `.rim`, `.mod`)
+    /// directly so the cost is one stat per suffix rather than a
+    /// full `modules/` enumeration.
     pub fn has_module(&self, name: &str) -> Result<bool, GameVfsError> {
-        Ok(self.list_modules()?.iter().any(|n| n == name))
+        use rakata_core::fs::find_case_insensitive_file;
+        let modules_dir = self.modules_dir().ok_or(GameVfsError::NoGameRoot)?;
+        let candidates = [
+            format!("{name}_dlg.erf"),
+            format!("{name}_s.rim"),
+            format!("{name}_a.rim"),
+            format!("{name}_adx.rim"),
+            format!("{name}.rim"),
+            format!("{name}.mod"),
+        ];
+        for candidate in candidates {
+            match find_case_insensitive_file(modules_dir, &candidate) {
+                Ok(Some(_)) => return Ok(true),
+                Ok(None) => continue,
+                Err(source) => {
+                    return Err(GameVfsError::Io {
+                        path: modules_dir.to_path_buf(),
+                        source,
+                    });
+                }
+            }
+        }
+        Ok(false)
     }
 
     /// Returns every archive file path that contributes to the
@@ -786,12 +810,12 @@ impl GameVfs {
         ];
         let mut found = Vec::new();
         for candidate in candidates {
-            match find_case_insensitive_file(&modules_dir, &candidate) {
+            match find_case_insensitive_file(modules_dir, &candidate) {
                 Ok(Some(path)) => found.push(path),
                 Ok(None) => continue,
                 Err(source) => {
                     return Err(GameVfsError::Io {
-                        path: modules_dir.clone(),
+                        path: modules_dir.to_path_buf(),
                         source,
                     });
                 }
@@ -876,9 +900,9 @@ impl GameVfs {
     where
         F: FnMut(&ResRef, &[u8], ResourceOrigin, Option<&CompositeModule>),
     {
-        use std::collections::BTreeSet;
+        use std::collections::HashSet;
         let type_code = ResourceTypeCode::from(resource_type);
-        let mut seen: BTreeSet<ResRef> = BTreeSet::new();
+        let mut seen: HashSet<ResRef> = HashSet::new();
 
         // Tier 1: extra overrides (last pushed has highest precedence).
         for (idx, source) in self.extra_overrides.iter().enumerate().rev() {
@@ -934,7 +958,7 @@ impl GameVfs {
                 if Some(name.as_str()) == active_name {
                     continue;
                 }
-                let module = match CompositeModule::load_from_directory(&modules_dir, &name) {
+                let module = match CompositeModule::load_from_directory(modules_dir, &name) {
                     Ok(m) => m,
                     Err(CompositeModuleError::MissingAllSources { .. }) => continue,
                     Err(other) => return Err(other.into()),

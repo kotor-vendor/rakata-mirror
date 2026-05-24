@@ -604,7 +604,7 @@ fn modules_dir_returns_install_modules_path() -> Result<(), Box<dyn Error>> {
 
     let vfs = GameVfs::from_game_root(temp.path())?;
     let resolved = vfs.modules_dir().expect("game_root set");
-    assert_eq!(resolved, modules);
+    assert_eq!(resolved, modules.as_path());
     Ok(())
 }
 

@@ -58,48 +58,28 @@ mod tests {
     use super::find_case_insensitive_file;
 
     use std::fs;
-    use std::path::PathBuf;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use std::time::{SystemTime, UNIX_EPOCH};
 
-    fn unique_test_dir() -> PathBuf {
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system clock should be after unix epoch")
-            .as_nanos();
-        let sequence = COUNTER.fetch_add(1, Ordering::Relaxed);
-        std::env::temp_dir().join(format!(
-            "rakata_core_fs_test_{}_{}_{}",
-            std::process::id(),
-            nanos,
-            sequence
-        ))
-    }
+    use tempfile::TempDir;
 
     #[test]
     fn resolves_case_insensitive_match() {
-        let root = unique_test_dir();
-        fs::create_dir_all(&root).expect("create test dir");
+        let temp = TempDir::new().expect("create tempdir");
+        let root = temp.path();
         let path = root.join("ChItIn.KeY");
         fs::write(&path, b"key").expect("write fixture");
 
-        let found = find_case_insensitive_file(&root, "chitin.key")
+        let found = find_case_insensitive_file(root, "chitin.key")
             .expect("lookup should succeed")
             .expect("file should be found");
         assert_eq!(found, path);
-
-        fs::remove_dir_all(root).expect("cleanup");
     }
 
     #[test]
     fn returns_none_when_no_match() {
-        let root = unique_test_dir();
-        fs::create_dir_all(&root).expect("create test dir");
+        let temp = TempDir::new().expect("create tempdir");
 
-        let found = find_case_insensitive_file(&root, "missing.txt").expect("lookup should run");
+        let found =
+            find_case_insensitive_file(temp.path(), "missing.txt").expect("lookup should run");
         assert!(found.is_none());
-
-        fs::remove_dir_all(root).expect("cleanup");
     }
 }

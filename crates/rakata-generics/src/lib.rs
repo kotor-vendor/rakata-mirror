@@ -22,7 +22,7 @@ pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-uts-utt-utw-bootstrap";
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
-/// Resolver-backed decoded views over typed generic models.
+/// GameVfs-backed decoded views over typed generic models.
 pub mod decoded;
 /// Typed DLG (`.dlg`) model and conversion helpers.
 pub mod dlg;

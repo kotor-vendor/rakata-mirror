@@ -9,7 +9,7 @@ Catches crash-causing errors, silent truncations, and dead data in mods before t
 ## Entry Points
 
 - **`lint(&Gff) -> Vec<LintDiagnostic>`**: Schema + intra-resource rules. No external resource access; pure check on the parsed GFF.
-- **`lint_with_context(&Gff, &mut LintContext) -> Vec<LintDiagnostic>`**: Adds range / 2DA / resref-existence rules. The `LintContext` borrows a `Resolver` and owns a `TwoDaCache` for table lookups.
+- **`lint_with_context(&Gff, &mut LintContext) -> Vec<LintDiagnostic>`**: Adds range / 2DA / resref-existence rules. The `LintContext` borrows a `GameVfs` and owns a `TwoDaCache` for table lookups.
 
 Diagnostics never short-circuit -- the rules collect everything they find and return one vector.
 

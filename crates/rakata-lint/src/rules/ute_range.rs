@@ -64,7 +64,7 @@ mod tests {
     use super::*;
 
     use rakata_core::ResRef;
-    use rakata_extract::{OverrideSource, Resolver};
+    use rakata_extract::{GameVfs, OverrideSource};
     use rakata_generics::ute::UteCreature;
 
     fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
@@ -83,7 +83,7 @@ mod tests {
             on_entered: ResRef::new("k_missing").expect("valid resref"),
             ..Ute::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&ute, &ctx);
         assert_eq!(diags.len(), 1);
@@ -101,7 +101,7 @@ mod tests {
             }],
             ..Ute::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&ute, &ctx);
         assert_eq!(diags.len(), 1);
@@ -125,7 +125,7 @@ mod tests {
         let utc = ResourceTypeCode::from(ResourceType::Utc);
         let overrides =
             override_source_with(&[("k_enter", ncs), ("k_hb", ncs), ("g_present", utc)]);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         assert!(lint(&ute, &ctx).is_empty());
     }
@@ -133,7 +133,7 @@ mod tests {
     #[test]
     fn default_ute_emits_no_diagnostic() {
         let ute = Ute::default();
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         assert!(lint(&ute, &ctx).is_empty());
     }

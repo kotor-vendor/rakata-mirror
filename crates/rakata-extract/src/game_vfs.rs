@@ -1,7 +1,7 @@
-//! Tiered, owned resource resolver mirroring the engine's resolution
+//! Tiered, owned game-install VFS mirroring the engine's resolution
 //! hierarchy.
 //!
-//! [`Resolver`] mounts a game install with [`Resolver::from_game_root`]
+//! [`GameVfs`] mounts a game install with [`GameVfs::from_game_root`]
 //! (loading `chitin.key` and the `Override/` directory) and walks
 //! tiers from highest to lowest precedence to satisfy each
 //! `(resref, type)` query. The active module tier and a future save
@@ -9,21 +9,21 @@
 //!
 //! ## Tier precedence (highest first)
 //! 1. Extra overrides (caller-pushed [`OverrideSource`]s; last pushed
-//!    wins among them) via [`Resolver::push_override`] /
-//!    [`Resolver::with_override`].
+//!    wins among them) via [`GameVfs::push_override`] /
+//!    [`GameVfs::with_override`].
 //! 2. Active module (composite of `.rim`, `_s.rim`, `_dlg.erf`,
 //!    `.mod`). Public load API arrives in a follow-up phase.
 //! 3. Install `Override/` directory ([`OverrideSource::load_from_directory`]).
 //! 4. `chitin.key` / BIFs (seek-based read through [`Chitin`]).
 //!
 //! ## Sidecar Helpers
-//! - [`Resolver::resolve_texture_with_txi`] resolves a texture and
+//! - [`GameVfs::resolve_texture_with_txi`] resolves a texture and
 //!   then resolves an optional same-`resref` `TXI` sidecar via an
 //!   independent tier walk (no same-container coupling).
-//! - [`Resolver::resolve_tpc_with_txi_handoff`] parses the TPC
+//! - [`GameVfs::resolve_tpc_with_txi_handoff`] parses the TPC
 //!   container and exposes header/payload/footer plus an embedded
 //!   payload hint.
-//! - [`Resolver::resolve_mdl_with_mdx`] / `_handoff` do the same
+//! - [`GameVfs::resolve_mdl_with_mdx`] / `_handoff` do the same
 //!   for MDL plus optional MDX vertex data.
 //!
 //! ## Case Sensitivity Policy
@@ -85,9 +85,9 @@ impl ResolutionProvenance {
     }
 }
 
-/// Resolver output view.
+/// GameVfs output view.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResolverResult<'a> {
+pub struct GameVfsResult<'a> {
     /// Concrete source provenance.
     pub provenance: ResolutionProvenance,
     /// Canonical query resref.
@@ -98,17 +98,17 @@ pub struct ResolverResult<'a> {
     pub data: Cow<'a, [u8]>,
 }
 
-/// Resolver output for a texture resource and optional TXI sidecar.
+/// GameVfs output for a texture resource and optional TXI sidecar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextureWithTxiResult<'a> {
     /// Resolved texture resource.
-    pub texture: ResolverResult<'a>,
+    pub texture: GameVfsResult<'a>,
     /// Optional resolved TXI sidecar for the same `resref`, resolved through
     /// independent global precedence.
-    pub txi: Option<ResolverResult<'a>>,
+    pub txi: Option<GameVfsResult<'a>>,
 }
 
-/// Resolver output for a TPC resource, parsed container payload, and optional
+/// GameVfs output for a TPC resource, parsed container payload, and optional
 /// external TXI sidecar.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TpcWithTxiHandoffResult<'a> {
@@ -136,17 +136,17 @@ impl<'a> TpcWithTxiHandoffResult<'a> {
     }
 }
 
-/// Resolver output for an MDL model resource and optional MDX vertex data.
+/// GameVfs output for an MDL model resource and optional MDX vertex data.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MdlWithMdxResult<'a> {
     /// Resolved MDL model resource.
-    pub mdl: ResolverResult<'a>,
+    pub mdl: GameVfsResult<'a>,
     /// Optional resolved MDX vertex data for the same `resref`, resolved
     /// through independent global source precedence.
-    pub mdx: Option<ResolverResult<'a>>,
+    pub mdx: Option<GameVfsResult<'a>>,
 }
 
-/// Resolver output for a parsed MDL model with optional MDX vertex data.
+/// GameVfs output for a parsed MDL model with optional MDX vertex data.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MdlWithMdxHandoffResult<'a> {
     /// Resolved MDL resource plus optional MDX companion.
@@ -216,7 +216,7 @@ impl OverrideSource {
         feature = "tracing",
         tracing::instrument(level = "debug", skip(inputs))
     )]
-    pub fn from_inputs(mut inputs: Vec<OverrideInput>) -> Result<Self, ResolverError> {
+    pub fn from_inputs(mut inputs: Vec<OverrideInput>) -> Result<Self, GameVfsError> {
         trace_debug!(input_count = inputs.len(), "building override source");
         inputs.sort_by(|a, b| {
             cmp_ascii_case_insensitive(&a.source_label, &b.source_label)
@@ -251,7 +251,7 @@ impl OverrideSource {
     /// resource type are skipped silently, matching engine
     /// behaviour. Missing or empty directories return
     /// `Ok(Self::new())`; other I/O failures surface as
-    /// [`ResolverError::Io`].
+    /// [`GameVfsError::Io`].
     ///
     /// The path itself is matched case-insensitively. If the exact
     /// path does not exist, the function looks for a
@@ -264,7 +264,7 @@ impl OverrideSource {
     /// deterministic collision ordering is stable across runs on
     /// the same install.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", fields(path = %path.as_ref().display())))]
-    pub fn load_from_directory(path: impl AsRef<Path>) -> Result<Self, ResolverError> {
+    pub fn load_from_directory(path: impl AsRef<Path>) -> Result<Self, GameVfsError> {
         let path = path.as_ref();
 
         // Case-insensitively resolve the directory under its parent.
@@ -276,7 +276,7 @@ impl OverrideSource {
             .parent()
             .zip(path.file_name().and_then(|n| n.to_str()))
             .map(|(parent, name)| {
-                find_case_insensitive_directory(parent, name).map_err(|source| ResolverError::Io {
+                find_case_insensitive_directory(parent, name).map_err(|source| GameVfsError::Io {
                     path: parent.to_path_buf(),
                     source,
                 })
@@ -289,19 +289,19 @@ impl OverrideSource {
             return Ok(Self::new());
         };
 
-        let read_dir = std::fs::read_dir(&resolved).map_err(|source| ResolverError::Io {
+        let read_dir = std::fs::read_dir(&resolved).map_err(|source| GameVfsError::Io {
             path: resolved.clone(),
             source,
         })?;
 
         let mut inputs = Vec::new();
         for entry in read_dir {
-            let entry = entry.map_err(|source| ResolverError::Io {
+            let entry = entry.map_err(|source| GameVfsError::Io {
                 path: path.to_path_buf(),
                 source,
             })?;
             let file_path = entry.path();
-            let file_type = entry.file_type().map_err(|source| ResolverError::Io {
+            let file_type = entry.file_type().map_err(|source| GameVfsError::Io {
                 path: file_path.clone(),
                 source,
             })?;
@@ -324,7 +324,7 @@ impl OverrideSource {
                 continue;
             }
 
-            let data = std::fs::read(&file_path).map_err(|source| ResolverError::Io {
+            let data = std::fs::read(&file_path).map_err(|source| GameVfsError::Io {
                 path: file_path.clone(),
                 source,
             })?;
@@ -350,7 +350,7 @@ impl OverrideSource {
         resource_type: ResourceTypeCode,
         data: Vec<u8>,
         source_label: impl Into<String>,
-    ) -> Result<(), ResolverError> {
+    ) -> Result<(), GameVfsError> {
         #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(this, data, source_label), fields(resref = resref, resource_type = resource_type.raw_id())))]
         fn add_entry_inner(
             this: &mut OverrideSource,
@@ -358,9 +358,9 @@ impl OverrideSource {
             resource_type: ResourceTypeCode,
             data: Vec<u8>,
             source_label: impl Into<String>,
-        ) -> Result<(), ResolverError> {
+        ) -> Result<(), GameVfsError> {
             let source_label = source_label.into();
-            let canonical = ResRef::new(resref).map_err(|source| ResolverError::InvalidResRef {
+            let canonical = ResRef::new(resref).map_err(|source| GameVfsError::InvalidResRef {
                 value: resref.to_string(),
                 source,
             })?;
@@ -422,7 +422,7 @@ impl OverrideSource {
     }
 }
 
-/// Tiered, owned resource resolver modelling the engine's resolution
+/// Tiered, owned game-install VFS modelling the engine's resolution
 /// hierarchy.
 ///
 /// Tiers, highest precedence first:
@@ -438,7 +438,7 @@ impl OverrideSource {
 /// [`Self::from_game_root`] to mount a real game install's chitin
 /// + Override/ tier.
 #[derive(Debug, Clone, Default)]
-pub struct Resolver {
+pub struct GameVfs {
     game_root: Option<PathBuf>,
     chitin: Option<Chitin>,
     override_dir: OverrideSource,
@@ -446,8 +446,8 @@ pub struct Resolver {
     active_module: Option<CompositeModule>,
 }
 
-impl Resolver {
-    /// Creates an empty resolver.
+impl GameVfs {
+    /// Creates an empty VFS.
     ///
     /// All tiers start empty. Useful for tests and synthetic setups
     /// where the caller controls exactly what's in scope.
@@ -462,7 +462,7 @@ impl Resolver {
     /// (also matched case-insensitively). The active module starts
     /// empty.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", fields(game_root = %game_root.as_ref().display())))]
-    pub fn from_game_root(game_root: impl AsRef<Path>) -> Result<Self, ResolverError> {
+    pub fn from_game_root(game_root: impl AsRef<Path>) -> Result<Self, GameVfsError> {
         let game_root = game_root.as_ref().to_path_buf();
         let chitin = Chitin::read_from_root(&game_root)?;
         let override_path = game_root.join("override");
@@ -480,7 +480,7 @@ impl Resolver {
         })
     }
 
-    /// Returns the game root the resolver was built from, when
+    /// Returns the game root the VFS was built from, when
     /// applicable.
     pub fn game_root(&self) -> Option<&Path> {
         self.game_root.as_deref()
@@ -531,7 +531,7 @@ impl Resolver {
         &self,
         resref: &ResRef,
         resource_type: ResourceTypeCode,
-    ) -> Option<ResolverResult<'_>> {
+    ) -> Option<GameVfsResult<'_>> {
         // Tier 1: extra overrides, last-pushed wins.
         for source in self.extra_overrides.iter().rev() {
             if let Some(data) = source.resolve(resref, resource_type) {
@@ -540,7 +540,7 @@ impl Resolver {
                     data_len = data.len(),
                     "resolver hit"
                 );
-                return Some(ResolverResult {
+                return Some(GameVfsResult {
                     provenance: ResolutionProvenance::Override,
                     resref: *resref,
                     resource_type,
@@ -557,7 +557,7 @@ impl Resolver {
                     data_len = found.data.len(),
                     "resolver hit"
                 );
-                return Some(ResolverResult {
+                return Some(GameVfsResult {
                     provenance: ResolutionProvenance::Composite(found.source),
                     resref: found.resref,
                     resource_type: found.resource_type,
@@ -573,7 +573,7 @@ impl Resolver {
                 data_len = data.len(),
                 "resolver hit"
             );
-            return Some(ResolverResult {
+            return Some(GameVfsResult {
                 provenance: ResolutionProvenance::Override,
                 resref: *resref,
                 resource_type,
@@ -596,7 +596,7 @@ impl Resolver {
                             data_len = data.len(),
                             "resolver hit"
                         );
-                        return Some(ResolverResult {
+                        return Some(GameVfsResult {
                             provenance: ResolutionProvenance::KeyBif {
                                 bif_index,
                                 resource_id,
@@ -654,8 +654,8 @@ impl Resolver {
         &self,
         resref: &str,
         resource_type_id: u16,
-    ) -> Result<Option<ResolverResult<'_>>, ResolverError> {
-        let resref = ResRef::new(resref).map_err(|source| ResolverError::InvalidResRef {
+    ) -> Result<Option<GameVfsResult<'_>>, GameVfsError> {
+        let resref = ResRef::new(resref).map_err(|source| GameVfsError::InvalidResRef {
             value: resref.to_string(),
             source,
         })?;
@@ -668,8 +668,8 @@ impl Resolver {
         &self,
         resref: &str,
         texture_type_id: u16,
-    ) -> Result<Option<TextureWithTxiResult<'_>>, ResolverError> {
-        let resref = ResRef::new(resref).map_err(|source| ResolverError::InvalidResRef {
+    ) -> Result<Option<TextureWithTxiResult<'_>>, GameVfsError> {
+        let resref = ResRef::new(resref).map_err(|source| GameVfsError::InvalidResRef {
             value: resref.to_string(),
             source,
         })?;
@@ -742,8 +742,8 @@ impl Resolver {
     pub fn resolve_mdl_with_mdx_raw(
         &self,
         resref: &str,
-    ) -> Result<Option<MdlWithMdxResult<'_>>, ResolverError> {
-        let resref = ResRef::new(resref).map_err(|source| ResolverError::InvalidResRef {
+    ) -> Result<Option<MdlWithMdxResult<'_>>, GameVfsError> {
+        let resref = ResRef::new(resref).map_err(|source| GameVfsError::InvalidResRef {
             value: resref.to_string(),
             source,
         })?;
@@ -791,9 +791,9 @@ impl Resolver {
     }
 }
 
-/// Errors produced by resolver setup/query operations.
+/// Errors produced by GameVfs setup/query operations.
 #[derive(Debug, Error)]
-pub enum ResolverError {
+pub enum GameVfsError {
     /// Query/entry resref failed validation.
     #[error("invalid resref `{value}`: {source}")]
     InvalidResRef {
@@ -875,7 +875,7 @@ mod tests {
     use rakata_core::{ResourceType, ResourceTypeCode};
 
     use super::{
-        classify_tpc_embedded_payload, OverrideInput, OverrideSource, Resolver, ResolverError,
+        classify_tpc_embedded_payload, GameVfs, GameVfsError, OverrideInput, OverrideSource,
         TpcEmbeddedPayloadHint, TpcHandoffError,
     };
 
@@ -930,14 +930,14 @@ mod tests {
 
     #[test]
     fn resolver_raw_query_validates_resref() {
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         // Characters with no Windows-1252 mapping (CJK, emoji) are
         // the only resref inputs the validator still rejects post
         // engine audit. See resref.rs for the full rule set.
         let err = resolver
             .resolve_raw("名前", ResourceType::Dlg.type_id())
             .expect_err("invalid resref should fail");
-        assert!(matches!(err, ResolverError::InvalidResRef { .. }));
+        assert!(matches!(err, GameVfsError::InvalidResRef { .. }));
     }
 
     #[test]
@@ -949,7 +949,7 @@ mod tests {
             source_label: "override/Module.dlg".into(),
         }])
         .expect("override source");
-        let resolver = Resolver::new().with_override(override_source);
+        let resolver = GameVfs::new().with_override(override_source);
 
         let resref = ResRef::new("module").expect("resref");
         let resolved = resolver
@@ -978,7 +978,7 @@ mod tests {
 
         assert_eq!(source.collisions().len(), 1);
 
-        let resolver = Resolver::new().with_override(source);
+        let resolver = GameVfs::new().with_override(source);
         let resref = ResRef::new("module").expect("resref");
         let resolved = resolver
             .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
@@ -995,7 +995,7 @@ mod tests {
             source_label: "override/module.txi".into(),
         }])
         .expect("override source");
-        let resolver = Resolver::new().with_override(override_source);
+        let resolver = GameVfs::new().with_override(override_source);
 
         let resref = ResRef::new("module").expect("resref");
         assert!(resolver
@@ -1020,7 +1020,7 @@ mod tests {
             },
         ])
         .expect("override source");
-        let resolver = Resolver::new().with_override(override_source);
+        let resolver = GameVfs::new().with_override(override_source);
 
         let resref = ResRef::new("MODULE").expect("resref");
         let resolved = resolver
@@ -1059,7 +1059,7 @@ mod tests {
         }])
         .expect("higher override source");
 
-        let resolver = Resolver::new().with_override(lower).with_override(higher);
+        let resolver = GameVfs::new().with_override(lower).with_override(higher);
 
         let resref = ResRef::new("module").expect("resref");
         let resolved = resolver
@@ -1093,7 +1093,7 @@ mod tests {
         });
 
         let override_source = OverrideSource::from_inputs(inputs).expect("override");
-        let resolver = Resolver::new().with_override(override_source);
+        let resolver = GameVfs::new().with_override(override_source);
         let resref = ResRef::new("module").expect("resref");
 
         let resolved_tpc = resolver
@@ -1136,7 +1136,7 @@ mod tests {
             },
         ])
         .expect("override source");
-        let resolver = Resolver::new().with_override(override_source);
+        let resolver = GameVfs::new().with_override(override_source);
 
         let resref = ResRef::new("module").expect("resref");
         let handoff = resolver
@@ -1158,7 +1158,7 @@ mod tests {
             source_label: "override/module.tpc".into(),
         }])
         .expect("override source");
-        let resolver = Resolver::new().with_override(override_source);
+        let resolver = GameVfs::new().with_override(override_source);
         let resref = ResRef::new("module").expect("resref");
 
         let err = resolver
@@ -1179,7 +1179,7 @@ mod tests {
             source_label: "override/module.tpc".into(),
         }])
         .expect("override source");
-        let resolver = Resolver::new().with_override(override_source);
+        let resolver = GameVfs::new().with_override(override_source);
         let resref = ResRef::new("module").expect("resref");
 
         let handoff = resolver
@@ -1194,7 +1194,7 @@ mod tests {
 
     #[test]
     fn tpc_handoff_raw_query_validates_resref() {
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         // Characters with no Windows-1252 mapping (CJK, emoji) are
         // the only resref inputs the validator still rejects post
         // engine audit. See resref.rs for the full rule set.

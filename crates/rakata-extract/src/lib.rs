@@ -20,13 +20,13 @@ pub mod composite_module;
 pub mod file;
 /// Unified game-installation resource access (RIM + KEY/BIF).
 pub mod game_resources;
+/// Tiered owned game-install VFS.
+pub mod game_vfs;
 /// KEY/BIF extraction primitives.
 pub mod keyfile;
-/// Shared ordered resource resolver across source families.
-pub mod resolver;
 /// Talktable (`TLK`) extraction primitives.
 pub mod talktable;
-/// Resolver-backed lazy 2DA table cache for decoders.
+/// GameVfs-backed lazy 2DA table cache for decoders.
 pub mod twoda_cache;
 /// Crate-internal shared utilities.
 mod util;
@@ -65,41 +65,41 @@ pub use game_resources::GameResources;
 pub use game_resources::GameResourcesError;
 /// Result type for paired resource lookups.
 pub use game_resources::ResourcePair;
+/// Tiered owned game-install VFS mounted on a game install.
+pub use game_vfs::GameVfs;
+/// Errors produced by GameVfs operations.
+pub use game_vfs::GameVfsError;
+/// One GameVfs output view.
+pub use game_vfs::GameVfsResult;
+/// MDL handoff helper error type.
+pub use game_vfs::MdlHandoffError;
+/// MDL model resource plus optional MDX companion resolution view.
+pub use game_vfs::MdlWithMdxHandoffResult;
+/// Parsed MDL handoff view plus optional MDX vertex data.
+pub use game_vfs::MdlWithMdxResult;
+/// Deterministic in-memory override source for GameVfs APIs.
+pub use game_vfs::OverrideSource;
+/// Concrete provenance for GameVfs results.
+pub use game_vfs::ResolutionProvenance;
+/// Texture resource plus optional TXI sidecar resolution view.
+pub use game_vfs::TextureWithTxiResult;
+/// Conservative hint for interpreting TPC embedded payload bytes.
+pub use game_vfs::TpcEmbeddedPayloadHint;
+/// TPC handoff helper error type.
+pub use game_vfs::TpcHandoffError;
+/// Parsed TPC handoff view plus optional external TXI sidecar.
+pub use game_vfs::TpcWithTxiHandoffResult;
 /// Read-only KEY/BIF lookup wrapper.
 pub use keyfile::KeyFile;
 /// Errors returned by KEY/BIF primitives.
 pub use keyfile::KeyFileError;
-/// MDL handoff helper error type.
-pub use resolver::MdlHandoffError;
-/// MDL model resource plus optional MDX companion resolution view.
-pub use resolver::MdlWithMdxHandoffResult;
-/// Parsed MDL handoff view plus optional MDX vertex data.
-pub use resolver::MdlWithMdxResult;
-/// Deterministic in-memory override source for resolver APIs.
-pub use resolver::OverrideSource;
-/// Concrete provenance for resolver results.
-pub use resolver::ResolutionProvenance;
-/// Tiered owned resource resolver mounted on a game install.
-pub use resolver::Resolver;
-/// Errors produced by resolver operations.
-pub use resolver::ResolverError;
-/// One resolver output view.
-pub use resolver::ResolverResult;
-/// Texture resource plus optional TXI sidecar resolution view.
-pub use resolver::TextureWithTxiResult;
-/// Conservative hint for interpreting TPC embedded payload bytes.
-pub use resolver::TpcEmbeddedPayloadHint;
-/// TPC handoff helper error type.
-pub use resolver::TpcHandoffError;
-/// Parsed TPC handoff view plus optional external TXI sidecar.
-pub use resolver::TpcWithTxiHandoffResult;
 /// Read-only TLK lookup wrapper.
 pub use talktable::TalkTable;
 /// Errors returned by talktable primitives.
 pub use talktable::TalkTableError;
 /// Compile-time-validated [`TwoDaName`] constants for vanilla K1 2DAs.
 pub use twoda_cache::tables;
-/// Resolver-backed lazy cache of parsed 2DA tables.
+/// GameVfs-backed lazy cache of parsed 2DA tables.
 pub use twoda_cache::TwoDaCache;
 /// Errors produced by [`TwoDaCache`] operations.
 pub use twoda_cache::TwoDaCacheError;

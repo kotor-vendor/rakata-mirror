@@ -104,7 +104,7 @@ mod tests {
     use super::*;
 
     use rakata_core::ResRef;
-    use rakata_extract::{OverrideSource, Resolver};
+    use rakata_extract::{GameVfs, OverrideSource};
     use rakata_generics::dlg::{DlgLink, DlgNode, DlgStunt};
 
     fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
@@ -123,7 +123,7 @@ mod tests {
             end_conversation: ResRef::new("k_missing").expect("valid"),
             ..Dlg::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&dlg, &ctx);
         assert_eq!(diags.len(), 1);
@@ -138,7 +138,7 @@ mod tests {
             camera_model: ResRef::new("cam_x").expect("valid"),
             ..Dlg::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&dlg, &ctx);
         assert_eq!(diags.len(), 1);
@@ -159,7 +159,7 @@ mod tests {
             }],
             ..Dlg::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&dlg, &ctx);
         let fields: Vec<&str> = diags
@@ -179,7 +179,7 @@ mod tests {
             }],
             ..Dlg::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&dlg, &ctx);
         assert_eq!(diags.len(), 1);
@@ -197,7 +197,7 @@ mod tests {
         let ncs = ResourceTypeCode::from(ResourceType::Ncs);
         let wav = ResourceTypeCode::from(ResourceType::Wav);
         let overrides = override_source_with(&[("k_end", ncs), ("mus_amb", wav)]);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         assert!(lint(&dlg, &ctx).is_empty());
     }
@@ -205,7 +205,7 @@ mod tests {
     #[test]
     fn default_dlg_emits_no_diagnostic() {
         let dlg = Dlg::default();
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         assert!(lint(&dlg, &ctx).is_empty());
     }

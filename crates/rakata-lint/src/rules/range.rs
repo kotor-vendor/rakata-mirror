@@ -144,7 +144,7 @@ mod tests {
     use super::*;
 
     use rakata_core::{ResourceType, ResourceTypeCode};
-    use rakata_extract::{OverrideSource, Resolver};
+    use rakata_extract::{GameVfs, OverrideSource};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDaRow};
 
     fn empty_2da_bytes() -> Vec<u8> {
@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn missing_table_returns_empty() {
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         let diagnostics = check_against_2da(
             &mut ctx,
@@ -183,7 +183,7 @@ mod tests {
                 "test",
             )
             .expect("add corrupt entry");
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
 
         let diagnostics =
@@ -230,7 +230,7 @@ mod tests {
     #[test]
     fn check_portrait_id_skips_when_sentinel_value() {
         // 0xFFFE is the "use string Portrait field" sentinel; no lookup.
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(check_portrait_id(&mut ctx, 0xFFFE, "TEST-PORTRAIT", "test").is_empty());
         assert!(check_portrait_id(&mut ctx, 0xFFFF, "TEST-PORTRAIT", "test").is_empty());
@@ -239,14 +239,14 @@ mod tests {
     #[test]
     fn check_portrait_id_passes_within_table() {
         let overrides = override_source_with_portraits(150);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         assert!(check_portrait_id(&mut ctx, 30, "TEST-PORTRAIT", "test").is_empty());
     }
 
     #[test]
     fn check_resref_exists_returns_none_for_blank_resref() {
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let blank = ResRef::blank();
         let kind = ResourceTypeCode::from(ResourceType::Ncs);
@@ -264,7 +264,7 @@ mod tests {
                 "test",
             )
             .expect("add ncs entry");
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         let resref = ResRef::new("k_present").expect("valid resref");
         let kind = ResourceTypeCode::from(ResourceType::Ncs);
@@ -273,7 +273,7 @@ mod tests {
 
     #[test]
     fn check_resref_exists_emits_warning_when_missing() {
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let resref = ResRef::new("k_missing").expect("valid resref");
         let kind = ResourceTypeCode::from(ResourceType::Ncs);
@@ -297,7 +297,7 @@ mod tests {
                 "test",
             )
             .expect("add ncs entry");
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         let resref = ResRef::new("shared").expect("valid resref");
 
@@ -324,7 +324,7 @@ mod tests {
     #[test]
     fn check_portrait_id_emits_error_when_out_of_range() {
         let overrides = override_source_with_portraits(150);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = check_portrait_id(&mut ctx, 9000, "TEST-PORTRAIT", "test");
         assert_eq!(diags.len(), 1);
@@ -345,7 +345,7 @@ mod tests {
                 "test",
             )
             .expect("add entry");
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
 
         let diagnostics = check_against_2da(&mut ctx, "loaded", "rule (test)", "Field", |table| {

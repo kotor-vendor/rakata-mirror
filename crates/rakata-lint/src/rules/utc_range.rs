@@ -197,7 +197,7 @@ mod tests {
     use super::*;
 
     use rakata_core::{ResourceType, ResourceTypeCode};
-    use rakata_extract::{OverrideSource, Resolver};
+    use rakata_extract::{GameVfs, OverrideSource};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
     use rakata_generics::utc::UtcClass;
 
@@ -241,7 +241,7 @@ mod tests {
     fn race_within_table_emits_no_diagnostic() {
         let utc = utc_with_race(3);
         let overrides = override_source_with_racialtypes(7);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utc, &mut ctx).is_empty());
     }
@@ -250,7 +250,7 @@ mod tests {
     fn race_out_of_range_emits_utc_008_error() {
         let utc = utc_with_race(99);
         let overrides = override_source_with_racialtypes(7);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utc, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -267,7 +267,7 @@ mod tests {
         // race_id == row_count is out of range (rows are 0-indexed).
         let utc = utc_with_race(7);
         let overrides = override_source_with_racialtypes(7);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utc, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -277,7 +277,7 @@ mod tests {
     #[test]
     fn missing_racialtypes_2da_silently_skips_rule() {
         let utc = Utc::default();
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(
             lint(&utc, &mut ctx).is_empty(),
@@ -294,7 +294,7 @@ mod tests {
         // vanilla baseline.
         let utc = utc_with_race(50);
         let overrides = override_source_with_racialtypes(64);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utc, &mut ctx).is_empty());
     }
@@ -311,7 +311,7 @@ mod tests {
                 "test",
             )
             .expect("add corrupted entry");
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utc, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -368,7 +368,7 @@ mod tests {
     fn class_ids_within_table_emit_no_utc_009() {
         let utc = utc_with_classes(&[2, 5]);
         let overrides = override_source_with_classes(11);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utc, &mut ctx).is_empty());
     }
@@ -377,7 +377,7 @@ mod tests {
     fn class_id_out_of_range_emits_utc_009() {
         let utc = utc_with_classes(&[42]);
         let overrides = override_source_with_classes(11);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utc, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -391,7 +391,7 @@ mod tests {
     fn negative_class_id_emits_utc_009() {
         let utc = utc_with_classes(&[-1]);
         let overrides = override_source_with_classes(11);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utc, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -403,7 +403,7 @@ mod tests {
     fn multiple_out_of_range_classes_emit_one_diagnostic_each() {
         let utc = utc_with_classes(&[3, 99, 100]);
         let overrides = override_source_with_classes(11);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utc, &mut ctx);
         let utc_009: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTC-009").collect();
@@ -417,7 +417,7 @@ mod tests {
         // Default Utc has no classes, so the rule should early-return
         // without triggering a TwoDaMissing path even with no resolver.
         let utc = Utc::default();
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utc, &mut ctx).is_empty());
     }
@@ -425,7 +425,7 @@ mod tests {
     #[test]
     fn missing_classes_2da_silently_skips_rule() {
         let utc = utc_with_classes(&[42]);
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(
             lint(&utc, &mut ctx).is_empty(),
@@ -445,7 +445,7 @@ mod tests {
                 "test",
             )
             .expect("add corrupted entry");
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utc, &mut ctx);
         let ctx_diags: Vec<_> = diags
@@ -496,7 +496,7 @@ mod tests {
     fn appearance_within_table_emits_no_diagnostic() {
         let utc = utc_with_appearance(150);
         let overrides = override_source_with_appearance(800);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utc, &mut ctx).is_empty());
     }
@@ -505,7 +505,7 @@ mod tests {
     fn appearance_out_of_range_emits_utc_010_error() {
         let utc = utc_with_appearance(9999);
         let overrides = override_source_with_appearance(800);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utc, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -518,7 +518,7 @@ mod tests {
     #[test]
     fn missing_appearance_2da_silently_skips_rule() {
         let utc = utc_with_appearance(9999);
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utc, &mut ctx).is_empty());
     }
@@ -529,7 +529,7 @@ mod tests {
             conversation: rakata_core::ResRef::new("convo_x").expect("valid"),
             ..Utc::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utc, &mut ctx);
         let utc_012: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTC-012").collect();
@@ -550,7 +550,7 @@ mod tests {
             }],
             ..Utc::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utc, &mut ctx);
         let utc_012: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTC-012").collect();
@@ -588,7 +588,7 @@ mod tests {
                 "test",
             )
             .expect("add portraits");
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utc, &mut ctx);
         let portrait_diags: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTC-011").collect();

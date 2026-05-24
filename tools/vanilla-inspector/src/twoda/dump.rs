@@ -15,7 +15,7 @@ use crate::twoda::load_2da;
 /// Reads through [`rakata_extract::GameResources::find`], so the
 /// search order is RIM files then KEY/BIF. Override directory
 /// precedence is not applied here. For override-aware lookups, run
-/// against a full Resolver pipeline instead.
+/// against a full GameVfs pipeline instead.
 pub fn run(game_dir: &Path, table_name: &str) {
     let game = open_game(game_dir);
     let table = load_2da(&game, table_name);

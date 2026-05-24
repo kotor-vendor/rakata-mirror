@@ -1,4 +1,4 @@
-//! Integration tests for `Resolver` tier behaviour against a stub
+//! Integration tests for `GameVfs` tier behaviour against a stub
 //! game install.
 //!
 //! The chitin tier (and the override-vs-chitin precedence) needs an
@@ -12,8 +12,8 @@ use std::fs;
 
 use rakata_core::ResRef;
 use rakata_core::{ResourceId, ResourceType, ResourceTypeCode};
-use rakata_extract::resolver::OverrideInput;
-use rakata_extract::{OverrideSource, ResolutionProvenance, Resolver};
+use rakata_extract::game_vfs::OverrideInput;
+use rakata_extract::{GameVfs, OverrideSource, ResolutionProvenance};
 use rakata_formats::{write_bif_to_vec, write_key_to_vec, Bif, Key};
 use tempfile::TempDir;
 
@@ -50,7 +50,7 @@ fn resolver_from_game_root_resolves_through_chitin() -> Result<(), Box<dyn Error
     let temp = TempDir::new()?;
     let resource_id = write_stub_install(temp.path())?;
 
-    let resolver = Resolver::from_game_root(temp.path())?;
+    let resolver = GameVfs::from_game_root(temp.path())?;
     let resref = ResRef::new("module")?;
     let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
 
@@ -86,7 +86,7 @@ fn resolver_extra_override_takes_precedence_over_chitin() -> Result<(), Box<dyn 
         source_label: "test/module.dlg".into(),
     }])?;
 
-    let resolver = Resolver::from_game_root(temp.path())?.with_override(extras);
+    let resolver = GameVfs::from_game_root(temp.path())?.with_override(extras);
 
     let resref = ResRef::new("module")?;
     let resolved = resolver.resolve(&resref, dlg_type).expect("must resolve");
@@ -102,13 +102,13 @@ fn resolver_from_game_root_loads_override_directory_files() -> Result<(), Box<dy
     write_stub_install(temp.path())?;
 
     // Add an Override/ directory at the install root with a loose
-    // file that shadows nothing in chitin. Resolver::from_game_root
+    // file that shadows nothing in chitin. GameVfs::from_game_root
     // should pick it up.
     let override_dir = temp.path().join("Override");
     fs::create_dir(&override_dir)?;
     fs::write(override_dir.join("g_w_blstr.uti"), b"override-item")?;
 
-    let resolver = Resolver::from_game_root(temp.path())?;
+    let resolver = GameVfs::from_game_root(temp.path())?;
     let resref = ResRef::new("g_w_blstr")?;
     let resolved = resolver
         .resolve(&resref, ResourceTypeCode::from(ResourceType::Uti))
@@ -137,7 +137,7 @@ fn resolver_override_dir_loses_to_extra_override_layer() -> Result<(), Box<dyn E
         source_label: "test/extra.uti".into(),
     }])?;
 
-    let resolver = Resolver::from_game_root(temp.path())?.with_override(extras);
+    let resolver = GameVfs::from_game_root(temp.path())?.with_override(extras);
     let resref = ResRef::new("g_w_blstr")?;
     let resolved = resolver
         .resolve(&resref, ResourceTypeCode::from(ResourceType::Uti))

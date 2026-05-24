@@ -11,14 +11,14 @@
 //! checks go through [`LintContext::resource_exists`].
 
 use rakata_core::{ResRef, ResourceTypeCode};
-use rakata_extract::{Resolver, TwoDaCache};
+use rakata_extract::{GameVfs, TwoDaCache};
 
 use crate::diagnostic::LintDiagnostic;
 
 /// Read-side context shared across the Phase 2 lint rules that
 /// reach for external resources.
 ///
-/// Holds a borrowed [`Resolver`] for resref-to-bytes lookups and an
+/// Holds a borrowed [`GameVfs`] for resref-to-bytes lookups and an
 /// owned [`TwoDaCache`] for parsed 2DA tables. Constructed once by
 /// the caller and threaded through every rule that needs external
 /// context. The 2DA cache is exposed directly as a field; rule code
@@ -30,12 +30,12 @@ use crate::diagnostic::LintDiagnostic;
 /// `&mut LintContext` for cache-mutating calls and `&LintContext` for
 /// read-only ones, and the cache itself uses no interior mutability.
 /// To lint many files in parallel, give each worker thread its own
-/// `LintContext` sharing the borrowed `&Resolver`. Per-thread caches
+/// `LintContext` sharing the borrowed `&GameVfs`. Per-thread caches
 /// fill independently and stay small (the hot set is a handful of
 /// vanilla tables), so they don't need synchronization.
 pub struct LintContext<'a> {
     /// External resource resolver (override / module / chitin tree).
-    resolver: &'a Resolver,
+    resolver: &'a GameVfs,
     /// Lazily-populated parsed 2DA cache.
     pub(crate) twoda_cache: TwoDaCache<'a>,
     /// Diagnostics about the context itself (e.g. "2DA `x` is missing,
@@ -51,7 +51,7 @@ impl<'a> LintContext<'a> {
     /// the caller is free to keep adding sources to the resolver
     /// before constructing the context but must not mutate it through
     /// that reference once the context exists.
-    pub fn new(resolver: &'a Resolver) -> Self {
+    pub fn new(resolver: &'a GameVfs) -> Self {
         Self {
             resolver,
             twoda_cache: TwoDaCache::new(resolver),
@@ -87,14 +87,14 @@ mod tests {
 
     #[test]
     fn constructs_with_empty_resolver_and_no_diagnostics() {
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(ctx.take_context_diagnostics().is_empty());
     }
 
     #[test]
     fn resource_exists_returns_false_when_no_source_holds_resource() {
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let resref = ResRef::new("any_resref").expect("valid resref");
         assert!(!ctx.resource_exists(&resref, ResourceTypeCode::from(ResourceType::Utc)));
@@ -111,7 +111,7 @@ mod tests {
                 "test",
             )
             .expect("add override entry");
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
 
         let present = ResRef::new("g_brejik").expect("valid resref");
@@ -132,7 +132,7 @@ mod tests {
                 "test",
             )
             .expect("add override entry");
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
 
         let resref = ResRef::new("shared").expect("valid resref");
@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn take_context_diagnostics_drains_and_resets() {
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         ctx.context_diagnostics.push(LintDiagnostic {
             rule_id: "LINT-CTX-TEST",

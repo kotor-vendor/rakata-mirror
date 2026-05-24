@@ -210,7 +210,7 @@ pub fn lint_with_context(gff: &Gff, ctx: &mut LintContext<'_>) -> Vec<LintDiagno
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rakata_extract::Resolver;
+    use rakata_extract::GameVfs;
     use rakata_formats::read_gff_from_bytes;
 
     const TEST_UTW: &[u8] = include_bytes!(concat!(
@@ -224,7 +224,7 @@ mod tests {
         // so lint_with_context's output should match plain lint(). UTC
         // fixtures need their own coverage in rules::utc_range::tests.
         let gff = read_gff_from_bytes(TEST_UTW).expect("fixture parses");
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
 
         let baseline = lint(&gff);
@@ -238,7 +238,7 @@ mod tests {
         // passes; the drain at the end of each call keeps the result
         // scoped to the current GFF.
         let gff = read_gff_from_bytes(TEST_UTW).expect("fixture parses");
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
 
         let first = lint_with_context(&gff, &mut ctx);

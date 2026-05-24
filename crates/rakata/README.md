@@ -8,7 +8,7 @@ A convenience for downstream consumers that want the whole stack without picking
 
 ```rust
 use rakata::core::ResRef;
-use rakata::extract::Resolver;
+use rakata::extract::GameVfs;
 use rakata::formats::read_gff_from_bytes;
 use rakata::generics::Uti;
 ```

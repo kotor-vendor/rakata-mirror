@@ -50,7 +50,7 @@ mod tests {
     use super::*;
 
     use rakata_core::ResRef;
-    use rakata_extract::{OverrideSource, Resolver};
+    use rakata_extract::{GameVfs, OverrideSource};
     use rakata_generics::uts::UtsSound;
 
     fn uts_with_sounds(resrefs: &[&str]) -> Uts {
@@ -80,7 +80,7 @@ mod tests {
     fn all_sounds_present_emits_no_diagnostic() {
         let uts = uts_with_sounds(&["beep", "boop"]);
         let overrides = override_source_with_wavs(&["beep", "boop"]);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         assert!(lint(&uts, &ctx).is_empty());
     }
@@ -89,7 +89,7 @@ mod tests {
     fn missing_sound_emits_uts_006_warning() {
         let uts = uts_with_sounds(&["present", "absent"]);
         let overrides = override_source_with_wavs(&["present"]);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         let diags = lint(&uts, &ctx);
         assert_eq!(diags.len(), 1);
@@ -109,7 +109,7 @@ mod tests {
             }],
             ..Uts::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         assert!(lint(&uts, &ctx).is_empty());
     }
@@ -117,7 +117,7 @@ mod tests {
     #[test]
     fn empty_sound_list_skips_entirely() {
         let uts = Uts::default();
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         assert!(lint(&uts, &ctx).is_empty());
     }

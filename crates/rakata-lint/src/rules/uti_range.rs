@@ -162,7 +162,7 @@ mod tests {
     use super::*;
 
     use rakata_core::{ResourceType, ResourceTypeCode};
-    use rakata_extract::{OverrideSource, Resolver};
+    use rakata_extract::{GameVfs, OverrideSource};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
 
     fn baseitems_fixture(row_count: usize) -> Vec<u8> {
@@ -204,7 +204,7 @@ mod tests {
     fn base_item_within_table_emits_no_diagnostic() {
         let uti = uti_with_base_item(12);
         let overrides = override_source_with_baseitems(64);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&uti, &mut ctx).is_empty());
     }
@@ -213,7 +213,7 @@ mod tests {
     fn base_item_out_of_range_emits_uti_006_error() {
         let uti = uti_with_base_item(999);
         let overrides = override_source_with_baseitems(64);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&uti, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -227,7 +227,7 @@ mod tests {
     fn negative_base_item_emits_uti_006_error() {
         let uti = uti_with_base_item(-5);
         let overrides = override_source_with_baseitems(64);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&uti, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -240,7 +240,7 @@ mod tests {
         // base_item == row_count is out of range (rows are 0-indexed).
         let uti = uti_with_base_item(64);
         let overrides = override_source_with_baseitems(64);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&uti, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -250,7 +250,7 @@ mod tests {
     #[test]
     fn missing_baseitems_2da_silently_skips_rule() {
         let uti = uti_with_base_item(999);
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(
             lint(&uti, &mut ctx).is_empty(),
@@ -267,7 +267,7 @@ mod tests {
         // a hardcoded vanilla baseline.
         let uti = uti_with_base_item(100);
         let overrides = override_source_with_baseitems(256);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&uti, &mut ctx).is_empty());
     }
@@ -284,7 +284,7 @@ mod tests {
                 "test",
             )
             .expect("add corrupted entry");
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&uti, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -383,7 +383,7 @@ mod tests {
             itempropdef_with_subtypes(&[(0, "Ability", "iprp_abilities")]),
         );
         add_2da(&mut overrides, "iprp_abilities", subtype_2da_fixture(6));
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags: Vec<_> = lint(&uti, &mut ctx)
             .into_iter()
@@ -402,7 +402,7 @@ mod tests {
             "itempropdef",
             itempropdef_with_subtypes(&[(0, "Ability", "iprp_abilities")]),
         );
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags: Vec<_> = lint(&uti, &mut ctx)
             .into_iter()
@@ -428,7 +428,7 @@ mod tests {
             itempropdef_with_subtypes(&[(0, "Ability", "iprp_abilities")]),
         );
         add_2da(&mut overrides, "iprp_abilities", subtype_2da_fixture(6));
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags: Vec<_> = lint(&uti, &mut ctx)
             .into_iter()
@@ -456,7 +456,7 @@ mod tests {
             itempropdef_with_subtypes(&[(0, "Ability", "iprp_abilities"), (1, "Armor", "")]),
         );
         // No iprp_* subtype table added; the rule must not consult one.
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags: Vec<_> = lint(&uti, &mut ctx)
             .into_iter()
@@ -471,7 +471,7 @@ mod tests {
         // against; it must not produce false-positive diagnostics.
         let uti = uti_with_properties(vec![property(99, 99)]);
         let overrides = override_source_with_baseitems(64);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags: Vec<_> = lint(&uti, &mut ctx)
             .into_iter()
@@ -487,7 +487,7 @@ mod tests {
         let uti = uti_with_properties(vec![property(0, 0)]);
         let mut overrides = override_source_with_baseitems(64);
         add_2da(&mut overrides, "itempropdef", b"not a 2da".to_vec());
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags: Vec<_> = lint(&uti, &mut ctx)
             .into_iter()
@@ -511,7 +511,7 @@ mod tests {
             "itempropdef",
             itempropdef_with_subtypes(&[(0, "Ability", "iprp_abilities")]),
         );
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags: Vec<_> = lint(&uti, &mut ctx)
             .into_iter()
@@ -536,7 +536,7 @@ mod tests {
             itempropdef_with_subtypes(&[(0, "Ability", "iprp_abilities")]),
         );
         add_2da(&mut overrides, "iprp_abilities", subtype_2da_fixture(6));
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags: Vec<_> = lint(&uti, &mut ctx)
             .into_iter()
@@ -575,7 +575,7 @@ mod tests {
                 itempropdef_with_subtypes(&[(0, "Ability", "iprp_abilities")]),
             );
             add_2da(&mut overrides, "iprp_abilities", subtype_2da_fixture(6));
-            let resolver = Resolver::new().with_override(overrides);
+            let resolver = GameVfs::new().with_override(overrides);
             let mut ctx = LintContext::new(&resolver);
             let diags: Vec<_> = lint(&uti, &mut ctx)
                 .into_iter()
@@ -590,7 +590,7 @@ mod tests {
         // Short-circuit path: no entries means no bounds to check.
         let uti = uti_with_properties(Vec::new());
         let overrides = override_source_with_baseitems(64);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags: Vec<_> = lint(&uti, &mut ctx)
             .into_iter()

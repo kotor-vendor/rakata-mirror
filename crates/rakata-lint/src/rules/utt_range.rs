@@ -33,7 +33,7 @@ pub(crate) fn lint(utt: &Utt, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> 
 /// - `Portrait`                            -> .tga
 ///
 /// `LinkedToModule` (area transition target) is not checked --
-/// module-file resolution is outside the Resolver's
+/// module-file resolution is outside the GameVfs's
 /// `(resref, ResourceTypeCode)` API.
 fn referenced_resources_exist(utt: &Utt, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
     let ncs = ResourceTypeCode::from(ResourceType::Ncs);
@@ -63,7 +63,7 @@ mod tests {
     use super::*;
 
     use rakata_core::{ResourceType, ResourceTypeCode};
-    use rakata_extract::{OverrideSource, Resolver};
+    use rakata_extract::{GameVfs, OverrideSource};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
 
     fn portraits_fixture(row_count: usize) -> Vec<u8> {
@@ -105,7 +105,7 @@ mod tests {
     fn portrait_within_table_emits_no_diagnostic() {
         let utt = utt_with_portrait(40);
         let overrides = override_source_with_portraits(150);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utt, &mut ctx).is_empty());
     }
@@ -114,7 +114,7 @@ mod tests {
     fn portrait_out_of_range_emits_utt_008_error() {
         let utt = utt_with_portrait(900);
         let overrides = override_source_with_portraits(150);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utt, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -126,7 +126,7 @@ mod tests {
     fn portrait_sentinel_value_skips_lookup() {
         // 0xFFFE means "use the string Portrait field" -- no 2DA lookup.
         let utt = utt_with_portrait(0xFFFE);
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utt, &mut ctx).is_empty());
     }
@@ -134,7 +134,7 @@ mod tests {
     #[test]
     fn missing_portraits_2da_silently_skips_rule() {
         let utt = utt_with_portrait(900);
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utt, &mut ctx).is_empty());
     }
@@ -147,7 +147,7 @@ mod tests {
             portrait_id: 0xFFFE,
             ..Utt::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utt, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -164,7 +164,7 @@ mod tests {
             portrait_id: 0xFFFE,
             ..Utt::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utt, &mut ctx);
         assert_eq!(diags.len(), 1);

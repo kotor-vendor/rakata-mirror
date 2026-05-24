@@ -24,7 +24,7 @@ All validation rules originate from Ghidra audits of `swkotor.exe` (K1 GOG build
 6. **Reads the user's install, not a vanilla baseline** — every rule answers against the 2DAs and overrides the user actually loaded, the same way the engine does. The engine itself does not distinguish vanilla rows from mod-added rows, and neither does the linter. Specifically:
    - Range checks bound against the loaded `TwoDa::rows.len()` from `TwoDaCache`, never against a hardcoded vanilla row count.
    - Decoded-view-backed rules (e.g., UTI-007) read `DecodedProperty` / `DecodedFeat` / etc. variants, which are themselves label-keyed and route mod-added rows to the `Unknown` variant. Rules that ignore unknown variants do so by design, not by accident.
-   - ResRef existence checks go through `Resolver`, which honours every override source the caller provides. A rule asking "does this resref resolve?" gets the answer for the user's actual install.
+   - ResRef existence checks go through `GameVfs`, which honours every override source the caller provides. A rule asking "does this resref resolve?" gets the answer for the user's actual install.
    - No rule hardcodes a vanilla resref naming pattern, a vanilla enum value set beyond what the engine binary itself enforces, or a vanilla row label.
    - When a 2DA is missing or fails to parse, the rule emits a `LINT-CTX-*` diagnostic and skips, rather than silently passing or falsely flagging.
 
@@ -60,7 +60,7 @@ src/
 ├── lib.rs            Public API: lint(), lint_with_context(), re-exports
 ├── diagnostic.rs     LintDiagnostic, Severity
 ├── schema.rs         FieldSchema, GffType, validate_schema()
-├── context.rs        LintContext (Resolver borrow + TwoDaCache for Phase 2+)
+├── context.rs        LintContext (GameVfs borrow + TwoDaCache for Phase 2+)
 └── rules/            Per-type lint rules
     ├── mod.rs
     ├── range.rs      Shared Phase 2 helpers (check_against_2da, ...)
@@ -120,7 +120,7 @@ Lint-context diagnostics use the `LINT-CTX-` prefix. They surface when the conte
 - `rakata-core` — primitives (`ResRef`, `ResourceTypeCode`) used across rule types
 - `rakata-formats` — `Gff`, `GffStruct`, `GffField`, `GffValue` (raw GFF inspection for schema and Phase 1 rules)
 - `rakata-generics` — typed structs (`Uti`, `Utc`, ...) consumed by Phase 2 rules
-- `rakata-extract` — `Resolver` and `TwoDaCache` (held by `LintContext` for Phase 2+ resource lookups)
+- `rakata-extract` — `GameVfs` and `TwoDaCache` (held by `LintContext` for Phase 2+ resource lookups)
 - `thiserror` — typed error enums
 - `tracing` — optional instrumentation (feature-gated)
 

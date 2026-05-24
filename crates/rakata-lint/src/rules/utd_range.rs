@@ -35,7 +35,7 @@ pub(crate) fn lint(utd: &Utd, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic> 
 /// - 15 `On*` script hooks        -> .ncs
 ///
 /// `LinkedToModule` (area transition target) is not checked --
-/// module-file resolution is outside the Resolver's
+/// module-file resolution is outside the GameVfs's
 /// `(resref, ResourceTypeCode)` API and warrants its own rule shape.
 fn referenced_resources_exist(utd: &Utd, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
     let dlg = ResourceTypeCode::from(ResourceType::Dlg);
@@ -113,7 +113,7 @@ mod tests {
     use super::*;
 
     use rakata_core::{ResourceType, ResourceTypeCode};
-    use rakata_extract::{OverrideSource, Resolver};
+    use rakata_extract::{GameVfs, OverrideSource};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
 
     fn genericdoors_fixture(row_count: usize) -> Vec<u8> {
@@ -155,7 +155,7 @@ mod tests {
     fn generic_type_within_table_emits_no_diagnostic() {
         let utd = utd_with_generic_type(8);
         let overrides = override_source_with_genericdoors(20);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utd, &mut ctx).is_empty());
     }
@@ -164,7 +164,7 @@ mod tests {
     fn generic_type_out_of_range_emits_utd_004_error() {
         let utd = utd_with_generic_type(99);
         let overrides = override_source_with_genericdoors(20);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utd, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -177,7 +177,7 @@ mod tests {
     #[test]
     fn missing_genericdoors_2da_silently_skips_rule() {
         let utd = utd_with_generic_type(99);
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utd, &mut ctx).is_empty());
     }
@@ -194,7 +194,7 @@ mod tests {
                 "test",
             )
             .expect("add corrupted entry");
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utd, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -228,7 +228,7 @@ mod tests {
                 "test",
             )
             .expect("add portraits");
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utd, &mut ctx);
         let portrait_diags: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTD-005").collect();
@@ -243,7 +243,7 @@ mod tests {
             portrait_id: 0xFFFE, // suppress UTD-005
             ..Utd::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utd, &mut ctx);
         let utd_006: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTD-006").collect();
@@ -260,7 +260,7 @@ mod tests {
             portrait_id: 0xFFFE,
             ..Utd::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utd, &mut ctx);
         let utd_006: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTD-006").collect();

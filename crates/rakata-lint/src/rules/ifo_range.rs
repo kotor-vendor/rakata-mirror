@@ -79,7 +79,7 @@ mod tests {
     use super::*;
 
     use rakata_core::ResRef;
-    use rakata_extract::{OverrideSource, Resolver};
+    use rakata_extract::{GameVfs, OverrideSource};
     use rakata_generics::ifo::IfoArea;
 
     fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
@@ -98,7 +98,7 @@ mod tests {
             entry_area: ResRef::new("missing_area").expect("valid"),
             ..Ifo::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&ifo, &ctx);
         assert_eq!(diags.len(), 1);
@@ -116,7 +116,7 @@ mod tests {
             }],
             ..Ifo::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&ifo, &ctx);
         assert_eq!(diags.len(), 1);
@@ -132,7 +132,7 @@ mod tests {
             on_mod_start: ResRef::new("k_missing").expect("valid"),
             ..Ifo::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&ifo, &ctx);
         assert_eq!(diags.len(), 1);
@@ -150,7 +150,7 @@ mod tests {
         let are = ResourceTypeCode::from(ResourceType::Are);
         let ncs = ResourceTypeCode::from(ResourceType::Ncs);
         let overrides = override_source_with(&[("start_area", are), ("k_start", ncs)]);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         assert!(lint(&ifo, &ctx).is_empty());
     }
@@ -158,7 +158,7 @@ mod tests {
     #[test]
     fn default_ifo_emits_no_diagnostic() {
         let ifo = Ifo::default();
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         assert!(lint(&ifo, &ctx).is_empty());
     }

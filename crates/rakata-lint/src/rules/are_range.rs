@@ -69,7 +69,7 @@ mod tests {
     use super::*;
 
     use rakata_core::ResRef;
-    use rakata_extract::{OverrideSource, Resolver};
+    use rakata_extract::{GameVfs, OverrideSource};
     use rakata_generics::are::{ArePartSound, AreRoom};
 
     fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
@@ -88,7 +88,7 @@ mod tests {
             on_enter: ResRef::new("k_missing").expect("valid"),
             ..Are::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&are, &ctx);
         assert_eq!(diags.len(), 1);
@@ -115,7 +115,7 @@ mod tests {
             }],
             ..Are::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&are, &ctx);
         assert_eq!(diags.len(), 1);
@@ -134,7 +134,7 @@ mod tests {
         };
         let ncs = ResourceTypeCode::from(ResourceType::Ncs);
         let overrides = override_source_with(&[("k_enter", ncs)]);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         assert!(lint(&are, &ctx).is_empty());
     }
@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn default_are_emits_no_diagnostic() {
         let are = Are::default();
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         assert!(lint(&are, &ctx).is_empty());
     }

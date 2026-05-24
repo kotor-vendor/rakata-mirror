@@ -39,7 +39,7 @@ pub(crate) fn lint(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
 /// Door and Waypoint instances are inlined in the GIT (no template
 /// reference) and are not checked. Trigger `LinkedToModule` (area
 /// transition target) is not checked here -- module-file resolution
-/// is outside the Resolver's `(resref, ResourceTypeCode)` API.
+/// is outside the GameVfs's `(resref, ResourceTypeCode)` API.
 fn referenced_templates_exist(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
     let utc = ResourceTypeCode::from(ResourceType::Utc);
     let uti = ResourceTypeCode::from(ResourceType::Uti);
@@ -123,7 +123,7 @@ mod tests {
     use super::*;
 
     use rakata_core::ResRef;
-    use rakata_extract::{OverrideSource, Resolver};
+    use rakata_extract::{GameVfs, OverrideSource};
     use rakata_generics::git::{GitCreature, GitItem, GitStore};
 
     fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
@@ -145,7 +145,7 @@ mod tests {
             }],
             ..Git::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&git, &ctx);
         assert_eq!(diags.len(), 1);
@@ -168,7 +168,7 @@ mod tests {
         };
         let utc = ResourceTypeCode::from(ResourceType::Utc);
         let overrides = override_source_with(&[("g_present", utc)]);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         assert!(lint(&git, &ctx).is_empty());
     }
@@ -182,7 +182,7 @@ mod tests {
             }],
             ..Git::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&git, &ctx);
         assert_eq!(diags.len(), 1);
@@ -199,7 +199,7 @@ mod tests {
             }],
             ..Git::default()
         };
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&git, &ctx);
         assert_eq!(diags.len(), 1);
@@ -210,7 +210,7 @@ mod tests {
     #[test]
     fn empty_git_emits_no_diagnostic() {
         let git = Git::default();
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         assert!(lint(&git, &ctx).is_empty());
     }

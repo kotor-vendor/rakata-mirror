@@ -55,7 +55,7 @@ mod tests {
     use super::*;
 
     use rakata_core::ResRef;
-    use rakata_extract::{OverrideSource, Resolver};
+    use rakata_extract::{GameVfs, OverrideSource};
     use rakata_generics::utm::UtmInventoryItem;
 
     fn utm_with(on_open_store: &str, items: &[&str]) -> Utm {
@@ -95,7 +95,7 @@ mod tests {
             ("g_a_robe01", uti),
             ("g_w_blstrpstl001", uti),
         ]);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         assert!(lint(&utm, &ctx).is_empty());
     }
@@ -103,7 +103,7 @@ mod tests {
     #[test]
     fn missing_on_open_store_script_emits_warning() {
         let utm = utm_with("k_missing", &[]);
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&utm, &ctx);
         assert_eq!(diags.len(), 1);
@@ -117,7 +117,7 @@ mod tests {
         let utm = utm_with("", &["g_present", "g_missing"]);
         let uti = ResourceTypeCode::from(ResourceType::Uti);
         let overrides = override_source_with(&[("g_present", uti)]);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         let diags = lint(&utm, &ctx);
         assert_eq!(diags.len(), 1);
@@ -132,7 +132,7 @@ mod tests {
     #[test]
     fn blank_on_open_store_does_not_emit_diagnostic() {
         let utm = Utm::default();
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         assert!(lint(&utm, &ctx).is_empty());
     }

@@ -1,4 +1,4 @@
-//! Resolver-backed lazy cache of parsed 2DA tables.
+//! GameVfs-backed lazy cache of parsed 2DA tables.
 //!
 //! Decoders that map raw engine integers (UTI property kinds, UTC class
 //! ids, TPC palette refs, ...) to typed semantics need repeated read
@@ -7,7 +7,7 @@
 //! those tables on every property read is wasteful, and pushing the
 //! cache into each format consumer fragments the duplication.
 //!
-//! [`TwoDaCache`] is the shared primitive: borrow a [`Resolver`], call
+//! [`TwoDaCache`] is the shared primitive: borrow a [`GameVfs`], call
 //! [`TwoDaCache::twoda`] with a bare table name (no extension), get
 //! back a borrowed [`TwoDa`]. The first call resolves, parses, and
 //! caches the table; subsequent calls hand back the cached parse.
@@ -21,7 +21,7 @@ use std::fmt::{Display, Formatter};
 use rakata_core::{ResRef, ResRefError, ResourceType, ResourceTypeCode};
 use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa, TwoDaBinaryError};
 
-use crate::resolver::Resolver;
+use crate::game_vfs::GameVfs;
 
 /// A validated 2DA table name (e.g. `racialtypes`, `appearance`).
 ///
@@ -32,7 +32,7 @@ use crate::resolver::Resolver;
 /// so an extended-character 2DA name would not resolve anyway.
 ///
 /// The name does **not** include the `.2da` extension -- the
-/// [`ResourceTypeCode`] supplies that at resolver lookup time.
+/// [`ResourceTypeCode`] supplies that at VFS lookup time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TwoDaName(ResRef);
 
@@ -155,9 +155,9 @@ pub enum TwoDaCacheError {
     },
 }
 
-/// Resolver-backed cache of parsed 2DA tables.
+/// GameVfs-backed cache of parsed 2DA tables.
 ///
-/// Borrows a [`Resolver`] for resref-to-bytes lookups and owns a
+/// Borrows a [`GameVfs`] for resref-to-bytes lookups and owns a
 /// lazily-populated [`HashMap`] of parsed [`TwoDa`] tables keyed by
 /// [`TwoDaName`]. Construct once, reuse across decode passes.
 ///
@@ -167,7 +167,7 @@ pub enum TwoDaCacheError {
 /// in one call, it should pull the typed primitives it needs out of
 /// the first borrow before requesting the next.
 pub struct TwoDaCache<'a> {
-    resolver: &'a Resolver,
+    resolver: &'a GameVfs,
     cache: HashMap<TwoDaName, TwoDa>,
 }
 
@@ -175,10 +175,10 @@ impl<'a> TwoDaCache<'a> {
     /// Constructs a new cache backed by the given resolver.
     ///
     /// The resolver is borrowed for the lifetime of the cache, so the
-    /// caller is free to keep adding sources to the resolver before
+    /// caller is free to keep adding sources to the VFS before
     /// constructing the cache but must not mutate it through that
     /// reference once the cache exists.
-    pub fn new(resolver: &'a Resolver) -> Self {
+    pub fn new(resolver: &'a GameVfs) -> Self {
         Self {
             resolver,
             cache: HashMap::new(),
@@ -194,7 +194,7 @@ impl<'a> TwoDaCache<'a> {
     /// - a [`TwoDaName`] constant from the [`tables`] module
     ///   (`cache.twoda(tables::ITEMPROPDEF)`).
     ///
-    /// On a cache miss the name is validated, the resolver is asked
+    /// On a cache miss the name is validated, the VFS is asked
     /// for the table, and on hit the bytes are parsed via
     /// [`read_twoda_from_bytes`] before being inserted into the
     /// cache.
@@ -204,7 +204,7 @@ impl<'a> TwoDaCache<'a> {
     ///   fails [`ResRef`] validation. Cannot fire when the input is a
     ///   [`TwoDaName`] (already validated) or a [`tables`] constant
     ///   (validated at compile time).
-    /// - [`TwoDaCacheError::Missing`] when no resolver source contains
+    /// - [`TwoDaCacheError::Missing`] when no GameVfs source contains
     ///   the requested table.
     /// - [`TwoDaCacheError::Parse`] when the bytes are present but
     ///   fail to parse as a valid 2DA.
@@ -272,7 +272,7 @@ pub mod tables {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::resolver::OverrideSource;
+    use crate::game_vfs::OverrideSource;
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDaRow};
 
     #[test]
@@ -350,7 +350,7 @@ mod tests {
 
     #[test]
     fn twoda_returns_missing_when_no_source_contains_table() {
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
         let err = cache
             .twoda("appearance")
@@ -367,7 +367,7 @@ mod tests {
         // arbitrary ASCII bytes (`+`, `!`, space, etc.) are valid in
         // resrefs per the engine audit. Use a multi-byte UTF-8 string
         // to trigger the InvalidName path.
-        let resolver = Resolver::new();
+        let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
         let err = cache
             .twoda("café")
@@ -383,7 +383,7 @@ mod tests {
     fn twoda_loads_parses_and_caches_table_via_resolver() {
         let table = fixture_table();
         let overrides = override_with_table("appearance", &table);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let loaded = cache.twoda("appearance").expect("must resolve and parse");
@@ -403,7 +403,7 @@ mod tests {
     fn twoda_canonicalises_name_so_case_does_not_split_cache() {
         let table = fixture_table();
         let overrides = override_with_table("appearance", &table);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let lower = std::ptr::from_ref(cache.twoda("appearance").expect("must resolve"));
@@ -425,7 +425,7 @@ mod tests {
                 "test",
             )
             .expect("add override entry");
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let err = cache.twoda("broken").expect_err("invalid bytes must error");
@@ -448,7 +448,7 @@ mod tests {
         // have reached by passing the literal directly.
         let table = fixture_table();
         let overrides = override_with_table("appearance", &table);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let name = TwoDaName::new("appearance").expect("valid name");
@@ -486,7 +486,7 @@ mod tests {
         // literal at the call site.
         let table = fixture_table();
         let overrides = override_with_table("itempropdef", &table);
-        let resolver = Resolver::new().with_override(overrides);
+        let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let via_constant = std::ptr::from_ref(

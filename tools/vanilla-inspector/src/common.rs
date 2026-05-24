@@ -22,3 +22,13 @@ pub fn open_game(game_dir: &Path) -> GameVfs {
         }
     }
 }
+
+/// Build a [`Corpus`] honouring an optional caller-supplied thread
+/// count. `None` keeps the auto-detected default.
+pub fn make_corpus(game: &GameVfs, threads: Option<usize>) -> Corpus<'_> {
+    let corpus = Corpus::new(game);
+    match threads {
+        Some(n) => corpus.with_thread_count(n),
+        None => corpus,
+    }
+}

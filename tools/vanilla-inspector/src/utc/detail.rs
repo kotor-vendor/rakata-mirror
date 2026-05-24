@@ -28,7 +28,7 @@ use rakata_core::ResourceType;
 use rakata_formats::read_gff_from_bytes;
 use rakata_generics::Utc;
 
-use crate::common::{open_game, Corpus};
+use crate::common::{make_corpus, open_game};
 
 /// Which UTC list field to detail.
 #[derive(Copy, Clone, Debug, ValueEnum)]
@@ -51,10 +51,10 @@ impl ListKind {
     }
 }
 
-pub fn run(game_dir: &Path, list: ListKind) {
+pub fn run(game_dir: &Path, list: ListKind, threads: Option<usize>) {
     let game = open_game(game_dir);
 
-    let survey = Corpus::new(&game)
+    let survey = make_corpus(&game, threads)
         .for_each(
             ResourceType::Utc,
             DetailSurvey::default,

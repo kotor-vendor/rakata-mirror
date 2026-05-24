@@ -6,7 +6,7 @@ use std::path::Path;
 use rakata_core::ResourceType;
 use rakata_formats::{read_mdl_from_bytes, write_mdl_with_mdx_to_vec};
 
-use crate::common::{open_game, Corpus};
+use crate::common::{make_corpus, open_game};
 use crate::mdl::{compare, stats};
 
 /// Aggregated statistics for the binary roundtrip corpus test.
@@ -130,7 +130,7 @@ enum RereadOutcome {
 }
 
 /// Binary roundtrip validation across the entire model corpus.
-pub fn run(game_dir: &Path, quick: bool) {
+pub fn run(game_dir: &Path, quick: bool, threads: Option<usize>) {
     let game = open_game(game_dir);
 
     if quick {
@@ -139,7 +139,7 @@ pub fn run(game_dir: &Path, quick: bool) {
         println!("=== MDL+MDX Full Roundtrip Test ===\n");
     }
 
-    let stats = Corpus::new(&game)
+    let stats = make_corpus(&game, threads)
         .for_each_pair(
             ResourceType::Mdl,
             ResourceType::Mdx,

@@ -22,6 +22,15 @@ struct Cli {
     #[arg(long, env = "RAKATA_K1_GAME_DIR")]
     game_dir: PathBuf,
 
+    /// Override the worker thread count for corpus-walking
+    /// subcommands. Defaults to `available_parallelism()` (typically
+    /// the core count). Use `--threads 1` for deterministic
+    /// single-threaded output, or a higher count when the
+    /// auto-detected value underreports actual parallelism.
+    /// Non-corpus subcommands ignore this flag.
+    #[arg(long, global = true)]
+    threads: Option<usize>,
+
     #[command(subcommand)]
     command: Command,
 }
@@ -49,6 +58,7 @@ enum Command {
 fn main() {
     let cli = Cli::parse();
     let game_dir = cli.game_dir.as_path();
+    let threads = cli.threads;
     match cli.command {
         Command::Mdl(cmd) => match cmd {
             mdl::MdlCommand::Extract { resref, output } => {
@@ -57,8 +67,8 @@ fn main() {
             mdl::MdlCommand::Inspect { resref, output } => {
                 mdl::inspect::run(game_dir, &resref, output.as_deref());
             }
-            mdl::MdlCommand::Corpus { quick } => mdl::corpus::run(game_dir, quick),
-            mdl::MdlCommand::AsciiCorpus => mdl::ascii_corpus::run(game_dir),
+            mdl::MdlCommand::Corpus { quick } => mdl::corpus::run(game_dir, quick, threads),
+            mdl::MdlCommand::AsciiCorpus => mdl::ascii_corpus::run(game_dir, threads),
         },
         Command::Modules(cmd) => match cmd {
             modules::ModulesCommand::List => modules::list::run(game_dir),
@@ -73,13 +83,15 @@ fn main() {
             } => twoda::cell::run(game_dir, &table_name, row, &column),
         },
         Command::Utc(cmd) => match cmd {
-            utc::UtcCommand::ClassStats => utc::class_stats::run(game_dir),
-            utc::UtcCommand::FeatStats => utc::feat_stats::run(game_dir),
-            utc::UtcCommand::SpecialAbilityStats => utc::special_ability_stats::run(game_dir),
-            utc::UtcCommand::Detail { list } => utc::detail::run(game_dir, list),
+            utc::UtcCommand::ClassStats => utc::class_stats::run(game_dir, threads),
+            utc::UtcCommand::FeatStats => utc::feat_stats::run(game_dir, threads),
+            utc::UtcCommand::SpecialAbilityStats => {
+                utc::special_ability_stats::run(game_dir, threads);
+            }
+            utc::UtcCommand::Detail { list } => utc::detail::run(game_dir, list, threads),
         },
         Command::Uti(cmd) => match cmd {
-            uti::UtiCommand::PropertyStats => uti::property_stats::run(game_dir),
+            uti::UtiCommand::PropertyStats => uti::property_stats::run(game_dir, threads),
         },
     }
 }

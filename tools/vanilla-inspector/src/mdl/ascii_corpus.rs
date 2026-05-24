@@ -5,7 +5,7 @@ use std::path::Path;
 use rakata_core::ResourceType;
 use rakata_formats::{read_mdl_ascii_from_str, read_mdl_from_bytes, write_mdl_ascii_to_string};
 
-use crate::common::{open_game, Corpus};
+use crate::common::{make_corpus, open_game};
 use crate::mdl::{compare, stats::NodeTypeCoverage};
 
 /// Aggregated statistics for the ASCII roundtrip corpus test.
@@ -47,12 +47,12 @@ enum AsciiResult {
 }
 
 /// ASCII roundtrip validation: binary -> ASCII -> read back -> compare.
-pub fn run(game_dir: &Path) {
+pub fn run(game_dir: &Path, threads: Option<usize>) {
     let game = open_game(game_dir);
 
     println!("=== MDL ASCII Round-trip Corpus Test ===\n");
 
-    let stats = Corpus::new(&game)
+    let stats = make_corpus(&game, threads)
         .for_each_pair(
             ResourceType::Mdl,
             ResourceType::Mdx,

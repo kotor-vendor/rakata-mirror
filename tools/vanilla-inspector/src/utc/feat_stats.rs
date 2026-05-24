@@ -22,15 +22,15 @@ use rakata_formats::read_gff_from_bytes;
 use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa};
 use rakata_generics::Utc;
 
-use crate::common::{open_game, Corpus};
+use crate::common::{make_corpus, open_game};
 
 /// Walk every UTC resource in the install and write a frequency table
 /// of which `feat.2da` rows the corpus consumes.
-pub fn run(game_dir: &Path) {
+pub fn run(game_dir: &Path, threads: Option<usize>) {
     let game = open_game(game_dir);
     let feat_table = load_feat(&game);
 
-    let survey = Corpus::new(&game)
+    let survey = make_corpus(&game, threads)
         .for_each(
             ResourceType::Utc,
             SurveyStats::default,

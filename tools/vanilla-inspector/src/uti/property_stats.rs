@@ -17,7 +17,7 @@ use rakata_formats::read_gff_from_bytes;
 use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa};
 use rakata_generics::Uti;
 
-use crate::common::{open_game, Corpus};
+use crate::common::{make_corpus, open_game};
 
 /// Walk every UTI resource in the install and write a frequency
 /// table of which `PropertyName` rows the corpus consumes.
@@ -30,11 +30,11 @@ use crate::common::{open_game, Corpus};
 /// - `items` -- distinct UTI resources referencing this property.
 /// - `occurrences` -- total `UtiProperty` entries (an item may
 ///   carry the same property multiple times).
-pub fn run(game_dir: &Path) {
+pub fn run(game_dir: &Path, threads: Option<usize>) {
     let game = open_game(game_dir);
     let propdef = load_itempropdef(&game);
 
-    let survey = Corpus::new(&game)
+    let survey = make_corpus(&game, threads)
         .for_each(
             ResourceType::Uti,
             SurveyStats::default,

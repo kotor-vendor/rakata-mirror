@@ -75,6 +75,15 @@ impl<'a> Corpus<'a> {
         Self { vfs, worker_count }
     }
 
+    /// Override the worker thread count. Values below 1 clamp to 1.
+    /// Used when the caller wants deterministic single-threaded
+    /// output (`--threads 1`) or to override an underreported
+    /// `available_parallelism()` on bespoke hardware.
+    pub fn with_thread_count(mut self, count: usize) -> Self {
+        self.worker_count = count.max(1);
+        self
+    }
+
     /// Walks every resource of `resource_type` through the streaming
     /// pipeline. `worker` runs in parallel; `combine` folds each
     /// per-resource `Item` into the accumulator serially as results

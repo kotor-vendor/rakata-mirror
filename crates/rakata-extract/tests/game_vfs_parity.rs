@@ -475,6 +475,181 @@ fn for_each_resource_dedupes_with_first_tier_winning() -> Result<(), Box<dyn Err
     Ok(())
 }
 
+// -- Catalogue primitives (list_modules, open_module, has_module,
+//    module_files, modules_dir, load_module_at) --
+
+#[test]
+fn list_modules_dedupes_and_sorts_by_root() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+    let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+    // m01aa has three archives (rim + _s.rim + _dlg.erf), but the
+    // root only appears once. danm13 has just the base rim.
+    write_module_rim(&modules_dir, "m01aa", "x", dlg_type, b"x")?;
+    fs::write(modules_dir.join("m01aa_s.rim"), b"")?;
+    fs::write(modules_dir.join("m01aa_dlg.erf"), b"")?;
+    write_module_rim(&modules_dir, "danm13", "y", dlg_type, b"y")?;
+    // An unrecognized-suffix file should be ignored.
+    fs::write(modules_dir.join("readme.txt"), b"")?;
+
+    let vfs = GameVfs::from_game_root(temp.path())?;
+    let names = vfs.list_modules()?;
+    assert_eq!(names, vec!["danm13".to_string(), "m01aa".to_string()]);
+    Ok(())
+}
+
+#[test]
+fn list_modules_returns_empty_when_modules_dir_missing() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+    // No modules/ directory.
+    let vfs = GameVfs::from_game_root(temp.path())?;
+    assert!(vfs.list_modules()?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn list_modules_without_game_root_errors() {
+    let vfs = GameVfs::new();
+    let err = vfs.list_modules().expect_err("no game root");
+    assert!(matches!(err, GameVfsError::NoGameRoot));
+}
+
+#[test]
+fn has_module_returns_true_when_files_exist() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+    let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
+    write_module_rim(&modules_dir, "danm13", "x", dlg_type, b"x")?;
+
+    let vfs = GameVfs::from_game_root(temp.path())?;
+    assert!(vfs.has_module("danm13")?);
+    assert!(!vfs.has_module("nope")?);
+    Ok(())
+}
+
+#[test]
+fn open_module_does_not_touch_active_module() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+    let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+    write_module_rim(&modules_dir, "danm13", "danm13_dlg", dlg_type, b"danm13")?;
+    write_module_rim(&modules_dir, "m01aa", "m01aa_dlg", dlg_type, b"m01aa")?;
+
+    let mut vfs = GameVfs::from_game_root(temp.path())?;
+    vfs.load_module("danm13")?;
+    assert_eq!(vfs.active_module(), Some("danm13"));
+
+    // open_module a different module; active stays as danm13.
+    let m01aa = vfs.open_module("m01aa")?;
+    assert_eq!(m01aa.module_root(), "m01aa");
+    assert_eq!(vfs.active_module(), Some("danm13"));
+    Ok(())
+}
+
+#[test]
+fn module_files_lists_files_in_engine_precedence_order() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+    // Out-of-order on disk; module_files should return them in
+    // precedence order regardless.
+    fs::write(modules_dir.join("danm13.rim"), b"")?;
+    fs::write(modules_dir.join("danm13_s.rim"), b"")?;
+    fs::write(modules_dir.join("danm13_dlg.erf"), b"")?;
+    fs::write(modules_dir.join("danm13.mod"), b"")?;
+
+    let vfs = GameVfs::from_game_root(temp.path())?;
+    let files = vfs.module_files("danm13")?;
+    let names: Vec<String> = files
+        .iter()
+        .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        names,
+        vec![
+            "danm13_dlg.erf".to_string(),
+            "danm13_s.rim".to_string(),
+            "danm13.rim".to_string(),
+            "danm13.mod".to_string(),
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn module_files_returns_empty_when_no_files_match() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+    fs::create_dir(temp.path().join("modules"))?;
+
+    let vfs = GameVfs::from_game_root(temp.path())?;
+    assert!(vfs.module_files("nope")?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn modules_dir_returns_install_modules_path() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+    let modules = temp.path().join("Modules");
+    fs::create_dir(&modules)?;
+
+    let vfs = GameVfs::from_game_root(temp.path())?;
+    let resolved = vfs.modules_dir().expect("game_root set");
+    assert_eq!(resolved, modules);
+    Ok(())
+}
+
+#[test]
+fn modules_dir_none_without_game_root() {
+    let vfs = GameVfs::new();
+    assert!(vfs.modules_dir().is_none());
+}
+
+#[test]
+fn load_module_at_loads_from_arbitrary_directory() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    // No game root for this VFS; we mount directly from a build
+    // directory outside the install layout.
+    let build_dir = temp.path().join("build");
+    fs::create_dir(&build_dir)?;
+    let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
+    write_module_rim(
+        &build_dir,
+        "wip_module",
+        "wip_dlg",
+        dlg_type,
+        b"build-output",
+    )?;
+
+    let mut vfs = GameVfs::new();
+    vfs.load_module_at(&build_dir, "wip_module")?;
+    assert_eq!(vfs.active_module(), Some("wip_module"));
+    let resref = ResRef::new("wip_dlg")?;
+    let resolved = vfs.resolve(&resref, dlg_type).expect("must resolve");
+    assert_eq!(&*resolved.data, b"build-output");
+    Ok(())
+}
+
+#[test]
+fn load_module_at_missing_returns_module_not_found() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    let mut vfs = GameVfs::new();
+    let err = vfs
+        .load_module_at(temp.path(), "nope")
+        .expect_err("must fail");
+    assert!(matches!(err, GameVfsError::ModuleNotFound { ref name } if name == "nope"));
+    Ok(())
+}
+
 #[test]
 fn for_each_resource_pair_yields_companion_when_present() -> Result<(), Box<dyn Error>> {
     let temp = TempDir::new()?;

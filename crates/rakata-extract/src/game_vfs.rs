@@ -596,25 +596,8 @@ impl GameVfs {
     /// when no source files exist for `name` under `modules/`.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(name = name)))]
     pub fn load_module(&mut self, name: &str) -> Result<(), GameVfsError> {
-        let Some(game_root) = self.game_root.as_ref() else {
-            return Err(GameVfsError::NoGameRoot);
-        };
-        let modules_dir = find_case_insensitive_directory(game_root, "modules")
-            .map_err(|source| GameVfsError::Io {
-                path: game_root.clone(),
-                source,
-            })?
-            .unwrap_or_else(|| game_root.join("modules"));
-        let module = match CompositeModule::load_from_directory(&modules_dir, name) {
-            Ok(m) => m,
-            Err(CompositeModuleError::MissingAllSources { module_root }) => {
-                return Err(GameVfsError::ModuleNotFound { name: module_root });
-            }
-            Err(other) => return Err(other.into()),
-        };
-        trace_debug!(module = module.module_root(), "active module mounted");
-        self.active_module = Some(module);
-        Ok(())
+        let modules_dir = self.modules_dir().ok_or(GameVfsError::NoGameRoot)?;
+        self.load_module_at(modules_dir, name)
     }
 
     /// Clears the active module tier.
@@ -626,24 +609,21 @@ impl GameVfs {
         }
     }
 
-    /// Crate-internal helper that opens a module by name without
-    /// touching `active_module`. The public version of this helper
-    /// lands in a follow-up phase; for now this exists so the
-    /// `for_each_resource*` enumerators can iterate every module
-    /// under `modules/` without mutating the VFS state.
-    pub(crate) fn open_module_transient(
-        &self,
-        name: &str,
-    ) -> Result<CompositeModule, GameVfsError> {
-        let Some(game_root) = self.game_root.as_ref() else {
-            return Err(GameVfsError::NoGameRoot);
-        };
-        let modules_dir = find_case_insensitive_directory(game_root, "modules")
-            .map_err(|source| GameVfsError::Io {
-                path: game_root.clone(),
-                source,
-            })?
-            .unwrap_or_else(|| game_root.join("modules"));
+    /// Opens a module by name without touching `active_module`.
+    ///
+    /// Looks under `<game_root>/modules/` (case-insensitive),
+    /// constructs a [`CompositeModule`] for `name`, and returns it
+    /// without changing the VFS's active-module tier. The natural
+    /// shape for catalogue work (asset browsers, mod-conflict
+    /// inspection, save-editor visited-modules walks) where you
+    /// want one module's contents without committing to mounting
+    /// it.
+    ///
+    /// Returns [`GameVfsError::NoGameRoot`] when the VFS has no
+    /// game root and [`GameVfsError::ModuleNotFound`] when no
+    /// archive files exist for `name`.
+    pub fn open_module(&self, name: &str) -> Result<CompositeModule, GameVfsError> {
+        let modules_dir = self.modules_dir().ok_or(GameVfsError::NoGameRoot)?;
         match CompositeModule::load_from_directory(&modules_dir, name) {
             Ok(m) => Ok(m),
             Err(CompositeModuleError::MissingAllSources { module_root }) => {
@@ -653,12 +633,71 @@ impl GameVfs {
         }
     }
 
-    /// Crate-internal helper that returns the names of every module
-    /// discoverable under `<game_root>/modules/`. Each name is the
-    /// canonical module root with suffixes stripped (`.rim`,
-    /// `_s.rim`, `_dlg.erf`, `.mod`). The Phase 5 public
-    /// `list_modules` builds on top of this.
-    pub(crate) fn discover_module_names(&self) -> Result<Vec<String>, GameVfsError> {
+    /// Opens and activates a module from an arbitrary directory.
+    ///
+    /// Mirrors [`Self::load_module`] but takes `directory` instead
+    /// of using `<game_root>/modules/`. Useful for testing, for
+    /// loading a module file set that's been extracted outside the
+    /// canonical install layout, or for mod-development workflows
+    /// that keep work-in-progress modules in a build directory.
+    ///
+    /// The active-module tier is replaced with the new bundle, the
+    /// same as `load_module` does. Returns
+    /// [`GameVfsError::ModuleNotFound`] when no archive files
+    /// exist for `name` under `directory`.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(directory = %directory.as_ref().display(), name = name)))]
+    pub fn load_module_at(
+        &mut self,
+        directory: impl AsRef<Path>,
+        name: &str,
+    ) -> Result<(), GameVfsError> {
+        let directory = directory.as_ref();
+        let module = match CompositeModule::load_from_directory(directory, name) {
+            Ok(m) => m,
+            Err(CompositeModuleError::MissingAllSources { module_root }) => {
+                return Err(GameVfsError::ModuleNotFound { name: module_root });
+            }
+            Err(other) => return Err(other.into()),
+        };
+        trace_debug!(
+            module = module.module_root(),
+            "active module mounted from explicit directory"
+        );
+        self.active_module = Some(module);
+        Ok(())
+    }
+
+    /// Returns the `<game_root>/modules/` directory path, resolved
+    /// case-insensitively against `game_root`. Returns `None` when
+    /// the VFS has no game root.
+    ///
+    /// The returned path falls back to the literal
+    /// `<game_root>/modules` join when the directory does not yet
+    /// exist on disk; this lets callers compose paths even on a
+    /// pristine install layout without a modules folder.
+    pub fn modules_dir(&self) -> Option<PathBuf> {
+        let game_root = self.game_root.as_ref()?;
+        Some(
+            find_case_insensitive_directory(game_root, "modules")
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| game_root.join("modules")),
+        )
+    }
+
+    /// Returns the canonical module root names discoverable under
+    /// `<game_root>/modules/`, sorted and deduplicated.
+    ///
+    /// Each name has the suffix stripped (`.rim`, `_s.rim`,
+    /// `_a.rim`, `_adx.rim`, `_dlg.erf`, `.mod`), so a directory
+    /// containing `danm13.rim` + `danm13_s.rim` + `danm13_dlg.erf`
+    /// yields `["danm13"]` rather than three entries. Empty result
+    /// when no `modules/` directory exists; only errors on real
+    /// filesystem failures (permissions, etc.).
+    ///
+    /// Returns [`GameVfsError::NoGameRoot`] when the VFS has no
+    /// game root.
+    pub fn list_modules(&self) -> Result<Vec<String>, GameVfsError> {
         use std::collections::BTreeSet;
         let Some(game_root) = self.game_root.as_ref() else {
             return Err(GameVfsError::NoGameRoot);
@@ -705,6 +744,60 @@ impl GameVfs {
             }
         }
         Ok(names.into_iter().collect())
+    }
+
+    /// Returns `true` when at least one archive file exists for
+    /// `name` under `<game_root>/modules/`.
+    ///
+    /// Convenience check that avoids the
+    /// `list_modules()?.iter().any(...)` boilerplate when a caller
+    /// just wants to know whether a module is loadable before
+    /// committing to it.
+    pub fn has_module(&self, name: &str) -> Result<bool, GameVfsError> {
+        Ok(self.list_modules()?.iter().any(|n| n == name))
+    }
+
+    /// Returns every archive file path that contributes to the
+    /// named module under `<game_root>/modules/`, in the engine's
+    /// canonical precedence order (`_dlg.erf`, `_s.rim`,
+    /// `_a.rim`/`_adx.rim`/`.rim`, `.mod`).
+    ///
+    /// File matching is case-insensitive on both the suffix and
+    /// the module-root stem, so a `Danm13.RIM` on disk matches
+    /// `module_files("danm13")`. Empty result when none of the
+    /// suffix files exist; only errors on real filesystem
+    /// failures.
+    pub fn module_files(&self, name: &str) -> Result<Vec<PathBuf>, GameVfsError> {
+        use rakata_core::fs::find_case_insensitive_file;
+        let Some(modules_dir) = self.modules_dir() else {
+            return Err(GameVfsError::NoGameRoot);
+        };
+        // Engine precedence: dialog ERF first, then supplemental
+        // RIM, then area RIMs in order, then base RIM, then module
+        // mod ERF. Mirrors CompositeModule::load_from_directory's
+        // probe order.
+        let candidates = [
+            format!("{name}_dlg.erf"),
+            format!("{name}_s.rim"),
+            format!("{name}_a.rim"),
+            format!("{name}_adx.rim"),
+            format!("{name}.rim"),
+            format!("{name}.mod"),
+        ];
+        let mut found = Vec::new();
+        for candidate in candidates {
+            match find_case_insensitive_file(&modules_dir, &candidate) {
+                Ok(Some(path)) => found.push(path),
+                Ok(None) => continue,
+                Err(source) => {
+                    return Err(GameVfsError::Io {
+                        path: modules_dir.clone(),
+                        source,
+                    });
+                }
+            }
+        }
+        Ok(found)
     }
 
     /// Yields every resource of `resource_type` across every tier:
@@ -778,12 +871,12 @@ impl GameVfs {
                 .active_module
                 .as_ref()
                 .map(CompositeModule::module_root);
-            let module_names = self.discover_module_names()?;
+            let module_names = self.list_modules()?;
             for name in module_names {
                 if Some(name.as_str()) == active_name {
                     continue;
                 }
-                let module = self.open_module_transient(&name)?;
+                let module = self.open_module(&name)?;
                 for (resref, data, source) in module.iter_resources(type_code) {
                     if !seen.contains(&resref) {
                         seen.insert(resref);

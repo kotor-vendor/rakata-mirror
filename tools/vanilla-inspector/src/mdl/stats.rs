@@ -248,4 +248,19 @@ impl NodeTypeCoverage {
             self.collect(child);
         }
     }
+
+    /// Merges per-model `other` into `self` by OR'ing each flag.
+    /// Lets workers collect coverage locally and fold across a
+    /// parallel walk.
+    pub fn merge(&mut self, other: Self) {
+        self.trimesh |= other.trimesh;
+        self.skin |= other.skin;
+        self.dangly |= other.dangly;
+        self.aabb |= other.aabb;
+        self.saber |= other.saber;
+        self.light |= other.light;
+        self.emitter |= other.emitter;
+        self.reference |= other.reference;
+        self.animmesh |= other.animmesh;
+    }
 }

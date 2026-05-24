@@ -31,6 +31,9 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use rakata_core::fs::find_case_insensitive_directory;
 
 use rakata_core::{ResRef, ResRefError};
 use rakata_core::{ResourceId, ResourceType, ResourceTypeCode};
@@ -238,6 +241,106 @@ impl OverrideSource {
         Ok(source)
     }
 
+    /// Builds an override source by scanning a directory for loose
+    /// resource files.
+    ///
+    /// Reads the top level of `path` only (the K1 engine ignores
+    /// subdirectories under `Override/`). Each file's basename
+    /// becomes the resref and its extension classifies the
+    /// [`ResourceType`]. Files whose basename is not a valid
+    /// [`ResRef`] or whose extension does not map to a known
+    /// resource type are skipped silently, matching engine
+    /// behaviour. Missing or empty directories return
+    /// `Ok(Self::new())`; other I/O failures surface as
+    /// [`ResolverError::Io`].
+    ///
+    /// The path itself is matched case-insensitively. If the exact
+    /// path does not exist, the function looks for a
+    /// case-insensitive sibling under the parent directory (e.g. a
+    /// caller asking for `Override/` matches an on-disk
+    /// `override/`). This mirrors the engine's case-insensitive
+    /// file lookup.
+    ///
+    /// Per-file source labels are derived from the filename so
+    /// deterministic collision ordering is stable across runs on
+    /// the same install.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", fields(path = %path.as_ref().display())))]
+    pub fn load_from_directory(path: impl AsRef<Path>) -> Result<Self, ResolverError> {
+        let path = path.as_ref();
+
+        // Case-insensitively resolve the directory under its parent.
+        // An exact-case match wins because exact case matches
+        // case-insensitively too; this also handles installs whose
+        // `Override/` is cased differently (e.g. `override/` on
+        // Linux mod copies).
+        let resolved = path
+            .parent()
+            .zip(path.file_name().and_then(|n| n.to_str()))
+            .map(|(parent, name)| {
+                find_case_insensitive_directory(parent, name).map_err(|source| ResolverError::Io {
+                    path: parent.to_path_buf(),
+                    source,
+                })
+            })
+            .transpose()?
+            .flatten();
+
+        let Some(resolved) = resolved else {
+            trace_debug!("override directory missing; returning empty source");
+            return Ok(Self::new());
+        };
+
+        let read_dir = std::fs::read_dir(&resolved).map_err(|source| ResolverError::Io {
+            path: resolved.clone(),
+            source,
+        })?;
+
+        let mut inputs = Vec::new();
+        for entry in read_dir {
+            let entry = entry.map_err(|source| ResolverError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?;
+            let file_path = entry.path();
+            let file_type = entry.file_type().map_err(|source| ResolverError::Io {
+                path: file_path.clone(),
+                source,
+            })?;
+            if !file_type.is_file() {
+                continue;
+            }
+
+            let Some(extension) = file_path.extension().and_then(|ext| ext.to_str()) else {
+                continue;
+            };
+            let resource_type = ResourceType::from_extension(extension);
+            if resource_type == ResourceType::Invalid {
+                continue;
+            }
+
+            let Some(stem) = file_path.file_stem().and_then(|stem| stem.to_str()) else {
+                continue;
+            };
+            if ResRef::new(stem).is_err() {
+                continue;
+            }
+
+            let data = std::fs::read(&file_path).map_err(|source| ResolverError::Io {
+                path: file_path.clone(),
+                source,
+            })?;
+            let source_label = entry.file_name().to_string_lossy().into_owned();
+            inputs.push(OverrideInput {
+                resref: stem.to_string(),
+                resource_type: ResourceTypeCode::from(resource_type),
+                data,
+                source_label,
+            });
+        }
+
+        Self::from_inputs(inputs)
+    }
+
     /// Adds one override entry.
     ///
     /// Duplicate canonical keys are ignored after the first match and recorded
@@ -295,6 +398,16 @@ impl OverrideSource {
     /// Returns all collision records.
     pub fn collisions(&self) -> &[OverrideCollision] {
         &self.collisions
+    }
+
+    /// Returns the number of entries currently held.
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Returns `true` when no entries are held.
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
     }
 
     /// Resolves one resource from the override source.
@@ -734,6 +847,15 @@ pub enum ResolverError {
         /// Validation details.
         #[source]
         source: ResRefError,
+    },
+    /// Filesystem error while walking a directory.
+    #[error("filesystem error at `{}`: {source}", path.display())]
+    Io {
+        /// Path that triggered the error.
+        path: PathBuf,
+        /// Underlying I/O error.
+        #[source]
+        source: std::io::Error,
     },
 }
 
@@ -1432,5 +1554,152 @@ mod tests {
             classify_tpc_embedded_payload(payload),
             TpcEmbeddedPayloadHint::Unknown
         );
+    }
+
+    // -- OverrideSource::load_from_directory --
+
+    mod load_from_directory_tests {
+        use super::super::OverrideSource;
+
+        use std::fs;
+
+        use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
+        use tempfile::TempDir;
+
+        #[test]
+        fn missing_directory_returns_empty_source() {
+            let temp = TempDir::new().expect("create tempdir");
+            let missing = temp.path().join("Override");
+
+            let source = OverrideSource::load_from_directory(&missing)
+                .expect("missing directory is not an error");
+            assert_eq!(source.len(), 0);
+        }
+
+        #[test]
+        fn empty_directory_returns_empty_source() {
+            let temp = TempDir::new().expect("create tempdir");
+            let override_dir = temp.path().join("Override");
+            fs::create_dir(&override_dir).expect("create override dir");
+
+            let source = OverrideSource::load_from_directory(&override_dir)
+                .expect("empty directory is not an error");
+            assert_eq!(source.len(), 0);
+        }
+
+        #[test]
+        fn directory_name_is_matched_case_insensitively() {
+            // On-disk: `override/`. Caller asks for `Override/`.
+            let temp = TempDir::new().expect("create tempdir");
+            let override_dir = temp.path().join("override");
+            fs::create_dir(&override_dir).expect("create override dir");
+            fs::write(override_dir.join("g_w_blstr.uti"), b"item bytes").expect("write fixture");
+
+            let asked = temp.path().join("Override");
+            let source = OverrideSource::load_from_directory(&asked)
+                .expect("case-insensitive directory lookup must succeed");
+            assert_eq!(source.len(), 1);
+            let resref = ResRef::new("g_w_blstr").expect("valid resref");
+            assert_eq!(
+                source
+                    .resolve(&resref, ResourceTypeCode::from(ResourceType::Uti))
+                    .expect("must resolve"),
+                b"item bytes",
+            );
+        }
+
+        #[test]
+        fn classifies_files_by_extension_case_insensitively() {
+            let temp = TempDir::new().expect("create tempdir");
+            let override_dir = temp.path().join("Override");
+            fs::create_dir(&override_dir).expect("create override dir");
+            fs::write(override_dir.join("g_w_blstr.UTI"), b"upper ext")
+                .expect("write upper-cased extension");
+            fs::write(override_dir.join("p_bastila.utc"), b"creature bytes")
+                .expect("write lower-cased extension");
+
+            let source =
+                OverrideSource::load_from_directory(&override_dir).expect("load must succeed");
+            assert_eq!(source.len(), 2);
+
+            let blaster = ResRef::new("g_w_blstr").expect("valid resref");
+            assert_eq!(
+                source
+                    .resolve(&blaster, ResourceTypeCode::from(ResourceType::Uti))
+                    .expect("uti resolves"),
+                b"upper ext",
+            );
+            let bastila = ResRef::new("p_bastila").expect("valid resref");
+            assert_eq!(
+                source
+                    .resolve(&bastila, ResourceTypeCode::from(ResourceType::Utc))
+                    .expect("utc resolves"),
+                b"creature bytes",
+            );
+        }
+
+        #[test]
+        fn skips_files_with_unknown_extensions() {
+            // Engine ignores files with extensions not in its
+            // resource-type table (e.g. notes.txt, .log, .bak).
+            let temp = TempDir::new().expect("create tempdir");
+            let override_dir = temp.path().join("Override");
+            fs::create_dir(&override_dir).expect("create override dir");
+            fs::write(override_dir.join("notes.txt"), b"random notes").expect("write fixture");
+            fs::write(override_dir.join("mod_backup.bak"), b"backup").expect("write fixture");
+            fs::write(override_dir.join("g_w_blstr.uti"), b"real item").expect("write fixture");
+
+            let source =
+                OverrideSource::load_from_directory(&override_dir).expect("load must succeed");
+            assert_eq!(source.len(), 1);
+            let resref = ResRef::new("g_w_blstr").expect("valid resref");
+            assert!(source
+                .resolve(&resref, ResourceTypeCode::from(ResourceType::Uti))
+                .is_some());
+        }
+
+        #[test]
+        fn skips_files_whose_basename_is_not_a_valid_resref() {
+            // Engine's resref validator rejects strings outside the
+            // Windows-1252 encodable range. The loader skips silently.
+            let temp = TempDir::new().expect("create tempdir");
+            let override_dir = temp.path().join("Override");
+            fs::create_dir(&override_dir).expect("create override dir");
+            // CJK basename: not Windows-1252 encodable -> rejected.
+            fs::write(override_dir.join("名前.uti"), b"bad name").expect("write fixture");
+            fs::write(override_dir.join("g_w_blstr.uti"), b"good name").expect("write fixture");
+
+            let source =
+                OverrideSource::load_from_directory(&override_dir).expect("load must succeed");
+            assert_eq!(source.len(), 1);
+        }
+
+        #[test]
+        fn skips_subdirectories() {
+            // Engine reads only the top level of Override/;
+            // subdirectory contents are ignored even if they contain
+            // valid resource files.
+            let temp = TempDir::new().expect("create tempdir");
+            let override_dir = temp.path().join("Override");
+            fs::create_dir(&override_dir).expect("create override dir");
+            let nested = override_dir.join("MyMod");
+            fs::create_dir(&nested).expect("create nested dir");
+            fs::write(nested.join("g_w_blstr.uti"), b"nested item")
+                .expect("write fixture in subdir");
+            fs::write(override_dir.join("p_bastila.utc"), b"top-level creature")
+                .expect("write fixture at top");
+
+            let source =
+                OverrideSource::load_from_directory(&override_dir).expect("load must succeed");
+            assert_eq!(source.len(), 1);
+            let bastila = ResRef::new("p_bastila").expect("valid resref");
+            assert!(source
+                .resolve(&bastila, ResourceTypeCode::from(ResourceType::Utc))
+                .is_some());
+            let blaster = ResRef::new("g_w_blstr").expect("valid resref");
+            assert!(source
+                .resolve(&blaster, ResourceTypeCode::from(ResourceType::Uti))
+                .is_none());
+        }
     }
 }

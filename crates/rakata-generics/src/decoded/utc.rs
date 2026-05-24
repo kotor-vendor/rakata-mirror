@@ -357,6 +357,91 @@ pub enum DecodedFeat {
         /// Raw `feat_id`.
         feat_id: u16,
     },
+    /// `feat.2da` label `SNEAK_ATTACK_1D6`. Vanilla row 60.
+    SneakAttack1D6 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `SNEAK_ATTACK_2D6`. Vanilla row 61.
+    SneakAttack2D6 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `SNEAK_ATTACK_3D6`. Vanilla row 62.
+    SneakAttack3D6 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `SNEAK_ATTACK_4D6`. Vanilla row 63.
+    SneakAttack4D6 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `SNEAK_ATTACK_5D6`. Vanilla row 64.
+    SneakAttack5D6 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `SNEAK_ATTACK_6D6`. Vanilla row 65.
+    SneakAttack6D6 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `UNCANNY_DODGE_1`. Vanilla row 56.
+    UncannyDodge1 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `UNCANNY_DODGE_2`. Vanilla row 57.
+    UncannyDodge2 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `TOUGHNESS`. Vanilla row 84.
+    Toughness {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `IMPROVED_TOUGHNESS`. Vanilla row 123.
+    ImprovedToughness {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `MASTER_TOUGHNESS`. Vanilla row 124.
+    MasterToughness {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `CONDITIONING`. Vanilla row 13.
+    Conditioning {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `IMPROVED_CONDITIONING`. Vanilla row 21.
+    ImprovedConditioning {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `MASTER_CONDITIONING`. Vanilla row 22.
+    MasterConditioning {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `IMPLANT_LEVEL_1`. Vanilla row 14.
+    ImplantLevel1 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `IMPLANT_LEVEL_2`. Vanilla row 15.
+    ImplantLevel2 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `IMPLANT_LEVEL_3`. Vanilla row 16.
+    ImplantLevel3 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
     /// Feat identity could not be matched to any typed variant.
     /// Carries the raw `feat_id` plus the resolved label when
     /// reachable so consumers can still display something useful for
@@ -437,6 +522,23 @@ impl DecodedFeat {
             | Self::ForceImmunityParalysis { feat_id }
             | Self::BattleMeditation { feat_id }
             | Self::ForceCamoflage { feat_id }
+            | Self::SneakAttack1D6 { feat_id }
+            | Self::SneakAttack2D6 { feat_id }
+            | Self::SneakAttack3D6 { feat_id }
+            | Self::SneakAttack4D6 { feat_id }
+            | Self::SneakAttack5D6 { feat_id }
+            | Self::SneakAttack6D6 { feat_id }
+            | Self::UncannyDodge1 { feat_id }
+            | Self::UncannyDodge2 { feat_id }
+            | Self::Toughness { feat_id }
+            | Self::ImprovedToughness { feat_id }
+            | Self::MasterToughness { feat_id }
+            | Self::Conditioning { feat_id }
+            | Self::ImprovedConditioning { feat_id }
+            | Self::MasterConditioning { feat_id }
+            | Self::ImplantLevel1 { feat_id }
+            | Self::ImplantLevel2 { feat_id }
+            | Self::ImplantLevel3 { feat_id }
             | Self::Unknown { feat_id, .. } => *feat_id,
         }
     }
@@ -544,9 +646,33 @@ fn dispatch_feat(feat_id: u16, feat_table: Option<&TwoDa>) -> DecodedFeat {
         Some("BATTLE_MEDITATION") => DecodedFeat::BattleMeditation { feat_id },
         // Vanilla label is missing the second `u`; preserved verbatim.
         Some("FORCE_CAMOFLAGE") => DecodedFeat::ForceCamoflage { feat_id },
-        // Subsequent commits land survival and long-tail variants
-        // here. Everything else falls through to Unknown carrying
-        // its resolved label (when reachable).
+        // Sneak attack ladder. Per-tier variants rather than a
+        // dice-count enum because the engine treats each tier as an
+        // independent feat with its own prereq column.
+        Some("SNEAK_ATTACK_1D6") => DecodedFeat::SneakAttack1D6 { feat_id },
+        Some("SNEAK_ATTACK_2D6") => DecodedFeat::SneakAttack2D6 { feat_id },
+        Some("SNEAK_ATTACK_3D6") => DecodedFeat::SneakAttack3D6 { feat_id },
+        Some("SNEAK_ATTACK_4D6") => DecodedFeat::SneakAttack4D6 { feat_id },
+        Some("SNEAK_ATTACK_5D6") => DecodedFeat::SneakAttack5D6 { feat_id },
+        Some("SNEAK_ATTACK_6D6") => DecodedFeat::SneakAttack6D6 { feat_id },
+        // Uncanny dodge tiers.
+        Some("UNCANNY_DODGE_1") => DecodedFeat::UncannyDodge1 { feat_id },
+        Some("UNCANNY_DODGE_2") => DecodedFeat::UncannyDodge2 { feat_id },
+        // Toughness ladder.
+        Some("TOUGHNESS") => DecodedFeat::Toughness { feat_id },
+        Some("IMPROVED_TOUGHNESS") => DecodedFeat::ImprovedToughness { feat_id },
+        Some("MASTER_TOUGHNESS") => DecodedFeat::MasterToughness { feat_id },
+        // Conditioning ladder.
+        Some("CONDITIONING") => DecodedFeat::Conditioning { feat_id },
+        Some("IMPROVED_CONDITIONING") => DecodedFeat::ImprovedConditioning { feat_id },
+        Some("MASTER_CONDITIONING") => DecodedFeat::MasterConditioning { feat_id },
+        // Implant slot ladder.
+        Some("IMPLANT_LEVEL_1") => DecodedFeat::ImplantLevel1 { feat_id },
+        Some("IMPLANT_LEVEL_2") => DecodedFeat::ImplantLevel2 { feat_id },
+        Some("IMPLANT_LEVEL_3") => DecodedFeat::ImplantLevel3 { feat_id },
+        // Subsequent commits land long-tail variants here.
+        // Everything else falls through to Unknown carrying its
+        // resolved label (when reachable).
         _ => DecodedFeat::Unknown {
             feat_id,
             feat_label: label,
@@ -2262,6 +2388,23 @@ mod tests {
             DecodedFeat::ForceImmunityParalysis { .. } => "ForceImmunityParalysis",
             DecodedFeat::BattleMeditation { .. } => "BattleMeditation",
             DecodedFeat::ForceCamoflage { .. } => "ForceCamoflage",
+            DecodedFeat::SneakAttack1D6 { .. } => "SneakAttack1D6",
+            DecodedFeat::SneakAttack2D6 { .. } => "SneakAttack2D6",
+            DecodedFeat::SneakAttack3D6 { .. } => "SneakAttack3D6",
+            DecodedFeat::SneakAttack4D6 { .. } => "SneakAttack4D6",
+            DecodedFeat::SneakAttack5D6 { .. } => "SneakAttack5D6",
+            DecodedFeat::SneakAttack6D6 { .. } => "SneakAttack6D6",
+            DecodedFeat::UncannyDodge1 { .. } => "UncannyDodge1",
+            DecodedFeat::UncannyDodge2 { .. } => "UncannyDodge2",
+            DecodedFeat::Toughness { .. } => "Toughness",
+            DecodedFeat::ImprovedToughness { .. } => "ImprovedToughness",
+            DecodedFeat::MasterToughness { .. } => "MasterToughness",
+            DecodedFeat::Conditioning { .. } => "Conditioning",
+            DecodedFeat::ImprovedConditioning { .. } => "ImprovedConditioning",
+            DecodedFeat::MasterConditioning { .. } => "MasterConditioning",
+            DecodedFeat::ImplantLevel1 { .. } => "ImplantLevel1",
+            DecodedFeat::ImplantLevel2 { .. } => "ImplantLevel2",
+            DecodedFeat::ImplantLevel3 { .. } => "ImplantLevel3",
             DecodedFeat::Unknown { .. } => "<unknown>",
         }
     }
@@ -2366,6 +2509,67 @@ mod tests {
             (91, "IMPROVED_FLURRY"),
             (92, "IMPROVED_RAPID_SHOT"),
         ])
+    }
+
+    fn survival_feats_2da() -> TwoDa {
+        label_only_2da(&[
+            (13, "CONDITIONING"),
+            (14, "IMPLANT_LEVEL_1"),
+            (15, "IMPLANT_LEVEL_2"),
+            (16, "IMPLANT_LEVEL_3"),
+            (21, "IMPROVED_CONDITIONING"),
+            (22, "MASTER_CONDITIONING"),
+            (56, "UNCANNY_DODGE_1"),
+            (57, "UNCANNY_DODGE_2"),
+            (60, "SNEAK_ATTACK_1D6"),
+            (61, "SNEAK_ATTACK_2D6"),
+            (62, "SNEAK_ATTACK_3D6"),
+            (63, "SNEAK_ATTACK_4D6"),
+            (64, "SNEAK_ATTACK_5D6"),
+            (65, "SNEAK_ATTACK_6D6"),
+            (84, "TOUGHNESS"),
+            (123, "IMPROVED_TOUGHNESS"),
+            (124, "MASTER_TOUGHNESS"),
+        ])
+    }
+
+    #[test]
+    fn feats_dispatch_survival_labels_to_typed_variants() {
+        let utc = Utc {
+            feats: vec![
+                13, 14, 15, 16, 21, 22, 56, 57, 60, 61, 62, 63, 64, 65, 84, 123, 124,
+            ],
+            ..Utc::default()
+        };
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &survival_feats_2da());
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                "Conditioning",
+                "ImplantLevel1",
+                "ImplantLevel2",
+                "ImplantLevel3",
+                "ImprovedConditioning",
+                "MasterConditioning",
+                "UncannyDodge1",
+                "UncannyDodge2",
+                "SneakAttack1D6",
+                "SneakAttack2D6",
+                "SneakAttack3D6",
+                "SneakAttack4D6",
+                "SneakAttack5D6",
+                "SneakAttack6D6",
+                "Toughness",
+                "ImprovedToughness",
+                "MasterToughness",
+            ]
+        );
     }
 
     fn force_feats_2da() -> TwoDa {

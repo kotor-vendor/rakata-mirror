@@ -79,6 +79,8 @@ pub use are::AreMiniGameObstacle;
 pub use are::AreMiniGamePlayer;
 /// Typed nested room model for ARE resources.
 pub use are::AreRoom;
+/// Categorical filter for [`UtcSnapshot::has_class`].
+pub use decoded::ClassKindFilter;
 /// One decoded UTC class entry surfaced via [`UtcSnapshot::classes`].
 pub use decoded::DecodedClass;
 /// One decoded item-property entry surfaced via [`UtiProjection`] /

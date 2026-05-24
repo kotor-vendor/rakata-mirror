@@ -506,6 +506,96 @@ impl<'a> UtcSnapshot<'a> {
             .map(|class| i32::from(class.level()))
             .sum()
     }
+
+    /// Returns `true` when any decoded class entry matches the given
+    /// [`ClassKindFilter`].
+    ///
+    /// `Unknown` class entries never match a typed-variant filter;
+    /// callers wanting to inspect unknown class kinds walk
+    /// [`Self::classes`] directly.
+    pub fn has_class(&self, filter: ClassKindFilter) -> bool {
+        self.decoded_classes
+            .iter()
+            .any(|class| filter.matches(class))
+    }
+
+    /// Returns `true` when the character carries any Jedi class
+    /// entry (`JediGuardian`, `JediConsular`, or `JediSentinel`).
+    /// Convenience wrapper over
+    /// `has_class(ClassKindFilter::AnyJedi)`.
+    pub fn is_force_user(&self) -> bool {
+        self.has_class(ClassKindFilter::AnyJedi)
+    }
+
+    /// Returns `true` when the character carries any droid class
+    /// entry (`CombatDroid` or `ExpertDroid`). Convenience wrapper
+    /// over `has_class(ClassKindFilter::AnyDroid)`.
+    pub fn is_droid(&self) -> bool {
+        self.has_class(ClassKindFilter::AnyDroid)
+    }
+}
+
+/// Categorical filter for [`UtcSnapshot::has_class`].
+///
+/// Each named variant maps to the matching [`DecodedClass`] typed
+/// variant. The `AnyJedi` and `AnyDroid` variants are family filters
+/// that match any of their member classes; they exist because "is
+/// this a Jedi?" and "is this a droid?" are the two most-asked
+/// high-level questions of a UTC's class identity.
+///
+/// [`DecodedClass::Unknown`] entries never match any filter. Callers
+/// wanting to inspect mod-added classes walk [`UtcSnapshot::classes`]
+/// directly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ClassKindFilter {
+    /// Matches [`DecodedClass::Soldier`].
+    Soldier,
+    /// Matches [`DecodedClass::Scout`].
+    Scout,
+    /// Matches [`DecodedClass::Scoundrel`].
+    Scoundrel,
+    /// Matches [`DecodedClass::JediGuardian`].
+    JediGuardian,
+    /// Matches [`DecodedClass::JediConsular`].
+    JediConsular,
+    /// Matches [`DecodedClass::JediSentinel`].
+    JediSentinel,
+    /// Matches [`DecodedClass::CombatDroid`].
+    CombatDroid,
+    /// Matches [`DecodedClass::ExpertDroid`].
+    ExpertDroid,
+    /// Matches [`DecodedClass::Minion`].
+    Minion,
+    /// Matches any of `JediGuardian`, `JediConsular`, `JediSentinel`.
+    AnyJedi,
+    /// Matches any of `CombatDroid`, `ExpertDroid`.
+    AnyDroid,
+}
+
+impl ClassKindFilter {
+    fn matches(self, class: &DecodedClass) -> bool {
+        match self {
+            Self::Soldier => matches!(class, DecodedClass::Soldier { .. }),
+            Self::Scout => matches!(class, DecodedClass::Scout { .. }),
+            Self::Scoundrel => matches!(class, DecodedClass::Scoundrel { .. }),
+            Self::JediGuardian => matches!(class, DecodedClass::JediGuardian { .. }),
+            Self::JediConsular => matches!(class, DecodedClass::JediConsular { .. }),
+            Self::JediSentinel => matches!(class, DecodedClass::JediSentinel { .. }),
+            Self::CombatDroid => matches!(class, DecodedClass::CombatDroid { .. }),
+            Self::ExpertDroid => matches!(class, DecodedClass::ExpertDroid { .. }),
+            Self::Minion => matches!(class, DecodedClass::Minion { .. }),
+            Self::AnyJedi => matches!(
+                class,
+                DecodedClass::JediGuardian { .. }
+                    | DecodedClass::JediConsular { .. }
+                    | DecodedClass::JediSentinel { .. }
+            ),
+            Self::AnyDroid => matches!(
+                class,
+                DecodedClass::CombatDroid { .. } | DecodedClass::ExpertDroid { .. }
+            ),
+        }
+    }
 }
 
 impl Utc {
@@ -990,6 +1080,147 @@ mod tests {
             }
             other => panic!("expected Unknown, got {other:?}"),
         }
+    }
+
+    // -- ClassKindFilter / high-level helpers --
+
+    fn utc_with_classes(class_ids: &[i32]) -> Utc {
+        Utc {
+            classes: class_ids
+                .iter()
+                .map(|id| class_entry(*id, 1, vec![]))
+                .collect(),
+            ..Utc::default()
+        }
+    }
+
+    fn vanilla_classes_2da() -> TwoDa {
+        label_only_2da(&[
+            (0, "Soldier"),
+            (1, "Scout"),
+            (2, "Scoundrel"),
+            (3, "JediGuardian"),
+            (4, "JediConsular"),
+            (5, "JediSentinel"),
+            (6, "CombatDroid"),
+            (7, "ExpertDroid"),
+            (8, "Minion"),
+        ])
+    }
+
+    fn vanilla_class_cache(overrides: &mut OverrideSource) {
+        let classes = vanilla_classes_2da();
+        add_2da_entry(overrides, "classes", &classes);
+    }
+
+    #[test]
+    fn is_force_user_matches_any_jedi_class() {
+        for jedi_id in [3, 4, 5] {
+            let utc = utc_with_classes(&[jedi_id]);
+            let mut overrides = OverrideSource::new();
+            vanilla_class_cache(&mut overrides);
+            let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+            let mut cache = TwoDaCache::new(&resolver);
+
+            let snapshot = utc.snapshot(&mut cache);
+            assert!(
+                snapshot.is_force_user(),
+                "class_id {jedi_id} should be a force user"
+            );
+        }
+    }
+
+    #[test]
+    fn is_force_user_false_for_non_jedi_classes() {
+        for non_jedi_id in [0, 1, 2, 6, 7, 8] {
+            let utc = utc_with_classes(&[non_jedi_id]);
+            let mut overrides = OverrideSource::new();
+            vanilla_class_cache(&mut overrides);
+            let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+            let mut cache = TwoDaCache::new(&resolver);
+
+            let snapshot = utc.snapshot(&mut cache);
+            assert!(
+                !snapshot.is_force_user(),
+                "class_id {non_jedi_id} should not be a force user"
+            );
+        }
+    }
+
+    #[test]
+    fn is_droid_matches_combat_and_expert_droid() {
+        for droid_id in [6, 7] {
+            let utc = utc_with_classes(&[droid_id]);
+            let mut overrides = OverrideSource::new();
+            vanilla_class_cache(&mut overrides);
+            let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+            let mut cache = TwoDaCache::new(&resolver);
+
+            let snapshot = utc.snapshot(&mut cache);
+            assert!(snapshot.is_droid(), "class_id {droid_id} should be a droid");
+        }
+    }
+
+    #[test]
+    fn is_droid_false_for_organic_classes() {
+        for organic_id in [0, 1, 2, 3, 4, 5, 8] {
+            let utc = utc_with_classes(&[organic_id]);
+            let mut overrides = OverrideSource::new();
+            vanilla_class_cache(&mut overrides);
+            let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+            let mut cache = TwoDaCache::new(&resolver);
+
+            let snapshot = utc.snapshot(&mut cache);
+            assert!(
+                !snapshot.is_droid(),
+                "class_id {organic_id} should not be a droid"
+            );
+        }
+    }
+
+    #[test]
+    fn has_class_matches_specific_typed_variants() {
+        let utc = utc_with_classes(&[0, 3]);
+        let mut overrides = OverrideSource::new();
+        vanilla_class_cache(&mut overrides);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        assert!(snapshot.has_class(ClassKindFilter::Soldier));
+        assert!(snapshot.has_class(ClassKindFilter::JediGuardian));
+        assert!(!snapshot.has_class(ClassKindFilter::Scout));
+        assert!(!snapshot.has_class(ClassKindFilter::Minion));
+    }
+
+    #[test]
+    fn has_class_never_matches_unknown_entries() {
+        // class_id 99 has no matching row; it surfaces as Unknown.
+        // No typed-variant filter (or family filter) matches it.
+        let utc = utc_with_classes(&[99]);
+        let mut overrides = OverrideSource::new();
+        vanilla_class_cache(&mut overrides);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        assert!(!snapshot.has_class(ClassKindFilter::Soldier));
+        assert!(!snapshot.has_class(ClassKindFilter::AnyJedi));
+        assert!(!snapshot.has_class(ClassKindFilter::AnyDroid));
+        assert!(!snapshot.is_force_user());
+        assert!(!snapshot.is_droid());
+    }
+
+    #[test]
+    fn empty_class_list_helpers_all_return_false() {
+        let utc = Utc::default();
+        let resolver = Resolver::new();
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        assert!(!snapshot.is_force_user());
+        assert!(!snapshot.is_droid());
+        assert!(!snapshot.has_class(ClassKindFilter::JediGuardian));
     }
 
     #[test]

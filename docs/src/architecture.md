@@ -145,7 +145,7 @@ Snapshots do not retain the cache borrow once constructed. To query a snapshot u
 
 The cost-table magnitude resolution recipe each UTI snapshot bakes in is documented in the [Cost-Table Magnitude Resolution](formats/gff/uti.md#cost-table-magnitude-resolution) subsection of the UTI engine audit: which `iprp_costtable.2da` index every typed property kind dispatches through, which column carries the magnitude, and which handlers bypass the dispatch chain entirely.
 
-This split applies to every future decoded view (`UtcSnapshot`, `AreSnapshot`, etc.) so the cross-format shape stays uniform.
+UTC follows the same shape with format-specific differences: `Utc::project()` takes no minimal context (UTC has no single dispatch table; typed list dispatch happens at snapshot time against per-list 2DAs), while `UtcProjection::snapshot(&mut TwoDaCache)` loads `racialtypes.2da` / `appearance.2da` / `portraits.2da` / `soundset.2da` / `classes.2da` / `spells.2da` and caches scalar-id resolutions, typed `DecodedClass` variants, and typed `DecodedSpecialAbility` variants. `UtcSnapshot` exposes the same `&self` borrow-free query surface (`race_label`, `classes`, `total_level`, `is_force_user`, `is_droid`, `has_class`, `special_abilities`, `equipment`, `inventory`, etc.). `AreSnapshot` and any future generic that grows a decoded view follow the same two-stage rule.
 
 ### High-Level Interaction (`rakata-save` & `rakata-lint`)
 

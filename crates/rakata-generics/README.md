@@ -24,15 +24,17 @@ Builds on `rakata-formats` to expose the 13 GFF generic resource types as Rust s
 
 ## Decoded Views: Projection and Snapshot
 
-The `decoded` module provides resolver-backed views that interpret the raw integer fields the engine writes to disk. UTI is the first format with a decoded view; UTC and others follow the same shape as work progresses.
+The `decoded` module provides resolver-backed views that interpret the raw integer fields the engine writes to disk. UTI and UTC are the first formats with decoded views; others follow the same shape as work progresses.
 
 Decoded views split into two stages so cross-scope analysis (vanilla vs modded, save / module VFS scoping) is a first-class operation:
 
-- `Uti::project(itempropdef) -> UtiProjection<'_>` -- file-native dispatch of properties into typed variants. Cheap and scope-free; one projection feeds one or many snapshots.
-- `UtiProjection::snapshot(&mut TwoDaCache) -> UtiSnapshot<'_>` -- resolves the projection against a per-scope context, caching baseitems cells and cost-table magnitudes. All query methods on the snapshot are borrow-free `&self` reads.
-- `Uti::snapshot(&mut TwoDaCache) -> UtiSnapshot<'_>` -- single-scope shortcut equivalent to `project(...).snapshot(...)`.
+- `format.project(...) -> FormatProjection<'_>` -- file-native dispatch of list entries into typed variants. Cheap and scope-free; one projection feeds one or many snapshots. UTI's `project()` takes the `itempropdef.2da` it uses for property-kind dispatch; UTC's `project()` takes no context (per-list dispatch happens at snapshot time).
+- `projection.snapshot(&mut TwoDaCache) -> FormatSnapshot<'_>` -- resolves the projection against a per-scope context, caching every 2DA cell the snapshot's query methods will read. All query methods on the snapshot are borrow-free `&self` reads.
+- `format.snapshot(&mut TwoDaCache) -> FormatSnapshot<'_>` -- single-scope shortcut equivalent to `project(...).snapshot(...)`.
 
-A decoded view walks each property against the user's actually-loaded 2DA tables, so mod-extended property kinds and subtypes surface correctly rather than getting dropped on the floor.
+UTI's snapshot exposes `is_weapon`, `equip_slot_mask`, typed `DecodedProperty` iterators (`ability_bonuses`, `damage_bonuses`, `damage_immunities`), and `has_property_kind(filter)`. UTC's snapshot exposes scalar-id resolutions (`race_label`, `appearance_label`, `portrait_label`, `soundset_label`, `alignment`), typed `DecodedClass` access (`classes`, `total_level`, `has_class`, `is_force_user`, `is_droid`), typed `DecodedSpecialAbility` access (`special_abilities`), and equipment / inventory passthroughs.
+
+A decoded view walks the relevant lists and ids against the user's actually-loaded 2DA tables, so mod-extended property kinds, classes, and subtypes surface correctly rather than getting dropped on the floor.
 
 ## Philosophy
 

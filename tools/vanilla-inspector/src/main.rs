@@ -71,6 +71,7 @@ fn main() {
             utc::UtcCommand::ClassStats => utc::class_stats::run(game_dir),
             utc::UtcCommand::FeatStats => utc::feat_stats::run(game_dir),
             utc::UtcCommand::SpecialAbilityStats => utc::special_ability_stats::run(game_dir),
+            utc::UtcCommand::Detail { list } => utc::detail::run(game_dir, list),
         },
         Command::Uti(cmd) => match cmd {
             uti::UtiCommand::PropertyStats => uti::property_stats::run(game_dir),

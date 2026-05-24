@@ -1,6 +1,7 @@
 //! UTC (creature blueprint) inspection subcommands.
 
 pub mod class_stats;
+pub mod detail;
 pub mod feat_stats;
 pub mod special_ability_stats;
 
@@ -31,4 +32,13 @@ pub enum UtcCommand {
     /// which spell ids need typed `DecodedSpecialAbility` variants
     /// in the UTC decoded view.
     SpecialAbilityStats,
+    /// Per-resource breakdown of a UTC list field; one line per UTC
+    /// carrying any entries in the chosen list, sorted by total
+    /// descending. Inverse of the `*-stats` aggregate surveys.
+    Detail {
+        /// Which UTC list field to break down (classes, feats,
+        /// special-abilities).
+        #[arg(value_enum)]
+        list: detail::ListKind,
+    },
 }

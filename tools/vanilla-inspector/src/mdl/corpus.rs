@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use rakata_core::ResourceType;
+use rakata_extract::ResourceOrigin;
 use rakata_formats::{read_mdl_from_bytes, write_mdl_with_mdx_to_vec};
 
 use crate::common::open_game;
@@ -63,11 +64,33 @@ pub fn run(game_dir: &Path) {
     println!("=== MDL+MDX Full Roundtrip Test ===\n");
 
     let mut s = CorpusStats::default();
+    // Per-module progress. Each module's archives parse + roundtrip
+    // sequentially, so without a heartbeat the user can't tell the
+    // walk is making progress vs. wedged on a model.
+    let module_total = game.list_modules().map(|m| m.len()).unwrap_or(0);
+    let mut current_tier: Option<String> = None;
+    let mut module_index: usize = 0;
 
     game.for_each_resource_pair(
         ResourceType::Mdl,
         ResourceType::Mdx,
-        |resref, mdl_data, mdx_data, _origin| {
+        |resref, mdl_data, mdx_data, origin| {
+            let tier_label = match &origin {
+                ResourceOrigin::Module { name, .. } => name.as_str(),
+                ResourceOrigin::Chitin { .. } => "<chitin>",
+                ResourceOrigin::OverrideDir { .. } => "<override>",
+                ResourceOrigin::ExtraOverride { .. } => "<extra-override>",
+            };
+            if current_tier.as_deref() != Some(tier_label) {
+                if matches!(origin, ResourceOrigin::Module { .. }) {
+                    module_index += 1;
+                    eprintln!("[{module_index}/{module_total}] module {tier_label}");
+                } else {
+                    eprintln!("[{tier_label}]");
+                }
+                current_tier = Some(tier_label.to_string());
+            }
+
             s.total += 1;
             if mdx_data.is_some() {
                 s.with_mdx += 1;

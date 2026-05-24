@@ -69,6 +69,7 @@ fn main() {
         },
         Command::Utc(cmd) => match cmd {
             utc::UtcCommand::ClassStats => utc::class_stats::run(game_dir),
+            utc::UtcCommand::FeatStats => utc::feat_stats::run(game_dir),
         },
         Command::Uti(cmd) => match cmd {
             uti::UtiCommand::PropertyStats => uti::property_stats::run(game_dir),

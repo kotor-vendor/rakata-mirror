@@ -250,3 +250,172 @@ fn group_label(origin: &ResourceOrigin) -> String {
         ResourceOrigin::ExtraOverride { .. } => "<extra-override>".to_string(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rakata_core::ResourceTypeCode;
+    use rakata_extract::game_vfs::OverrideInput;
+    use rakata_extract::OverrideSource;
+
+    /// Build an `OverrideSource` from `(resref, type, bytes)` tuples
+    /// with a synthetic source label per entry. The label is only
+    /// used by the override source's collision-tie-break logic; the
+    /// corpus tests don't exercise that path.
+    fn make_override(entries: &[(&str, ResourceType, Vec<u8>)]) -> OverrideSource {
+        let inputs = entries
+            .iter()
+            .map(|(resref, ty, data)| OverrideInput {
+                resref: (*resref).to_string(),
+                resource_type: ResourceTypeCode::from(*ty),
+                data: data.clone(),
+                source_label: format!("test/{resref}"),
+            })
+            .collect();
+        OverrideSource::from_inputs(inputs).expect("valid override inputs")
+    }
+
+    #[test]
+    fn for_each_empty_vfs_calls_combine_zero_times() {
+        let vfs = GameVfs::new();
+        // identity returns a sentinel; if combine is ever called,
+        // the value mutates and the assertion fails.
+        let acc = Corpus::new(&vfs)
+            .for_each(
+                ResourceType::Uti,
+                || 42u32,
+                |_, _| 1u32,
+                |_acc, _item| panic!("combine should not be called on empty vfs"),
+            )
+            .expect("walk failed");
+        assert_eq!(acc, 42);
+    }
+
+    #[test]
+    fn for_each_processes_every_override_item_exactly_once() {
+        // Sum-based check is order-independent so the test doesn't
+        // depend on worker scheduling.
+        let entries: Vec<(String, ResourceType, Vec<u8>)> = (0..500)
+            .map(|i| (format!("u{i:04}"), ResourceType::Uti, vec![]))
+            .collect();
+        let entries_ref: Vec<(&str, ResourceType, Vec<u8>)> = entries
+            .iter()
+            .map(|(r, t, d)| (r.as_str(), *t, d.clone()))
+            .collect();
+        let vfs = GameVfs::new().with_override(make_override(&entries_ref));
+
+        let count = Corpus::new(&vfs)
+            .for_each(
+                ResourceType::Uti,
+                || 0u32,
+                |_, _| 1u32,
+                |acc, item| acc + item,
+            )
+            .expect("walk failed");
+        assert_eq!(count, 500);
+    }
+
+    #[test]
+    fn for_each_worker_receives_resource_bytes() {
+        let entries = [
+            ("alpha", ResourceType::Uti, vec![1, 2, 3]),
+            ("beta", ResourceType::Uti, vec![4, 5, 6, 7]),
+            ("gamma", ResourceType::Uti, vec![8]),
+        ];
+        let vfs = GameVfs::new().with_override(make_override(&entries));
+
+        let total_bytes = Corpus::new(&vfs)
+            .for_each(
+                ResourceType::Uti,
+                || 0usize,
+                |_, data| data.len(),
+                |acc, len| acc + len,
+            )
+            .expect("walk failed");
+        assert_eq!(total_bytes, 3 + 4 + 1);
+    }
+
+    #[test]
+    fn for_each_skips_resources_of_other_types() {
+        let entries = [
+            ("a", ResourceType::Uti, vec![]),
+            ("b", ResourceType::Utc, vec![]),
+            ("c", ResourceType::Uti, vec![]),
+            ("d", ResourceType::Utd, vec![]),
+        ];
+        let vfs = GameVfs::new().with_override(make_override(&entries));
+
+        let uti_count = Corpus::new(&vfs)
+            .for_each(
+                ResourceType::Uti,
+                || 0u32,
+                |_, _| 1u32,
+                |acc, item| acc + item,
+            )
+            .expect("walk failed");
+        assert_eq!(uti_count, 2);
+    }
+
+    #[test]
+    fn for_each_pair_companion_missing_yields_none() {
+        // Single MDL with no MDX companion.
+        let entries = [("model", ResourceType::Mdl, vec![1, 2, 3])];
+        let vfs = GameVfs::new().with_override(make_override(&entries));
+
+        let companion_present = Corpus::new(&vfs)
+            .for_each_pair(
+                ResourceType::Mdl,
+                ResourceType::Mdx,
+                || false,
+                |_, _, c| c.is_some(),
+                |_, has_companion| has_companion,
+            )
+            .expect("walk failed");
+        assert!(!companion_present);
+    }
+
+    #[test]
+    fn for_each_pair_companion_present_yields_some_with_bytes() {
+        let entries = [
+            ("model", ResourceType::Mdl, vec![1, 2, 3]),
+            ("model", ResourceType::Mdx, vec![10, 20, 30, 40]),
+        ];
+        let vfs = GameVfs::new().with_override(make_override(&entries));
+
+        // Worker returns the companion length (0 if missing); single
+        // primary means combine sees one item.
+        let companion_len = Corpus::new(&vfs)
+            .for_each_pair(
+                ResourceType::Mdl,
+                ResourceType::Mdx,
+                || 0usize,
+                |_, _, c| c.map(<[u8]>::len).unwrap_or(0),
+                |_, len| len,
+            )
+            .expect("walk failed");
+        assert_eq!(companion_len, 4);
+    }
+
+    #[test]
+    fn for_each_pair_yields_only_primary_type_resources() {
+        // Primary MDL, plus an unrelated UTI that should not appear
+        // in the pair walk at all.
+        let entries = [
+            ("model", ResourceType::Mdl, vec![1, 2, 3]),
+            ("model", ResourceType::Mdx, vec![10, 20, 30, 40]),
+            ("item", ResourceType::Uti, vec![99]),
+        ];
+        let vfs = GameVfs::new().with_override(make_override(&entries));
+
+        let primary_count = Corpus::new(&vfs)
+            .for_each_pair(
+                ResourceType::Mdl,
+                ResourceType::Mdx,
+                || 0u32,
+                |_, _, _| 1u32,
+                |acc, item| acc + item,
+            )
+            .expect("walk failed");
+        assert_eq!(primary_count, 1);
+    }
+}

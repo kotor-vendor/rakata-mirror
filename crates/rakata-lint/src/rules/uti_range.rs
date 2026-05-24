@@ -259,6 +259,20 @@ mod tests {
     }
 
     #[test]
+    fn base_item_past_vanilla_row_count_passes_with_mod_extended_baseitems() {
+        // Vanilla baseitems.2da has ~80 rows. A mod that adds a
+        // 100th base item (row 100, well past vanilla) should pass
+        // when the user's loaded baseitems.2da has been extended to
+        // include it. Bounds check reads the loaded row count, not
+        // a hardcoded vanilla baseline.
+        let uti = uti_with_base_item(100);
+        let overrides = override_source_with_baseitems(256);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        assert!(lint(&uti, &mut ctx).is_empty());
+    }
+
+    #[test]
     fn corrupted_baseitems_2da_emits_lint_ctx_001_warning() {
         let uti = uti_with_base_item(0);
         let mut overrides = OverrideSource::new();

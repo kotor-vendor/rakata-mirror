@@ -286,6 +286,20 @@ mod tests {
     }
 
     #[test]
+    fn race_past_vanilla_row_count_passes_with_mod_extended_racialtypes() {
+        // Vanilla racialtypes.2da has 7 rows. A mod that adds a
+        // new race at row 50 (well past vanilla) should pass when
+        // the user's loaded racialtypes.2da has been extended.
+        // Bounds check reads the loaded row count, not a hardcoded
+        // vanilla baseline.
+        let utc = utc_with_race(50);
+        let overrides = override_source_with_racialtypes(64);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut ctx = LintContext::new(&resolver);
+        assert!(lint(&utc, &mut ctx).is_empty());
+    }
+
+    #[test]
     fn corrupted_racialtypes_2da_emits_lint_ctx_001_warning() {
         let utc = Utc::default();
         let mut overrides = OverrideSource::new();

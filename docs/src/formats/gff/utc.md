@@ -69,6 +69,21 @@ The engine strictly validates parameters when loading a `.utc` file. Improper fo
 |---|---|
 | **Legacy Engine Artifacts** | A staggering 17 `.utc` fields (such as `Morale`, `SaveWill`, `BlindSpot`, `PaletteID`) present in older files are actually *Neverwinter Nights* or *KOTOR 2* superset metrics that the K1 engine natively ignores. |
 
+#### Vanilla Data Anomalies
+
+Corpus surveys of the K1 GOG `.utc` set surface two anomalies in the `SpecAbilityList` field. Both are vanilla data quirks rather than decoder bugs; the structural reader represents them faithfully.
+
+##### Stacked `SpecAbilityList` entries on the Bastila variants
+
+Six Bastila `.utc` templates (`bastila00c`, `p_bastilla`, `p_bastilla001`, `p_bastilla003`, `p_bastilla005`, `p_bastilla006`) each carry **99 identical entries** of `Spell = 52` (`SPECIAL_ABILITY_BODY_FUEL`) in their `SpecAbilityList`. The engine's loader (the `SpecAbilityList` block of `CSWSCreatureStats::ReadStatsFromGff` at `0x005afce0`) walks each list element and unconditionally appends `(Spell, SpellFlags, SpellCasterLevel)` to the in-memory `special_abilities_` array; there is no deduplication step. Each of the 99 entries occupies its own array slot with independent `SpellFlags` and `SpellCasterLevel`, so the stacking is faithfully preserved at runtime.
+
+The loop iteration count itself is taken from `CResGFF::GetListCount` cast to a single byte (`uVar17 & 0xff`), so any UTC with more than 255 `SpecAbilityList` entries would have its tail silently truncated at load. Bastila's 99 sits comfortably below that cap.
+
+##### Out-of-range `Spell` id on the `partymember` template
+
+The `partymember.utc` template references `Spell = 299`. Vanilla K1 `spells.2da` has 132 rows (`0`–`131`), so `299` does not resolve to any row. The `SpecAbilityList` loader does **not** validate `Spell` against `spells.2da` at load time; the value is stored verbatim in the in-memory entry. `spells.2da` is itself read into a per-row struct array sized exactly to `row_count` (`CSWClass::LoadSpellsTable` at `0x005be4c0`), so a use-time lookup of `Spell = 299` indexes past the end of that array. The realised behaviour depends on heap layout at runtime and is not deterministic from the load path alone.
+
+Both anomalies are candidate targets for future Phase 2 / Phase 3 UTC lint rules (e.g., "`SpecAbilityList[].Spell` must resolve to a row in `spells.2da`"; optionally "warn on stacked-duplicate `SpecAbilityList` entries unless explicitly whitelisted as a known vanilla pattern").
 
 ---
 

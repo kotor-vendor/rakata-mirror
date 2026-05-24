@@ -18,8 +18,6 @@ pub mod chitin;
 pub mod composite_module;
 /// Loose-file extraction primitives.
 pub mod file;
-/// Unified game-installation resource access (RIM + KEY/BIF).
-pub mod game_resources;
 /// Tiered owned game-install VFS.
 pub mod game_vfs;
 /// KEY/BIF extraction primitives.
@@ -59,12 +57,6 @@ pub use file::FileResourceError;
 pub use file::ResourceFile;
 /// Loaded loose-file payload.
 pub use file::ResourceFileData;
-/// Unified resource accessor for a game installation directory.
-pub use game_resources::GameResources;
-/// Errors produced by game-wide resource access.
-pub use game_resources::GameResourcesError;
-/// Result type for paired resource lookups.
-pub use game_resources::ResourcePair;
 /// Tiered owned game-install VFS mounted on a game install.
 pub use game_vfs::GameVfs;
 /// Errors produced by GameVfs operations.

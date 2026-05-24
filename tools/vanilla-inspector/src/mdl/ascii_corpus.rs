@@ -1,6 +1,5 @@
 //! `mdl ascii-corpus` -- ASCII roundtrip validation across the entire model corpus.
 
-use std::fs;
 use std::path::Path;
 
 use rakata_core::ResourceType;
@@ -73,75 +72,29 @@ pub fn run(game_dir: &Path) {
         }
     };
 
-    // Scan game archives via GameResources.
-    game.for_each_pair(
+    // Walk every MDL across the install (chitin, Override/, every
+    // module under modules/). The MDX companion is resolved
+    // independently through the standard tier walk.
+    game.for_each_resource_pair(
         ResourceType::Mdl,
         ResourceType::Mdx,
-        |_resref, mdl_data, mdx_data, source| {
+        |resref, mdl_data, mdx_data, _origin| {
             total += 1;
-            let mdl = match read_mdl_from_bytes(&mdl_data, mdx_data.as_deref()) {
+            let id = resref.to_string();
+            let mdl = match read_mdl_from_bytes(mdl_data, mdx_data) {
                 Ok(m) => {
                     parse_ok += 1;
                     m
                 }
                 Err(e) => {
-                    parse_fail.push((source.to_string(), e.to_string()));
+                    parse_fail.push((id, e.to_string()));
                     return;
                 }
             };
-            process_model(source, &mdl);
+            process_model(&id, &mdl);
         },
     )
     .expect("corpus iteration failed");
-
-    // Scan Override directory (loose files, not in archives).
-    let override_dir = game_dir.join("Override");
-    if override_dir.is_dir() {
-        let mut mdl_paths: Vec<_> = fs::read_dir(&override_dir)
-            .expect("Failed to read Override dir")
-            .filter_map(|e| e.ok())
-            .filter(|e| {
-                e.path()
-                    .extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("mdl"))
-            })
-            .map(|e| e.path())
-            .collect();
-        mdl_paths.sort();
-
-        println!("Scanning {} Override MDL files...", mdl_paths.len());
-
-        for mdl_path in &mdl_paths {
-            total += 1;
-            let name = mdl_path
-                .file_stem()
-                .expect("mdl paths from glob always have a file stem")
-                .to_string_lossy()
-                .to_string();
-            let source = format!("Override/{name}");
-
-            let mdl_data = match fs::read(mdl_path) {
-                Ok(d) => d,
-                Err(_) => continue,
-            };
-
-            let mdx_path = mdl_path.with_extension("mdx");
-            let mdx_data = fs::read(&mdx_path).ok();
-
-            let mdl = match read_mdl_from_bytes(&mdl_data, mdx_data.as_deref()) {
-                Ok(m) => {
-                    parse_ok += 1;
-                    m
-                }
-                Err(e) => {
-                    parse_fail.push((source, e.to_string()));
-                    continue;
-                }
-            };
-
-            process_model(&source, &mdl);
-        }
-    }
 
     // Report.
     println!("\n=== Results ===");

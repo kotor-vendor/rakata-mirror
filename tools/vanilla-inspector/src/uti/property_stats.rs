@@ -11,8 +11,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use rakata_core::ResourceType;
-use rakata_extract::GameResources;
+use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
+use rakata_extract::GameVfs;
 use rakata_formats::read_gff_from_bytes;
 use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa};
 use rakata_generics::Uti;
@@ -39,9 +39,9 @@ pub fn run(game_dir: &Path) {
     let mut decoded_items: u32 = 0;
     let mut decode_failures: Vec<(String, String)> = Vec::new();
 
-    game.for_each(ResourceType::Uti, |resref, data, _source| {
+    game.for_each_resource(ResourceType::Uti, |resref, data, _origin| {
         total_items += 1;
-        let gff = match read_gff_from_bytes(&data) {
+        let gff = match read_gff_from_bytes(data) {
             Ok(gff) => gff,
             Err(e) => {
                 decode_failures.push((resref.to_string(), format!("gff parse: {e}")));
@@ -96,16 +96,18 @@ struct RowStats {
     occurrences: u32,
 }
 
-fn load_itempropdef(game: &GameResources) -> Option<TwoDa> {
-    let bytes = match game.find("itempropdef", ResourceType::TwoDa) {
-        Ok(Some((data, source))) => {
+fn load_itempropdef(game: &GameVfs) -> Option<TwoDa> {
+    let resref = ResRef::new("itempropdef").expect("itempropdef is a valid resref");
+    let bytes = match game.resolve(&resref, ResourceTypeCode::from(ResourceType::TwoDa)) {
+        Some(result) => {
             eprintln!(
-                "Loaded itempropdef.2da from {source} ({} bytes)",
-                data.len()
+                "Loaded itempropdef.2da via {:?} ({} bytes)",
+                result.provenance,
+                result.data.len()
             );
-            data
+            result.data
         }
-        _ => {
+        None => {
             eprintln!("itempropdef.2da unavailable; rows will print without labels");
             return None;
         }

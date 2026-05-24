@@ -19,8 +19,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use rakata_core::ResourceType;
-use rakata_extract::GameResources;
+use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
+use rakata_extract::GameVfs;
 use rakata_formats::read_gff_from_bytes;
 use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa};
 use rakata_generics::Utc;
@@ -38,9 +38,9 @@ pub fn run(game_dir: &Path) {
     let mut decoded_items: u32 = 0;
     let mut decode_failures: Vec<(String, String)> = Vec::new();
 
-    game.for_each(ResourceType::Utc, |resref, data, _source| {
+    game.for_each_resource(ResourceType::Utc, |resref, data, _origin| {
         total_items += 1;
-        let gff = match read_gff_from_bytes(&data) {
+        let gff = match read_gff_from_bytes(data) {
             Ok(gff) => gff,
             Err(e) => {
                 decode_failures.push((resref.to_string(), format!("gff parse: {e}")));
@@ -98,13 +98,18 @@ struct ClassStats {
     total_levels: i64,
 }
 
-fn load_classes(game: &GameResources) -> Option<TwoDa> {
-    let bytes = match game.find("classes", ResourceType::TwoDa) {
-        Ok(Some((data, source))) => {
-            eprintln!("Loaded classes.2da from {source} ({} bytes)", data.len());
-            data
+fn load_classes(game: &GameVfs) -> Option<TwoDa> {
+    let resref = ResRef::new("classes").expect("classes is a valid resref");
+    let bytes = match game.resolve(&resref, ResourceTypeCode::from(ResourceType::TwoDa)) {
+        Some(result) => {
+            eprintln!(
+                "Loaded classes.2da from via {:?} ({} bytes)",
+                result.provenance,
+                result.data.len()
+            );
+            result.data
         }
-        _ => {
+        None => {
             eprintln!("classes.2da unavailable; rows will print without labels");
             return None;
         }

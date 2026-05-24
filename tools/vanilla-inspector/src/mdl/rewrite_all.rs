@@ -20,12 +20,12 @@ pub fn run(game_dir: &Path, output_dir: &Path) {
     let mut ok = 0u32;
     let mut fail = 0u32;
 
-    game.for_each_pair(
+    game.for_each_resource_pair(
         ResourceType::Mdl,
         ResourceType::Mdx,
         |resref, mdl_data, mdx_data, _source| {
             total += 1;
-            let mdl = match read_mdl_from_bytes(&mdl_data, mdx_data.as_deref()) {
+            let mdl = match read_mdl_from_bytes(mdl_data, mdx_data) {
                 Ok(m) => m,
                 Err(e) => {
                     eprintln!("  FAIL parse {resref}: {e}");

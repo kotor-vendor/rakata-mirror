@@ -5,8 +5,8 @@ pub mod dump;
 
 use clap::Subcommand;
 
-use rakata_core::ResourceType;
-use rakata_extract::GameResources;
+use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
+use rakata_extract::GameVfs;
 use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa};
 
 // TODO: add `twoda diff` for comparing override vs vanilla 2DA
@@ -41,22 +41,26 @@ pub enum TwodaCommand {
 /// `table_name` is canonicalized to lowercase before the resolver
 /// lookup. Logs `Found ... in <source>` to stderr on success so
 /// callers can pipe stdout cleanly.
-pub fn load_2da(game: &GameResources, table_name: &str) -> TwoDa {
+pub fn load_2da(game: &GameVfs, table_name: &str) -> TwoDa {
     let normalized = table_name.to_lowercase();
-    let bytes = match game.find(&normalized, ResourceType::TwoDa) {
-        Ok(Some((data, source))) => {
-            eprintln!(
-                "Found `{normalized}.2da` in {source} ({} bytes)",
-                data.len()
-            );
-            data
-        }
-        Ok(None) => {
-            eprintln!("2DA `{normalized}` not found in any archive");
+    let resref = match ResRef::new(&normalized) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("2DA name `{normalized}` is not a valid resref: {e}");
             std::process::exit(1);
         }
-        Err(e) => {
-            eprintln!("Error searching archives: {e}");
+    };
+    let bytes = match game.resolve(&resref, ResourceTypeCode::from(ResourceType::TwoDa)) {
+        Some(result) => {
+            eprintln!(
+                "Found `{normalized}.2da` via {:?} ({} bytes)",
+                result.provenance,
+                result.data.len()
+            );
+            result.data
+        }
+        None => {
+            eprintln!("2DA `{normalized}` not found in any tier");
             std::process::exit(1);
         }
     };

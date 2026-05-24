@@ -57,8 +57,8 @@ pub fn run(game_dir: &Path, list: ListKind) {
     let mut rows: Vec<DetailRow> = Vec::new();
     let mut decode_failures: u32 = 0;
 
-    game.for_each(ResourceType::Utc, |resref, data, _source| {
-        let gff = match read_gff_from_bytes(&data) {
+    game.for_each_resource(ResourceType::Utc, |resref, data, _origin| {
+        let gff = match read_gff_from_bytes(data) {
             Ok(gff) => gff,
             Err(_) => {
                 decode_failures += 1;

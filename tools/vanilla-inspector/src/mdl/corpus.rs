@@ -64,17 +64,18 @@ pub fn run(game_dir: &Path) {
 
     let mut s = CorpusStats::default();
 
-    game.for_each_pair(
+    game.for_each_resource_pair(
         ResourceType::Mdl,
         ResourceType::Mdx,
-        |_resref, mdl_data, mdx_data, source| {
+        |resref, mdl_data, mdx_data, _origin| {
             s.total += 1;
             if mdx_data.is_some() {
                 s.with_mdx += 1;
             } else {
                 s.without_mdx += 1;
             }
-            process_model(&mut s, source, &mdl_data, mdx_data.as_deref());
+            let id = resref.to_string();
+            process_model(&mut s, &id, mdl_data, mdx_data);
         },
     )
     .expect("corpus iteration failed");

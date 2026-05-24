@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use rakata_core::ResourceType;
+use rakata_core::ResRef;
 use rakata_formats::{read_mdl_from_bytes, write_mdl_with_mdx_to_vec, MdlNode, MdlNodeData};
 
 use crate::common::open_game;
@@ -14,21 +14,26 @@ pub fn run(game_dir: &Path, resref: &str, output_dir: Option<&Path>) {
     let game = open_game(game_dir);
 
     let target = resref.to_lowercase();
+    let target_resref = match ResRef::new(&target) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("'{target}' is not a valid resref: {e}");
+            std::process::exit(1);
+        }
+    };
 
-    let (mdl_data, mdx_data, source) =
-        match game.find_pair(&target, ResourceType::Mdl, ResourceType::Mdx) {
-            Ok(Some(result)) => result,
-            Ok(None) => {
-                eprintln!("Model '{}' not found", resref);
-                std::process::exit(1);
-            }
-            Err(e) => {
-                eprintln!("Error searching archives: {}", e);
-                std::process::exit(1);
-            }
-        };
+    let result = match game.resolve_mdl_with_mdx(&target_resref) {
+        Some(r) => r,
+        None => {
+            eprintln!("Model '{resref}' not found");
+            std::process::exit(1);
+        }
+    };
 
-    println!("Source: {}", source);
+    let mdl_data: Vec<u8> = result.mdl.data.to_vec();
+    let mdx_data: Option<Vec<u8>> = result.mdx.as_ref().map(|r| r.data.to_vec());
+
+    println!("Source: {:?}", result.mdl.provenance);
     println!(
         "Original sizes: mdl={} mdx={}",
         mdl_data.len(),

@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use rakata_core::ResourceType;
+use rakata_core::ResRef;
 
 use crate::common::open_game;
 
@@ -12,19 +12,24 @@ pub fn run(game_dir: &Path, resref: &str, output_dir: &Path) {
     let game = open_game(game_dir);
 
     let target = resref.to_lowercase();
-    println!("Searching for MDL '{}' in game archives...", target);
+    println!("Searching for MDL '{target}' in game tiers...");
 
-    match game.find_pair(&target, ResourceType::Mdl, ResourceType::Mdx) {
-        Ok(Some((mdl_data, mdx_data, source))) => {
-            println!("Found in {}", source);
-            write_extracted(output_dir, &target, &mdl_data, mdx_data.as_deref());
-        }
-        Ok(None) => {
-            eprintln!("MDL '{}' not found in any archive", target);
+    let resref_value = match ResRef::new(&target) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("'{target}' is not a valid resref: {e}");
             std::process::exit(1);
         }
-        Err(e) => {
-            eprintln!("Error searching archives: {}", e);
+    };
+
+    match game.resolve_mdl_with_mdx(&resref_value) {
+        Some(result) => {
+            println!("Found via {:?}", result.mdl.provenance);
+            let mdx_data = result.mdx.as_ref().map(|r| r.data.as_ref());
+            write_extracted(output_dir, &target, &result.mdl.data, mdx_data);
+        }
+        None => {
+            eprintln!("MDL '{target}' not found in any tier");
             std::process::exit(1);
         }
     }

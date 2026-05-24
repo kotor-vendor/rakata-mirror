@@ -442,6 +442,134 @@ pub enum DecodedFeat {
         /// Raw `feat_id`.
         feat_id: u16,
     },
+    /// `feat.2da` label `DROID_UPGRADE_1`. Vanilla row 78.
+    DroidUpgrade1 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `DROID_UPGRADE_2`. Vanilla row 79.
+    DroidUpgrade2 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `DROID_UPGRADE_3`. Vanilla row 80.
+    DroidUpgrade3 {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `BLASTER_INTEGRATION`. Vanilla row 96. Droid
+    /// combat integration upgrade.
+    BlasterIntegration {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `LOGIC_UPGRADE_COMBAT`. Vanilla row 110.
+    LogicUpgradeCombat {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `LOGIC_UPGRADE_TACTICIAN`. Vanilla row 111.
+    LogicUpgradeTactician {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `DUELING`. Vanilla row 113.
+    Dueling {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `ADVANCED_DUELING`. Vanilla row 114.
+    AdvancedDueling {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `MASTER_DUELING`. Vanilla row 115.
+    MasterDueling {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `JEDI_SENSE`. Vanilla row 107. Padawan-tier
+    /// danger sense feat.
+    JediSense {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `KNIGHT_SENSE`. Vanilla row 108.
+    KnightSense {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `MASTER_SENSE`. Vanilla row 109.
+    MasterSense {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_GUARD_STANCE`. Vanilla row 54. Cut
+    /// feat still wired into vanilla UTCs.
+    GuardStance {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_ADVANCED_GUARD_STANCE`. Vanilla row 2.
+    AdvancedGuardStance {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_MASTER_GUARD_STANCE`. Vanilla row 25.
+    MasterGuardStance {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_SKILL_FOCUS_AWARENESS`. Vanilla row 72.
+    /// Deprecated skill-focus feat still wired into a handful of
+    /// vanilla UTCs.
+    SkillFocusAwareness {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_SKILL_FOCUS_TREAT_INJURY`. Vanilla
+    /// row 76.
+    SkillFocusTreatInjury {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_SKILL_FOCUS_STEALTH`. Vanilla row 71.
+    SkillFocusStealth {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `CAUTIOUS`. Vanilla row 7. Save bonus
+    /// granted to specific encounter NPCs.
+    Cautious {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_PERCEPTIVE`. Vanilla row 27. Cut feat
+    /// still wired into a handful of vanilla UTCs.
+    Perceptive {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `EMPATHY`. Vanilla row 10.
+    Empathy {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `GEAR_HEAD`. Vanilla row 12.
+    GearHead {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WOOKIE_ENDURANCE`. Vanilla row 95.
+    WookieEndurance {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `SCOUNDRELS_LUCK`. Vanilla row 104.
+    ScoundrelsLuck {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
     /// Feat identity could not be matched to any typed variant.
     /// Carries the raw `feat_id` plus the resolved label when
     /// reachable so consumers can still display something useful for
@@ -539,6 +667,30 @@ impl DecodedFeat {
             | Self::ImplantLevel1 { feat_id }
             | Self::ImplantLevel2 { feat_id }
             | Self::ImplantLevel3 { feat_id }
+            | Self::DroidUpgrade1 { feat_id }
+            | Self::DroidUpgrade2 { feat_id }
+            | Self::DroidUpgrade3 { feat_id }
+            | Self::BlasterIntegration { feat_id }
+            | Self::LogicUpgradeCombat { feat_id }
+            | Self::LogicUpgradeTactician { feat_id }
+            | Self::Dueling { feat_id }
+            | Self::AdvancedDueling { feat_id }
+            | Self::MasterDueling { feat_id }
+            | Self::JediSense { feat_id }
+            | Self::KnightSense { feat_id }
+            | Self::MasterSense { feat_id }
+            | Self::GuardStance { feat_id }
+            | Self::AdvancedGuardStance { feat_id }
+            | Self::MasterGuardStance { feat_id }
+            | Self::SkillFocusAwareness { feat_id }
+            | Self::SkillFocusTreatInjury { feat_id }
+            | Self::SkillFocusStealth { feat_id }
+            | Self::Cautious { feat_id }
+            | Self::Perceptive { feat_id }
+            | Self::Empathy { feat_id }
+            | Self::GearHead { feat_id }
+            | Self::WookieEndurance { feat_id }
+            | Self::ScoundrelsLuck { feat_id }
             | Self::Unknown { feat_id, .. } => *feat_id,
         }
     }
@@ -670,9 +822,40 @@ fn dispatch_feat(feat_id: u16, feat_table: Option<&TwoDa>) -> DecodedFeat {
         Some("IMPLANT_LEVEL_1") => DecodedFeat::ImplantLevel1 { feat_id },
         Some("IMPLANT_LEVEL_2") => DecodedFeat::ImplantLevel2 { feat_id },
         Some("IMPLANT_LEVEL_3") => DecodedFeat::ImplantLevel3 { feat_id },
-        // Subsequent commits land long-tail variants here.
-        // Everything else falls through to Unknown carrying its
-        // resolved label (when reachable).
+        // Droid combat / logic upgrades.
+        Some("DROID_UPGRADE_1") => DecodedFeat::DroidUpgrade1 { feat_id },
+        Some("DROID_UPGRADE_2") => DecodedFeat::DroidUpgrade2 { feat_id },
+        Some("DROID_UPGRADE_3") => DecodedFeat::DroidUpgrade3 { feat_id },
+        Some("BLASTER_INTEGRATION") => DecodedFeat::BlasterIntegration { feat_id },
+        Some("LOGIC_UPGRADE_COMBAT") => DecodedFeat::LogicUpgradeCombat { feat_id },
+        Some("LOGIC_UPGRADE_TACTICIAN") => DecodedFeat::LogicUpgradeTactician { feat_id },
+        // Dueling ladder.
+        Some("DUELING") => DecodedFeat::Dueling { feat_id },
+        Some("ADVANCED_DUELING") => DecodedFeat::AdvancedDueling { feat_id },
+        Some("MASTER_DUELING") => DecodedFeat::MasterDueling { feat_id },
+        // Sense ladder.
+        Some("JEDI_SENSE") => DecodedFeat::JediSense { feat_id },
+        Some("KNIGHT_SENSE") => DecodedFeat::KnightSense { feat_id },
+        Some("MASTER_SENSE") => DecodedFeat::MasterSense { feat_id },
+        // Deprecated guard stance ladder still wired into vanilla UTCs.
+        Some("XXXX_GUARD_STANCE") => DecodedFeat::GuardStance { feat_id },
+        Some("XXXX_ADVANCED_GUARD_STANCE") => DecodedFeat::AdvancedGuardStance { feat_id },
+        Some("XXXX_MASTER_GUARD_STANCE") => DecodedFeat::MasterGuardStance { feat_id },
+        // Deprecated skill focus feats still wired into vanilla UTCs.
+        Some("XXXX_SKILL_FOCUS_AWARENESS") => DecodedFeat::SkillFocusAwareness { feat_id },
+        Some("XXXX_SKILL_FOCUS_TREAT_INJURY") => DecodedFeat::SkillFocusTreatInjury { feat_id },
+        Some("XXXX_SKILL_FOCUS_STEALTH") => DecodedFeat::SkillFocusStealth { feat_id },
+        // Misc singletons (encounter-specific bonuses, racial feats,
+        // and one or two deprecated rows still loaded by vanilla UTCs).
+        Some("CAUTIOUS") => DecodedFeat::Cautious { feat_id },
+        Some("XXXX_PERCEPTIVE") => DecodedFeat::Perceptive { feat_id },
+        Some("EMPATHY") => DecodedFeat::Empathy { feat_id },
+        Some("GEAR_HEAD") => DecodedFeat::GearHead { feat_id },
+        Some("WOOKIE_ENDURANCE") => DecodedFeat::WookieEndurance { feat_id },
+        Some("SCOUNDRELS_LUCK") => DecodedFeat::ScoundrelsLuck { feat_id },
+        // Anything else (mod-added labels, vanilla rows the corpus
+        // never assigns, or absent feat.2da) falls through to
+        // Unknown carrying its resolved label when reachable.
         _ => DecodedFeat::Unknown {
             feat_id,
             feat_label: label,
@@ -2405,6 +2588,30 @@ mod tests {
             DecodedFeat::ImplantLevel1 { .. } => "ImplantLevel1",
             DecodedFeat::ImplantLevel2 { .. } => "ImplantLevel2",
             DecodedFeat::ImplantLevel3 { .. } => "ImplantLevel3",
+            DecodedFeat::DroidUpgrade1 { .. } => "DroidUpgrade1",
+            DecodedFeat::DroidUpgrade2 { .. } => "DroidUpgrade2",
+            DecodedFeat::DroidUpgrade3 { .. } => "DroidUpgrade3",
+            DecodedFeat::BlasterIntegration { .. } => "BlasterIntegration",
+            DecodedFeat::LogicUpgradeCombat { .. } => "LogicUpgradeCombat",
+            DecodedFeat::LogicUpgradeTactician { .. } => "LogicUpgradeTactician",
+            DecodedFeat::Dueling { .. } => "Dueling",
+            DecodedFeat::AdvancedDueling { .. } => "AdvancedDueling",
+            DecodedFeat::MasterDueling { .. } => "MasterDueling",
+            DecodedFeat::JediSense { .. } => "JediSense",
+            DecodedFeat::KnightSense { .. } => "KnightSense",
+            DecodedFeat::MasterSense { .. } => "MasterSense",
+            DecodedFeat::GuardStance { .. } => "GuardStance",
+            DecodedFeat::AdvancedGuardStance { .. } => "AdvancedGuardStance",
+            DecodedFeat::MasterGuardStance { .. } => "MasterGuardStance",
+            DecodedFeat::SkillFocusAwareness { .. } => "SkillFocusAwareness",
+            DecodedFeat::SkillFocusTreatInjury { .. } => "SkillFocusTreatInjury",
+            DecodedFeat::SkillFocusStealth { .. } => "SkillFocusStealth",
+            DecodedFeat::Cautious { .. } => "Cautious",
+            DecodedFeat::Perceptive { .. } => "Perceptive",
+            DecodedFeat::Empathy { .. } => "Empathy",
+            DecodedFeat::GearHead { .. } => "GearHead",
+            DecodedFeat::WookieEndurance { .. } => "WookieEndurance",
+            DecodedFeat::ScoundrelsLuck { .. } => "ScoundrelsLuck",
             DecodedFeat::Unknown { .. } => "<unknown>",
         }
     }
@@ -2509,6 +2716,85 @@ mod tests {
             (91, "IMPROVED_FLURRY"),
             (92, "IMPROVED_RAPID_SHOT"),
         ])
+    }
+
+    fn long_tail_feats_2da() -> TwoDa {
+        label_only_2da(&[
+            (2, "XXXX_ADVANCED_GUARD_STANCE"),
+            (7, "CAUTIOUS"),
+            (10, "EMPATHY"),
+            (12, "GEAR_HEAD"),
+            (25, "XXXX_MASTER_GUARD_STANCE"),
+            (27, "XXXX_PERCEPTIVE"),
+            (54, "XXXX_GUARD_STANCE"),
+            (71, "XXXX_SKILL_FOCUS_STEALTH"),
+            (72, "XXXX_SKILL_FOCUS_AWARENESS"),
+            (76, "XXXX_SKILL_FOCUS_TREAT_INJURY"),
+            (78, "DROID_UPGRADE_1"),
+            (79, "DROID_UPGRADE_2"),
+            (80, "DROID_UPGRADE_3"),
+            (95, "WOOKIE_ENDURANCE"),
+            (96, "BLASTER_INTEGRATION"),
+            (104, "SCOUNDRELS_LUCK"),
+            (107, "JEDI_SENSE"),
+            (108, "KNIGHT_SENSE"),
+            (109, "MASTER_SENSE"),
+            (110, "LOGIC_UPGRADE_COMBAT"),
+            (111, "LOGIC_UPGRADE_TACTICIAN"),
+            (113, "DUELING"),
+            (114, "ADVANCED_DUELING"),
+            (115, "MASTER_DUELING"),
+        ])
+    }
+
+    #[test]
+    fn feats_dispatch_long_tail_labels_to_typed_variants() {
+        // Every remaining vanilla-corpus feat, in row-id order.
+        // Together with the previous family dispatch tests, this
+        // closes the gap on vanilla coverage.
+        let utc = Utc {
+            feats: vec![
+                2, 7, 10, 12, 25, 27, 54, 71, 72, 76, 78, 79, 80, 95, 96, 104, 107, 108, 109, 110,
+                111, 113, 114, 115,
+            ],
+            ..Utc::default()
+        };
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &long_tail_feats_2da());
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                "AdvancedGuardStance",
+                "Cautious",
+                "Empathy",
+                "GearHead",
+                "MasterGuardStance",
+                "Perceptive",
+                "GuardStance",
+                "SkillFocusStealth",
+                "SkillFocusAwareness",
+                "SkillFocusTreatInjury",
+                "DroidUpgrade1",
+                "DroidUpgrade2",
+                "DroidUpgrade3",
+                "WookieEndurance",
+                "BlasterIntegration",
+                "ScoundrelsLuck",
+                "JediSense",
+                "KnightSense",
+                "MasterSense",
+                "LogicUpgradeCombat",
+                "LogicUpgradeTactician",
+                "Dueling",
+                "AdvancedDueling",
+                "MasterDueling",
+            ]
+        );
     }
 
     fn survival_feats_2da() -> TwoDa {

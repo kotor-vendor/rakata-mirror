@@ -28,8 +28,145 @@ use crate::utc::{Utc, UtcClass, UtcEquipmentItem, UtcInventoryItem, UtcSpecialAb
 /// missing or out-of-range entries all surface as
 /// [`DecodedFeat::Unknown`] carrying the raw id and the resolved
 /// label (when reachable).
+// CLIPPY: feat family prefixes (`ArmourProf`, `WeaponProf`,
+// `WeaponFocus`, `WeaponSpec`, with `ForceJump`, `SneakAttack`,
+// `DroidUpgrade`, etc. arriving in later commits) are load-bearing
+// for grouping; the shared prefix is the feat family, not noise.
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DecodedFeat {
+    /// `feat.2da` label `ARMOUR_PROF_LIGHT`. Vanilla row 5.
+    ArmourProfLight {
+        /// Raw `feat_id` (the GFF integer the dispatch resolved from).
+        feat_id: u16,
+    },
+    /// `feat.2da` label `ARMOUR_PROF_MEDIUM`. Vanilla row 6.
+    ArmourProfMedium {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `ARMOUR_PROF_HEAVY`. Vanilla row 4.
+    ArmourProfHeavy {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_PROF_BLASTER`. Vanilla row 39.
+    WeaponProfBlaster {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_PROF_BLASTER_RIFLE`. Vanilla row 40.
+    WeaponProfBlasterRifle {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_PROF_HEAVY_WEAPONS`. Vanilla row 42.
+    WeaponProfHeavyWeapons {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_PROF_MELEE_WEAPONS`. Vanilla row 44.
+    WeaponProfMeleeWeapons {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_PROF_LIGHTSABER`. Vanilla row 43.
+    WeaponProfLightsaber {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_WEAPON_PROF_GRENADE` (the `XXXX_`
+    /// prefix marks the feat as deprecated by Bioware; vanilla UTCs
+    /// still load it). Vanilla row 41.
+    WeaponProfGrenade {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_WEAPON_PROF_SIMPLE_WEAPONS`. Vanilla
+    /// row 45.
+    WeaponProfSimpleWeapons {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `PROFICIENCY_ALL`. Vanilla row 93. The
+    /// catch-all proficiency granted to special and cutscene
+    /// creatures.
+    ProficiencyAll {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_FOCUS_BLASTER`. Vanilla row 32.
+    WeaponFocusBlaster {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_FOCUS_BLASTER_RIFLE`. Vanilla row 33.
+    WeaponFocusBlasterRifle {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_WEAPON_FOCUS_GRENADE`. Vanilla row 34.
+    WeaponFocusGrenade {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_FOCUS_HEAVY_WEAPONS`. Vanilla row 35.
+    WeaponFocusHeavyWeapons {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_FOCUS_LIGHTSABER`. Vanilla row 36.
+    WeaponFocusLightsaber {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_FOCUS_MELEE_WEAPONS`. Vanilla row 37.
+    WeaponFocusMeleeWeapons {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_WEAPON_FOCUS_SIMPLE_WEAPONS`. Vanilla
+    /// row 38.
+    WeaponFocusSimpleWeapons {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_SPEC_BLASTER`. Vanilla row 46.
+    WeaponSpecBlaster {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_SPEC_BLASTER_RIFLE`. Vanilla row 47.
+    WeaponSpecBlasterRifle {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_WEAPON_SPEC_GRENADE`. Vanilla row 48.
+    WeaponSpecGrenade {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_SPEC_HEAVY_WEAPONS`. Vanilla row 49.
+    WeaponSpecHeavyWeapons {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_SPEC_LIGHTSABER`. Vanilla row 50.
+    WeaponSpecLightsaber {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `WEAPON_SPEC_MELEE_WEAPONS`. Vanilla row 51.
+    WeaponSpecMeleeWeapons {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
+    /// `feat.2da` label `XXXX_WEAPON_SPEC_SIMPLE_WEAPONS`. Vanilla
+    /// row 52.
+    WeaponSpecSimpleWeapons {
+        /// Raw `feat_id`.
+        feat_id: u16,
+    },
     /// Feat identity could not be matched to any typed variant.
     /// Carries the raw `feat_id` plus the resolved label when
     /// reachable so consumers can still display something useful for
@@ -48,7 +185,32 @@ impl DecodedFeat {
     /// Returns the raw `feat_id` regardless of variant.
     pub fn feat_id(&self) -> u16 {
         match self {
-            Self::Unknown { feat_id, .. } => *feat_id,
+            Self::ArmourProfLight { feat_id }
+            | Self::ArmourProfMedium { feat_id }
+            | Self::ArmourProfHeavy { feat_id }
+            | Self::WeaponProfBlaster { feat_id }
+            | Self::WeaponProfBlasterRifle { feat_id }
+            | Self::WeaponProfHeavyWeapons { feat_id }
+            | Self::WeaponProfMeleeWeapons { feat_id }
+            | Self::WeaponProfLightsaber { feat_id }
+            | Self::WeaponProfGrenade { feat_id }
+            | Self::WeaponProfSimpleWeapons { feat_id }
+            | Self::ProficiencyAll { feat_id }
+            | Self::WeaponFocusBlaster { feat_id }
+            | Self::WeaponFocusBlasterRifle { feat_id }
+            | Self::WeaponFocusGrenade { feat_id }
+            | Self::WeaponFocusHeavyWeapons { feat_id }
+            | Self::WeaponFocusLightsaber { feat_id }
+            | Self::WeaponFocusMeleeWeapons { feat_id }
+            | Self::WeaponFocusSimpleWeapons { feat_id }
+            | Self::WeaponSpecBlaster { feat_id }
+            | Self::WeaponSpecBlasterRifle { feat_id }
+            | Self::WeaponSpecGrenade { feat_id }
+            | Self::WeaponSpecHeavyWeapons { feat_id }
+            | Self::WeaponSpecLightsaber { feat_id }
+            | Self::WeaponSpecMeleeWeapons { feat_id }
+            | Self::WeaponSpecSimpleWeapons { feat_id }
+            | Self::Unknown { feat_id, .. } => *feat_id,
         }
     }
 }
@@ -70,13 +232,47 @@ fn dispatch_feat(feat_id: u16, feat_table: Option<&TwoDa>) -> DecodedFeat {
         }
         table.cell(row, "label").map(str::to_string)
     });
-    // Typed variants land here in subsequent commits as each feat
-    // family gets its own arm dispatching on `label.as_deref()`.
-    // Until then, every vanilla and mod-added feat falls through to
-    // Unknown carrying its resolved label (when reachable).
-    DecodedFeat::Unknown {
-        feat_id,
-        feat_label: label,
+    match label.as_deref() {
+        // Armour proficiency.
+        Some("ARMOUR_PROF_LIGHT") => DecodedFeat::ArmourProfLight { feat_id },
+        Some("ARMOUR_PROF_MEDIUM") => DecodedFeat::ArmourProfMedium { feat_id },
+        Some("ARMOUR_PROF_HEAVY") => DecodedFeat::ArmourProfHeavy { feat_id },
+        // Weapon proficiency. XXXX_* labels are vanilla-deprecated
+        // markers; the feats themselves still load.
+        Some("WEAPON_PROF_BLASTER") => DecodedFeat::WeaponProfBlaster { feat_id },
+        Some("WEAPON_PROF_BLASTER_RIFLE") => DecodedFeat::WeaponProfBlasterRifle { feat_id },
+        Some("WEAPON_PROF_HEAVY_WEAPONS") => DecodedFeat::WeaponProfHeavyWeapons { feat_id },
+        Some("WEAPON_PROF_MELEE_WEAPONS") => DecodedFeat::WeaponProfMeleeWeapons { feat_id },
+        Some("WEAPON_PROF_LIGHTSABER") => DecodedFeat::WeaponProfLightsaber { feat_id },
+        Some("XXXX_WEAPON_PROF_GRENADE") => DecodedFeat::WeaponProfGrenade { feat_id },
+        Some("XXXX_WEAPON_PROF_SIMPLE_WEAPONS") => DecodedFeat::WeaponProfSimpleWeapons { feat_id },
+        // Catch-all proficiency, granted to special / cutscene creatures.
+        Some("PROFICIENCY_ALL") => DecodedFeat::ProficiencyAll { feat_id },
+        // Weapon focus.
+        Some("WEAPON_FOCUS_BLASTER") => DecodedFeat::WeaponFocusBlaster { feat_id },
+        Some("WEAPON_FOCUS_BLASTER_RIFLE") => DecodedFeat::WeaponFocusBlasterRifle { feat_id },
+        Some("XXXX_WEAPON_FOCUS_GRENADE") => DecodedFeat::WeaponFocusGrenade { feat_id },
+        Some("WEAPON_FOCUS_HEAVY_WEAPONS") => DecodedFeat::WeaponFocusHeavyWeapons { feat_id },
+        Some("WEAPON_FOCUS_LIGHTSABER") => DecodedFeat::WeaponFocusLightsaber { feat_id },
+        Some("WEAPON_FOCUS_MELEE_WEAPONS") => DecodedFeat::WeaponFocusMeleeWeapons { feat_id },
+        Some("XXXX_WEAPON_FOCUS_SIMPLE_WEAPONS") => {
+            DecodedFeat::WeaponFocusSimpleWeapons { feat_id }
+        }
+        // Weapon specialization.
+        Some("WEAPON_SPEC_BLASTER") => DecodedFeat::WeaponSpecBlaster { feat_id },
+        Some("WEAPON_SPEC_BLASTER_RIFLE") => DecodedFeat::WeaponSpecBlasterRifle { feat_id },
+        Some("XXXX_WEAPON_SPEC_GRENADE") => DecodedFeat::WeaponSpecGrenade { feat_id },
+        Some("WEAPON_SPEC_HEAVY_WEAPONS") => DecodedFeat::WeaponSpecHeavyWeapons { feat_id },
+        Some("WEAPON_SPEC_LIGHTSABER") => DecodedFeat::WeaponSpecLightsaber { feat_id },
+        Some("WEAPON_SPEC_MELEE_WEAPONS") => DecodedFeat::WeaponSpecMeleeWeapons { feat_id },
+        Some("XXXX_WEAPON_SPEC_SIMPLE_WEAPONS") => DecodedFeat::WeaponSpecSimpleWeapons { feat_id },
+        // Subsequent commits land combat-technique, Force, survival,
+        // and long-tail variants here. Everything else falls through
+        // to Unknown carrying its resolved label (when reachable).
+        _ => DecodedFeat::Unknown {
+            feat_id,
+            feat_label: label,
+        },
     }
 }
 
@@ -1694,41 +1890,221 @@ mod tests {
 
     // -- DecodedFeat dispatch --
 
+    fn weapon_feats_2da() -> TwoDa {
+        label_only_2da(&[
+            (4, "ARMOUR_PROF_HEAVY"),
+            (5, "ARMOUR_PROF_LIGHT"),
+            (6, "ARMOUR_PROF_MEDIUM"),
+            (32, "WEAPON_FOCUS_BLASTER"),
+            (33, "WEAPON_FOCUS_BLASTER_RIFLE"),
+            (34, "XXXX_WEAPON_FOCUS_GRENADE"),
+            (35, "WEAPON_FOCUS_HEAVY_WEAPONS"),
+            (36, "WEAPON_FOCUS_LIGHTSABER"),
+            (37, "WEAPON_FOCUS_MELEE_WEAPONS"),
+            (38, "XXXX_WEAPON_FOCUS_SIMPLE_WEAPONS"),
+            (39, "WEAPON_PROF_BLASTER"),
+            (40, "WEAPON_PROF_BLASTER_RIFLE"),
+            (41, "XXXX_WEAPON_PROF_GRENADE"),
+            (42, "WEAPON_PROF_HEAVY_WEAPONS"),
+            (43, "WEAPON_PROF_LIGHTSABER"),
+            (44, "WEAPON_PROF_MELEE_WEAPONS"),
+            (45, "XXXX_WEAPON_PROF_SIMPLE_WEAPONS"),
+            (46, "WEAPON_SPEC_BLASTER"),
+            (47, "WEAPON_SPEC_BLASTER_RIFLE"),
+            (48, "XXXX_WEAPON_SPEC_GRENADE"),
+            (49, "WEAPON_SPEC_HEAVY_WEAPONS"),
+            (50, "WEAPON_SPEC_LIGHTSABER"),
+            (51, "WEAPON_SPEC_MELEE_WEAPONS"),
+            (52, "XXXX_WEAPON_SPEC_SIMPLE_WEAPONS"),
+            (93, "PROFICIENCY_ALL"),
+        ])
+    }
+
+    fn snapshot_feat_kind(feat: &DecodedFeat) -> &'static str {
+        match feat {
+            DecodedFeat::ArmourProfLight { .. } => "ArmourProfLight",
+            DecodedFeat::ArmourProfMedium { .. } => "ArmourProfMedium",
+            DecodedFeat::ArmourProfHeavy { .. } => "ArmourProfHeavy",
+            DecodedFeat::WeaponProfBlaster { .. } => "WeaponProfBlaster",
+            DecodedFeat::WeaponProfBlasterRifle { .. } => "WeaponProfBlasterRifle",
+            DecodedFeat::WeaponProfHeavyWeapons { .. } => "WeaponProfHeavyWeapons",
+            DecodedFeat::WeaponProfMeleeWeapons { .. } => "WeaponProfMeleeWeapons",
+            DecodedFeat::WeaponProfLightsaber { .. } => "WeaponProfLightsaber",
+            DecodedFeat::WeaponProfGrenade { .. } => "WeaponProfGrenade",
+            DecodedFeat::WeaponProfSimpleWeapons { .. } => "WeaponProfSimpleWeapons",
+            DecodedFeat::ProficiencyAll { .. } => "ProficiencyAll",
+            DecodedFeat::WeaponFocusBlaster { .. } => "WeaponFocusBlaster",
+            DecodedFeat::WeaponFocusBlasterRifle { .. } => "WeaponFocusBlasterRifle",
+            DecodedFeat::WeaponFocusGrenade { .. } => "WeaponFocusGrenade",
+            DecodedFeat::WeaponFocusHeavyWeapons { .. } => "WeaponFocusHeavyWeapons",
+            DecodedFeat::WeaponFocusLightsaber { .. } => "WeaponFocusLightsaber",
+            DecodedFeat::WeaponFocusMeleeWeapons { .. } => "WeaponFocusMeleeWeapons",
+            DecodedFeat::WeaponFocusSimpleWeapons { .. } => "WeaponFocusSimpleWeapons",
+            DecodedFeat::WeaponSpecBlaster { .. } => "WeaponSpecBlaster",
+            DecodedFeat::WeaponSpecBlasterRifle { .. } => "WeaponSpecBlasterRifle",
+            DecodedFeat::WeaponSpecGrenade { .. } => "WeaponSpecGrenade",
+            DecodedFeat::WeaponSpecHeavyWeapons { .. } => "WeaponSpecHeavyWeapons",
+            DecodedFeat::WeaponSpecLightsaber { .. } => "WeaponSpecLightsaber",
+            DecodedFeat::WeaponSpecMeleeWeapons { .. } => "WeaponSpecMeleeWeapons",
+            DecodedFeat::WeaponSpecSimpleWeapons { .. } => "WeaponSpecSimpleWeapons",
+            DecodedFeat::Unknown { .. } => "<unknown>",
+        }
+    }
+
     #[test]
-    fn feats_decode_to_unknown_carrying_resolved_label_when_2da_row_exists() {
-        // Vanilla feat row exists; with no typed dispatch arms wired
-        // in this commit, every entry surfaces as Unknown carrying
-        // the resolved label from feat.2da.
+    fn feats_dispatch_armour_proficiency_labels_to_typed_variants() {
         let utc = Utc {
-            feats: vec![5, 28],
+            feats: vec![4, 5, 6],
             ..Utc::default()
         };
-        let feat = label_only_2da(&[(5, "ARMOUR_PROF_LIGHT"), (28, "POWER_ATTACK")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        assert_eq!(
+            kinds,
+            vec!["ArmourProfHeavy", "ArmourProfLight", "ArmourProfMedium"]
+        );
+    }
+
+    #[test]
+    fn feats_dispatch_weapon_proficiency_labels_to_typed_variants() {
+        // Includes XXXX_*-prefixed deprecated variants that vanilla
+        // UTCs still load (grenade, simple weapons).
+        let utc = Utc {
+            feats: vec![39, 40, 41, 42, 43, 44, 45, 93],
+            ..Utc::default()
+        };
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                "WeaponProfBlaster",
+                "WeaponProfBlasterRifle",
+                "WeaponProfGrenade",
+                "WeaponProfHeavyWeapons",
+                "WeaponProfLightsaber",
+                "WeaponProfMeleeWeapons",
+                "WeaponProfSimpleWeapons",
+                "ProficiencyAll",
+            ]
+        );
+    }
+
+    #[test]
+    fn feats_dispatch_weapon_focus_labels_to_typed_variants() {
+        let utc = Utc {
+            feats: vec![32, 33, 34, 35, 36, 37, 38],
+            ..Utc::default()
+        };
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                "WeaponFocusBlaster",
+                "WeaponFocusBlasterRifle",
+                "WeaponFocusGrenade",
+                "WeaponFocusHeavyWeapons",
+                "WeaponFocusLightsaber",
+                "WeaponFocusMeleeWeapons",
+                "WeaponFocusSimpleWeapons",
+            ]
+        );
+    }
+
+    #[test]
+    fn feats_dispatch_weapon_specialization_labels_to_typed_variants() {
+        let utc = Utc {
+            feats: vec![46, 47, 48, 49, 50, 51, 52],
+            ..Utc::default()
+        };
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                "WeaponSpecBlaster",
+                "WeaponSpecBlasterRifle",
+                "WeaponSpecGrenade",
+                "WeaponSpecHeavyWeapons",
+                "WeaponSpecLightsaber",
+                "WeaponSpecMeleeWeapons",
+                "WeaponSpecSimpleWeapons",
+            ]
+        );
+    }
+
+    #[test]
+    fn feats_dispatch_by_label_so_mod_renumbered_feat_still_routes() {
+        // Mod relocates ARMOUR_PROF_LIGHT to row 500 in feat.2da.
+        // The UTC's feat_id is 500; dispatch is by label, so it
+        // still routes to DecodedFeat::ArmourProfLight rather than
+        // Unknown.
+        let utc = Utc {
+            feats: vec![500],
+            ..Utc::default()
+        };
+        let feat = label_only_2da(&[(500, "ARMOUR_PROF_LIGHT")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &feat);
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
-        let feats = snapshot.feats();
-        assert_eq!(feats.len(), 2);
-        match &feats[0] {
-            DecodedFeat::Unknown {
-                feat_id,
-                feat_label,
-            } => {
-                assert_eq!(*feat_id, 5);
-                assert_eq!(feat_label.as_deref(), Some("ARMOUR_PROF_LIGHT"));
+        match &snapshot.feats()[0] {
+            DecodedFeat::ArmourProfLight { feat_id } => {
+                // feat_id preserved from the source GFF, not from
+                // any vanilla-default lookup.
+                assert_eq!(*feat_id, 500);
             }
+            other => panic!("expected ArmourProfLight, got {other:?}"),
         }
-        match &feats[1] {
+    }
+
+    #[test]
+    fn feat_with_unknown_label_surfaces_as_unknown_carrying_resolved_label() {
+        // Mod adds row 5000 with a label our dispatch does not know.
+        // Result is Unknown with the resolved label surfaced.
+        let utc = Utc {
+            feats: vec![5000],
+            ..Utc::default()
+        };
+        let feat = label_only_2da(&[(5000, "MOD_MYSTERY_FEAT")]);
+        let mut overrides = OverrideSource::new();
+        add_2da_entry(&mut overrides, "feat", &feat);
+        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let mut cache = TwoDaCache::new(&resolver);
+
+        let snapshot = utc.snapshot(&mut cache);
+        match &snapshot.feats()[0] {
             DecodedFeat::Unknown {
                 feat_id,
                 feat_label,
             } => {
-                assert_eq!(*feat_id, 28);
-                assert_eq!(feat_label.as_deref(), Some("POWER_ATTACK"));
+                assert_eq!(*feat_id, 5000);
+                assert_eq!(feat_label.as_deref(), Some("MOD_MYSTERY_FEAT"));
             }
+            other => panic!("expected Unknown, got {other:?}"),
         }
     }
 
@@ -1755,13 +2131,15 @@ mod tests {
                 assert_eq!(*feat_id, 99);
                 assert!(feat_label.is_none());
             }
+            other => panic!("expected Unknown, got {other:?}"),
         }
     }
 
     #[test]
     fn feat_decodes_to_unknown_with_no_label_when_feat_2da_unavailable() {
         // Resolver knows nothing about feat.2da; every entry surfaces
-        // as Unknown with no label.
+        // as Unknown with no label regardless of whether the id maps
+        // to a typed variant under a resolved table.
         let utc = Utc {
             feats: vec![5, 93],
             ..Utc::default()
@@ -1773,6 +2151,7 @@ mod tests {
         for entry in snapshot.feats() {
             match entry {
                 DecodedFeat::Unknown { feat_label, .. } => assert!(feat_label.is_none()),
+                other => panic!("expected Unknown without label, got {other:?}"),
             }
         }
     }
@@ -1794,47 +2173,47 @@ mod tests {
             feat_label: Some("TOUGHNESS".to_string()),
         };
         assert_eq!(unknown.feat_id(), 84);
+        let typed = DecodedFeat::ArmourProfLight { feat_id: 5 };
+        assert_eq!(typed.feat_id(), 5);
     }
 
     #[test]
-    fn feats_preserve_stacked_duplicates() {
+    fn feats_preserve_stacked_duplicates_as_typed_variant_slots() {
         // Engine load path appends without dedup; UTC carrying the
-        // same feat_id N times surfaces as N separate slots.
+        // same typed feat_id N times surfaces as N separate slots.
         let utc = Utc {
-            feats: vec![28, 28, 28],
+            feats: vec![5, 5, 5],
             ..Utc::default()
         };
-        let feat = label_only_2da(&[(28, "POWER_ATTACK")]);
         let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &feat);
+        add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
         let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
         assert_eq!(snapshot.feats().len(), 3);
         for entry in snapshot.feats() {
-            assert_eq!(entry.feat_id(), 28);
+            assert!(matches!(entry, DecodedFeat::ArmourProfLight { feat_id: 5 }));
         }
     }
 
     #[test]
-    fn one_projection_yields_diverging_feat_labels_per_scope() {
-        // Mod conflict scenario: same UTC, feat_id 28 labelled
-        // POWER_ATTACK in vanilla but rebadged in the mod. Until
-        // typed dispatch lands, both scopes surface as Unknown but
-        // carry the scope-specific resolved label.
+    fn one_projection_yields_diverging_feat_dispatch_per_scope() {
+        // Mod conflict scenario: same UTC, feat_id 5 maps to vanilla
+        // ARMOUR_PROF_LIGHT under one scope and a mod label under
+        // another. Vanilla routes to a typed variant; the mod scope
+        // falls into Unknown carrying the mod's label.
         let utc = Utc {
-            feats: vec![28],
+            feats: vec![5],
             ..Utc::default()
         };
 
-        let vanilla_feat = label_only_2da(&[(28, "POWER_ATTACK")]);
         let mut vanilla_overrides = OverrideSource::new();
-        add_2da_entry(&mut vanilla_overrides, "feat", &vanilla_feat);
+        add_2da_entry(&mut vanilla_overrides, "feat", &weapon_feats_2da());
         let vanilla_resolver =
             Resolver::new().with_source(ResolverSourceRef::Override(&vanilla_overrides));
 
-        let mod_feat = label_only_2da(&[(28, "MANDALORIAN_RAGE")]);
+        let mod_feat = label_only_2da(&[(5, "MOD_FIBER_ARMOUR")]);
         let mut mod_overrides = OverrideSource::new();
         add_2da_entry(&mut mod_overrides, "feat", &mod_feat);
         let mod_resolver = Resolver::new().with_source(ResolverSourceRef::Override(&mod_overrides));
@@ -1846,15 +2225,19 @@ mod tests {
         let vanilla = projection.snapshot(&mut vanilla_cache);
         let modded = projection.snapshot(&mut mod_cache);
 
-        match &vanilla.feats()[0] {
-            DecodedFeat::Unknown { feat_label, .. } => {
-                assert_eq!(feat_label.as_deref(), Some("POWER_ATTACK"));
-            }
-        }
+        assert!(matches!(
+            vanilla.feats()[0],
+            DecodedFeat::ArmourProfLight { feat_id: 5 }
+        ));
         match &modded.feats()[0] {
-            DecodedFeat::Unknown { feat_label, .. } => {
-                assert_eq!(feat_label.as_deref(), Some("MANDALORIAN_RAGE"));
+            DecodedFeat::Unknown {
+                feat_id,
+                feat_label,
+            } => {
+                assert_eq!(*feat_id, 5);
+                assert_eq!(feat_label.as_deref(), Some("MOD_FIBER_ARMOUR"));
             }
+            other => panic!("expected Unknown, got {other:?}"),
         }
     }
 }

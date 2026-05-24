@@ -611,12 +611,11 @@ fn load_optional_erf(
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     use rakata_core::ResRef;
     use rakata_core::{ResourceType, ResourceTypeCode};
     use rakata_formats::{write_erf_to_vec, write_rim_to_vec, ErfFileType};
+    use tempfile::TempDir;
 
     use super::{CompositeModule, CompositeModuleError, CompositeModuleSource};
 
@@ -660,18 +659,8 @@ mod tests {
         erf
     }
 
-    fn temp_test_dir() -> PathBuf {
-        let stamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system time before epoch")
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!(
-            "rakata_extract_composite_module_{}_{}",
-            std::process::id(),
-            stamp
-        ));
-        fs::create_dir_all(&dir).expect("failed to create temp test dir");
-        dir
+    fn temp_test_dir() -> TempDir {
+        TempDir::new().expect("create tempdir")
     }
 
     #[test]
@@ -801,7 +790,8 @@ mod tests {
 
     #[test]
     fn load_from_directory_parses_present_sources() {
-        let dir = temp_test_dir();
+        let temp = temp_test_dir();
+        let dir = temp.path();
         let root = "m01aa";
         let main_bytes = write_rim_to_vec(&sample_main_rim(b"main")).expect("main rim bytes");
         let supp_bytes =
@@ -812,20 +802,19 @@ mod tests {
         fs::write(dir.join(format!("{root}_s.rim")), supp_bytes).expect("write supplemental rim");
         fs::write(dir.join(format!("{root}_dlg.erf")), dlg_bytes).expect("write dialog erf");
 
-        let module = CompositeModule::load_from_directory(&dir, root).expect("load composite");
+        let module = CompositeModule::load_from_directory(dir, root).expect("load composite");
         let resref = ResRef::new("module").expect("valid resref");
         let resolved = module
             .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
             .expect("resource should resolve");
         assert_eq!(resolved.source, CompositeModuleSource::DialogErf);
         assert_eq!(resolved.data, b"dlg");
-
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn load_from_directory_prefers_mod_over_supplemental_fallback() {
-        let dir = temp_test_dir();
+        let temp = temp_test_dir();
+        let dir = temp.path();
         let root = "m01aa";
         let main_bytes = write_rim_to_vec(&sample_main_rim(b"main")).expect("main rim bytes");
         let supp_bytes =
@@ -836,7 +825,7 @@ mod tests {
         fs::write(dir.join(format!("{root}_s.rim")), supp_bytes).expect("write supplemental rim");
         fs::write(dir.join(format!("{root}.mod")), mod_bytes).expect("write module mod");
 
-        let module = CompositeModule::load_from_directory(&dir, root).expect("load composite");
+        let module = CompositeModule::load_from_directory(dir, root).expect("load composite");
         assert!(module.has_source(CompositeModuleSource::ModuleMod));
         assert!(!module.has_source(CompositeModuleSource::SupplementalRim));
 
@@ -846,13 +835,12 @@ mod tests {
             .expect("resource should resolve");
         assert_eq!(resolved.source, CompositeModuleSource::MainRim);
         assert_eq!(resolved.data, b"main");
-
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn load_from_directory_prefers_area_rim_over_main_rim() {
-        let dir = temp_test_dir();
+        let temp = temp_test_dir();
+        let dir = temp.path();
         let root = "m01aa";
         let main_bytes = write_rim_to_vec(&sample_main_rim(b"main")).expect("main rim bytes");
         let area_bytes = write_rim_to_vec(&sample_main_rim(b"area")).expect("area rim bytes");
@@ -860,7 +848,7 @@ mod tests {
         fs::write(dir.join(format!("{root}.rim")), main_bytes).expect("write main rim");
         fs::write(dir.join(format!("{root}_a.rim")), area_bytes).expect("write area rim");
 
-        let module = CompositeModule::load_from_directory(&dir, root).expect("load composite");
+        let module = CompositeModule::load_from_directory(dir, root).expect("load composite");
         assert!(module.has_source(CompositeModuleSource::AreaRim));
         assert!(!module.has_source(CompositeModuleSource::MainRim));
 
@@ -870,13 +858,12 @@ mod tests {
             .expect("resource should resolve");
         assert_eq!(resolved.source, CompositeModuleSource::AreaRim);
         assert_eq!(resolved.data, b"area");
-
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn load_from_directory_uses_area_extended_when_area_missing() {
-        let dir = temp_test_dir();
+        let temp = temp_test_dir();
+        let dir = temp.path();
         let root = "m01aa";
         let main_bytes = write_rim_to_vec(&sample_main_rim(b"main")).expect("main rim bytes");
         let area_extended_bytes =
@@ -886,7 +873,7 @@ mod tests {
         fs::write(dir.join(format!("{root}_adx.rim")), area_extended_bytes)
             .expect("write area-extended rim");
 
-        let module = CompositeModule::load_from_directory(&dir, root).expect("load composite");
+        let module = CompositeModule::load_from_directory(dir, root).expect("load composite");
         assert!(module.has_source(CompositeModuleSource::AreaExtendedRim));
         assert!(!module.has_source(CompositeModuleSource::AreaRim));
         assert!(!module.has_source(CompositeModuleSource::MainRim));
@@ -897,13 +884,12 @@ mod tests {
             .expect("resource should resolve");
         assert_eq!(resolved.source, CompositeModuleSource::AreaExtendedRim);
         assert_eq!(resolved.data, b"adx");
-
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn load_from_directory_prefers_area_over_area_extended() {
-        let dir = temp_test_dir();
+        let temp = temp_test_dir();
+        let dir = temp.path();
         let root = "m01aa";
         let area_bytes = write_rim_to_vec(&sample_main_rim(b"area")).expect("area rim bytes");
         let area_extended_bytes =
@@ -913,7 +899,7 @@ mod tests {
         fs::write(dir.join(format!("{root}_adx.rim")), area_extended_bytes)
             .expect("write area-extended rim");
 
-        let module = CompositeModule::load_from_directory(&dir, root).expect("load composite");
+        let module = CompositeModule::load_from_directory(dir, root).expect("load composite");
         assert!(module.has_source(CompositeModuleSource::AreaRim));
         assert!(!module.has_source(CompositeModuleSource::AreaExtendedRim));
 
@@ -923,32 +909,30 @@ mod tests {
             .expect("resource should resolve");
         assert_eq!(resolved.source, CompositeModuleSource::AreaRim);
         assert_eq!(resolved.data, b"area");
-
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn load_from_directory_matches_source_files_case_insensitively() {
-        let dir = temp_test_dir();
+        let temp = temp_test_dir();
+        let dir = temp.path();
         let root = "m01aa";
         let main_bytes = write_rim_to_vec(&sample_main_rim(b"main")).expect("main rim bytes");
 
         fs::write(dir.join("M01AA.RIM"), main_bytes).expect("write upper-case source file");
 
-        let module = CompositeModule::load_from_directory(&dir, root).expect("load composite");
+        let module = CompositeModule::load_from_directory(dir, root).expect("load composite");
         let resref = ResRef::new("module").expect("valid resref");
         let resolved = module
             .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
             .expect("resource should resolve");
         assert_eq!(resolved.source, CompositeModuleSource::MainRim);
         assert_eq!(resolved.data, b"main");
-
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn load_from_directory_uses_deterministic_case_collision_tiebreak() {
-        let dir = temp_test_dir();
+        let temp = temp_test_dir();
+        let dir = temp.path();
         let root = "m01aa";
         let lower_bytes = write_rim_to_vec(&sample_main_rim(b"lower")).expect("lower bytes");
         let upper_bytes = write_rim_to_vec(&sample_main_rim(b"upper")).expect("upper bytes");
@@ -956,11 +940,10 @@ mod tests {
         fs::write(dir.join("m01aa.rim"), lower_bytes).expect("write lower-case source file");
         // Some filesystems are case-insensitive and cannot store both names.
         if fs::write(dir.join("M01AA.RIM"), upper_bytes).is_err() {
-            let _ = fs::remove_dir_all(dir);
             return;
         }
 
-        let module = CompositeModule::load_from_directory(&dir, root).expect("load composite");
+        let module = CompositeModule::load_from_directory(dir, root).expect("load composite");
         let resref = ResRef::new("module").expect("valid resref");
         let resolved = module
             .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
@@ -969,7 +952,5 @@ mod tests {
         // Tie-break rule prefers lexicographically-first original name when
         // lowercase keys are equal (`M01AA.RIM` before `m01aa.rim`).
         assert_eq!(resolved.data, b"upper");
-
-        let _ = fs::remove_dir_all(dir);
     }
 }

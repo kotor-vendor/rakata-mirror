@@ -102,21 +102,8 @@ pub enum TalkTableError {
 mod tests {
     use super::*;
 
-    use std::time::{SystemTime, UNIX_EPOCH};
-
     use rakata_formats::{write_tlk_to_vec, TlkEntry};
-
-    fn unique_test_dir() -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system clock should be after unix epoch")
-            .as_nanos();
-        std::env::temp_dir().join(format!(
-            "rakata_extract_talktable_test_{}_{}",
-            std::process::id(),
-            nanos
-        ))
-    }
+    use tempfile::TempDir;
 
     #[test]
     fn reads_from_bytes_and_resolves_entries() {
@@ -152,14 +139,11 @@ mod tests {
         ));
         let bytes = write_tlk_to_vec(&tlk).expect("write tlk");
 
-        let root = unique_test_dir();
-        fs::create_dir_all(&root).expect("create test dir");
-        let path = root.join("dialog.tlk");
+        let temp = TempDir::new().expect("create tempdir");
+        let path = temp.path().join("dialog.tlk");
         fs::write(&path, bytes).expect("write fixture");
 
         let table = TalkTable::read_from_file(&path).expect("read talktable");
         assert_eq!(table.path(), Some(path.as_path()));
-
-        fs::remove_dir_all(root).expect("cleanup");
     }
 }

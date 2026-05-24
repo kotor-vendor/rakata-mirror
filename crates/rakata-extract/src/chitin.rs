@@ -76,22 +76,10 @@ mod tests {
     use super::*;
 
     use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     use rakata_core::{ResourceId, ResourceType};
     use rakata_formats::{write_bif_to_vec, write_key_to_vec, Bif};
-
-    fn unique_test_dir() -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system clock should be after unix epoch")
-            .as_nanos();
-        std::env::temp_dir().join(format!(
-            "rakata_extract_chitin_test_{}_{}",
-            std::process::id(),
-            nanos
-        ))
-    }
+    use tempfile::TempDir;
 
     #[test]
     fn loads_chitin_key_and_resolves_resource() {
@@ -115,21 +103,20 @@ mod tests {
         );
         let key_bytes = write_key_to_vec(&key).expect("write key");
 
-        let root = unique_test_dir();
+        let temp = TempDir::new().expect("create tempdir");
+        let root = temp.path();
         let data_dir = root.join("data");
         fs::create_dir_all(&data_dir).expect("create data dir");
         fs::write(data_dir.join("templates.bif"), bif_bytes).expect("write bif");
         fs::write(root.join("chitin.key"), key_bytes).expect("write key");
 
-        let chitin = Chitin::read_from_root(&root).expect("load chitin");
+        let chitin = Chitin::read_from_root(root).expect("load chitin");
         let resref = ResRef::new("p_bastila").expect("valid resref");
         let data = chitin
             .resource(&resref, resource_type)
             .expect("resolve")
             .expect("resource exists");
         assert_eq!(data, b"utc");
-
-        fs::remove_dir_all(root).expect("cleanup");
     }
 
     #[test]
@@ -154,20 +141,19 @@ mod tests {
         );
         let key_bytes = write_key_to_vec(&key).expect("write key");
 
-        let root = unique_test_dir();
+        let temp = TempDir::new().expect("create tempdir");
+        let root = temp.path();
         let data_dir = root.join("data");
         fs::create_dir_all(&data_dir).expect("create data dir");
         fs::write(data_dir.join("templates.bif"), bif_bytes).expect("write bif");
         fs::write(root.join("ChItIn.KeY"), key_bytes).expect("write key");
 
-        let chitin = Chitin::read_from_root(&root).expect("load chitin");
+        let chitin = Chitin::read_from_root(root).expect("load chitin");
         let resref = ResRef::new("p_bastila").expect("valid resref");
         let data = chitin
             .resource(&resref, resource_type)
             .expect("resolve")
             .expect("resource exists");
         assert_eq!(data, b"utc");
-
-        fs::remove_dir_all(root).expect("cleanup");
     }
 }

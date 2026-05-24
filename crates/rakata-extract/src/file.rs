@@ -109,46 +109,28 @@ impl FileResourceError {
 mod tests {
     use super::*;
 
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    fn unique_test_dir() -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system clock should be after unix epoch")
-            .as_nanos();
-        std::env::temp_dir().join(format!(
-            "rakata_extract_file_test_{}_{}",
-            std::process::id(),
-            nanos
-        ))
-    }
+    use tempfile::TempDir;
 
     #[test]
     fn reads_loose_resource_file() {
-        let root = unique_test_dir();
-        fs::create_dir_all(&root).expect("create test dir");
-        let path = root.join("p_bastila.utc");
+        let temp = TempDir::new().expect("create tempdir");
+        let path = temp.path().join("p_bastila.utc");
         fs::write(&path, b"abc").expect("write fixture");
 
         let file = ResourceFile::open(&path).expect("open file");
         assert_eq!(file.identifier().resname(), "p_bastila");
         assert_eq!(file.identifier().to_string(), "p_bastila.utc");
         assert_eq!(file.read_bytes().expect("read bytes"), b"abc");
-
-        fs::remove_dir_all(root).expect("cleanup");
     }
 
     #[test]
     fn read_resource_file_returns_data_and_identifier() {
-        let root = unique_test_dir();
-        fs::create_dir_all(&root).expect("create test dir");
-        let path = root.join("dialog.tlk");
+        let temp = TempDir::new().expect("create tempdir");
+        let path = temp.path().join("dialog.tlk");
         fs::write(&path, b"tlk").expect("write fixture");
 
         let loaded = read_resource_file(&path).expect("read resource file");
         assert_eq!(loaded.identifier.resname(), "dialog");
         assert_eq!(loaded.data, b"tlk");
-
-        fs::remove_dir_all(root).expect("cleanup");
     }
 }

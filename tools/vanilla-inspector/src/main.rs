@@ -59,9 +59,6 @@ fn main() {
             }
             mdl::MdlCommand::Corpus { quick } => mdl::corpus::run(game_dir, quick),
             mdl::MdlCommand::AsciiCorpus => mdl::ascii_corpus::run(game_dir),
-            mdl::MdlCommand::RewriteAll { output } => {
-                mdl::rewrite_all::run(game_dir, &output);
-            }
         },
         Command::Modules(cmd) => match cmd {
             modules::ModulesCommand::List => modules::list::run(game_dir),

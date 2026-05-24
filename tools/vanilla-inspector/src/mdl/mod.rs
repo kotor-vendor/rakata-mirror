@@ -5,7 +5,6 @@ pub mod compare;
 pub mod corpus;
 pub mod extract;
 pub mod inspect;
-pub mod rewrite_all;
 pub mod stats;
 
 use std::path::PathBuf;
@@ -41,9 +40,4 @@ pub enum MdlCommand {
     },
     /// ASCII roundtrip validation across the entire model corpus.
     AsciiCorpus,
-    /// Rewrite all MDL+MDX files through the reader/writer pipeline to an output directory.
-    RewriteAll {
-        /// Output directory for rewritten files.
-        output: PathBuf,
-    },
 }

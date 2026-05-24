@@ -64,7 +64,7 @@ mod tests {
     use super::*;
 
     use rakata_core::ResRef;
-    use rakata_extract::{OverrideSource, Resolver, ResolverSourceRef};
+    use rakata_extract::{OverrideSource, Resolver};
     use rakata_generics::ute::UteCreature;
 
     fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
@@ -125,7 +125,7 @@ mod tests {
         let utc = ResourceTypeCode::from(ResourceType::Utc);
         let overrides =
             override_source_with(&[("k_enter", ncs), ("k_hb", ncs), ("g_present", utc)]);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         assert!(lint(&ute, &ctx).is_empty());
     }

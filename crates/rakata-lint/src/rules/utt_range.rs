@@ -63,7 +63,7 @@ mod tests {
     use super::*;
 
     use rakata_core::{ResourceType, ResourceTypeCode};
-    use rakata_extract::{OverrideSource, Resolver, ResolverSourceRef};
+    use rakata_extract::{OverrideSource, Resolver};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
 
     fn portraits_fixture(row_count: usize) -> Vec<u8> {
@@ -105,7 +105,7 @@ mod tests {
     fn portrait_within_table_emits_no_diagnostic() {
         let utt = utt_with_portrait(40);
         let overrides = override_source_with_portraits(150);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utt, &mut ctx).is_empty());
     }
@@ -114,7 +114,7 @@ mod tests {
     fn portrait_out_of_range_emits_utt_008_error() {
         let utt = utt_with_portrait(900);
         let overrides = override_source_with_portraits(150);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utt, &mut ctx);
         assert_eq!(diags.len(), 1);

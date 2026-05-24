@@ -167,7 +167,7 @@ pub enum TwoDaCacheError {
 /// in one call, it should pull the typed primitives it needs out of
 /// the first borrow before requesting the next.
 pub struct TwoDaCache<'a> {
-    resolver: &'a Resolver<'a>,
+    resolver: &'a Resolver,
     cache: HashMap<TwoDaName, TwoDa>,
 }
 
@@ -178,7 +178,7 @@ impl<'a> TwoDaCache<'a> {
     /// caller is free to keep adding sources to the resolver before
     /// constructing the cache but must not mutate it through that
     /// reference once the cache exists.
-    pub fn new(resolver: &'a Resolver<'a>) -> Self {
+    pub fn new(resolver: &'a Resolver) -> Self {
         Self {
             resolver,
             cache: HashMap::new(),
@@ -272,7 +272,7 @@ pub mod tables {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::resolver::{OverrideSource, ResolverSourceRef};
+    use crate::resolver::OverrideSource;
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDaRow};
 
     #[test]
@@ -383,7 +383,7 @@ mod tests {
     fn twoda_loads_parses_and_caches_table_via_resolver() {
         let table = fixture_table();
         let overrides = override_with_table("appearance", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let loaded = cache.twoda("appearance").expect("must resolve and parse");
@@ -403,7 +403,7 @@ mod tests {
     fn twoda_canonicalises_name_so_case_does_not_split_cache() {
         let table = fixture_table();
         let overrides = override_with_table("appearance", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let lower = std::ptr::from_ref(cache.twoda("appearance").expect("must resolve"));
@@ -425,7 +425,7 @@ mod tests {
                 "test",
             )
             .expect("add override entry");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let err = cache.twoda("broken").expect_err("invalid bytes must error");
@@ -448,7 +448,7 @@ mod tests {
         // have reached by passing the literal directly.
         let table = fixture_table();
         let overrides = override_with_table("appearance", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let name = TwoDaName::new("appearance").expect("valid name");
@@ -486,7 +486,7 @@ mod tests {
         // literal at the call site.
         let table = fixture_table();
         let overrides = override_with_table("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let via_constant = std::ptr::from_ref(

@@ -79,7 +79,7 @@ mod tests {
     use super::*;
 
     use rakata_core::ResRef;
-    use rakata_extract::{OverrideSource, Resolver, ResolverSourceRef};
+    use rakata_extract::{OverrideSource, Resolver};
     use rakata_generics::ifo::IfoArea;
 
     fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
@@ -150,7 +150,7 @@ mod tests {
         let are = ResourceTypeCode::from(ResourceType::Are);
         let ncs = ResourceTypeCode::from(ResourceType::Ncs);
         let overrides = override_source_with(&[("start_area", are), ("k_start", ncs)]);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         assert!(lint(&ifo, &ctx).is_empty());
     }

@@ -1950,7 +1950,7 @@ mod tests {
     use super::*;
     use crate::uti::UtiProperty;
     use rakata_core::{ResourceType, ResourceTypeCode};
-    use rakata_extract::{OverrideSource, Resolver, ResolverSourceRef};
+    use rakata_extract::{OverrideSource, Resolver};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
 
     fn property(property_name: u16, subtype: u16) -> UtiProperty {
@@ -2063,7 +2063,7 @@ mod tests {
         // properties end up in `Unknown` carrying the resolved label.
         let table = itempropdef_with_labels(&[(0, "Test_Kind_A"), (7, "Test_Kind_B")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -2089,7 +2089,7 @@ mod tests {
         // routes to Unknown.
         let table = itempropdef_with_labels(&[(0, "Test_Kind_A"), (1, "Test_Kind_B")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -2132,7 +2132,7 @@ mod tests {
         // the mod's label preserved.
         let table = itempropdef_with_labels(&[(200, "FakeMod_GrantsCookies")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -2172,7 +2172,7 @@ mod tests {
         // variant rather than Unknown.
         let table = itempropdef_with_labels(&[(0, "Ability")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut shaped = property(0, 2);
@@ -2206,7 +2206,7 @@ mod tests {
         // subtype id passes through.
         let table = itempropdef_with_labels(&[(0, "Ability")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -2237,7 +2237,7 @@ mod tests {
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "iprp_abilities", &abilities);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::AbilityBonus {
@@ -2256,7 +2256,7 @@ mod tests {
         // the typed SaveBonus variant rather than Unknown.
         let table = itempropdef_with_labels(&[(26, "ImprovedSavingThrows")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut shaped = property(26, 1);
@@ -2290,7 +2290,7 @@ mod tests {
         // subtype id passes through.
         let table = itempropdef_with_labels(&[(26, "ImprovedSavingThrows")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -2320,7 +2320,7 @@ mod tests {
             (34, "ReducedSpecificSavingThrow"),
         ]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -2362,7 +2362,7 @@ mod tests {
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "iprp_saveelement", &saveelement);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::SaveBonus {
@@ -2394,7 +2394,7 @@ mod tests {
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "iprp_saveelement", &saveelement);
         add_2da_entry(&mut overrides, "iprp_savingthrow", &savingthrow);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let specific_bonus = DecodedProperty::SaveBonusSpecific {
@@ -2438,7 +2438,7 @@ mod tests {
         // variant rather than Unknown.
         let table = itempropdef_with_labels(&[(11, "Damage")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut shaped = property(11, 5);
@@ -2476,7 +2476,7 @@ mod tests {
         // elsewhere; this test focuses on the prefix-trap case.
         let table = itempropdef_with_labels(&[(18, "Damage_Vulnerability")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -2495,7 +2495,7 @@ mod tests {
     fn damage_immunity_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(14, "DamageImmunity")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -2522,7 +2522,7 @@ mod tests {
         // that's what the decoder must match.
         let table = itempropdef_with_labels(&[(17, "DamageResist")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -2551,7 +2551,7 @@ mod tests {
         // it to Unknown until it gets its own typed variant.
         let table = itempropdef_with_labels(&[(16, "DamageReduced")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -2586,7 +2586,7 @@ mod tests {
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "iprp_damagetype", &damagetype);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let bonus = DecodedProperty::DamageBonus {
@@ -2625,7 +2625,7 @@ mod tests {
         // even though the engine ignores it.
         let table = itempropdef_with_labels(&[(1, "Armor")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut shaped = property(1, 0);
@@ -2664,7 +2664,7 @@ mod tests {
             (4, "ArmorRacialGroup"),
         ]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -2685,7 +2685,7 @@ mod tests {
     fn enhancement_bonus_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(5, "Enhancement")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut shaped = property(5, 0);
@@ -2722,7 +2722,7 @@ mod tests {
             (7, "EnhancementRacialGroup"),
         ]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -2749,7 +2749,7 @@ mod tests {
         // the effect's magnitude / DC / duration).
         let table = itempropdef_with_labels(&[(32, "OnHit")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut shaped = property(32, 4);
@@ -2788,7 +2788,7 @@ mod tests {
         // kind that the OnHit arm must not absorb.
         let table = itempropdef_with_labels(&[(48, "OnMonsterHit")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -2810,7 +2810,7 @@ mod tests {
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "iprp_onhit", &onhit);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::OnHit {
@@ -2831,7 +2831,7 @@ mod tests {
         // valid row index against some unrelated table.
         let propdef = itempropdef_with_subtypes(&[(1, "Armor", "")]);
         let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::AcBonus {
@@ -2861,7 +2861,7 @@ mod tests {
         // defaults apply: useable = true, uses_per_day = None.
         let table = itempropdef_with_labels(&[(10, "CastSpell")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut shaped = active_property(10, 42);
@@ -2899,7 +2899,7 @@ mod tests {
         // engine treats the item as inactive in that case.
         let table = itempropdef_with_labels(&[(10, "CastSpell")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut shaped = active_property(10, 0);
@@ -2923,7 +2923,7 @@ mod tests {
         // A non-sentinel cap passes through as Some(N).
         let table = itempropdef_with_labels(&[(10, "CastSpell")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut sentinel = active_property(10, 0);
@@ -2954,7 +2954,7 @@ mod tests {
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "spells", &spells);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::CastSpell {
@@ -2975,7 +2975,7 @@ mod tests {
     fn trap_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(46, "Trap")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut shaped = active_property(46, 2);
@@ -3009,7 +3009,7 @@ mod tests {
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "traps", &traps);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::Trap {
@@ -3034,7 +3034,7 @@ mod tests {
         // Useable, uses_per_day = None for the 0xFF sentinel).
         let table = itempropdef_with_labels(&[(37, "ThievesTools")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut shaped = active_property(37, 0);
@@ -3072,7 +3072,7 @@ mod tests {
         // against an unrelated table.
         let propdef = itempropdef_with_subtypes(&[(37, "ThievesTools", "")]);
         let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::ThievesTools {
@@ -3095,7 +3095,7 @@ mod tests {
         // matches the verbatim vanilla label.
         let table = itempropdef_with_labels(&[(53, "Computer_Spike")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut shaped = active_property(53, 0);
@@ -3131,7 +3131,7 @@ mod tests {
     fn computer_spike_subtype_label_returns_none_for_subtypeless_property() {
         let propdef = itempropdef_with_subtypes(&[(53, "Computer_Spike", "")]);
         let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::ComputerSpike {
@@ -3151,7 +3151,7 @@ mod tests {
         // The decoder routes that property to AttackBonus.
         let table = itempropdef_with_labels(&[(38, "AttackBonus")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut shaped = property(38, 0);
@@ -3190,7 +3190,7 @@ mod tests {
             (40, "AttackBonusRacialGroup"),
         ]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3213,7 +3213,7 @@ mod tests {
     fn keen_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(28, "Keen")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3235,7 +3235,7 @@ mod tests {
         // dispatch matches the underscored form verbatim.
         let table = itempropdef_with_labels(&[(49, "Massive_Criticals")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3254,7 +3254,7 @@ mod tests {
     fn blaster_bolt_deflect_increase_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(55, "Blaster_Bolt_Deflect_Increase")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3280,7 +3280,7 @@ mod tests {
         // normalized forms.
         let table = itempropdef_with_labels(&[(56, "Blaster_Bolt_Defect_Decrease")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3304,7 +3304,7 @@ mod tests {
         // dispatch matches that exact spelling.
         let table = itempropdef_with_labels(&[(51, "Monster_damage")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3332,7 +3332,7 @@ mod tests {
             (55, "Blaster_Bolt_Deflect_Increase", ""),
         ]);
         let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         for prop in [
@@ -3378,7 +3378,7 @@ mod tests {
     fn bonus_feats_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(9, "BonusFeats")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3403,7 +3403,7 @@ mod tests {
     fn immunity_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(24, "Immunity")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3428,7 +3428,7 @@ mod tests {
     fn skill_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(36, "Skill")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3457,7 +3457,7 @@ mod tests {
         // must not absorb it.
         let table = itempropdef_with_labels(&[(21, "DecreasedSkill")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3491,7 +3491,7 @@ mod tests {
         add_2da_entry(&mut overrides, "feat", &feats);
         add_2da_entry(&mut overrides, "iprp_immunity", &immunities);
         add_2da_entry(&mut overrides, "skills", &skills);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let feat = DecodedProperty::BonusFeats {
@@ -3533,7 +3533,7 @@ mod tests {
         // feat row as subtype.
         let table = itempropdef_with_labels(&[(57, "Use_Limitation_Feat")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3558,7 +3558,7 @@ mod tests {
     fn use_limitation_racial_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(45, "UseLimitationRacial")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3583,7 +3583,7 @@ mod tests {
     fn use_limitation_alignment_group_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(43, "UseLimitationAlignmentGroup")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3615,7 +3615,7 @@ mod tests {
         // use-limitation arms must not absorb it.
         let table = itempropdef_with_labels(&[(44, "UseLimitationClass")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3634,7 +3634,7 @@ mod tests {
     fn damage_racial_group_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(13, "DamageRacialGroup")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut shaped = property(13, 3);
@@ -3665,7 +3665,7 @@ mod tests {
     fn damage_alignment_group_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(12, "DamageAlignmentGroup")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3690,7 +3690,7 @@ mod tests {
     fn enhancement_racial_group_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(7, "EnhancementRacialGroup")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3729,7 +3729,7 @@ mod tests {
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "racialtypes", &racial);
         add_2da_entry(&mut overrides, "iprp_aligngrp", &aligngrp);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let damage_racial = DecodedProperty::DamageRacialGroup {
@@ -3785,7 +3785,7 @@ mod tests {
         add_2da_entry(&mut overrides, "iprp_aligngrp", &aligngrp);
         add_2da_entry(&mut overrides, "racialtypes", &racial);
         add_2da_entry(&mut overrides, "feat", &feats);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let alignment = DecodedProperty::UseLimitationAlignmentGroup {
@@ -3836,7 +3836,7 @@ mod tests {
             (59, "Disguise"),
         ]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -3896,7 +3896,7 @@ mod tests {
             (54, "Regeneration_Force_Points", ""),
         ]);
         let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         for prop in [
@@ -3951,7 +3951,7 @@ mod tests {
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "appearance", &appearance);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::Disguise {
@@ -3982,7 +3982,7 @@ mod tests {
             (47, "True_Seeing"),
         ]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let mut light_prop = property(29, 0);
@@ -4045,7 +4045,7 @@ mod tests {
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "iprp_aligngrp", &aligngrp);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let enhancement = DecodedProperty::EnhancementAlignmentGroup {
@@ -4077,7 +4077,7 @@ mod tests {
         // SubTypeResRef in vanilla; the helper must return None.
         let propdef = itempropdef_with_subtypes(&[(29, "Light", ""), (47, "True_Seeing", "")]);
         let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let light = DecodedProperty::Light {
@@ -4119,7 +4119,7 @@ mod tests {
             (56, "Blaster_Bolt_Defect_Decrease"),
         ]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -4295,7 +4295,7 @@ mod tests {
         // Queries should behave as if the table were missing.
         let table = baseitems_with_rows(&[(2, "2", "1", "0x00030", "0")]);
         let overrides = override_with_2da("baseitems", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -4316,7 +4316,7 @@ mod tests {
         let table =
             baseitems_with_rows(&[(2, "2", "1", "0x00030", "0"), (35, "", "1", "0x00018", "0")]);
         let overrides = override_with_2da("baseitems", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let weapon = Uti {
@@ -4342,7 +4342,7 @@ mod tests {
             (35, "0", "1", "0x00018", "0"),
         ]);
         let overrides = override_with_2da("baseitems", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let stim = Uti {
@@ -4369,7 +4369,7 @@ mod tests {
             (4, "2", "1", "00030", "0"),
         ]);
         let overrides = override_with_2da("baseitems", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         for base in [2, 3, 4] {
@@ -4389,7 +4389,7 @@ mod tests {
             (75, "0", "1", "0x00400", "2"),
         ]);
         let overrides = override_with_2da("baseitems", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         for (base, expected) in [(2, 0_u8), (38, 1), (75, 2)] {
@@ -4415,7 +4415,7 @@ mod tests {
             (57, "Use_Limitation_Feat"),
         ]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -4447,7 +4447,7 @@ mod tests {
         // none of the other filters.
         let table = itempropdef_with_labels(&[(0, "Ability")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -4487,7 +4487,7 @@ mod tests {
             (17, "DamageResist"),
         ]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         for row in [11_u16, 12, 13, 14, 15, 17] {
@@ -4509,7 +4509,7 @@ mod tests {
         // Unknown; no filter family includes Unknown.
         let table = itempropdef_with_labels(&[(200, "FakeMod_GrantsCookies")]);
         let overrides = override_with_2da("itempropdef", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -4561,7 +4561,7 @@ mod tests {
         // crashing or surfacing garbage.
         let table = baseitems_with_rows(&[(2, "junk", "stuff", "not-hex", "wat")]);
         let overrides = override_with_2da("baseitems", &table);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let uti = Uti {
@@ -4633,7 +4633,7 @@ mod tests {
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "iprp_damagecost", &damagecost);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::Unknown {
@@ -4655,7 +4655,7 @@ mod tests {
         let propdef = itempropdef_with_subtypes(&[(7, "Light", "")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::Unknown {
@@ -4677,7 +4677,7 @@ mod tests {
         let propdef = itempropdef_with_subtypes(&[(0, "Ability", "iprp_abilities")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::Unknown {
@@ -4699,7 +4699,7 @@ mod tests {
         let propdef = itempropdef_with_subtypes(&[(7, "Damage", "iprp_damagecost")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::Unknown {
@@ -4722,7 +4722,7 @@ mod tests {
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "iprp_damagecost", &damagecost);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::Unknown {
@@ -4765,7 +4765,7 @@ mod tests {
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "iprp_damagecost", &damagecost);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let prop = DecodedProperty::Unknown {
@@ -4836,7 +4836,7 @@ mod tests {
         };
         let baseitems = baseitems_with_rows(&[(0, "5", "0", "0x0010", "3")]);
         let overrides = override_with_2da("baseitems", &baseitems);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let projection = uti.project(None);
@@ -4861,15 +4861,14 @@ mod tests {
 
         let vanilla_baseitems = baseitems_with_rows(&[(0, "5", "0", "0x0010", "3")]);
         let vanilla_overrides = override_with_2da("baseitems", &vanilla_baseitems);
-        let vanilla_resolver =
-            Resolver::new().with_source(ResolverSourceRef::Override(&vanilla_overrides));
+        let vanilla_resolver = Resolver::new().with_override(vanilla_overrides);
         let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
 
         // Mod rebalances the row so the same base_item id is no
         // longer wielded as a weapon (weaponwield = 0).
         let mod_baseitems = baseitems_with_rows(&[(0, "0", "10", "0x0000", "0")]);
         let mod_overrides = override_with_2da("baseitems", &mod_baseitems);
-        let mod_resolver = Resolver::new().with_source(ResolverSourceRef::Override(&mod_overrides));
+        let mod_resolver = Resolver::new().with_override(mod_overrides);
         let mut mod_cache = TwoDaCache::new(&mod_resolver);
 
         let projection = uti.project(None);
@@ -4898,7 +4897,7 @@ mod tests {
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "baseitems", &baseitems);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
 
         let mut sugar_cache = TwoDaCache::new(&resolver);
         let sugar = uti.snapshot(&mut sugar_cache);
@@ -5004,7 +5003,7 @@ mod tests {
         };
         let propdef = itempropdef_with_labels(&[(11, "Damage")]);
         let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = uti.snapshot(&mut cache);
@@ -5030,7 +5029,7 @@ mod tests {
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "iprp_bonuscost", &bonuscost);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = uti.snapshot(&mut cache);
@@ -5050,7 +5049,7 @@ mod tests {
         };
         let propdef = itempropdef_with_labels(&[(0, "Ability")]);
         let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = uti.snapshot(&mut cache);
@@ -5075,7 +5074,7 @@ mod tests {
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "iprp_costtable", &costtable);
         add_2da_entry(&mut overrides, "iprp_immuncost", &immuncost);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = uti.snapshot(&mut cache);
@@ -5100,7 +5099,7 @@ mod tests {
         add_2da_entry(&mut overrides, "itempropdef", &propdef);
         add_2da_entry(&mut overrides, "iprp_costtable", &costtable);
         add_2da_entry(&mut overrides, "mod_immuncost", &modded_cost);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = uti.snapshot(&mut cache);
@@ -5130,7 +5129,7 @@ mod tests {
         add_2da_entry(&mut overrides, "iprp_bonuscost", &bonuscost);
         add_2da_entry(&mut overrides, "iprp_costtable", &costtable);
         add_2da_entry(&mut overrides, "iprp_immuncost", &immuncost);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = uti.snapshot(&mut cache);
@@ -5158,14 +5157,13 @@ mod tests {
         let mut vanilla_overrides = OverrideSource::new();
         add_2da_entry(&mut vanilla_overrides, "itempropdef", &propdef);
         add_2da_entry(&mut vanilla_overrides, "iprp_bonuscost", &vanilla_bonus);
-        let vanilla_resolver =
-            Resolver::new().with_source(ResolverSourceRef::Override(&vanilla_overrides));
+        let vanilla_resolver = Resolver::new().with_override(vanilla_overrides);
 
         let mod_bonus = cost_value_2da(&[(4, 6)]); // Mod rebalances row 4 from +2 to +6.
         let mut mod_overrides = OverrideSource::new();
         add_2da_entry(&mut mod_overrides, "itempropdef", &propdef);
         add_2da_entry(&mut mod_overrides, "iprp_bonuscost", &mod_bonus);
-        let mod_resolver = Resolver::new().with_source(ResolverSourceRef::Override(&mod_overrides));
+        let mod_resolver = Resolver::new().with_override(mod_overrides);
 
         let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
         let mut mod_cache = TwoDaCache::new(&mod_resolver);

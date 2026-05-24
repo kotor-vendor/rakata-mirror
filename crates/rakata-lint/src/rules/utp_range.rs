@@ -129,7 +129,7 @@ mod tests {
     use super::*;
 
     use rakata_core::{ResourceType, ResourceTypeCode};
-    use rakata_extract::{OverrideSource, Resolver, ResolverSourceRef};
+    use rakata_extract::{OverrideSource, Resolver};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
 
     fn placeables_fixture(row_count: usize) -> Vec<u8> {
@@ -171,7 +171,7 @@ mod tests {
     fn appearance_within_table_emits_no_diagnostic() {
         let utp = utp_with_appearance(50);
         let overrides = override_source_with_placeables(200);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utp, &mut ctx).is_empty());
     }
@@ -180,7 +180,7 @@ mod tests {
     fn appearance_out_of_range_emits_utp_006_error() {
         let utp = utp_with_appearance(999);
         let overrides = override_source_with_placeables(200);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utp, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -210,7 +210,7 @@ mod tests {
                 "test",
             )
             .expect("add corrupted entry");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utp, &mut ctx);
         assert_eq!(diags.len(), 1);
@@ -244,7 +244,7 @@ mod tests {
                 "test",
             )
             .expect("add portraits");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utp, &mut ctx);
         let portrait_diags: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTP-007").collect();

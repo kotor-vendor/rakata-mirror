@@ -1,33 +1,40 @@
-//! Shared resource resolver for ordered source families.
+//! Tiered, owned resource resolver mirroring the engine's resolution
+//! hierarchy.
 //!
-//! The resolver composes multiple source families and performs first-match
-//! lookups for `(resref, type)` in the provided precedence order.
+//! [`Resolver`] mounts a game install with [`Resolver::from_game_root`]
+//! (loading `chitin.key` and the `Override/` directory) and walks
+//! tiers from highest to lowest precedence to satisfy each
+//! `(resref, type)` query. The active module tier and a future save
+//! tier slot in at the top.
 //!
-//! ## Initial Source Families
-//! - Override (in-memory source model)
-//! - Composite module (`.rim`, `_s.rim`, `_dlg.erf`)
-//! - KEY/BIF archive pair
+//! ## Tier precedence (highest first)
+//! 1. Extra overrides (caller-pushed [`OverrideSource`]s; last pushed
+//!    wins among them) via [`Resolver::push_override`] /
+//!    [`Resolver::with_override`].
+//! 2. Active module (composite of `.rim`, `_s.rim`, `_dlg.erf`,
+//!    `.mod`). Public load API arrives in a follow-up phase.
+//! 3. Install `Override/` directory ([`OverrideSource::load_from_directory`]).
+//! 4. `chitin.key` / BIFs (seek-based read through [`Chitin`]).
 //!
-//! ## Texture Sidecar Helper
-//! - `Resolver::resolve_texture_with_txi` resolves a texture resource and then
-//!   resolves an optional same-`resref` `TXI` sidecar using independent global
-//!   source precedence ordering (no same-container/source coupling).
-//! - `Resolver::resolve_tpc_with_txi_handoff` resolves and parses TPC container
-//!   data, exposing header/payload/footer plus conservative embedded-body hints.
-//!
-//! ## Model Companion Helper
-//! - `Resolver::resolve_mdl_with_mdx` resolves an MDL model resource and then
-//!   resolves an optional same-`resref` MDX vertex data companion using
-//!   independent global source precedence.
-//! - `Resolver::resolve_mdl_with_mdx_handoff` resolves and parses the MDL model
-//!   (with MDX vertex data applied if available).
+//! ## Sidecar Helpers
+//! - [`Resolver::resolve_texture_with_txi`] resolves a texture and
+//!   then resolves an optional same-`resref` `TXI` sidecar via an
+//!   independent tier walk (no same-container coupling).
+//! - [`Resolver::resolve_tpc_with_txi_handoff`] parses the TPC
+//!   container and exposes header/payload/footer plus an embedded
+//!   payload hint.
+//! - [`Resolver::resolve_mdl_with_mdx`] / `_handoff` do the same
+//!   for MDL plus optional MDX vertex data.
 //!
 //! ## Case Sensitivity Policy
-//! - Queries are case-insensitive via canonical `ResRef` normalization.
-//! - Override collision handling is deterministic:
-//! - canonical key: `(lowercase_resref, resource_type)`
-//! - tie-break: keep first entry after deterministic source-label sorting
-//! - later duplicates are retained in collision metadata and ignored for lookup
+//! - Queries are case-insensitive via canonical [`ResRef`]
+//!   normalisation.
+//! - Override collisions resolve deterministically:
+//!   - canonical key: `(lowercase_resref, resource_type)`
+//!   - tie-break: keep first entry after sorted source-label
+//!     comparison
+//!   - later duplicates are retained in collision metadata and
+//!     ignored for lookup
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -38,35 +45,27 @@ use rakata_core::fs::find_case_insensitive_directory;
 use rakata_core::{ResRef, ResRefError};
 use rakata_core::{ResourceId, ResourceType, ResourceTypeCode};
 use rakata_formats::{
-    read_dds_from_bytes, read_mdl_from_bytes, read_tga_from_bytes, read_tpc_from_bytes, Bif, Key,
-    Mdl, MdlError, Tpc, TpcBinaryError,
+    read_dds_from_bytes, read_mdl_from_bytes, read_tga_from_bytes, read_tpc_from_bytes, Mdl,
+    MdlError, Tpc, TpcBinaryError,
 };
 use thiserror::Error;
 
+use crate::chitin::{Chitin, ChitinError};
 use crate::composite_module::{CompositeModule, CompositeModuleSource};
-use crate::keyfile::KeyFile;
 
 use crate::util::{cmp_ascii_case_insensitive, trace_debug};
-
-/// High-level source family used by the shared resolver.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ResolverSourceFamily {
-    /// Override source family.
-    Override,
-    /// Composite module source family.
-    CompositeModule,
-    /// KEY/BIF source family.
-    KeyBif,
-}
 
 /// Concrete provenance for a resolved resource.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ResolutionProvenance {
-    /// Resource came from an override entry.
+    /// Resource came from an override entry (the install's
+    /// `Override/` directory or a caller-pushed extra
+    /// [`OverrideSource`]).
     Override,
     /// Resource came from one composite module part.
     Composite(CompositeModuleSource),
-    /// Resource came from KEY/BIF lookup.
+    /// Resource came from KEY/BIF lookup (the install's
+    /// `chitin.key`).
     KeyBif {
         /// BIF index selected from KEY packed resource ID.
         bif_index: u32,
@@ -76,12 +75,12 @@ pub enum ResolutionProvenance {
 }
 
 impl ResolutionProvenance {
-    /// Returns the high-level source family for this provenance.
-    pub fn family(self) -> ResolverSourceFamily {
+    /// Returns `true` when this hit came from an override entry.
+    pub fn is_override(self) -> bool {
         match self {
-            Self::Override => ResolverSourceFamily::Override,
-            Self::Composite(_) => ResolverSourceFamily::CompositeModule,
-            Self::KeyBif { .. } => ResolverSourceFamily::KeyBif,
+            Self::Override => true,
+            Self::Composite(_) => false,
+            Self::KeyBif { .. } => false,
         }
     }
 }
@@ -423,200 +422,181 @@ impl OverrideSource {
     }
 }
 
-/// One BIF binding used by [`KeyBifSource`].
-#[derive(Debug, Clone, Copy)]
-pub struct KeyBifBinding<'a> {
-    /// BIF index from KEY `resource_id`.
-    pub bif_index: u32,
-    /// BIF archive value for that index.
-    pub bif: &'a Bif,
-}
-
-/// KEY/BIF resolver source family.
+/// Tiered, owned resource resolver modelling the engine's resolution
+/// hierarchy.
 ///
-/// This adapter resolves `(resref, type)` by:
-/// 1. looking up the entry in KEY (case-insensitive on resref),
-/// 2. extracting `(bif_index, resource_id)` from that key entry,
-/// 3. reading payload bytes from the matching BIF.
-#[derive(Debug, Clone)]
-pub struct KeyBifSource<'a> {
-    key: &'a Key,
-    bifs: Vec<KeyBifBinding<'a>>,
-    /// O(1) KEY resource index: `(lowercase_resref, type) -> Vec index`.
-    key_resource_index: HashMap<(ResRef, ResourceTypeCode), usize>,
-    /// O(1) BIF binding index: `bif_index -> Vec index` in `self.bifs`.
-    bif_binding_index: HashMap<u32, usize>,
+/// Tiers, highest precedence first:
+/// 1. Extra overrides pushed by the caller (last-pushed wins among
+///    them) via [`Self::push_override`] / [`Self::with_override`].
+/// 2. Active module (`CompositeModule`), set in a later phase via
+///    `load_module` / `unload_module`.
+/// 3. The game install's `Override/` directory loaded at
+///    [`Self::from_game_root`] time.
+/// 4. `chitin.key` / BIFs.
+///
+/// Build with [`Self::new`] for tests / synthetic setups, or
+/// [`Self::from_game_root`] to mount a real game install's chitin
+/// + Override/ tier.
+#[derive(Debug, Clone, Default)]
+pub struct Resolver {
+    game_root: Option<PathBuf>,
+    chitin: Option<Chitin>,
+    override_dir: OverrideSource,
+    extra_overrides: Vec<OverrideSource>,
+    active_module: Option<CompositeModule>,
 }
 
-impl<'a> KeyBifSource<'a> {
-    /// Creates a KEY/BIF source bound to one KEY index.
-    pub fn new(key: &'a Key) -> Self {
-        let key_resource_index = build_key_resource_index_from_key(key);
-        Self {
-            key,
-            bifs: Vec::new(),
-            key_resource_index,
-            bif_binding_index: HashMap::new(),
-        }
+impl Resolver {
+    /// Creates an empty resolver.
+    ///
+    /// All tiers start empty. Useful for tests and synthetic setups
+    /// where the caller controls exactly what's in scope.
+    pub fn new() -> Self {
+        Self::default()
     }
 
-    /// Returns the KEY index bound to this source.
-    pub fn key(&self) -> &'a Key {
-        self.key
+    /// Creates a resolver mounted on a game install.
+    ///
+    /// Loads `chitin.key` from `<game_root>/chitin.key` (matched
+    /// case-insensitively) and the `Override/` directory if present
+    /// (also matched case-insensitively). The active module starts
+    /// empty.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", fields(game_root = %game_root.as_ref().display())))]
+    pub fn from_game_root(game_root: impl AsRef<Path>) -> Result<Self, ResolverError> {
+        let game_root = game_root.as_ref().to_path_buf();
+        let chitin = Chitin::read_from_root(&game_root)?;
+        let override_path = game_root.join("override");
+        let override_dir = OverrideSource::load_from_directory(&override_path)?;
+        trace_debug!(
+            override_entries = override_dir.len(),
+            "resolver mounted on game root"
+        );
+        Ok(Self {
+            game_root: Some(game_root),
+            chitin: Some(chitin),
+            override_dir,
+            extra_overrides: Vec::new(),
+            active_module: None,
+        })
     }
 
-    /// Returns all registered BIF bindings.
-    pub fn bifs(&self) -> &[KeyBifBinding<'a>] {
-        &self.bifs
+    /// Returns the game root the resolver was built from, when
+    /// applicable.
+    pub fn game_root(&self) -> Option<&Path> {
+        self.game_root.as_deref()
     }
 
-    /// Appends one BIF binding.
-    pub fn push_bif(&mut self, bif_index: u32, bif: &'a Bif) {
-        let vec_index = self.bifs.len();
-        self.bifs.push(KeyBifBinding { bif_index, bif });
-        self.bif_binding_index.entry(bif_index).or_insert(vec_index);
+    /// Returns the loaded `chitin.key` wrapper, when present.
+    pub fn chitin(&self) -> Option<&Chitin> {
+        self.chitin.as_ref()
     }
 
-    /// Appends one BIF binding and returns `self`.
-    pub fn with_bif(mut self, bif_index: u32, bif: &'a Bif) -> Self {
-        self.push_bif(bif_index, bif);
+    /// Returns the `Override/` directory contents (empty when no
+    /// directory was loaded).
+    pub fn override_dir(&self) -> &OverrideSource {
+        &self.override_dir
+    }
+
+    /// Returns extra overrides pushed by the caller, in push order.
+    /// The last entry has the highest precedence.
+    pub fn extra_overrides(&self) -> &[OverrideSource] {
+        &self.extra_overrides
+    }
+
+    /// Returns the currently active module, when any.
+    pub fn active_module(&self) -> Option<&CompositeModule> {
+        self.active_module.as_ref()
+    }
+
+    /// Layers an extra override source on top of the existing tiers.
+    ///
+    /// Subsequent pushes stack: the last `push_override` call has
+    /// the highest precedence among extras.
+    pub fn push_override(&mut self, source: OverrideSource) {
+        self.extra_overrides.push(source);
+    }
+
+    /// Layers an extra override source on top and returns `self`
+    /// (builder form of [`Self::push_override`]).
+    pub fn with_override(mut self, source: OverrideSource) -> Self {
+        self.push_override(source);
         self
     }
 
-    fn bif_for_index(&self, bif_index: u32) -> Option<&'a Bif> {
-        let &vec_index = self.bif_binding_index.get(&bif_index)?;
-        self.bifs.get(vec_index).map(|binding| binding.bif)
-    }
-
-    /// Resolves one resource using KEY/BIF metadata.
+    /// Resolves one resource using tier precedence.
+    ///
+    /// Walks tiers from highest to lowest. Returns the first hit.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref, resource_type = resource_type.raw_id())))]
     pub fn resolve(
         &self,
         resref: &ResRef,
         resource_type: ResourceTypeCode,
-    ) -> Option<(u32, ResourceId, &'a [u8])> {
-        let &key_index = self.key_resource_index.get(&(*resref, resource_type))?;
-        let key_entry = self.key.resources.get(key_index)?;
-        let bif_index = key_entry.bif_index();
-        let bif = self.bif_for_index(bif_index)?;
-        let data = bif.resource_by_id(key_entry.resource_id)?;
-        trace_debug!(
-            bif_index,
-            resource_id = key_entry.resource_id.raw(),
-            data_len = data.len(),
-            "key/bif lookup resolved"
-        );
-        Some((bif_index, key_entry.resource_id, data))
-    }
-}
-
-/// Borrowed resolver source reference.
-#[derive(Debug, Clone, Copy)]
-pub enum ResolverSourceRef<'a> {
-    /// Override source reference.
-    Override(&'a OverrideSource),
-    /// Composite module source reference.
-    CompositeModule(&'a CompositeModule),
-    /// KEY/BIF in-memory source reference (requires all BIFs loaded in memory).
-    KeyBif(&'a KeyBifSource<'a>),
-    /// KEY/BIF seek-based source reference (reads individual resources from
-    /// disk on demand, without loading entire BIF files into memory).
-    KeyFile(&'a KeyFile),
-}
-
-/// Shared ordered resolver.
-#[derive(Debug, Clone, Default)]
-pub struct Resolver<'a> {
-    sources: Vec<ResolverSourceRef<'a>>,
-}
-
-impl<'a> Resolver<'a> {
-    /// Creates an empty resolver.
-    pub fn new() -> Self {
-        Self {
-            sources: Vec::new(),
-        }
-    }
-
-    /// Returns all configured source references in precedence order.
-    pub fn sources(&self) -> &[ResolverSourceRef<'a>] {
-        &self.sources
-    }
-
-    /// Appends one source reference.
-    pub fn push_source(&mut self, source: ResolverSourceRef<'a>) {
-        self.sources.push(source);
-    }
-
-    /// Appends one source and returns `self`.
-    pub fn with_source(mut self, source: ResolverSourceRef<'a>) -> Self {
-        self.push_source(source);
-        self
-    }
-
-    fn resolve_from_source(
-        source: ResolverSourceRef<'a>,
-        resref: &ResRef,
-        resource_type: ResourceTypeCode,
-    ) -> Option<ResolverResult<'a>> {
-        match source {
-            ResolverSourceRef::Override(override_source) => {
-                let data = override_source.resolve(resref, resource_type)?;
-                trace_debug!(source = "override", data_len = data.len(), "resolver hit");
-                Some(ResolverResult {
+    ) -> Option<ResolverResult<'_>> {
+        // Tier 1: extra overrides, last-pushed wins.
+        for source in self.extra_overrides.iter().rev() {
+            if let Some(data) = source.resolve(resref, resource_type) {
+                trace_debug!(
+                    source = "extra_override",
+                    data_len = data.len(),
+                    "resolver hit"
+                );
+                return Some(ResolverResult {
                     provenance: ResolutionProvenance::Override,
                     resref: *resref,
                     resource_type,
                     data: Cow::Borrowed(data),
-                })
+                });
             }
-            ResolverSourceRef::CompositeModule(composite) => {
-                let found = composite.resolve(resref, resource_type)?;
+        }
+
+        // Tier 2: active module.
+        if let Some(module) = &self.active_module {
+            if let Some(found) = module.resolve(resref, resource_type) {
                 trace_debug!(
                     source = ?found.source,
                     data_len = found.data.len(),
                     "resolver hit"
                 );
-                Some(ResolverResult {
+                return Some(ResolverResult {
                     provenance: ResolutionProvenance::Composite(found.source),
                     resref: found.resref,
                     resource_type: found.resource_type,
                     data: Cow::Borrowed(found.data),
-                })
+                });
             }
-            ResolverSourceRef::KeyBif(key_bif) => {
-                let (bif_index, resource_id, data) = key_bif.resolve(resref, resource_type)?;
-                trace_debug!(
-                    source = "key_bif",
-                    bif_index,
-                    resource_id = resource_id.raw(),
-                    data_len = data.len(),
-                    "resolver hit"
-                );
-                Some(ResolverResult {
-                    provenance: ResolutionProvenance::KeyBif {
-                        bif_index,
-                        resource_id,
-                    },
-                    resref: *resref,
-                    resource_type,
-                    data: Cow::Borrowed(data),
-                })
-            }
-            ResolverSourceRef::KeyFile(key_file) => {
-                let entry = key_file.resource_entry(resref, resource_type)?;
+        }
+
+        // Tier 3: install `Override/`.
+        if let Some(data) = self.override_dir.resolve(resref, resource_type) {
+            trace_debug!(
+                source = "override_dir",
+                data_len = data.len(),
+                "resolver hit"
+            );
+            return Some(ResolverResult {
+                provenance: ResolutionProvenance::Override,
+                resref: *resref,
+                resource_type,
+                data: Cow::Borrowed(data),
+            });
+        }
+
+        // Tier 4: chitin.key / BIFs (seek-based).
+        if let Some(chitin) = &self.chitin {
+            let key_file = chitin.key_file();
+            if let Some(entry) = key_file.resource_entry(resref, resource_type) {
                 let bif_index = entry.resource_id.bif_index();
                 let resource_id = entry.resource_id;
                 match key_file.read_resource_by_seek(bif_index, resource_id) {
                     Ok(data) => {
                         trace_debug!(
-                            source = "key_file",
+                            source = "chitin",
                             bif_index,
                             resource_id = resource_id.raw(),
                             data_len = data.len(),
                             "resolver hit"
                         );
-                        Some(ResolverResult {
+                        return Some(ResolverResult {
                             provenance: ResolutionProvenance::KeyBif {
                                 bif_index,
                                 resource_id,
@@ -624,47 +604,22 @@ impl<'a> Resolver<'a> {
                             resref: *resref,
                             resource_type,
                             data: Cow::Owned(data),
-                        })
+                        });
                     }
                     Err(err) => {
                         #[cfg(feature = "tracing")]
                         tracing::debug!(
                             error = %err,
-                            "key_file BIF seek read failed, treating as miss"
+                            "chitin BIF seek read failed, treating as miss"
                         );
                         let _ = err;
-                        None
                     }
                 }
             }
         }
-    }
 
-    fn resolve_with_source_index(
-        &self,
-        resref: &ResRef,
-        resource_type: ResourceTypeCode,
-    ) -> Option<(usize, ResolverResult<'a>)> {
-        for (index, source) in self.sources.iter().copied().enumerate() {
-            if let Some(result) = Self::resolve_from_source(source, resref, resource_type) {
-                return Some((index, result));
-            }
-        }
+        trace_debug!("resolver miss");
         None
-    }
-
-    /// Resolves one resource using configured source precedence.
-    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref, resource_type = resource_type.raw_id())))]
-    pub fn resolve(
-        &self,
-        resref: &ResRef,
-        resource_type: ResourceTypeCode,
-    ) -> Option<ResolverResult<'_>> {
-        let resolved = self.resolve_with_source_index(resref, resource_type);
-        if resolved.is_none() {
-            trace_debug!("resolver miss");
-        }
-        resolved.map(|(_, result)| result)
     }
 
     /// Resolves one texture resource and optional `TXI` sidecar.
@@ -685,7 +640,7 @@ impl<'a> Resolver<'a> {
         let txi_type = ResourceTypeCode::from(ResourceType::Txi);
         let txi = self.resolve(resref, txi_type);
         trace_debug!(
-            texture_source = ?texture.provenance.family(),
+            texture_source = ?texture.provenance,
             txi_resolved = txi.is_some(),
             "texture+txi resolution complete"
         );
@@ -775,7 +730,7 @@ impl<'a> Resolver<'a> {
         let mdx_type = ResourceTypeCode::from(ResourceType::Mdx);
         let mdx = self.resolve(resref, mdx_type);
         trace_debug!(
-            mdl_source = ?mdl.provenance.family(),
+            mdl_source = ?mdl.provenance,
             mdx_resolved = mdx.is_some(),
             "mdl+mdx resolution complete"
         );
@@ -857,6 +812,9 @@ pub enum ResolverError {
         #[source]
         source: std::io::Error,
     },
+    /// Loading `chitin.key` from the game root failed.
+    #[error("chitin.key load failed: {0}")]
+    ChitinLoad(#[from] ChitinError),
 }
 
 /// Errors produced by TPC handoff helper operations.
@@ -901,19 +859,6 @@ pub enum MdlHandoffError {
     },
 }
 
-/// Builds a `(ResRef, ResourceTypeCode) -> index` HashMap from KEY resources.
-///
-/// First-match wins for duplicate keys, matching engine linear-scan semantics.
-fn build_key_resource_index_from_key(key: &Key) -> HashMap<(ResRef, ResourceTypeCode), usize> {
-    let mut index = HashMap::with_capacity(key.resources.len());
-    for (i, entry) in key.resources.iter().enumerate() {
-        index
-            .entry((entry.resref, entry.resource_type))
-            .or_insert(i);
-    }
-    index
-}
-
 fn classify_tpc_embedded_payload(payload: &[u8]) -> TpcEmbeddedPayloadHint {
     if payload.starts_with(b"DDS ") && read_dds_from_bytes(payload).is_ok() {
         return TpcEmbeddedPayloadHint::DdsByMagic;
@@ -927,46 +872,12 @@ fn classify_tpc_embedded_payload(payload: &[u8]) -> TpcEmbeddedPayloadHint {
 #[cfg(test)]
 mod tests {
     use rakata_core::ResRef;
-    use rakata_core::{ResourceId, ResourceType, ResourceTypeCode};
-    use rakata_formats::ErfFileType;
-
-    use crate::composite_module::{CompositeModule, CompositeModuleSource};
+    use rakata_core::{ResourceType, ResourceTypeCode};
 
     use super::{
-        classify_tpc_embedded_payload, KeyBifSource, OverrideInput, OverrideSource,
-        ResolutionProvenance, Resolver, ResolverError, ResolverSourceRef, TpcEmbeddedPayloadHint,
-        TpcHandoffError,
+        classify_tpc_embedded_payload, OverrideInput, OverrideSource, Resolver, ResolverError,
+        TpcEmbeddedPayloadHint, TpcHandoffError,
     };
-
-    fn sample_composite(payload: &[u8]) -> CompositeModule {
-        let mut erf = rakata_formats::Erf::new(ErfFileType::Erf);
-        erf.push_resource(
-            ResRef::new("module").expect("valid resref"),
-            ResourceTypeCode::from(ResourceType::Dlg),
-            payload.to_vec(),
-        );
-        CompositeModule::from_archives("m01aa", None, None, Some(erf)).expect("composite")
-    }
-
-    fn sample_key_bif(payload: &[u8]) -> (rakata_formats::Key, rakata_formats::Bif) {
-        let mut key = rakata_formats::Key::new();
-        key.push_bif_entry("chitin\\test.bif", 0, 0);
-        let resource_id = ResourceId::from_parts(0, 1).expect("resource id");
-        key.push_resource(
-            ResRef::new("MoDuLe").expect("valid resref"),
-            ResourceTypeCode::from(ResourceType::Dlg),
-            resource_id,
-        );
-
-        let mut bif = rakata_formats::Bif::new();
-        bif.push_resource(
-            resource_id,
-            ResourceTypeCode::from(ResourceType::Dlg),
-            payload.to_vec(),
-        );
-
-        (key, bif)
-    }
 
     fn sample_tpc_bytes(payload: &[u8], txi_footer: &[u8]) -> Vec<u8> {
         let header = rakata_formats::TpcHeader {
@@ -1018,233 +929,6 @@ mod tests {
     }
 
     #[test]
-    fn resolver_prefers_sources_in_configured_order() {
-        let composite = sample_composite(b"composite");
-        let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-            resref: "module".into(),
-            resource_type: ResourceTypeCode::from(ResourceType::Dlg),
-            data: b"override".to_vec(),
-            source_label: "override/Module.dlg".into(),
-        }])
-        .expect("override source");
-
-        let resolver = Resolver::new()
-            .with_source(ResolverSourceRef::Override(&override_source))
-            .with_source(ResolverSourceRef::CompositeModule(&composite));
-
-        let resref = ResRef::new("module").expect("resref");
-        let resolved = resolver
-            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
-            .expect("must resolve");
-        assert_eq!(resolved.provenance, ResolutionProvenance::Override);
-        assert_eq!(&*resolved.data, b"override");
-    }
-
-    #[test]
-    fn resolver_falls_back_to_key_bif_when_higher_sources_miss() {
-        let composite = sample_composite(b"composite");
-        let override_source = OverrideSource::new();
-        let mut key = rakata_formats::Key::new();
-        key.push_bif_entry("chitin\\test.bif", 0, 0);
-        let resource_id = ResourceId::from_parts(0, 2).expect("resource id");
-        key.push_resource(
-            ResRef::new("keyonly").expect("valid resref"),
-            ResourceTypeCode::from(ResourceType::Dlg),
-            resource_id,
-        );
-        let mut bif = rakata_formats::Bif::new();
-        bif.push_resource(
-            resource_id,
-            ResourceTypeCode::from(ResourceType::Dlg),
-            b"keybif".to_vec(),
-        );
-        let key_bif = KeyBifSource::new(&key).with_bif(0, &bif);
-
-        let resolver = Resolver::new()
-            .with_source(ResolverSourceRef::Override(&override_source))
-            .with_source(ResolverSourceRef::CompositeModule(&composite))
-            .with_source(ResolverSourceRef::KeyBif(&key_bif));
-
-        let resref = ResRef::new("keyonly").expect("resref");
-        let resolved = resolver
-            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
-            .expect("must resolve");
-        assert_eq!(
-            resolved.provenance,
-            ResolutionProvenance::KeyBif {
-                bif_index: 0,
-                resource_id,
-            }
-        );
-        assert_eq!(&*resolved.data, b"keybif");
-
-        let missing_resref = ResRef::new("only_in_key").expect("resref");
-        assert!(resolver
-            .resolve(&missing_resref, ResourceTypeCode::from(ResourceType::Dlg))
-            .is_none());
-    }
-
-    #[test]
-    fn resolver_falls_back_to_composite_when_override_missing() {
-        let composite = sample_composite(b"composite");
-        let override_source = OverrideSource::new();
-
-        let resolver = Resolver::new()
-            .with_source(ResolverSourceRef::Override(&override_source))
-            .with_source(ResolverSourceRef::CompositeModule(&composite));
-
-        let resref = ResRef::new("module").expect("resref");
-        let resolved = resolver
-            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
-            .expect("must resolve");
-        assert_eq!(
-            resolved.provenance,
-            ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
-        );
-        assert_eq!(&*resolved.data, b"composite");
-    }
-
-    #[test]
-    fn key_bif_lookup_is_case_insensitive_for_resref() {
-        let (key, bif) = sample_key_bif(b"keybif");
-        let key_bif = KeyBifSource::new(&key).with_bif(0, &bif);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::KeyBif(&key_bif));
-
-        let resref = ResRef::new("module").expect("resref");
-        let resolved = resolver
-            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
-            .expect("must resolve");
-        assert_eq!(
-            resolved.provenance,
-            ResolutionProvenance::KeyBif {
-                bif_index: 0,
-                resource_id: ResourceId::from_parts(0, 1).expect("resource id"),
-            }
-        );
-        assert_eq!(&*resolved.data, b"keybif");
-    }
-
-    #[test]
-    fn key_bif_lookup_returns_none_when_bif_binding_missing() {
-        let mut key = rakata_formats::Key::new();
-        key.push_bif_entry("chitin\\missing.bif", 0, 0);
-        let resource_id = ResourceId::from_parts(1, 0).expect("resource id");
-        key.push_resource(
-            ResRef::new("module").expect("valid resref"),
-            ResourceTypeCode::from(ResourceType::Dlg),
-            resource_id,
-        );
-        let bif = rakata_formats::Bif::new();
-        let key_bif = KeyBifSource::new(&key).with_bif(0, &bif);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::KeyBif(&key_bif));
-
-        let resref = ResRef::new("module").expect("resref");
-        assert!(resolver
-            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
-            .is_none());
-    }
-
-    #[test]
-    fn key_bif_lookup_prefers_first_duplicate_key_entry() {
-        let mut key = rakata_formats::Key::new();
-        key.push_bif_entry("chitin\\a.bif", 0, 0);
-        key.push_bif_entry("chitin\\b.bif", 0, 0);
-        let first_id = ResourceId::from_parts(0, 1).expect("resource id");
-        let second_id = ResourceId::from_parts(1, 2).expect("resource id");
-        key.push_resource(
-            ResRef::new("module").expect("valid resref"),
-            ResourceTypeCode::from(ResourceType::Dlg),
-            first_id,
-        );
-        key.push_resource(
-            ResRef::new("module").expect("valid resref"),
-            ResourceTypeCode::from(ResourceType::Dlg),
-            second_id,
-        );
-
-        let mut bif_a = rakata_formats::Bif::new();
-        bif_a.push_resource(
-            first_id,
-            ResourceTypeCode::from(ResourceType::Dlg),
-            b"first".to_vec(),
-        );
-        let mut bif_b = rakata_formats::Bif::new();
-        bif_b.push_resource(
-            second_id,
-            ResourceTypeCode::from(ResourceType::Dlg),
-            b"second".to_vec(),
-        );
-
-        let key_bif = KeyBifSource::new(&key)
-            .with_bif(0, &bif_a)
-            .with_bif(1, &bif_b);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::KeyBif(&key_bif));
-        let resref = ResRef::new("module").expect("resref");
-        let resolved = resolver
-            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
-            .expect("must resolve");
-
-        assert_eq!(
-            resolved.provenance,
-            ResolutionProvenance::KeyBif {
-                bif_index: 0,
-                resource_id: first_id,
-            }
-        );
-        assert_eq!(&*resolved.data, b"first");
-    }
-
-    #[test]
-    fn resolver_prefers_override_then_composite_then_key_bif() {
-        let composite = sample_composite(b"composite");
-        let (key, bif) = sample_key_bif(b"keybif");
-        let key_bif = KeyBifSource::new(&key).with_bif(0, &bif);
-
-        let override_source = OverrideSource::from_inputs(vec![OverrideInput {
-            resref: "module".into(),
-            resource_type: ResourceTypeCode::from(ResourceType::Dlg),
-            data: b"override".to_vec(),
-            source_label: "override/module.dlg".into(),
-        }])
-        .expect("override source");
-        let resolver = Resolver::new()
-            .with_source(ResolverSourceRef::Override(&override_source))
-            .with_source(ResolverSourceRef::CompositeModule(&composite))
-            .with_source(ResolverSourceRef::KeyBif(&key_bif));
-        let resref = ResRef::new("module").expect("resref");
-        let resolved = resolver
-            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
-            .expect("must resolve");
-        assert_eq!(&*resolved.data, b"override");
-        assert_eq!(resolved.provenance, ResolutionProvenance::Override);
-
-        let resolver_without_override = Resolver::new()
-            .with_source(ResolverSourceRef::CompositeModule(&composite))
-            .with_source(ResolverSourceRef::KeyBif(&key_bif));
-        let resolved = resolver_without_override
-            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
-            .expect("must resolve");
-        assert_eq!(&*resolved.data, b"composite");
-        assert_eq!(
-            resolved.provenance,
-            ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
-        );
-
-        let resolver_key_only = Resolver::new().with_source(ResolverSourceRef::KeyBif(&key_bif));
-        let resolved = resolver_key_only
-            .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
-            .expect("must resolve");
-        assert_eq!(&*resolved.data, b"keybif");
-        assert_eq!(
-            resolved.provenance,
-            ResolutionProvenance::KeyBif {
-                bif_index: 0,
-                resource_id: ResourceId::from_parts(0, 1).expect("resource id"),
-            }
-        );
-    }
-
-    #[test]
     fn resolver_raw_query_validates_resref() {
         let resolver = Resolver::new();
         // Characters with no Windows-1252 mapping (CJK, emoji) are
@@ -1265,7 +949,7 @@ mod tests {
             source_label: "override/Module.dlg".into(),
         }])
         .expect("override source");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+        let resolver = Resolver::new().with_override(override_source);
 
         let resref = ResRef::new("module").expect("resref");
         let resolved = resolver
@@ -1294,7 +978,7 @@ mod tests {
 
         assert_eq!(source.collisions().len(), 1);
 
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&source));
+        let resolver = Resolver::new().with_override(source);
         let resref = ResRef::new("module").expect("resref");
         let resolved = resolver
             .resolve(&resref, ResourceTypeCode::from(ResourceType::Dlg))
@@ -1311,7 +995,7 @@ mod tests {
             source_label: "override/module.txi".into(),
         }])
         .expect("override source");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+        let resolver = Resolver::new().with_override(override_source);
 
         let resref = ResRef::new("module").expect("resref");
         assert!(resolver
@@ -1336,7 +1020,7 @@ mod tests {
             },
         ])
         .expect("override source");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+        let resolver = Resolver::new().with_override(override_source);
 
         let resref = ResRef::new("MODULE").expect("resref");
         let resolved = resolver
@@ -1347,43 +1031,43 @@ mod tests {
     }
 
     #[test]
-    fn texture_with_txi_uses_independent_global_source_order() {
-        let mut dialog_erf = rakata_formats::Erf::new(ErfFileType::Erf);
-        dialog_erf.push_resource(
-            ResRef::new("module").expect("valid resref"),
-            ResourceTypeCode::from(ResourceType::Tpc),
-            b"composite-texture".to_vec(),
-        );
-        dialog_erf.push_resource(
-            ResRef::new("module").expect("valid resref"),
-            ResourceTypeCode::from(ResourceType::Txi),
-            b"composite-txi".to_vec(),
-        );
-        let composite =
-            CompositeModule::from_archives("m01aa", None, None, Some(dialog_erf)).expect("module");
-        let override_source = OverrideSource::from_inputs(vec![OverrideInput {
+    fn texture_with_txi_uses_independent_tier_walk_per_resource() {
+        // Lower tier holds the texture + a stale TXI. A higher
+        // extra-override layer holds only the TXI replacement. The
+        // texture wins from the lower tier; the TXI lookup happens
+        // independently and finds the higher-tier override.
+        let lower = OverrideSource::from_inputs(vec![
+            OverrideInput {
+                resref: "module".into(),
+                resource_type: ResourceTypeCode::from(ResourceType::Tpc),
+                data: b"lower-texture".to_vec(),
+                source_label: "lower/module.tpc".into(),
+            },
+            OverrideInput {
+                resref: "module".into(),
+                resource_type: ResourceTypeCode::from(ResourceType::Txi),
+                data: b"lower-txi".to_vec(),
+                source_label: "lower/module.txi".into(),
+            },
+        ])
+        .expect("lower override source");
+        let higher = OverrideSource::from_inputs(vec![OverrideInput {
             resref: "module".into(),
-            resource_type: ResourceTypeCode::from(ResourceType::Tpc),
-            data: b"override-texture".to_vec(),
-            source_label: "override/module.tpc".into(),
+            resource_type: ResourceTypeCode::from(ResourceType::Txi),
+            data: b"higher-txi".to_vec(),
+            source_label: "higher/module.txi".into(),
         }])
-        .expect("override source");
+        .expect("higher override source");
 
-        let resolver = Resolver::new()
-            .with_source(ResolverSourceRef::Override(&override_source))
-            .with_source(ResolverSourceRef::CompositeModule(&composite));
+        let resolver = Resolver::new().with_override(lower).with_override(higher);
+
         let resref = ResRef::new("module").expect("resref");
         let resolved = resolver
             .resolve_texture_with_txi(&resref, ResourceTypeCode::from(ResourceType::Tpc))
             .expect("must resolve");
-        assert_eq!(resolved.texture.provenance, ResolutionProvenance::Override);
-        assert_eq!(&*resolved.texture.data, b"override-texture");
+        assert_eq!(&*resolved.texture.data, b"lower-texture");
         let txi = resolved.txi.expect("txi");
-        assert_eq!(
-            txi.provenance,
-            ResolutionProvenance::Composite(CompositeModuleSource::DialogErf)
-        );
-        assert_eq!(&*txi.data, b"composite-txi");
+        assert_eq!(&*txi.data, b"higher-txi");
     }
 
     #[test]
@@ -1409,7 +1093,7 @@ mod tests {
         });
 
         let override_source = OverrideSource::from_inputs(inputs).expect("override");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+        let resolver = Resolver::new().with_override(override_source);
         let resref = ResRef::new("module").expect("resref");
 
         let resolved_tpc = resolver
@@ -1452,7 +1136,7 @@ mod tests {
             },
         ])
         .expect("override source");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+        let resolver = Resolver::new().with_override(override_source);
 
         let resref = ResRef::new("module").expect("resref");
         let handoff = resolver
@@ -1474,7 +1158,7 @@ mod tests {
             source_label: "override/module.tpc".into(),
         }])
         .expect("override source");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+        let resolver = Resolver::new().with_override(override_source);
         let resref = ResRef::new("module").expect("resref");
 
         let err = resolver
@@ -1495,7 +1179,7 @@ mod tests {
             source_label: "override/module.tpc".into(),
         }])
         .expect("override source");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&override_source));
+        let resolver = Resolver::new().with_override(override_source);
         let resref = ResRef::new("module").expect("resref");
 
         let handoff = resolver

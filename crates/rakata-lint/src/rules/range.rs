@@ -144,7 +144,7 @@ mod tests {
     use super::*;
 
     use rakata_core::{ResourceType, ResourceTypeCode};
-    use rakata_extract::{OverrideSource, Resolver, ResolverSourceRef};
+    use rakata_extract::{OverrideSource, Resolver};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDaRow};
 
     fn empty_2da_bytes() -> Vec<u8> {
@@ -183,7 +183,7 @@ mod tests {
                 "test",
             )
             .expect("add corrupt entry");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
 
         let diagnostics =
@@ -239,7 +239,7 @@ mod tests {
     #[test]
     fn check_portrait_id_passes_within_table() {
         let overrides = override_source_with_portraits(150);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         assert!(check_portrait_id(&mut ctx, 30, "TEST-PORTRAIT", "test").is_empty());
     }
@@ -264,7 +264,7 @@ mod tests {
                 "test",
             )
             .expect("add ncs entry");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         let resref = ResRef::new("k_present").expect("valid resref");
         let kind = ResourceTypeCode::from(ResourceType::Ncs);
@@ -297,7 +297,7 @@ mod tests {
                 "test",
             )
             .expect("add ncs entry");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         let resref = ResRef::new("shared").expect("valid resref");
 
@@ -324,7 +324,7 @@ mod tests {
     #[test]
     fn check_portrait_id_emits_error_when_out_of_range() {
         let overrides = override_source_with_portraits(150);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
         let diags = check_portrait_id(&mut ctx, 9000, "TEST-PORTRAIT", "test");
         assert_eq!(diags.len(), 1);
@@ -345,7 +345,7 @@ mod tests {
                 "test",
             )
             .expect("add entry");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut ctx = LintContext::new(&resolver);
 
         let diagnostics = check_against_2da(&mut ctx, "loaded", "rule (test)", "Field", |table| {

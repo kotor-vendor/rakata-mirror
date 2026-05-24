@@ -1949,7 +1949,7 @@ impl Utc {
 mod tests {
     use super::*;
     use rakata_core::{ResourceType, ResourceTypeCode};
-    use rakata_extract::{OverrideSource, Resolver, ResolverSourceRef};
+    use rakata_extract::{OverrideSource, Resolver};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDaRow};
 
     fn label_only_2da(rows: &[(usize, &str)]) -> TwoDa {
@@ -2040,7 +2040,7 @@ mod tests {
         let racialtypes = label_only_2da(&[(6, "Human")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "racialtypes", &racialtypes);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2057,7 +2057,7 @@ mod tests {
         let racialtypes = label_only_2da(&[(0, "Human"), (1, "Droid")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "racialtypes", &racialtypes);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2093,7 +2093,7 @@ mod tests {
         add_2da_entry(&mut overrides, "appearance", &appearance);
         add_2da_entry(&mut overrides, "portraits", &portraits);
         add_2da_entry(&mut overrides, "soundset", &soundset);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2172,7 +2172,7 @@ mod tests {
         ]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "classes", &classes);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2220,7 +2220,7 @@ mod tests {
         let classes = label_only_2da(&[(42, "JediGuardian")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "classes", &classes);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2248,7 +2248,7 @@ mod tests {
         let classes = label_only_2da(&[(9, "DarkJediMaster")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "classes", &classes);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2278,7 +2278,7 @@ mod tests {
         let classes = label_only_2da(&[(0, "Soldier")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "classes", &classes);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2331,7 +2331,7 @@ mod tests {
         let classes = label_only_2da(&[(4, "JediConsular")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "classes", &classes);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2356,7 +2356,7 @@ mod tests {
         let classes = label_only_2da(&[(0, ""), (3, "JediGuardian"), (5, "JediSentinel")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "classes", &classes);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2377,13 +2377,12 @@ mod tests {
         let vanilla_classes = label_only_2da(&[(3, "JediGuardian")]);
         let mut vanilla_overrides = OverrideSource::new();
         add_2da_entry(&mut vanilla_overrides, "classes", &vanilla_classes);
-        let vanilla_resolver =
-            Resolver::new().with_source(ResolverSourceRef::Override(&vanilla_overrides));
+        let vanilla_resolver = Resolver::new().with_override(vanilla_overrides);
 
         let mod_classes = label_only_2da(&[(3, "MandalorianWarrior")]);
         let mut mod_overrides = OverrideSource::new();
         add_2da_entry(&mut mod_overrides, "classes", &mod_classes);
-        let mod_resolver = Resolver::new().with_source(ResolverSourceRef::Override(&mod_overrides));
+        let mod_resolver = Resolver::new().with_override(mod_overrides);
 
         let projection = utc.project();
         let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
@@ -2461,7 +2460,7 @@ mod tests {
         };
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "spells", &vanilla_spells_2da());
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2489,7 +2488,7 @@ mod tests {
         };
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "spells", &vanilla_spells_2da());
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2510,7 +2509,7 @@ mod tests {
         };
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "spells", &vanilla_spells_2da());
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2577,7 +2576,7 @@ mod tests {
             let utc = utc_with_classes(&[jedi_id]);
             let mut overrides = OverrideSource::new();
             vanilla_class_cache(&mut overrides);
-            let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+            let resolver = Resolver::new().with_override(overrides);
             let mut cache = TwoDaCache::new(&resolver);
 
             let snapshot = utc.snapshot(&mut cache);
@@ -2594,7 +2593,7 @@ mod tests {
             let utc = utc_with_classes(&[non_jedi_id]);
             let mut overrides = OverrideSource::new();
             vanilla_class_cache(&mut overrides);
-            let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+            let resolver = Resolver::new().with_override(overrides);
             let mut cache = TwoDaCache::new(&resolver);
 
             let snapshot = utc.snapshot(&mut cache);
@@ -2611,7 +2610,7 @@ mod tests {
             let utc = utc_with_classes(&[droid_id]);
             let mut overrides = OverrideSource::new();
             vanilla_class_cache(&mut overrides);
-            let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+            let resolver = Resolver::new().with_override(overrides);
             let mut cache = TwoDaCache::new(&resolver);
 
             let snapshot = utc.snapshot(&mut cache);
@@ -2625,7 +2624,7 @@ mod tests {
             let utc = utc_with_classes(&[organic_id]);
             let mut overrides = OverrideSource::new();
             vanilla_class_cache(&mut overrides);
-            let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+            let resolver = Resolver::new().with_override(overrides);
             let mut cache = TwoDaCache::new(&resolver);
 
             let snapshot = utc.snapshot(&mut cache);
@@ -2641,7 +2640,7 @@ mod tests {
         let utc = utc_with_classes(&[0, 3]);
         let mut overrides = OverrideSource::new();
         vanilla_class_cache(&mut overrides);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2658,7 +2657,7 @@ mod tests {
         let utc = utc_with_classes(&[99]);
         let mut overrides = OverrideSource::new();
         vanilla_class_cache(&mut overrides);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2706,13 +2705,12 @@ mod tests {
         let vanilla_races = label_only_2da(&[(6, "Human")]);
         let mut vanilla_overrides = OverrideSource::new();
         add_2da_entry(&mut vanilla_overrides, "racialtypes", &vanilla_races);
-        let vanilla_resolver =
-            Resolver::new().with_source(ResolverSourceRef::Override(&vanilla_overrides));
+        let vanilla_resolver = Resolver::new().with_override(vanilla_overrides);
 
         let mod_races = label_only_2da(&[(6, "Mandalorian")]);
         let mut mod_overrides = OverrideSource::new();
         add_2da_entry(&mut mod_overrides, "racialtypes", &mod_races);
-        let mod_resolver = Resolver::new().with_source(ResolverSourceRef::Override(&mod_overrides));
+        let mod_resolver = Resolver::new().with_override(mod_overrides);
 
         let projection = utc.project();
         let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
@@ -2874,7 +2872,7 @@ mod tests {
         };
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2895,7 +2893,7 @@ mod tests {
         };
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -2923,7 +2921,7 @@ mod tests {
         };
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -3011,7 +3009,7 @@ mod tests {
         };
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &long_tail_feats_2da());
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -3079,7 +3077,7 @@ mod tests {
         };
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &survival_feats_2da());
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -3139,7 +3137,7 @@ mod tests {
         };
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &force_feats_2da());
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -3179,7 +3177,7 @@ mod tests {
         };
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &combat_feats_2da());
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -3220,7 +3218,7 @@ mod tests {
         };
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -3252,7 +3250,7 @@ mod tests {
         let feat = label_only_2da(&[(500, "ARMOUR_PROF_LIGHT")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &feat);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -3277,7 +3275,7 @@ mod tests {
         let feat = label_only_2da(&[(5000, "MOD_MYSTERY_FEAT")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &feat);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -3304,7 +3302,7 @@ mod tests {
         let feat = label_only_2da(&[(0, ""), (1, "ADVANCED_JEDI_DEFENSE")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &feat);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -3372,7 +3370,7 @@ mod tests {
         };
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
         let snapshot = utc.snapshot(&mut cache);
@@ -3395,13 +3393,12 @@ mod tests {
 
         let mut vanilla_overrides = OverrideSource::new();
         add_2da_entry(&mut vanilla_overrides, "feat", &weapon_feats_2da());
-        let vanilla_resolver =
-            Resolver::new().with_source(ResolverSourceRef::Override(&vanilla_overrides));
+        let vanilla_resolver = Resolver::new().with_override(vanilla_overrides);
 
         let mod_feat = label_only_2da(&[(5, "MOD_FIBER_ARMOUR")]);
         let mut mod_overrides = OverrideSource::new();
         add_2da_entry(&mut mod_overrides, "feat", &mod_feat);
-        let mod_resolver = Resolver::new().with_source(ResolverSourceRef::Override(&mod_overrides));
+        let mod_resolver = Resolver::new().with_override(mod_overrides);
 
         let projection = utc.project();
         let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
@@ -3463,7 +3460,7 @@ mod tests {
             (72, "XXXX_SKILL_FOCUS_AWARENESS"),
         ]);
         add_2da_entry(&mut overrides, "feat", &combined);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
 
         let utc = Utc {
             feats: vec![
@@ -3539,7 +3536,7 @@ mod tests {
         let feat = label_only_2da(&[(5000, "MOD_POWER_ATTACK_REWORK")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &feat);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
         let snapshot = utc.snapshot(&mut cache);
 
@@ -3560,7 +3557,7 @@ mod tests {
         let feat = label_only_2da(&[(28, "POWER_ATTACK")]);
         let mut overrides = OverrideSource::new();
         add_2da_entry(&mut overrides, "feat", &feat);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
         let snapshot = utc.snapshot(&mut cache);
 

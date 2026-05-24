@@ -69,10 +69,6 @@ pub use game_resources::ResourcePair;
 pub use keyfile::KeyFile;
 /// Errors returned by KEY/BIF primitives.
 pub use keyfile::KeyFileError;
-/// One KEY/BIF BIF-index binding.
-pub use resolver::KeyBifBinding;
-/// KEY/BIF source adapter for resolver APIs.
-pub use resolver::KeyBifSource;
 /// MDL handoff helper error type.
 pub use resolver::MdlHandoffError;
 /// MDL model resource plus optional MDX companion resolution view.
@@ -83,16 +79,12 @@ pub use resolver::MdlWithMdxResult;
 pub use resolver::OverrideSource;
 /// Concrete provenance for resolver results.
 pub use resolver::ResolutionProvenance;
-/// Shared ordered resource resolver.
+/// Tiered owned resource resolver mounted on a game install.
 pub use resolver::Resolver;
 /// Errors produced by resolver operations.
 pub use resolver::ResolverError;
 /// One resolver output view.
 pub use resolver::ResolverResult;
-/// High-level source family classification.
-pub use resolver::ResolverSourceFamily;
-/// Borrowed source reference for resolver composition.
-pub use resolver::ResolverSourceRef;
 /// Texture resource plus optional TXI sidecar resolution view.
 pub use resolver::TextureWithTxiResult;
 /// Conservative hint for interpreting TPC embedded payload bytes.

@@ -35,7 +35,7 @@ use crate::diagnostic::LintDiagnostic;
 /// vanilla tables), so they don't need synchronization.
 pub struct LintContext<'a> {
     /// External resource resolver (override / module / chitin tree).
-    resolver: &'a Resolver<'a>,
+    resolver: &'a Resolver,
     /// Lazily-populated parsed 2DA cache.
     pub(crate) twoda_cache: TwoDaCache<'a>,
     /// Diagnostics about the context itself (e.g. "2DA `x` is missing,
@@ -51,7 +51,7 @@ impl<'a> LintContext<'a> {
     /// the caller is free to keep adding sources to the resolver
     /// before constructing the context but must not mutate it through
     /// that reference once the context exists.
-    pub fn new(resolver: &'a Resolver<'a>) -> Self {
+    pub fn new(resolver: &'a Resolver) -> Self {
         Self {
             resolver,
             twoda_cache: TwoDaCache::new(resolver),
@@ -83,7 +83,7 @@ impl<'a> LintContext<'a> {
 mod tests {
     use super::*;
     use rakata_core::ResourceType;
-    use rakata_extract::{OverrideSource, ResolverSourceRef};
+    use rakata_extract::OverrideSource;
 
     #[test]
     fn constructs_with_empty_resolver_and_no_diagnostics() {
@@ -111,7 +111,7 @@ mod tests {
                 "test",
             )
             .expect("add override entry");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
 
         let present = ResRef::new("g_brejik").expect("valid resref");
@@ -132,7 +132,7 @@ mod tests {
                 "test",
             )
             .expect("add override entry");
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
 
         let resref = ResRef::new("shared").expect("valid resref");

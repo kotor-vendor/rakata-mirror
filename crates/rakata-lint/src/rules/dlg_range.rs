@@ -104,7 +104,7 @@ mod tests {
     use super::*;
 
     use rakata_core::ResRef;
-    use rakata_extract::{OverrideSource, Resolver, ResolverSourceRef};
+    use rakata_extract::{OverrideSource, Resolver};
     use rakata_generics::dlg::{DlgLink, DlgNode, DlgStunt};
 
     fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
@@ -197,7 +197,7 @@ mod tests {
         let ncs = ResourceTypeCode::from(ResourceType::Ncs);
         let wav = ResourceTypeCode::from(ResourceType::Wav);
         let overrides = override_source_with(&[("k_end", ncs), ("mus_amb", wav)]);
-        let resolver = Resolver::new().with_source(ResolverSourceRef::Override(&overrides));
+        let resolver = Resolver::new().with_override(overrides);
         let ctx = LintContext::new(&resolver);
         assert!(lint(&dlg, &ctx).is_empty());
     }

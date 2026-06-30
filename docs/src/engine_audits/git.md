@@ -1,1 +1,0 @@
-# GIT (Game Instance Template)

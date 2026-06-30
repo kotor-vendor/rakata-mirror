@@ -35,11 +35,11 @@ The workspace is organized into focused crates and tools. If you are developing 
 The entire `formats/` specification manual effectively serves as Rakata's formal **Evidence Log**. If you need to understand binary structure, historical context, or how the original `swkotor.exe` engine interprets byte bounds under the hood (via Ghidra-backed engine constraints), you are in the right place!
 
 Navigate through the sidebar to explore our exhaustive, decoupled format libraries:
-* **[Archive Formats](formats/archive_formats.md)** – Detailed overviews of encapsulated containers (`BIF`, `KEY`, `ERF`, `RIM`).
-* **[GFF Structure](formats/gff.md)** – The bedrock of KOTOR's data, exposing the `13` distinct blueprint constraints (Creatures, Dialogues, Triggers, etc.).
+* **[Archive Formats](formats/archives/index.md)** – Detailed overviews of encapsulated containers (`BIF`, `KEY`, `ERF`, `RIM`).
+* **[GFF Structure](formats/gff/index.md)** – The bedrock of KOTOR's data, exposing the `13` distinct blueprint constraints (Creatures, Dialogues, Triggers, etc.).
 * **[3D Models & Mesh](formats/models/index.md)** – MDL/MDX structures and binary walkmesh topologies.
-* **[Textures](formats/texture_formats.md) & [Audio](formats/audio_formats.md)** – Overviews detailing graphic compression (`TPC`, `DDS`) and MP3/Miles Sound System wrappers.
-* **[Text & Data Formats](formats/text_data_formats.md)** – Localized Talk Tables (`TLK`), rule mappings (`2DA`), and hierarchical layout geometries (`LYT`, `VIS`).
+* **[Textures](formats/textures/index.md) & [Audio](formats/audio/index.md)** – Overviews detailing graphic compression (`TPC`, `DDS`) and MP3/Miles Sound System wrappers.
+* **[Text & Data Formats](formats/text/index.md)** – Localized Talk Tables (`TLK`), rule mappings (`2DA`), and hierarchical layout geometries (`LYT`, `VIS`).
 
 ---
 *Ready to dive in? Head over to the [Goals & Roadmap](roadmap.md) to see where the project is heading, or look into the [Architecture](architecture.md) logic that powers the Rakata suite.*

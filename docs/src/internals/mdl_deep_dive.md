@@ -201,10 +201,10 @@ Lights carry 92 bytes of extra data. Most of the scalar fields are straightforwa
 | Extra offset | Field              | Layout                                | Runtime relocation |
 |--------------|--------------------|---------------------------------------|--------------------|
 | +0x04        | texture SafePointers| 12-byte array header                  | Zeroed on disk     |
-| +0x10        | `flaresizes`        | CExoArrayList<float>                  | ptr relocated      |
-| +0x1C        | `flarepositions`    | CExoArrayList<float>                  | ptr relocated      |
-| +0x28        | `flarecolorshifts`  | CExoArrayList<Vector>                 | ptr relocated      |
-| +0x34        | `texturenames`      | CExoArrayList<char*> (each ptr too!)  | all ptrs relocated |
+| +0x10        | `flaresizes`        | `CExoArrayList<float>`                | ptr relocated      |
+| +0x1C        | `flarepositions`    | `CExoArrayList<float>`                | ptr relocated      |
+| +0x28        | `flarecolorshifts`  | `CExoArrayList<Vector>`               | ptr relocated      |
+| +0x34        | `texturenames`      | `CExoArrayList<char*>` (each ptr too!) | all ptrs relocated |
 
 Lights also drive their colour, radius, shadow radius, vertical displacement, and multiplier via controllers (types `0x4C`, `0x58`, `0x60`, `0x64`, `0x8C`) -- these live in the base node's controller arrays, not in the light-specific block.
 
@@ -285,11 +285,11 @@ This has a consequence for tooling: you can largely get away with wrong values i
 
 | Skin offset | Field                  | Layout                             | Notes                              |
 |-------------|------------------------|------------------------------------|------------------------------------|
-| +0x00       | `weights`              | CExoArrayList<SkinVertexWeight>    | **Always zero in binary files.**   |
+| +0x00       | `weights`              | `CExoArrayList<SkinVertexWeight>`  | **Always zero in binary files.**   |
 | +0x14       | `bone_weight_data`     | ptr                                | Relocated if count at +0x18 > 0.   |
-| +0x1C       | `qbone_ref_inv`        | CExoArrayList<Quaternion>          | Inverse-bind rotations.            |
-| +0x28       | `tbone_ref_inv`        | CExoArrayList<Vector>              | Inverse-bind translations.         |
-| +0x34       | `bone_constant_indices`| CExoArrayList<int>                 | Bone-index remap.                  |
+| +0x1C       | `qbone_ref_inv`        | `CExoArrayList<Quaternion>`        | Inverse-bind rotations.            |
+| +0x28       | `tbone_ref_inv`        | `CExoArrayList<Vector>`            | Inverse-bind translations.         |
+| +0x34       | `bone_constant_indices`| `CExoArrayList<int>`               | Bone-index remap.                  |
 
 The `weights` array deserves a call-out. A 52-byte `SkinVertexWeight` struct exists and is fully specified by the ASCII parser -- 4 bone names, 4 weights, some metadata -- but in the binary path, `ResetSkin` never relocates its pointer, and a corpus scan of all 968 skin nodes across 2832 vanilla models found **zero non-empty** `weights` arrays. Binary models store per-vertex bone data exclusively in MDX (via dedicated bone-weight and bone-index offsets), and the `weights` CExoArray is just a 12-byte zero blob on disk.
 

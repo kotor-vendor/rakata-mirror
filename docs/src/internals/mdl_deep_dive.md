@@ -12,11 +12,11 @@ At a glance:
 | Magic            | Binary: first `u32 == 0`. ASCII: text (`filedependancy`, `newmodel`, …) |
 | Type             | Hierarchical scene graph + animation + vertex data |
 | Resource type ID | `2002` (MDL), `3008` (MDX) in KEY/BIF              |
-| Rust reference   | [`rakata_formats::Mdl`](/)                          |
+| Rust reference   | [View `rakata_formats::Mdl` in Rustdocs](/rakata/api/rakata_formats/mdl/) |
 
 A model is a tree of *nodes*. Each node carries a transform (position + orientation), an animation track ("controllers"), and -- depending on its type -- geometry, light parameters, particle-emitter configuration, a skinning skeleton, a lightsaber blade, and so on. One MDL file can carry multiple named animations that operate on that tree.
 
-The surprising shape of the format only makes sense once you understand one design choice, so let's start there.
+One design choice explains the format's surprising shape, so that comes first.
 
 ## The core idea: load-and-fixup
 
@@ -26,7 +26,7 @@ The binary MDL is not a parsed format in the usual sense. The engine does **not*
 2. Copy the whole file into that buffer in one `memcpy`.
 3. Walk the now-in-memory structure and convert relative offsets into absolute pointers.
 
-That's it. The "parser" is a **pointer rewriter**. Every `Reset*` function you'll see in the engine (`InputBinary::Reset`, `ResetMdlNode`, `ResetTriMeshParts`, …) takes a buffer base pointer and a struct pointer, and its job is essentially `struct->field += base` for every relocatable pointer in the struct, recursing into children as it goes.
+That's it. The "parser" is a **pointer rewriter**. Every engine `Reset*` function (`InputBinary::Reset`, `ResetMdlNode`, `ResetTriMeshParts`, …) takes a buffer base pointer and a struct pointer, and its job is essentially `struct->field += base` for every relocatable pointer in the struct, recursing into children as it goes.
 
 An analogy: think of IKEA instructions that say "screw part A into the hole next to part B" rather than giving exact millimetre coordinates. The instructions are valid anywhere you choose to assemble the furniture. The MDL blob is identical: every pointer is expressed relative to the blob's origin, so the engine can drop the blob anywhere in memory and then do a one-time pass to convert those relative offsets to real addresses.
 
@@ -64,13 +64,13 @@ Note: the wrapper is *not* part of the model data. Byte 12 of the on-disk file i
 
 ### Three kinds of pointer
 
-Inside the MDL blob you'll encounter three distinct flavours of "pointer", which is worth keeping straight:
+The MDL blob uses three distinct flavours of "pointer". Keep them straight:
 
 1. **MDL-relative offsets** -- the vast majority. Relocated to absolute pointers by `Reset*` functions. On re-serialization, they must be rewritten back to relative offsets.
 2. **MDX-file byte offsets** -- used by a few fields (e.g. per-mesh `mdx_data_offset` at +0x144) to locate vertex data in the separate MDX file.
 3. **String pointers** -- themselves MDL-relative, but pointing into a string table at the end of the blob, pointed to by the name-offsets array at model +0xB8.
 
-Confusingly, there are *two* similarly named fields on each mesh node: `mdx_data_offset` at +0x144 (an MDX *file* offset) and `vert_array_offset` at +0x148 (a content-relative pointer to embedded position data). Conflating these produced one of the nastier bugs in our reader's history (see [War stories](#war-stories-and-implementation-history) below).
+Each mesh node carries *two* similarly named fields: `mdx_data_offset` at +0x144 (an MDX *file* offset) and `vert_array_offset` at +0x148 (a content-relative pointer to embedded position data). Conflating them produced one of the nastier bugs in this reader's history (see [War stories](#war-stories-and-implementation-history) below).
 
 ### Model header
 
@@ -130,7 +130,7 @@ All node types begin with the same 80-byte header:
 | +0x38  | 12   | controller keys array        | CExoArrayList of `NewController` (16B each).    |
 | +0x44  | 12   | controller data array        | CExoArrayList of float (packed key data).       |
 
-The two bytes at +0x04 are a redundant duplicate of `node_id` -- always identical to +0x02 across 209 nodes verified across four vanilla files, zero mismatches. No known engine function reads it. Best guess: legacy field or exporter artifact. It's preserved for round-trip fidelity but has no semantic meaning.
+The two bytes at +0x04 are a redundant duplicate of `node_id` -- identical to +0x02 across 209 nodes in four vanilla files, zero mismatches. No known engine function reads it. Best guess: legacy field or exporter artifact. It's preserved for round-trip fidelity but has no semantic meaning.
 
 A few conventions worth noting:
 
@@ -221,7 +221,8 @@ The most important field is `update` at extra offset +0x20. It's the emitter *ty
 
 `MdlNodeEmitter::InternalCreateInstance` at `0x0049d5c0` branches on this string to instantiate the appropriate runtime emitter class.
 
-> **Known engine-level footgun**: controller 502 (`detonate`) is only valid on `"Explosion"` emitters. `InternalCreateInstance` only allocates the detonation memory for that branch, so a `detonate` controller on a `"Fountain"` emitter reads unallocated memory at runtime and crashes. This is a known flaw in `mdlops`-based exporters (KotorMax); `rakata-lint` will validate this.
+> [!WARNING]
+> **Engine-level footgun.** Controller 502 (`detonate`) is only valid on `"Explosion"` emitters. `InternalCreateInstance` only allocates the detonation memory for that branch, so a `detonate` controller on a `"Fountain"` emitter reads unallocated memory at runtime and crashes. This is a known flaw in `mdlops`-based exporters (KotorMax); `rakata-lint` will validate this.
 
 ### TriMesh (0x021)
 
@@ -273,9 +274,11 @@ Note that **vertex colours have no flag bit**. Their presence is signalled by th
 | 7    | +0x120       | tangent space     | Filled by `CalculateTangentSpaceBasis`            |
 | 8–10 | +0x124..+0x12C | reserved       | Always `-1` across 215 surveyed vanilla meshes    |
 
+> [!NOTE]
 > **Vertex colour alpha is unused** (confirmed 2026-04-04). `LightPartTriMesh` reads only bytes [0], [1], [2] (RGB). Byte [3] is stored but never read. The rendered output hardcodes alpha to `0xFF`. The fourth byte exists purely for alignment.
 
-**Important subtlety**: the engine doesn't trust any of these values on load. `InternalPostProcess` at `0x0043cf00` recomputes the flags, stride, per-attribute offsets, and `mdx_data_offset` from scratch, based on which vertex components are actually present in the node's arrays. It also recomputes vertex normals via edge cross products, and re-derives the bounding box and sphere. The on-disk values preserve the compiler's original output, but they're cosmetic from the engine's perspective.
+> [!NOTE]
+> **The engine doesn't trust any of these values on load.** `InternalPostProcess` at `0x0043cf00` recomputes the flags, stride, per-attribute offsets, and `mdx_data_offset` from scratch, based on which vertex components are actually present in the node's arrays. It also recomputes vertex normals via edge cross products, and re-derives the bounding box and sphere. The on-disk values preserve the compiler's original output, but they're cosmetic from the engine's perspective.
 
 This has a consequence for tooling: you can largely get away with wrong values in these fields as long as your mesh is otherwise valid, because the engine will fix them up at load time. But a correct writer should still populate them -- community tools (kotorblender, mdledit) depend on them, and the BioWare build pipeline does too.
 
@@ -295,9 +298,9 @@ The `weights` array deserves a call-out. A 52-byte `SkinVertexWeight` struct exi
 
 ### AnimMesh (0x0A1)
 
-56 extra bytes. Carries a `sample_period` scalar and two CExoArrayList fields (`anim_verts`, `anim_t_verts`) for time-sampled vertex animation. The remaining six fields (three pointers + three counts + some padding) are runtime-only and zero on disk. Fun fact: no community tool (kotorblender, mdledit, kotormax, reone, xoreos, pykotor) parses AnimMesh nodes -- we may have the first structured reader for this type.
+56 extra bytes. Carries a `sample_period` scalar and two CExoArrayList fields (`anim_verts`, `anim_t_verts`) for time-sampled vertex animation. The remaining six fields (three pointers + three counts + some padding) are runtime-only and zero on disk. No community tool (kotorblender, mdledit, kotormax, reone, xoreos, pykotor) parses AnimMesh nodes -- this may be the first structured reader for the type.
 
-Also: `ResetAnim` is peculiar in that it processes the extra data *before* calling `ResetTriMeshParts`, the reverse of every other mesh subtype. There's no obvious reason for this.
+One peculiarity: `ResetAnim` processes the extra data *before* calling `ResetTriMeshParts`, the reverse of every other mesh subtype. The reason is not obvious.
 
 ### Dangly mesh (0x121)
 
@@ -358,9 +361,9 @@ Controllers are the keyframe-animation primitive. Each node has an array of 16-b
 | +0x0C  | u8   | `value_type_and_flags` | Low nibble: 1=float, 2/4=quaternion, 3=vector. Bit 4=0x10=Bezier. |
 | +0x0D  | 3    | padding                | Alignment to 16 bytes. Never read.                              |
 
-The `type_code` is elegant: it's literally the byte offset into the Part struct where the animated value lives. `NewController::Control` dereferences it as `*(float*)(part_ptr + type_code)`. So `type_code = 8` means "position" because position sits at Part+0x08; `type_code = 20` means "orientation" because orientation sits at Part+0x14 (as a compressed axis-angle quaternion); and so on. This collapses what would otherwise be a `switch` over property IDs into direct pointer arithmetic.
+The `type_code` is not an enum: it is literally the byte offset into the Part struct where the animated value lives. `NewController::Control` dereferences it as `*(float*)(part_ptr + type_code)`. So `type_code = 8` means "position" because position sits at Part+0x08; `type_code = 20` means "orientation" because orientation sits at Part+0x14 (as a compressed axis-angle quaternion); and so on. This collapses what would otherwise be a `switch` over property IDs into direct pointer arithmetic.
 
-The `value_type_and_flags` byte at +0x0C has a compound encoding that bit us hard early on:
+The `value_type_and_flags` byte at +0x0C has a compound encoding that is easy to misread:
 
 - **Low nibble** (`& 0x0F`) -- value-type discriminator: `1`=float, `2` or `4`=quaternion, `3`=vector. Selects the interpolation path (`Lerp`/`Slerp`/`VectorLerp`).
 - **High nibble** (`& 0xF0`) -- flags. `0x10` signals Bezier interpolation, which triples the per-keyframe value count (each keyframe is value + in-tangent + out-tangent).
@@ -396,11 +399,11 @@ And the K1 engine **never reads it**.
 
 Here's the complete trace through `InputBinary::Read`:
 
-1. Read the MDX file into a buffer (`pbVar9`).
+1. Read the MDX file into a buffer.
 2. Call `Reset(mdl_content, mdx_content, resource)`.
-3. `Reset` passes `mdx_content` as `param_3` through a chain of function calls (`ResetMdlNode`, `ResetTriMeshParts`, …). Every downstream function has `param_3` as a formal parameter.
-4. **`param_3` is never used.** In `ResetTriMeshParts`, it's literally overwritten as a loop counter on line 67.
-5. Back in `InputBinary::Read`, line 78: `_free(pbVar9)`. The MDX buffer is freed.
+3. `Reset` passes the MDX pointer as a third parameter through the whole reset chain (`ResetMdlNode`, `ResetTriMeshParts`, …). Every downstream function accepts it.
+4. **No function ever reads it.** `ResetTriMeshParts` even overwrites its copy to use as a loop counter.
+5. Back in `InputBinary::Read`, the MDX buffer is freed.
 
 At no point does any vertex-related code path consume MDX data. `InternalGenVertices` builds vertex buffers from `verts_arrays`, which lives in the MDL content blob. `ProcessVerts` recomputes normals from geometry. `LightPartTriMesh` reads from the GL pool populated at +0xAC of the model header -- which is sourced from the MDL content, not the MDX file.
 
@@ -412,7 +415,7 @@ The MDX file, in short, is a redundant interleaved copy of data that the K1 engi
 - **Toolset requirement**. Third-party editors and the BioWare toolset itself may still parse MDX for authoring workflows.
 - **`ResetLite` path**. There's a separate "lightweight" loader (`InputBinary::ResetLite` at `0x004a11b0`) that may use MDX for a reduced in-memory representation -- unverified.
 
-For our purposes, this has two consequences:
+For Rakata, this has two consequences:
 
 1. **Engine-functional MDX is near-trivial.** Any MDX file the K1 engine happily ignores is a valid MDX file. You could write all zeros and the game would run.
 2. **Round-trip-accurate MDX requires the per-mesh terminator convention** (described next), because community tools *do* read MDX, and byte-identical round-trip is a useful correctness check.
@@ -455,9 +458,9 @@ Writing in standard DFS order (non-skin first, skin second) produces semanticall
 The mesh header has *two* adjacent u32 fields at +0x144 and +0x148:
 
 - **+0x144 `mdx_data_offset`**: per-mesh byte offset into the MDX file. Used by community tools to seek directly to that mesh's vertex block. The engine also uses this after `InternalPostProcess` overwrites it with a GL-pool offset.
-- **+0x148 `vert_array_offset`**: content-relative pointer to the position-only vertex data embedded in the MDL content blob. Used by the engine during load. Relocated by `ResetTriMeshParts` via `param_1->field60_0x198 = param_2 + param_1->field60_0x198` -- where `param_2` is the MDL content base, not the MDX base.
+- **+0x148 `vert_array_offset`**: content-relative pointer to the position-only vertex data embedded in the MDL content blob. Used by the engine during load. `ResetTriMeshParts` relocates it by adding the MDL content base -- not the MDX base -- to the stored offset.
 
-These two fields were conflated under a single `MDX_OFFSET = 0x148` constant in our implementation for several months, which caused the reader to lose the MDX offset entirely and the writer to overwrite the content pointer with an MDX offset. Full story in [War stories](#war-stories-and-implementation-history).
+An earlier revision of this implementation conflated the two fields under a single `MDX_OFFSET = 0x148` constant for several months, which caused the reader to lose the MDX offset entirely and the writer to overwrite the content pointer with an MDX offset. Full story in [War stories](#war-stories-and-implementation-history).
 
 ## Face layout
 

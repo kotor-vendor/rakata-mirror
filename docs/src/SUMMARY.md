@@ -47,8 +47,12 @@
     - [LIP](formats/audio/lip.md)
     - [SSF](formats/audio/ssf.md)
   - [Resource System](formats/resource_system.md)
-  - [Save Games](formats/save_game.md)
+  - [Save Games](formats/save/index.md)
+    - [savenfo (NFO)](formats/save/savenfo.md)
+    - [partytable (PT)](formats/save/partytable.md)
+    - [globalvars (GVT)](formats/save/globalvars.md)
 
 - [Engine Internals](internals/index.md)
   - [GFF List Corruption](internals/gff_list_corruption.md)
   - [MDL & MDX Deep Dive](internals/mdl_deep_dive.md)
+  - [Save Game Deep Dive](internals/save_deep_dive.md)

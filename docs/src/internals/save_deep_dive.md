@@ -1,0 +1,265 @@
+# Save Game Deep Dive
+
+> KotOR stores a save as a *folder*, not a single file. This page documents what the folder contains, how the engine assembles it, and the serialization quirks that make save GFFs disagree with their static template counterparts. Evidence throughout is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against a vanilla save folder on disk. Findings are recorded as behaviour notes, not as transcribed engine code.
+
+## Overview
+
+| Property | Value |
+|----------|-------|
+| On-disk unit | A directory under the `SAVES:` alias, named `NNNNNN - <name>` (for example, `000231 - Game230`) |
+| Main archive | `SAVEGAME.sav`, an ERF with version tag `MOD V1.0` |
+| Loose sidecars | `savenfo.res`, `partytable.res`, `globalvars.res` (each a GFF), plus `Screen.tga` |
+| Rust reference | `rakata-save` (mid-refactor); see [Save Games](../formats/save/index.md) for the field tables |
+
+A save is the engine's snapshot of the player's whole session. That state spans every module you have visited, so the engine does not assemble it in one pass. It keeps a working directory while you play and packages that directory into the save folder when you save.
+
+## The staged working directory
+
+The engine maintains a live working directory under the `GAMEINPROGRESS:` alias. As you play, two things accumulate there:
+
+- Per-module runtime state, written every time you leave a module.
+- Global session state (party table, globals), refreshed at save time.
+
+When you save to a slot, the engine packages that working directory into `SAVEGAME.sav` and writes a few small metadata files loose alongside it. Loading reverses the process: unpack the archive back into a working directory and replay it.
+
+Two consequences of this staging follow, and both are covered below: per-module state ends up as an archive nested inside `SAVEGAME.sav`, and the menu-facing metadata is kept loose, outside it.
+
+### The save folder layout
+
+A vanilla save folder contains:
+
+| File | Format | Role |
+|------|--------|------|
+| `SAVEGAME.sav` | ERF (`MOD V1.0`) | The bundle: every per-module archive plus the global session resources |
+| `savenfo.res` | GFF (`NFO `) | Menu metadata: name, area, last module, play time, portraits |
+| `partytable.res` | GFF (`PT  `) | Party roster, gold, XP, journal, available companions, pazaak, galaxy map |
+| `globalvars.res` | GFF (`GVT `) | Campaign global variables (booleans, numbers, locations, strings) |
+| `Screen.tga` | TGA | Save-slot preview thumbnail |
+
+These metadata files sit loose, and the load menu reads them straight from the slot: a name, area, play time, and thumbnail for every save. `SAVEGAME.sav` grows with every module you visit, so a late-game archive can run to megabytes, while `savenfo.res` stays a few hundred bytes. Reading only the tiny sidecar keeps the menu cheap no matter how large the archive has grown, and the thumbnail rides along beside it.
+
+Two tag details matter to tooling: the `PT  ` party-table tag has two trailing spaces, and the ERF container's tag is the full `MOD V1.0`. Every loose GFF is version `V3.2`, like every GFF the engine writes (see [GFF](../formats/gff/index.md) for why the version never varies).
+
+## Per-module state: archives within the archive
+
+A save is an archive of archives. Each module you visit is saved as its own ERF, and the engine bundles those per-module ERFs inside `SAVEGAME.sav`.
+
+`StoreCurrentModule` writes a module's ERF in two cases: when you save to a slot, and on every module transition, where it snapshots the module you are leaving before the next one loads. So a save holds the runtime state of *every* module you have visited, not just the current one. An `IncludeModuleInSave` gate decides which modules qualify: it reads `modulesave.2da` and excludes a module only when that table has a row for it set to `0`. A missing row, or a `modulesave.2da` that fails to load, includes the module.
+
+### What a per-module ERF holds
+
+Each per-module ERF carries the `MOD V1.0` tag (created by `CSWSModule::SaveModuleStart`, finalized by `CSWSModule::SaveModuleFinish`) and holds three resources:
+
+| Resource | Type | What it holds |
+|---|---|---|
+| `IFO ` (resref `Module`) | module info | The saved module clock, runtime id counters, and the party and limbo creature lists. See [IFO](../formats/gff/ifo.md) for the save-only fields. |
+| `ARE ` | `2012` (`0x7dc`) | The area static. Skipped for `Mod_IsNWMFile` modules. |
+| `GIT ` | `2023` (`0x7e7`) | The dynamic object state: live creatures, doors, placeables, triggers, and the rest. Covered below. |
+
+> [!NOTE]
+> **NWM** is a "NeverWinter Module" (`.nwm`), a type the Odyssey engine inherited from BioWare's Aurora engine (the one behind Neverwinter Nights). For an NWM module, the engine does not re-save the area static.
+
+### Faction state is global, not per-module
+
+When the engine stores a module, it also rewrites the whole-session faction table to a single global `REPUTE` file (type `FAC `; see [FAC](../formats/gff/fac.md)). That file ends up as the one `REPUTE` resource in `SAVEGAME.sav`, never duplicated per module.
+
+### The party roster
+
+The active module's IFO carries the party roster in `Mod_PlayerList`: one full creature snapshot per member, written by `SavePlayers` (structure in [IFO](../formats/gff/ifo.md)).
+
+Between modules the party can also live in a transient `pifo` (party-info) file: a GFF tagged `IFO `, written to the working directory by `StorePlayerCharacters` with the same `Mod_PlayerList`-of-creatures shape as a module roster. When it packs the party, `StorePlayerCharacters` stamps each player with the roster slot it was written to. `LoadCharacterFromIFO` normally reads a slot from the module's `Module` IFO, but the sentinel index `0xffffffff` switches it to `pifo` and reads back each player's stamped slot. That is how the party crosses a module boundary: staged to `pifo` on the way out, restored from it on the way in (before the destination module's roster exists), then rebuilt by `CreateParty`. The one call site that passes the sentinel is `LoadCharacterStart`; the module-roster path passes a real slot index instead.
+
+The engine can also write the primary player character as a standalone `Player` file in the `BIC ` character format (a `SaveCreature` snapshot behind a small header, written by `SavePrimaryPlayerInfo`; the format is Aurora's character record, also used by character generation and transport). That path is gated behind a global flag and does not run for ordinary single-player saves, so do not rely on a `Player.bic` being present. There is no matching `.bic` reader: on load, the primary player is pulled from the module roster (`LoadPrimaryPlayer` takes the module's primary-player index and hands off to `LoadCharacterFinish`), and any `Player` record is consumed through the same `Mod_PlayerList` creature-load path as a roster member, keyed by `ObjectId`.
+
+### Building and reading `SAVEGAME.sav`
+
+At save time, the engine imports the entire `GAMEINPROGRESS:` working directory into one ERF (`StallEventSaveGame`, via `CERFFile::ImportFiles`). The per-module ERFs already live in that working directory, so they land inside `SAVEGAME.sav` as nested resources, each keyed by its module resref.
+
+Reading a module's state back is a two-level walk:
+
+1. Open `SAVEGAME.sav`.
+2. Find the resource named after the module.
+3. Parse that resource as its own ERF, then read the `GIT ` inside it.
+
+The party table and global variables go into the same working directory at save time (`CSWPartyTable::Save`, `CSWGlobalVariableTable::Save`), which is why `partytable.res` and `globalvars.res` also sit loose in the folder. Those loose copies are what the engine reads back for global session state.
+
+## savenfo: the menu metadata block
+
+`savenfo.res` is a small GFF (type `NFO `) built field by field in `StallEventSaveGame`. Its field table lives on the [savenfo](../formats/save/savenfo.md) page. The one behaviour worth recording here: `CHEATUSED` is not tracked independently. The engine writes the same cheat flag the party table serializes, so the load menu stays in sync without opening the party table.
+
+## The global sidecars: partytable and globalvars
+
+The other two loose GFFs hold session-wide state that is not tied to any single module. Full field tables live on the [partytable](../formats/save/partytable.md) and [globalvars](../formats/save/globalvars.md) pages; the engine-side notes worth recording here:
+
+`partytable.res` (type `PT  `) is written by `CSWPartyTable::SaveTableInfo`. The journal is folded into the same file by a helper (`CSWPartyTable::SaveJournal`) that `SaveTableInfo` invokes, and the entire journal block is omitted when the party journal is empty.
+
+`globalvars.res` (type `GVT `) is written by `CSWGlobalVariableTable::WriteTable`. It carries **four** global types, not two: boolean, number, location, and string, each a catalogue-name list paired with its own value block (`VOID`-packed for booleans, numbers, and locations; a list for strings). Tooling that models only numbers and booleans silently drops every location and string global. The [globalvars](../formats/save/globalvars.md) page documents the byte-exact encoding of each value block (bit-packed booleans, one byte per number, a fixed 100-slot location array) and the per-type capacity limits.
+
+## Save types: manual, quicksave, and autosave
+
+A save folder can come from either of two write paths, and they do not produce the same thing. A tool that parses a save should know which made it. The `partytable`/`globalvars` sidecars and the `SAVEGAME.sav` bundle are identical across types; the differences are confined to `savenfo` and two loose files:
+
+| | Manual / quicksave | Autosave |
+|---|---|---|
+| Writer | `StallEventSaveGame` | `DoPCAutosave` |
+| Fires when | you save to a slot, or quicksave | you cross into a new module (`StartNewModule`) |
+| `savenfo`-only fields | `SAVEGAMENAME`, `LIVE1`-`LIVE6`, `LIVECONTENT` | `PCAUTOSAVE` (=`1`), `SCREENSHOT`, `AUTOSAVEPARAMS` |
+| Slot thumbnail | `Screen.tga` (captured frame) | none; `SCREENSHOT` holds a `load_<module>` resref |
+| `pifo.ifo` | absent | present |
+
+`PCAUTOSAVE` is the reliable tell: its presence means an autosave. `AUTOSAVEPARAMS` is a nested struct holding the pending move-to-module state (movie and sound cues, world-time components, the arrival waypoint, the status summary, and so on).
+
+Both loose-file differences trace to autosaves firing mid-transition (`StartNewModule`), while a loading screen is up:
+
+- **`pifo.ifo` exists** because at a transition the party is staged in the transient `pifo` party-info file rather than a module roster (the same file the `0xffffffff` load path reads, see [The party roster](#the-party-roster)); `DoPCAutosave` copies it into the folder. It is a GFF tagged `IFO ` holding a `Mod_PlayerList` of the party.
+- **No `Screen.tga`** because there is no gameplay frame to capture mid-loading-screen, so the autosave records the loading-screen resref in `SCREENSHOT` instead. (The slot thumbnail is independent of the `EnableScreenShot` ini option, which governs only the manual F12 screenshot.)
+
+Treat a stray `pifo.ifo`, or a missing `Screen.tga`, as an expected autosave artifact rather than malformed data.
+
+## The GIT: dynamic object state
+
+A module's live objects (creatures, doors, placeables, triggers, items, and so on) are serialized into a `GIT ` GFF inside the module ERF (`CSWSArea::SaveGIT`). The engine walks the area's object array, buckets each object by runtime type, and emits one list per type:
+
+| GIT list label | Object | Notes |
+|----------------|--------|-------|
+| `Creature List` | creatures | player characters are split out into a separate player list, not this one |
+| `List` | item instances | items in the area use the bare label `List` |
+| `Door List` | doors | |
+| `TriggerList` | triggers | |
+| `Encounter List` | encounters | |
+| `WaypointList` | waypoints | |
+| `SoundList` | sounds | |
+| `Placeable List` | placeables | corpses are excluded |
+| `StoreList` | stores | |
+| `AreaEffectList` | area-of-effect objects | |
+
+The list labels are gleefully inconsistent: some are spaced (`Creature List`, `Door List`, `Encounter List`, `Placeable List`), some are jammed together (`TriggerList`, `WaypointList`, `SoundList`, `StoreList`, `AreaEffectList`), and item instances get the bare word `List`. There is no rule to derive them; they are simply the literal strings the engine hardcodes.
+
+Alongside the object lists, the GIT struct carries area-level state: `CurrentWeather`, `WeatherStarted`, `TransPending`, `TransPendNextID`, `TransPendCurrID` (all BYTE), plus script variable tables.
+
+## Templates versus snapshots: the `UseTemplates` flag
+
+The most important thing to know about a save GIT: **the same `GIT ` schema is read two completely different ways, chosen by a single `UseTemplates` BYTE in the GIT's top-level struct.** The area loader (`CSWSArea::LoadGIT`) reads `UseTemplates` once and hands it to every per-type loader.
+
+| Aspect | `UseTemplates = 1` (static `.git`) | `UseTemplates = 0` (savegame GIT) |
+|---|---|---|
+| Object element | sparse placement | full self-contained snapshot |
+| `TemplateResRef` | present | absent (not read) |
+| Blueprint load | yes, via the object's `LoadFromTemplate` (`UTC`/`UTD`/`UTP`/`UTT`/...), then instance fields overlaid | none; the engine reads every field directly (`CSWSCreature::LoadCreature`, `CSWSDoor::LoadDoor`, ...) |
+| Where the data lives | mostly in the blueprint | entirely in the GIT element |
+| A field missing from the element | comes from the blueprint | comes from the engine's hardcoded default |
+
+The consequence for any field that is absent from a savegame element: it falls back to the **engine's hardcoded default**, not to the blueprint. The per-object loaders read each field with a default argument (for example a missing trigger `TrapType` defaults to the value already on the object, and most BYTE fields default to zero). So a savegame instance carries everything the saver wrote, and nothing more: anything the saver left out comes from an engine default, never from the template.
+
+> [!IMPORTANT]
+> When reading a savegame, do not reach for the blueprint. A `UseTemplates = 0` object is the whole truth; any field it leaves out comes from the engine's hardcoded default, never the `.utc` / `.utd` / ... template. Synthesizing a template lookup for a savegame instance invents data the engine never used.
+
+The two GIT roles now line up cleanly. A module's static layout is the sparse, template-relative form; a savegame is the already-flattened form with runtime overrides baked in. To read "the object as it exists in this save," a tool reads the savegame GIT directly under `UseTemplates = 0`; only a module's own `.git` needs the blueprint flatten. Evidence: `CSWSArea::LoadGIT`, `CSWSArea::LoadCreatures`, `CSWSCreature::LoadCreature`, and `CSWSCreature::LoadFromTemplate`.
+
+> [!NOTE]
+> Area-level state (weather, the script variable tables) is gated separately, by `LoadGIT`'s own caller flag, not by `UseTemplates`. It is restored only on a full area load.
+
+## Object fields
+
+Save objects use the ordinary GIT object schema, so the full per-object field map, the per-type position/orientation naming, and the geometry conventions live in the [GIT format spec](../formats/gff/git.md) and the per-object specs (for example, [UTT](../formats/gff/utt.md) for trigger geometry). This page doesn't repeat those tables. It records only the points the save path adds or makes clearer:
+
+| Save-path behaviour | What the engine does |
+|---|---|
+| **Field names vary by object type** | No generic position or orientation field exists. Positions come in three spellings: `X`/`Y`/`Z`, `XPosition`/`YPosition`/`ZPosition`, and `PositionX`/`PositionY`/`PositionZ` (area-of-effects only). Orientations come in four: the `Bearing` scalar, the `XOrientation`/... vector, the `OrientationX`/... vector, and a single-float `Orientation` on encounter spawn points. Sounds and encounters store none at all. |
+| **`Bearing` is two different things** | A door stores its `Bearing` verbatim. A placeable derives it from its orientation yaw at save time, so the stored value is lossy. Confirmed in `CSWSDoor::SaveDoor` and `CSWSPlaceable::SavePlaceable`. |
+| **Vector orientation is stored in full** | Creatures, triggers, waypoints, and stores keep the whole orientation vector; nothing reduces it to a yaw at save time. On load the vector goes to `SetOrientation`, normalized first if it is not unit length (confirmed for triggers). Only the trigger geometry re-bake consumes the yaw alone. |
+| **Trigger geometry is position-relative and orientation-coupled** | Trigger vertices are offsets from the trigger's position, not absolute points. Supplying an orientation on load re-rotates the geometry by the yaw delta. |
+
+## Loading a save: the unpack flow
+
+Loading mirrors the staged working-directory model in reverse, and the engine never runs a session from the slot itself. `CSWGuiSaveLoad::UnpackGame` drives the sequence:
+
+1. The load menu reads the loose `savenfo.res` straight from each slot for its name, area, play time, and thumbnail; no archive is opened. When you pick a slot, its `LASTMODULE` names the first module to restore.
+2. `CopyGameToFutureGame` unpacks the chosen slot, the `SAVEGAME.sav` ERF plus the loose sidecars, into the `FUTUREGAME:` staging area.
+3. The engine clears `GAMEINPROGRESS:` and renames `FUTUREGAME:` onto it. The live session runs from this unpacked copy.
+4. `CSWSModule::LoadModule` replays the module against the working directory, running `LoadModuleStart` / `LoadModuleInProgress` / `LoadModuleFinish` (the inverse of `StoreCurrentModule`). `LoadModuleStart` reads the per-module `IFO` including its save-only fields, loads the global `REPUTE` faction table (`LoadFactionsFromSaveGame` / `LoadReputationsFromSaveGame`), and reads the `GIT ` with `UseTemplates = 0`, so every object comes from its full snapshot.
+5. The party table and global variables come back from their loose sidecars.
+
+> [!NOTE]
+> A successful load never modifies the slot; only the working directory changes. If the unpack fails partway, the engine drops a `CORRUPT` marker file into the slot and abandons the load.
+
+The read side is symmetric with the documented write side. The load-only behaviours are noted where they occur: the reputation default-baseline restore ([FAC](../formats/gff/fac.md)), the `FactionGlobal` default, and the trigger geometry re-bake ([UTT](../formats/gff/utt.md)).
+
+## What this means for tooling
+
+- Treat a save as a folder: one `MOD V1.0` ERF plus three loose GFF sidecars and a thumbnail.
+- Read a module's runtime objects with a two-level archive walk: open `SAVEGAME.sav`, find the module's nested ERF, then read the `GIT ` inside it.
+- Check `UseTemplates` first. A savegame GIT (`UseTemplates = 0`) is self-contained, so read objects directly. A module's static `.git` (`UseTemplates = 1`) is template-relative, so resolve each `TemplateResRef` against the module's blueprints and overlay the instance fields.
+- Resolve a savegame object's missing fields to engine defaults, never to a blueprint. A template lookup supplies values the engine does not use.
+- Branch position and orientation field access on the object type; no single field name covers every type.
+- Preserve the raw GFF tree to round-trip placeable bearing and trigger geometry byte-exactly; on disk those values are derived, lossy, or position-relative.
+
+## Miscellaneous engine notes
+
+Several engine behaviours touch more than one part of a save. Each is covered in full on the linked pages or in the sections above; this section summarizes them.
+
+- **Global value blocks** use a fixed byte layout: bit-packed booleans (most-significant bit first), one byte per number, and a fixed 100-slot location array. Each location slot is a 24-byte `CScriptLocation`: a position vector (`X`, `Y`, `Z`) followed by an orientation vector (`X`, `Y`, `Z`), six little-endian floats with no area reference.
+- **The `pifo` party-info file** is a working GFF tagged `IFO `. `LoadCharacterFromIFO` reads it when the requested member index is `0xffffffff`.
+- **A `Player.bic`** has no dedicated reader. The engine loads it through the ordinary `Mod_PlayerList` creature-load path, keyed by `ObjectId`.
+- **`IncludeModuleInSave`** decides which visited modules are written into the save, using `modulesave.2da`.
+- **A saved orientation** is written as a full `(X, Y, Z)` vector, never reduced to a yaw.
+
+## Key Ghidra addresses
+
+For anyone continuing this archaeology, the foundation set of function addresses in `swkotor.exe` (K1 GOG build):
+
+| Function | Address |
+|----------|---------|
+| `CServerExoAppInternal::StallEventSaveGame` | `0x004b3110` |
+| `CServerExoAppInternal::SaveGame` | `0x004b58a0` |
+| `CServerExoAppInternal::DoPCAutosave` | `0x004b8300` |
+| `CServerExoAppInternal::StartNewModule` | `0x004ba920` |
+| `CServerExoAppInternal::StoreCurrentModule` | `0x004b2e70` |
+| `IncludeModuleInSave` | `0x004b20e0` |
+| `CSWSModule::SaveModuleStart` | `0x004c8960` |
+| `CSWSModule::SaveModuleInProgress` | `0x004c3b10` |
+| `CSWSModule::SaveModuleFinish` | `0x004ca680` |
+| `CSWSModule::SavePrimaryPlayerInfo` | `0x004c3c70` |
+| `CSWSModule::SavePlayers` | `0x004c7870` |
+| `CSWPartyTable::Save` | `0x005665c0` |
+| `CSWPartyTable::SaveTableInfo` | `0x005648c0` |
+| `CSWPartyTable::SaveJournal` | `0x00563d90` |
+| `CSWGlobalVariableTable::Save` | `0x0052ad10` |
+| `CSWGlobalVariableTable::WriteTable` | `0x005299b0` |
+| `CSWSArea::SaveGIT` | `0x0050ba00` |
+| `CSWSArea::SaveCreatures` | `0x00507680` |
+| `CSWSArea::SaveDoors` | `0x00507810` |
+| `CSWSArea::SaveTriggers` | `0x005078d0` |
+| `CSWSArea::SavePlaceables` | `0x00507bd0` |
+| `CSWSDoor::SaveDoor` | `0x00588ad0` |
+| `CSWSPlaceable::SavePlaceable` | `0x00586a70` |
+| `CSWSTrigger::SaveTrigger` | `0x0058e660` |
+| `CSWSCreature::SaveCreature` | `0x00500610` |
+| `CSWSCreatureStats::SaveStats` | `0x005b1b90` |
+| `CSWSWaypoint::SaveWaypoint` | `0x005c8230` |
+| `CSWSStore::SaveStore` | `0x005c6cd0` |
+| `CSWSSoundObject::Save` | `0x005c86d0` |
+| `CSWSEncounter::SaveEncounter` | `0x00591350` |
+| `CSWSAreaOfEffectObject::SaveEffect` | `0x00594d80` |
+| `CResGFF::CreateGFFFile` | `0x00411260` |
+| `CSWSArea::LoadGIT` | `0x0050dd80` |
+| `CSWSArea::LoadCreatures` | `0x00504a70` |
+| `CSWSCreature::LoadCreature` | `0x00500350` |
+| `CSWSCreature::LoadFromTemplate` | `0x005026d0` |
+| `CSWSTrigger::LoadTrigger` | `0x0058da80` |
+| `LoadTriggers` | `0x0050a350` |
+| `LoadTriggerGeometry` | `0x0058d060` |
+| `CSWGuiSaveLoad::UnpackGame` | `0x006caaf0` |
+| `CopyGameToFutureGame` | `0x006c9a90` |
+| `CSWSModule::LoadModule` | `0x004b95b0` |
+| `CSWSModule::LoadModuleStart` | `0x004c9050` |
+| `CServerExoAppInternal::LoadPrimaryPlayer` | `0x004b5f50` |
+| `CServerExoAppInternal::LoadCharacterStart` | `0x004b7470` |
+| `CServerExoAppInternal::LoadCharacterFinish` | `0x004b5c50` |
+| `CServerExoAppInternal::StorePlayerCharacters` | `0x004b2ba0` |
+| `CSWSPlayer::LoadCharacterFromIFO` | `0x00561e30` |
+| `CSWGlobalVariableTable::ReadTableWithCatalogue` | `0x0052a280` |
+| `CSWGlobalVariableTable::GetValueLocation` | `0x00529350` |
+| `CSWSObject::GetScriptLocation` | `0x004cb7b0` |
+| `CFactionManager::LoadFactionsFromSaveGame` | `0x0052b5c0` |
+| `CFactionManager::LoadReputationsFromSaveGame` | `0x0052bbe0` |

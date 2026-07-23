@@ -15,6 +15,7 @@
   - [GFF Structure](formats/gff/index.md)
     - [ARE (Area)](formats/gff/are.md)
     - [DLG (Dialogue)](formats/gff/dlg.md)
+    - [FAC (Faction Table)](formats/gff/fac.md)
     - [GIT (Game Instance)](formats/gff/git.md)
     - [IFO (Module Info)](formats/gff/ifo.md)
     - [UTC (Creature)](formats/gff/utc.md)

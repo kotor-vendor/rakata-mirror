@@ -28,7 +28,7 @@ The three loose sidecars are **save-only** GFFs: they exist inside a save folder
 
 ## `SAVEGAME.sav`
 
-The bundle archive (ERF, version tag `MOD V1.0`). Inside, every visited module is bundled as its *own* nested ERF (also `MOD V1.0`), keyed by the module resref. Each per-module ERF holds:
+The bundle archive (ERF, version tag `MOD V1.0`). Inside, every visited module is bundled as its *own* nested ERF (also `MOD V1.0`), keyed by the module resref and stored under resource type `2057` (`sav`). Each per-module ERF holds:
 
 - the module info (`IFO `, under the resref `Module`) carrying the saved module clock, runtime id counters, and the party/limbo creature lists (see [IFO](../gff/ifo.md));
 - the area static (`ARE `, type `2012` / `0x7dc`), skipped for modules flagged `Mod_IsNWMFile`;
@@ -40,8 +40,8 @@ Faction state is **not** per-module: a single global `REPUTE` resource (type `FA
 
 Two more flat resources sit beside the module ERFs and `REPUTE`:
 
-- **`AVAILNPCn`** (UTC), one per *recruited* companion, where `n` is the companion's `npc.2da` row (`AVAILNPC0`-`AVAILNPC8` for a full late-game crew). Each is a full creature snapshot; the [partytable](partytable.md) availability flags decide whether the engine instantiates it.
-- **`INVENTORY`** (GFF, type `INV `), the party's shared item stash: a single `ItemList` of item snapshots. This type appears only here, and the one list is its whole schema.
+- **`AVAILNPCn`** (UTC, resource type `2027`), one per *recruited* companion, where `n` is the companion's `npc.2da` row (`AVAILNPC0`-`AVAILNPC8` for a full late-game crew). Each is a full creature snapshot; the [partytable](partytable.md) availability flags decide whether the engine instantiates it.
+- **`INVENTORY`**, the party's shared item stash: a GFF tagged `INV ` holding a single `ItemList` of item snapshots. The `INV ` tag appears only here, and the one list is its whole schema. Note it is stored under the *generic* resource type `0`, not a dedicated type: find it by name, not by type.
 
 The [deep dive](../../internals/save_deep_dive.md#the-companion-pool-and-the-shared-inventory) covers when each is written and read.
 

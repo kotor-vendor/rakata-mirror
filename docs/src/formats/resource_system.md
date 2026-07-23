@@ -99,3 +99,55 @@ The following documents the engine's exact load sequence for module assemblies m
 | **Primary MOD Search** | The game natively attempts to load the highest-level package by explicitly targeting the `MODULES:<root>.mod` path first. |
 | **RIM Fallback Chains** | If the `.mod` file doesn't exist, the system catches the failure and immediately shifts to look for the `<root>_s.rim` fallback. |
 | **Area Extension Probes** | Throughout the module loading process, the engine actively probes for the `<root>_a.rim` and `<root>_adx.rim` extension files to violently merge in the physical area geometry. |
+
+## Downloadable Content Mounts (Xbox)
+
+> [!NOTE]
+> **Platform: Xbox. Inert on K1 PC, not yet modelled in Rakata.** Rakata starts with K1 PC and plans to support the Xbox builds later, so this tier is documented now rather than left to be rediscovered. It has no effect on a PC install.
+
+The engine has a built-in downloadable ("live") content system: numbered content slots, each layered on top of the base game as its own self-contained tier. It is how the Xbox build delivered the Yavin Station bundle. Slots are addressed by a `LIVE%d` filesystem alias, and a single global fixes how many exist (the K1 GOG build reports **six**, `LIVE1`-`LIVE6`).
+
+A slot can carry a full content stack. At startup `AddDownloadedResources` mounts each slot's archives, and the module and movie subsystems probe the same slots on demand:
+
+| Contributed content | Source | Consumed by |
+|---|---|---|
+| Modules (areas / planets) | `LIVE%d:MODULES\` | module loader (`LoadModule`, `PopulateModules`) |
+| Movies | `LIVE%d:movies\` | movie playback (`AddMovieToExoArrayList`) |
+| Talk table | `LIVE%d:live%d` | `AddDownloadedResources` |
+| Key table | `LIVE%d:live%d` | `AddDownloadedResources` |
+| RIM archives | `LIVE%d:RIMSXBOX\live%d`, `...\live%ddx` | `AddDownloadedResources` |
+| ERF (encapsulated) | `LIVE%d:live%d` | `AddDownloadedResources` |
+| Override textures | `LIVE%d:OVERRIDE\textures` | `AddDownloadedResources` |
+
+A save records which slots are present through `savenfo`'s `LIVECONTENT` bitmask and the parallel `LIVE1`-`LIVE6` name fields (see [savenfo](save/savenfo.md)).
+
+### Why it is dormant on PC
+
+The mount walk itself is not gated off on PC. The slot-count global is `7`, so `AddDownloadedResources` runs every startup and iterates all six slots. Each iteration calls `GetAliasPath("LIVE%d")` and simply does nothing when the alias does not resolve.
+
+The catch is that the `LIVE%d` aliases are never registered. Aliases come from `LoadAliases`, which asks for a **fixed list** of names (`HD0`, `OVERRIDE`, `TEMP`, `MODULES`, ...) and reads each from the ini `[Alias]` section. `LIVE1`-`LIVE6` are not in that list, so adding them to `swkotor.ini` has no effect: the engine never looks them up. On Xbox the Live subsystem registered the aliases itself; the stock PC build has no code path that does. That is the only missing link, and a real K1 GOG save confirms the result: all six `LIVE%d` fields are empty and `LIVECONTENT` is `0`. The Yavin Station DLC ships as ordinary game data on PC rather than through this path.
+
+### Reactivation as a modding tier
+
+> [!TIP]
+> **This is a dormant, engine-native expansion mechanism.** Because the mount walk already runs, the sole blocker is registering a `LIVE%d` alias into the alias list, which the stock PC build never does. Supply one (a startup loader that calls the alias-add path, or a patch teaching `LoadAliases` to read `LIVE1`-`LIVE6` from the ini) and the slot activates: a self-contained tier that can add modules, movies, textures, and archived resources without touching `Override`. That makes it a natural home for a content bundle or total conversion, and a candidate delivery format for Rakata's planned patcher / install tooling.
+>
+> Caveats: a new planet still needs the usual galaxy-map and travel wiring (2DA plus scripts) to be reachable; 2DA delivered through override replaces rather than merges; and the exact per-slot file layout wants a full mapping pass before anyone builds a real recipe.
+
+### How Rakata Models This
+
+Not yet. This tier is inert on a stock K1 PC install, Rakata's current target. Xbox-build support, and a possible content-bundle format built on this mechanism, is future work; the mount table above is the tier to add to the resolver when it lands.
+
+### Engine Audits & Decompilation
+
+Documented from Ghidra decompilation of `swkotor.exe` (K1 GOG build); see the [Provenance Policy](index.md#provenance-policy). The mount walk, the alias registration, and the save linkage are read from:
+
+| Function | Address | Covers |
+|---|---|---|
+| `AddDownloadedResources` | `0x005f4180` | The startup mount walk, gated on the slot-count global (`= 7`) |
+| `LoadAliases` | `0x005e7a90` | Registers the fixed alias-name list from the ini `[Alias]` section (omits `LIVE1`-`LIVE6`) |
+| `AddAlias` | `0x005e7760` | Reads one named `[Alias]` entry into the alias list |
+| `GetAliasPath` | `0x005e6890` | Resolves a `LIVE%d` alias at mount time |
+| `LoadModule` | `0x004b95b0` | Probes `LIVE%d:MODULES\` for module content |
+| `AddMovieToExoArrayList` | `0x005fbbf0` | Probes `LIVE%d:movies\` for movie content |
+| `StallEventSaveGame` | `0x004b3110` | Writes the `savenfo` `LIVE%d` / `LIVECONTENT` fields |

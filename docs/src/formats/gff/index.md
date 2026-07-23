@@ -37,6 +37,9 @@ The engine allocates the output buffer entirely in-memory and serializes exactly
 > [!WARNING]
 > Because BioWare enforces fixed 16-byte elements inside the Label arrays, any label that exceeds 16 characters is strictly truncated by the engine array bounds.
 
+> [!NOTE]
+> **The GFF version is always `V3.2`.** The header's version field is written by `CResGFF::CreateGFFFile` (`0x00411260`) from a single global value, and the version string a caller passes in is ignored. So the on-disk version never varies, even where the calling code asks for something else (several save-game writers request `V2.0`, but it never reaches disk). Read the `V3.2` you observe; the version is not a per-resource signal.
+
 ---
 
 ### Engine Blueprints: Specialized GFF Containers

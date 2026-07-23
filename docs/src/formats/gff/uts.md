@@ -43,7 +43,7 @@ Sound Objects represent one of the most streamlined parsers in the engine. They 
 |---|---|
 | **Generated Type Truncation** | The engine reads `GeneratedType` as a massive 32-bit integer from the file, but forcefully truncates it and stores only the bottom single byte in memory. Setting this number astronomically high physically corrupts the expected generator type. |
 | **Constructor Defaults** | If fields are missing from the `.uts` binary, the engine physically relies on its internal C++ constructor to populate default values, completely avoiding hardcoded literal checks during parse time. |
-| **Spatial Loading Context** | When loaded globally via a static map (`CSWSArea::LoadSounds`), the engine skips reading positional coordinates from the `.uts` file entirely and strictly enforces the `X`, `Y`, and `Z` vectors defined practically in the area's `.git` file. |
+| **Spatial Loading Context** | When loaded globally via a static map (`CSWSArea::LoadSounds`), the engine skips reading positional coordinates from the `.uts` file entirely and strictly enforces the `XPosition` / `YPosition` / `ZPosition` coordinates defined in the area's `.git` file. A sound instance carries no orientation; it uses `Positional` / `RandomPosition` flags plus `RandomRangeX` / `RandomRangeY` for placement. |
 | **Silent Sound Lists** | When pulling the list of sounds, the engine actively ignores missing entries. It only pushes a sound struct into playable memory if the file actually provided a valid `Sound` reference string. |
 
 #### Legacy & Ignored Data

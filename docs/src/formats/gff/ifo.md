@@ -13,14 +13,14 @@
 ### Data Model Structure
 
 Rakata parses the raw GFF structure into the `rakata_generics::Ifo` struct.
-- **Typestate Extraction:** By extracting the loosely-typed GFF binary into a strict Rust struct, Rakata natively implements robust parsing for all module-level configuration.
+- **Typestate Extraction:** Rakata reads the loosely-typed GFF fields into the strict `Ifo` struct, so module configuration is reached through named, typed fields instead of raw GFF lookups.
 
 
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence and field requirements for `.ifo` files mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSModule::LoadModuleStart` at `0x004c9050`.)*
+*(Documented from Ghidra decompilation of `swkotor.exe`. Load path: `CSWSModule::LoadModuleStart` (`0x004c9050`). Save-side writers referenced below: `SaveModuleFinish` (`0x004ca680`), `SavePlayers` (`0x004c7870`), `SaveLimboCreatures` (`0x004c5bb0`).)*
 
 #### Global State Configurations
 
@@ -28,8 +28,8 @@ The following documents the engine's exact load sequence and field requirements 
 |---|---|---|
 | `Mod_Entry_Area` | `ResRef` | The primary spawning area ResRef. |
 | `Mod_Entry_X` / `Mod_Entry_Y` / `Mod_Entry_Z` | `FLOAT` | Exact spawning XYZ coordinates. |
-| `Mod_Entry_Dir_X` / `Mod_Entry_Dir_Y` | `FLOAT` | **Entry Direction Fallback:** If the engine cannot evaluate `Mod_Entry_Dir_Y`, it forces a hard graphical fallback rendering the entity facing east (X=1.0, Y=0.0). |
-| `Mod_XPScale` | `BYTE` | Globals XP multiplier scale. Defaults natively to `10`. |
+| `Mod_Entry_Dir_X` / `Mod_Entry_Dir_Y` | `FLOAT` | **Entry Direction Fallback:** If `Mod_Entry_Dir_Y` is absent from the GFF, the engine forces a fallback facing of `(X=1.0, Y=0.0)`. |
+| `Mod_XPScale` | `BYTE` | Module XP scale, default `10`. The K1 engine reads this field and writes it back on save, but never consumes it: nothing in the XP award path multiplies by it. It is inert in `swkotor.exe`. |
 
 #### Time & Cycle Management
 
@@ -44,8 +44,31 @@ The following documents the engine's exact load sequence and field requirements 
 > The engine continuously computes localized day/night phases explicitly against `Mod_DawnHour`, `Mod_DuskHour`, and the `current_hour`. This dynamically updates an internal state flag denoting: `1`=Day, `2`=Night, `3`=Dawn, `4`=Dusk.
 
 #### Global Event Scripts
-Event scripts are universally evaluated as string `ResRef` pointers executing compiled NSS logic. The engine evaluates 15 separate global events (like `Mod_OnHeartbeat`, `Mod_OnModLoad`, `Mod_OnClientEntr`, `Mod_OnPlrDeath`, etc).
-- **Asymmetric I/O (Equipping):** The `Mod_OnEquipItem` array natively loads during absolute module startup bounds (`LoadModuleStart`), however, it is entirely omitted and ignored during the save-game serialization cycle (`SaveModuleIFOStart`).
+
+Each event is a single `ResRef` field naming a compiled script (`.ncs`) the engine fires when that event occurs. K1 defines **15** module events:
+
+| Field | Fires when |
+|---|---|
+| `Mod_OnModLoad` | the module is loaded |
+| `Mod_OnModStart` | the module starts (first client entry) |
+| `Mod_OnClientEntr` | a player enters the module |
+| `Mod_OnClientLeav` | a player leaves the module |
+| `Mod_OnHeartbeat` | the module heartbeat ticks |
+| `Mod_OnUsrDefined` | a user-defined event is signalled |
+| `Mod_OnAcquirItem` | an item is acquired |
+| `Mod_OnUnAqreItem` | an item is unacquired (dropped or removed) |
+| `Mod_OnActvtItem` | an item is activated |
+| `Mod_OnEquipItem` | an item is equipped |
+| `Mod_OnPlrDeath` | a player dies |
+| `Mod_OnPlrDying` | a player drops to dying |
+| `Mod_OnPlrLvlUp` | a player levels up |
+| `Mod_OnPlrRest` | a player rests |
+| `Mod_OnSpawnBtnDn` | a respawn is requested (a multiplayer-era Aurora event) |
+
+- **Asymmetric I/O (equipping).** `Mod_OnEquipItem` is read during module startup (`LoadModuleStart`), but `SaveModuleIFOStart` never writes it back out, so a save-game round-trip silently drops it. In the binary its label sits apart from the other fourteen (which are stored contiguously), matching the one-off handling.
+
+> [!NOTE]
+> **NWM = NeverWinter Module.** `Mod_IsNWMFile` marks a module as a `.nwm`-type module, a format the Odyssey engine inherited from BioWare's Aurora engine (the one behind Neverwinter Nights). When the flag is set, the engine pairs it with `Mod_NWMResName` and skips re-saving the area `ARE ` static into the module's save ERF. The skip is narrow: `SaveModuleFinish` gates the `ARE ` static write behind `is_nwm_file == 0`, while the `GIT` is written unconditionally in `SaveModuleInProgress`. So an NWM save still gets its dynamic `GIT`, just not a re-copied static `ARE `.
 
 #### Safe-State Injection (Save Games Only)
 Certain blocks of data inside the `.ifo` are deliberately evaluated *only* when the engine is mounting a module directly from a loaded `.sav` archive block.
@@ -53,8 +76,12 @@ Certain blocks of data inside the `.ifo` are deliberately evaluated *only* when 
 | Engine Target | Description |
 |---|---|
 | **Player / Mod Variables** | Structures like `Mod_PlayerList`, `Mod_Tokens`, `VarTable`, and the `EventQueue` are strictly bypassed unless natively evaluated under `is_save_game` conditions. |
+| **Player List Structure** | `Mod_PlayerList` (written by `SavePlayers`) holds one struct per party member: `Mod_CommntyName`, `Mod_IsPrimaryPlr` (BYTE), `Mod_FirstName` / `Mod_LastName` (localized), `ObjectId`, plus the member's full creature serialization (`SaveCreature`). Members not present in the active area are carried forward from the previous module's `Mod_PlayerList` rather than re-derived, so the roster persists across module transitions. |
 | **Area Overrides** | The `Mod_Area_list` technically supports arrays (for NWN legacy), but KOTOR strictly enforces a single active area boundary. The secondary `ObjectId` within this specific array is only ever read natively inside a save state flow. |
 | **Legacy Hak De-sync** | "Hak Packs" are custom override archives natively used in *Neverwinter Nights* (the engine's predecessor). While KOTOR's save routine (`SaveModuleIFOStart`) blindly writes a `Mod_Hak` string into save-games as leftover legacy behavior, the actual load cycle (`LoadModuleStart`) completely ignores it. Modders cannot use this field to hook custom archives. |
+| **Runtime ID Counters** | A save persists the engine's id allocators so a resumed session keeps handing out fresh ids without collision: `Mod_NextCharId0` / `Mod_NextCharId1`, `Mod_NextObjId0` / `Mod_NextObjId1`, and `Mod_Effect_NxtId`. These are meaningless in a static module and are written only by `SaveModuleIFOStart`. |
+| **Live Clock Snapshot** | Beyond the authored `Mod_StartYear` / `Month` / `Day` / `Hour`, a save records the exact live time of day (`Mod_StartMinute`, `Mod_StartSecond`, `Mod_StartMiliSec`), the paused world clock (`Mod_PauseDay`, `Mod_PauseTime`), and `Mod_Transition`, so the world time resumes where it left off rather than at the module's start time. |
+| **Limbo Creatures** | Creatures held in limbo (party members not in the active area) are serialized by a separate pass (`SaveLimboCreatures`) into the module `IFO` itself, each as an `ObjectId` plus a full `SaveCreature` blob. This list reuses the label `Creature List`, the same label the `GIT` uses for area creatures, so the two share a name but live in different containers (the `IFO` top level versus the area `GIT`). |
 
 
 ---
@@ -65,9 +92,9 @@ Certain blocks of data inside the `.ifo` are deliberately evaluated *only* when 
 
 Implemented under `rakata_lint::rules::ifo`.
 
-1. **IFO-001 (Direction Fallback):** Warns when `Mod_Entry_Dir_X` and `Mod_Entry_Dir_Y` both evaluate to `0.0`; the engine forces an unrecorded fallback direction locking spawn toward `(1.0, 0.0)`.
-2. **IFO-002 (XP Dead-Scaling):** Warns when `Mod_XPScale == 0`; aggressively halts all localized XP acquisition.
-3. **IFO-003 (Eternal Day/Night Bounds):** Warns when `Mod_DawnHour == Mod_DuskHour`; locks the module into perpetual daylight (engine forces transition indices to 3 or 4).
+1. **IFO-001 (Direction Fallback):** Warns when `Mod_Entry_Dir_X` and `Mod_Entry_Dir_Y` are both `0.0`. The engine substitutes a hard fallback heading of `(1.0, 0.0)` only when `Mod_Entry_Dir_Y` is *absent* from the GFF; a value that is present but `(0.0, 0.0)` is left as a degenerate heading with no facing.
+2. **IFO-002 (XP Dead-Scaling):** Warns when `Mod_XPScale == 0`. Caveat: a Ghidra trace of K1 shows the engine parses `Mod_XPScale` but never applies it to awarded XP (the field is inert in `swkotor.exe`), so a zero has no in-engine effect in K1. The rule only matters if the value is meaningful to another tool.
+3. **IFO-003 (Eternal Day/Night Bounds):** Warns when `Mod_DawnHour == Mod_DuskHour`. When the two are equal the engine skips the entire dawn/dusk/night computation and locks the phase to `1` (Day), so the module is stuck in perpetual daylight.
 4. **IFO-004 (Void Area Initialization):** Errors when `Mod_Area_list` is empty; directly faults the load cycle.
 5. **IFO-005 (Dangling NWM Structure):** Warns when `Mod_IsNWMFile=true` without `Mod_NWMResName`; evaluates to an unstable execution state.
 

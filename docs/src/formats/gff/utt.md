@@ -32,7 +32,7 @@ A Trigger breaks down into four main categories:
 | Function | Size | Behavior |
 |---|---|---|
 | `LoadTrigger` | 3381 B | The main constructor. It reads the trigger's properties, scripts, and trap rules. |
-| `LoadTriggerGeometry` | 743 B | Reads the X, Y, and Z coordinates that draw the trigger's boundary on the floor. |
+| `LoadTriggerGeometry` | 743 B | Reads the `PointX` / `PointY` / `PointZ` vertices that draw the trigger's boundary on the floor. The vertices are stored **relative to the trigger position** (each `PointX` is `vertex.x - XPosition`), so world-space geometry is recovered by adding the trigger position back. |
 
 #### Core Structural Findings
 
@@ -42,6 +42,7 @@ A Trigger breaks down into four main categories:
 | **OnClick Duplication Bug** | The engine has a known bug where it copies the `ScriptOnEnter` value and uses it to overwrite the `OnClick` listener by default, unless explicitly overridden. |
 | **Trap Hook Fallback** | If the `OnTrapTriggered` script is left empty, set to null, or named `"default"`, the engine ignores it and pulls the default script from `traps.2da` based on the `TrapType`. |
 | **Highlight Clamping** | The trigger's `HighlightHeight` is ignored by the engine unless it is greater than `0.0`. If it is exactly zero or negative, the engine falls back to a default rendering height of `0.1`. |
+| **Orientation Drives Geometry** | When a trigger instance supplies an orientation, the engine re-rotates its geometry vertices about the trigger position by the yaw difference between the geometry's prior frame and the new orientation (`new_vertex = new_pos + R(yaw_new) * inverse(R(yaw_old)) * (vertex - old_pos)`). Only the yaw is used; pitch and roll are forced to zero, and the orientation vector is normalized if not unit length. If the instance also carries an explicit `Geometry` list, that list is applied directly instead. Net: a trigger's shape is `position + yaw + position-relative geometry`, and rewriting orientation without re-baking geometry desyncs the two. |
 | **Contextual Loading** | Fields like `LinkedTo`, `LinkedToModule`, `AutoRemoveKey`, `Tag`, and `Faction` are only loaded into memory when the Trigger is processed from a `.git` area layout file. |
 | **Portrait Shadowing** | If `PortraitId` is `< 0xFFFE`, the engine completely ignores the `Portrait` string ResRef and relies entirely on the ID. Any value in the `Portrait` ResRef field is treated as dead data. |
 

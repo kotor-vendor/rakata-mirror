@@ -29,7 +29,7 @@ A Creature breaks down into six main categories:
 
 The following documents the engine's exact load sequence and field requirements for `.utc` files mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSCreatureStats::ReadStatsFromGff` at `0x005afce0`.)*
+*(Documented from Ghidra decompilation of `swkotor.exe`, pulling from `CSWSCreatureStats::ReadStatsFromGff` at `0x005afce0` and its save-side counterpart `CSWSCreatureStats::SaveStats` at `0x005b1b90`.)*
 
 #### Structural Load Phasing
 
@@ -63,11 +63,27 @@ The engine strictly validates parameters when loading a `.utc` file. Improper fo
 | **Hard Clamping** | The engine strictly limits specific numeric bounds upon load: `Gender` is clamped structurally at a maximum of `4`, and `GoodEvil` is fiercely clamped so that it cannot exceed `100`. |
 | **Appearance Shifting** | If `Appearance_Head` is `0`, the engine overrides it to `1` to prevent rendering bugs. |
 
+#### Save-Game Snapshot Fields
+
+A creature serialized into a save game carries live runtime state that a static `.utc` blueprint does not. The save writer (`CSWSCreatureStats::SaveStats`, the counterpart to `ReadStatsFromGff`) emits these alongside the template fields. They appear on the creature structs inside a save's module `GIT` (`UseTemplates = 0`); see the [Save Game Deep Dive](../../internals/save_deep_dive.md).
+
+| Field(s) | Meaning |
+|---|---|
+| `CurrentHitPoints`, `MaxHitPoints`, `PregameCurrent` | Live and computed HP, distinct from the template's base `HitPoints`. |
+| `ForcePoints`, `CurrentForce`, `MaxForcePoints` | Live and computed Force-point pool. |
+| `RefSaveThrow`, `WillSaveThrow`, `FortSaveThrow` | Computed saving-throw totals (base + ability modifier + active effects). Distinct from the template's ignored `SaveWill` / `SaveFortitude` dead fields. |
+| `ArmorClass` | Computed AC snapshot. |
+| `Experience`, `Gold` | Runtime progression. |
+| `AIState`, `NotReorienting` | Runtime behaviour and orientation state. |
+| `MClassLevUpIn` | Multiclass level-up bookkeeping (`class_count - 1`). |
+
+Combat state (the active combat round and equipped-weapon data) is written separately through `CCombatInformation::SaveData`. The class/skill/feat/power progression is written by `SaveClassInfo` and reflects the creature's *current* leveled state, which for a played character diverges from the blueprint.
+
 #### Legacy & Ignored Data
 
 | Finding Type | Explanation |
 |---|---|
-| **Legacy Engine Artifacts** | A staggering 17 `.utc` fields (such as `Morale`, `SaveWill`, `BlindSpot`, `PaletteID`) present in older files are actually *Neverwinter Nights* or *KOTOR 2* superset metrics that the K1 engine natively ignores. |
+| **Legacy Engine Artifacts** | A staggering 17 `.utc` fields (such as `Morale`, `SaveWill`, `BlindSpot`, `PaletteID`) present in older files are actually *Neverwinter Nights* superset metrics that the K1 engine natively ignores. |
 
 #### Vanilla Data Anomalies
 

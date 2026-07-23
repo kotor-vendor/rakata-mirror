@@ -34,15 +34,24 @@ The `LoadGIT` subroutine is a massive dispatcher. It evaluates 3 immediate root 
 
 *(The engine validates weather fields against the `.are` properties immediately during load).*
 
+> [!NOTE]
+> **The same schema serves two roles, and `UseTemplates` is the discriminator.**
+> A module's static `.git` sets `UseTemplates = 1`: each object element is a *sparse* placement that carries a `TemplateResRef`, and the engine loads the matching blueprint (`.utc`/`.utd`/`.utp`/`.utt`/...) and overlays the few instance fields the element holds. A **savegame** GIT (bundled inside `SAVEGAME.sav`) instead sets `UseTemplates = 0`: each element is a *full self-contained snapshot* read field by field, with no `TemplateResRef` and no blueprint load. A field missing from a `UseTemplates = 0` element resolves to the engine's hardcoded default, not to a blueprint. See the [Save Game Deep Dive](../../internals/save_deep_dive.md) for how savegames bundle and read these GITs.
+>
+> One object type is effectively savegame-only: area-of-effect objects (`AreaEffectList`) are runtime spell/ability effects with no template (note their absence from the GIT-006 `TemplateResRef` set below), so they appear in savegame GITs rather than static module layouts.
+
 #### Field Naming Inconsistencies
 
 Due to legacy asset sprawl, the engine evaluates vectors explicitly according to vastly different naming conventions depending entirely on the entity class. This is hardcoded into `swkotor.exe`.
 
 | Target Lists | Position Paradigm | Orientation Paradigm |
 |---|---|---|
-| **Creatures, Items, Waypoints, Stores** | `XPosition`, `YPosition`, `ZPosition` | `XOrientation`, `YOrientation`, `ZOrientation` |
-| **Doors, Placeables** | `X`, `Y`, `Z` | **`Bearing`** (Float angle) |
-| **Area Effects** | `PositionX`, `PositionY`, `PositionZ` | `OrientationX`, `OrientationY`, `OrientationZ` |
+| **Creatures, Triggers, Items, Waypoints, Stores** | `XPosition`, `YPosition`, `ZPosition` | `XOrientation`, `YOrientation`, `ZOrientation` (vector) |
+| **Doors, Placeables** | `X`, `Y`, `Z` | **`Bearing`** (single float angle) |
+| **Area Effects** | `PositionX`, `PositionY`, `PositionZ` | `OrientationX`, `OrientationY`, `OrientationZ` (vector) |
+| **Sounds, Encounters** | `XPosition`, `YPosition`, `ZPosition` | *(none at the object level)* |
+
+`Bearing` does not mean the same thing for the two classes that use it: a door stores its scalar bearing verbatim, while a placeable derives `Bearing` from the yaw of its orientation at save time (lossy). Encounter spawn points (inside `SpawnPointList`) carry a single-float `Orientation` per point, distinct from both the `Bearing` scalar and the orientation vector. Sounds have no orientation at all; they use `Positional` / `RandomPosition` flags plus `RandomRangeX` / `RandomRangeY` instead.
 
 > [!WARNING]
 > **Orientation Normalization**

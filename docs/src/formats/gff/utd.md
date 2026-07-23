@@ -45,7 +45,7 @@ The `CSWSDoor` parser natively guarantees strict state adjustments upon parsing.
 
 | Engine Rule | Runtime Behavior |
 |---|---|
-| **Appearance Truncation** | The engine reads `Appearance` as a 32-bit integer but forcefully truncates it to a single byte (`(byte)uVar5`). Any ID above `255` automatically wraps to 0 and breaks the physical door model. |
+| **Appearance Truncation** | The engine reads `Appearance` as a 32-bit integer but forcefully truncates it to a single byte. Any ID above `255` automatically wraps to 0 and breaks the physical door model. |
 | **Static Enforcement** | If the door is marked `Static`, the engine automatically forces `plot = 1`. This safely guarantees that static level architecture cannot be destroyed by players. |
 | **Portrait Shadowing** | If `PortraitId` is `0`, the engine hardcodes it to `0x22E`. If `PortraitId` is `< 0xFFFE`, the engine completely ignores the `Portrait` string ResRef and relies entirely on the ID. Any value in the `Portrait` ResRef field is treated as dead data. |
 | **Trap Hook Fallback** | If the `OnTrapTriggered` script is left empty, set to null, or literally named `"default"`, the engine pulls the default standard script from `traps.2da` instead. |

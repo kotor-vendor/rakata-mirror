@@ -94,7 +94,7 @@ Corpus surveys of the K1 GOG `.utc` set surface two anomalies in the `SpecAbilit
 
 Six Bastila `.utc` templates (`bastila00c`, `p_bastilla`, `p_bastilla001`, `p_bastilla003`, `p_bastilla005`, `p_bastilla006`) each carry **99 identical entries** of `Spell = 52` (`SPECIAL_ABILITY_BODY_FUEL`) in their `SpecAbilityList`. The engine's loader (the `SpecAbilityList` block of `CSWSCreatureStats::ReadStatsFromGff` at `0x005afce0`) walks each list element and unconditionally appends `(Spell, SpellFlags, SpellCasterLevel)` to the in-memory `special_abilities_` array; there is no deduplication step. Each of the 99 entries occupies its own array slot with independent `SpellFlags` and `SpellCasterLevel`, so the stacking is faithfully preserved at runtime.
 
-The loop iteration count itself is taken from `CResGFF::GetListCount` cast to a single byte (`uVar17 & 0xff`), so any UTC with more than 255 `SpecAbilityList` entries would have its tail silently truncated at load. Bastila's 99 sits comfortably below that cap.
+The loop iteration count itself is taken from `CResGFF::GetListCount` masked down to a single byte, so any UTC with more than 255 `SpecAbilityList` entries would have its tail silently truncated at load. Bastila's 99 sits comfortably below that cap.
 
 ##### Out-of-range `Spell` id on the `partymember` template
 

@@ -21,6 +21,10 @@ This launchpad tracks the implementation status of KotOR file formats across our
 |---|---|---|
 | **[GFF Structure](gff/index.md)** | Full | Core binary parity for structs/lists/fields. Localized strings supported. Stable list ordering. |
 | **Generics** | Generics | 13 typed blueprints completed: [ARE](gff/are.md), [DLG](gff/dlg.md), [GIT](gff/git.md), [IFO](gff/ifo.md), [UTC](gff/utc.md), [UTD](gff/utd.md), [UTE](gff/ute.md), [UTI](gff/uti.md), [UTM](gff/utm.md), [UTP](gff/utp.md), [UTS](gff/uts.md), [UTT](gff/utt.md), [UTW](gff/utw.md). Tied into `rakata-lint`. |
+| **[FAC](gff/fac.md)** | Documented | Faction & reputation table. Engine-audited spec page; not yet wrapped in `rakata-generics`. |
+| **BIC** | Reference | Aurora player-character record: a header (`Mod_CommntyName`, `Mod_IsPrimaryPlr`, `ObjectId`) around a [UTC](gff/utc.md) creature snapshot, structurally one [IFO](gff/ifo.md) `Mod_PlayerList` entry. Used by character generation and transport; on disk only as the gated `Player.bic`, which normal K1 saves never produce. Reference-only, not separately modelled. |
+
+The save-only GFFs (`NFO` savenfo, `PT` partytable, `GVT` globalvars) each have a page under [Save Games](save/index.md) rather than here; they exist only inside a save folder and are handled by `rakata-save`. `FAC` keeps its own page because `repute.fac` is a real module and save resource. `BIC` gets only the reference row above: it is structurally an `IFO`/`UTC` record with no routine on-disk presence to model, and its gated `Player.bic` save behaviour is covered in the [Save Game Deep Dive](../internals/save_deep_dive.md).
 
 ## 3D Models & Walkmeshes
 | Format | Status | Notes |
@@ -60,8 +64,7 @@ These formats are currently unimplemented or do not yet have strongly-typed wrap
 |---|---|---|
 | **NCS / NSS** | Deferred | NWScript Source and Compiled bytecode. NCS decompilation is slated for future work via an independent pipeline. |
 | **GUI** | Deferred | Graphical User Interface layout blueprints (GFF). |
-| **JRL** | Deferred | Journal and quest tracking blueprints (GFF). |
-| **FAC** | Deferred | Faction mappings and reputations (GFF). |
+| **JRL** | Deferred | Journal and quest tracking blueprints (GFF). The in-save journal is documented on the [partytable](save/partytable.md) page. |
 | **PTH** | Deferred | Pathfinding graphs and navigation waypoints (GFF). |
 | **ITP** | Deferred | Item Palette definitions (GFF). |
 | **BIK** | Deferred | Bink Video container (proprietary video format). Unlikely to be implemented natively. |

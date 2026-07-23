@@ -88,7 +88,7 @@ Implemented under `rakata_lint::rules::are`.
 2. **ARE-002 (Weather Truncation):** Warns when `ChanceRain`, `ChanceSnow`, `ChanceLightning`, or `WindPower` exceed 255; the engine truncates these to bytes at runtime.
 3. **ARE-003 (Fog Clamping):** Warns when `MoonFogNear/Far` or `SunFogNear/Far` are negative; the engine clamps fog distances to >= 0.0.
 4. **ARE-004 (Tag Lowercasing):** Warns when `Tag` contains uppercase characters; the engine lowercases area tags on load.
-5. **ARE-005 (Toolset / K2 Fields):** Informs when `DisableTransit`, `NoHangBack`, `PlayerOnly`, or `PlayerVsPlayer` are set; never read by the K1 engine.
+5. **ARE-005 (Toolset Fields):** Informs when `DisableTransit`, `NoHangBack`, `PlayerOnly`, or `PlayerVsPlayer` are set; never read by the K1 engine.
 
 #### Phase 2 (resource existence, requires `LintContext`)
 

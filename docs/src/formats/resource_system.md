@@ -79,7 +79,7 @@ Modules orchestrate KOTOR's area hubs. They are layered collections of ERF/RIM f
 
 Because KOTOR modules are often fragmented into multiple discrete archive files (e.g., separating rigid layouts from variable area dialog), it uses the following concrete precedence when constructing a single "virtual" module (the order below lists the highest priority target first). 
 
-**1. `<root>_dlg.erf`** (K2 Dialog overrides) \
+**1. `<root>_dlg.erf`** (Dialog overrides) \
 **2. `<root>_s.rim`** (Supplemental properties) \
 **3. `<root>_a.rim`** (Base Area) if present, ELSE `<root>_adx.rim` (Extended Area) if present, ELSE `<root>.rim` (Main/Vanilla) \
 **4. `<root>.mod`** (Single-file Mod archive)

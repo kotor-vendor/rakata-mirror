@@ -54,7 +54,7 @@ The `CSWSDoor` parser natively guarantees strict state adjustments upon parsing.
 
 | Finding Type | Explanation |
 |---|---|
-| **Legacy Engine Artifacts** | 7 explicitly mapped template structures (like `AnimationState`, `NotBlastable`, `OpenLockDiff`) are *Neverwinter Nights* or *KOTOR 2* legacy dependencies inherently ignored by the K1 parser. |
+| **Legacy Engine Artifacts** | 7 explicitly mapped template structures (like `AnimationState`, `NotBlastable`, `OpenLockDiff`) are *Neverwinter Nights* legacy dependencies inherently ignored by the K1 parser. |
 
 
 ---

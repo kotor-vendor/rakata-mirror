@@ -71,9 +71,24 @@ Between modules the party can also live in a transient `pifo` (party-info) file:
 
 The engine can also write the primary player character as a standalone `Player` file in the `BIC ` character format (a `SaveCreature` snapshot behind a small header, written by `SavePrimaryPlayerInfo`; the format is Aurora's character record, also used by character generation and transport). That path is gated behind a global flag and does not run for ordinary single-player saves, so do not rely on a `Player.bic` being present. There is no matching `.bic` reader: on load, the primary player is pulled from the module roster (`LoadPrimaryPlayer` takes the module's primary-player index and hands off to `LoadCharacterFinish`), and any `Player` record is consumed through the same `Mod_PlayerList` creature-load path as a roster member, keyed by `ObjectId`.
 
+### The companion pool and the shared inventory
+
+`Mod_PlayerList` only carries the members standing in the module. The rest of the recruited crew lives in the working directory as standalone UTC resources, one per companion, named `AVAILNPC%d` with the companion's `npc.2da` row as the index (nine slots, `AVAILNPC0`-`AVAILNPC8`). Each is a full `SaveCreature` snapshot in its own GFF (typed `UTC `), so every recruited companion lands inside `SAVEGAME.sav` whether or not they are in the active party. Slots never recruited have no file: an early-game save carries one or two `AVAILNPC` entries, a late-game save close to all nine.
+
+The write path has two triggers. `CSWPartyTable::AddNPC` writes the snapshot the moment a companion is recruited (it also moves their inventory into the party stash, computes a joining-XP top-up, and adds them to the player's faction). After that, `SaveMember` refreshes any slot that still has a live creature object: `CSWPartyTable::Save` loops all nine slots at save time, and party-member switches (`SwitchPlayerCharacter`) and the `SaveNPCState` script command hit the same function.
+
+Reading back is gated by the party table. `GetNPCObject` refuses a slot unless its `PT_NPC_AVAIL` flag is set in `partytable.res`, then instantiates the companion through the ordinary template loader (`LoadFromTemplate`) with the resref pointed at the save's `AVAILNPC%d` resource, caching the live object id so the file is read at most once per session. The partytable flags are the index and the `AVAILNPC` files are the data: clearing a flag hides a companion whose snapshot still sits in the archive.
+
+Two rejoin behaviours ride this path through `SpawnNPC`:
+
+- **Placement.** A member spawns at the position already on its creature snapshot. When that position resolves to a room of the current area, the engine adjusts it through `ComputeSafeLocation` (20-unit search radius) before adding the creature; a position that resolves to no room skips the adjustment and the member is added at the origin. In practice a member restored into the module it was saved in comes back where it stood. A member loaded back dead is resurrected on rejoin (`GetNPCObject` applies a resurrection effect when asked to).
+- **XP catch-up.** A rejoining member is topped up toward their share of the party XP pool: `npc.2da`'s `PercentXP` for their row, applied to `PT_XP_POOL` from the party table, with an auto-level-up when that client option is on. That is what the pool is for: benched companions do not earn XP live, they settle up when they rejoin.
+
+The party's shared item stash is a sibling resource: `INVENTORY`, a GFF typed `INV ` holding a single `ItemList` of item snapshots. `CSWPartyTable::UpdateInventory` writes it right after the member loop at save time, and `CreateParty` reads it back when the party is rebuilt.
+
 ### Building and reading `SAVEGAME.sav`
 
-At save time, the engine imports the entire `GAMEINPROGRESS:` working directory into one ERF (`StallEventSaveGame`, via `CERFFile::ImportFiles`). The per-module ERFs already live in that working directory, so they land inside `SAVEGAME.sav` as nested resources, each keyed by its module resref.
+At save time, the engine imports the entire `GAMEINPROGRESS:` working directory into one ERF (`StallEventSaveGame`, via `CERFFile::ImportFiles`). The per-module ERFs already live in that working directory, so they land inside `SAVEGAME.sav` as nested resources, each keyed by its module resref — alongside the flat session resources that accumulate there too: the `REPUTE` faction table, the `AVAILNPC` companion snapshots, and the party `INVENTORY`.
 
 Reading a module's state back is a two-level walk:
 
@@ -224,6 +239,12 @@ For anyone continuing this archaeology, the foundation set of function addresses
 | `CSWPartyTable::Save` | `0x005665c0` |
 | `CSWPartyTable::SaveTableInfo` | `0x005648c0` |
 | `CSWPartyTable::SaveJournal` | `0x00563d90` |
+| `CSWPartyTable::AddNPC` | `0x00564300` |
+| `CSWPartyTable::SaveMember` | `0x00563e80` |
+| `CSWPartyTable::UpdateInventory` | `0x00564030` |
+| `CSWPartyTable::GetNPCObject` | `0x00564700` |
+| `CSWPartyTable::CreateParty` | `0x00565760` |
+| `CSWPartyTable::SpawnNPC` | `0x00565130` |
 | `CSWGlobalVariableTable::Save` | `0x0052ad10` |
 | `CSWGlobalVariableTable::WriteTable` | `0x005299b0` |
 | `CSWSArea::SaveGIT` | `0x0050ba00` |

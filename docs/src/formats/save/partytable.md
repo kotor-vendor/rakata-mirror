@@ -23,7 +23,7 @@ The top-level struct groups party state into scalar flags plus several lists: th
 | Field | Type | Meaning |
 |---|---|---|
 | `PT_GOLD` | DWORD | Party gold. |
-| `PT_XP_POOL` | INT | Shared experience pool. |
+| `PT_XP_POOL` | INT | Shared experience pool; benched companions are topped up toward their `npc.2da` `PercentXP` share of it when they rejoin. |
 | `PT_PLAYEDSECONDS` | DWORD | Running play time, in seconds. |
 | `PT_CHEAT_USED` | BYTE | Cheat flag; `savenfo`'s `CHEATUSED` carries the same value. |
 | `PT_SOLOMODE` | BYTE | Solo-mode flag. |
@@ -35,17 +35,19 @@ The top-level struct groups party state into scalar flags plus several lists: th
 
 | Field | Type | Meaning |
 |---|---|---|
-| `PT_MEMBER_ID` | INT | Companion id of the member. |
+| `PT_MEMBER_ID` | INT | Companion id (`npc.2da` row) of the member. |
 | `PT_IS_LEADER` | BYTE | Whether this member is the party leader. |
 
 #### Available companions
 
-`PT_AVAIL_NPCS`, a list with one struct per recruitable companion:
+`PT_AVAIL_NPCS`, a list with one struct per recruitable companion, indexed by `npc.2da` row (nine slots in K1):
 
 | Field | Type | Meaning |
 |---|---|---|
 | `PT_NPC_AVAIL` | BYTE | Whether the companion has been unlocked. |
 | `PT_NPC_SELECT` | BYTE | Whether the companion is selectable for the active party. |
+
+These flags are only the index. The actual creature snapshot for each recruited companion is a standalone `AVAILNPCn` UTC bundled inside `SAVEGAME.sav`, written at recruit time and refreshed at save time; `PT_NPC_AVAIL` gates whether the engine will instantiate it at all. See [the companion pool](../../internals/save_deep_dive.md#the-companion-pool-and-the-shared-inventory) in the deep dive.
 
 #### Party AI
 

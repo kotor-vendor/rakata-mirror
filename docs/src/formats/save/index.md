@@ -14,7 +14,7 @@ Each loose sidecar has its own page; the bundle archive is described below. Thes
 
 | File | Format | Role |
 |---|---|---|
-| `SAVEGAME.sav` | ERF (`MOD V1.0`) | The bundle: one nested ERF per visited module, plus the global `REPUTE` faction table |
+| `SAVEGAME.sav` | ERF (`MOD V1.0`) | The bundle: one nested ERF per visited module, plus the flat session resources (`REPUTE` factions, `AVAILNPC` companion snapshots, the party `INVENTORY`) |
 | [`savenfo.res`](savenfo.md) | GFF (`NFO `) | Menu metadata: name, area, last module, play time, portraits |
 | [`partytable.res`](partytable.md) | GFF (`PT  `) | Party roster, gold, XP, journal, available companions, pazaak, galaxy map |
 | [`globalvars.res`](globalvars.md) | GFF (`GVT `) | Campaign global variables (booleans, numbers, locations, strings) |
@@ -37,6 +37,13 @@ The bundle archive (ERF, version tag `MOD V1.0`). Inside, every visited module i
 Reading a module's saved objects is a two-level walk: open `SAVEGAME.sav`, find the resource named after the module, parse *that* as an ERF, and read its `GIT`.
 
 Faction state is **not** per-module: a single global `REPUTE` resource (type `FAC `, see [FAC](../gff/fac.md)) holds the whole-session faction table.
+
+Two more flat resources sit beside the module ERFs and `REPUTE`:
+
+- **`AVAILNPCn`** (UTC), one per *recruited* companion, where `n` is the companion's `npc.2da` row (`AVAILNPC0`-`AVAILNPC8` for a full late-game crew). Each is a full creature snapshot; the [partytable](partytable.md) availability flags decide whether the engine instantiates it.
+- **`INVENTORY`** (GFF, type `INV `), the party's shared item stash: a single `ItemList` of item snapshots. This type appears only here, and the one list is its whole schema.
+
+The [deep dive](../../internals/save_deep_dive.md#the-companion-pool-and-the-shared-inventory) covers when each is written and read.
 
 ### Templates versus snapshots
 

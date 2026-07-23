@@ -12,15 +12,16 @@
 
 ### Data Model Structure
 
-Rakata maps the Trigger definition directly into the `rakata_generics::Utt` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
+Rakata maps a Trigger into the `rakata_generics::Utt` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
 
-A Trigger breaks down into four main categories:
-1. **Core Identity & Geometry**: The basic identifiers and coordinate boundaries that define what the trigger is and where it sits on the ground (e.g., `Tag`, `Geometry`).
-2. **Interactive State & Sub-types**: Settings that determine if the trigger acts as a loading zone, a trap, or just a generic scripting boundary (e.g., `Type`, `Cursor`, `HighlightHeight`).
-3. **Trap Mechanics**: The parameters defining rules for trap visibility and skill checks required to disarm them (e.g., `TrapType`, `TrapOneShot`).
-4. **Transition & Behavioral Hooks (`Scripts`)**: The event scripts that fire when a character enters, clicks, leaves, or disarms the trigger, as well as the destination area if the trigger acts as a loading zone (e.g., `ScriptOnEnter`, `LinkedTo`).
+| Category | Covers | Representative fields |
+|---|---|---|
+| **Core Identity & Geometry** | What the trigger is and where it sits on the ground | `Tag`, `Geometry` |
+| **Interactive State & Sub-types** | Whether the trigger acts as a loading zone, a trap, or a generic scripting boundary | `Type`, `Cursor`, `HighlightHeight` |
+| **Trap Mechanics** | Trap visibility and the skill checks required to disarm | `TrapType`, `TrapOneShot` |
+| **Transition & Behavioral Hooks** | The event scripts that fire on enter, click, leave, or disarm, plus the destination area when the trigger is a loading zone | `ScriptOnEnter`, `LinkedTo` |
 
-- **State Validation:** `rakata-lint` checks the GFF structure directly against the constraints the engine expects.
+`rakata-lint` validates these fields against the engine constraints documented below.
 
 
 ### Engine Audits & Decompilation

@@ -12,14 +12,15 @@
 
 ### Data Model Structure
 
-Rakata maps the Merchant definition directly into the `rakata_generics::Utm` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
+Rakata maps a Merchant into the `rakata_generics::Utm` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
 
-A Merchant breaks down into three main categories:
-1. **Core Identity**: The basic identifiers providing the shop's name and tag (e.g., `Tag`, `LocName`).
-2. **Economic Metrics**: The percentages controlling price scaling when buying or selling items, alongside basic shop rules (e.g., `MarkUp`, `MarkDown`, `BuySellFlag`).
-3. **Store Inventory (`ItemList`)**: The list of items actively available in the shop's stock, including rules for infinite regeneration.
+| Category | Covers | Representative fields |
+|---|---|---|
+| **Core Identity** | The shop's name and tag | `Tag`, `LocName` |
+| **Economic Metrics** | Price scaling when buying or selling, plus basic shop rules | `MarkUp`, `MarkDown`, `BuySellFlag` |
+| **Store Inventory** | The items in stock, including rules for infinite restocking | `ItemList` |
 
-- **Typestate Extraction:** By mapping the raw GFF structure into the strict `rakata_generics::Utm` struct, fields like `MarkUp`, `BuySellFlag`, and inventory lists are safely constrained to proper domain types (e.g., bounds-checked `i32` or strictly formatted `ResRef`).
+`rakata-lint` validates these fields against the engine constraints documented below.
 
 
 ### Engine Audits & Decompilation

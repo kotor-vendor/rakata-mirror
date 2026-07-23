@@ -12,16 +12,17 @@
 
 ### Data Model Structure
 
-Rakata maps the Placeable definition directly into the `rakata_generics::Utp` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
+Rakata maps a Placeable into the `rakata_generics::Utp` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
 
-A Placeable breaks down into five main categories:
-1. **Core Identity & Geometry**: The configuration for what the placeable looks like, its faction, and the text displayed when targeted (e.g., `Appearance`, `TemplateResRef`, `LocName`).
-2. **Interactive State & Dialogue**: Flags determining if the placeable can be clicked, if it starts a conversation/computer sequence, or if it acts as a loot container (e.g., `Useable`, `Conversation`, `HasInventory`).
-3. **Lock & Trap Mechanics**: The parameters defining whether it's locked, what key is needed, and rules for any attached traps (e.g., `Locked`, `KeyName`, `TrapType`, `DisarmDC`).
-4. **Health & Destruction**: The physical integrity of the object, defining if it can be destroyed and its defensive thresholds (e.g., `HP`, `Hardness`, `Static`, `Plot`).
-5. **Behavioral Hooks (`Scripts`)**: The scripts that run when a player explores, attacks, or opens the placeable (e.g., `OnOpen`, `OnInvDisturbed`, `OnDamaged`).
+| Category | Covers | Representative fields |
+|---|---|---|
+| **Core Identity & Geometry** | What the placeable looks like, its faction, and the text displayed when targeted | `Appearance`, `TemplateResRef`, `LocName` |
+| **Interactive State & Dialogue** | Whether the placeable can be clicked, starts a conversation or computer sequence, or acts as a loot container | `Useable`, `Conversation`, `HasInventory` |
+| **Lock & Trap Mechanics** | Whether it is locked, which key opens it, and the rules for attached traps | `Locked`, `KeyName`, `TrapType`, `DisarmDC` |
+| **Health & Destruction** | Whether the object can be destroyed and its defensive thresholds | `HP`, `Hardness`, `Static`, `Plot` |
+| **Behavioral Hooks** | The scripts that run when a player explores, attacks, or opens the placeable | `OnOpen`, `OnInvDisturbed`, `OnDamaged` |
 
-- **State Validation:** `rakata-lint` checks the data against engine constraints to prevent runtime bugs.
+`rakata-lint` validates these fields against the engine constraints documented below.
 
 
 ### Engine Audits & Decompilation

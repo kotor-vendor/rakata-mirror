@@ -12,15 +12,16 @@
 
 ### Data Model Structure
 
-Rakata maps the Door definition directly into the `rakata_generics::Utd` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
+Rakata maps a Door into the `rakata_generics::Utd` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
 
-A Door breaks down into four main categories:
-1. **Core Identity & Geometry**: The configuration for what the door looks like, its faction, and the text displayed when targeted (e.g., `Appearance`, `TemplateResRef`, `LocName`).
-2. **Lock & Trap Mechanics**: The parameters defining whether it's locked, what key is needed, and rules for any attached traps (e.g., `Locked`, `KeyName`, `TrapType`, `DisarmDC`).
-3. **Transition Pathways**: The linked destination used when a door acts as a loading zone to another area (e.g., `LinkedTo`, `LinkedToFlags`).
-4. **Behavioral Hooks (`Scripts`)**: The scripts that run when a player opens, destroys, or fails to unlock the door (e.g., `OnOpen`, `OnFailToOpen`, `OnMeleeAttacked`).
+| Category | Covers | Representative fields |
+|---|---|---|
+| **Core Identity & Geometry** | What the door looks like, its faction, and the text displayed when targeted | `Appearance`, `TemplateResRef`, `LocName` |
+| **Lock & Trap Mechanics** | Whether the door is locked, which key opens it, and the rules for attached traps | `Locked`, `KeyName`, `TrapType`, `DisarmDC` |
+| **Transition Pathways** | The linked destination used when the door acts as a loading zone to another area | `LinkedTo`, `LinkedToFlags` |
+| **Behavioral Hooks** | The scripts that run when a player opens, destroys, or fails to unlock the door | `OnOpen`, `OnFailToOpen`, `OnMeleeAttacked` |
 
-- **Active Validation:** `rakata-lint` enforces checks against missing keys or invalid transition references before a module ever reaches the game engine.
+`rakata-lint` validates these fields against the engine constraints documented below.
 
 
 ### Engine Audits & Decompilation

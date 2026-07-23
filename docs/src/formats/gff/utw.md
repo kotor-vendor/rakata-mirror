@@ -12,14 +12,15 @@
 
 ### Data Model Structure
 
-Rakata maps the Waypoint definition directly into the `rakata_generics::Utw` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
+Rakata maps a Waypoint into the `rakata_generics::Utw` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
 
-A Waypoint breaks down into three main categories:
-1. **Core Identity**: The basic identifiers that define the waypoint's name and tag used heavily by scripts (e.g., `Tag`, `LocalizedName`).
-2. **Spatial Geometry**: The exact map coordinates and facing orientation that creatures or cameras will reference (e.g., `XPosition`, `XOrientation`).
-3. **Map Navigation Notes**: The text and toggles that dictate whether the waypoint draws a physical pin on the player's mini-map UI (e.g., `HasMapNote`, `MapNote`).
+| Category | Covers | Representative fields |
+|---|---|---|
+| **Core Identity** | The waypoint's name and the tag that scripts target | `Tag`, `LocalizedName` |
+| **Spatial Geometry** | The map coordinates and facing that creatures or cameras reference | `XPosition`, `XOrientation` |
+| **Map Navigation Notes** | Whether the waypoint draws a pin on the player's mini-map, and the pin's text | `HasMapNote`, `MapNote` |
 
-- **State Validation:** `rakata-lint` checks the data against engine constraints to prevent runtime bugs or dead data paths.
+`rakata-lint` validates these fields against the engine constraints documented below.
 
 
 ### Engine Audits & Decompilation

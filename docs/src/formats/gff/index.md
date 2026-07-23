@@ -12,9 +12,9 @@ The Generic File Format (GFF) is BioWare's core binary serialization format, fun
 
 ### Data Model Structure
 
-The `rakata-formats` crate gracefully abstracts the GFF struct/field/list indexing graph into a user-friendly memory model (`rakata_formats::Gff`).
-- **Typestate Wrapping:** GFF natively supports discrete types (e.g., `BYTE`, `SHORT`, `VOID`, `STRUCT`, `LIST`). `rakata_formats::GffValue` encapsulates these identically, shielding developers from raw byte layouts and indirect arrays.
-- **Data Deduplication:** Unlike standard web JSON, GFF binaries limit all field labels to 16 characters and deduplicate them via a contiguous `LabelTable`. The `rakata-formats` implementation mimics this memory layout exactly during serialization, guaranteeing structurally deterministic binaries natively acceptable by the engine!
+The `rakata-formats` crate maps the GFF struct/field/list indexing graph into an in-memory model (`rakata_formats::Gff`).
+- **Typed values:** GFF fields carry discrete types (`BYTE`, `SHORT`, `VOID`, `STRUCT`, `LIST`, ...). `rakata_formats::GffValue` mirrors them one-to-one, so callers never touch raw byte layouts or indirect index arrays.
+- **Label deduplication:** GFF caps field labels at 16 characters and deduplicates them in a contiguous `LabelTable`. The writer reproduces this layout exactly, so serialized binaries are deterministic and byte-compatible with what the engine emits.
 
 ### Engine Audits & Decompilation
 **Binary:** `swkotor.exe`

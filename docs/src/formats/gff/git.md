@@ -12,8 +12,16 @@
 
 ### Data Model Structure
 
-Rakata parses the raw GFF structure into the `rakata_generics::Git` struct.
-- **Typestate Extraction:** By extracting the loosely-typed GFF binary into a strict Rust struct, Rakata inherently standardizes all 13 object sub-lists, creating deterministic representations of `GitCreature`, `GitDoor`, `GitPlaceable`, etc.
+Rakata maps a Game Instance Template into the `rakata_generics::Git` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
+
+| Category | Covers | Representative fields |
+|---|---|---|
+| **Root Behavior** | Template-versus-inline loading mode and the live weather state | `UseTemplates`, `CurrentWeather`, `WeatherStarted` |
+| **Object Instance Lists** | One list per entity class, placing creatures, doors, placeables, triggers, sounds, encounters, waypoints, stores, items, cameras, and area effects | `Creature List`, `Door List`, `TriggerList`, `SoundList` |
+| **Per-Instance Placement** | Each element's template reference, position, and orientation (field naming varies by entity class; see below) | `TemplateResRef`, `XPosition`, `Bearing`, `ObjectId` |
+| **Area Singletons** | The stealth and ambient-audio state struct, plus the save-only minimap exploration blob | `AreaProperties`, `AreaMap` |
+
+`rakata-lint` validates these fields against the engine constraints documented below.
 
 
 ### Engine Audits & Decompilation

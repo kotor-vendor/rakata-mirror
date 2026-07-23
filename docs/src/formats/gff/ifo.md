@@ -12,8 +12,18 @@
 
 ### Data Model Structure
 
-Rakata parses the raw GFF structure into the `rakata_generics::Ifo` struct.
-- **Typestate Extraction:** Rakata reads the loosely-typed GFF fields into the strict `Ifo` struct, so module configuration is reached through named, typed fields instead of raw GFF lookups.
+Rakata maps a Module Info into the `rakata_generics::Ifo` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
+
+| Category | Covers | Representative fields |
+|---|---|---|
+| **Module Identity** | The module's tag, localized name, and description | `Mod_Tag`, `Mod_Name`, `Mod_Description` |
+| **Entry Point** | The spawn area, position, and facing used on module entry | `Mod_Entry_Area`, `Mod_Entry_X`, `Mod_Entry_Dir_X` |
+| **Time & Calendar** | Day/night pacing and the module's starting clock | `Mod_MinPerHour`, `Mod_DawnHour`, `Mod_StartYear` |
+| **Global Event Scripts** | The 15 module-wide event hooks | `Mod_OnModLoad`, `Mod_OnClientEntr`, `Mod_OnHeartbeat` |
+| **Area & Cutscene Rosters** | The areas belonging to the module, plus cutscene and expansion metadata | `Mod_Area_list`, `Mod_CutSceneList` |
+| **Save-Only State** | The runtime snapshot a save adds: party roster, tokens, id allocators, and the live clock | `Mod_PlayerList`, `Mod_Tokens`, `Mod_NextObjId0` |
+
+`rakata-lint` validates these fields against the engine constraints documented below.
 
 
 ### Engine Audits & Decompilation

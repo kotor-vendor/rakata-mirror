@@ -12,8 +12,17 @@
 
 ### Data Model Structure
 
-Rakata parses the raw GFF structure into the `rakata_generics::Dlg` struct.
-- **Typestate Extraction:** By extracting the loosely-typed GFF binary into a strict Rust struct, Rakata replaces unsafe dynamic string queries with compile-time guaranteed data types (such as `DlgAnimation` and `DlgCamera` models).
+Rakata maps a Dialogue into the `rakata_generics::Dlg` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
+
+| Category | Covers | Representative fields |
+|---|---|---|
+| **Root Configuration** | Conversation-wide rules: skippability, pacing delays, and cinematic-versus-computer type | `Skippable`, `DelayEntry`, `ConversationType`, `ComputerType` |
+| **Termination Hooks** | Scripts fired when the conversation ends or aborts, plus the ambient audio bed | `EndConversation`, `EndConverAbort`, `AmbientTrack` |
+| **Node Graph** | The NPC entry and player reply nodes, plus the entry points into the graph | `EntryList`, `ReplyList`, `StartingList` |
+| **Per-Node Delivery** | Each node's localized line, voice-over, camera framing, fades, and follow-up links | `Text`, `VO_ResRef`, `CameraAngle`, `RepliesList` |
+| **Cutscene Casting** | Stunt-model substitution and animation loops for cinematic participants | `StuntList`, `AnimList` |
+
+`rakata-lint` validates these fields against the engine constraints documented below.
 
 
 ### Engine Audits & Decompilation

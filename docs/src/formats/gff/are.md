@@ -12,7 +12,19 @@ The Area (`.are`) blueprint format operates as the static environmental foundati
 
 ### Data Model Structure
 
-Rakata maps the Area definition directly into the `rakata_generics::Are` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
+Rakata maps an Area into the `rakata_generics::Are` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
+
+| Category | Covers | Representative fields |
+|---|---|---|
+| **Core Identity & State** | The area's tag, localized name, and interior/exterior state flags | `Tag`, `Name`, `Flags`, `RestrictMode` |
+| **Weather & Terrain** | Rain, snow, and lightning chances, wind strength, and grass rendering | `ChanceRain`, `WindPower`, `Grass_TexName` |
+| **Lighting & Fog** | Separate sun and moon ambient/diffuse tints, fog ranges, and shadow limits | `SunAmbientColor`, `MoonFogNear`, `ShadowOpacity` |
+| **Stealth XP** | The stealth-run XP pool an area can award | `StealthXPMax`, `StealthXPCurrent`, `StealthXPLoss` |
+| **Event Hooks** | The area-level event scripts | `OnEnter`, `OnExit`, `OnHeartbeat`, `OnUserDefined` |
+| **Map & Rooms** | Minimap projection data and the per-room sound list | `Map`, `Rooms` |
+| **Minigame** | The optional nested swoop or turret minigame configuration | `MiniGame` |
+
+`rakata-lint` validates these fields against the engine constraints documented below.
 
 
 ### Engine Audits & Decompilation

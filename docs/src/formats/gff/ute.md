@@ -12,15 +12,16 @@
 
 ### Data Model Structure
 
-Rakata maps the Encounter definition directly into the `rakata_generics::Ute` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
+Rakata maps an Encounter into the `rakata_generics::Ute` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
 
-An Encounter breaks down into four main categories:
-1. **Spawn Population (`CreatureList`)**: The list of creature blueprints the encounter can spawn.
-2. **Difficulty & Limits**: Setting how many creatures spawn at once and how difficult they should be relative to the player (e.g., `MaxCreatures`, `DifficultyIndex`).
-3. **Trigger Boundaries (`Geometry`)**: The coordinates defining the physical tripwire that triggers the spawn.
-4. **Behavioral Hooks (`Scripts`)**: The scripts that run when a player enters or exits the trigger, or when the spawn pool runs dry (e.g., `OnEntered`, `OnExhausted`).
+| Category | Covers | Representative fields |
+|---|---|---|
+| **Spawn Population** | The creature blueprints the encounter can spawn | `CreatureList` |
+| **Difficulty & Limits** | How many creatures spawn at once and how hard they are relative to the player | `MaxCreatures`, `DifficultyIndex` |
+| **Trigger Boundaries** | The coordinates that trace the tripwire that fires the spawn | `Geometry` |
+| **Behavioral Hooks** | The scripts that run when a player enters or exits the trigger, or when the spawn pool runs dry | `OnEntered`, `OnExhausted` |
 
-- **Model Validation:** `rakata-lint` checks the data against engine constraints to prevent fatal runtime crashes.
+`rakata-lint` validates these fields against the engine constraints documented below.
 
 
 ### Engine Audits & Decompilation

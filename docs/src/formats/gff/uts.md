@@ -12,16 +12,17 @@
 
 ### Data Model Structure
 
-Rakata maps the Sound Object definition directly into the `rakata_generics::Uts` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
+Rakata maps a Sound Object into the `rakata_generics::Uts` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
 
-A Sound Object breaks down into five main categories:
-1. **Audio Emitters (`Sounds` List)**: An array containing the audio files (`.wav` files) the engine will sequence or shuffle through.
-2. **Spatial Geometry**: Distance boundaries determining exactly where the sound is audible in the map (`MinDistance`, `MaxDistance`).
-3. **Playback Automation**: Rules for how the sound loops and strings together (`Continuous`, `Random`, `Active`, `Looping`).
-4. **Algorithmic Variations**: Modifiers that dynamically distort the audio file's pitch and volume at runtime (`PitchVariation`, `FixedVariance`, `VolumeVrtn`).
-5. **Procedural Generators**: Identifiers that tell the engine if the sound represents specific background noise like crowd chatter or combat ambiance (`GeneratedType`).
+| Category | Covers | Representative fields |
+|---|---|---|
+| **Audio Emitters** | The `.wav` clips the engine sequences or shuffles through | `Sounds` |
+| **Spatial Geometry** | The distance boundaries that decide where the sound is audible | `MinDistance`, `MaxDistance` |
+| **Playback Automation** | How the sound loops and strings together | `Continuous`, `Random`, `Active`, `Looping` |
+| **Algorithmic Variation** | Runtime distortion of pitch and volume | `PitchVariation`, `FixedVariance`, `VolumeVrtn` |
+| **Procedural Generators** | Marks the sound as engine-generated ambiance such as crowd chatter or combat noise | `GeneratedType` |
 
-- **State Validation:** `rakata-lint` checks the data against engine constraints to prevent runtime bugs.
+`rakata-lint` validates these fields against the engine constraints documented below.
 
 
 ### Engine Audits & Decompilation

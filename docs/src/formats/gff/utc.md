@@ -12,17 +12,18 @@
 
 ### Data Model Structure
 
-Rakata maps the Creature definition directly into the `rakata_generics::Utc` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
+Rakata maps a Creature into the `rakata_generics::Utc` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
 
-A Creature breaks down into six main categories:
-1. **Core Statistics**: The basic stats that define the creature's physical capabilities (e.g., `Strength`, `Dexterity`, base `HitPoints`).
-2. **Identity & Graphics**: Identifiers that define who the creature is and what 3D model they use (e.g., `Tag`, `Appearance_Type`, `Conversation`).
-3. **Class & Skill Progression**: The mechanics that define their level, classes, and skills (e.g., `ClassList`, `SkillList`).
-4. **Combat Capabilities**: The specific feats and Force powers the creature can use (e.g., `FeatList`, `SpellList`).
-5. **Inventory & Equipment**: The exact items the creature spawns with, including both equipped gear and inventory drops (e.g., `Equip_ItemList`, `ItemList`).
-6. **Event Hooks (`Scripts`)**: The behavior scripts that run when the creature reacts to the world, such as taking damage or noticing an enemy (e.g., `OnNotice`, `OnDamaged`).
+| Category | Covers | Representative fields |
+|---|---|---|
+| **Core Statistics** | The base stats that define the creature's physical capabilities | `Strength`, `Dexterity`, `HitPoints` |
+| **Identity & Graphics** | Who the creature is and which 3D model it uses | `Tag`, `Appearance_Type`, `Conversation` |
+| **Class & Skill Progression** | The creature's level, classes, and skills | `ClassList`, `SkillList` |
+| **Combat Capabilities** | The feats and Force powers the creature can use | `FeatList`, `SpellList` |
+| **Inventory & Equipment** | The items the creature spawns with, both equipped gear and inventory drops | `Equip_ItemList`, `ItemList` |
+| **Event Hooks** | The behavior scripts that fire when the creature reacts to the world, such as taking damage or noticing an enemy | `OnNotice`, `OnDamaged` |
 
-- **State Validation:** `rakata-lint` checks the data against engine constraints to prevent fatal runtime crashes.
+`rakata-lint` validates these fields against the engine constraints documented below.
 
 
 ### Engine Audits & Decompilation

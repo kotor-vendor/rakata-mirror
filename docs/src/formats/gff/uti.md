@@ -12,15 +12,16 @@ The Item (`.uti`) blueprint serves as the central data model for all tangible lo
 
 ### Data Model Structure
 
-Rakata maps the Item definition directly into the `rakata_generics::Uti` struct. To view the exhaustive binary schema and strict GFF field mappings, please refer to the Rustdocs for this struct, where each field is explicitly documented.
+Rakata maps an Item into the `rakata_generics::Uti` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
 
-An Item breaks down into four main categories:
-1. **Core Identity**: The basic text strings that provide the item's name and description, including both identified and unidentified states (e.g., `TemplateResRef`, `LocName`, `Description`).
-2. **Economic & Charge Mechanics**: The value of the item, and the number of charges left for consumable abilities (e.g., `Cost`, `Charges`).
-3. **Visual Geometry (Appearance)**: Setting what the item looks like when dropped on the floor or equipped (e.g., `ModelVariation`, `TextureVar`).
-4. **Combat & Upgrade Properties (`PropertiesList`)**: The stat buffs, damage modifiers, and abilities bound to the item, alongside slots for workbench upgrades.
+| Category | Covers | Representative fields |
+|---|---|---|
+| **Core Identity** | The item's name and description, in both identified and unidentified states | `TemplateResRef`, `LocName`, `Description` |
+| **Economic & Charge Mechanics** | The item's value and the charges left for consumable abilities | `Cost`, `Charges` |
+| **Visual Geometry** | What the item looks like when dropped on the floor or equipped | `ModelVariation`, `TextureVar` |
+| **Combat & Upgrade Properties** | The stat buffs, damage modifiers, and abilities bound to the item, plus workbench upgrade slots | `PropertiesList` |
 
-- **Model Validation:** `rakata-lint` checks the data against engine constraints to prevent fatal runtime crashes.
+`rakata-lint` validates these fields against the engine constraints documented below.
 
 
 ### Engine Audits & Decompilation

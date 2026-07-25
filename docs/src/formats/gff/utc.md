@@ -44,7 +44,7 @@ The following documents the engine's exact load sequence and field requirements 
 
 > [!NOTE]
 > **Zeroed Data Elements**
-> Legacy structures referencing `Tail` and `Wings` are explicitly hardcoded to `0` during parsing and completely bypassed by the binary loader.
+> Legacy structures referencing `Tail` and `Wings` are explicitly hardcoded to `0` during parsing and completely bypassed by the binary loader. This isn't merely inert legacy data, though: `SaveStats` still writes both fields out unconditionally on every save. Whatever values a creature's tail or wings hold in a save file are silently discarded the moment it's loaded back in, a genuine round-trip loss rather than a "never populated" field.
 
 #### Core Structural Findings
 
@@ -79,6 +79,36 @@ A creature serialized into a save game carries live runtime state that a static 
 | `MClassLevUpIn` | Multiclass level-up bookkeeping (`class_count - 1`). |
 
 Combat state (the active combat round and equipped-weapon data) is written separately through `CCombatInformation::SaveData`. The class/skill/feat/power progression is written by `SaveClassInfo` and reflects the creature's *current* leveled state, which for a played character diverges from the blueprint.
+
+##### Write-Only Fields
+
+A handful of the fields in the table above look like round-trip state but are, in practice, one-way. `SaveStats` writes `MClassLevUpIn`, `RefSaveThrow`, `WillSaveThrow`, `FortSaveThrow`, `ArmorClass`, `MaxHitPoints`, and `PregameCurrent` unconditionally on every save, but `ReadStatsFromGff` has no matching read for any of them. They're derived or informational snapshots, possibly consumed by a sibling class outside `CSWSCreatureStats`, rather than state the engine ever restores. `Tail` and `Wings` belong to this same write-only family; see the note above.
+
+##### Gold: An Asymmetric Read Gate
+
+`Gold` is written unconditionally by `SaveStats`, but `ReadStatsFromGff` only reads it back when an internal creature-object flag is clear. If that flag is set, the field is skipped entirely on load and the creature keeps whatever gold value it already had in memory, regardless of what the save file says. The writer has no equivalent gate; it always writes the current value. What sets or clears this flag isn't identifiable from the decompilation alone, so its exact purpose (party-shared gold? a multiplayer-only path?) is an open question rather than a documented rule.
+
+##### DetectMode: A Genuine Round-Trip Bug
+
+Unlike the write-only fields above, `DetectMode` looks like it should round-trip and doesn't, and this one reads like an honest bug rather than a design choice. `SaveCreature` writes the live detect-mode value faithfully. On load, `LoadCreature` reads a `DetectMode` byte from the save struct just to advance past it; the value is never assigned to anything. Every creature's detect mode is instead reset to `1` by construction-time logic that runs identically regardless of what the save contained. The net effect: whatever detect mode a creature had at save time is thrown away, and every restored creature comes back at detect mode `1`. This is an engine quirk to be aware of, not something `rakata` should "correct" on read; the on-disk value is real and byte-accurate, the engine's own loader simply never consumes it.
+
+##### JoiningXP: Only Restored on Fresh Spawns
+
+`JoiningXP` shares the same shape as the `DetectMode` bug. `SaveCreature` writes it on every save, but only `LoadFromTemplate` (the fresh-spawn path used for template-based creatures) reads it back. `LoadCreature`, the loader used for ordinary save-game continuation, never reads `JoiningXP` at all, so it silently resets to `0` every time a save is reloaded.
+
+##### Structural Fields Written Only When Live
+
+`FollowInfo` (party-follow state) and `ExpressionList` (listen/expression data) are only written by `SaveCreature` when the corresponding live pointer or list is actually populated. Their absence from a save isn't a defaults question so much as a statement that there was no runtime state to save in the first place; on load, an absent struct just means that piece of party-follow or listen-data state stays unallocated.
+
+A few more fields depend on runtime conditions at save time rather than always being present:
+
+| Field(s) | Emitted when | Absent on load resolves to |
+|---|---|---|
+| `PM_Appearance` | `PM_IsDisguised == 1` | `0`; the loader only attempts the read at all if `PM_IsDisguised` decoded true |
+| `CombatRoundData` contents | Combat was mid-round at save time | The struct header is always present, but `SaveStats` itself has no writer counterpart for this data at all; it's the outer `SaveCreature` that writes the struct shell, and whether the roughly two dozen combat-round scalars inside it were actually populated depends entirely on whether the game happened to be captured mid-round |
+| `EffectList`, `VarTable`, `SWVarTable`, `ActionList` | List/struct headers are always written; contents reflect however many entries currently exist | Empty containers simply restore no effects, script variables, or queued actions |
+
+As a minor aside: the per-level and per-class known-spell lists are always labelled `KnownList0` / `KnownRemoveList0` in the GFF, literally suffixed with the digit zero rather than substituting the level or class index. Reader and writer agree on this, so it's internally consistent rather than a bug, just an oddity worth knowing if you're ever diffing raw GFF structs by hand.
 
 #### Legacy & Ignored Data
 

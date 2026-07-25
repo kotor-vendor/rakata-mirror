@@ -46,9 +46,11 @@ Because Placeables act as physical junctions for event hooking, they expose a ma
 | **Static vs. Plot Chaining** | Just like Doors, if a Placeable is marked `Static=1`, the engine completely overrides all other behaviors and acts as if `Plot=1` is true, making the placeable totally indestructible even if it has an HP value defined. |
 | **Default Usability Check** | If the `Static` toggle is completely missing from the binary file, the engine automatically derives it by actively checking if the Placeable is marked as usable (`!Useable`). |
 | **Portrait Shadowing** | If `PortraitId` is `< 0xFFFE`, the engine completely ignores the `Portrait` string ResRef and relies entirely on the ID. Any value in the `Portrait` ResRef field is treated as dead data. |
-| **Ground Pile Forcing** | The engine reads whatever value you place in `GroundPile`, but physically overwrites it and forces it to `1` in memory, making native static configuration of this field utterly pointless. |
+| **Ground Pile Forcing** | The engine reads whatever value you place in `GroundPile`, but the read result is discarded entirely and the field is unconditionally forced to `1` in memory. It's a pure dead read; native configuration of this field is decorative. |
 | **Missing Door Hooks** | Toolsets erroneously expose `OnFailToOpen` for Placeables, but the engine specifically treats this as a Door-exclusive (`.utd`) script hook and completely ignores it here. |
 | **Trap Hook Fallback** | If a trap bounds check fails or the `OnTrapTriggered` script is left blank, the engine automatically attempts to read the `traps.2da` table and pulls the default script based on the specific `TrapType`. |
+| **Corpse Exclusion Lives at the Area Level** | A placeable's own save routine never skips itself, no matter its corpse state. The "skip corpses" behaviour actually lives one level up, in the area's own placeable-list saver, which omits the entire list entry for any placeable flagged as a corpse before the placeable's save routine is ever invoked. Doors have no equivalent skip: every tracked door is always written to the save. |
+| **Empty Inventory Omission** | `ItemList` is only added to the written struct when the placeable's item repository holds at least one item. An empty inventory produces no `ItemList` field at all, not even an empty one. |
 
 #### Legacy & Ignored Data
 

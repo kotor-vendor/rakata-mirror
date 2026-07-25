@@ -40,6 +40,10 @@ The engine processes a Door structurally by mapping its sub-fields into distinct
 | **Mechanical** | 9 | Configures the lock difficulty tiers and the specific skill hurdles required to detect and disarm any attached traps. |
 | **Transitions** | 4 | Links the door strictly to another area (`.are`), turning it into a physical loading screen transition node. |
 
+#### Save versus Template Load Paths
+
+A single `UseTemplates` flag, forwarded down from the area loader, decides how a door's fields get populated on load. When the flag is clear, the engine reads the door's full instance snapshot directly out of the savegame; every field is already sitting in that struct. When the flag is set, the engine instead reads `TemplateResRef` and opens the referenced `.utd` blueprint, loading the door fresh from that blueprint struct. Because a blueprint has no idea which specific instance it belongs to, four instance-only fields -- `TransitionDestination`, `LinkedTo`, `LinkedToFlags`, and `LinkedToModule` -- are overlaid back onto the freshly-loaded door from the original save instance immediately afterward.
+
 #### Core Structural Findings
 The `CSWSDoor` parser natively guarantees strict state adjustments upon parsing. 
 
@@ -49,7 +53,8 @@ The `CSWSDoor` parser natively guarantees strict state adjustments upon parsing.
 | **Static Enforcement** | If the door is marked `Static`, the engine automatically forces `plot = 1`. This safely guarantees that static level architecture cannot be destroyed by players. |
 | **Portrait Shadowing** | If `PortraitId` is `0`, the engine hardcodes it to `0x22E`. If `PortraitId` is `< 0xFFFE`, the engine completely ignores the `Portrait` string ResRef and relies entirely on the ID. Any value in the `Portrait` ResRef field is treated as dead data. |
 | **Trap Hook Fallback** | If the `OnTrapTriggered` script is left empty, set to null, or literally named `"default"`, the engine pulls the default standard script from `traps.2da` instead. |
-| **HP Synchronization** | `CurrentHP` is securely clamped against the door's maximum `HP` to prevent overflow bugs. |
+| **HP Synchronization** | `CurrentHP` is clamped against the door's maximum `HP`, but only on the template load path. A direct savegame load takes the raw saved `CurrentHP` value with no clamp applied. |
+| **No Other Omissions** | Aside from the Portrait/PortraitId fork above, the save routine writes every door field unconditionally. No other door field is ever left out of a vanilla save. |
 
 #### Legacy & Ignored Data
 

@@ -44,6 +44,7 @@ The following documents the engine's exact load sequence and field requirements 
 | **Orientation Normalization** | The engine computes the squared magnitude of the orientation vectors. If it is not exactly `1.0`, it automatically calls `Vector::Normalize()` to fix the math. Non-unit vectors are tolerated but corrected instantly at load. |
 | **Position Override** | When a waypoint is loaded from a `.git` area layout via `LoadWaypoints`, the engine re-reads the X and Y coordinates directly from the `.git` file, completely overriding the `.utw`. It also forcefully calculates the Z height based on the terrain collision mesh via `ComputeHeight`. |
 | **Dynamic Identification** | Waypoints never pull an `ObjectId` from their own `.utw` file. It is always forcibly assigned by the `.git` list element (defaulting to `0x7f000000`). |
+| **No Template Path for Placed Waypoints** | The area's `UseTemplates` flag -- which switches triggers, stores, and sounds between a save-snapshot read and a template-blueprint read -- is accepted by `LoadWaypoints` but never inspected. Every waypoint placed in a `.git` layout is always a full inline read of the waypoint struct. `LoadFromTemplate` only matters for a waypoint a script spawns dynamically at runtime, not for one placed in an area. |
 
 #### Legacy & Ignored Data
 

@@ -44,7 +44,9 @@ Because `.utm` evaluating is structurally straightforward, the engine bypasses h
 | **Cost Sorting** | When building the store inventory, the engine actively sorts the merchant's final stock from cheapest to most expensive by checking the cost of each item. This completely overrides whatever custom display order you try to dictate statically. |
 | **Dynamic Economics** | The engine relies entirely on the `MarkUp` and `MarkDown` integers to control shop prices. These act as simple percentages that mathematically bump or slash the base cost of every item the merchant sells or buys. |
 | **Buy/Sell Bit Flags** | `BuySellFlag` is split into basic toggles: bit 0 controls whether you are allowed to sell your gear to the merchant, and bit 1 controls whether the merchant will actually sell anything to you. |
+| **BuySellFlag Fallback** | Unlike most of the merchant's fields, `BuySellFlag` falls back to whatever value the store already holds when the field is missing, rather than resetting to a fixed literal. A freshly constructed store (never loaded from any file) starts at `3` -- buy and sell both allowed. |
 | **Infinite Stacking** | If an item is flagged as `Infinite`, the engine specifically locks that item in memory so that no matter how many times a player buys it, the shop never physically runs out of stock. |
+| **Save vs. Template Inventory** | On the savegame load path, every `ItemList` entry is a fully self-contained item snapshot -- the item's complete field set, not a reference. `InventoryRes` is only consulted on the template/blueprint load path, where it names a `.uti` blueprint the engine expands via `CSWSItem::LoadFromTemplate`; that resref is never written back into a save. |
 
 #### Legacy & Ignored Data
 

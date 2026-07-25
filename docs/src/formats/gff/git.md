@@ -42,6 +42,8 @@ The `LoadGIT` subroutine is a massive dispatcher. It evaluates 3 immediate root 
 
 *(The engine validates weather fields against the `.are` properties immediately during load).*
 
+Notably, `UseTemplates` itself has no save-writer path at all: `SaveGIT` never emits this field, confirmed by inspecting a real save file's `GIT` struct directly (no `UseTemplates` field present). Every save relies entirely on the loader's own hardcoded default of `0`.
+
 > [!NOTE]
 > **The same schema serves two roles, and `UseTemplates` is the discriminator.**
 > A module's static `.git` sets `UseTemplates = 1`: each object element is a *sparse* placement that carries a `TemplateResRef`, and the engine loads the matching blueprint (`.utc`/`.utd`/`.utp`/`.utt`/...) and overlays the few instance fields the element holds. A **savegame** GIT (bundled inside `SAVEGAME.sav`) instead sets `UseTemplates = 0`: each element is a *full self-contained snapshot* read field by field, with no `TemplateResRef` and no blueprint load. A field missing from a `UseTemplates = 0` element resolves to the engine's hardcoded default, not to a blueprint. See the [Save Game Deep Dive](../../internals/save_deep_dive.md) for how savegames bundle and read these GITs.
@@ -84,9 +86,35 @@ Standard loaders evaluate the generic `ObjectId`, process the localized position
 | `LoadPlaceableCameras` (`0x00505eb0`) | Client-side only struct that reads composite GFF spatial types correctly natively! **Camera Limit**: If it hits `51` camera entries, the loader formally rejects it. |
 | **"List"** (Items) (`0x00504de0`) | Bizarrely, the generic parent entity list `List` is used specifically to orchestrate Item instances! |
 
+#### Area-of-Effect Objects (Save-Only)
+
+`AreaEffectList` holds runtime spell/ability effect objects (`CSWSAreaOfEffectObject`). As noted above, these have no blueprint file of their own -- no loader anywhere in the binary ever opens a template for one, so every field is read straight off the GIT struct itself. Elements must carry struct type id `13` or the loader skips them; `ObjectId` defaults to the engine-wide `0x7F000000` (OBJECT_INVALID) placeholder.
+
+| Field | Type | Default | Engine Evaluation |
+|---|---|---|---|
+| `Tag` | `CExoString` | `""` | |
+| `AreaEffectId` | `INT` | `0` | A freshly constructed object leaves this member uninitialized; the constant load default masks that gap. |
+| `SpellId` | `DWORD` | `0` | A fresh object uses an internal `0xFFFFFFFF` sentinel, and the writer emits the value through an accessor rather than the raw member -- but a field genuinely missing from a save still resolves to `0` on load. |
+| `Shape` | `BYTE` | `0` | `0` = circle, `1` = rectangle. Any other value skips both dimension fields entirely, so the effect gets no shape geometry at all. |
+| `MetaMagicType` | `BYTE` | `0` | |
+| `SpellSaveDC` | `INT` | `0` | Fresh objects start at `14`; the `0` default only applies when a save's GFF genuinely omits the field. |
+| `SpellLevel` | `INT` | `0` | |
+| `Radius` | `FLOAT` | `0.0` | Only read/written when `Shape == 0`. |
+| `Length` / `Width` | `FLOAT` | `0.0` each | Only read/written when `Shape == 1`; the pair round-trips symmetrically (the same members map to the same labels on both load and save). |
+| `CreatorId` / `LinkedToObject` / `LastEntered` / `LastLeft` | `DWORD` | `0` each | Fresh objects use the `0x7F000000` placeholder instead; `0` is only the fallback for a field genuinely absent from the save. |
+| `Duration` | `DWORD` | `0` | |
+| `DurationType` | `BYTE` | `0` | Fresh objects start at `2`. |
+| `LastHrtbtDay` / `LastHrtbtTime` | `DWORD` | `0` each | |
+| `PositionX` / `PositionY` / `PositionZ` | `FLOAT` | `0.0` each | Read last, by the area-effect list loader, and passed straight into placement. |
+| `OrientationX` / `OrientationY` / `OrientationZ` | `FLOAT` | `0.0` each | Normalized on load; if the vector's squared magnitude is negligibly small (`<= 0.0001`) it falls back to `(0, 1, 0)`. |
+
+> [!NOTE]
+> **Write-only script fields.**
+> `OnHeartbeat`, `OnUserDefined`, `OnObjEnter`, and `OnObjExit` are written by the save writer but never read back by any loader in the binary -- confirmed by a single-reference-each string cross-check, where each label appears exactly once, in the writer. Treat them as write-only/informational on the load path, not as fields that "do nothing at all": it's an open question whether the live scripts get re-derived elsewhere from the effect's own definition (e.g. `AreaEffectId` resolving through a VFX/effect table) when the object is recreated. That path wasn't traced.
+
 #### Singular Structs
 
-- **AreaProperties:** Orchestrates stealth behavior state tracking and dynamic audio states. It physically reads `AmbientSndDayVol` / `AmbientSndNitVol` and explicitly truncates their `INT` declarations into a single native runtime byte value.
+- **AreaProperties:** Orchestrates stealth behavior state tracking and dynamic audio states. It physically reads `AmbientSndDayVol` / `AmbientSndNitVol` and explicitly truncates their `INT` declarations into a single native runtime byte value. The loader and the save writer disagree on where several of these fields actually live: the writer nests `RestrictMode`, `StealthXPMax`, `StealthXPCurrent`, `StealthXPLoss`, `StealthXPEnabled`, and `SunFogColor` inside the `AreaProperties` struct, but the reader actually pulls those specific fields from the GIT's top level instead -- only `Unescapable` is genuinely read from inside `AreaProperties`. The practical effect: those six fields are permanently dead in every save this engine's own writer produces. They're always written to a location the reader never checks, so they always resolve to whatever value the object already had in memory. `TransPending` / `TransPendNextID` / `TransPendCurrID` are written in both places (the GIT top level directly, and a redundant copy inside `AreaProperties`), but only the top-level copy is ever consulted, so the `AreaProperties` copy is a harmless duplicate. This finding is grounded directly in decompiled code with reasonably high confidence, though it's inferred from variable-usage patterns rather than a byte-level disassembly proof.
 - **AreaMap:** Strict binary blobs evaluating rendering properties (`AreaMapData`). It is absolutely bypassed during fresh loads, only executed conditionally during save-game states.
 
 

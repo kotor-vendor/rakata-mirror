@@ -32,6 +32,18 @@ The following documents the engine's exact load sequence and field requirements 
 
 *(Documented from Ghidra decompilation of `swkotor.exe`. Load path: `CSWSModule::LoadModuleStart` (`0x004c9050`). Save-side writers referenced below: `SaveModuleFinish` (`0x004ca680`), `SavePlayers` (`0x004c7870`), `SaveLimboCreatures` (`0x004c5bb0`).)*
 
+#### Module Identity & Structural Rosters
+
+These fields are written on every module save regardless of save-vs-fresh state -- they aren't part of the save-only state covered further down.
+
+| Field | Type | Engine Evaluation |
+|---|---|---|
+| `Mod_ID` | `VOID` (32 bytes) | Opaque module identity blob. Written unconditionally on every save, whether resuming or freshly starting a module. |
+| `Mod_Creator_ID` | `INT` | Written unconditionally alongside `Mod_ID`. |
+| `Mod_Version` | `DWORD` | Written unconditionally alongside `Mod_Creator_ID`. |
+| `Mod_Expan_List` | List of Struct | Expansion pack metadata (`Expansion_Name`, `Expansion_ID` per entry). Always written, though the list may legitimately be empty. |
+| `Mod_CutSceneList` | List of Struct | Cutscene name/id pairs (`CutScene_Name`, `CutScene_ID` per entry). Always written, though the list may legitimately be empty. |
+
 #### Global State Configurations
 
 | Field | Type | Engine Evaluation |
@@ -40,6 +52,7 @@ The following documents the engine's exact load sequence and field requirements 
 | `Mod_Entry_X` / `Mod_Entry_Y` / `Mod_Entry_Z` | `FLOAT` | Exact spawning XYZ coordinates. |
 | `Mod_Entry_Dir_X` / `Mod_Entry_Dir_Y` | `FLOAT` | **Entry Direction Fallback:** If `Mod_Entry_Dir_Y` is absent from the GFF, the engine forces a fallback facing of `(X=1.0, Y=0.0)`. |
 | `Mod_XPScale` | `BYTE` | Module XP scale, default `10`. The K1 engine reads this field and writes it back on save, but never consumes it: nothing in the XP award path multiplies by it. It is inert in `swkotor.exe`. |
+| `Mod_StartMovie` | `ResRef` | Read on module load with a constant empty-`ResRef` default. No corresponding write was found anywhere in the module-save code path audited, so it appears to be load-only in this engine build. This wasn't a binary-wide exhaustive check, so treat it as a lead rather than a settled fact. |
 
 #### Time & Cycle Management
 
@@ -91,6 +104,8 @@ Certain blocks of data inside the `.ifo` are deliberately evaluated *only* when 
 | **Legacy Hak De-sync** | "Hak Packs" are custom override archives natively used in *Neverwinter Nights* (the engine's predecessor). While KOTOR's save routine (`SaveModuleIFOStart`) blindly writes a `Mod_Hak` string into save-games as leftover legacy behavior, the actual load cycle (`LoadModuleStart`) completely ignores it. Modders cannot use this field to hook custom archives. |
 | **Runtime ID Counters** | A save persists the engine's id allocators so a resumed session keeps handing out fresh ids without collision: `Mod_NextCharId0` / `Mod_NextCharId1`, `Mod_NextObjId0` / `Mod_NextObjId1`, and `Mod_Effect_NxtId`. These are meaningless in a static module and are written only by `SaveModuleIFOStart`. |
 | **Live Clock Snapshot** | Beyond the authored `Mod_StartYear` / `Month` / `Day` / `Hour`, a save records the exact live time of day (`Mod_StartMinute`, `Mod_StartSecond`, `Mod_StartMiliSec`), the paused world clock (`Mod_PauseDay`, `Mod_PauseTime`), and `Mod_Transition`, so the world time resumes where it left off rather than at the module's start time. |
+| **Start Time Naming Asymmetry** | `Mod_StartMonth`, `Mod_StartDay`, and `Mod_StartHour` have a reader/writer naming mismatch: the save writer sources these values from wherever gameplay time currently stands (the module's "current" month/day/hour), while the loader treats them as "start" values on the next load. Not a bug, just an asymmetric naming convention worth knowing if you're implementing a compatible writer. |
+| **Custom TLK Tokens** | `Mod_Tokens` holds runtime overrides for custom TLK string tokens. Only entries with a token index greater than 9 are ever written back out -- indices 0-9 are reserved/built-in and never re-emitted. Each entry carries `Mod_TokensNumber` (the token index) and `Mod_TokensValue` (the replacement string). |
 | **Limbo Creatures** | Creatures held in limbo (party members not in the active area) are serialized by a separate pass (`SaveLimboCreatures`) into the module `IFO` itself, each as an `ObjectId` plus a full `SaveCreature` blob. This list reuses the label `Creature List`, the same label the `GIT` uses for area creatures, so the two share a name but live in different containers (the `IFO` top level versus the area `GIT`). |
 
 

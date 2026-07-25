@@ -26,6 +26,11 @@ Rakata maps an Area into the `rakata_generics::Are` struct. The struct's Rustdoc
 
 `rakata-lint` validates these fields against the engine constraints documented below.
 
+> [!NOTE]
+> **The ARE never gets re-saved -- it gets re-copied.**
+> When a module is saved, the engine doesn't parse or rewrite a single ARE field. `CSWSModule::SaveModuleFinish` hands the area's static `ARE ` resource to a generic "copy this resource type verbatim" helper, which looks up whatever ARE the resource manager currently has bound for that area and copies it byte-for-byte into the save archive. Every engine rule and clamping behaviour documented on this page (weather truncation, fog clamping, tag lowercasing, and so on) applies only to the initial parse when a module is freshly loaded, never to the save/resume cycle.
+>
+> The area's actual dynamic, session-changeable state -- weather, stealth XP, map exploration, cameras, transition flags -- lives entirely in the module's [GIT resource](git.md) instead, not in a re-saved ARE. If you're building a save-editing tool, patch the GIT; don't expect to patch an ARE inside a save archive.
 
 ### Engine Audits & Decompilation
 

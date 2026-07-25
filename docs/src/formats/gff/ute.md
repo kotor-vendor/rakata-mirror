@@ -41,6 +41,8 @@ The engine processes an Encounter structurally across several chunked subroutine
 | `LoadEncounterSpawnPoints` | 364 B | Reads the coordinates so the engine knows exactly where to spawn the creatures. |
 | `LoadEncounterGeometry` | 651 B | Reads the coordinates that trace the trigger's boundaries on the floor. |
 
+`ReadEncounterFromGff` and `ReadEncounterScriptsFromGff` are shared verbatim between two callers: the save-game path reads them straight off the area's GIT struct, while the blueprint/template path reads the same fields off the `.ute` file's own top-level struct. There is no `UseTemplates` branch inside the field readers themselves; the fork only decides which file supplies the struct.
+
 #### Core Structural Findings
 
 The engine rigorously evaluates geometric and spatial boundaries. Improper definitions break the spawn mapping algorithm. 
@@ -53,10 +55,12 @@ The engine rigorously evaluates geometric and spatial boundaries. Improper defin
 |---|---|
 | **Tag Overrides** | The engine forcefully converts any `Tag` to all-lowercase via `CSWSObject::SetTag`. Any static casing is lost immediately upon load. |
 | **Geometry Integrity** | If `Geometry` is explicitly defined but has **0 vertices**, the engine logs a *"has geometry, but no vertices"* error and aborts loading the encounter entirely. |
-| **Geometry Synthesis** | If the `Geometry` list is completely omitted from the blueprint, the engine falls back and safely synthesizes a default 4-vertex spatial box. |
-| **Difficulty Resolution** | The engine prioritizes using `DifficultyIndex` to look up the difficulty in `encdifficulty.2da`. The static `Difficulty` field is ignored unless the 2DA table fails to resolve. |
+| **Geometry Synthesis** | If the `Geometry` list is completely omitted from the blueprint, the engine falls back and safely synthesizes a default 4-vertex spatial box. In practice this branch is dead code: it only fires under a spawn-position-override mode that the encounter loader's sole caller never enables, so no real load path can reach it. Every encounter that actually spawns needs genuine, non-empty geometry. |
+| **Difficulty Resolution** | The engine prioritizes using `DifficultyIndex` to look up the difficulty in `encdifficulty.2da`. The static `Difficulty` field is read back only if the 2DA table itself fails to load altogether, a rare installation-level failure rather than a per-encounter fallback; a valid table always wins. |
 | **Bubble Sorting** | Upon loading the `CreatureList`, the engine runs a Bubble Sort algorithm to firmly re-order the encounter's spawn pool by ascending CR (Challenge Rating), completely overriding any custom static display order. |
 | **Area Instantiation** | `AreaList` buffer allocation size is strictly dictated by `AreaListMaxSize`. If the real list exceeds this size, the buffer will silently overrun. |
+| **Structural List Omission** | `CreatureList`, `SpawnPointList`, `AreaList`, and `SpawnList` (a pending/scheduled spawn pool distinct from `CreatureList`) are each only reloaded if present and non-empty. Omitting any of them leaves that list exactly as it already was, empty on a freshly built encounter, rather than raising an error. |
+| **Spawn Point Orientation** | Each `SpawnPointList` entry stores its facing as a single raw heading float, not a direction vector. The value is stored and reloaded unmodified with no normalization step, unlike vector-based orientation elsewhere in the engine's placement schema. |
 
 #### Legacy & Ignored Data
 

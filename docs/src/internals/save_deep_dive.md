@@ -284,3 +284,109 @@ For anyone continuing this archaeology, the foundation set of function addresses
 | `CSWSObject::GetScriptLocation` | `0x004cb7b0` |
 | `CFactionManager::LoadFactionsFromSaveGame` | `0x0052b5c0` |
 | `CFactionManager::LoadReputationsFromSaveGame` | `0x0052bbe0` |
+
+Located during the per-object savegame-defaults audit (creature, item, door, placeable, trigger, waypoint, store, sound, encounter, area-of-effect, and module/area/GIT top-level fields), covering the loaders, writers, and constructors behind the defaults recorded on each type's page:
+
+| Function | Address |
+|----------|---------|
+| `CSWSCreatureStats::ReadStatsFromGff` | `0x005afce0` |
+| `CSWSCreatureStats::ReadSpellsFromGff` | `0x005aeb30` |
+| `CSWSCreatureStats::SaveClassInfo` | `0x005aec90` |
+| `CSWSCreatureStats::CSWSCreatureStats` (constructor) | `0x005aca80` |
+| `CCombatInformation::LoadData` | `0x00552350` |
+| `CCombatInformation::SaveData` | `0x00550f30` |
+| `CSWSCombatRound::LoadCombatRound` | `0x004d5120` |
+| `CSWSPlayer::LoadCreatureData` | `0x00560e60` |
+| `CSWSMessage::SendServerToPlayerUpdateCharResponse` | `0x00570c60` |
+| `CSWSCreature::ReadScriptsFromGff` | `0x004ebf20` |
+| `CSWSCreature::LoadFollowInfo` | `0x004fb180` |
+| `CSWSCreaturePartyFollowInfo::Load` | `0x004eb020` |
+| `CSWSCreaturePartyFollowInfo::Save` | `0x004eaf70` |
+| `CSWSCreaturePartyFollowInfo::CSWSCreaturePartyFollowInfo` (constructor) | `0x004f79e0` |
+| `CSWSObject::LoadListenData` | `0x004d0480` |
+| `CSWSObject::SaveListenData` | `0x004cca50` |
+| `CSWSObject::LoadObjectState` | `0x004d1cf0` |
+| `CSWSObject::SaveObjectState` | `0x004cec50` |
+| `CSWSObject::LoadEffectList` | `0x004d1be0` |
+| `CSWSObject::SaveEffectList` | `0x004cc9d0` |
+| `CGameEffect::LoadGameEffect` | `0x005043a0` |
+| `CSWSObject::LoadActionQueue` | `0x004cecb0` |
+| `CSWSObject::SaveActionQueue` | `0x004cc7e0` |
+| `CSWSObject::CSWSObject` (base constructor) | `0x004cfcb0` |
+| `CSWSScriptVarTable::LoadVarTable` | `0x0059aa80` |
+| `CSWSScriptVarTable::SaveVarTable` | `0x0059adb0` |
+| `CSWVarTable::LoadVarTable` | `0x0059b0f0` |
+| `CSWVarTable::SaveVarTable` | `0x0059b250` |
+| `CSWSCreature::ReadItemsFromGff` | `0x004ffda0` |
+| `CSWSCreature::CSWSCreature` (constructor) | `0x004f7a10` |
+| `CSWSCreature::SetDetectMode` | `0x0050ee30` |
+| `CSWSCreature::SetStealthMode` | `0x0050ee50` |
+| `CSWSModule::LoadLimboCreatures` | `0x004c8c70` |
+| `CSWSModule::SaveLimboCreatures` | `0x004c5bb0` |
+| `CSWSModule::LoadModuleInProgress` | `0x004c5720` |
+| `CSWSArea::LoadArea` | `0x0050e190` |
+| `CItemRepository::GetItemRepository` | `0x004ef770` |
+| `CSWSItem::LoadItem` | `0x00560970` |
+| `CSWSItem::LoadFromTemplate` | `0x005608b0` |
+| `CSWSItem::LoadDataFromGff` | `0x0055fcd0` |
+| `CSWSItem::CSWSItem` (constructor) | `0x005530a0` |
+| `CSWItem::CSWItem` (base constructor) | `0x005b4660` |
+| `CSWSItem::SetPossessor` | `0x00553210` |
+| `CSWSItem::SaveItem` | `0x0055ccd0` |
+| `CSWSItem::SaveItemProperties` | `0x00555790` |
+| `CSWSItem::SaveContainerItems` | `0x0055cfa0` |
+| `CSWSItem::ReadContainerItemsFromGff` | `0x0055f0f0` |
+| `CSWSArea::LoadItems` | `0x00504de0` |
+| `CSWSArea::SaveItems` | `0x00507750` |
+| `CSWSDoor::LoadDoor` | `0x0058a1f0` |
+| `CSWSDoor::LoadFromTemplate` | `0x0058b3d0` |
+| `CSWSDoor::LoadDoorExternal` | `0x0058c5f0` |
+| `CSWSDoor::CSWSDoor` (constructor) | `0x00589ee0` |
+| `CSWSDoor::PostProcess` | `0x00589d40` |
+| `CSWSArea::LoadDoors` | `0x0050a0e0` |
+| `CSWSPlaceable::LoadPlaceable` | `0x00585670` |
+| `CSWSPlaceable::LoadFromTemplate` | `0x00587a70` |
+| `CSWSPlaceable::CSWSPlaceable` (constructor) | `0x005877e0` |
+| `CSWSPlaceable::LoadBodyBag` | `0x005864b0` |
+| `CSWSPlaceable::SpawnBodyBag` | `0x004ce220` |
+| `CSWSPlaceable::AcquireItem` | `0x00584b10` |
+| `CSWSPlaceable::PostProcess` | `0x00584870` |
+| `CSWSArea::LoadPlaceables` | `0x0050a7b0` |
+| `ExecuteCommandCreateObject` | `0x0052f820` |
+| `CSWSTrigger::CSWSTrigger` (constructor) | `0x0058eae0` |
+| `CSWSTrigger::LoadFromTemplate` | `0x0058ed70` |
+| `CSWSTrigger::AddToArea` | `0x0058f030` |
+| `CSWSWaypoint::LoadWaypoint` | `0x005c7f30` |
+| `CSWSWaypoint::CSWSWaypoint` (constructor) | `0x005c7e70` |
+| `CSWSArea::LoadWaypoints` | `0x00505360` |
+| `CSWSStore::LoadStore` | `0x005c7180` |
+| `CSWSStore::LoadFromTemplate` | `0x005c7760` |
+| `CSWSStore::CSWSStore` (constructor) | `0x005c6ab0` |
+| `CSWSStore::AddItemToInventory` | `0x005c70c0` |
+| `CSWSArea::LoadStores` | `0x005057a0` |
+| `CSWSSoundObject::Load` | `0x005c9040` |
+| `CSWSSoundObject::LoadFromTemplate` | `0x005c94e0` |
+| `CSWSSoundObject::CSWSSoundObject` (constructor) | `0x005c8f30` |
+| `CSWSArea::LoadSounds` | `0x00505560` |
+| `CSWSEncounter::ReadEncounterFromGff` | `0x00592430` |
+| `CSWSEncounter::ReadEncounterScriptsFromGff` | `0x00590820` |
+| `CSWSEncounter::LoadEncounter` | `0x00593830` |
+| `CSWSEncounter::LoadFromTemplate` | `0x00593a90` |
+| `CSWSEncounter::LoadEncounterGeometry` | `0x00590580` |
+| `CSWSEncounter::LoadEncounterSpawnPoints` | `0x00590410` |
+| `CSWSEncounter::CSWSEncounter` (constructor) | `0x00593c70` |
+| `CSWSArea::LoadEncounters` | `0x00505060` |
+| `CSWSAreaOfEffectObject::LoadEffect` | `0x00594b00` |
+| `CSWSAreaOfEffectObject::CSWSAreaOfEffectObject` (constructor) | `0x00594480` |
+| `CSWSArea::LoadAreaEffects` | `0x00505af0` |
+| `CSWSArea::LoadProperties` | `0x00507490` |
+| `CSWSArea::SaveProperties` | `0x00506090` |
+| `CSWSArea::LoadMaps` | `0x00505da0` |
+| `CSWSArea::SaveMaps` | `0x005061d0` |
+| `CSWSArea::LoadPlaceableCameras` | `0x00505eb0` |
+| `CSWSArea::SavePlaceableCameras` | `0x005062a0` |
+| `CSWSModule::SaveModuleIFOStart` | `0x004c7050` |
+| `CSWSModule::SaveModuleIFOFinish` | `0x004c8b90` |
+| `CSWSModule::SaveStatic` | `0x004c5980` |
+| `CSWSAmbientSound::CSWSAmbientSound` (constructor located; `Load`/`Save` not individually decompiled) | `0x005c95a0` |
+| `MainLoop` (two call sites feed `LoadModuleStart`/limbo-creature handling) | `0x004babb0`, `0x004ae860` |

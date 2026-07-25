@@ -52,7 +52,7 @@ These fields are written on every module save regardless of save-vs-fresh state 
 | `Mod_Entry_X` / `Mod_Entry_Y` / `Mod_Entry_Z` | `FLOAT` | Exact spawning XYZ coordinates. |
 | `Mod_Entry_Dir_X` / `Mod_Entry_Dir_Y` | `FLOAT` | **Entry Direction Fallback:** If `Mod_Entry_Dir_Y` is absent from the GFF, the engine forces a fallback facing of `(X=1.0, Y=0.0)`. |
 | `Mod_XPScale` | `BYTE` | Module XP scale, default `10`. The K1 engine reads this field and writes it back on save, but never consumes it: nothing in the XP award path multiplies by it. It is inert in `swkotor.exe`. |
-| `Mod_StartMovie` | `ResRef` | Read on module load with a constant empty-`ResRef` default. No corresponding write was found anywhere in the module-save code path audited, so it appears to be load-only in this engine build. This wasn't a binary-wide exhaustive check, so treat it as a lead rather than a settled fact. |
+| `Mod_StartMovie` | `ResRef` | Read on module load with a constant empty-`ResRef` default. A binary-wide search turns up exactly one reference to the `Mod_StartMovie` label in the whole engine, the read inside `LoadModuleStart` itself; no write exists anywhere in `swkotor.exe`. This field is load-only, full stop. |
 
 #### Time & Cycle Management
 

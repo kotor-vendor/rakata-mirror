@@ -109,8 +109,10 @@ Standard loaders evaluate the generic `ObjectId`, process the localized position
 | `OrientationX` / `OrientationY` / `OrientationZ` | `FLOAT` | `0.0` each | Normalized on load; if the vector's squared magnitude is negligibly small (`<= 0.0001`) it falls back to `(0, 1, 0)`. |
 
 > [!NOTE]
-> **Write-only script fields.**
-> `OnHeartbeat`, `OnUserDefined`, `OnObjEnter`, and `OnObjExit` are written by the save writer but never read back by any loader in the binary -- confirmed by a single-reference-each string cross-check, where each label appears exactly once, in the writer. Treat them as write-only/informational on the load path, not as fields that "do nothing at all": it's an open question whether the live scripts get re-derived elsewhere from the effect's own definition (e.g. `AreaEffectId` resolving through a VFX/effect table) when the object is recreated. That path wasn't traced.
+> **Write-only script fields, confirmed dead on restore.**
+> `OnHeartbeat`, `OnUserDefined`, `OnObjEnter`, and `OnObjExit` are written by the save writer but never read back by any loader in the binary. A restored area-of-effect object genuinely never fires these four events again: nothing re-derives them from `AreaEffectId` or `SpellId` on the load path. That 2DA-driven derivation *does* exist (`vfx_persistent.2da`, keyed by `AreaEffectId`, supplying `OnHeartbeat`/`OnObjEnter`/`OnObjExit` script resrefs plus shape/size defaults), but it's wired exclusively into the fresh spell-cast creation path, not into loading a save. The GIT loader has no equivalent "look this back up" step. `OnUserDefined` goes further still: it's never populated by any path, including fresh creation, so it's effectively dead in this engine build regardless of load versus save.
+>
+> This doesn't mean a restored effect goes inert, though: duration countdown, position tracking, and collision-based area membership all keep working after a reload, since those run off the object's own stored data (`Duration`, `DurationType`, position) rather than off scripts. It's specifically the four scripted event hooks that go silent.
 
 #### Singular Structs
 

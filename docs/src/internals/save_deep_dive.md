@@ -390,3 +390,41 @@ Located during the per-object savegame-defaults audit (creature, item, door, pla
 | `CSWSModule::SaveStatic` | `0x004c5980` |
 | `CSWSAmbientSound::CSWSAmbientSound` (constructor located; `Load`/`Save` not individually decompiled) | `0x005c95a0` |
 | `MainLoop` (two call sites feed `LoadModuleStart`/limbo-creature handling) | `0x004babb0`, `0x004ae860` |
+
+Located while resolving four open questions left by the defaults audit above (creature stat recomputation on load, the Gold read gate, `Mod_StartMovie`, and area-of-effect script re-derivation):
+
+| Function | Address |
+|----------|---------|
+| `CSWSCreatureStats::GetFortSavingThrow` | `0x005ab810` |
+| `CSWSCreatureStats::GetWillSavingThrow` | `0x005ab880` |
+| `CSWSCreatureStats::GetReflexSavingThrow` | `0x005ab8f0` |
+| `CSWSCreatureStats::GetBaseFortSavingThrow` | `0x005aa1b0` |
+| `CSWSCreatureStats::GetBaseWillSavingThrow` | `0x005aa2f0` |
+| `CSWSCreatureStats::GetBaseReflexSavingThrow` | `0x005aa430` |
+| `CSWSCreature::GetArmorClass` | `0x004ed1d0` |
+| `CSWCCreatureStats::GetArmorClass` (client-side display cache, not the save source of truth) | `0x00647720` |
+| `CSWSItem::ComputeArmorClass` (an item's own base AC contribution, unrelated to the creature-level getter above) | `0x00553cc0` |
+| `CSWSObject::GetMaxHitPoints` | `0x004d01a0` |
+| `CSWSCreature::GetMaxHitPoints` | `0x004ed310` |
+| `CSWCCreatureStats::GetMaxHitPoints` (client-side display cache) | `0x00647a80` |
+| `SaveCharGenCreature` (character-generation/BIC export path; also writes `MClassLevUpIn` and `PregameCurrent`, with no reader for either) | `0x006123e0` |
+| `CSWSCreature::GetGold` | `0x004edd60` |
+| `CSWSCreature::SetGold` | `0x004edda2` |
+| `CSWSCreature::AddGold` | `0x004f3dc8` |
+| `CSWSCreature::RemoveGold` | `0x004f3eea` |
+| `CSWSCreature::TransferGold` | `0x004fd769` |
+| `CSWSCreature::SetInParty` | `0x004fdb2d` |
+| `CSWSCreature::CSWSCreature` (a second constructor address located in this pass; the address recorded earlier in this table, `0x004f7a10`, was found in an earlier session -- likely a different overload, not reconciled) | `0x004f7b47` |
+| `CSWSPlayer::LoadLocalCharacter` | `0x00561d70` |
+| `ExecuteCommandAddPartyMember` | `0x0052de70` |
+| `ExecuteCommandRemovePartyMember` | `0x00541c00` |
+| `SwitchPlayerCharacter` | `0x005667c0` |
+| `TransferInventory` | `0x005641e0` |
+| `CSWSAreaOfEffectObject::LoadAreaEffect` (singular; the `vfx_persistent.2da`-driven definition lookup, wired only to fresh spell-cast creation, never to a save load) | `0x005947b0` |
+| `CSWSEffectListHandler::OnApplyAreaOfEffect` | `0x004dade0` |
+| `ApplyEffect` | `0x0050c6b0` |
+| `CSWSAreaOfEffectObject::AIUpdate` (heartbeat tick) | `0x00595d10` |
+| `CSWSAreaOfEffectObject::EventHandler` (enter/exit collision events) | `0x005964e0` |
+| `CVirtualMachineInternal::RunScript` | `0x005d45d0` |
+| `CVirtualMachine::RunScript` (thin forwarder) | `0x005d0fc0` |
+| `CSWSAreaOfEffectObject::GetEffectSpellId` / `SetEffectSpellId` | `0x005945d0` / `0x005945e0` |

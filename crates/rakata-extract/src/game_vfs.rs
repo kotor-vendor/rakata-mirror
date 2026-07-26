@@ -472,8 +472,8 @@ impl OverrideSource {
 /// Tiers, highest precedence first:
 /// 1. Extra overrides pushed by the caller (last-pushed wins among
 ///    them) via [`Self::push_override`] / [`Self::with_override`].
-/// 2. Active module (`CompositeModule`), set in a later phase via
-///    `load_module` / `unload_module`.
+/// 2. Active module (`CompositeModule`), mounted by
+///    [`Self::load_module`] and cleared by [`Self::unload_module`].
 /// 3. The game install's `Override/` directory loaded at
 ///    [`Self::from_game_root`] time.
 /// 4. `chitin.key` / BIFs.

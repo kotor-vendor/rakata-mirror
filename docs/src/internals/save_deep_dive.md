@@ -8,7 +8,7 @@
 |----------|-------|
 | On-disk unit | A directory under the `SAVES:` alias, named `NNNNNN - <name>` (for example, `000231 - Game230`) |
 | Main archive | `SAVEGAME.sav`, an ERF with version tag `MOD V1.0` |
-| Loose sidecars | `savenfo.res`, `partytable.res`, `globalvars.res` (each a GFF), plus `Screen.tga` |
+| Loose sidecars | `savenfo.res`, `PARTYTABLE.res`, `GLOBALVARS.res` (each a GFF), plus `Screen.tga` |
 | Rust reference | `rakata-save` (mid-refactor); see [Save Games](../formats/save/index.md) for the field tables |
 
 A save is the engine's snapshot of the player's whole session. That state spans every module you have visited, so the engine does not assemble it in one pass. It keeps a working directory while you play and packages that directory into the save folder when you save.
@@ -32,13 +32,15 @@ A vanilla save folder contains:
 |------|--------|------|
 | `SAVEGAME.sav` | ERF (`MOD V1.0`) | The bundle: every per-module archive plus the global session resources |
 | `savenfo.res` | GFF (`NFO `) | Menu metadata: name, area, last module, play time, portraits |
-| `partytable.res` | GFF (`PT  `) | Party roster, gold, XP, journal, available companions, pazaak, galaxy map |
-| `globalvars.res` | GFF (`GVT `) | Campaign global variables (booleans, numbers, locations, strings) |
+| `PARTYTABLE.res` | GFF (`PT  `) | Party roster, gold, XP, journal, available companions, pazaak, galaxy map |
+| `GLOBALVARS.res` | GFF (`GVT `) | Campaign global variables (booleans, numbers, locations, strings) |
 | `Screen.tga` | TGA | Save-slot preview thumbnail |
 
 These metadata files sit loose, and the load menu reads them straight from the slot: a name, area, play time, and thumbnail for every save. `SAVEGAME.sav` grows with every module you visit, so a late-game archive can run to megabytes, while `savenfo.res` stays a few hundred bytes. Reading only the tiny sidecar keeps the menu cheap no matter how large the archive has grown, and the thumbnail rides along beside it.
 
 Two tag details matter to tooling: the `PT  ` party-table tag has two trailing spaces, and the ERF container's tag is the full `MOD V1.0`. Every loose GFF is version `V3.2`, like every GFF the engine writes (see [GFF](../formats/gff/index.md) for why the version never varies).
+
+The filename casing is the engine's own, and it is not uniform: `SAVEGAME.sav`, `savenfo.res`, `PARTYTABLE.res`, `GLOBALVARS.res`, and `Screen.tga` appear in exactly this mixed casing across every folder of a 104-save corpus from one install (a fresh vanilla cross-check is still pending). Read the names case-insensitively, but emit this exact casing when writing a save folder.
 
 ## Per-module state: archives within the archive
 
@@ -77,7 +79,7 @@ The engine can also write the primary player character as a standalone `Player` 
 
 The write path has two triggers. `CSWPartyTable::AddNPC` writes the snapshot the moment a companion is recruited (it also moves their inventory into the party stash, computes a joining-XP top-up, and adds them to the player's faction). After that, `SaveMember` refreshes any slot that still has a live creature object: `CSWPartyTable::Save` loops all nine slots at save time, and party-member switches (`SwitchPlayerCharacter`) and the `SaveNPCState` script command hit the same function.
 
-Reading back is gated by the party table. `GetNPCObject` refuses a slot unless its `PT_NPC_AVAIL` flag is set in `partytable.res`, then instantiates the companion through the ordinary template loader (`LoadFromTemplate`) with the resref pointed at the save's `AVAILNPC%d` resource, caching the live object id so the file is read at most once per session. The partytable flags are the index and the `AVAILNPC` files are the data: clearing a flag hides a companion whose snapshot still sits in the archive.
+Reading back is gated by the party table. `GetNPCObject` refuses a slot unless its `PT_NPC_AVAIL` flag is set in `PARTYTABLE.res`, then instantiates the companion through the ordinary template loader (`LoadFromTemplate`) with the resref pointed at the save's `AVAILNPC%d` resource, caching the live object id so the file is read at most once per session. The partytable flags are the index and the `AVAILNPC` files are the data: clearing a flag hides a companion whose snapshot still sits in the archive.
 
 Two rejoin behaviours ride this path through `SpawnNPC`:
 
@@ -88,7 +90,7 @@ The party's shared item stash is a sibling resource: `INVENTORY`, a GFF typed `I
 
 ### Gold and the party pool
 
-Party wealth is a single number -- `PT_GOLD` in `partytable.res` -- but every creature's save block still carries its own `Gold` field, and on every load the two would fight if the engine weren't careful. The routing that keeps them apart is deliberate, and it runs on both sides of the save cycle.
+Party wealth is a single number -- `PT_GOLD` in `PARTYTABLE.res` -- but every creature's save block still carries its own `Gold` field, and on every load the two would fight if the engine weren't careful. The routing that keeps them apart is deliberate, and it runs on both sides of the save cycle.
 
 On the way out, `SaveCreature` briefly clears the creature's in-party flag (the one `SetInParty` maintains) around its call into `SaveStats`. The gold accessors check that flag to decide whether "this creature's gold" means its own private ledger or the shared pool, so clearing it makes the write capture the member's frozen personal value instead of the live party total. On the way back in, `ReadStatsFromGff` uses the same flag as a read gate: a creature currently in the party skips its `Gold` field entirely, so each member's stale personal snapshot can't clobber `PT_GOLD` as their blocks load one after another. The pool is authoritative; the per-member snapshots are just along for the ride.
 
@@ -104,7 +106,7 @@ Reading a module's state back is a two-level walk:
 2. Find the resource named after the module.
 3. Parse that resource as its own ERF, then read the `GIT ` inside it.
 
-The party table and global variables go into the same working directory at save time (`CSWPartyTable::Save`, `CSWGlobalVariableTable::Save`), which is why `partytable.res` and `globalvars.res` also sit loose in the folder. Those loose copies are what the engine reads back for global session state.
+The party table and global variables go into the same working directory at save time (`CSWPartyTable::Save`, `CSWGlobalVariableTable::Save`), which is why `PARTYTABLE.res` and `GLOBALVARS.res` also sit loose in the folder. Those loose copies are what the engine reads back for global session state.
 
 ## savenfo: the menu metadata block
 
@@ -114,9 +116,9 @@ The party table and global variables go into the same working directory at save 
 
 The other two loose GFFs hold session-wide state that is not tied to any single module. Full field tables live on the [partytable](../formats/save/partytable.md) and [globalvars](../formats/save/globalvars.md) pages; the engine-side notes worth recording here:
 
-`partytable.res` (type `PT  `) is written by `CSWPartyTable::SaveTableInfo`. The journal is folded into the same file by a helper (`CSWPartyTable::SaveJournal`) that `SaveTableInfo` invokes, and the entire journal block is omitted when the party journal is empty.
+`PARTYTABLE.res` (type `PT  `) is written by `CSWPartyTable::SaveTableInfo`. The journal is folded into the same file by a helper (`CSWPartyTable::SaveJournal`) that `SaveTableInfo` invokes, and the entire journal block is omitted when the party journal is empty.
 
-`globalvars.res` (type `GVT `) is written by `CSWGlobalVariableTable::WriteTable`. It carries **four** global types, not two: boolean, number, location, and string, each a catalogue-name list paired with its own value block (`VOID`-packed for booleans, numbers, and locations; a list for strings). Tooling that models only numbers and booleans silently drops every location and string global. The [globalvars](../formats/save/globalvars.md) page documents the byte-exact encoding of each value block (bit-packed booleans, one byte per number, a fixed 100-slot location array) and the per-type capacity limits.
+`GLOBALVARS.res` (type `GVT `) is written by `CSWGlobalVariableTable::WriteTable`. It carries **four** global types, not two: boolean, number, location, and string, each a catalogue-name list paired with its own value block (`VOID`-packed for booleans, numbers, and locations; a list for strings). Tooling that models only numbers and booleans silently drops every location and string global. The [globalvars](../formats/save/globalvars.md) page documents the byte-exact encoding of each value block (bit-packed booleans, one byte per number, a fixed 100-slot location array) and the per-type capacity limits.
 
 ## Save types: manual, quicksave, and autosave
 

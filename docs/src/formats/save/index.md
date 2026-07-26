@@ -16,11 +16,11 @@ Each loose sidecar has its own page; the bundle archive is described below. Thes
 |---|---|---|
 | `SAVEGAME.sav` | ERF (`MOD V1.0`) | The bundle: one nested ERF per visited module, plus the flat session resources (`REPUTE` factions, `AVAILNPC` companion snapshots, the party `INVENTORY`) |
 | [`savenfo.res`](savenfo.md) | GFF (`NFO `) | Menu metadata: name, area, last module, play time, portraits |
-| [`partytable.res`](partytable.md) | GFF (`PT  `) | Party roster, gold, XP, journal, available companions, pazaak, galaxy map |
-| [`globalvars.res`](globalvars.md) | GFF (`GVT `) | Campaign global variables (booleans, numbers, locations, strings) |
+| [`PARTYTABLE.res`](partytable.md) | GFF (`PT  `) | Party roster, gold, XP, journal, available companions, pazaak, galaxy map |
+| [`GLOBALVARS.res`](globalvars.md) | GFF (`GVT `) | Campaign global variables (booleans, numbers, locations, strings) |
 | `Screen.tga` | TGA | Save-slot preview thumbnail |
 
-Tooling identifies each resource by the type tags above. Note two quirks: the `PT  ` party-table tag has two trailing spaces, and the ERF container's tag is the full `MOD V1.0`.
+Tooling identifies each resource by the type tags above. Note two quirks: the `PT  ` party-table tag has two trailing spaces, and the ERF container's tag is the full `MOD V1.0`. The sidecar filename casing is the engine's own mixed pattern (`savenfo.res` lowercase, `PARTYTABLE.res` / `GLOBALVARS.res` uppercase, `Screen.tga` capitalized): read case-insensitively, write it exactly.
 
 The three loose sidecars are **save-only** GFFs: they exist inside a save folder and nowhere else. The GFFs bundled inside `SAVEGAME.sav` (`IFO`, `ARE`, `GIT`) and the global `REPUTE` (`FAC`) also appear in ordinary modules, so they are documented under [GFF](../gff/index.md), not here.
 

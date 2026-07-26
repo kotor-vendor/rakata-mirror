@@ -1,11 +1,11 @@
 # GVT Format (Global Variable Table)
 
-**Description**: The globalvars (`globalvars.res`) file is the campaign's plot state (type `GVT `): the flags and counters scripts read and set across the whole playthrough. It sits loose in the [save folder](index.md), written at save time.
+**Description**: The globalvars (`GLOBALVARS.res`) file is the campaign's plot state (type `GVT `): the flags and counters scripts read and set across the whole playthrough. It sits loose in the [save folder](index.md), written at save time.
 
 ### At a Glance
 | Property | Value |
 |---|---|
-| **Filename** | `globalvars.res` |
+| **Filename** | `GLOBALVARS.res` |
 | **Magic Signature** | `GVT ` / `V3.2` |
 | **Type** | Global Variable Table |
 | **Rust Reference** | Handled by `rakata-save` (mid-refactor). |

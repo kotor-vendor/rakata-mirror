@@ -98,7 +98,7 @@ So editing any of these five totals in a save changes nothing; the engine derive
 
 ##### Gold: Party Members Don't Round-Trip It
 
-`Gold` is written for every creature, but on load the engine skips the read for anyone currently in the party: a party member's wealth lives in the shared `PT_GOLD` pool in [`partytable.res`](../save/partytable.md), and the per-member snapshots are frozen copies the loader deliberately ignores. Editing a party member's `Gold` in a save does nothing -- edit `PT_GOLD` instead. Ordinary NPCs, merchants, and corpses round-trip `Gold` normally. The full routing design, including how the writer freezes those per-member copies, is covered in [Gold and the party pool](../../internals/save_deep_dive.md#gold-and-the-party-pool).
+`Gold` is written for every creature, but on load the engine skips the read for anyone currently in the party: a party member's wealth lives in the shared `PT_GOLD` pool in [`PARTYTABLE.res`](../save/partytable.md), and the per-member snapshots are frozen copies the loader deliberately ignores. Editing a party member's `Gold` in a save does nothing -- edit `PT_GOLD` instead. Ordinary NPCs, merchants, and corpses round-trip `Gold` normally. The full routing design, including how the writer freezes those per-member copies, is covered in [Gold and the party pool](../../internals/save_deep_dive.md#gold-and-the-party-pool).
 
 ##### DetectMode: A Genuine Round-Trip Bug
 

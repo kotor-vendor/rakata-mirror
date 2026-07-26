@@ -1,11 +1,11 @@
 # PT Format (Party Table)
 
-**Description**: The partytable (`partytable.res`) file is a live snapshot of the adventuring group plus a grab-bag of session state (type `PT  `, two trailing spaces). It sits loose in the [save folder](index.md), written at save time.
+**Description**: The partytable (`PARTYTABLE.res`) file is a live snapshot of the adventuring group plus a grab-bag of session state (type `PT  `, two trailing spaces). It sits loose in the [save folder](index.md), written at save time.
 
 ### At a Glance
 | Property | Value |
 |---|---|
-| **Filename** | `partytable.res` |
+| **Filename** | `PARTYTABLE.res` |
 | **Magic Signature** | `PT  ` / `V3.2` (two trailing spaces in the tag) |
 | **Type** | Party Table |
 | **Rust Reference** | Handled by `rakata-save` (mid-refactor). |

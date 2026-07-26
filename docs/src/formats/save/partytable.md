@@ -22,7 +22,7 @@ The top-level struct groups party state into scalar flags plus several lists: th
 
 | Field | Type | Meaning |
 |---|---|---|
-| `PT_GOLD` | DWORD | Party gold. |
+| `PT_GOLD` | DWORD | Party gold. The authoritative value on load: party members' own `Gold` fields are deliberately skipped in favour of this one (see [Gold and the party pool](../../internals/save_deep_dive.md#gold-and-the-party-pool)). |
 | `PT_XP_POOL` | INT | Shared experience pool; benched companions are topped up toward their `npc.2da` `PercentXP` share of it when they rejoin. |
 | `PT_PLAYEDSECONDS` | DWORD | Running play time, in seconds. |
 | `PT_CHEAT_USED` | BYTE | Cheat flag; `savenfo`'s `CHEATUSED` carries the same value. |

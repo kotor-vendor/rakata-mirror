@@ -86,6 +86,14 @@ Two rejoin behaviours ride this path through `SpawnNPC`:
 
 The party's shared item stash is a sibling resource: `INVENTORY`, a GFF typed `INV ` holding a single `ItemList` of item snapshots. `CSWPartyTable::UpdateInventory` writes it right after the member loop at save time, and `CreateParty` reads it back when the party is rebuilt.
 
+### Gold and the party pool
+
+Party wealth is a single number -- `PT_GOLD` in `partytable.res` -- but every creature's save block still carries its own `Gold` field, and on every load the two would fight if the engine weren't careful. The routing that keeps them apart is deliberate, and it runs on both sides of the save cycle.
+
+On the way out, `SaveCreature` briefly clears the creature's in-party flag (the one `SetInParty` maintains) around its call into `SaveStats`. The gold accessors check that flag to decide whether "this creature's gold" means its own private ledger or the shared pool, so clearing it makes the write capture the member's frozen personal value instead of the live party total. On the way back in, `ReadStatsFromGff` uses the same flag as a read gate: a creature currently in the party skips its `Gold` field entirely, so each member's stale personal snapshot can't clobber `PT_GOLD` as their blocks load one after another. The pool is authoritative; the per-member snapshots are just along for the ride.
+
+None of this applies to a creature that was never in the party. An ordinary NPC, a merchant, or a corpse has the flag clear throughout, and its `Gold` round-trips like any other field.
+
 ### Building and reading `SAVEGAME.sav`
 
 At save time, the engine imports the entire `GAMEINPROGRESS:` working directory into one ERF (`StallEventSaveGame`, via `CERFFile::ImportFiles`). The per-module ERFs already live in that working directory, so they land inside `SAVEGAME.sav` as nested resources, each keyed by its module resref under resource type `2057` (`sav`) — alongside the flat session resources that accumulate there too: the `REPUTE` faction table, the `AVAILNPC` companion snapshots, and the party `INVENTORY` (which is stored under the generic resource type `0`, so look it up by name).

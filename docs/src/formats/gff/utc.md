@@ -82,11 +82,19 @@ Combat state (the active combat round and equipped-weapon data) is written separ
 
 ##### Write-Only Fields
 
-A handful of the fields in the table above look like round-trip state but are, in practice, one-way: `SaveStats` writes `MClassLevUpIn`, `RefSaveThrow`, `WillSaveThrow`, `FortSaveThrow`, `ArmorClass`, `MaxHitPoints`, and `PregameCurrent` unconditionally on every save, but `ReadStatsFromGff` has no matching read for any of them. `Tail` and `Wings` belong to the same write-only family; see the note above. These aren't all the same *kind* of write-only field, though.
+Seven of the fields above look like round-trip state but are strictly one-way: `SaveStats` writes them on every save, and `ReadStatsFromGff` never reads a single one back. (`Tail` and `Wings` are in the same club; see the note above.) They're one-way for two very different reasons, though, and the difference matters if you're editing saves.
 
-`MaxHitPoints`, `ArmorClass`, `RefSaveThrow`, `WillSaveThrow`, and `FortSaveThrow` are write-only by design, not by omission: `SaveStats` writes each of them straight from a live getter (the same getters that combat rolls and UI displays call at runtime), and every input those getters need is already restored earlier in the same load. Max HP comes from a live computation over the creature's class levels and Constitution modifier (or, for non-PC creatures, from the template's own `HitPoints` field). Armor class comes from per-class armour-bonus tables, the natural-AC field, the restored Dexterity modifier, feat bonuses, and the creature's active effect list (which is reapplied as the last step of `LoadCreature`). Each saving throw comes from the class/feat-derived base, the ability modifier, the active effect bonus, and a separate permanent-bonus byte that *is* read back under a different, lowercase field name (`willbonus`/`fortbonus`/`refbonus`, distinct from the capitalized totals). So none of these five fields carry state the engine fails to restore; they're recomputed snapshots taken for external tooling, and the actual inputs all round-trip through other fields.
+`MaxHitPoints`, `ArmorClass`, and the three saving-throw totals are *recomputed, not restored*. Each is written from a live getter (the same getters that combat rolls and UI displays call at runtime), and on load the engine simply rebuilds the number from inputs that already round-tripped:
 
-`MClassLevUpIn` and `PregameCurrent` are the genuine dead writes. Neither has a reader anywhere in the binary, including the character-generation export path (`SaveCharGenCreature`) that also writes both -- there's no corresponding loader for either field at all. `class_count`, which `MClassLevUpIn` supposedly bookkeeps, is instead derived directly from the length of the restored `ClassList` on every load, so the write is inert rather than a round-trip loss: nothing depends on it. `PregameCurrent` behaves as a continuously-refreshed current-HP mirror at save time despite its "pregame" name, but nothing ever reads it back on any load path found.
+| Snapshot total | Rebuilt on load from |
+|---|---|
+| `MaxHitPoints` | Class levels and the Constitution modifier (non-PC creatures: the template's own `HitPoints`) |
+| `ArmorClass` | Per-class armour-bonus tables, natural AC, the Dexterity modifier, feat bonuses, and the active effect list (reapplied as the last step of `LoadCreature`) |
+| `RefSaveThrow` / `WillSaveThrow` / `FortSaveThrow` | The class/feat base, the ability modifier, the effect bonus, and a permanent-bonus byte that *does* round-trip -- under the lowercase labels `refbonus` / `willbonus` / `fortbonus`, not the capitalized totals |
+
+So editing any of these five totals in a save changes nothing; the engine derives the real numbers from the inputs in the right-hand column. The totals exist as convenience snapshots for external tooling, and no state is actually lost.
+
+`MClassLevUpIn` and `PregameCurrent` are the genuine dead writes: no reader exists anywhere in the binary, not even in the character-generation export path (`SaveCharGenCreature`) that also writes them. The class count `MClassLevUpIn` supposedly bookkeeps is derived from the restored `ClassList`'s length instead, and `PregameCurrent` -- despite the name -- behaves as a continuously-refreshed current-HP mirror that nothing ever reads back.
 
 ##### Gold: Party Members Don't Round-Trip It
 
@@ -94,7 +102,7 @@ A handful of the fields in the table above look like round-trip state but are, i
 
 ##### DetectMode: A Genuine Round-Trip Bug
 
-Unlike the write-only fields above, `DetectMode` looks like it should round-trip and doesn't, and this one reads like an honest bug rather than a design choice. `SaveCreature` writes the live detect-mode value faithfully. On load, `LoadCreature` reads a `DetectMode` byte from the save struct just to advance past it; the value is never assigned to anything. Every creature's detect mode is instead reset to `1` by construction-time logic that runs identically regardless of what the save contained. The net effect: whatever detect mode a creature had at save time is thrown away, and every restored creature comes back at detect mode `1`. This is an engine quirk to be aware of, not something `rakata` should "correct" on read; the on-disk value is real and byte-accurate, the engine's own loader simply never consumes it.
+Unlike the write-only fields above, `DetectMode` looks like it should round-trip and doesn't, and this one reads like an honest bug rather than a design choice. `SaveCreature` writes the live detect-mode value faithfully. On load, `LoadCreature` reads a `DetectMode` byte from the save struct just to advance past it; the value is never assigned to anything, and construction-time logic resets every restored creature to detect mode `1` regardless of what the save contained. This is an engine quirk to be aware of, not something `rakata` should "correct" on read; the on-disk value is real and byte-accurate, the engine's own loader simply never consumes it.
 
 ##### JoiningXP: Only Restored on Fresh Spawns
 

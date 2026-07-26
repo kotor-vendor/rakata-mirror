@@ -192,6 +192,8 @@ Save objects use the ordinary GIT object schema, so the full per-object field ma
 | **`Bearing` is two different things** | A door stores its `Bearing` verbatim. A placeable derives it from its orientation yaw at save time, so the stored value is lossy. Confirmed in `CSWSDoor::SaveDoor` and `CSWSPlaceable::SavePlaceable`. |
 | **Vector orientation is stored in full** | Creatures, triggers, waypoints, and stores keep the whole orientation vector; nothing reduces it to a yaw at save time. On load the vector goes to `SetOrientation`, normalized first if it is not unit length (confirmed for triggers). Only the trigger geometry re-bake consumes the yaw alone. |
 | **Trigger geometry is position-relative and orientation-coupled** | Trigger vertices are offsets from the trigger's position, not absolute points. Supplying an orientation on load re-rotates the geometry by the yaw delta. |
+| **Creature stat totals are recomputed, not restored** | `MaxHitPoints`, `ArmorClass`, and the saving-throw totals in a creature block are write-only snapshots; the engine rebuilds them on load from inputs that round-trip through other fields. Details on the [UTC page](../formats/gff/utc.md#write-only-fields). |
+| **`DetectMode` never survives a reload** | Written faithfully, read only to skip past, then reset to `1` by construction. One of a small family of creature round-trip quirks catalogued on the [UTC page](../formats/gff/utc.md#detectmode-a-genuine-round-trip-bug). |
 
 ## Loading a save: the unpack flow
 

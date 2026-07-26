@@ -227,6 +227,16 @@ Loading mirrors the staged working-directory model in reverse, and the engine ne
 > [!NOTE]
 > A successful load never modifies the slot; only the working directory changes. If the unpack fails partway, the engine drops a `CORRUPT` marker file into the slot and abandons the load.
 
+### The `CORRUPT.res` marker
+
+The marker is a real file, `CORRUPT.res`, written straight into the slot folder with the literal ASCII text `"CORRUPT"` as its entire content -- a sentinel, not a structured GFF. `UnpackGame` (and the equivalent quicksave path, `CGuiInGame::UnpackQuickSaveGame`) writes it whenever the archive-copy step (`CopyGameToFutureGame` / `CopyQuickSaveGameToFutureGame`) fails.
+
+Tracing that copy step down to the raw file I/O turned up something worth flagging: none of the ordinary return-code paths in the ERF-reading chain (`CERFFile::Read`, `ReadHeaderVariance`, `ExportFilesFromERF`, down to the raw file read/write calls) actually signal failure for a missing, truncated, or garbled file -- they tolerate short reads with a retry-and-log, and `CopyGameToFutureGame` itself has only one return path, an unconditional success. So the marker-writing branch isn't reachable through a checked validation at all. It can only fire if a genuine exception unwinds out of the copy, and the functions in this chain do install real C++ exception handling. The most plausible trigger, going by what the code does with the data, is a corrupted archive header's entry/language counts driving an allocation or a read past what's actually there -- but there's no explicit corruption check anywhere in this path to point to as "the" validation. Treat that as the likely mechanism, not a confirmed one.
+
+On the read side, `CSWGuiSaveLoadEntry::LoadData` (the per-slot load-menu populator) checks for the marker by trying to open it; if present, the entry skips reading `savenfo.res` entirely (area name, last module, and play time stay blank) and unmounts the slot's resource directory. A corrupted slot still shows up in the load-menu list, though, with the same click and delete handlers as any other entry -- the marker only blanks the preview (area name, screenshot, and party portraits) and disables the Delete button when that entry is hovered or selected. Nothing stops the player from trying to load it anyway; if the underlying fault reproduces, the attempt silently abandons again with no error dialog.
+
+Nothing clears the marker by name -- there's no code that specifically deletes `CORRUPT.res`. It does disappear as a side effect of a normal save, though: writing to an existing slot wipes every recognized resource file in that folder before laying down the new `SAVEGAME.sav`/`savenfo.res`/screenshot, and `.res` is a recognized extension, so `CORRUPT.res` gets swept up in that generic cleanup along with everything else. A subsequent successful save to a marked slot clears it, but only incidentally.
+
 The read side is symmetric with the documented write side. The load-only behaviours are noted where they occur: the reputation default-baseline restore ([FAC](../formats/gff/fac.md)), the `FactionGlobal` default, and the trigger geometry re-bake ([UTT](../formats/gff/utt.md)).
 
 ## What this means for tooling
@@ -503,3 +513,22 @@ Located while enumerating `AUTOSAVEPARAMS`:
 | `CWorldTimer::GetWorldTime` | `0x004ade40` |
 | `CWorldTimer::ConvertFromTimeOfDay` | `0x004add90` |
 | `CSWSModule::GetTime` | `0x004c4100` |
+
+Located while tracing the `CORRUPT.res` marker:
+
+| Function | Address |
+|----------|---------|
+| `CGuiInGame::UnpackQuickSaveGame` | `0x006323a0` |
+| `CopyQuickSaveGameToFutureGame` (quicksave counterpart to `CopyGameToFutureGame`; not fully decompiled, assumed the same shape by symmetry) | `0x0062fbe0` |
+| `CERFFile::Read` | `0x005dce50` |
+| `CERFFile::ReadHeaderVariance` | `0x005dd3c0` |
+| `CERFFile::ExportFilesFromERF` | `0x005dd710` |
+| `CERFRes::CopyToFile` | `0x005dd170` |
+| `CExoFile::FileOpened` / `Read` / `Write` | `0x005e6a10` / `0x005e6960` / `0x005e69a0` |
+| `CExoFileInternal::Read` / `Write` | `0x005eba40` / `0x005ebc60` |
+| `CSWGuiSaveLoad::VerifyLoadGame` | `0x006cc0e0` |
+| `CSWGuiSaveLoad::LoadGame` | `0x006cb0e0` |
+| `CExoResMan::CleanDirectory` | `0x00409460` |
+| `CExoResMan::WipeDirectory` | `0x00408e90` |
+| `CExoAliasListInternal::ResolveFileName` | `0x005eb6b0` |
+| `CExoBaseInternal::GetResourceExtension` | `0x005e7a00` |

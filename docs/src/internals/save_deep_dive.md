@@ -144,8 +144,12 @@ It does **not** separate a quicksave from a manual save, though. Both come from 
 
 There is no literal `QUICKSAVE` or `AUTOSAVE` directory; the words are the name half of the ordinary slot format. This is also why a save folder listing from a played-through install starts at `000002`. To classify a slot: read the folder's slot number, and corroborate with `PCAUTOSAVE`.
 
+This isn't just an observed pattern; the two reserved numbers are hardcoded literals, not something derived at runtime from folder scanning. The quicksave writer (`CClientExoAppInternal::DoQuickSave`) passes slot `0` alongside the literal string `"QUICKSAVE"`. `DoPCAutosave` and a second, separate autosave trigger inside the server's per-frame tick (`CServerExoAppInternal::MainLoop`) both pass slot `1` alongside `"AUTOSAVE"`. The autosave loader, the save-menu filter, and the quickload finder each independently compare a folder's parsed slot number against these same two literals.
+
 > [!NOTE]
-> The binary also contains a `REBOOTAUTOSAVE` string alongside `QUICKSAVE` and `AUTOSAVE`. Whether it names a further reserved slot has not been audited, so treat the mapping above as the observed cases rather than a closed set.
+> **`REBOOTAUTOSAVE` is not a third reserved slot.** It's a boolean byte field inside `savenfo.res` itself (alongside `PCAUTOSAVE`), read unconditionally by the load-menu's slot parser -- but no code path in this binary ever writes it. `DoPCAutosave` only ever sets `PCAUTOSAVE`. The save-list preview code checks this bit together with `PCAUTOSAVE` when it decides where to pull a slot's screenshot from, so the read path is live. With no PC producer, though, the field is permanently `0` in every save this build creates. The name suggests a hard-reset or dashboard-return autosave, most likely inherited console-SKU logic left in the shared struct for compatibility.
+
+Allocating a new manual-save slot number happens in the Save menu's list builder (`CSWGuiSaveLoad::PopulateGameList`), which filters out any folder parsed as slot `0` or `1` before manual saves are ever considered (the Load menu skips this filter, so quicksave/autosave still show up there). Over what's left, the engine tracks both the highest existing manual-save number and the lowest unused one starting from `2`. The normal case appends after the highest number found; if that would push past `999`, the commit step (`CSWGuiSaveLoad::WriteGame`) falls back to the first gap instead, and if even the gap search comes up empty -- all of `2`-`999` occupied with no room -- the save is rejected outright. `999` manual saves is a hard ceiling, not a soft one.
 
 Both loose-file differences trace to autosaves firing mid-transition (`StartNewModule`), while a loading screen is up:
 
@@ -453,3 +457,20 @@ Located while resolving four open questions left by the defaults audit above (cr
 | `CVirtualMachineInternal::RunScript` | `0x005d45d0` |
 | `CVirtualMachine::RunScript` (thin forwarder) | `0x005d0fc0` |
 | `CSWSAreaOfEffectObject::GetEffectSpellId` / `SetEffectSpellId` | `0x005945d0` / `0x005945e0` |
+
+Located while auditing save-slot numbering (`QUICKSAVE`/`AUTOSAVE`/`REBOOTAUTOSAVE`):
+
+| Function | Address |
+|----------|---------|
+| `CClientExoAppInternal::DoQuickSave` | `0x005f4b50` |
+| `CSWGuiSaveLoadEntry::LoadData` | `0x006c8e50` |
+| `CSWGuiSaveLoad::LoadPCAutoSave` | `0x006ca250` |
+| `CSWGuiMainMenu::OnPanelAdded` (disk-space probe reusing the reserved `AUTOSAVE` name) | `0x0067b6c0` |
+| `CSWGuiSaveLoad::PopulateGameList` | `0x006cc160` |
+| `CSWGuiSaveLoad::HandleSaveButton` | `0x006cbb60` |
+| `CSWGuiSaveLoad::PromptForSaveName` | `0x006cb820` |
+| `CSWGuiSaveLoad::WriteGame` | `0x006c8790` |
+| `CSWGuiSaveLoad::ShowGame` | `0x006c89d0` |
+| `CSWGuiSaveLoadEntry::SetXboxTitle` | `0x006c9780` |
+| `CGuiInGame::DoQuickLoad` | `0x00633c50` |
+| `CSWGuiSaveLoadEntry::CSWGuiSaveLoadEntry` (constructor) | `0x006cb940` |

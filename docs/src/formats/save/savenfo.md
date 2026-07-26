@@ -27,6 +27,7 @@ A flat GFF of scalar fields, no lists (autosaves add one nested struct). The **S
 | `LIVECONTENT` | BYTE | Bitmask of which of the six `LIVE%d` slots are installed; `0` when none. | manual |
 | `PORTRAIT0` .. `PORTRAITN` | CResRef | One portrait resref per active party member. | both |
 | `PCAUTOSAVE` | BYTE | Always `1`; its presence marks the file as an autosave. | autosave |
+| `REBOOTAUTOSAVE` | BYTE | Read by the load menu's slot parser, but no write site exists anywhere in this build; see the note below. | none (dead on PC) |
 | `SCREENSHOT` | CExoString | Loading-screen resref (`load_<module>`) used as the slot preview, in place of a `Screen.tga`. | autosave |
 | `AUTOSAVEPARAMS` | Struct | Pending move-to-module state (movie/sound cues, world-time, arrival waypoint, status summary). | autosave |
 
@@ -39,6 +40,7 @@ A flat GFF of scalar fields, no lists (autosaves add one nested struct). The **S
 > - `CHEATUSED` is not tracked here independently. The engine writes the same cheat flag the party table serializes, so the menu shows the right state without opening the party table.
 > - `PORTRAIT0`, `PORTRAIT1`, ... is a **numbered field series**, not a GFF list: one field per active member, suffixed by index.
 > - **Downloadable ("live") content always leaves a footprint.** The manual/quicksave path writes all six `LIVE1`-`LIVE6` name fields plus the `LIVECONTENT` bitmask unconditionally, whether or not content is installed. This is the Xbox Live download mechanism (`LIVE%d` aliases resolving to `RIMSXBOX\live%d` RIMs). A vanilla PC install has nothing aliased in, so a real quicksave carries all six `LIVE%d` as empty strings and `LIVECONTENT = 0` (verified against a K1 GOG save). The Yavin Station DLC on PC is not delivered through this path.
+> - `REBOOTAUTOSAVE` is read unconditionally by the slot parser and folded into the same bit-field as `PCAUTOSAVE`, but no code path in this build ever writes it -- `DoPCAutosave` only sets `PCAUTOSAVE`. The read path is live regardless: the save-list preview code checks this bit together with `PCAUTOSAVE` when it decides where a slot's screenshot comes from, so `REBOOTAUTOSAVE` just stays permanently `0`. See the [Save Game Deep Dive](../../internals/save_deep_dive.md#save-types-manual-quicksave-and-autosave) for what the field likely inherits from.
 > - This is the one file read straight from the slot for the load menu, and `LASTMODULE` is what selects the first module to restore.
 
 > [!IMPORTANT]

@@ -29,7 +29,7 @@ A flat GFF of scalar fields, no lists (autosaves add one nested struct). The **S
 | `PCAUTOSAVE` | BYTE | Always `1`; its presence marks the file as an autosave. | autosave |
 | `REBOOTAUTOSAVE` | BYTE | Read by the load menu's slot parser, but no write site exists anywhere in this build; see the note below. | none (dead on PC) |
 | `SCREENSHOT` | CExoString | Loading-screen resref (`load_<module>`) used as the slot preview, in place of a `Screen.tga`. | autosave |
-| `AUTOSAVEPARAMS` | Struct | Pending move-to-module state (movie/sound cues, world-time, arrival waypoint, status summary). | autosave |
+| `AUTOSAVEPARAMS` | Struct | Pending move-to-module state; see [AUTOSAVEPARAMS Fields](#autosaveparams-fields) below. | autosave |
 
 ### Engine Audits & Decompilation
 
@@ -45,6 +45,34 @@ A flat GFF of scalar fields, no lists (autosaves add one nested struct). The **S
 
 > [!IMPORTANT]
 > **Two write paths, two field sets.** `savenfo` comes from `StallEventSaveGame` (manual saves and quicksaves) or `DoPCAutosave` (autosaves); the **Save type** column above marks which fields each produces. `PCAUTOSAVE` is the reliable discriminator. Autosaves also differ at the folder level (a loose `pifo.ifo`, no `Screen.tga`); the [Save Game Deep Dive](../../internals/save_deep_dive.md#save-types-manual-quicksave-and-autosave) covers why.
+
+#### AUTOSAVEPARAMS Fields
+
+`AUTOSAVEPARAMS` snapshots the module transition that was in flight when the autosave fired, so the engine can resume it once the save is reloaded. Every field traces to a live piece of transition or world-clock state; none of it is autosave-invented data.
+
+| Field | Type | Source |
+|---|---|---|
+| `LOADMUSIC` | CExoString | The destination module's `loadscreens.2da` row, `MusicResRef` column. Falls back to a `load_<modulename>` resref if that cell is empty and a matching `.mp3` exists, then to the 2DA row literally named `DEFAULT` if neither resolves. Same fallback chain (different column) as the ordinary loading-screen background picker, `CClientExoApp::SetLoadScreenByModuleName`. |
+| `STARTWAYPOINT` | CExoString | The arrival waypoint tag passed to the `StartNewModule` script action by whatever door or trigger initiated the transition -- where the player lands once the autosave resolves. |
+| `MOVIE1` .. `MOVIE6` | CExoString | Drained from the pending movie queue, filled by calls to `AddMoveToModuleMovie` from the same `StartNewModule` action, one movie per slot. Unfilled slots write as empty strings. There's no queue-overflow handling to speak of: `StartNewModule`'s own script signature only accepts six movie arguments, so a seventh movie never reaches the autosave writer in the first place. |
+| `TIME_YEAR` | DWORD | The destination module's `start_year`, fixed at module load rather than a running counter -- this is why a real sample often reads `0`. |
+| `TIME_MONTH` / `TIME_DAY` / `TIME_HOUR` | BYTE | The module's live calendar fields (`current_month`/`current_day`/`current_hour`), read through the module's own time accessor. |
+| `TIME_MINUTE` / `TIME_SECOND` / `TIME_MILLISECOND` | WORD | Not from the module's calendar at all -- derived by converting the world timer's raw time-of-day tick count into minute/second/millisecond components. One snapshot, two different accessors: the module object supplies year/month/day/hour, the lower-level world timer supplies the rest. |
+| `TIME_PAUSEDAY` / `TIME_PAUSETIME` | DWORD | The paused day/time halves of the same world timer's tick-pair snapshot -- the identical live clock that seeds the module IFO's `Mod_PauseDay`/`Mod_PauseTime` on an ordinary module-save, just captured at a mid-transition autosave instead. |
+| `STATUSSUMMARY` | Struct | See below. |
+
+`STATUSSUMMARY` is a "since you last saw a loading screen" delta accumulator, not a snapshot of current totals:
+
+| Field | Type | Behaviour |
+|---|---|---|
+| `CREDITS` / `XP` / `STEALTHXP` | INT | Running totals added to by every credit/XP/stealth-XP gain since the popup last displayed. |
+| `CREDITSNET` | BYTE | Set when credits moved in *both* directions since the last display (gained and lost), distinguishing a net change from a one-way one. |
+| `LIGHTSHIFT` / `DARKSHIFT` | BYTE | Alignment-shift deltas, same accumulate-then-drain pattern. |
+| `DISPLAYSPENDING` / `ITEMRECEIVED` / `ITEMLOST` / `JOURNAL` | BYTE | Pending-event flags set by the corresponding gameplay hooks (item give/take, journal updates). |
+| `SOUNDPENDING` / `LEVELUPSOUND` / `NEWQUESTSOUND` / `COMPLETESOUND` | BYTE | Selects which stinger, if any, plays alongside the popup. |
+| `SUPPRESSED` | INT | Not a display toggle -- a countdown. While positive, incoming gameplay events (credits, items, journal updates, and anything else listed above) are dropped rather than accumulated, and the counter ticks down by one per dropped event. Driven by the `SuppressStatusSummaryEntry` script command, presumably so a scripted sequence of item grants doesn't leave a stale or inflated delta behind. |
+
+The dispatcher (`CGuiInGame::UpdateStatus`) is the one place gameplay events get folded in; the drain point (`CGuiInGame::ShowStatusSummary`) zeroes the running totals and pending flags once the popup has been queued. Confirmed autosave-exclusive: `StallEventSaveGame` (the manual save/quicksave writer) never constructs this struct at all -- there's no in-flight transition for a manual save to preserve.
 
 ### Implemented Linter Rules (Rakata-Lint)
 

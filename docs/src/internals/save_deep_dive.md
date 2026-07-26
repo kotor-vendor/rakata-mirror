@@ -132,7 +132,7 @@ A save folder can come from either of two write paths, and they do not produce t
 | Slot thumbnail | `Screen.tga` (captured frame) | none; `SCREENSHOT` holds a `load_<module>` resref |
 | `pifo.ifo` | absent | present |
 
-`PCAUTOSAVE` is the reliable tell for an autosave: its presence means the file came from `DoPCAutosave`. `AUTOSAVEPARAMS` is a nested struct holding the pending move-to-module state (movie and sound cues, world-time components, the arrival waypoint, the status summary, and so on).
+`PCAUTOSAVE` is the reliable tell for an autosave: its presence means the file came from `DoPCAutosave`. `AUTOSAVEPARAMS` is a nested struct holding the pending move-to-module state; the [savenfo page](../formats/save/savenfo.md#autosaveparams-fields) has the full field-by-field breakdown.
 
 It does **not** separate a quicksave from a manual save, though. Both come from `StallEventSaveGame` and emit the same field set, so nothing inside the files tells them apart. The folder name does: every save folder is `NNNNNN - <name>`, and the first two slot numbers are reserved.
 
@@ -474,3 +474,32 @@ Located while auditing save-slot numbering (`QUICKSAVE`/`AUTOSAVE`/`REBOOTAUTOSA
 | `CSWGuiSaveLoadEntry::SetXboxTitle` | `0x006c9780` |
 | `CGuiInGame::DoQuickLoad` | `0x00633c50` |
 | `CSWGuiSaveLoadEntry::CSWGuiSaveLoadEntry` (constructor) | `0x006cb940` |
+
+Located while enumerating `AUTOSAVEPARAMS`:
+
+| Function | Address |
+|----------|---------|
+| `KOTOR_AUTOSAVE_PARAMS::SaveToGFF` | `0x004b28e0` |
+| `CStatusSummary::SaveToGFF` | `0x004b26c0` |
+| `CGuiInGame::GetStatusSummary` / `SetStatusSummary` | `0x0062f0a0` / `0x0062f040` |
+| `CGuiInGame::SuppressStatusSummary` | `0x0062f0c0` |
+| `CGuiInGame::GetPendingStatusSummary` | `0x0062ef70` |
+| `CGuiInGame::ShowStatusSummary` | `0x0062ef90` |
+| `CGuiInGame::UpdateStatus` | `0x0062eeb0` |
+| `CSWGuiStatusSummary::AddAlignmentShift` | `0x00624a70` |
+| `CSWGuiStatusSummary::AddCredits` | `0x00624ab0` |
+| `CSWGuiStatusSummary::AddXp` | `0x0062b580` |
+| `CSWGuiStatusSummary::AddStealthXp` | `0x0062b5a0` |
+| `CSWVirtualMachineCommands::ExecuteCommandSuppressStatusSummaryEntry` | `0x00547e50` |
+| `CSWVirtualMachineCommands::ExecuteCommandStartNewModule` | `0x00544390` |
+| `CClientExoApp::GetMoveToModuleMovies` | `0x005edb60` |
+| `CClientExoApp::AddMoveToModuleMovie` | `0x005edb50` |
+| `CClientExoApp::RemoveMoveToModuleMovies` | `0x005ee380` |
+| `CServerExoApp::GetMoveToModuleStartWaypoint` / `SetMoveToModuleStartWaypoint` | `0x004aed40` / `0x004aed30` |
+| `CServerExoApp::SetMoveToModulePending` | `0x004aecc0` |
+| `CServerExoApp::SetMoveToModuleString` | `0x004aecd0` |
+| `CClientExoApp::SetLoadScreenByModuleName` | `0x005edcf0` |
+| `CClientExoApp::GetLoadMusicByModuleName` (thunk) / `CClientExoAppInternal::GetLoadMusicByModuleName` (implementation) | `0x005edd00` / `0x005f3650` |
+| `CWorldTimer::GetWorldTime` | `0x004ade40` |
+| `CWorldTimer::ConvertFromTimeOfDay` | `0x004add90` |
+| `CSWSModule::GetTime` | `0x004c4100` |

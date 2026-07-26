@@ -6,7 +6,7 @@
 
 | Property | Value |
 |----------|-------|
-| On-disk unit | A directory under the `SAVES:` alias, named `NNNNNN - <name>` (for example, `000231 - Game230`) |
+| On-disk unit | A directory under the `SAVES:` alias, named `NNNNNN - <name>` (for example, `000231 - Game230`); slots `000000` and `000001` are reserved, see [below](#save-types-manual-quicksave-and-autosave) |
 | Main archive | `SAVEGAME.sav`, an ERF with version tag `MOD V1.0` |
 | Loose sidecars | `savenfo.res`, `PARTYTABLE.res`, `GLOBALVARS.res` (each a GFF), plus `Screen.tga` |
 | Rust reference | `rakata-save` (mid-refactor); see [Save Games](../formats/save/index.md) for the field tables |
@@ -132,7 +132,20 @@ A save folder can come from either of two write paths, and they do not produce t
 | Slot thumbnail | `Screen.tga` (captured frame) | none; `SCREENSHOT` holds a `load_<module>` resref |
 | `pifo.ifo` | absent | present |
 
-`PCAUTOSAVE` is the reliable tell: its presence means an autosave. `AUTOSAVEPARAMS` is a nested struct holding the pending move-to-module state (movie and sound cues, world-time components, the arrival waypoint, the status summary, and so on).
+`PCAUTOSAVE` is the reliable tell for an autosave: its presence means the file came from `DoPCAutosave`. `AUTOSAVEPARAMS` is a nested struct holding the pending move-to-module state (movie and sound cues, world-time components, the arrival waypoint, the status summary, and so on).
+
+It does **not** separate a quicksave from a manual save, though. Both come from `StallEventSaveGame` and emit the same field set, so nothing inside the files tells them apart. The folder name does: every save folder is `NNNNNN - <name>`, and the first two slot numbers are reserved.
+
+| Slot | Folder | Kind |
+|---|---|---|
+| `000000` | `000000 - QUICKSAVE` | Quicksave |
+| `000001` | `000001 - AUTOSAVE` | Autosave |
+| `000002` and up | `000002 - Game1`, ... | Manual saves, in creation order |
+
+There is no literal `QUICKSAVE` or `AUTOSAVE` directory; the words are the name half of the ordinary slot format. This is also why a save folder listing from a played-through install starts at `000002`. To classify a slot: read the folder's slot number, and corroborate with `PCAUTOSAVE`.
+
+> [!NOTE]
+> The binary also contains a `REBOOTAUTOSAVE` string alongside `QUICKSAVE` and `AUTOSAVE`. Whether it names a further reserved slot has not been audited, so treat the mapping above as the observed cases rather than a closed set.
 
 Both loose-file differences trace to autosaves firing mid-transition (`StartNewModule`), while a loading screen is up:
 

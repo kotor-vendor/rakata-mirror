@@ -60,6 +60,8 @@ pub mod lyt;
 pub mod mdl;
 /// RIM archive support.
 pub mod rim;
+/// Bounded, seekable windows over a shared source.
+pub mod section_reader;
 /// SSF binary sound-set support.
 pub mod ssf;
 /// TGA texture-image support.

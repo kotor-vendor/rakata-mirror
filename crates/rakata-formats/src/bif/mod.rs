@@ -43,9 +43,12 @@
 //! - BZF (`BZF `) compressed variant support is optional and gated behind the
 //!   crate feature `bzf`.
 
+mod index;
+mod layout;
 mod reader;
 mod writer;
 
+pub use index::{BifIndex, BifIndexEntry};
 pub use reader::{
     read_bif, read_bif_from_bytes, read_bif_from_bytes_with_options, read_bif_with_options,
 };

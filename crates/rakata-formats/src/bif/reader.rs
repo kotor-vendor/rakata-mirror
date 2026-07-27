@@ -7,13 +7,10 @@ use std::io::Cursor;
 
 #[cfg(feature = "bzf")]
 use lzma_rust2::{LzmaOptions, LzmaReader};
-use rakata_core::{ResourceId, ResourceTypeCode};
+use rakata_core::ResourceId;
 
-use super::{
-    binary, Bif, BifBinaryError, BifContainer, BifReadMode, BifReadOptions, BifResource,
-    BifResourceStorage, BIF_MAGIC, BIF_VERSION_V10, BIF_VERSION_V11, BZF_MAGIC, FILE_HEADER_SIZE,
-    FIXED_ENTRY_SIZE, VARIABLE_ENTRY_SIZE,
-};
+use super::layout::{self, BifHeader, BifTableEntry};
+use super::{binary, Bif, BifBinaryError, BifContainer, BifReadOptions, BifResource};
 
 /// Reads a BIF archive from a reader.
 ///
@@ -59,127 +56,48 @@ pub fn read_bif_from_bytes_with_options(
     bytes: &[u8],
     options: BifReadOptions,
 ) -> Result<Bif, BifBinaryError> {
-    if bytes.len() < FILE_HEADER_SIZE {
-        return Err(BifBinaryError::InvalidHeader(
-            "file smaller than BIF header".into(),
-        ));
-    }
-
-    let magic = binary::read_fourcc(bytes, 0)?;
-    let container = if magic == BZF_MAGIC {
-        #[cfg(not(feature = "bzf"))]
-        {
-            return Err(BifBinaryError::BzfFeatureDisabled);
-        }
-        #[cfg(feature = "bzf")]
-        {
-            BifContainer::Bzf
-        }
-    } else {
-        binary::expect_fourcc(magic, BIF_MAGIC).map_err(BifBinaryError::InvalidMagic)?;
-        BifContainer::Biff
-    };
-
-    let version = binary::read_fourcc(bytes, 4)?;
-    match options.input {
-        BifReadMode::CanonicalK1 => binary::expect_fourcc(version, BIF_VERSION_V10)
-            .map_err(BifBinaryError::InvalidVersion)?,
-        BifReadMode::CompatibilityAurora => {
-            binary::expect_any_fourcc(version, &[BIF_VERSION_V10, BIF_VERSION_V11])
-                .map_err(BifBinaryError::InvalidVersion)?
-        }
-    }
-
-    let variable_count = binary::checked_to_usize(binary::read_u32(bytes, 8)?, "variable_count")?;
-    let fixed_count = binary::checked_to_usize(binary::read_u32(bytes, 12)?, "fixed_count")?;
-
-    let variable_table_offset =
-        binary::checked_to_usize(binary::read_u32(bytes, 16)?, "variable_table_offset")?;
-    let variable_table_size = variable_count
-        .checked_mul(VARIABLE_ENTRY_SIZE)
-        .ok_or_else(|| BifBinaryError::InvalidHeader("variable table size overflow".into()))?;
+    let header = BifHeader::parse(bytes, options)?;
+    let container = header.container;
+    let variable_table_size = header.variable_table_size()?;
     binary::check_slice_in_bounds(
         bytes,
-        variable_table_offset,
+        header.variable_table_offset,
         variable_table_size,
         "variable resource table",
     )?;
+    let variable_table = bytes
+        .get(header.variable_table_offset..header.variable_table_offset + variable_table_size)
+        .ok_or_else(|| BifBinaryError::InvalidData("variable resource table is missing".into()))?;
 
-    let parse_fixed_entries = matches!(options.input, BifReadMode::CompatibilityAurora);
-    let fixed_table_offset = variable_table_offset
-        .checked_add(variable_table_size)
-        .ok_or_else(|| BifBinaryError::InvalidHeader("fixed table offset overflow".into()))?;
-    if parse_fixed_entries {
-        let fixed_table_size = fixed_count
-            .checked_mul(FIXED_ENTRY_SIZE)
-            .ok_or_else(|| BifBinaryError::InvalidHeader("fixed table size overflow".into()))?;
+    let total_entry_count = if header.parse_fixed_entries {
+        header
+            .variable_count
+            .checked_add(header.fixed_count)
+            .ok_or_else(|| BifBinaryError::InvalidHeader("resource count overflow".into()))?
+    } else {
+        header.variable_count
+    };
+    let mut resource_entries = Vec::with_capacity(total_entry_count);
+    for resource_index in 0..header.variable_count {
+        resource_entries.push(layout::parse_variable_entry(
+            variable_table,
+            resource_index,
+        )?);
+    }
+
+    if header.parse_fixed_entries {
+        let fixed_table_size = header.fixed_table_size()?;
         binary::check_slice_in_bounds(
             bytes,
-            fixed_table_offset,
+            header.fixed_table_offset,
             fixed_table_size,
             "fixed resource table",
         )?;
-    }
-
-    let total_entry_count = if parse_fixed_entries {
-        variable_count
-            .checked_add(fixed_count)
-            .ok_or_else(|| BifBinaryError::InvalidHeader("resource count overflow".into()))?
-    } else {
-        variable_count
-    };
-    let mut resource_entries = Vec::with_capacity(total_entry_count);
-    for resource_index in 0..variable_count {
-        let base = variable_table_offset + resource_index * VARIABLE_ENTRY_SIZE;
-        let resource_id = binary::read_u32(bytes, base)?;
-        let data_offset_u32 = binary::read_u32(bytes, base + 4)?;
-        let data_offset = binary::checked_to_usize(data_offset_u32, "resource_data_offset")?;
-        let data_size =
-            binary::checked_to_usize(binary::read_u32(bytes, base + 8)?, "resource_data_size")?;
-        let resource_type_u32 = binary::read_u32(bytes, base + 12)?;
-        let resource_type_id = u16::try_from(resource_type_u32).map_err(|_| {
-            BifBinaryError::InvalidData(format!(
-                "resource[{resource_index}] type id {resource_type_u32} exceeds u16 range"
-            ))
-        })?;
-
-        resource_entries.push((
-            resource_id,
-            ResourceTypeCode::from_raw_id(resource_type_id),
-            data_offset,
-            data_size,
-            BifResourceStorage::Variable,
-            data_offset_u32,
-        ));
-    }
-
-    if parse_fixed_entries {
-        for fixed_index in 0..fixed_count {
-            let base = fixed_table_offset + fixed_index * FIXED_ENTRY_SIZE;
-            let resource_id = binary::read_u32(bytes, base)?;
-            let data_offset_u32 = binary::read_u32(bytes, base + 4)?;
-            let data_offset =
-                binary::checked_to_usize(data_offset_u32, "fixed_resource_data_offset")?;
-            let part_count = binary::read_u32(bytes, base + 8)?;
-            let data_size = binary::checked_to_usize(
-                binary::read_u32(bytes, base + 12)?,
-                "fixed_resource_data_size",
-            )?;
-            let resource_type_u32 = binary::read_u32(bytes, base + 16)?;
-            let resource_type_id = u16::try_from(resource_type_u32).map_err(|_| {
-                BifBinaryError::InvalidData(format!(
-                    "fixed resource[{fixed_index}] type id {resource_type_u32} exceeds u16 range"
-                ))
-            })?;
-
-            resource_entries.push((
-                resource_id,
-                ResourceTypeCode::from_raw_id(resource_type_id),
-                data_offset,
-                data_size,
-                BifResourceStorage::Fixed { part_count },
-                data_offset_u32,
-            ));
+        let fixed_table = bytes
+            .get(header.fixed_table_offset..header.fixed_table_offset + fixed_table_size)
+            .ok_or_else(|| BifBinaryError::InvalidData("fixed resource table is missing".into()))?;
+        for fixed_index in 0..header.fixed_count {
+            resource_entries.push(layout::parse_fixed_entry(fixed_table, fixed_index)?);
         }
     }
 
@@ -190,11 +108,15 @@ pub fn read_bif_from_bytes_with_options(
     };
 
     let mut resources = Vec::with_capacity(resource_entries.len());
-    for (
-        resource_index,
-        (resource_id, resource_type, data_offset, data_size, storage, data_offset_u32),
-    ) in resource_entries.into_iter().enumerate()
-    {
+    for (resource_index, entry) in resource_entries.into_iter().enumerate() {
+        let BifTableEntry {
+            resource_id,
+            resource_type,
+            data_offset,
+            data_size,
+            storage,
+            source_data_offset,
+        } = entry;
         let data = if let Some(packed_sizes) = &packed_sizes {
             let packed_size = packed_sizes[resource_index];
             check_data_slice_in_bounds(
@@ -241,7 +163,7 @@ pub fn read_bif_from_bytes_with_options(
             resource_type,
             storage,
             data,
-            source_data_offset: Some(data_offset_u32),
+            source_data_offset: Some(source_data_offset),
         });
     }
 
@@ -268,13 +190,13 @@ fn check_data_slice_in_bounds(
 }
 
 fn compute_bzf_packed_sizes(
-    entries: &[(u32, ResourceTypeCode, usize, usize, BifResourceStorage, u32)],
+    entries: &[BifTableEntry],
     file_len: usize,
 ) -> Result<Vec<usize>, BifBinaryError> {
     let mut by_offset: Vec<(usize, usize)> = entries
         .iter()
         .enumerate()
-        .map(|(index, (_, _, offset, _, _, _))| (index, *offset))
+        .map(|(index, entry)| (index, entry.data_offset))
         .collect();
     by_offset.sort_by_key(|(_, offset)| *offset);
 
@@ -352,8 +274,14 @@ fn decode_bzf_payload_raw(payload: &[u8], expected_size: usize) -> Result<Vec<u8
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bif::{write_bif_to_vec, BifReadMode};
-    use rakata_core::ResourceId;
+    use crate::bif::{
+        write_bif_to_vec, BifReadMode, BifResourceStorage, BIF_MAGIC, BIF_VERSION_V10,
+        BIF_VERSION_V11, FILE_HEADER_SIZE, FIXED_ENTRY_SIZE, VARIABLE_ENTRY_SIZE,
+    };
+    // Only the feature-disabled path builds a BZF header by hand.
+    #[cfg(not(feature = "bzf"))]
+    use crate::bif::BZF_MAGIC;
+    use rakata_core::{ResourceId, ResourceTypeCode};
 
     const K1_PLAYER_BIF: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),

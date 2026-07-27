@@ -2,14 +2,8 @@
 
 use std::io::{Cursor, Read};
 
-use rakata_core::decode_text_strict;
-
-use super::{
-    binary, Erf, ErfBinaryError, ErfFileType, ErfLocalizedString, ErfReadMode, ErfReadOptions,
-    ErfResource, ERF_TEXT_ENCODING, ERF_VERSION_V10, ERF_VERSION_V11, FILE_HEADER_SIZE,
-    KEY_ENTRY_SIZE, RESOURCE_ENTRY_SIZE,
-};
-use rakata_core::{LanguageId, ResRef, ResourceTypeCode, StrRef};
+use super::layout::{self, ErfHeader};
+use super::{binary, Erf, ErfBinaryError, ErfFileType, ErfReadMode, ErfReadOptions, ErfResource};
 
 /// Reads an ERF/MOD/HAK archive from a reader.
 ///
@@ -59,164 +53,53 @@ pub fn read_erf_from_bytes_with_options(
     bytes: &[u8],
     options: ErfReadOptions,
 ) -> Result<Erf, ErfBinaryError> {
-    if bytes.len() < FILE_HEADER_SIZE {
-        return Err(ErfBinaryError::InvalidHeader(
-            "file smaller than ERF header".into(),
-        ));
-    }
+    let header = ErfHeader::parse(bytes, options)?;
+    let entry_count = header.entry_count;
 
-    let magic = binary::read_fourcc(bytes, 0)?;
-    let file_type = ErfFileType::from_fourcc_with_mode(magic, options.input)
-        .ok_or(ErfBinaryError::InvalidMagic(magic))?;
-    let version = binary::read_fourcc(bytes, 4)?;
-    match options.input {
-        ErfReadMode::CanonicalK1 => {
-            binary::expect_fourcc(version, ERF_VERSION_V10).map_err(ErfBinaryError::InvalidVersion)
-        }
-        ErfReadMode::CompatibilityAurora => {
-            if version == ERF_VERSION_V10 || version == ERF_VERSION_V11 {
-                Ok(())
-            } else {
-                Err(ErfBinaryError::InvalidVersion(version))
-            }
-        }
-    }?;
-
-    let language_count = binary::checked_to_usize(binary::read_u32(bytes, 8)?, "language_count")?;
-    let localized_string_size =
-        binary::checked_to_usize(binary::read_u32(bytes, 12)?, "localized_string_size")?;
-    let entry_count = binary::checked_to_usize(binary::read_u32(bytes, 16)?, "entry_count")?;
-    let localized_strings_offset =
-        binary::checked_to_usize(binary::read_u32(bytes, 20)?, "localized_strings_offset")?;
-    let mut keys_offset = binary::checked_to_usize(binary::read_u32(bytes, 24)?, "keys_offset")?;
-    let mut resources_offset =
-        binary::checked_to_usize(binary::read_u32(bytes, 28)?, "resources_offset")?;
-    let build_year = binary::read_u32(bytes, 32)?;
-    let build_day = binary::read_u32(bytes, 36)?;
-    let description_strref = StrRef::from_raw(i32::from_le_bytes(
-        binary::read_u32(bytes, 40)?.to_le_bytes(),
-    ));
-    let mut reserved = [0u8; 116];
-    if let Some(slice) = bytes.get(44..44 + 116) {
-        reserved.copy_from_slice(slice);
-    }
-
-    // Some files use implicit offsets when these values are zero.
-    if keys_offset == 0 {
-        keys_offset = FILE_HEADER_SIZE;
-    }
-    if resources_offset == 0 {
-        resources_offset = keys_offset
-            .checked_add(entry_count.checked_mul(KEY_ENTRY_SIZE).ok_or(
-                ErfBinaryError::InvalidHeader("keys table size overflow".into()),
-            )?)
-            .ok_or(ErfBinaryError::InvalidHeader(
-                "resources offset overflow".into(),
-            ))?;
-    }
-
-    let mut localized_strings = Vec::new();
-    if language_count > 0 {
-        if localized_string_size < 8 {
-            return Err(ErfBinaryError::InvalidHeader(
-                "localized string block too small".into(),
-            ));
-        }
+    let localized_strings = if header.language_count > 0 {
         binary::check_slice_in_bounds(
             bytes,
-            localized_strings_offset,
-            localized_string_size,
+            header.localized_strings_offset,
+            header.localized_string_size,
             "localized string block",
         )?;
-        let block_end = localized_strings_offset + localized_string_size;
-        let mut cursor = localized_strings_offset;
-        for index in 0..language_count {
-            if cursor.checked_add(8).is_none_or(|end| end > block_end) {
-                return Err(ErfBinaryError::InvalidData(format!(
-                    "localized string entry {index} header out of bounds"
-                )));
-            }
-            let language_id = LanguageId::from_raw(binary::read_u32(bytes, cursor)?);
-            let text_len = binary::checked_to_usize(
-                binary::read_u32(bytes, cursor + 4)?,
-                "localized_string_len",
-            )?;
-            cursor += 8;
-            if cursor
-                .checked_add(text_len)
-                .is_none_or(|end| end > block_end)
-            {
-                return Err(ErfBinaryError::InvalidData(format!(
-                    "localized string entry {index} text out of bounds"
-                )));
-            }
-            let text_bytes = bytes.get(cursor..cursor + text_len).ok_or_else(|| {
-                ErfBinaryError::InvalidData(format!(
-                    "localized string entry {index} bytes are missing"
-                ))
+        let block = bytes
+            .get(
+                header.localized_strings_offset
+                    ..header.localized_strings_offset + header.localized_string_size,
+            )
+            .ok_or_else(|| {
+                ErfBinaryError::InvalidData("localized string block is missing".into())
             })?;
-            let text = decode_text_strict(text_bytes, ERF_TEXT_ENCODING).map_err(|source| {
-                ErfBinaryError::TextDecoding {
-                    context: format!("localized_strings[{index}]"),
-                    source,
-                }
-            })?;
-            localized_strings.push(ErfLocalizedString { language_id, text });
-            cursor += text_len;
-        }
-    }
+        layout::parse_localized_strings(block, header.language_count)?
+    } else {
+        Vec::new()
+    };
 
-    let keys_table_size =
-        entry_count
-            .checked_mul(KEY_ENTRY_SIZE)
-            .ok_or(ErfBinaryError::InvalidHeader(
-                "keys table size overflow".into(),
-            ))?;
-    let resources_table_size =
-        entry_count
-            .checked_mul(RESOURCE_ENTRY_SIZE)
-            .ok_or(ErfBinaryError::InvalidHeader(
-                "resources table size overflow".into(),
-            ))?;
-    binary::check_slice_in_bounds(bytes, keys_offset, keys_table_size, "keys table")?;
+    let keys_table_size = header.keys_table_size()?;
+    let resources_table_size = header.resources_table_size()?;
+    binary::check_slice_in_bounds(bytes, header.keys_offset, keys_table_size, "keys table")?;
     binary::check_slice_in_bounds(
         bytes,
-        resources_offset,
+        header.resources_offset,
         resources_table_size,
         "resources table",
     )?;
+    let keys_table = bytes
+        .get(header.keys_offset..header.keys_offset + keys_table_size)
+        .ok_or_else(|| ErfBinaryError::InvalidData("keys table is missing".into()))?;
+    let resources_table = bytes
+        .get(header.resources_offset..header.resources_offset + resources_table_size)
+        .ok_or_else(|| ErfBinaryError::InvalidData("resources table is missing".into()))?;
 
-    let mut keys = Vec::with_capacity(entry_count);
-    for key_index in 0..entry_count {
-        let base = keys_offset + key_index * KEY_ENTRY_SIZE;
-        let raw_resref = bytes
-            .get(base..base + 16)
-            .ok_or_else(|| ErfBinaryError::InvalidData("resref key bytes missing".into()))?;
-        let end = raw_resref.iter().position(|byte| *byte == 0).unwrap_or(16);
-        let resref_str =
-            decode_text_strict(&raw_resref[..end], ERF_TEXT_ENCODING).map_err(|source| {
-                ErfBinaryError::TextDecoding {
-                    context: format!("keys[{key_index}].resref"),
-                    source,
-                }
-            })?;
-        let resref = ResRef::new(&resref_str).map_err(|source| ErfBinaryError::InvalidResRef {
-            context: format!("keys[{key_index}].resref"),
-            source,
-        })?;
-        let resource_id =
-            binary::checked_to_usize(binary::read_u32(bytes, base + 16)?, "resource_id")?;
-        let resource_type_id = binary::read_u16(bytes, base + 20)?;
-        keys.push((resref, resource_id, resource_type_id));
-    }
+    let keys = (0..entry_count)
+        .map(|index| layout::parse_key_entry(keys_table, index))
+        .collect::<Result<Vec<_>, _>>()?;
 
     let mut resources_meta = Vec::with_capacity(entry_count);
     for resource_index in 0..entry_count {
-        let base = resources_offset + resource_index * RESOURCE_ENTRY_SIZE;
-        let data_offset =
-            binary::checked_to_usize(binary::read_u32(bytes, base)?, "resource_data_offset")?;
-        let data_size =
-            binary::checked_to_usize(binary::read_u32(bytes, base + 4)?, "resource_data_size")?;
+        let (data_offset, data_size) =
+            layout::parse_resource_entry(resources_table, resource_index)?;
         binary::check_slice_in_bounds(
             bytes,
             data_offset,
@@ -227,10 +110,11 @@ pub fn read_erf_from_bytes_with_options(
     }
 
     let mut resources = Vec::with_capacity(entry_count);
-    for (key_index, (resref, resource_id, resource_type_id)) in keys.into_iter().enumerate() {
-        let (data_offset, data_size) = resources_meta.get(resource_id).ok_or_else(|| {
+    for (key_index, key) in keys.into_iter().enumerate() {
+        let (data_offset, data_size) = resources_meta.get(key.resource_id).ok_or_else(|| {
             ErfBinaryError::InvalidData(format!(
-                "keys[{key_index}] references missing resource id {resource_id}"
+                "keys[{key_index}] references missing resource id {}",
+                key.resource_id
             ))
         })?;
         let data = bytes
@@ -242,18 +126,18 @@ pub fn read_erf_from_bytes_with_options(
             })?
             .to_vec();
         resources.push(ErfResource {
-            resref,
-            resource_type: ResourceTypeCode::from_raw_id(resource_type_id),
+            resref: key.resref,
+            resource_type: key.resource_type,
             data,
         });
     }
 
     let erf = Erf {
-        file_type,
-        build_year,
-        build_day,
-        description_strref,
-        reserved,
+        file_type: header.file_type,
+        build_year: header.build_year,
+        build_day: header.build_day,
+        description_strref: header.description_strref,
+        reserved: header.reserved,
         localized_strings,
         resources,
     };
@@ -310,10 +194,11 @@ pub fn read_save_archive_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError>
 mod tests {
     use super::*;
     use crate::erf::{
-        write_erf_to_vec, write_erf_to_vec_with_options, write_save_archive_to_vec, ErfWriteMode,
-        ErfWriteOptions, ModLayout, MOD_BLANK_BLOCK_ENTRY_SIZE,
+        write_erf_to_vec, write_erf_to_vec_with_options, write_save_archive_to_vec,
+        ErfLocalizedString, ErfWriteMode, ErfWriteOptions, ModLayout, FILE_HEADER_SIZE,
+        KEY_ENTRY_SIZE, MOD_BLANK_BLOCK_ENTRY_SIZE,
     };
-    use rakata_core::{LanguageId, StrRef};
+    use rakata_core::{LanguageId, ResRef, ResourceTypeCode, StrRef};
 
     const TEST_ERF: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),

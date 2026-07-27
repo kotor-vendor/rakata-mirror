@@ -57,6 +57,7 @@
 //! 0x04..0x08  data_size   (u32)
 //! ```
 
+mod layout;
 mod reader;
 mod writer;
 

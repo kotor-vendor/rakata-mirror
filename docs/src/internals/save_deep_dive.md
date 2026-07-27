@@ -146,8 +146,18 @@ There is no literal `QUICKSAVE` or `AUTOSAVE` directory; the words are the name 
 
 This isn't just an observed pattern; the two reserved numbers are hardcoded literals, not something derived at runtime from folder scanning. The quicksave writer (`CClientExoAppInternal::DoQuickSave`) passes slot `0` alongside the literal string `"QUICKSAVE"`. `DoPCAutosave` and a second, separate autosave trigger inside the server's per-frame tick (`CServerExoAppInternal::MainLoop`) both pass slot `1` alongside `"AUTOSAVE"`. The autosave loader, the save-menu filter, and the quickload finder each independently compare a folder's parsed slot number against these same two literals.
 
+The set of names that can ever reach this formatter is closed, established by walking every caller down to the shared write backend (`CServerExoAppInternal::SaveGame`) and the shared unpack/copy helpers:
+
+| Name | Slot number | Writer |
+|---|---|---|
+| `QUICKSAVE` | `0` (literal) | `CClientExoAppInternal::DoQuickSave`, via the generic `SaveGame` backend |
+| `AUTOSAVE` | `1` (literal) | `DoPCAutosave` (self-contained), and separately `MainLoop`'s periodic-autosave branch, which calls the same generic `SaveGame` backend directly |
+| the player-entered save name | `2` and up (allocation mechanism below) | The manual-save flow, through the same generic `SaveGame` backend |
+
+No fourth name reaches the formatter. Manual saves beginning at `000002` is confirmed, not just observed: nothing else in the traced call graph reserves a number below it.
+
 > [!NOTE]
-> **`REBOOTAUTOSAVE` is not a third reserved slot.** It's a boolean byte field inside `savenfo.res` itself (alongside `PCAUTOSAVE`), read unconditionally by the load-menu's slot parser -- but no code path in this binary ever writes it. `DoPCAutosave` only ever sets `PCAUTOSAVE`. The save-list preview code checks this bit together with `PCAUTOSAVE` when it decides where to pull a slot's screenshot from, so the read path is live. With no PC producer, though, the field is permanently `0` in every save this build creates. The name suggests a hard-reset or dashboard-return autosave, most likely inherited console-SKU logic left in the shared struct for compatibility.
+> **`REBOOTAUTOSAVE` never reaches the slot-name formatter at all -- it isn't a folder name.** It's a boolean byte field inside `savenfo.res` itself (alongside `PCAUTOSAVE`), read unconditionally by the load-menu's slot parser, and its single cross-reference in the whole binary is that read. No code path writes it, quotes it as a save name, or feeds it to the formatter above; `DoPCAutosave` only ever sets `PCAUTOSAVE`. The save-list preview code checks this bit together with `PCAUTOSAVE` when it decides where to pull a slot's screenshot from, so the read path is live. With no PC producer, though, the field is permanently `0` in every save this build creates. The name suggests a hard-reset or dashboard-return autosave, most likely inherited console-SKU logic tolerantly parsed here for compatibility, the same shape as the already-documented `LIVE%d` Xbox content mounts. Two other REBOOT/AUTOSAVE-adjacent strings turned up during this trace and were ruled out as unrelated: `CB_AUTOSAVE` is an options-screen checkbox control id, and `AutoSave`/`AutoSaveOnEnter` are module/area property names -- neither is a save-folder name.
 
 Allocating a new manual-save slot number happens in the Save menu's list builder (`CSWGuiSaveLoad::PopulateGameList`), which filters out any folder parsed as slot `0` or `1` before manual saves are ever considered (the Load menu skips this filter, so quicksave/autosave still show up there). Over what's left, the engine tracks both the highest existing manual-save number and the lowest unused one starting from `2`. The normal case appends after the highest number found; if that would push past `999`, the commit step (`CSWGuiSaveLoad::WriteGame`) falls back to the first gap instead, and if even the gap search comes up empty -- all of `2`-`999` occupied with no room -- the save is rejected outright. `999` manual saves is a hard ceiling, not a soft one.
 
@@ -532,3 +542,12 @@ Located while tracing the `CORRUPT.res` marker:
 | `CExoResMan::WipeDirectory` | `0x00408e90` |
 | `CExoAliasListInternal::ResolveFileName` | `0x005eb6b0` |
 | `CExoBaseInternal::GetResourceExtension` | `0x005e7a00` |
+
+Located while closing the reserved-name class (proving no fourth slot name reaches the formatter):
+
+| Function | Address |
+|----------|---------|
+| `CSWGuiSaveLoadEntry::GetGameDirectory` | `0x006c8250` |
+| `CServerExoApp::SaveGame` (thin wrapper over `CServerExoAppInternal::SaveGame`, dispatched from network message handlers) | `0x004ae6e0` |
+| `HandlePlayerToServerModuleMessage` / `HandleServerAdminToServerMessage` | `0x00524800` / `0x00528380` |
+| `CSWGuiSaveLoad::DeleteGame` | `0x006caa90` |

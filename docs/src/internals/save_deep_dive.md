@@ -40,7 +40,7 @@ These metadata files sit loose, and the load menu reads them straight from the s
 
 Two tag details matter to tooling: the `PT  ` party-table tag has two trailing spaces, and the ERF container's tag is the full `MOD V1.0`. Every loose GFF is version `V3.2`, like every GFF the engine writes (see [GFF](../formats/gff/index.md) for why the version never varies).
 
-The filename casing is the engine's own, and it is not uniform: `SAVEGAME.sav`, `savenfo.res`, `PARTYTABLE.res`, `GLOBALVARS.res`, and `Screen.tga` appear in exactly this mixed casing across every folder of a 104-save corpus from one install (a fresh vanilla cross-check is still pending). Read the names case-insensitively, but emit this exact casing when writing a save folder.
+The filename casing is the engine's own, and it is not uniform: `SAVEGAME.sav`, `savenfo.res`, `PARTYTABLE.res`, `GLOBALVARS.res`, and `Screen.tga` appear in exactly this mixed casing across every folder of a 104-save corpus and, independently, across saves written months apart on a second install. Read the names case-insensitively, but emit this exact casing when writing a save folder.
 
 ## Per-module state: archives within the archive
 

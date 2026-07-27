@@ -53,7 +53,7 @@ use thiserror::Error;
 use crate::chitin::{Chitin, ChitinError};
 use crate::composite_module::{CompositeModule, CompositeModuleError, CompositeModuleSource};
 
-use crate::util::{cmp_ascii_case_insensitive, trace_debug};
+use crate::util::{cmp_ascii_case_insensitive, trace_debug, trace_warn};
 
 /// Source tier and tier-specific provenance for one
 /// enumeration hit.
@@ -481,7 +481,9 @@ impl OverrideSource {
 /// Build with [`Self::new`] for tests / synthetic setups, or
 /// [`Self::from_game_root`] to mount a real game install's chitin
 /// + Override/ tier.
-#[derive(Debug, Clone, Default)]
+// Not Clone: the active module owns archive file handles. Nothing clones a
+// mounted VFS, and sharing one would want an Arc rather than a duplicate.
+#[derive(Debug, Default)]
 pub struct GameVfs {
     game_root: Option<PathBuf>,
     /// `<game_root>/modules/` resolved case-insensitively at
@@ -927,13 +929,23 @@ impl GameVfs {
 
         // Tier 2: active module.
         if let Some(module) = &self.active_module {
-            for (resref, data, source) in module.iter_resources(type_code) {
+            for item in module.iter_resources(type_code) {
+                // A resource whose bytes cannot be read is reported and
+                // skipped; enumeration keeps walking the healthy remainder.
+                let (resref, data, source) = match item {
+                    Ok(item) => item,
+                    Err(error) => {
+                        trace_warn!(error = %error, "skipping unreadable module resource");
+                        let _ = &error;
+                        continue;
+                    }
+                };
                 if !seen.insert(resref) {
                     continue;
                 }
                 callback(
                     &resref,
-                    data,
+                    &data,
                     ResourceOrigin::Module {
                         name: module.module_root().to_string(),
                         source,
@@ -963,12 +975,20 @@ impl GameVfs {
                     Err(CompositeModuleError::MissingAllSources { .. }) => continue,
                     Err(other) => return Err(other.into()),
                 };
-                for (resref, data, source) in module.iter_resources(type_code) {
+                for item in module.iter_resources(type_code) {
+                    let (resref, data, source) = match item {
+                        Ok(item) => item,
+                        Err(error) => {
+                            trace_warn!(error = %error, "skipping unreadable module resource");
+                            let _ = &error;
+                            continue;
+                        }
+                    };
                     if !seen.contains(&resref) {
                         seen.insert(resref);
                         callback(
                             &resref,
-                            data,
+                            &data,
                             ResourceOrigin::Module {
                                 name: name.clone(),
                                 source,
@@ -1085,18 +1105,28 @@ impl GameVfs {
 
         // Tier 2: active module (or caller-supplied stand-in).
         if let Some(module) = module {
-            if let Some(found) = module.resolve(resref, resource_type) {
-                trace_debug!(
-                    source = ?found.source,
-                    data_len = found.data.len(),
-                    "resolver hit"
-                );
-                return Some(GameVfsResult {
-                    provenance: ResolutionProvenance::Composite(found.source),
-                    resref: found.resref,
-                    resource_type: found.resource_type,
-                    data: Cow::Borrowed(found.data),
-                });
+            // A read failure here is reported and treated as a miss so the
+            // lower tiers still get their turn, matching how the chitin tier
+            // already handles unreadable entries.
+            match module.resolve(resref, resource_type) {
+                Ok(Some(found)) => {
+                    trace_debug!(
+                        source = ?found.source,
+                        data_len = found.data.len(),
+                        "resolver hit"
+                    );
+                    return Some(GameVfsResult {
+                        provenance: ResolutionProvenance::Composite(found.source),
+                        resref: found.resref,
+                        resource_type: found.resource_type,
+                        data: Cow::Owned(found.data),
+                    });
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    trace_warn!(error = %error, "module resource unreadable; falling through");
+                    let _ = &error;
+                }
             }
         }
 

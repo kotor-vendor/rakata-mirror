@@ -10,8 +10,6 @@
 #![deny(missing_docs)]
 #![warn(clippy::as_conversions)]
 
-/// Capsule archive (`ERF`/`RIM`) extraction primitives.
-pub mod capsule;
 /// `chitin.key` + KEY/BIF extraction primitives.
 pub mod chitin;
 /// Composite module composition and deterministic per-module resolution.
@@ -29,14 +27,6 @@ pub mod twoda_cache;
 /// Crate-internal shared utilities.
 mod util;
 
-/// In-memory capsule representation.
-pub use capsule::Capsule;
-/// Capsule archive family enum.
-pub use capsule::CapsuleArchive;
-/// Errors returned by capsule primitives.
-pub use capsule::CapsuleError;
-/// Borrowed capsule resource view.
-pub use capsule::CapsuleResourceRef;
 /// Canonical `chitin.key` wrapper for one game root.
 pub use chitin::Chitin;
 /// Errors returned by `chitin.key` primitives.

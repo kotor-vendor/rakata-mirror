@@ -34,6 +34,8 @@ macro_rules! trace_warn {
 pub(crate) use trace_debug;
 pub(crate) use trace_warn;
 
+/// Shared vocabulary for the lazy archive indexes.
+pub mod archive;
 /// BIF archive support.
 pub mod bif;
 /// Shared binary utilities and lightweight format codec traits.

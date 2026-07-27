@@ -20,6 +20,7 @@ use rakata_core::{ResourceId, ResourceTypeCode};
 
 use super::layout::{self, BifHeader};
 use super::{BifBinaryError, BifContainer, BifReadOptions, BifResourceStorage, FILE_HEADER_SIZE};
+use crate::archive::EntryDefect;
 use crate::section_reader::SectionReader;
 
 /// One indexed resource: its identity and where its bytes live.
@@ -31,10 +32,21 @@ pub struct BifIndexEntry {
     pub resource_type: ResourceTypeCode,
     /// Source table this entry came from.
     pub storage: BifResourceStorage,
-    /// Byte offset of the resource data within the archive.
+    /// Byte offset of the resource data within the archive, as declared by
+    /// the resource table.
     pub offset: u64,
-    /// Byte length of the resource data.
+    /// Byte length of the resource data, as declared by the resource table.
     pub size: u64,
+    /// Set when the entry cannot be read, leaving the rest of the archive
+    /// usable. Reading a defective entry returns this as an error.
+    pub defect: Option<EntryDefect>,
+}
+
+impl BifIndexEntry {
+    /// Returns whether this entry's bytes can be read.
+    pub fn is_readable(&self) -> bool {
+        self.defect.is_none()
+    }
 }
 
 /// A lazily-read BIF archive.
@@ -85,9 +97,10 @@ impl<R: Read + Seek> BifIndex<R> {
 
     /// Indexes the archive occupying `section` with explicit read options.
     ///
-    /// Reads both resource tables immediately and validates every entry
-    /// against the section bounds, so a truncated or corrupt table is rejected
-    /// here rather than on a later read.
+    /// Reads both resource tables immediately. A table that will not parse
+    /// fails here, because nothing about the archive is knowable without it.
+    /// An entry whose declared byte range escapes the archive does not: it is
+    /// marked with a defect and the rest stays readable.
     pub fn new_with_options(
         section: SectionReader<R>,
         options: BifReadOptions,
@@ -132,14 +145,10 @@ impl<R: Read + Seek> BifIndex<R> {
         for (position, entry) in entries.into_iter().enumerate() {
             let offset = u64_from(entry.data_offset)?;
             let size = u64_from(entry.data_size)?;
-            if offset
-                .checked_add(size)
-                .is_none_or(|end| end > section.len())
-            {
-                return Err(BifBinaryError::InvalidHeader(format!(
-                    "resource data[{position}] exceeds file bounds"
-                )));
-            }
+            // An entry pointing outside the file poisons only itself: the
+            // rest of the archive stays readable, and a caller wanting
+            // strictness inspects the defects.
+            let defect = EntryDefect::check_bounds(offset, size, section.len());
 
             let resource_id = ResourceId::from_raw(entry.resource_id);
             // First entry wins on a duplicate id, matching the eager reader's
@@ -151,6 +160,7 @@ impl<R: Read + Seek> BifIndex<R> {
                 storage: entry.storage,
                 offset,
                 size,
+                defect,
             });
         }
 
@@ -169,6 +179,12 @@ impl<R: Read + Seek> BifIndex<R> {
         let entry = self.entries.get(position).ok_or_else(|| {
             BifBinaryError::InvalidData(format!("resource index {position} is out of range"))
         })?;
+        if let Some(defect) = &entry.defect {
+            return Err(BifBinaryError::InvalidHeader(format!(
+                "resource data[{position}] (id {}) is unreadable: {defect}",
+                entry.resource_id.raw()
+            )));
+        }
         self.entry_section(position)
             .ok_or_else(|| {
                 BifBinaryError::InvalidHeader(format!(
@@ -202,9 +218,13 @@ impl<R: Read + Seek> BifIndex<R> {
 
     /// Returns a window over the entry's bytes without reading them.
     ///
-    /// Returns `None` when `position` is out of range.
+    /// Returns `None` when `position` is out of range or the entry carries a
+    /// defect.
     pub fn entry_section(&self, position: usize) -> Option<SectionReader<R>> {
         let entry = self.entries.get(position)?;
+        if entry.defect.is_some() {
+            return None;
+        }
         self.section.section(entry.offset, entry.size)
     }
 
@@ -244,8 +264,27 @@ impl<R> BifIndex<R> {
     }
 
     /// Returns whether the archive holds a resource with `resource_id`.
+    ///
+    /// True even when the entry is defective: the archive claims the resource
+    /// exists, it just cannot be read.
     pub fn contains_id(&self, resource_id: ResourceId) -> bool {
         self.by_resource_id.contains_key(&resource_id)
+    }
+
+    /// Iterates the entries that cannot be read, with their table positions.
+    ///
+    /// Whatever mounts this archive is expected to surface these rather than
+    /// let a partially-readable archive pass as intact.
+    pub fn defects(&self) -> impl Iterator<Item = (usize, &BifIndexEntry, &EntryDefect)> + '_ {
+        self.entries
+            .iter()
+            .enumerate()
+            .filter_map(|(index, entry)| entry.defect.as_ref().map(|d| (index, entry, d)))
+    }
+
+    /// Returns whether any entry in the archive is unreadable.
+    pub fn has_defects(&self) -> bool {
+        self.entries.iter().any(|entry| entry.defect.is_some())
     }
 }
 
@@ -351,14 +390,51 @@ mod tests {
     }
 
     #[test]
-    fn a_truncated_archive_is_rejected_at_index_time() {
+    fn one_out_of_bounds_entry_does_not_cost_the_whole_archive() {
+        // Point the first resource past the end, leaving both tables intact.
+        let mut bytes = K1_PLAYER_BIF.to_vec();
+        let header = crate::bif::layout::BifHeader::parse(&bytes, BifReadOptions::default())
+            .expect("fixture header parses");
+        let data_offset_field = header.variable_table_offset + 4;
+        bytes[data_offset_field..data_offset_field + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+
+        let index = index_over(&bytes);
+        let eager_count = read_bif_from_bytes(K1_PLAYER_BIF)
+            .expect("fixture parses eagerly")
+            .resources
+            .len();
+
+        assert_eq!(index.len(), eager_count);
+        assert_eq!(index.defects().count(), 1);
+
+        let (position, entry, _) = index.defects().next().expect("one defect");
+        assert!(!entry.is_readable());
+        assert!(index.read_entry(position).is_err());
+        assert!(index.entry_section(position).is_none());
+
+        for other in 0..index.len() {
+            if other != position {
+                assert!(index.read_entry(other).is_ok(), "entry {other} should read");
+            }
+        }
+    }
+
+    #[test]
+    fn a_truncated_archive_either_fails_to_index_or_reports_defects() {
+        // Which of the two depends on where the cut lands: losing the tables
+        // makes the archive unknowable, while losing only payload leaves the
+        // tables describing entries that now point past the end.
         let truncated = &K1_PLAYER_BIF[..K1_PLAYER_BIF.len() / 2];
         let len = u64::try_from(truncated.len()).expect("fits in u64");
         let source = Arc::new(Mutex::new(Cursor::new(truncated.to_vec())));
 
-        let result = BifIndex::new(SectionReader::whole(source, len));
-
-        assert!(result.is_err(), "truncated archive should not index");
+        match BifIndex::new(SectionReader::whole(source, len)) {
+            Err(_) => {}
+            Ok(index) => assert!(
+                index.has_defects(),
+                "a truncated archive must not index clean"
+            ),
+        }
     }
 
     #[test]

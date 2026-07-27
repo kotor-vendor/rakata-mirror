@@ -16,6 +16,7 @@ use rakata_core::{ResRef, ResourceTypeCode};
 
 use super::layout::{self, RimHeader};
 use super::{RimBinaryError, RimReadOptions, FILE_HEADER_SIZE};
+use crate::archive::EntryDefect;
 use crate::section_reader::SectionReader;
 
 /// One indexed resource: its identity and where its bytes live.
@@ -28,10 +29,21 @@ pub struct RimIndexEntry {
     pub resref: ResRef,
     /// Resource type code.
     pub resource_type: ResourceTypeCode,
-    /// Byte offset of the resource data within the archive.
+    /// Byte offset of the resource data within the archive, as declared by
+    /// the key table.
     pub offset: u64,
-    /// Byte length of the resource data.
+    /// Byte length of the resource data, as declared by the key table.
     pub size: u64,
+    /// Set when the entry cannot be read, leaving the rest of the archive
+    /// usable. Reading a defective entry returns this as an error.
+    pub defect: Option<EntryDefect>,
+}
+
+impl RimIndexEntry {
+    /// Returns whether this entry's bytes can be read.
+    pub fn is_readable(&self) -> bool {
+        self.defect.is_none()
+    }
 }
 
 /// A lazily-read RIM archive.
@@ -78,9 +90,10 @@ impl<R: Read + Seek> RimIndex<R> {
 
     /// Indexes the archive occupying `section` with explicit read options.
     ///
-    /// Reads the header and key table immediately, and validates every entry
-    /// against the section bounds, so a truncated or corrupt table is
-    /// rejected here rather than on a later read.
+    /// Reads the header and key table immediately. A table that will not
+    /// parse fails here, because nothing about the archive is knowable
+    /// without it. An entry whose declared byte range escapes the archive
+    /// does not: it is marked with a defect and the rest stays readable.
     pub fn new_with_options(
         section: SectionReader<R>,
         options: RimReadOptions,
@@ -101,14 +114,10 @@ impl<R: Read + Seek> RimIndex<R> {
             let key = layout::parse_key_entry(&keys_table, key_index)?;
             let offset = u64_from(key.data_offset)?;
             let size = u64_from(key.data_size)?;
-            if offset
-                .checked_add(size)
-                .is_none_or(|end| end > section.len())
-            {
-                return Err(RimBinaryError::InvalidHeader(format!(
-                    "resource data[{key_index}] exceeds file bounds"
-                )));
-            }
+            // An entry pointing outside the file poisons only itself: the
+            // rest of the archive stays readable, and a caller wanting
+            // strictness inspects the defects.
+            let defect = EntryDefect::check_bounds(offset, size, section.len());
 
             // First entry wins on a duplicate name, matching the eager
             // reader's first-match lookup.
@@ -120,6 +129,7 @@ impl<R: Read + Seek> RimIndex<R> {
                 resource_type: key.resource_type,
                 offset,
                 size,
+                defect,
             });
         }
 
@@ -150,11 +160,18 @@ impl<R: Read + Seek> RimIndex<R> {
 
     /// Reads the bytes of the entry at `index` in table order.
     ///
-    /// Errors when `index` is out of range or the read fails.
+    /// Errors when `index` is out of range, the entry carries a defect, or
+    /// the read itself fails.
     pub fn read_entry(&self, index: usize) -> Result<Vec<u8>, RimBinaryError> {
         let entry = self.entries.get(index).ok_or_else(|| {
             RimBinaryError::InvalidData(format!("resource index {index} is out of range"))
         })?;
+        if let Some(defect) = &entry.defect {
+            return Err(RimBinaryError::InvalidHeader(format!(
+                "resource data[{index}] ({}) is unreadable: {defect}",
+                entry.resref
+            )));
+        }
         self.entry_section(index)
             .ok_or_else(|| {
                 RimBinaryError::InvalidHeader(format!("resource data[{index}] exceeds file bounds"))
@@ -171,9 +188,13 @@ impl<R: Read + Seek> RimIndex<R> {
 
     /// Returns a window over the entry's bytes without reading them.
     ///
-    /// Returns `None` when `index` is out of range.
+    /// Returns `None` when `index` is out of range or the entry carries a
+    /// defect.
     pub fn entry_section(&self, index: usize) -> Option<SectionReader<R>> {
         let entry = self.entries.get(index)?;
+        if entry.defect.is_some() {
+            return None;
+        }
         self.section.section(entry.offset, entry.size)
     }
 
@@ -218,8 +239,27 @@ impl<R> RimIndex<R> {
     }
 
     /// Returns whether the archive holds the named resource.
+    ///
+    /// True even when the entry is defective: the archive claims the resource
+    /// exists, it just cannot be read.
     pub fn contains(&self, resref: &ResRef, resource_type: ResourceTypeCode) -> bool {
         self.lookup.contains_key(&(*resref, resource_type))
+    }
+
+    /// Iterates the entries that cannot be read, with their table positions.
+    ///
+    /// Whatever mounts this archive is expected to surface these rather than
+    /// let a partially-readable archive pass as intact.
+    pub fn defects(&self) -> impl Iterator<Item = (usize, &RimIndexEntry, &EntryDefect)> + '_ {
+        self.entries
+            .iter()
+            .enumerate()
+            .filter_map(|(index, entry)| entry.defect.as_ref().map(|d| (index, entry, d)))
+    }
+
+    /// Returns whether any entry in the archive is unreadable.
+    pub fn has_defects(&self) -> bool {
+        self.entries.iter().any(|entry| entry.defect.is_some())
     }
 
     /// Returns the reserved header word at `0x08`.
@@ -337,13 +377,51 @@ mod tests {
     }
 
     #[test]
-    fn a_truncated_archive_is_rejected_at_index_time() {
+    fn one_out_of_bounds_entry_does_not_cost_the_whole_archive() {
+        // Point the first resource past the end, leaving the key table
+        // intact: the salvage case a damaged archive presents.
+        let mut bytes = TEST_RIM.to_vec();
+        let header = crate::rim::layout::RimHeader::parse(&bytes, RimReadOptions::default())
+            .expect("fixture header parses");
+        let data_offset_field = header.keys_offset + 24;
+        bytes[data_offset_field..data_offset_field + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+
+        let index = index_over(&bytes);
+        let eager_count = read_rim_from_bytes(TEST_RIM)
+            .expect("fixture parses eagerly")
+            .resources
+            .len();
+
+        assert_eq!(index.len(), eager_count);
+        assert_eq!(index.defects().count(), 1);
+
+        let (position, entry, _) = index.defects().next().expect("one defect");
+        assert!(!entry.is_readable());
+        assert!(index.read_entry(position).is_err());
+        assert!(index.entry_section(position).is_none());
+
+        for other in 0..index.len() {
+            if other != position {
+                assert!(index.read_entry(other).is_ok(), "entry {other} should read");
+            }
+        }
+    }
+
+    #[test]
+    fn a_truncated_archive_either_fails_to_index_or_reports_defects() {
+        // Which of the two depends on where the cut lands: losing the table
+        // makes the archive unknowable, while losing only payload leaves the
+        // table describing entries that now point past the end.
         let truncated = &TEST_RIM[..TEST_RIM.len() / 2];
         let len = u64::try_from(truncated.len()).expect("fits in u64");
         let source = Arc::new(Mutex::new(Cursor::new(truncated.to_vec())));
 
-        let result = RimIndex::new(SectionReader::whole(source, len));
-
-        assert!(result.is_err(), "truncated archive should not index");
+        match RimIndex::new(SectionReader::whole(source, len)) {
+            Err(_) => {}
+            Ok(index) => assert!(
+                index.has_defects(),
+                "a truncated archive must not index clean"
+            ),
+        }
     }
 }

@@ -37,6 +37,8 @@ pub use composite_module::CompositeModule;
 pub use composite_module::CompositeModuleError;
 /// Source part where a resolved resource was found.
 pub use composite_module::CompositeModuleSource;
+/// Per-part read health of a mounted module.
+pub use composite_module::PartHealth;
 /// Resolved resource view with source provenance.
 pub use composite_module::ResolvedResource;
 /// Reads one loose resource file and returns identifier + payload bytes.

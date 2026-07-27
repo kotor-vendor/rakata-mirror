@@ -81,6 +81,33 @@ pub struct ResolvedResource {
     pub data: Vec<u8>,
 }
 
+/// Read health of one archive part inside a mounted module.
+///
+/// Reports counts only. Whether `unreadable == total` means a misdetected
+/// container rather than scattered damage is the consumer's call: a mount
+/// that reports every entry unreadable is describing a systemic problem, one
+/// that reports a handful is describing local corruption, and this type
+/// deliberately does not decide which.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PartHealth {
+    /// Which archive part this describes.
+    pub source: CompositeModuleSource,
+    /// Entries whose declared bytes cannot be read.
+    pub unreadable: usize,
+    /// Entries the part declares in total.
+    pub total: usize,
+}
+
+impl PartHealth {
+    /// Returns whether every entry in the part is unreadable.
+    ///
+    /// True only for a non-empty part, so an empty archive does not read as
+    /// systemically broken.
+    pub fn is_wholly_unreadable(&self) -> bool {
+        self.total > 0 && self.unreadable == self.total
+    }
+}
+
 /// In-memory composite module made of optional RIM/ERF parts.
 // Not Clone: the archive indexes own file handles, and nothing clones a
 // mounted module. Sharing one would want an Arc, not a duplicate table.
@@ -179,6 +206,51 @@ impl CompositeModule {
     /// Returns the module root name used by this composite view.
     pub fn module_root(&self) -> &str {
         &self.module_root
+    }
+
+    /// Reports, per present part, how many entries cannot be read.
+    ///
+    /// Whatever mounts a module is expected to surface this rather than let a
+    /// partially-readable module pass as intact.
+    pub fn health(&self) -> Vec<PartHealth> {
+        let main_source = self
+            .main_rim_source
+            .unwrap_or(CompositeModuleSource::MainRim);
+        let mut health = Vec::new();
+        if let Some(index) = &self.dialog_erf {
+            health.push(PartHealth {
+                source: CompositeModuleSource::DialogErf,
+                unreadable: index.defects().count(),
+                total: index.len(),
+            });
+        }
+        if let Some(index) = &self.supplemental_rim {
+            health.push(PartHealth {
+                source: CompositeModuleSource::SupplementalRim,
+                unreadable: index.defects().count(),
+                total: index.len(),
+            });
+        }
+        if let Some(index) = &self.main_rim {
+            health.push(PartHealth {
+                source: main_source,
+                unreadable: index.defects().count(),
+                total: index.len(),
+            });
+        }
+        if let Some(index) = &self.module_mod {
+            health.push(PartHealth {
+                source: CompositeModuleSource::ModuleMod,
+                unreadable: index.defects().count(),
+                total: index.len(),
+            });
+        }
+        health
+    }
+
+    /// Returns whether any part holds an entry that cannot be read.
+    pub fn has_unreadable_entries(&self) -> bool {
+        self.health().iter().any(|part| part.unreadable > 0)
     }
 
     /// Yields every resource of `resource_type` across all source
@@ -521,6 +593,7 @@ fn load_optional_erf(
 
 #[cfg(test)]
 mod tests {
+    use super::PartHealth;
     use std::fs;
     use std::path::Path;
 
@@ -822,6 +895,97 @@ mod tests {
                 (CompositeModuleSource::ModuleMod, b"mod".to_vec()),
             ]
         );
+    }
+
+    /// Points RIM key entry `index` at an offset past the end of the file.
+    fn poison_rim_entry(bytes: &mut [u8], index: usize) {
+        let keys_offset = usize::try_from(u32::from_le_bytes(
+            bytes[16..20].try_into().expect("4-byte slice"),
+        ))
+        .expect("RIM key table offset fits in usize on any supported target");
+        let field = keys_offset + index * 32 + 24;
+        bytes[field..field + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+    }
+
+    #[test]
+    fn a_healthy_module_reports_no_unreadable_entries() {
+        let temp = temp_test_dir();
+        let module = module_on_disk(
+            temp.path(),
+            "m01aa",
+            Some(sample_main_rim(b"main")),
+            None,
+            None,
+            None,
+        )
+        .expect("composite should build");
+
+        let health = module.health();
+        assert_eq!(health.len(), 1);
+        assert_eq!(health[0].source, CompositeModuleSource::MainRim);
+        assert_eq!(health[0].unreadable, 0);
+        assert_eq!(health[0].total, 1);
+        assert!(!health[0].is_wholly_unreadable());
+        assert!(!module.has_unreadable_entries());
+    }
+
+    #[test]
+    fn health_separates_systemic_breakage_from_scattered_damage() {
+        // The distinction this reporting exists for: a part where every entry
+        // is unreadable is describing a wrong-format read, not local damage.
+        // Both look identical without the totals beside the counts.
+        let temp = temp_test_dir();
+        let dir = temp.path();
+        let root = "m01aa";
+
+        let mut main_bytes = write_rim_to_vec(&sample_main_rim(b"main")).expect("main rim bytes");
+        poison_rim_entry(&mut main_bytes, 0);
+        fs::write(dir.join(format!("{root}.rim")), main_bytes).expect("write main rim");
+
+        let dlg_bytes = write_erf_to_vec(&sample_dialog_erf(b"dlg")).expect("dialog erf bytes");
+        fs::write(dir.join(format!("{root}_dlg.erf")), dlg_bytes).expect("write dialog erf");
+
+        let module = CompositeModule::load_from_directory(dir, root).expect("load composite");
+        let health = module.health();
+
+        let main = health
+            .iter()
+            .find(|part| part.source == CompositeModuleSource::MainRim)
+            .expect("main rim reported");
+        assert_eq!((main.unreadable, main.total), (1, 1));
+        assert!(
+            main.is_wholly_unreadable(),
+            "a part with nothing readable must be distinguishable from partial damage"
+        );
+
+        let dialog = health
+            .iter()
+            .find(|part| part.source == CompositeModuleSource::DialogErf)
+            .expect("dialog erf reported");
+        assert_eq!((dialog.unreadable, dialog.total), (0, 1));
+        assert!(!dialog.is_wholly_unreadable());
+
+        // The module still mounts and the healthy part still serves.
+        assert!(module.has_unreadable_entries());
+        let resolved = module
+            .resolve(
+                &ResRef::new("module").expect("valid resref"),
+                ResourceTypeCode::from(ResourceType::Dlg),
+            )
+            .expect("read should succeed")
+            .expect("dialog part still resolves");
+        assert_eq!(resolved.source, CompositeModuleSource::DialogErf);
+    }
+
+    #[test]
+    fn an_empty_part_is_not_reported_as_wholly_unreadable() {
+        let health = PartHealth {
+            source: CompositeModuleSource::MainRim,
+            unreadable: 0,
+            total: 0,
+        };
+
+        assert!(!health.is_wholly_unreadable());
     }
 
     #[test]

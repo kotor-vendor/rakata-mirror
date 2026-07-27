@@ -5,12 +5,13 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use thiserror::Error;
 
 use rakata_core::{ResRef, ResourceId, ResourceTypeCode};
+use rakata_formats::bif::BifIndex;
 use rakata_formats::{
     read_bif_from_bytes, read_key_from_bytes, Bif, BifBinaryError, Key, KeyBinaryError,
     KeyResourceEntry,
@@ -19,6 +20,10 @@ use rakata_formats::{
 use crate::util::cmp_ascii_case_insensitive;
 
 /// Read-only KEY/BIF lookup wrapper.
+///
+/// Cloning shares the BIF index cache rather than duplicating it: clones
+/// describe the same files on disk, so re-parsing their tables per clone
+/// would be pure waste.
 #[derive(Debug, Clone)]
 pub struct KeyFile {
     key_path: PathBuf,
@@ -30,6 +35,12 @@ pub struct KeyFile {
     /// Keeps the first entry for each key, matching the engine's first-match
     /// semantics for duplicate KEY entries.
     resource_index: HashMap<(ResRef, ResourceTypeCode), usize>,
+    /// BIF indexes opened on first use, keyed by KEY BIF index.
+    ///
+    /// One KEY points into a couple of dozen BIFs and a play session touches
+    /// the same handful repeatedly, so the entry tables are parsed once and
+    /// then shared.
+    bif_cache: Arc<Mutex<HashMap<u32, Arc<BifIndex<fs::File>>>>>,
 }
 
 impl KeyFile {
@@ -69,6 +80,7 @@ impl KeyFile {
             bif_path_index: BifPathIndex::build(bif_base_path),
             key,
             resource_index,
+            bif_cache: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 
@@ -182,113 +194,49 @@ impl KeyFile {
         Ok(Some(data))
     }
 
-    /// Reads a single resource from a BIF file using seek-based I/O.
+    /// Returns the BIF index for `bif_index`, opening it on first use.
     ///
-    /// Instead of loading the entire BIF into memory, this reads only the BIF
-    /// variable table header (a few KB) and then seeks directly to the
-    /// requested resource's data. This is dramatically more memory-efficient
-    /// for large BIF files.
+    /// Repeat requests share one parsed table through the cache rather than
+    /// re-reading it.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self)))]
+    pub fn bif_index(&self, bif_index: u32) -> Result<Arc<BifIndex<fs::File>>, KeyFileError> {
+        // A poisoned lock means another thread panicked mid-cache-update. The
+        // map is a plain cache of immutable indexes, so a partially-applied
+        // insert cannot leave a wrong entry behind: recovering is safe.
+        let mut cache = self
+            .bif_cache
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(index) = cache.get(&bif_index) {
+            return Ok(Arc::clone(index));
+        }
+
+        let path = self
+            .bif_path_by_index(bif_index)
+            .ok_or(KeyFileError::MissingBifIndex { bif_index })?;
+        let index = Arc::new(BifIndex::open(&path).map_err(KeyFileError::Bif)?);
+        cache.insert(bif_index, Arc::clone(&index));
+        Ok(index)
+    }
+
+    /// Reads a single resource out of a BIF without loading the archive.
+    ///
+    /// The BIF's entry table is parsed once and cached, so this costs a hash
+    /// lookup plus one seek and read for every request after the first.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resource_id = resource_id.raw())))]
     pub fn read_resource_by_seek(
         &self,
         bif_index: u32,
         resource_id: ResourceId,
     ) -> Result<Vec<u8>, KeyFileError> {
-        let path = self
-            .bif_path_by_index(bif_index)
-            .ok_or(KeyFileError::MissingBifIndex { bif_index })?;
-
-        let mut file = fs::File::open(&path).map_err(|source| KeyFileError::Io {
-            path: path.clone(),
-            source,
-        })?;
-
-        // Read BIF header: signature (8) + var_count (4) + fixed_count (4) + var_table_offset (4)
-        let mut header = [0u8; 20];
-        file.read_exact(&mut header)
-            .map_err(|source| KeyFileError::Io {
-                path: path.clone(),
-                source,
-            })?;
-
-        if &header[0..4] != b"BIFF" {
-            let mut signature = [0u8; 4];
-            signature.copy_from_slice(&header[0..4]);
-            return Err(KeyFileError::BifSignatureMismatch {
-                path: path.clone(),
-                signature,
-            });
-        }
-
-        let var_count =
-            u32::from_le_bytes(header[8..12].try_into().expect("4-byte slice is [u8; 4]"));
-        let var_table_offset =
-            u32::from_le_bytes(header[16..20].try_into().expect("4-byte slice is [u8; 4]"));
-
-        // Seek to variable table and scan for matching resource_id
-        file.seek(SeekFrom::Start(u64::from(var_table_offset)))
-            .map_err(|source| KeyFileError::Io {
-                path: path.clone(),
-                source,
-            })?;
-
-        let target_id = resource_id.raw();
-        let mut entry_buf = [0u8; 16];
-        let mut found: Option<(u32, u32)> = None;
-
-        for _ in 0..var_count {
-            file.read_exact(&mut entry_buf)
-                .map_err(|source| KeyFileError::Io {
-                    path: path.clone(),
-                    source,
-                })?;
-
-            let entry_id = u32::from_le_bytes(
-                entry_buf[0..4]
-                    .try_into()
-                    .expect("4-byte slice of 12-byte buffer"),
-            );
-            if entry_id == target_id {
-                let data_offset = u32::from_le_bytes(
-                    entry_buf[4..8]
-                        .try_into()
-                        .expect("4-byte slice of 12-byte buffer"),
-                );
-                let data_size = u32::from_le_bytes(
-                    entry_buf[8..12]
-                        .try_into()
-                        .expect("4-byte slice of 12-byte buffer"),
-                );
-                found = Some((data_offset, data_size));
-                break;
-            }
-        }
-
-        let (data_offset, data_size) = found.ok_or(KeyFileError::MissingBifResource {
-            bif_index,
-            resource_id,
-        })?;
-
-        // Seek to data and read
-        file.seek(SeekFrom::Start(u64::from(data_offset)))
-            .map_err(|source| KeyFileError::Io {
-                path: path.clone(),
-                source,
-            })?;
-
-        let data_len =
-            usize::try_from(data_size).map_err(|_| KeyFileError::MissingBifResource {
+        let index = self.bif_index(bif_index)?;
+        index
+            .resolve_by_id(resource_id)
+            .map_err(KeyFileError::Bif)?
+            .ok_or(KeyFileError::MissingBifResource {
                 bif_index,
                 resource_id,
-            })?;
-        let mut data = vec![0u8; data_len];
-        file.read_exact(&mut data)
-            .map_err(|source| KeyFileError::Io {
-                path: path.clone(),
-                source,
-            })?;
-
-        Ok(data)
+            })
     }
 }
 
@@ -422,14 +370,6 @@ pub enum KeyFileError {
         /// Typed KEY resource ID.
         resource_id: ResourceId,
     },
-    /// BIF file has an invalid signature (expected `BIFF`).
-    #[error("BIF signature mismatch in `{path}`: expected BIFF, got {signature:?}")]
-    BifSignatureMismatch {
-        /// Path to the BIF file.
-        path: PathBuf,
-        /// Actual first four bytes.
-        signature: [u8; 4],
-    },
 }
 
 #[cfg(test)]
@@ -479,6 +419,94 @@ mod tests {
             .expect("resource exists");
         assert_eq!(data, b"npc");
         assert_eq!(key_file.bif_path_by_index(0), Some(bif_path));
+    }
+
+    /// Builds a two-resource KEY/BIF pair in a temp dir and loads it.
+    fn two_resource_keyfile(temp: &TempDir) -> (KeyFile, ResourceTypeCode) {
+        let resource_type = ResourceTypeCode::from(ResourceType::Utc);
+        let first = ResourceId::from_parts(0, 0).expect("valid resource id");
+        let second = ResourceId::from_parts(0, 1).expect("valid resource id");
+
+        let mut bif = Bif::new();
+        bif.push_resource(first, resource_type, b"alpha".to_vec());
+        bif.push_resource(second, resource_type, b"beta".to_vec());
+        let bif_bytes = write_bif_to_vec(&bif).expect("write bif");
+
+        let mut key = Key::new();
+        key.push_bif_entry(
+            "data\\templates.bif",
+            u32::try_from(bif_bytes.len()).expect("test BIF size fits in u32"),
+            0,
+        );
+        key.push_resource(
+            ResRef::new("first").expect("valid resref"),
+            resource_type,
+            first,
+        );
+        key.push_resource(
+            ResRef::new("second").expect("valid resref"),
+            resource_type,
+            second,
+        );
+        let key_bytes = write_key_to_vec(&key).expect("write key");
+
+        let root = temp.path();
+        let data_dir = root.join("data");
+        fs::create_dir_all(&data_dir).expect("create data dir");
+        fs::write(data_dir.join("templates.bif"), bif_bytes).expect("write bif");
+        let key_path = root.join("chitin.key");
+        fs::write(&key_path, key_bytes).expect("write key");
+
+        (
+            KeyFile::read_from_file_with_base(&key_path, root).expect("load keyfile"),
+            resource_type,
+        )
+    }
+
+    #[test]
+    fn a_bif_table_is_parsed_once_and_shared() {
+        let temp = TempDir::new().expect("create tempdir");
+        let (key_file, _) = two_resource_keyfile(&temp);
+
+        let first = key_file.bif_index(0).expect("open bif");
+        let second = key_file.bif_index(0).expect("reuse bif");
+
+        assert!(
+            Arc::ptr_eq(&first, &second),
+            "the second request must reuse the cached index, not re-parse it"
+        );
+    }
+
+    #[test]
+    fn clones_share_one_bif_cache() {
+        let temp = TempDir::new().expect("create tempdir");
+        let (key_file, _) = two_resource_keyfile(&temp);
+
+        // Populate through the clone, then read through the original: a clone
+        // describes the same files, so re-parsing per clone is waste.
+        let clone = key_file.clone();
+        let via_clone = clone.bif_index(0).expect("open bif via clone");
+        let via_original = key_file.bif_index(0).expect("open bif via original");
+
+        assert!(Arc::ptr_eq(&via_clone, &via_original));
+    }
+
+    #[test]
+    fn resources_sharing_a_bif_resolve_independently() {
+        let temp = TempDir::new().expect("create tempdir");
+        let (key_file, resource_type) = two_resource_keyfile(&temp);
+
+        let alpha = key_file
+            .resource(&ResRef::new("first").expect("valid resref"), resource_type)
+            .expect("resolve first")
+            .expect("first exists");
+        let beta = key_file
+            .resource(&ResRef::new("second").expect("valid resref"), resource_type)
+            .expect("resolve second")
+            .expect("second exists");
+
+        assert_eq!(alpha, b"alpha");
+        assert_eq!(beta, b"beta");
     }
 
     #[test]

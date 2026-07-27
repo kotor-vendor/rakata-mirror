@@ -57,10 +57,12 @@
 //! 0x04..0x08  data_size   (u32)
 //! ```
 
+mod index;
 mod layout;
 mod reader;
 mod writer;
 
+pub use index::{ErfIndex, ErfIndexEntry};
 pub use reader::{
     read_erf, read_erf_from_bytes, read_erf_from_bytes_with_options, read_erf_with_options,
     read_save_archive, read_save_archive_from_bytes,

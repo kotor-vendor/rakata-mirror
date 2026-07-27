@@ -2,14 +2,10 @@
 
 use std::io::Read;
 
-use rakata_core::{decode_text_strict, ResRef};
-
 use crate::binary;
 
-use super::{
-    Rim, RimBinaryError, RimReadMode, RimReadOptions, RimResource, FILE_HEADER_SIZE,
-    KEY_ENTRY_SIZE, RIM_MAGIC, RIM_TEXT_ENCODING, RIM_VERSION_V10,
-};
+use super::layout::{self, RimHeader};
+use super::{Rim, RimBinaryError, RimReadOptions, RimResource};
 
 /// Reads a RIM archive from a reader.
 ///
@@ -59,84 +55,24 @@ pub fn read_rim_from_bytes_with_options(
     bytes: &[u8],
     options: RimReadOptions,
 ) -> Result<Rim, RimBinaryError> {
-    if bytes.len() < FILE_HEADER_SIZE {
-        return Err(RimBinaryError::InvalidHeader(
-            "file smaller than RIM header".into(),
-        ));
-    }
+    let header = RimHeader::parse(bytes, options)?;
+    let keys_table_size = header.keys_table_size()?;
+    binary::check_slice_in_bounds(bytes, header.keys_offset, keys_table_size, "keys table")?;
+    let keys_table = bytes
+        .get(header.keys_offset..header.keys_offset + keys_table_size)
+        .ok_or_else(|| RimBinaryError::InvalidData("keys table is missing".into()))?;
 
-    let magic = binary::read_fourcc(bytes, 0)?;
-    if magic != RIM_MAGIC {
-        return Err(RimBinaryError::InvalidMagic(magic));
-    }
-    let version = binary::read_fourcc(bytes, 4)?;
-    if version != RIM_VERSION_V10 {
-        return Err(RimBinaryError::InvalidVersion(version));
-    }
-
-    let reserved_0x08 = binary::read_u32(bytes, 8)?;
-    let entry_count = binary::checked_to_usize(binary::read_u32(bytes, 12)?, "entry_count")?;
-    let mut keys_offset = binary::checked_to_usize(binary::read_u32(bytes, 16)?, "keys_offset")?;
-    let reserved_0x14 = binary::read_u32(bytes, 20)?;
-    let mut reserved_0x18 = [0u8; 96];
-    if let Some(slice) = bytes.get(24..24 + 96) {
-        reserved_0x18.copy_from_slice(slice);
-    }
-    if keys_offset == 0 {
-        keys_offset = match options.input {
-            RimReadMode::StrictExplicitOffsets => {
-                return Err(RimBinaryError::InvalidHeader(
-                    "keys_offset is zero (strict mode requires explicit key table offset)".into(),
-                ));
-            }
-            RimReadMode::CanonicalK1 => FILE_HEADER_SIZE,
-        };
-    }
-
-    let keys_table_size =
-        entry_count
-            .checked_mul(KEY_ENTRY_SIZE)
-            .ok_or(RimBinaryError::InvalidHeader(
-                "keys table size overflow".into(),
-            ))?;
-    binary::check_slice_in_bounds(bytes, keys_offset, keys_table_size, "keys table")?;
-
-    let mut resources = Vec::with_capacity(entry_count);
-    for key_index in 0..entry_count {
-        let base = keys_offset + key_index * KEY_ENTRY_SIZE;
-        let raw_resref = bytes
-            .get(base..base + 16)
-            .ok_or_else(|| RimBinaryError::InvalidData("resref key bytes missing".into()))?;
-        let end = raw_resref.iter().position(|byte| *byte == 0).unwrap_or(16);
-        let resref_str =
-            decode_text_strict(&raw_resref[..end], RIM_TEXT_ENCODING).map_err(|source| {
-                RimBinaryError::TextDecoding {
-                    context: format!("keys[{key_index}].resref"),
-                    source,
-                }
-            })?;
-        let resref = ResRef::new(&resref_str).map_err(|source| RimBinaryError::InvalidResRef {
-            context: format!("keys[{key_index}].resref"),
-            source,
-        })?;
-        let resource_type_u32 = binary::read_u32(bytes, base + 16)?;
-        let resource_type_id = u16::try_from(resource_type_u32).map_err(|_| {
-            RimBinaryError::InvalidData(format!(
-                "keys[{key_index}] resource_type_id {resource_type_u32} exceeds u16 range"
-            ))
-        })?;
-        let data_offset =
-            binary::checked_to_usize(binary::read_u32(bytes, base + 24)?, "resource_data_offset")?;
-        let data_size =
-            binary::checked_to_usize(binary::read_u32(bytes, base + 28)?, "resource_data_size")?;
+    let mut resources = Vec::with_capacity(header.entry_count);
+    for key_index in 0..header.entry_count {
+        let key = layout::parse_key_entry(keys_table, key_index)?;
         binary::check_slice_in_bounds(
             bytes,
-            data_offset,
-            data_size,
+            key.data_offset,
+            key.data_size,
             &format!("resource data[{key_index}]"),
         )?;
         let data = bytes
-            .get(data_offset..(data_offset + data_size))
+            .get(key.data_offset..(key.data_offset + key.data_size))
             .ok_or_else(|| {
                 RimBinaryError::InvalidData(format!(
                     "resource data slice missing for keys[{key_index}]"
@@ -144,16 +80,16 @@ pub fn read_rim_from_bytes_with_options(
             })?
             .to_vec();
         resources.push(RimResource {
-            resref,
-            resource_type: rakata_core::ResourceTypeCode::from_raw_id(resource_type_id),
+            resref: key.resref,
+            resource_type: key.resource_type,
             data,
         });
     }
 
     let rim = Rim {
-        reserved_0x08,
-        reserved_0x14,
-        reserved_0x18,
+        reserved_0x08: header.reserved_0x08,
+        reserved_0x14: header.reserved_0x14,
+        reserved_0x18: header.reserved_0x18,
         resources,
     };
     crate::trace_debug!(
@@ -166,7 +102,8 @@ pub fn read_rim_from_bytes_with_options(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rim::write_rim_to_vec;
+    use crate::rim::{write_rim_to_vec, RimReadMode, FILE_HEADER_SIZE, RIM_MAGIC, RIM_VERSION_V10};
+    use rakata_core::ResRef;
 
     const TEST_RIM: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),

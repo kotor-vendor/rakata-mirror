@@ -36,9 +36,12 @@
 //! 0x1C..0x20  data_size    (u32)
 //! ```
 
+mod index;
+mod layout;
 mod reader;
 mod writer;
 
+pub use index::{RimIndex, RimIndexEntry};
 pub use reader::{
     read_rim, read_rim_from_bytes, read_rim_from_bytes_with_options, read_rim_with_options,
 };

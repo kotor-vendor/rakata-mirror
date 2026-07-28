@@ -2,7 +2,7 @@
 //!
 //! Lazy archive indexes read entry bytes on demand rather than slurping a
 //! whole file, so several of them need to read from one open handle at
-//! independent positions. [`SectionReader`] is that primitive: a
+//! independent positions. [`SectionReader`](crate::section_reader::SectionReader) is that primitive: a
 //! `(start, len)` window that presents itself as a standalone stream
 //! starting at zero.
 //!
@@ -13,7 +13,7 @@
 //!   file would silently corrupt each other's positions. Each window keeps
 //!   its own logical position and seeks the shared handle immediately before
 //!   every read.
-//! - **Windows nest.** [`SectionReader::section`] carves a sub-window out of
+//! - **Windows nest.** [`SectionReader::section`](crate::section_reader::SectionReader::section) carves a sub-window out of
 //!   an existing one against the same handle, which is what lets an archive
 //!   index open a nested archive stored at an offset inside its parent. A
 //!   save game is exactly this shape: per-module archives living at offsets

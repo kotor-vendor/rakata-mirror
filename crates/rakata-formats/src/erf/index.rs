@@ -7,7 +7,7 @@
 //! the localized strings, and both entry tables once, then reads an entry's
 //! bytes only when asked for them.
 //!
-//! Because the backing store is a [`SectionReader`], an index can be built
+//! Because the backing store is a [`SectionReader`](crate::section_reader::SectionReader), an index can be built
 //! over a window *inside* another archive. That is what makes a save game
 //! readable without unpacking it: per-module archives live at offsets inside
 //! `SAVEGAME.sav`, and [`ErfIndex::entry_section`] hands back the window to

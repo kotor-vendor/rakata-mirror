@@ -37,15 +37,38 @@
 //! 0x10..0x14  type_id      (u32; validated to u16 range)
 //! ```
 //!
+//! ## Compressed Variant (`.bzf`)
+//!
+//! The mobile ports ship the same archives with each payload individually
+//! LZMA-compressed. The container is otherwise identical, which is the
+//! awkward part: the signature is still `BIFF`, the header and tables are
+//! byte-for-byte the same shape, and the KEY still names the file `.bif`.
+//! Only the on-disk extension distinguishes them.
+//!
+//! ```text
+//! +------------------------------+ 0x0000
+//! | Header (20 bytes)            |  identical, signature still `BIFF`
+//! +------------------------------+ variable_table_offset
+//! | Variable resource table      |  data_size = UNCOMPRESSED length
+//! +------------------------------+ offsets from table
+//! | Payload: LZMA-alone stream   |  5-byte header, no length field
+//! |   0x00      properties byte  |    packs (pb * 5 + lp) * 9 + lc
+//! |   0x01..05  dictionary size  |    u32
+//! |   0x05..    compressed data  |    ends with an end-of-stream marker
+//! +------------------------------+
+//! ```
+//!
+//! An entry's *packed* extent is not stored anywhere. It runs from the
+//! entry's offset to wherever the next entry begins, with the last running
+//! to the end of the file. The uncompressed length in the table is what the
+//! decoder is told to produce.
+//!
 //! Notes:
 //! - Vanilla KotOR BIFs typically use only variable-resource entries
 //!   (`fixed_count == 0`), but files with fixed-table entries are accepted.
-//! - The mobile ports ship the same archives with LZMA-compressed payloads
-//!   under a `.bzf` extension. They carry the identical `BIFF` signature, and
-//!   the KEY still names them `.bif`, so the on-disk extension is the only
-//!   discriminator shipping data provides. Support is gated behind the crate
-//!   feature `bzf` and reached through [`BifIndex`], which takes the container
-//!   kind from the caller rather than guessing it from content.
+//! - Compressed archives are gated behind the crate feature `bzf` and read
+//!   through [`BifIndex`](crate::bif::BifIndex), which takes the container kind from the caller
+//!   rather than guessing it from content.
 
 mod index;
 mod layout;

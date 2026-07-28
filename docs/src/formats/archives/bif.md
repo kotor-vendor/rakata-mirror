@@ -5,8 +5,8 @@ BIFs are essentially giant, uncompressed data silos. Because they act as the raw
 ### At a Glance
 | Property | Value |
 |---|---|
-| **Extension(s)** | `.bif` |
-| **Magic Signatures** | `BIFF` (version `V1  `) |
+| **Extension(s)** | `.bif`, `.bzf` (compressed; mobile ports only) |
+| **Magic Signatures** | `BIFF` (version `V1  `) for both |
 | **Type** | Archive Blob Payload |
 | **Rust Reference** | [View `rakata_formats::Bif` in Rustdocs](/rakata/api/rakata_formats/bif/) |
 
@@ -14,10 +14,38 @@ BIFs are essentially giant, uncompressed data silos. Because they act as the raw
 
 The `rakata-formats` crate handles raw `Bif` parsing for you by reading the internal offset tables. However, developers very rarely interact with a raw `Bif` file on its own.
 - **Unified Access:** Typically, you'll use the `KeyFile` API (`rakata_extract::keyfile::KeyFile`), which automatically ties `.key` index files to their `.bif` data payloads so you don't have to map them yourself.
-- **Seek Performance:** To prevent loading 100MB+ binary files completely into memory just to read a tiny script, Rakata jumps directly to the exact file coordinate on your hard drive (via `KeyFile::read_resource_by_seek`), extracting only the single resource you specifically asked for!
+- **Seek Performance:** To prevent loading 100MB+ binary files completely into memory just to read a tiny script, Rakata parses the archive's entry table once, caches it, then jumps straight to the coordinate of the single resource you asked for. `models.bif` alone is nearly a gigabyte, so this is the difference between a lookup costing a hash probe and it costing the whole file.
 
-> [!TIP]
-> The compressed `BZF` BIF variant did not exist in the original 2003 PC version of the game. It was added much later by Aspyr for their modern iOS, Android, and Nintendo Switch ports simply to save storage space on mobile devices. While our parser can read the `BZF` layout, it falls slightly outside our core focus on the original PC version and hasn't been heavily tested against real mobile game files yet.
+## The Compressed Variant (`.bzf`)
+
+Compression did not exist in the original 2003 PC release. Aspyr added it for the modern mobile ports to save storage, and it is the one place the BIF format gets genuinely confusing, because **nothing inside the file says it is compressed**.
+
+| Property | Uncompressed | Compressed |
+|---|---|---|
+| Signature | `BIFF` / `V1  ` | `BIFF` / `V1  ` (identical) |
+| Header and tables | as documented above | byte-for-byte the same shape |
+| `data_size` in the table | the resource's length | the **uncompressed** length |
+| How the KEY names it | `data\2da.bif` | `data\2da.bif` (still `.bif`) |
+| On-disk filename | `2da.bif` | `2da.bzf` |
+
+The extension is the only discriminator that exists in shipping data. Everything else matches. That has a direct consequence for tooling: **compression has to be stated, not sniffed.** Rakata reads it from the path when opening a file, and requires it as an argument when reading from a window that has no filename attached.
+
+### Payload Layout
+
+Each resource is stored as its own LZMA-alone stream:
+
+```text
+0x00        properties byte     packs (pb * 5 + lp) * 9 + lc
+0x01..0x05  dictionary size     u32, little endian
+0x05..      compressed data     terminated by an end-of-stream marker
+```
+
+There is no length field in the stream, because the uncompressed length already lives in the entry table. And there is no *packed* length recorded anywhere: an entry's compressed extent runs from its offset to wherever the next entry begins, with the last one running to the end of the file. Trailing alignment inside that span is harmless, since the decoder stops at the end-of-stream marker.
+
+> [!NOTE]
+> **Ground truth and its limits.** The facts above are read from a shipping Android bundle (`com.aspyr.swkotor`), whose 26 compressed archives every one carry the `BIFF` signature. Rakata decodes all 26, each entry to its exact declared length. iOS and Switch are **unverified** and simply assumed to match.
+>
+> Two things worth flagging as inference rather than fact. Community references describe a `BZF ` signature; no file in the bundle uses it, so Rakata does not look for one. And the engine presumably swaps the extension when resolving a KEY entry on mobile, since the KEY says `.bif` and the disk says `.bzf`, but that path has not been traced in a mobile binary. The Ghidra project carries the Android builds, so it is auditable whenever someone wants to.
 
 ## Engine Audits & Decompilation
 

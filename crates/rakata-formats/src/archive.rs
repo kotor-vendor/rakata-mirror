@@ -9,7 +9,7 @@
 //!   on to the other sources it has.
 //! - **The table parses but an entry points outside the file.** Everything
 //!   else in the archive is still readable, so the index keeps going and
-//!   marks that one entry with an [`EntryDefect`]. Reading it returns the
+//!   marks that one entry with an [`EntryDefect`](crate::archive::EntryDefect). Reading it returns the
 //!   error; reading its neighbours works.
 //! - **A read fails at read time.** Already covered by the per-read
 //!   `Result`.

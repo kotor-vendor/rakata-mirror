@@ -6,8 +6,9 @@
 //! with the same message, by the other.
 //!
 //! Payload handling stays with the callers. That is where the two genuinely
-//! differ: the eager reader decompresses BZF payloads, while the index only
-//! records byte ranges and refuses BZF outright.
+//! differ: the eager reader slices uncompressed bytes out of a buffer, while
+//! the index reads an entry's extent on demand and decompresses it when the
+//! archive is a compressed one.
 
 use rakata_core::ResourceTypeCode;
 

@@ -17,9 +17,6 @@
 
 mod gff_helpers;
 
-/// Current implementation status for this crate.
-pub const PORT_STATUS: &str = "are-utc-uti-utp-utd-utm-uts-utt-utw-bootstrap";
-
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
 /// GameVfs-backed decoded views over typed generic models.

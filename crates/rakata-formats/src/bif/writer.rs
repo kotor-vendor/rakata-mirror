@@ -350,7 +350,7 @@ fn encode_bzf_payload(payload: &[u8]) -> Result<Vec<u8>, BifBinaryError> {
     out.extend_from_slice(&dictionary_size.to_le_bytes());
 
     let mut writer =
-        LzmaWriter::new_no_header(Cursor::new(Vec::new()), &options, false).map_err(|error| {
+        LzmaWriter::new_no_header(Cursor::new(Vec::new()), &options, true).map_err(|error| {
             BifBinaryError::InvalidData(format!(
                 "failed to initialize the payload encoder: {error}"
             ))

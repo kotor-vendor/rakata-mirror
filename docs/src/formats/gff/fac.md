@@ -31,6 +31,7 @@ Documented from Ghidra decompilation of `swkotor.exe` (K1 GOG build); see the [P
 | `CFactionManager::LoadReputationsFromSaveGame` | `0x0052bbe0` | `RepList` read; the `100`-baseline rebuild and `0`-`100` clamp |
 | `CFactionManager::GetIsNPCFaction` | `0x0052b280` | Global vs personal faction model |
 | `CFactionManager::CreateDefaultFactions` | `0x0052bce0` | Hardcoded default set used when no table loads |
+| `CFactionManager::LoadFactions` | `0x0052b490` | Fresh-game path (`repute.2da`); origin of the `FactionParentID` sentinel, see below |
 | `ExecuteCommandGetNearestObject` | `0x0054b550` | Reaction bands (`0`-`10` / `11`-`89` / `90`-`100`), corroborated by placeable/door/trigger usability checks |
 
 #### `FactionList` fields
@@ -38,12 +39,18 @@ Documented from Ghidra decompilation of `swkotor.exe` (K1 GOG build); see the [P
 | Field | Type | Meaning |
 |---|---|---|
 | `FactionName` | CExoString | Display/lookup name of the faction. |
-| `FactionParentID` | DWORD | Faction id of this faction's parent (faction hierarchy). |
+| `FactionParentID` | DWORD | Read and round-tripped, but never consulted: see [FactionParentID is a dead sentinel](#factionparentid-is-a-dead-sentinel) below. |
 | `FactionGlobal` | WORD | Whether the faction is global. On load, a missing `FactionGlobal` defaults to `1`. |
 
 A faction's own id is its position in `FactionList`; it is not stored on the element.
 
-**Global versus personal factions.** `FactionGlobal` flags whether a faction is one of the standard, shared factions (the set seeded from `repute.2da`) or a non-global one; when the field is absent on load it defaults to `1` (global). `FactionParentID` records a faction's parent in the hierarchy. At the script layer, `ChangeToStandardFaction` moves a creature into a standard faction (the engine validates the target id with `CFactionManager::GetIsNPCFaction` and refuses otherwise), while `ChangeFaction` moves it into another creature's faction; neither can change a player character's faction. When no faction table loads at all, the engine falls back to a small hardcoded default set (`CFactionManager::CreateDefaultFactions`) rather than reading `repute.2da`.
+**Global versus personal factions.** `FactionGlobal` flags whether a faction is one of the standard, shared factions (the set seeded from `repute.2da`) or a non-global one; when the field is absent on load it defaults to `1` (global). At the script layer, `ChangeToStandardFaction` moves a creature into a standard faction (the engine validates the target id with `CFactionManager::GetIsNPCFaction` and refuses otherwise), while `ChangeFaction` moves it into another creature's faction; neither can change a player character's faction. When no faction table loads at all, the engine falls back to a small hardcoded default set (`CFactionManager::CreateDefaultFactions`) rather than reading `repute.2da`.
+
+#### `FactionParentID` is a dead sentinel
+
+Every faction in a real save carries `0xFFFFFFFF` in this field, which looks like a "no parent" sentinel -- and it is one, but not a live one. `LoadFactionsFromSaveGame` reads `FactionParentID` unconditionally and copies it straight onto the in-memory faction record with no comparison, no branch, and no special case for `0xFFFFFFFF`. `SaveFactions` writes that same stored value straight back out: a pure round-trip, not a use. Nothing in the faction subsystem -- reputation lookups, faction-membership changes, the script-layer faction commands, anything with a `CFactionManager*` or `CSWSFaction*` in its signature -- ever reads the stored value back out for a lookup or a decision. There is no parent-child traversal anywhere in this engine build.
+
+The sentinel's origin is mundane: `LoadFactions`, the fresh-game path that seeds factions from `repute.2da` (as opposed to restoring them from a save), hardcodes `0xFFFFFFFF` for every faction it creates. Nothing downstream ever sets it to anything else, so it survives unchanged through every subsequent save and load. `FactionParentID` is best understood as vestigial infrastructure for a faction hierarchy the engine never implements, in the same family as this codebase's other confirmed-dead fields.
 
 #### `RepList` fields and the sparse-matrix rule
 

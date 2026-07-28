@@ -71,7 +71,7 @@ The active module's IFO carries the party roster in `Mod_PlayerList`: one full c
 
 Between modules the party can also live in a transient `pifo` (party-info) file: a GFF tagged `IFO `, written to the working directory by `StorePlayerCharacters` with the same `Mod_PlayerList`-of-creatures shape as a module roster. When it packs the party, `StorePlayerCharacters` stamps each player with the roster slot it was written to. `LoadCharacterFromIFO` normally reads a slot from the module's `Module` IFO, but the sentinel index `0xffffffff` switches it to `pifo` and reads back each player's stamped slot. That is how the party crosses a module boundary: staged to `pifo` on the way out, restored from it on the way in (before the destination module's roster exists), then rebuilt by `CreateParty`. The one call site that passes the sentinel is `LoadCharacterStart`; the module-roster path passes a real slot index instead.
 
-The engine can also write the primary player character as a standalone `Player` file in the `BIC ` character format (a `SaveCreature` snapshot behind a small header, written by `SavePrimaryPlayerInfo`; the format is Aurora's character record, also used by character generation and transport). That path is gated behind a global flag and does not run for ordinary single-player saves, so do not rely on a `Player.bic` being present. There is no matching `.bic` reader: on load, the primary player is pulled from the module roster (`LoadPrimaryPlayer` takes the module's primary-player index and hands off to `LoadCharacterFinish`), and any `Player` record is consumed through the same `Mod_PlayerList` creature-load path as a roster member, keyed by `ObjectId`.
+The engine can also write the primary player character as a standalone `Player` file in the `BIC ` character format (a `SaveCreature` snapshot behind a small header, written by `SavePrimaryPlayerInfo`; the format is Aurora's character record, also used by character generation and transport). That path is gated behind a global flag and does not run for ordinary single-player saves, so do not rely on a `Player.bic` being present. There is no matching `.bic` reader: on load, the primary player is pulled from the module roster (`LoadPrimaryPlayer` takes the module's primary-player index and hands off to `LoadCharacterFinish`), and any `Player` record is consumed through the same `Mod_PlayerList` creature-load path as a roster member, keyed by `ObjectId`. Don't confuse this with the unrelated `PC` file covered [below](#the-stray-pc-file-a-party-leader-swap-artifact-not-a-save-artifact) -- different format, different trigger, different purpose; they only share the same underlying `SaveCreature` serializer.
 
 ### The companion pool and the shared inventory
 
@@ -96,9 +96,17 @@ On the way out, `SaveCreature` briefly clears the creature's in-party flag (the 
 
 None of this applies to a creature that was never in the party. An ordinary NPC, a merchant, or a corpse has the flag clear throughout, and its `Gold` round-trips like any other field.
 
+### The stray `PC` file: a party-leader-swap artifact, not a save artifact
+
+A save can carry a fourth flat resource that has nothing to do with the deliberate ones below it: a bare `PC` (UTC, `SaveCreature`-shaped) GFF, in the same raw format as an `AVAILNPCn` companion snapshot. `CSWPartyTable::SwitchPlayerCharacter` writes it to `GAMEINPROGRESS:PC` the moment module content invokes the `SwitchPlayerCharacter` script action to hand control away from the born player character, and reads it back through the same path when control returns to the PC. It's a transient swap buffer for that one script action, not a save mechanism.
+
+It only ends up inside `SAVEGAME.sav` as a side effect of how the archive gets built: `StallEventSaveGame` (manual saves and quicksaves) and `DoPCAutosave` both import the *entire* `GAMEINPROGRESS:` working directory into the ERF, unconditionally, sweeping up whatever loose files happen to be sitting there. Nothing clears `GAMEINPROGRESS:` between saves within a session -- the whole directory is only wiped at session teardown (`CServerExoAppInternal::StopServices`, when you quit to the main menu or load a different game). So once a `SwitchPlayerCharacter` swap has fired anywhere in a play session, the `PC` file stays staged and gets archived into every save taken afterward: quicksave, manual save, or autosave alike, with no distinction between them.
+
+That rules `PC` out as a save-type discriminator. Its presence tracks session history -- has a leader-swap happened since the last full reset -- not which writer produced the file, and it is entirely unrelated to the `pifo` roster-staging file or the gated `Player` BIC record covered above; the three just happen to reuse the same `SaveCreature` serializer for otherwise-unconnected purposes. Don't read `PC`'s presence in a save as a sign of anything about how that save was made.
+
 ### Building and reading `SAVEGAME.sav`
 
-At save time, the engine imports the entire `GAMEINPROGRESS:` working directory into one ERF (`StallEventSaveGame`, via `CERFFile::ImportFiles`). The per-module ERFs already live in that working directory, so they land inside `SAVEGAME.sav` as nested resources, each keyed by its module resref under resource type `2057` (`sav`) — alongside the flat session resources that accumulate there too: the `REPUTE` faction table, the `AVAILNPC` companion snapshots, and the party `INVENTORY` (which is stored under the generic resource type `0`, so look it up by name).
+At save time, the engine imports the entire `GAMEINPROGRESS:` working directory into one ERF (`StallEventSaveGame`, via `CERFFile::ImportFiles`). The per-module ERFs already live in that working directory, so they land inside `SAVEGAME.sav` as nested resources, each keyed by its module resref under resource type `2057` (`sav`) — alongside the flat session resources that accumulate there too: the `REPUTE` faction table, the `AVAILNPC` companion snapshots, and the party `INVENTORY` (which is stored under the generic resource type `0`, so look it up by name). That import is a blanket sweep of the whole working directory, not a curated list, so an incidental leftover like the `PC` file above can ride along too; treat the three named resources as the resources you can rely on, not as a closed inventory of everything a `SAVEGAME.sav` might contain.
 
 Reading a module's state back is a two-level walk:
 
@@ -551,3 +559,16 @@ Located while closing the reserved-name class (proving no fourth slot name reach
 | `CServerExoApp::SaveGame` (thin wrapper over `CServerExoAppInternal::SaveGame`, dispatched from network message handlers) | `0x004ae6e0` |
 | `HandlePlayerToServerModuleMessage` / `HandleServerAdminToServerMessage` | `0x00524800` / `0x00528380` |
 | `CSWGuiSaveLoad::DeleteGame` | `0x006caa90` |
+
+Located while tracing the stray `PC` resource to `SwitchPlayerCharacter` (the writer/reader itself, `CSWPartyTable::SwitchPlayerCharacter` at `0x005667c0`, was already in this table from an earlier pass):
+
+| Function | Address |
+|----------|---------|
+| `ExecuteCommandSwitchPlayerCharacter` (nwscript action dispatch, sole caller of `SwitchPlayerCharacter`) | `0x00544910` |
+| `CSWPartyTable::GetFilename` (computes `AVAILNPC%d`; ruled out as the `PC` source) | `0x00563620` |
+| `CSWPartyTable::UpdateMembers` | `0x00565530` |
+| `CSWSPlayer::SaveServerCharacter` (multiplayer server-vault BIC writer; ruled out) | `0x005624c0` |
+| `CSWPartyTable::AddGameInProgress` / `RemoveGameInProgress` (reference-counted mount/unmount of the `GAMEINPROGRESS:` scratch directory) | `0x005638d0` / `0x00563950` |
+| `CServerExoAppInternal::StopServices` (nukes `GAMEINPROGRESS:` at session teardown -- the only place a stray `PC` file is ever cleared) | `0x004b7e25` |
+| `CServerExoAppInternal::DoModuleEnterSaveCleanup` (prunes stale nested-module entries in `GAMEINPROGRESS:`; unrelated to `PC`, recorded to clarify what does and doesn't get cleaned there) | `0x004b23ea` |
+| `CServerExoAppInternal::LoadModule` (a second `LoadModule` address found in this pass; the address recorded earlier in this table for `CSWSModule::LoadModule`, `0x004b95b0`, was found in an earlier session under a different class-qualified name -- likely a caller/callee pair rather than a conflict, not reconciled) | `0x004b98e0` |

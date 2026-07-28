@@ -96,6 +96,8 @@ On the way out, `SaveCreature` briefly clears the creature's in-party flag (the 
 
 None of this applies to a creature that was never in the party. An ordinary NPC, a merchant, or a corpse has the flag clear throughout, and its `Gold` round-trips like any other field.
 
+A benched companion's `AVAILNPCn` snapshot falls into that same clear-flag case, but the reason is worth spelling out: `GetNPCObject` constructs a brand-new `CSWSCreature` (the in-party flag starts clear, same as any fresh object) and loads the companion's `AVAILNPCn` GFF through `LoadFromTemplate` before anything downstream has a chance to set the flag. So a rejoining companion's `Gold` reads back normally, not skipped the way an active member's is. It doesn't linger as personal currency once they're active, though: `AddMember` immediately calls `TransferInventory` on the freshly-spawned creature, which folds that just-loaded `Gold` straight into `PT_GOLD` (and moves their items into the party stash in the same call) before the in-party flag is set to `1`. First-time recruitment works the same way -- `AddNPC` calls the identical `TransferInventory`, so whatever starting gold a companion's `.utc` template carries gets folded into the pool the moment they're recruited, not kept as a standing balance. `AVAILNPCn`'s `Gold` field isn't a companion's personal account; it's a one-shot amount consumed the instant they go active. (Worth flagging, not confirmed as a bug: `TransferInventory` doesn't appear to zero the source creature's own `gold` member after folding it in, which would matter if the same live object were folded twice without an intervening reload -- not traced further here.)
+
 ### The stray `PC` file: a party-leader-swap artifact, not a save artifact
 
 A save can carry a fourth flat resource that has nothing to do with the deliberate ones below it: a bare `PC` (UTC, `SaveCreature`-shaped) GFF, in the same raw format as an `AVAILNPCn` companion snapshot. `CSWPartyTable::SwitchPlayerCharacter` writes it to `GAMEINPROGRESS:PC` the moment module content invokes the `SwitchPlayerCharacter` script action to hand control away from the born player character, and reads it back through the same path when control returns to the PC. It's a transient swap buffer for that one script action, not a save mechanism.
@@ -608,3 +610,11 @@ Located while tracing the `.rsv` intermediate module format through the extensio
 | `CExoBase::GetResTypeFromExtension` (thin forwarder to the `Internal` version above) | `0x005e6670` |
 | `CServerExoAppInternal::SetEstimatedSaveSize` | `0x004b5f90` |
 | `CExoResMan::GetResTypeFromFile` | `0x00406650` |
+
+Located while tracing the Gold read gate through the benched-companion rejoin path:
+
+| Function | Address |
+|----------|---------|
+| `CSWPartyTable::AddMember` | `0x00565620` |
+| `CSWGuiPartySelection::AcceptParty` | `0x006be560` |
+| `CSWVirtualMachineCommands::ExecuteCommandSpawnAvailableNPC` | `0x00543ed0` |

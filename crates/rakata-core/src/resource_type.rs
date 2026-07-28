@@ -77,6 +77,8 @@ define_resource_types! {
     Are => { ext: "are", type_id: 2012 },
     /// Dialogue (`.dlg`) GFF generic.
     Dlg => { ext: "dlg", type_id: 2029 },
+    /// Faction table (`.fac`) GFF generic.
+    Fac => { ext: "fac", type_id: 2038 },
     /// Module instance (`.git`) GFF generic.
     Git => { ext: "git", type_id: 2023 },
     /// Module info (`.ifo`) GFF generic.

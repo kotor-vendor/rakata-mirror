@@ -80,6 +80,7 @@ fn detect_by_first4(first4: [u8; 4]) -> Option<ResourceType> {
         b"GFF " => ResourceType::Gff,
         b"ARE " => ResourceType::Are,
         b"DLG " => ResourceType::Dlg,
+        b"FAC " => ResourceType::Fac,
         b"GIT " => ResourceType::Git,
         b"IFO " => ResourceType::Ifo,
         b"JRL " => ResourceType::Jrl,
@@ -127,6 +128,7 @@ mod tests {
         assert_eq!(detect_resource_type(b"UTC \0\0", None), ResourceType::Utc);
         assert_eq!(detect_resource_type(b"UTI \0\0", None), ResourceType::Uti);
         assert_eq!(detect_resource_type(b"ARE \0\0", None), ResourceType::Are);
+        assert_eq!(detect_resource_type(b"FAC \0\0", None), ResourceType::Fac);
     }
 
     #[test]

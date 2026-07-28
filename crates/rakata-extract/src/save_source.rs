@@ -6,18 +6,30 @@
 //!
 //! ```text
 //! SAVEGAME.sav
-//! +- REPUTE      (FAC)   the whole-session faction table, never per-module
-//! +- AVAILNPC0-8 (UTC)   one snapshot per recruited companion
-//! +- INVENTORY   (type 0) the party's shared stash
-//! +- danm13      (type 2057) -+- Module (IFO)
-//! +- tar_m02aa   (type 2057)  +- danm13  (ARE)
-//! +- ...                      +- danm13  (GIT)
+//! +- REPUTE      (FAC)      the whole-session faction table, never per-module
+//! +- AVAILNPC0-8 (UTC)      one snapshot per recruited companion
+//! +- INVENTORY   (type 0)   the party's shared stash
+//! +- tar_m02aa   (type 2057) -+- Module (IFO)
+//! +- tar_m02af   (type 2057)  +- m02aa  (ARE)
+//! +- ...                      +- m02aa  (GIT)
 //! ```
 //!
 //! Each nested archive is keyed by its module resref under resource type
 //! `2057`, and carries only the three resources the engine re-saves: the
 //! module info, the area static, and the dynamic object state. Everything else
 //! a module needs still comes from the install.
+//!
+//! Two things about that layout catch people out. The archive is named after
+//! the *module* while the `ARE` and `GIT` inside it are named after the
+//! *area*, and the area name is not derivable from the module name: across a
+//! late-game save, `ebo_m41aa` holds area `m12aa`, `liv_m99aa` holds `m50aa`,
+//! and `unk_m41ag` holds `152unk`. Look the archive up by module, then probe
+//! it with whatever resref the caller asked for.
+//! And the flat set above is not closed: both save writers sweep the whole
+//! working directory into the archive, so files staged there by unrelated
+//! engine paths ride along. A `PC` creature snapshot left behind by a
+//! party-swap script action is the known case, and it can appear in a save of
+//! any kind.
 //!
 //! Nothing here reads a payload. The outer archive is indexed from disk and
 //! each nested archive is indexed through a window over bytes the outer index

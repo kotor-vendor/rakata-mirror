@@ -112,12 +112,21 @@ Module composition handles one module's archives. The next layer up is the insta
 
 From highest priority to lowest:
 
+**0. Mounted save** (`mount_save`, when a save is mounted) \
 **1. Caller-pushed extra overrides** (in push order, last pushed wins) \
 **2. Active module** (the single `CompositeModule` mounted via `load_module`) \
 **3. `Override/` directory** (loose files under the install root) \
 **4. `chitin.key` / BIFs** (the base game corpus)
 
-A future save tier ([Codeberg #28](https://codeberg.org/Synchro/rakata/issues/28)) will sit above the active module when it lands; the slot is already designed in.
+### The Save Tier
+
+Saved state is the player's actual world, so it outranks anything the install ships. Inside the tier, the loaded module's saved copies are checked first, then the save's flat session resources.
+
+The tier only shadows what a save actually stores, and only for the module currently loaded. A save carries state for **every** module the player visited, but the engine only puts a module's saved state in play once that module loads, so serving all of it at once would shadow install content for modules the player never entered. Everything else a module needs -- scripts, dialogue, layouts, blueprints -- keeps resolving from the module tier and below exactly as it would with no save mounted.
+
+Two layout details matter when reading the tier's code. The nested archive is keyed by *module* resref while the `ARE` and `GIT` inside it are named after the *area*, and the area name is not derivable from the module name: in a late-game save `ebo_m41aa` holds area `m12aa`, `liv_m99aa` holds `m50aa`, and `unk_m41ag` holds `152unk`. So the tier looks the archive up by module, then probes it with whatever resref the caller asked for. And the flat session set is open rather than fixed: both save writers sweep the whole working directory into the archive, so incidental files land there too (see the [save game](save/index.md) pages).
+
+Mounting a save does **not** load a module, and `unmount_save` is independent of `unload_module`. Pairing them is the caller's decision, which keeps the VFS free of save-loading policy.
 
 ### Why Tiers, Not a Flat Search
 
@@ -125,7 +134,11 @@ The engine maintains a single active module at a time, mounted explicitly when t
 
 ### Resolution vs Enumeration
 
-`resolve` answers the engine question: one resref, one winner, tier precedence applies. Catalogue tooling (asset browsers, corpus surveys) needs the opposite shape: every resource of a given type, including every module under `modules/`, with no false "one answer wins" precedence. `GameVfs::for_each_resource(type, callback)` and `for_each_resource_pair(primary, companion, callback)` cover that case. They walk every tier including every module's archives transiently, yielding a typed `ResourceOrigin` for each hit so the caller knows which tier (chitin, override, extra override, or which module) the bytes came from.
+`resolve` answers the engine question: one resref, one winner, tier precedence applies. Catalogue tooling (asset browsers, corpus surveys) needs the opposite shape: every resource of a given type, including every module under `modules/`, with no false "one answer wins" precedence. `GameVfs::for_each_resource(type, callback)` and `for_each_resource_pair(primary, companion, callback)` cover that case. They walk every tier including every module's archives transiently, yielding a typed `ResourceOrigin` for each hit so the caller knows which tier (save, chitin, override, extra override, or which module) the bytes came from.
+
+Enumeration's contract is *the set of resources `resolve` can currently return*, which is what keeps the two from drifting apart. With a save mounted that means the save's flat session resources appear, and the loaded module's saved copies appear **instead of** the install's -- one entry per resource, never both.
+
+Saved copies belonging to modules that are *not* loaded are left out, permanently. No `resolve` call returns them, so reporting them would not make enumeration more complete; it would answer a different question. That question is also not expressible in this shape, because resrefs are not unique inside a save: one late-game save holds two visited modules that each store a different area named `m12aa`, and a flat `(resref, bytes)` stream can only carry one of them. Per-module saved state is a structural question, and the save-domain crate's mounted-save view is where it belongs. `GameVfs::enumeration_exclusions()` names what is being skipped so a caller can tell "the save has nothing for that module" from "enumeration did not look".
 
 ### Catalogue Primitives
 

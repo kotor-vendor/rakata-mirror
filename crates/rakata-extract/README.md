@@ -8,10 +8,11 @@ Higher-level lookup composition built on `rakata-formats` and `rakata-core`. Han
 
 ## Key Features
 
-- **`GameVfs`**: Owned, tiered resource VFS mounted on a game install. Walks tiers in engine-correct precedence order: caller-pushed extra overrides → active module → `Override/` directory → `chitin.key` / BIFs. Built via `GameVfs::from_game_root(path)` for real installs or `GameVfs::new()` for synthetic / test setups.
+- **`GameVfs`**: Owned, tiered resource VFS mounted on a game install. Walks tiers in engine-correct precedence order: mounted save → caller-pushed extra overrides → active module → `Override/` directory → `chitin.key` / BIFs. Built via `GameVfs::from_game_root(path)` for real installs or `GameVfs::new()` for synthetic / test setups.
   - **Engine-shape resolution**: `vfs.resolve(&resref, type)` walks the tier ladder and returns the first hit with typed `ResolutionProvenance`.
   - **Module lifecycle**: `load_module(name)` / `unload_module()` / `active_module()` mount one module at a time, matching engine semantics.
-  - **Install-wide enumeration**: `for_each_resource(type, callback)` and `for_each_resource_pair(primary, companion, callback)` iterate every tier including every module under `modules/`, yielding typed `ResourceOrigin` for each hit. Used by catalogue tools (asset browsers, corpus surveys).
+  - **Save lifecycle**: `mount_save(path)` / `unmount_save()` / `mounted_save()` put a save's resources on top. Takes the `SAVEGAME.sav` path, not the save folder. Mounting does not load a module, and the two lifecycles are independent.
+  - **Install-wide enumeration**: `for_each_resource(type, callback)` and `for_each_resource_pair(primary, companion, callback)` iterate every tier including every module under `modules/`, yielding typed `ResourceOrigin` for each hit. Used by catalogue tools (asset browsers, corpus surveys). Enumeration covers what `resolve` can currently return; `enumeration_exclusions()` names the saved module state deliberately left out of that set.
   - **Catalogue primitives**: `list_modules()`, `open_module(name)`, `has_module(name)`, `module_files(name)`, `modules_dir()` for tools that want to inspect or iterate the module catalogue without committing to a mount. `load_module_at(directory, name)` mounts from an arbitrary directory for testing or mod-development workflows.
 - **`CompositeModule`**: Module content split across multiple archive files presented as a single read surface, with `iter_resources(type)` for direct per-module iteration.
 - **`Capsule`**: Unified read interface over `ERF` and `RIM` archives.
@@ -23,4 +24,6 @@ Higher-level lookup composition built on `rakata-formats` and `rakata-core`. Han
 
 ## Out of Scope
 
-Game-installation detection / probing -- downstream consumers own platform-specific discovery (Steam libraries, GOG paths, Linux Wine prefixes, etc.). The future save tier (`#28`) sits above the active module in the same precedence ladder when it lands.
+Game-installation detection / probing -- downstream consumers own platform-specific discovery (Steam libraries, GOG paths, Linux Wine prefixes, etc.).
+
+The save *domain* also lives elsewhere. This crate mounts a save's bytes and serves them through the tier ladder; the folder model (which file in a save folder is the archive, what the sidecars are called, how a folder name encodes a slot), the sidecar typed views, and per-module saved state all belong to the save crate above it.

@@ -4,17 +4,27 @@
 //! [`GameVfs`] mounts a game install with [`GameVfs::from_game_root`]
 //! (loading `chitin.key` and the `Override/` directory) and walks
 //! tiers from highest to lowest precedence to satisfy each
-//! `(resref, type)` query. The active module tier and a future save
-//! tier slot in at the top.
+//! `(resref, type)` query.
 //!
 //! ## Tier precedence (highest first)
+//! 0. Mounted save ([`GameVfs::mount_save`]), when one is mounted.
+//!    Saved state is the player's actual world, so it outranks
+//!    anything the install ships. Within the tier, the loaded
+//!    module's saved `IFO` / `ARE` / `GIT` come first, then the
+//!    save's flat session resources.
 //! 1. Extra overrides (caller-pushed [`OverrideSource`]s; last pushed
 //!    wins among them) via [`GameVfs::push_override`] /
 //!    [`GameVfs::with_override`].
 //! 2. Active module (composite of `.rim`, `_s.rim`, `_dlg.erf`,
-//!    `.mod`). Public load API arrives in a follow-up phase.
+//!    `.mod`) via [`GameVfs::load_module`].
 //! 3. Install `Override/` directory ([`OverrideSource::load_from_directory`]).
 //! 4. `chitin.key` / BIFs (seek-based read through [`Chitin`]).
+//!
+//! The save tier only shadows the module resources a save actually
+//! stores, and only for the module currently loaded. Everything else
+//! a module needs (scripts, dialogue, layouts, blueprints) keeps
+//! resolving from tier 2 and below exactly as it would with no save
+//! mounted.
 //!
 //! ## Sidecar Helpers
 //! - [`GameVfs::resolve_texture_with_txi`] resolves a texture and
@@ -44,6 +54,7 @@ use rakata_core::fs::find_case_insensitive_directory;
 
 use rakata_core::{ResRef, ResRefError};
 use rakata_core::{ResourceId, ResourceType, ResourceTypeCode};
+use rakata_formats::erf::ErfBinaryError;
 use rakata_formats::{
     read_dds_from_bytes, read_mdl_from_bytes, read_tga_from_bytes, read_tpc_from_bytes, Mdl,
     MdlError, Tpc, TpcBinaryError,
@@ -52,6 +63,7 @@ use thiserror::Error;
 
 use crate::chitin::{Chitin, ChitinError};
 use crate::composite_module::{CompositeModule, CompositeModuleError, CompositeModuleSource};
+use crate::save_source::SaveSource;
 
 use crate::util::{cmp_ascii_case_insensitive, trace_debug, trace_warn};
 
@@ -110,6 +122,13 @@ pub enum ResolutionProvenance {
         /// Packed resource ID selected from KEY table.
         resource_id: ResourceId,
     },
+    /// Resource came from the mounted save game.
+    Save {
+        /// Set when the hit came from a saved module's nested archive,
+        /// naming the module it was stored under. `None` for the save's
+        /// flat session resources.
+        module: Option<ResRef>,
+    },
 }
 
 impl ResolutionProvenance {
@@ -119,7 +138,13 @@ impl ResolutionProvenance {
             Self::Override => true,
             Self::Composite(_) => false,
             Self::KeyBif { .. } => false,
+            Self::Save { .. } => false,
         }
+    }
+
+    /// Returns `true` when this hit came from the mounted save.
+    pub fn is_save(self) -> bool {
+        matches!(self, Self::Save { .. })
     }
 }
 
@@ -497,6 +522,7 @@ pub struct GameVfs {
     override_dir: OverrideSource,
     extra_overrides: Vec<OverrideSource>,
     active_module: Option<CompositeModule>,
+    save: Option<SaveSource>,
 }
 
 impl GameVfs {
@@ -537,6 +563,7 @@ impl GameVfs {
             override_dir,
             extra_overrides: Vec::new(),
             active_module: None,
+            save: None,
         })
     }
 
@@ -626,6 +653,51 @@ impl GameVfs {
         if let Some(_m) = self.active_module.take() {
             trace_debug!(module = _m.module_root(), "active module unmounted");
         }
+    }
+
+    /// Mounts a save game's archive as the top resolution tier.
+    ///
+    /// `path` points at the save's `SAVEGAME.sav`; locating that file inside a
+    /// save folder belongs to the save domain, not here.
+    ///
+    /// Mounting does **not** load a module. A save carries state for every
+    /// module the player visited, and the engine only puts a module's saved
+    /// state in play once that module is loaded, so pairing a mount with
+    /// [`Self::load_module`] is the caller's decision. Until a module is
+    /// loaded, only the save's flat session resources resolve.
+    ///
+    /// Idempotent: mounting again replaces whatever save was mounted before.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameVfsError::SaveMount`] when the archive cannot be opened
+    /// or its tables will not parse. A save with damaged *entries* still
+    /// mounts; inspect [`SaveSource::is_damaged`] for that.
+    #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(path = %path.as_ref().display())))]
+    pub fn mount_save(&mut self, path: impl AsRef<Path>) -> Result<(), GameVfsError> {
+        let path = path.as_ref();
+        let save = SaveSource::open(path).map_err(|source| GameVfsError::SaveMount {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        trace_debug!(modules = save.module_count(), "save mounted");
+        self.save = Some(save);
+        Ok(())
+    }
+
+    /// Unmounts the save tier, restoring pre-mount resolution.
+    ///
+    /// Independent of module state: a module loaded while the save was mounted
+    /// stays loaded and keeps resolving from `modules/`.
+    pub fn unmount_save(&mut self) {
+        if self.save.take().is_some() {
+            trace_debug!("save unmounted");
+        }
+    }
+
+    /// Returns the mounted save, when one is mounted.
+    pub fn mounted_save(&self) -> Option<&SaveSource> {
+        self.save.as_ref()
     }
 
     /// Opens a module by name without touching `active_module`.
@@ -840,6 +912,14 @@ impl GameVfs {
     /// root and there are modules to enumerate; an empty
     /// `extra_overrides` and missing `chitin` / `override_dir`
     /// surface as zero callback calls, not an error.
+    ///
+    /// A mounted save is **not** enumerated, so this can disagree with
+    /// [`Self::resolve`] while one is mounted. Enumeration answers "what does
+    /// this install contain", and a save's contents are neither: its module
+    /// state is scoped to whichever module is loaded, and enumerating every
+    /// visited module's saved copies would report resources that no single
+    /// resolution would ever return. Whatever a save-aware enumeration should
+    /// mean is undecided and has no consumer yet.
     pub fn for_each_resource<F>(
         &self,
         resource_type: ResourceType,
@@ -1086,6 +1166,69 @@ impl GameVfs {
         resource_type: ResourceTypeCode,
         module: Option<&'a CompositeModule>,
     ) -> Option<GameVfsResult<'a>> {
+        // Tier 0: the mounted save. Saved state is the player's actual world,
+        // so it outranks everything the install ships.
+        if let Some(save) = &self.save {
+            // The loaded module's saved copies first. A save holds state for
+            // every module visited, so this is scoped to the module in play:
+            // serving all of them would shadow install content for modules the
+            // player never loaded. The nested archive is keyed by module name
+            // while the ARE and GIT inside it are named after the *area*, so
+            // the archive is found by module and then probed with the caller's
+            // resref rather than assuming the two agree.
+            if let Some(module) = module {
+                if let Ok(module_ref) = ResRef::new(module.module_root()) {
+                    if let Some(nested) = save.module(&module_ref) {
+                        match nested.resolve(resref, resource_type) {
+                            Ok(Some(data)) => {
+                                trace_debug!(
+                                    source = "save_module",
+                                    data_len = data.len(),
+                                    "resolver hit"
+                                );
+                                return Some(GameVfsResult {
+                                    provenance: ResolutionProvenance::Save {
+                                        module: Some(module_ref),
+                                    },
+                                    resref: *resref,
+                                    resource_type,
+                                    data: Cow::Owned(data),
+                                });
+                            }
+                            Ok(None) => {}
+                            Err(error) => {
+                                trace_warn!(
+                                    error = %error,
+                                    "saved module resource unreadable; falling through"
+                                );
+                                let _ = &error;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Then the save's flat session resources. This set is not closed:
+            // both save writers sweep the whole working directory, so files
+            // staged there by other engine paths ride along into the archive.
+            match save.resolve(resref, resource_type) {
+                Ok(Some(data)) => {
+                    trace_debug!(source = "save", data_len = data.len(), "resolver hit");
+                    return Some(GameVfsResult {
+                        provenance: ResolutionProvenance::Save { module: None },
+                        resref: *resref,
+                        resource_type,
+                        data: Cow::Owned(data),
+                    });
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    trace_warn!(error = %error, "save resource unreadable; falling through");
+                    let _ = &error;
+                }
+            }
+        }
+
         // Tier 1: extra overrides, last-pushed wins.
         for source in self.extra_overrides.iter().rev() {
             if let Some(data) = source.resolve(resref, resource_type) {
@@ -1395,6 +1538,15 @@ pub enum GameVfsError {
     ModuleNotFound {
         /// Requested module name.
         name: String,
+    },
+    /// The save archive could not be opened or indexed.
+    #[error("failed to mount save archive `{}`: {source}", path.display())]
+    SaveMount {
+        /// Archive path that failed to mount.
+        path: PathBuf,
+        /// Underlying archive error.
+        #[source]
+        source: ErfBinaryError,
     },
 }
 
@@ -1965,6 +2117,218 @@ mod tests {
             assert!(source
                 .resolve(&blaster, ResourceTypeCode::from(ResourceType::Uti))
                 .is_none());
+        }
+    }
+
+    /// The save tier against a real fixture save.
+    ///
+    /// `000007 - Game6` holds saved state for exactly one module,
+    /// `tar_m02af`, whose nested archive carries an `ARE` and a `GIT` named
+    /// after the *area* (`m02af`) plus a `Module` `IFO`. The tests below pair
+    /// it with a synthetic install module of the same name so the saved
+    /// copies have static counterparts to shadow.
+    mod save_tier {
+        use std::fs;
+
+        use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
+        use tempfile::TempDir;
+
+        use crate::game_vfs::{GameVfs, ResolutionProvenance};
+
+        const SAVE: &str = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/saves/000007 - Game6/SAVEGAME.sav"
+        );
+        const MODULE: &str = "tar_m02af";
+        const AREA: &str = "m02af";
+
+        const STATIC_GIT: &[u8] = b"static git from the install";
+        const STATIC_ARE: &[u8] = b"static are from the install";
+        const STATIC_DLG: &[u8] = b"static dialogue from the install";
+
+        fn resref(value: &str) -> ResRef {
+            ResRef::new(value).expect("test resref is valid")
+        }
+
+        fn code(kind: ResourceType) -> ResourceTypeCode {
+            ResourceTypeCode::from(kind)
+        }
+
+        /// Builds an install module carrying static versions of the two
+        /// resources the save also stores, plus one the save does not.
+        fn install_module() -> TempDir {
+            let dir = tempfile::tempdir().expect("temp dir");
+            let mut rim = rakata_formats::Rim::new();
+            rim.push_resource(resref(AREA), code(ResourceType::Git), STATIC_GIT.to_vec());
+            rim.push_resource(resref(AREA), code(ResourceType::Are), STATIC_ARE.to_vec());
+            rim.push_resource(
+                resref("greeting"),
+                code(ResourceType::Dlg),
+                STATIC_DLG.to_vec(),
+            );
+            let bytes = rakata_formats::write_rim_to_vec(&rim).expect("rim bytes");
+            fs::write(dir.path().join(format!("{MODULE}.rim")), bytes).expect("write module rim");
+            dir
+        }
+
+        fn mounted() -> (GameVfs, TempDir) {
+            let dir = install_module();
+            let mut vfs = GameVfs::new();
+            vfs.mount_save(SAVE).expect("fixture save mounts");
+            vfs.load_module_at(dir.path(), MODULE)
+                .expect("synthetic module loads");
+            (vfs, dir)
+        }
+
+        #[test]
+        fn mounting_a_save_does_not_load_a_module() {
+            let mut vfs = GameVfs::new();
+            vfs.mount_save(SAVE).expect("fixture save mounts");
+
+            assert!(vfs.active_module().is_none());
+            assert_eq!(
+                vfs.mounted_save().expect("save is mounted").module_count(),
+                1
+            );
+        }
+
+        #[test]
+        fn saved_module_state_shadows_the_installs_static_copies() {
+            let (vfs, _dir) = mounted();
+
+            for kind in [ResourceType::Git, ResourceType::Are] {
+                let hit = vfs
+                    .resolve(&resref(AREA), code(kind))
+                    .unwrap_or_else(|| panic!("{kind:?} resolves"));
+
+                assert_eq!(
+                    hit.provenance,
+                    ResolutionProvenance::Save {
+                        module: Some(resref(MODULE))
+                    },
+                    "{kind:?} should come from the save"
+                );
+                assert_ne!(
+                    hit.data.as_ref(),
+                    STATIC_GIT,
+                    "{kind:?} should not be the install's copy"
+                );
+                assert_ne!(hit.data.as_ref(), STATIC_ARE);
+            }
+        }
+
+        #[test]
+        fn the_saved_module_info_shadows_by_its_own_resref() {
+            // The IFO is stored as `Module` inside the nested archive rather
+            // than under the area name the ARE and GIT use.
+            let (vfs, _dir) = mounted();
+
+            let hit = vfs
+                .resolve(&resref("module"), code(ResourceType::Ifo))
+                .expect("saved module info resolves");
+
+            assert!(hit.provenance.is_save());
+        }
+
+        #[test]
+        fn module_resources_the_save_does_not_store_fall_through() {
+            let (vfs, _dir) = mounted();
+
+            let hit = vfs
+                .resolve(&resref("greeting"), code(ResourceType::Dlg))
+                .expect("dialogue resolves");
+
+            assert_eq!(hit.data.as_ref(), STATIC_DLG);
+            assert!(
+                !hit.provenance.is_save(),
+                "a save stores no dialogue, so this must come from the module"
+            );
+        }
+
+        #[test]
+        fn flat_session_resources_resolve_without_a_loaded_module() {
+            let mut vfs = GameVfs::new();
+            vfs.mount_save(SAVE).expect("fixture save mounts");
+
+            let hit = vfs
+                .resolve(&resref("repute"), code(ResourceType::Fac))
+                .expect("faction table resolves");
+
+            assert_eq!(hit.provenance, ResolutionProvenance::Save { module: None });
+            assert!(!hit.data.is_empty());
+        }
+
+        #[test]
+        fn saved_module_state_stays_hidden_until_its_module_is_loaded() {
+            let mut vfs = GameVfs::new();
+            vfs.mount_save(SAVE).expect("fixture save mounts");
+
+            // A save holds state for every module visited. Serving it without
+            // the module loaded would shadow install content for modules the
+            // player never entered.
+            assert!(vfs
+                .resolve(&resref(AREA), code(ResourceType::Git))
+                .is_none());
+        }
+
+        #[test]
+        fn unmounting_restores_the_installs_copies_and_keeps_the_module() {
+            let (mut vfs, _dir) = mounted();
+
+            vfs.unmount_save();
+
+            let hit = vfs
+                .resolve(&resref(AREA), code(ResourceType::Git))
+                .expect("static git resolves again");
+            assert_eq!(hit.data.as_ref(), STATIC_GIT);
+            assert!(vfs.mounted_save().is_none());
+            assert_eq!(vfs.active_module(), Some(MODULE));
+        }
+
+        #[test]
+        fn unloading_the_module_leaves_the_save_mounted() {
+            let (mut vfs, _dir) = mounted();
+
+            vfs.unload_module();
+
+            assert!(vfs.mounted_save().is_some());
+            assert!(vfs
+                .resolve(&resref("repute"), code(ResourceType::Fac))
+                .is_some_and(|hit| hit.provenance.is_save()));
+            // With no module loaded the saved module state goes out of scope
+            // again, and the install module is gone with it.
+            assert!(vfs
+                .resolve(&resref(AREA), code(ResourceType::Git))
+                .is_none());
+        }
+
+        #[test]
+        fn mounting_a_second_save_replaces_the_first() {
+            let mut vfs = GameVfs::new();
+            vfs.mount_save(SAVE).expect("first mount");
+            vfs.mount_save(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../fixtures/saves/000000 - QUICKSAVE/SAVEGAME.sav"
+            ))
+            .expect("second mount");
+
+            assert_eq!(
+                vfs.mounted_save().expect("save is mounted").module_count(),
+                4
+            );
+        }
+
+        #[test]
+        fn a_failed_mount_leaves_the_previous_save_in_place() {
+            let temp = tempfile::tempdir().expect("temp dir");
+            let bogus = temp.path().join("SAVEGAME.sav");
+            fs::write(&bogus, b"not an archive").expect("write bogus archive");
+
+            let mut vfs = GameVfs::new();
+            vfs.mount_save(SAVE).expect("fixture save mounts");
+            vfs.mount_save(&bogus).expect_err("bogus archive rejected");
+
+            assert!(vfs.mounted_save().is_some());
         }
     }
 }

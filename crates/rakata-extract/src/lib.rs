@@ -20,6 +20,8 @@ pub mod file;
 pub mod game_vfs;
 /// KEY/BIF extraction primitives.
 pub mod keyfile;
+/// Save-game archive mounting.
+pub mod save_source;
 /// Talktable (`TLK`) extraction primitives.
 pub mod talktable;
 /// GameVfs-backed lazy 2DA table cache for decoders.
@@ -81,6 +83,10 @@ pub use game_vfs::TpcWithTxiHandoffResult;
 pub use keyfile::KeyFile;
 /// Errors returned by KEY/BIF primitives.
 pub use keyfile::KeyFileError;
+/// A nested module archive that could not be indexed.
+pub use save_source::SaveModuleDefect;
+/// A mounted save game's archive contents.
+pub use save_source::SaveSource;
 /// Read-only TLK lookup wrapper.
 pub use talktable::TalkTable;
 /// Errors returned by talktable primitives.

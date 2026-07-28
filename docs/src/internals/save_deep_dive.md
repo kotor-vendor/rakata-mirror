@@ -116,6 +116,32 @@ Reading a module's state back is a two-level walk:
 
 The party table and global variables go into the same working directory at save time (`CSWPartyTable::Save`, `CSWGlobalVariableTable::Save`), which is why `PARTYTABLE.res` and `GLOBALVARS.res` also sit loose in the folder. Those loose copies are what the engine reads back for global session state.
 
+### The `.rsv` intermediate format: module state before packaging
+
+The `GAMEINPROGRESS` working directory holds more than the flat session resources. Each visited module's runtime state lives there as a standalone `.rsv` file before it is bundled into `SAVEGAME.sav`.
+
+The `.rsv` extension maps to resource type `RSV` (`0x0bc1`), registered in the engine's extension table (`CExoBaseInternal::CreateResourceExtensionTable`). It sits alongside the other extensions (`.sav`, `.nwm`, `.mod`, and dozens more) in a linear lookup table that `GetResTypeFromExtension` and `GetResourceExtension` walk.
+
+**Where they come from.** When you leave a module, `StoreCurrentModule` snapshots the module state into `GAMEINPROGRESS`. The engine writes a per-module ERF through the same save pipeline (`CSWSModule::SaveModuleStart` / `SaveModuleInProgress` / `SaveModuleFinish`) that produces the nested ERFs inside `SAVEGAME.sav`. These ERFs land as `<resref>.rsv` files in the working directory, one per visited module, carrying the same three resources (`IFO`, `ARE`, `GIT`) as the packaged copies. A file dropped into `GAMEINPROGRESS` between transitions lands in the snapshot the same way.
+
+**How the engine uses them.** At load time, `CServerExoAppInternal::LoadModule` checks for `RSV` before `SAV`, for any module that `IncludeModuleInSave` (the same `modulesave.2da`-driven gate the save side uses) says belongs in the save at all:
+
+1. If the module exists as an `RSV` resource, the engine resolves the filename through the `GAMEINPROGRESS:` alias and opens it as type `RSV` (`0x0bc1`).
+2. If `RSV` is not found, it falls back to `SAV` (type `0x0809`, decimal `2057` -- the same type the packaged archive copies use), the committed-archive copy.
+
+This is a priority check, not a validation. The engine does not verify that a `.rsv` file came from its own save pipeline: it only checks whether one exists. A file dropped into `GAMEINPROGRESS` takes priority over the committed archive with no provenance check.
+
+The `RSV` and `SAV` types are treated identically for the load-bar stall event: both trigger a type-3 (save-game) stall, where every other module type (`MOD`/`RIM`/`NWM`) triggers a type-1 (module) stall.
+
+> [!IMPORTANT]
+> `is_nwm_file` is **not** affected by whether a module loaded as `RSV` or `SAV`. It comes from one place only: the module's own `Mod_IsNWMFile` IFO field, read the same way regardless of resource type (see the [NWM note](#what-a-per-module-erf-holds) above). ARE loading is unconditional too -- the area object always demands its `ARE` resource as the first step of loading, with no code path that skips it for any resource type. A hand-staged `.rsv` still needs a valid `ARE` to load successfully; it cannot get by on `IFO` and `GIT` alone.
+
+**During save size estimation.** `SetEstimatedSaveSize` walks every file in `GAMEINPROGRESS`, maps each extension to its resource type, and estimates the eventual archive size. The padding isn't type-keyed the way it might sound: any file that fails to open (regardless of its type) gets a flat 2.5 MB stand-in size rather than being skipped. Separately, once every file is summed, the estimate gets one more flat 2.5 MB added on top -- but only when the type of the module currently being loaded is something *other* than `RSV` or `SAV`; loading from either of those is exempt from that particular top-up. An empty `GAMEINPROGRESS` directory skips both of these and uses a fixed 3.75 MB baseline instead. The whole total is then scaled up by roughly 11% before being stored as the estimate.
+
+**To packaging.** When a save is committed, `StallEventSaveGame` (manual / quicksave) or `DoPCAutosave` calls `CERFFile::ImportFiles` to sweep the entire `GAMEINPROGRESS` directory into `SAVEGAME.sav`. The `.rsv` files land inside the archive as nested ERF resources, keyed by module resref under resource type `2057` (`sav`). A staged `.rsv` is indistinguishable from an engine-written one inside the archive. The `.rsv` extension is the working format; the archive uses the `sav` type. A tool that reads `SAVEGAME.sav` never sees the `.rsv` extension at all: it sees nested ERF resources, and their on-disk origin as `.rsv` files is an implementation detail of the staging directory.
+
+**Why this matters for tooling.** If you are implementing a save reader that works from the `GAMEINPROGRESS` directory (for example, reading a session-in-progress without a committed save), the module files are `.rsv`, not `.sav`. The content is the same, but the filename extension and resource type differ. A tool that opens `GAMEINPROGRESS` directly needs to look for `<module>.rsv` rather than expecting a pre-built `SAVEGAME.sav`.
+
 ## savenfo: the menu metadata block
 
 `savenfo.res` is a small GFF (type `NFO `) built field by field in `StallEventSaveGame`. Its field table lives on the [savenfo](../formats/save/savenfo.md) page. The one behaviour worth recording here: `CHEATUSED` is not tracked independently. The engine writes the same cheat flag the party table serializes, so the load menu stays in sync without opening the party table.
@@ -572,3 +598,13 @@ Located while tracing the stray `PC` resource to `SwitchPlayerCharacter` (the wr
 | `CServerExoAppInternal::StopServices` (nukes `GAMEINPROGRESS:` at session teardown -- the only place a stray `PC` file is ever cleared) | `0x004b7e25` |
 | `CServerExoAppInternal::DoModuleEnterSaveCleanup` (prunes stale nested-module entries in `GAMEINPROGRESS:`; unrelated to `PC`, recorded to clarify what does and doesn't get cleaned there) | `0x004b23ea` |
 | `CServerExoAppInternal::LoadModule` (a second `LoadModule` address found in this pass; the address recorded earlier in this table for `CSWSModule::LoadModule`, `0x004b95b0`, was found in an earlier session under a different class-qualified name -- likely a caller/callee pair rather than a conflict, not reconciled) | `0x004b98e0` |
+
+Located while tracing the `.rsv` intermediate module format through the extension table, save-size estimation, and the load path (`CExoBaseInternal::GetResourceExtension` was already in this table from an earlier pass, at the same address, confirmed as the same function):
+
+| Function | Address |
+|----------|---------|
+| `CExoBaseInternal::CreateResourceExtensionTable` | `0x005e6d20` |
+| `CExoBaseInternal::GetResTypeFromExtension` | `0x005e7a40` |
+| `CExoBase::GetResTypeFromExtension` (thin forwarder to the `Internal` version above) | `0x005e6670` |
+| `CServerExoAppInternal::SetEstimatedSaveSize` | `0x004b5f90` |
+| `CExoResMan::GetResTypeFromFile` | `0x00406650` |

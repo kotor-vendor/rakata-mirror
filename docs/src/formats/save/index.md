@@ -36,6 +36,9 @@ The bundle archive (ERF, version tag `MOD V1.0`). Inside, every visited module i
 
 Reading a module's saved objects is a two-level walk: open `SAVEGAME.sav`, find the resource named after the module, parse *that* as an ERF, and read its `GIT`.
 
+> [!NOTE]
+> Before packaging, each per-module ERF lives as a standalone `<module>.rsv` file in the `GAMEINPROGRESS` working directory. The `.rsv` extension maps to resource type `0x0bc1`; the content is identical. The [deep dive](../../internals/save_deep_dive.md#the-rsv-intermediate-format-module-state-before-packaging) covers when each is written, how the engine prefers `RSV` over `SAV` at load time, and the implications for tooling.
+
 Faction state is **not** per-module: a single global `REPUTE` resource (type `FAC `, see [FAC](../gff/fac.md)) holds the whole-session faction table.
 
 Two more flat resources sit beside the module ERFs and `REPUTE`:

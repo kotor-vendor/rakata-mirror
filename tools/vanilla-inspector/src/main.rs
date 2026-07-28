@@ -5,6 +5,7 @@
 mod common;
 mod mdl;
 mod modules;
+mod save;
 mod twoda;
 mod utc;
 mod uti;
@@ -53,6 +54,9 @@ enum Command {
     /// UTI (item blueprint) inspection commands.
     #[command(subcommand)]
     Uti(uti::UtiCommand),
+    /// Save game inspection commands.
+    #[command(subcommand)]
+    Save(save::SaveCommand),
 }
 
 fn main() {
@@ -92,6 +96,12 @@ fn main() {
         },
         Command::Uti(cmd) => match cmd {
             uti::UtiCommand::PropertyStats => uti::property_stats::run(game_dir, threads),
+        },
+        Command::Save(cmd) => match cmd {
+            save::SaveCommand::Inspect {
+                save: save_path,
+                module,
+            } => save::inspect::run(game_dir, &save_path, module.as_deref()),
         },
     }
 }

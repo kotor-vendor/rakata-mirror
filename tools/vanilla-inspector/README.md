@@ -4,7 +4,7 @@ Corpus validation CLI for the K1 binary asset pipeline.
 
 ## Scope
 
-Runs `rakata-formats` reader/writer code and `rakata-generics` typed views against the actual vanilla game corpus to verify byte-for-byte roundtrip behaviour, surface format quirks that only show up at scale, and pull authoritative reference data out of a real install for engine-audit and decoder work. Covers MDL/MDX models, UTC/UTI typed-view surveys, 2DA table inspection, and module catalogue inspection; structured to grow additional format subcommands as they're needed.
+Runs `rakata-formats` reader/writer code and `rakata-generics` typed views against the actual vanilla game corpus to verify byte-for-byte roundtrip behaviour, surface format quirks that only show up at scale, and pull authoritative reference data out of a real install for engine-audit and decoder work. Covers MDL/MDX models, UTC/UTI typed-view surveys, 2DA table inspection, module catalogue inspection, and save-game tier resolution; structured to grow additional format subcommands as they're needed.
 
 Corpus-walking subcommands (anything that visits every resource of a given type) parallelise per-resource work across cores via a streaming pipeline and emit a per-source-group heartbeat to stderr so long runs don't look hung.
 
@@ -81,6 +81,23 @@ vanilla-inspector modules list
 # resource composition for one module
 vanilla-inspector modules show <NAME>
 ```
+
+### Save games
+
+Mounts a save over the install and reports which tier each resource actually resolves from. Dogfoods the `GameVfs` save tier (`mount_save`, the tier-0 resolution walk, `enumeration_exclusions`), which only does anything observable when a real save and a real install are both present.
+
+```bash
+# Mount a save, load the first module it holds state for, and show
+# what shadows the install and what falls through
+vanilla-inspector save inspect --save "/path/to/Saves/000000 - QUICKSAVE/SAVEGAME.sav"
+
+# Pick which module to load instead of taking the save's first
+vanilla-inspector save inspect --save <SAVEGAME.sav> --module tar_m02aa
+```
+
+`--save` points at the `SAVEGAME.sav` itself, not the folder holding it. The output has four parts: the loaded module's saved `ARE`/`GIT`/`IFO` (which shadow the install's static copies), one resource the save does not store (which falls through to the module), the flat session resources (`REPUTE`, `AVAILNPCn`, `INVENTORY`, plus anything else the engine swept in), and what enumeration leaves out.
+
+That last part is not a defect. A save holds state for every module the player visited, but only the loaded module's copies are in play, so enumeration reports only those. The rest are named so you can tell "the save has nothing for that module" from "enumeration did not look".
 
 ## Why It Lives Here
 

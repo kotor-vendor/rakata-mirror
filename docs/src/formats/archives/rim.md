@@ -12,8 +12,10 @@ RIM files operate as a radically leaner alternative to ERFs. They are used exclu
 
 ## Data Model Structure
 
-Because RIM files act as a lightweight twin to the `ERF` format, the `rakata-extract` crate extracts them identically.
-- **Capsule Generalization:** Standard module extraction relies entirely on calling `rakata_extract::Capsule::read_from_bytes()`. The developer API makes absolutely no programmatic distinction between querying an `ERF` module or a `RIM` module—it behaves perfectly seamlessly either way.
+RIM files are a lightweight twin to the `ERF` format, and Rakata treats the pair the same way: separate readers per container, one merged surface per module.
+
+- **Reading one archive:** `rakata_formats::rim::RimIndex` parses the header and entry table once and reads entry bytes on demand. `ErfIndex` is the ERF equivalent. They stay separate types because the tables genuinely differ, even though the job is the same.
+- **Reading a module:** `rakata_extract::CompositeModule` merges a module's `.rim`, `_s.rim`, `_dlg.erf` and `.mod` parts behind one lookup, so a caller asking for a resource never has to know which container answered.
 
 ## Engine Audits & Decompilation
 

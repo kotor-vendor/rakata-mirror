@@ -12,8 +12,10 @@ ERFs are the heavy lifters for standard game modules (`.mod`) and save game arch
 
 ## Data Model Structure
 
-Because ERF files share the exact same structural responsibility as `RIM` files (acting as self-contained module wrappers), the `rakata-extract` crate abstracts both ERF and RIM parsing directly behind the unified `Capsule` struct.
-- **Capsule Generalization:** Standard module extraction relies entirely on calling `rakata_extract::Capsule::read_from_bytes()`. This actively probes and dynamically mounts either `ERF` or `RIM` boundaries identically in memory, completely hiding the underlying structural container differences from the developer API.
+ERF files share the same structural responsibility as `RIM` files: both act as self-contained module wrappers. Rakata hides that difference at the *module* level rather than the archive level.
+
+- **Reading one archive:** `rakata_formats::erf::ErfIndex` parses the header and entry tables once and reads entry bytes on demand, so opening a large archive costs table parsing rather than its full size. `RimIndex` is the RIM equivalent. They stay separate types because their tables genuinely differ.
+- **Reading a module:** `rakata_extract::CompositeModule` is what makes the container invisible. It merges a module's `.rim`, `_s.rim`, `_dlg.erf` and `.mod` parts behind one lookup, so callers ask for a resource by name and type and never name the archive it came from.
 
 ## Engine Audits & Decompilation
 

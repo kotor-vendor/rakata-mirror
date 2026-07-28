@@ -12,9 +12,8 @@
 use rakata_core::ResourceTypeCode;
 
 use super::{
-    BifBinaryError, BifContainer, BifReadMode, BifReadOptions, BifResourceStorage, BIF_MAGIC,
-    BIF_VERSION_V10, BIF_VERSION_V11, BZF_MAGIC, FILE_HEADER_SIZE, FIXED_ENTRY_SIZE,
-    VARIABLE_ENTRY_SIZE,
+    BifBinaryError, BifReadMode, BifReadOptions, BifResourceStorage, BIF_MAGIC, BIF_VERSION_V10,
+    BIF_VERSION_V11, FILE_HEADER_SIZE, FIXED_ENTRY_SIZE, VARIABLE_ENTRY_SIZE,
 };
 use crate::binary;
 
@@ -25,7 +24,6 @@ use crate::binary;
 /// mode: canonical K1 archives declare no fixed entries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct BifHeader {
-    pub(crate) container: BifContainer,
     pub(crate) variable_count: usize,
     pub(crate) fixed_count: usize,
     pub(crate) variable_table_offset: usize,
@@ -46,20 +44,11 @@ impl BifHeader {
             ));
         }
 
+        // Compressed archives carry the same `BIFF` signature as uncompressed
+        // ones, so the magic says nothing about compression. The container
+        // kind is supplied by the caller, from the filename.
         let magic = binary::read_fourcc(bytes, 0)?;
-        let container = if magic == BZF_MAGIC {
-            #[cfg(not(feature = "bzf"))]
-            {
-                return Err(BifBinaryError::BzfFeatureDisabled);
-            }
-            #[cfg(feature = "bzf")]
-            {
-                BifContainer::Bzf
-            }
-        } else {
-            binary::expect_fourcc(magic, BIF_MAGIC).map_err(BifBinaryError::InvalidMagic)?;
-            BifContainer::Biff
-        };
+        binary::expect_fourcc(magic, BIF_MAGIC).map_err(BifBinaryError::InvalidMagic)?;
 
         let version = binary::read_fourcc(bytes, 4)?;
         match options.input {
@@ -86,7 +75,6 @@ impl BifHeader {
             .ok_or_else(|| BifBinaryError::InvalidHeader("fixed table offset overflow".into()))?;
 
         Ok(Self {
-            container,
             variable_count,
             fixed_count,
             variable_table_offset,
@@ -185,4 +173,38 @@ fn read_resource_type(
         BifBinaryError::InvalidData(format!("{label}[{index}] type id {raw} exceeds u16 range"))
     })?;
     Ok(ResourceTypeCode::from_raw_id(narrowed))
+}
+
+/// Derives each entry's on-disk packed length from offset ordering.
+///
+/// A compressed archive records the *uncompressed* size in its table and
+/// stores no packed length, so an entry's compressed extent is the distance
+/// to whichever entry starts next, with the final one running to the end of
+/// the file. Trailing alignment inside that span is harmless: an LZMA stream
+/// stops at its declared output length and ignores what follows.
+///
+/// Returns lengths positionally matching `entries`.
+pub(crate) fn packed_sizes(
+    entries: &[BifTableEntry],
+    file_len: usize,
+) -> Result<Vec<usize>, BifBinaryError> {
+    let mut by_offset: Vec<(usize, usize)> = entries
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| (index, entry.data_offset))
+        .collect();
+    by_offset.sort_by_key(|(_, offset)| *offset);
+
+    let mut packed = vec![0_usize; entries.len()];
+    for (position, (entry_index, offset)) in by_offset.iter().enumerate() {
+        let end = by_offset
+            .get(position + 1)
+            .map_or(file_len, |(_, next)| *next);
+        packed[*entry_index] = end.checked_sub(*offset).ok_or_else(|| {
+            BifBinaryError::InvalidData(format!(
+                "resource packed offset ordering invalid at entry index {entry_index}"
+            ))
+        })?;
+    }
+    Ok(packed)
 }

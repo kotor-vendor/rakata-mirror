@@ -40,8 +40,12 @@
 //! Notes:
 //! - Vanilla KotOR BIFs typically use only variable-resource entries
 //!   (`fixed_count == 0`), but files with fixed-table entries are accepted.
-//! - BZF (`BZF `) compressed variant support is optional and gated behind the
-//!   crate feature `bzf`.
+//! - The mobile ports ship the same archives with LZMA-compressed payloads
+//!   under a `.bzf` extension. They carry the identical `BIFF` signature, and
+//!   the KEY still names them `.bif`, so the on-disk extension is the only
+//!   discriminator shipping data provides. Support is gated behind the crate
+//!   feature `bzf` and reached through [`BifIndex`], which takes the container
+//!   kind from the caller rather than guessing it from content.
 
 mod index;
 mod layout;
@@ -68,12 +72,14 @@ const VARIABLE_ENTRY_SIZE: usize = 16;
 const FIXED_ENTRY_SIZE: usize = 20;
 /// BIF file signature.
 const BIF_MAGIC: [u8; 4] = *b"BIFF";
-/// BZF file signature (not currently decoded).
-const BZF_MAGIC: [u8; 4] = *b"BZF ";
 /// KotOR BIF version.
 const BIF_VERSION_V10: [u8; 4] = *b"V1  ";
 /// Alternate BIF version accepted by some tooling.
 const BIF_VERSION_V11: [u8; 4] = *b"V1.1";
+/// Size of the LZMA-alone header prefixing each compressed payload:
+/// one properties byte plus a little-endian dictionary size.
+#[cfg(feature = "bzf")]
+const LZMA_ALONE_HEADER_SIZE: usize = 5;
 
 /// BIF container kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -81,7 +87,8 @@ pub enum BifContainer {
     /// Uncompressed `BIFF` container.
     #[default]
     Biff,
-    /// Compressed `BZF ` container (LZMA payloads).
+    /// Compressed container: per-resource LZMA-alone payloads, table sizes
+    /// still recording uncompressed lengths.
     Bzf,
 }
 

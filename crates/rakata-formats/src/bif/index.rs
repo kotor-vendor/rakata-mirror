@@ -9,6 +9,17 @@
 //! This matters more for BIFs than for the other containers because the base
 //! game corpus is a handful of very large archives. Indexing one costs its
 //! table; reading the whole thing costs hundreds of megabytes.
+//!
+//! ## Compressed archives
+//!
+//! The mobile ports ship the same archives LZMA-compressed, one stream per
+//! resource, under a `.bzf` extension. Nothing inside the file says so: the
+//! signature is `BIFF` either way and the KEY still names the file `.bif`.
+//! The extension is the only discriminator shipping data provides, so
+//! compression is stated by the caller rather than guessed — path
+//! constructors read it off the filename, and windowed constructors take it
+//! explicitly. Guessing structurally would be worse than useless now that an
+//! out-of-bounds entry is a tolerated state rather than a contradiction.
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -19,7 +30,12 @@ use std::sync::{Arc, Mutex};
 use rakata_core::{ResourceId, ResourceTypeCode};
 
 use super::layout::{self, BifHeader};
+#[cfg(feature = "bzf")]
+use super::LZMA_ALONE_HEADER_SIZE;
 use super::{BifBinaryError, BifContainer, BifReadOptions, BifResourceStorage, FILE_HEADER_SIZE};
+
+/// Extension marking an archive whose payloads are LZMA-compressed.
+const COMPRESSED_EXTENSION: &str = "bzf";
 use crate::archive::EntryDefect;
 use crate::section_reader::SectionReader;
 
@@ -36,7 +52,14 @@ pub struct BifIndexEntry {
     /// the resource table.
     pub offset: u64,
     /// Byte length of the resource data, as declared by the resource table.
+    ///
+    /// For a compressed archive this is the *uncompressed* length; the bytes
+    /// on disk occupy [`Self::packed_size`] instead.
     pub size: u64,
+    /// Byte length the resource actually occupies on disk.
+    ///
+    /// Equal to `size` for an uncompressed archive.
+    pub packed_size: u64,
     /// Set when the entry cannot be read, leaving the rest of the archive
     /// usable. Reading a defective entry returns this as an error.
     pub defect: Option<EntryDefect>,
@@ -54,14 +77,14 @@ impl BifIndexEntry {
 /// Holds both resource tables; payload bytes are read from the backing source
 /// on each request.
 ///
-/// BZF (compressed) containers are rejected: their payloads are individually
-/// LZMA-packed, so an entry's on-disk length is not its logical length and the
-/// byte range alone is not enough to serve a read. Use
-/// [`read_bif`](super::read_bif) for those. KotOR's PC corpus ships
-/// uncompressed, so this costs nothing on the target platform.
+/// Compressed archives are supported behind the `bzf` feature: each entry's
+/// packed extent is derived from offset ordering and decompressed on read, so
+/// the owned-bytes contract is identical either way and callers need not care
+/// which kind they mounted.
 #[derive(Debug)]
 pub struct BifIndex<R = File> {
     section: SectionReader<R>,
+    container: BifContainer,
     entries: Vec<BifIndexEntry>,
     by_resource_id: HashMap<ResourceId, usize>,
 }
@@ -69,30 +92,65 @@ pub struct BifIndex<R = File> {
 impl BifIndex<File> {
     /// Opens an archive from disk and indexes it.
     ///
+    /// Compression is inferred from the path: a `.bzf` extension
+    /// (case-insensitive) means LZMA-compressed payloads, anything else means
+    /// plain. That is the only signal shipping data carries — the file
+    /// signature is `BIFF` either way — so it is read here rather than
+    /// guessed from content.
+    ///
     /// Errors when the file cannot be opened, its tables do not parse, or it
-    /// is a BZF container.
+    /// is compressed and the `bzf` feature is off.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, BifBinaryError> {
         Self::open_with_options(path, BifReadOptions::default())
     }
 
     /// Opens an archive from disk with explicit read options.
+    ///
+    /// Compression is inferred from the path as in [`Self::open`].
     pub fn open_with_options(
         path: impl AsRef<Path>,
         options: BifReadOptions,
     ) -> Result<Self, BifBinaryError> {
+        let path = path.as_ref();
+        let container = container_for_path(path);
         let file = File::open(path)?;
         let len = file.metadata()?.len();
         Self::new_with_options(
             SectionReader::whole(Arc::new(Mutex::new(file)), len),
+            container,
             options,
         )
     }
 }
 
+/// Returns the container kind a path's extension denotes.
+fn container_for_path(path: &Path) -> BifContainer {
+    let compressed = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(COMPRESSED_EXTENSION));
+    if compressed {
+        BifContainer::Bzf
+    } else {
+        BifContainer::Biff
+    }
+}
+
 impl<R: Read + Seek> BifIndex<R> {
-    /// Indexes the archive occupying `section`.
+    /// Indexes an uncompressed archive occupying `section`.
     pub fn new(section: SectionReader<R>) -> Result<Self, BifBinaryError> {
-        Self::new_with_options(section, BifReadOptions::default())
+        Self::new_with_options(section, BifContainer::Biff, BifReadOptions::default())
+    }
+
+    /// Indexes an archive occupying `section`, stating its container kind.
+    ///
+    /// Windowed constructors take the kind explicitly because a window has no
+    /// filename to read it from.
+    pub fn new_with_container(
+        section: SectionReader<R>,
+        container: BifContainer,
+    ) -> Result<Self, BifBinaryError> {
+        Self::new_with_options(section, container, BifReadOptions::default())
     }
 
     /// Indexes the archive occupying `section` with explicit read options.
@@ -103,18 +161,14 @@ impl<R: Read + Seek> BifIndex<R> {
     /// marked with a defect and the rest stays readable.
     pub fn new_with_options(
         section: SectionReader<R>,
+        container: BifContainer,
         options: BifReadOptions,
     ) -> Result<Self, BifBinaryError> {
+        if container == BifContainer::Bzf && !cfg!(feature = "bzf") {
+            return Err(BifBinaryError::BzfFeatureDisabled);
+        }
         let header_bytes = read_region(&section, 0, u64_from(FILE_HEADER_SIZE)?, "BIF header")?;
         let header = BifHeader::parse(&header_bytes, options)?;
-
-        if header.container == BifContainer::Bzf {
-            return Err(BifBinaryError::InvalidData(
-                "BZF containers cannot be indexed lazily because their payloads are compressed; \
-                 read them eagerly instead"
-                    .into(),
-            ));
-        }
 
         let variable_table = read_region(
             &section,
@@ -140,15 +194,31 @@ impl<R: Read + Seek> BifIndex<R> {
             }
         }
 
+        // A compressed archive stores no packed length, so the on-disk extent
+        // of each entry is derived from where the next one begins.
+        let file_len = usize::try_from(section.len()).map_err(|_| {
+            BifBinaryError::InvalidHeader("archive length exceeds addressable range".into())
+        })?;
+        let packed = if container == BifContainer::Bzf {
+            Some(layout::packed_sizes(&entries, file_len)?)
+        } else {
+            None
+        };
+
         let mut indexed = Vec::with_capacity(entries.len());
         let mut by_resource_id = HashMap::with_capacity(entries.len());
         for (position, entry) in entries.into_iter().enumerate() {
             let offset = u64_from(entry.data_offset)?;
             let size = u64_from(entry.data_size)?;
+            let packed_size = match &packed {
+                Some(packed) => u64_from(packed[position])?,
+                None => size,
+            };
             // An entry pointing outside the file poisons only itself: the
             // rest of the archive stays readable, and a caller wanting
-            // strictness inspects the defects.
-            let defect = EntryDefect::check_bounds(offset, size, section.len());
+            // strictness inspects the defects. The packed extent is what
+            // occupies the file, so that is what gets bounds-checked.
+            let defect = EntryDefect::check_bounds(offset, packed_size, section.len());
 
             let resource_id = ResourceId::from_raw(entry.resource_id);
             // First entry wins on a duplicate id, matching the eager reader's
@@ -160,12 +230,14 @@ impl<R: Read + Seek> BifIndex<R> {
                 storage: entry.storage,
                 offset,
                 size,
+                packed_size,
                 defect,
             });
         }
 
         Ok(Self {
             section,
+            container,
             entries: indexed,
             by_resource_id,
         })
@@ -185,21 +257,38 @@ impl<R: Read + Seek> BifIndex<R> {
                 entry.resource_id.raw()
             )));
         }
-        self.entry_section(position)
+        let raw = self
+            .entry_section(position)
             .ok_or_else(|| {
                 BifBinaryError::InvalidHeader(format!(
                     "resource data[{position}] exceeds file bounds"
                 ))
-            })
-            .and_then(|section| {
-                section.read_all().map_err(|source| {
+            })?
+            .read_all()
+            .map_err(|source| {
+                BifBinaryError::InvalidData(format!(
+                    "failed reading {} bytes for resource id {}: {source}",
+                    entry.packed_size,
+                    entry.resource_id.raw()
+                ))
+            })?;
+
+        match self.container {
+            BifContainer::Biff => Ok(raw),
+            BifContainer::Bzf => {
+                let expected = usize::try_from(entry.size).map_err(|_| {
                     BifBinaryError::InvalidData(format!(
-                        "failed reading {} bytes for resource id {}: {source}",
-                        entry.size,
-                        entry.resource_id.raw()
+                        "resource data[{position}] declares a length beyond addressable memory"
                     ))
-                })
-            })
+                })?;
+                decompress_payload(&raw, expected)
+            }
+        }
+    }
+
+    /// Returns the container kind this archive was opened as.
+    pub fn container(&self) -> BifContainer {
+        self.container
     }
 
     /// Reads the bytes of the resource carrying `resource_id`.
@@ -225,7 +314,7 @@ impl<R: Read + Seek> BifIndex<R> {
         if entry.defect.is_some() {
             return None;
         }
-        self.section.section(entry.offset, entry.size)
+        self.section.section(entry.offset, entry.packed_size)
     }
 
     /// Iterates every resource, pairing its entry with freshly-read bytes.
@@ -286,6 +375,81 @@ impl<R> BifIndex<R> {
     pub fn has_defects(&self) -> bool {
         self.entries.iter().any(|entry| entry.defect.is_some())
     }
+}
+
+/// Decompresses one LZMA-alone payload to its declared length.
+///
+/// Compressed entries are stored as a bare LZMA-alone stream: a 5-byte header
+/// carrying the properties byte and dictionary size, then the compressed data,
+/// with no trailing length field. The uncompressed length lives in the entry
+/// table instead, which is why it has to be supplied here.
+///
+/// The header is read from the payload rather than assumed. Hardcoding the
+/// observed values would decode the archives we happen to have looked at and
+/// silently mis-decode any encoder that chose differently.
+#[cfg(feature = "bzf")]
+fn decompress_payload(payload: &[u8], expected: usize) -> Result<Vec<u8>, BifBinaryError> {
+    use std::io::Cursor;
+
+    use lzma_rust2::LzmaReader;
+
+    if expected == 0 {
+        return Ok(Vec::new());
+    }
+    if payload.len() < LZMA_ALONE_HEADER_SIZE {
+        return Err(BifBinaryError::InvalidData(format!(
+            "compressed payload is {} bytes, too short to carry an LZMA header",
+            payload.len()
+        )));
+    }
+
+    let properties = payload[0];
+    let dictionary_size = u32::from_le_bytes(
+        payload[1..5]
+            .try_into()
+            .expect("4-byte slice of a 5-byte header"),
+    );
+    // The properties byte packs the three coder parameters as
+    // `(pb * 5 + lp) * 9 + lc`, the standard LZMA encoding.
+    let mut packed = u32::from(properties);
+    let literal_context = packed % 9;
+    packed /= 9;
+    let literal_position = packed % 5;
+    let position = packed / 5;
+
+    let mut reader = LzmaReader::new(
+        Cursor::new(&payload[LZMA_ALONE_HEADER_SIZE..]),
+        u64::try_from(expected).expect("usize fits in u64 on supported targets"),
+        literal_context,
+        literal_position,
+        position,
+        dictionary_size,
+        None,
+    )
+    .map_err(|error| {
+        BifBinaryError::InvalidData(format!("failed to initialize the payload decoder: {error}"))
+    })?;
+
+    let mut out = Vec::with_capacity(expected);
+    reader.read_to_end(&mut out).map_err(|error| {
+        BifBinaryError::InvalidData(format!("failed to decode a compressed payload: {error}"))
+    })?;
+    if out.len() != expected {
+        return Err(BifBinaryError::InvalidData(format!(
+            "decoded payload length mismatch (expected {expected}, got {})",
+            out.len()
+        )));
+    }
+    Ok(out)
+}
+
+/// Stand-in used when the `bzf` feature is off.
+///
+/// Unreachable in practice: opening a compressed archive already fails with
+/// [`BifBinaryError::BzfFeatureDisabled`].
+#[cfg(not(feature = "bzf"))]
+fn decompress_payload(_payload: &[u8], _expected: usize) -> Result<Vec<u8>, BifBinaryError> {
+    Err(BifBinaryError::BzfFeatureDisabled)
 }
 
 /// Reads a named region out of the backing section.
@@ -420,6 +584,93 @@ mod tests {
     }
 
     #[test]
+    fn a_synthesized_compressed_archive_round_trips() {
+        use crate::bif::{write_bif_to_vec, Bif, BifContainer};
+
+        let mut bif = Bif::new();
+        bif.container = BifContainer::Bzf;
+        // Repetitive content so compression actually shortens it, proving the
+        // read went through the decoder rather than past it.
+        let payload = b"MAXLAYOUT ".repeat(64);
+        bif.push_resource(
+            ResourceId::from_raw(0x0010_0000),
+            ResourceTypeCode::from_raw_id(3000),
+            payload.clone(),
+        );
+        bif.push_resource(
+            ResourceId::from_raw(0x0010_0001),
+            ResourceTypeCode::from_raw_id(3000),
+            b"short".to_vec(),
+        );
+        let bytes = write_bif_to_vec(&bif).expect("compressed archive writes");
+
+        let len = u64::try_from(bytes.len()).expect("fits in u64");
+        let source = Arc::new(Mutex::new(Cursor::new(bytes)));
+        let index =
+            BifIndex::new_with_container(SectionReader::whole(source, len), BifContainer::Bzf)
+                .expect("compressed archive indexes");
+
+        assert_eq!(index.container(), BifContainer::Bzf);
+        assert_eq!(index.len(), 2);
+
+        let first = index.entry(0).expect("entry present");
+        assert_eq!(usize::try_from(first.size).expect("fits"), payload.len());
+        assert!(
+            first.packed_size < first.size,
+            "the payload should be smaller on disk than decompressed"
+        );
+
+        assert_eq!(index.read_entry(0).expect("first decodes"), payload);
+        assert_eq!(index.read_entry(1).expect("second decodes"), b"short");
+    }
+
+    /// Reads a real compressed archive when one is supplied out of band.
+    ///
+    /// Shipping archives cannot be committed here, so this is opt-in: point
+    /// `RAKATA_BZF_FIXTURE` at an extracted `.bzf` and the test runs against
+    /// ground truth instead of our own encoder's output. Skipped otherwise,
+    /// because a synthesized fixture can only prove we agree with ourselves.
+    #[test]
+    fn a_real_compressed_archive_decodes_when_one_is_provided() {
+        let Ok(path) = std::env::var("RAKATA_BZF_FIXTURE") else {
+            return;
+        };
+
+        let index = BifIndex::open(&path).expect("real archive indexes");
+        assert_eq!(
+            index.container(),
+            BifContainer::Bzf,
+            "a .bzf path must be inferred as compressed"
+        );
+        assert!(!index.is_empty(), "real archive should hold resources");
+        assert!(
+            !index.has_defects(),
+            "a healthy archive must not report defects; \
+             every entry unreadable would mean the container was misread"
+        );
+
+        // Declared sizes exceeding the file is the signature of compression.
+        let declared: u64 = index.entries().iter().map(|entry| entry.size).sum();
+        let packed: u64 = index.entries().iter().map(|entry| entry.packed_size).sum();
+        assert!(
+            declared > packed,
+            "declared {declared} should exceed packed {packed} in a compressed archive"
+        );
+
+        for position in 0..index.len() {
+            let entry = index.entry(position).expect("entry present");
+            let data = index
+                .read_entry(position)
+                .unwrap_or_else(|error| panic!("entry {position} failed to decode: {error}"));
+            assert_eq!(
+                u64::try_from(data.len()).expect("fits"),
+                entry.size,
+                "entry {position} decoded to the wrong length"
+            );
+        }
+    }
+
+    #[test]
     fn a_truncated_archive_either_fails_to_index_or_reports_defects() {
         // Which of the two depends on where the cut lands: losing the tables
         // makes the archive unknowable, while losing only payload leaves the
@@ -435,26 +686,5 @@ mod tests {
                 "a truncated archive must not index clean"
             ),
         }
-    }
-
-    #[test]
-    fn a_bzf_container_is_refused_with_a_pointer_to_the_eager_reader() {
-        // A BZF header is enough: the refusal happens before any table read.
-        let mut bytes = vec![0u8; FILE_HEADER_SIZE];
-        bytes[0..4].copy_from_slice(b"BZF ");
-        bytes[4..8].copy_from_slice(b"V1  ");
-        let len = u64::try_from(bytes.len()).expect("fits in u64");
-        let source = Arc::new(Mutex::new(Cursor::new(bytes)));
-
-        let result = BifIndex::new(SectionReader::whole(source, len));
-
-        let message = result
-            .map(|index| index.len())
-            .expect_err("BZF must be refused")
-            .to_string();
-        assert!(
-            message.contains("compressed") || message.contains("bzf") || message.contains("BZF"),
-            "refusal should explain why: {message}"
-        );
     }
 }

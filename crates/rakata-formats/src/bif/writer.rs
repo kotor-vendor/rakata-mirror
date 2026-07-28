@@ -5,9 +5,11 @@ use std::io::{Cursor, Write};
 #[cfg(feature = "bzf")]
 use lzma_rust2::{LzmaOptions, LzmaWriter};
 
+#[cfg(feature = "bzf")]
+use super::LZMA_ALONE_HEADER_SIZE;
 use super::{
     binary::write_u32, Bif, BifBinaryError, BifContainer, BifResourceStorage, BIF_MAGIC,
-    BIF_VERSION_V10, BZF_MAGIC, FILE_HEADER_SIZE, FIXED_ENTRY_SIZE, VARIABLE_ENTRY_SIZE,
+    BIF_VERSION_V10, FILE_HEADER_SIZE, FIXED_ENTRY_SIZE, VARIABLE_ENTRY_SIZE,
 };
 
 /// Writes a BIF archive to a writer.
@@ -58,6 +60,10 @@ pub fn write_bif_to_vec(bif: &Bif) -> Result<Vec<u8>, BifBinaryError> {
     tracing::instrument(level = "debug", skip(writer, bif), fields(as_bzf, resource_count = bif.resources.len()))
 )]
 fn write_bif_impl<W: Write>(writer: &mut W, bif: &Bif, as_bzf: bool) -> Result<(), BifBinaryError> {
+    // Without the compression feature this can only ever be false: the
+    // dispatcher rejects compressed archives before reaching here.
+    #[cfg(not(feature = "bzf"))]
+    let _ = as_bzf;
     let variable_resources: Vec<_> = bif
         .resources
         .iter()
@@ -175,11 +181,9 @@ fn write_bif_impl<W: Write>(writer: &mut W, bif: &Bif, as_bzf: bool) -> Result<(
             .ok_or(BifBinaryError::ValueOverflow("data_offset"))?;
     }
 
-    if as_bzf {
-        writer.write_all(&BZF_MAGIC)?;
-    } else {
-        writer.write_all(&BIF_MAGIC)?;
-    }
+    // Both kinds carry the same signature: compression is signalled by the
+    // filename, never by the container.
+    writer.write_all(&BIF_MAGIC)?;
     writer.write_all(&BIF_VERSION_V10)?;
     write_u32(writer, variable_count)?;
     write_u32(writer, fixed_count)?;
@@ -319,17 +323,44 @@ fn align_to_four(value: usize) -> Option<usize> {
 }
 
 #[cfg(feature = "bzf")]
+/// Encodes one payload as a bare LZMA-alone stream.
+///
+/// The five-byte header (properties byte, then dictionary size) is written
+/// explicitly because the reader takes the coder parameters from it. The
+/// uncompressed length is deliberately absent: it lives in the entry table,
+/// which is what makes these streams shorter than a standalone `.lzma` file.
+///
+/// Byte-parity with the shipping encoder is not a goal — only the framing is
+/// contractual, since a decoder reads the parameters rather than assuming
+/// them.
 fn encode_bzf_payload(payload: &[u8]) -> Result<Vec<u8>, BifBinaryError> {
     let options = LzmaOptions::with_preset(6);
+    let literal_context = LzmaOptions::LC_DEFAULT;
+    let literal_position = LzmaOptions::LP_DEFAULT;
+    let position = LzmaOptions::PB_DEFAULT;
+    let dictionary_size = options.dict_size;
+
+    // Standard LZMA packing of the three coder parameters into one byte.
+    let properties = (position * 5 + literal_position) * 9 + literal_context;
+    let properties =
+        u8::try_from(properties).map_err(|_| BifBinaryError::ValueOverflow("lzma_properties"))?;
+
+    let mut out = Vec::with_capacity(payload.len() / 2 + LZMA_ALONE_HEADER_SIZE);
+    out.push(properties);
+    out.extend_from_slice(&dictionary_size.to_le_bytes());
+
     let mut writer =
         LzmaWriter::new_no_header(Cursor::new(Vec::new()), &options, false).map_err(|error| {
-            BifBinaryError::InvalidData(format!("failed to initialize BZF encoder: {error}"))
+            BifBinaryError::InvalidData(format!(
+                "failed to initialize the payload encoder: {error}"
+            ))
         })?;
     writer.write_all(payload).map_err(|error| {
-        BifBinaryError::InvalidData(format!("failed to encode BZF payload: {error}"))
+        BifBinaryError::InvalidData(format!("failed to encode a payload: {error}"))
     })?;
     let cursor = writer.finish().map_err(|error| {
-        BifBinaryError::InvalidData(format!("failed to finalize BZF payload: {error}"))
+        BifBinaryError::InvalidData(format!("failed to finalize a payload: {error}"))
     })?;
-    Ok(cursor.into_inner())
+    out.extend_from_slice(&cursor.into_inner());
+    Ok(out)
 }

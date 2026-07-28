@@ -41,11 +41,9 @@ use thiserror::Error;
 
 /// Returns `true` when `base_item` belongs to the canonical armor base-item set.
 ///
-/// Source/provenance:
-/// - Game data classification from `baseitems.2da` (KotOR I/II).
-/// - Mirrored in PyKotor as `ARMOR_BASE_ITEMS`:
-///   `PyKotor/Libraries/PyKotor/src/pykotor/resource/generics/uti.py`
-///
+/// Derived from the base-item classification in `baseitems.2da` (KotOR I/II).
+/// PyKotor arrives at the same set independently, which is a useful check on
+/// the reading but not where these values come from.
 pub const fn is_armor_base_item(base_item: i32) -> bool {
     match base_item {
         // Contiguous core armor block.

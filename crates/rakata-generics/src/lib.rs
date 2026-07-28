@@ -23,6 +23,8 @@ pub mod are;
 pub mod decoded;
 /// Typed DLG (`.dlg`) model and conversion helpers.
 pub mod dlg;
+/// Typed FAC (`.fac`) faction table and conversion helpers.
+pub mod fac;
 /// Typed GIT (`.git`) model and conversion helpers.
 pub mod git;
 /// Typed IFO (`.ifo`) model and conversion helpers.
@@ -124,6 +126,24 @@ pub use dlg::DlgLink;
 pub use dlg::DlgNode;
 /// Typed DLG cutscene stunt model.
 pub use dlg::DlgStunt;
+/// Reads typed FAC data from a reader.
+pub use fac::read_fac;
+/// Reads typed FAC data from bytes.
+pub use fac::read_fac_from_bytes;
+/// Writes typed FAC data to a writer.
+pub use fac::write_fac;
+/// Writes typed FAC data to bytes.
+pub use fac::write_fac_to_vec;
+/// Typed FAC faction-table model.
+pub use fac::Fac;
+/// Errors produced while reading/writing typed FAC data.
+pub use fac::FacError;
+/// One faction from a FAC `FactionList`.
+pub use fac::FacFaction;
+/// Reaction band a faction standing falls into.
+pub use fac::FacReaction;
+/// One stored standing from a FAC `RepList`.
+pub use fac::FacReputation;
 /// Reads typed GIT data from a reader.
 pub use git::read_git;
 /// Reads typed GIT data from bytes.

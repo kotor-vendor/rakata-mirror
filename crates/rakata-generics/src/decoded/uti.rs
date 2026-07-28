@@ -3,11 +3,11 @@
 //! Typed generic structs (`Uti`, `Utc`, ...) expose engine integers
 //! verbatim because the on-disk format does. This module layers a
 //! decoded view on top: callers borrow a [`TwoDaCache`] and ask for
-//! `view = thing.snapshot(&mut cache)`, then query the view with
+//! `view = thing.resolve(&mut cache)`, then query the view with
 //! semantics-bearing methods (e.g. `view.is_weapon()`,
-//! `view.damage_bonuses()`). The snapshot is built by composing a
+//! `view.damage_bonuses()`). The resolved view is built by composing a
 //! cheap projection with a per-scope resolution step; see
-//! [`UtiProjection`] / [`UtiSnapshot`] and [`Uti::project`] for the
+//! [`UtiProjection`] / [`UtiResolved`] and [`Uti::project`] for the
 //! multi-scope path.
 //!
 //! ## Mod-friendliness
@@ -1104,9 +1104,9 @@ impl DecodedProperty {
 /// variant by matching on the `itempropdef.2da` `label` value at
 /// projection time. No further 2DA resolution happens at this stage;
 /// the projection is the cheap, scope-free intermediate from which
-/// one or more [`UtiSnapshot`]s are built.
+/// one or more [`UtiResolved`]s are built.
 ///
-/// Construct via [`Uti::project`]. Multiple snapshots from one
+/// Construct via [`Uti::project`]. Multiple resolutions from one
 /// projection share typed-variant dispatch but each captures its own
 /// per-scope resolved data (baseitems cells, cost-table magnitudes,
 /// etc.). This is the projection-stage type referenced by the
@@ -1120,38 +1120,38 @@ pub struct UtiProjection<'a> {
 
 /// Snapshot view over a [`Uti`], resolved against a per-scope context.
 ///
-/// Built by [`UtiProjection::snapshot`] (or [`Uti::snapshot`] as a
+/// Built by [`UtiProjection::resolve`] (or [`Uti::resolve`] as a
 /// single-scope shortcut). Holds the projection's typed
 /// [`DecodedProperty`] variants plus the cached resolutions the
 /// view's query methods need.
 ///
-/// All query methods take `&self` and read from this cached snapshot.
-/// The snapshot does not retain the [`TwoDaCache`] borrow once
+/// All query methods take `&self` and read from this cached resolution.
+/// The resolved view does not retain the [`TwoDaCache`] borrow once
 /// constructed; to query under a different scope, build a fresh
-/// snapshot from the same projection.
+/// resolve again from the same projection.
 ///
 /// Combat / equip queries (`is_weapon`, `is_consumable`,
 /// `equip_slot_mask`, `model_type`) read against a cached
-/// `baseitems.2da` row taken at snapshot time. When that 2DA is
+/// `baseitems.2da` row taken at resolve time. When that 2DA is
 /// unavailable or the item's `base_item` does not resolve to a row,
 /// those queries return `false` / `None` as appropriate.
 #[derive(Debug)]
-pub struct UtiSnapshot<'a> {
+pub struct UtiResolved<'a> {
     uti: &'a Uti,
     decoded_properties: Vec<DecodedProperty>,
     base_item_info: Option<BaseItemInfo>,
     /// Per-property resolved magnitudes, indexed in lockstep with
     /// `decoded_properties`. `None` for properties whose kind has no
     /// magnitude semantics (most current variants) or whose
-    /// resolution failed at snapshot time. Populated via
+    /// resolution failed at resolve time. Populated via
     /// [`resolve_magnitude`]; the cost-table magnitude resolution
     /// subsection of `docs/src/formats/gff/uti.md` documents the
     /// recipe per property kind.
     resolved_magnitudes: Vec<Option<i32>>,
 }
 
-/// Cached subset of a `baseitems.2da` row, taken once at snapshot
-/// time so the combat / equip queries on [`UtiSnapshot`] can answer
+/// Cached subset of a `baseitems.2da` row, taken once at resolve
+/// time so the combat / equip queries on [`UtiResolved`] can answer
 /// without holding a 2DA cache borrow.
 #[derive(Debug, Clone, Copy, Default)]
 struct BaseItemInfo {
@@ -1297,13 +1297,13 @@ impl<'a> UtiProjection<'a> {
     }
 
     /// Resolves this projection against the given context, building
-    /// a [`UtiSnapshot`] whose query methods read from a cached
-    /// resolution of every table the snapshot will be asked about.
+    /// a [`UtiResolved`] whose query methods read from a cached
+    /// resolution of every table the resolved view will be asked about.
     ///
-    /// Multiple snapshots can be built from one projection, each
+    /// Multiple resolutions can be built from one projection, each
     /// capturing its own per-scope resolved data. The projection
     /// itself is unchanged and remains reusable across calls.
-    pub fn snapshot(&self, cache: &mut TwoDaCache) -> UtiSnapshot<'a> {
+    pub fn resolve(&self, cache: &mut TwoDaCache) -> UtiResolved<'a> {
         let base_item_info = cache
             .twoda(tables::BASEITEMS)
             .ok()
@@ -1313,7 +1313,7 @@ impl<'a> UtiProjection<'a> {
             .iter()
             .map(|prop| resolve_magnitude(prop, cache))
             .collect();
-        UtiSnapshot {
+        UtiResolved {
             uti: self.uti,
             decoded_properties: self.decoded_properties.clone(),
             base_item_info,
@@ -1322,7 +1322,7 @@ impl<'a> UtiProjection<'a> {
     }
 }
 
-impl<'a> UtiSnapshot<'a> {
+impl<'a> UtiResolved<'a> {
     /// Returns the typed-variant decoded properties as a borrowed
     /// slice.
     ///
@@ -1339,7 +1339,7 @@ impl<'a> UtiSnapshot<'a> {
     /// Pure delegation to [`Uti::is_armor`] -- the underlying check
     /// is a const lookup against the hardcoded armor base-item id
     /// set and needs no 2DA cache. Re-exposed here so callers that
-    /// only hold a [`UtiSnapshot`] do not have to reach back to the
+    /// only hold a [`UtiResolved`] do not have to reach back to the
     /// source `Uti`.
     pub fn is_armor(&self) -> bool {
         self.uti.is_armor()
@@ -1416,7 +1416,7 @@ impl<'a> UtiSnapshot<'a> {
     /// index is hardcoded by the engine handler for this kind, so the
     /// property's `cost_table` field is ignored.
     ///
-    /// Properties whose magnitude could not be resolved at snapshot
+    /// Properties whose magnitude could not be resolved at resolve
     /// time are silently skipped.
     pub fn ability_bonuses(&self) -> impl Iterator<Item = (u16, i32)> + '_ {
         self.iter_resolved_magnitudes(|prop| match prop {
@@ -1433,7 +1433,7 @@ impl<'a> UtiSnapshot<'a> {
     /// `ApplyDamageBonus` handler bypasses cost-table dispatch and
     /// reads `CostValue` as the damage amount.
     ///
-    /// Properties whose magnitude could not be resolved at snapshot
+    /// Properties whose magnitude could not be resolved at resolve
     /// time are silently skipped.
     pub fn damage_bonuses(&self) -> impl Iterator<Item = (u16, i32)> + '_ {
         self.iter_resolved_magnitudes(|prop| match prop {
@@ -1455,7 +1455,7 @@ impl<'a> UtiSnapshot<'a> {
     /// field, so mod-extended cost tables resolve through the same
     /// path.
     ///
-    /// Properties whose magnitude could not be resolved at snapshot
+    /// Properties whose magnitude could not be resolved at resolve
     /// time are silently skipped.
     pub fn damage_immunities(&self) -> impl Iterator<Item = (u16, i32)> + '_ {
         self.iter_resolved_magnitudes(|prop| match prop {
@@ -1468,7 +1468,7 @@ impl<'a> UtiSnapshot<'a> {
     /// `pick_subtype` returns `Some(subtype_id)` for properties of
     /// the kind the caller wants, `None` otherwise. The combined
     /// iterator yields `(subtype_id, magnitude)` only when the kind
-    /// matches and the snapshot has a resolved magnitude for that
+    /// matches and the resolved view has a magnitude for that
     /// property.
     fn iter_resolved_magnitudes<F>(&self, pick_subtype: F) -> impl Iterator<Item = (u16, i32)> + '_
     where
@@ -1485,7 +1485,7 @@ impl<'a> UtiSnapshot<'a> {
     }
 }
 
-/// Categorical filter for [`UtiSnapshot::has_property_kind`].
+/// Categorical filter for [`UtiResolved::has_property_kind`].
 ///
 /// Each variant maps to a family of typed [`DecodedProperty`]
 /// variants that share a semantic theme (damage modification,
@@ -1500,7 +1500,7 @@ impl<'a> UtiSnapshot<'a> {
 /// `MassiveCriticals`, `BlasterBoltDeflectIncrease`,
 /// `MonsterDamage`, `DamageNone`, `TrueSeeing`) are not surfaced by
 /// any filter; callers needing them pattern-match the typed
-/// variants directly via [`UtiSnapshot::properties`].
+/// variants directly via [`UtiResolved::properties`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PropertyKindFilter {
     /// Any damage-family property: `DamageBonus`, `DamageImmunity`,
@@ -1589,7 +1589,7 @@ impl Uti {
     /// missing table the same way.
     ///
     /// The projection is the cheap, scope-free intermediate. Use
-    /// [`UtiProjection::snapshot`] (or [`Uti::snapshot`] for the
+    /// [`UtiProjection::resolve`] (or [`Uti::resolve`] for the
     /// single-scope shortcut) to resolve it against a per-scope
     /// context.
     pub fn project(&self, itempropdef: Option<&TwoDa>) -> UtiProjection<'_> {
@@ -1609,29 +1609,29 @@ impl Uti {
         }
     }
 
-    /// Builds a [`UtiSnapshot`] of this UTI against the given 2DA
+    /// Builds a [`UtiResolved`] of this UTI against the given 2DA
     /// cache. Single-scope shortcut equivalent to
-    /// `self.project(itempropdef).snapshot(cache)`, where
+    /// `self.project(itempropdef).resolve(cache)`, where
     /// `itempropdef` comes from `cache`.
     ///
     /// Missing or malformed `itempropdef.2da` / `baseitems.2da` is
-    /// tolerated -- the corresponding snapshot state degrades
+    /// tolerated -- the corresponding resolved state degrades
     /// gracefully (all properties land in `Unknown`; combat / equip
     /// queries return `false` / `None`).
     ///
     /// For multi-scope workflows (mod conflict analysis, vanilla vs
     /// modded diffs), call [`Uti::project`] once and
-    /// [`UtiProjection::snapshot`] per scope so the typed-variant
+    /// [`UtiProjection::resolve`] per scope so the typed-variant
     /// dispatch is not redone for each context.
-    pub fn snapshot(&self, cache: &mut TwoDaCache) -> UtiSnapshot<'_> {
+    pub fn resolve(&self, cache: &mut TwoDaCache) -> UtiResolved<'_> {
         // Inner block releases the itempropdef borrow before
-        // `UtiProjection::snapshot` re-borrows the cache for
+        // `UtiProjection::resolve` re-borrows the cache for
         // baseitems.
         let projection = {
             let propdef = cache.twoda(tables::ITEMPROPDEF).ok();
             self.project(propdef)
         };
-        projection.snapshot(cache)
+        projection.resolve(cache)
     }
 }
 
@@ -2011,7 +2011,7 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
         assert_eq!(view.properties().len(), 3);
         assert!(view
             .decoded_properties
@@ -2036,7 +2036,7 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
         let DecodedProperty::Unknown {
             property_id,
             subtype,
@@ -2070,7 +2070,7 @@ mod tests {
             properties: vec![property(7, 0), property(0, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown variant for synthetic label");
@@ -2096,7 +2096,7 @@ mod tests {
             properties: vec![property(99, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown variant for absent row");
@@ -2115,7 +2115,7 @@ mod tests {
             properties: vec![property(0, 0), property(7, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         for prop in view.properties() {
             let DecodedProperty::Unknown { property_label, .. } = prop else {
@@ -2139,7 +2139,7 @@ mod tests {
             properties: vec![property(200, 5)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::Unknown {
             property_id,
@@ -2161,7 +2161,7 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
         assert!(view.properties().is_empty());
     }
 
@@ -2182,7 +2182,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::AbilityBonus {
             property_id,
@@ -2213,7 +2213,7 @@ mod tests {
             properties: vec![property(0, 99)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::AbilityBonus { subtype_id, .. } = &view.properties()[0] else {
             panic!("expected AbilityBonus variant for mod-extended subtype");
@@ -2266,7 +2266,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::SaveBonus {
             property_id,
@@ -2297,7 +2297,7 @@ mod tests {
             properties: vec![property(26, 200)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::SaveBonus { subtype_id, .. } = &view.properties()[0] else {
             panic!("expected SaveBonus variant for mod-extended subtype");
@@ -2332,7 +2332,7 @@ mod tests {
             ],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         assert!(matches!(
             view.properties()[0],
@@ -2448,7 +2448,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::DamageBonus {
             property_id,
@@ -2483,7 +2483,7 @@ mod tests {
             properties: vec![property(18, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown variant for `Damage_Vulnerability`");
@@ -2502,7 +2502,7 @@ mod tests {
             properties: vec![property(14, 7)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::DamageImmunity {
             property_id,
@@ -2529,7 +2529,7 @@ mod tests {
             properties: vec![property(17, 3)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::DamageResistance {
             property_id,
@@ -2558,7 +2558,7 @@ mod tests {
             properties: vec![property(16, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown variant for `DamageReduced`");
@@ -2635,7 +2635,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::AcBonus {
             property_id,
@@ -2671,7 +2671,7 @@ mod tests {
             properties: vec![property(2, 0), property(3, 0), property(4, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         for prop in view.properties() {
             assert!(
@@ -2695,7 +2695,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::EnhancementBonus {
             property_id,
@@ -2729,7 +2729,7 @@ mod tests {
             properties: vec![property(6, 0), property(7, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         assert!(matches!(
             view.properties()[0],
@@ -2761,7 +2761,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::OnHit {
             property_id,
@@ -2795,7 +2795,7 @@ mod tests {
             properties: vec![property(48, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown variant for `OnMonsterHit`");
@@ -2871,7 +2871,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::CastSpell {
             property_id,
@@ -2908,7 +2908,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::CastSpell { useable, .. } = &view.properties()[0] else {
             panic!("expected CastSpell variant");
@@ -2934,7 +2934,7 @@ mod tests {
             properties: vec![sentinel, explicit],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::CastSpell { uses_per_day, .. } = &view.properties()[0] else {
             panic!("expected CastSpell variant for sentinel");
@@ -2984,7 +2984,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::Trap {
             property_id,
@@ -3045,7 +3045,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::ThievesTools {
             property_id,
@@ -3107,7 +3107,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::ComputerSpike {
             property_id,
@@ -3161,7 +3161,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::AttackBonus {
             property_id,
@@ -3197,7 +3197,7 @@ mod tests {
             properties: vec![property(39, 0), property(40, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         assert!(matches!(
             view.properties()[0],
@@ -3220,7 +3220,7 @@ mod tests {
             properties: vec![property(28, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::Keen { property_id, .. } = &view.properties()[0] else {
             panic!("expected Keen variant for `Keen` label");
@@ -3242,7 +3242,7 @@ mod tests {
             properties: vec![property(49, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::MassiveCriticals { property_id, .. } = &view.properties()[0] else {
             panic!("expected MassiveCriticals variant for `Massive_Criticals` label");
@@ -3261,7 +3261,7 @@ mod tests {
             properties: vec![property(55, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::BlasterBoltDeflectIncrease { property_id, .. } = &view.properties()[0]
         else {
@@ -3287,7 +3287,7 @@ mod tests {
             properties: vec![property(56, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown for the vanilla-typo sibling");
@@ -3311,7 +3311,7 @@ mod tests {
             properties: vec![property(51, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::MonsterDamage { property_id, .. } = &view.properties()[0] else {
             panic!("expected MonsterDamage variant for `Monster_damage` label");
@@ -3385,7 +3385,7 @@ mod tests {
             properties: vec![property(9, 12)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::BonusFeats {
             property_id,
@@ -3410,7 +3410,7 @@ mod tests {
             properties: vec![property(24, 5)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::Immunity {
             property_id,
@@ -3435,7 +3435,7 @@ mod tests {
             properties: vec![property(36, 2)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::Skill {
             property_id,
@@ -3464,7 +3464,7 @@ mod tests {
             properties: vec![property(21, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown for `DecreasedSkill`");
@@ -3540,7 +3540,7 @@ mod tests {
             properties: vec![property(57, 42)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::UseLimitationFeat {
             property_id,
@@ -3565,7 +3565,7 @@ mod tests {
             properties: vec![property(45, 3)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::UseLimitationRacial {
             property_id,
@@ -3590,7 +3590,7 @@ mod tests {
             properties: vec![property(43, 2)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::UseLimitationAlignmentGroup {
             property_id,
@@ -3622,7 +3622,7 @@ mod tests {
             properties: vec![property(44, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown variant for `UseLimitationClass`");
@@ -3644,7 +3644,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::DamageRacialGroup {
             property_id,
@@ -3672,7 +3672,7 @@ mod tests {
             properties: vec![property(12, 4)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::DamageAlignmentGroup {
             property_id,
@@ -3697,7 +3697,7 @@ mod tests {
             properties: vec![property(7, 3)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::EnhancementRacialGroup {
             property_id,
@@ -3851,7 +3851,7 @@ mod tests {
             ],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         assert!(matches!(
             view.properties()[0],
@@ -3992,7 +3992,7 @@ mod tests {
             properties: vec![property(6, 2), light_prop, property(39, 3), property(47, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         let DecodedProperty::EnhancementAlignmentGroup {
             subtype_id: ealignment_subtype,
@@ -4135,7 +4135,7 @@ mod tests {
             ],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         for prop in view.properties() {
             assert!(
@@ -4154,7 +4154,7 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
         let ids: Vec<u16> = view
             .properties()
             .iter()
@@ -4215,7 +4215,7 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
         assert!(view.is_armor());
         // Sanity: matches the source's own pure check.
         assert_eq!(view.is_armor(), uti.is_armor());
@@ -4231,7 +4231,7 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
         assert!(!view.is_armor());
     }
 
@@ -4282,7 +4282,7 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
         assert!(!view.is_weapon());
         assert!(!view.is_consumable());
         assert!(view.equip_slot_mask().is_none());
@@ -4302,7 +4302,7 @@ mod tests {
             base_item: 99,
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
         assert!(!view.is_weapon());
         assert!(!view.is_consumable());
         assert!(view.equip_slot_mask().is_none());
@@ -4323,13 +4323,13 @@ mod tests {
             base_item: 2,
             ..Uti::default()
         };
-        assert!(weapon.snapshot(&mut cache).is_weapon());
+        assert!(weapon.resolve(&mut cache).is_weapon());
 
         let armor = Uti {
             base_item: 35,
             ..Uti::default()
         };
-        assert!(!armor.snapshot(&mut cache).is_weapon());
+        assert!(!armor.resolve(&mut cache).is_weapon());
     }
 
     #[test]
@@ -4349,13 +4349,13 @@ mod tests {
             base_item: 60,
             ..Uti::default()
         };
-        assert!(stim.snapshot(&mut cache).is_consumable());
+        assert!(stim.resolve(&mut cache).is_consumable());
 
         let armor = Uti {
             base_item: 35,
             ..Uti::default()
         };
-        assert!(!armor.snapshot(&mut cache).is_consumable());
+        assert!(!armor.resolve(&mut cache).is_consumable());
     }
 
     #[test]
@@ -4377,7 +4377,7 @@ mod tests {
                 base_item: base,
                 ..Uti::default()
             };
-            assert_eq!(uti.snapshot(&mut cache).equip_slot_mask(), Some(0x0030));
+            assert_eq!(uti.resolve(&mut cache).equip_slot_mask(), Some(0x0030));
         }
     }
 
@@ -4397,7 +4397,7 @@ mod tests {
                 base_item: base,
                 ..Uti::default()
             };
-            assert_eq!(uti.snapshot(&mut cache).model_type(), Some(expected));
+            assert_eq!(uti.resolve(&mut cache).model_type(), Some(expected));
         }
     }
 
@@ -4430,7 +4430,7 @@ mod tests {
             ],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         assert!(view.has_property_kind(PropertyKindFilter::Ability));
         assert!(view.has_property_kind(PropertyKindFilter::Active));
@@ -4454,7 +4454,7 @@ mod tests {
             properties: vec![property(0, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         assert!(view.has_property_kind(PropertyKindFilter::Ability));
         for filter in [
@@ -4495,7 +4495,7 @@ mod tests {
                 properties: vec![property(row, 0)],
                 ..Uti::default()
             };
-            let view = uti.snapshot(&mut cache);
+            let view = uti.resolve(&mut cache);
             assert!(
                 view.has_property_kind(PropertyKindFilter::Damage),
                 "expected Damage filter to match row {row}"
@@ -4516,7 +4516,7 @@ mod tests {
             properties: vec![property(200, 0)],
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         for filter in [
             PropertyKindFilter::Damage,
@@ -4539,7 +4539,7 @@ mod tests {
         let uti = Uti::default();
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
 
         for filter in [
             PropertyKindFilter::Damage,
@@ -4568,7 +4568,7 @@ mod tests {
             base_item: 2,
             ..Uti::default()
         };
-        let view = uti.snapshot(&mut cache);
+        let view = uti.resolve(&mut cache);
         assert!(!view.is_weapon());
         assert!(!view.is_consumable());
         assert!(view.equip_slot_mask().is_none());
@@ -4783,7 +4783,7 @@ mod tests {
         );
     }
 
-    // -- Projection / snapshot two-stage path --
+    // -- Projection / resolve two-stage path --
 
     #[test]
     fn project_with_itempropdef_dispatches_typed_variants() {
@@ -4826,9 +4826,9 @@ mod tests {
     }
 
     #[test]
-    fn projection_snapshot_loads_baseitems_for_snapshot_queries() {
+    fn projection_resolve_loads_baseitems_for_queries() {
         // Build a projection with no itempropdef (irrelevant for the
-        // baseitems-backed query under test), then snapshot it through
+        // baseitems-backed query under test), then resolve it through
         // a cache that exposes a weapon row at the UTI's base_item id.
         let uti = Uti {
             base_item: 0,
@@ -4840,19 +4840,19 @@ mod tests {
         let mut cache = TwoDaCache::new(&resolver);
 
         let projection = uti.project(None);
-        let snapshot = projection.snapshot(&mut cache);
+        let resolved = projection.resolve(&mut cache);
 
-        assert!(snapshot.is_weapon());
-        assert_eq!(snapshot.equip_slot_mask(), Some(0x0010));
-        assert_eq!(snapshot.model_type(), Some(3));
+        assert!(resolved.is_weapon());
+        assert_eq!(resolved.equip_slot_mask(), Some(0x0010));
+        assert_eq!(resolved.model_type(), Some(3));
     }
 
     #[test]
-    fn one_projection_feeds_independent_snapshots_per_scope() {
+    fn one_projection_feeds_independent_resolutions_per_scope() {
         // Mod conflict scenario: same UTI bytes, two scopes whose
         // baseitems.2da rows disagree on whether base_item 0 is a
         // weapon. The projection's typed dispatch is shared (no
-        // re-projection); each snapshot reports the resolution under
+        // re-projection); each resolution reports the value under
         // its own context.
         let uti = Uti {
             base_item: 0,
@@ -4872,8 +4872,8 @@ mod tests {
         let mut mod_cache = TwoDaCache::new(&mod_resolver);
 
         let projection = uti.project(None);
-        let vanilla = projection.snapshot(&mut vanilla_cache);
-        let modded = projection.snapshot(&mut mod_cache);
+        let vanilla = projection.resolve(&mut vanilla_cache);
+        let modded = projection.resolve(&mut mod_cache);
 
         assert!(vanilla.is_weapon());
         assert!(!modded.is_weapon());
@@ -4882,9 +4882,9 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_sugar_matches_project_then_snapshot() {
-        // `Uti::snapshot(&mut cache)` is defined as sugar for
-        // `project(propdef_from_cache).snapshot(cache)`. Both paths
+    fn resolve_sugar_matches_project_then_resolve() {
+        // `Uti::resolve(&mut cache)` is defined as sugar for
+        // `project(propdef_from_cache).resolve(cache)`. Both paths
         // must produce identical resolutions on every query they
         // expose.
         let uti = Uti {
@@ -4900,14 +4900,14 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
 
         let mut sugar_cache = TwoDaCache::new(&resolver);
-        let sugar = uti.snapshot(&mut sugar_cache);
+        let sugar = uti.resolve(&mut sugar_cache);
 
         let mut explicit_cache = TwoDaCache::new(&resolver);
         let projection = {
             let propdef_ref = explicit_cache.twoda(tables::ITEMPROPDEF).ok();
             uti.project(propdef_ref)
         };
-        let explicit = projection.snapshot(&mut explicit_cache);
+        let explicit = projection.resolve(&mut explicit_cache);
 
         assert_eq!(sugar.properties(), explicit.properties());
         assert_eq!(sugar.is_weapon(), explicit.is_weapon());
@@ -5006,8 +5006,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = uti.snapshot(&mut cache);
-        let yielded: Vec<(u16, i32)> = snapshot.damage_bonuses().collect();
+        let resolved = uti.resolve(&mut cache);
+        let yielded: Vec<(u16, i32)> = resolved.damage_bonuses().collect();
         assert_eq!(yielded, vec![(3, 7), (5, 12)]);
     }
 
@@ -5032,8 +5032,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = uti.snapshot(&mut cache);
-        let yielded: Vec<(u16, i32)> = snapshot.ability_bonuses().collect();
+        let resolved = uti.resolve(&mut cache);
+        let yielded: Vec<(u16, i32)> = resolved.ability_bonuses().collect();
         assert_eq!(yielded, vec![(2, 2), (4, 5)]);
     }
 
@@ -5052,8 +5052,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = uti.snapshot(&mut cache);
-        assert_eq!(snapshot.ability_bonuses().count(), 0);
+        let resolved = uti.resolve(&mut cache);
+        assert_eq!(resolved.ability_bonuses().count(), 0);
     }
 
     #[test]
@@ -5077,8 +5077,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = uti.snapshot(&mut cache);
-        let yielded: Vec<(u16, i32)> = snapshot.damage_immunities().collect();
+        let resolved = uti.resolve(&mut cache);
+        let yielded: Vec<(u16, i32)> = resolved.damage_immunities().collect();
         assert_eq!(yielded, vec![(8, 50)]);
     }
 
@@ -5102,8 +5102,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = uti.snapshot(&mut cache);
-        let yielded: Vec<(u16, i32)> = snapshot.damage_immunities().collect();
+        let resolved = uti.resolve(&mut cache);
+        let yielded: Vec<(u16, i32)> = resolved.damage_immunities().collect();
         assert_eq!(yielded, vec![(8, 75)]);
     }
 
@@ -5132,11 +5132,11 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = uti.snapshot(&mut cache);
-        assert_eq!(snapshot.ability_bonuses().collect::<Vec<_>>(), vec![(2, 2)]);
-        assert_eq!(snapshot.damage_bonuses().collect::<Vec<_>>(), vec![(3, 7)]);
+        let resolved = uti.resolve(&mut cache);
+        assert_eq!(resolved.ability_bonuses().collect::<Vec<_>>(), vec![(2, 2)]);
+        assert_eq!(resolved.damage_bonuses().collect::<Vec<_>>(), vec![(3, 7)]);
         assert_eq!(
-            snapshot.damage_immunities().collect::<Vec<_>>(),
+            resolved.damage_immunities().collect::<Vec<_>>(),
             vec![(8, 50)]
         );
     }
@@ -5146,7 +5146,7 @@ mod tests {
         // Mod conflict scenario for magnitude resolution: same UTI
         // bytes, two scopes whose iprp_bonuscost rebalances the
         // ability bonus magnitude. The shared projection survives;
-        // each per-scope snapshot reports its own resolution.
+        // each per-scope resolution reports its own value.
         let uti = Uti {
             properties: vec![property_with_cost(0, 2, 1, 4)],
             ..Uti::default()
@@ -5172,8 +5172,8 @@ mod tests {
             let propdef_ref = vanilla_cache.twoda(tables::ITEMPROPDEF).ok();
             uti.project(propdef_ref)
         };
-        let vanilla = projection.snapshot(&mut vanilla_cache);
-        let modded = projection.snapshot(&mut mod_cache);
+        let vanilla = projection.resolve(&mut vanilla_cache);
+        let modded = projection.resolve(&mut mod_cache);
 
         assert_eq!(vanilla.ability_bonuses().collect::<Vec<_>>(), vec![(2, 2)]);
         assert_eq!(modded.ability_bonuses().collect::<Vec<_>>(), vec![(2, 6)]);

@@ -5,15 +5,15 @@
 //! public items so external callers stay on `rakata_generics::decoded::*`
 //! paths regardless of which submodule a particular item lives in.
 //!
-//! The two-stage `project()` / `snapshot()` rule documented in the
+//! The two-stage `project()` / `resolve()` rule documented in the
 //! architecture guide applies uniformly: every decoded view splits into
-//! a cheap, scope-free projection and a per-scope resolved snapshot.
+//! a cheap, scope-free projection and a per-scope resolved view.
 
 pub mod utc;
 pub mod uti;
 
 pub use utc::{
     ClassKindFilter, DecodedClass, DecodedFeat, DecodedSpecialAbility, FeatKindFilter,
-    UtcProjection, UtcSnapshot,
+    UtcProjection, UtcResolved,
 };
-pub use uti::{DecodedProperty, PropertyKindFilter, UtiProjection, UtiSnapshot};
+pub use uti::{DecodedProperty, PropertyKindFilter, UtiProjection, UtiResolved};

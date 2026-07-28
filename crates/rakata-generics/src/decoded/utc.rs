@@ -2,9 +2,9 @@
 //!
 //! Mirrors the two-stage shape established by
 //! [`UtiProjection`](super::uti::UtiProjection) /
-//! [`UtiSnapshot`](super::uti::UtiSnapshot) in [`super::uti`]. The
+//! [`UtiResolved`](super::uti::UtiResolved) in [`super::uti`]. The
 //! projection wraps the source
-//! [`Utc`] reference for file-native access; the snapshot adds the
+//! [`Utc`] reference for file-native access; the resolved view adds the
 //! resolved data the view's query methods read from. Coverage:
 //! scalar-id resolutions (race, appearance, portrait, soundset,
 //! alignment), typed [`DecodedClass`] variants over `ClassList`,
@@ -870,9 +870,9 @@ fn dispatch_feat(feat_id: u16, feat_table: Option<&TwoDa>) -> DecodedFeat {
 /// Wraps a reference to the source UTC. Unlike
 /// [`UtiProjection`](super::uti::UtiProjection), UTC has no single
 /// dispatch table that must resolve at projection time; the typed
-/// list dispatch (feats, classes, spells) happens at snapshot time
+/// list dispatch (feats, classes, spells) happens at resolve time
 /// against their respective 2DAs. The projection still exists as the
-/// stable handle that one or more [`UtcSnapshot`]s build from, which
+/// stable handle that one or more [`UtcResolved`]s build from, which
 /// matters for cross-scope analysis (mod conflict, vanilla vs modded,
 /// save / module VFS scoping).
 #[derive(Debug, Clone)]
@@ -882,17 +882,17 @@ pub struct UtcProjection<'a> {
 
 /// Snapshot view over a [`Utc`], resolved against a per-scope context.
 ///
-/// Built by [`UtcProjection::snapshot`] (or [`Utc::snapshot`] as a
+/// Built by [`UtcProjection::resolve`] (or [`Utc::resolve`] as a
 /// single-scope shortcut). Carries the source [`Utc`] plus cached
 /// scalar-id resolutions (race, appearance, portrait, soundset) and
 /// the typed-variant projection of `ClassList`.
 ///
-/// All query methods take `&self` and read from the cached snapshot.
-/// The snapshot does not retain the [`TwoDaCache`] borrow once
+/// All query methods take `&self` and read from the cached resolution.
+/// The resolved view does not retain the [`TwoDaCache`] borrow once
 /// constructed; to query under a different scope, build a fresh
-/// snapshot from the same projection.
+/// resolve again from the same projection.
 #[derive(Debug)]
-pub struct UtcSnapshot<'a> {
+pub struct UtcResolved<'a> {
     utc: &'a Utc,
     race_info: Option<RaceInfo>,
     appearance_info: Option<AppearanceInfo>,
@@ -1075,8 +1075,8 @@ impl DecodedClass {
     }
 }
 
-/// Cached subset of a `racialtypes.2da` row, taken once at snapshot
-/// time so [`UtcSnapshot::race_label`] can answer without holding a
+/// Cached subset of a `racialtypes.2da` row, taken once at resolve
+/// time so [`UtcResolved::race_label`] can answer without holding a
 /// 2DA cache borrow.
 #[derive(Debug, Clone, Default)]
 struct RaceInfo {
@@ -1377,17 +1377,17 @@ impl<'a> UtcProjection<'a> {
     }
 
     /// Resolves this projection against the given context, building a
-    /// [`UtcSnapshot`].
+    /// [`UtcResolved`].
     ///
     /// Loads `racialtypes.2da`, `appearance.2da`, `portraits.2da`,
     /// `soundset.2da`, `classes.2da`, `spells.2da`, and `feat.2da`
     /// (each tolerated as missing) and caches the rows the UTC's id
     /// fields point at, plus the typed-variant dispatch of every
     /// `ClassList`, `SpecAbilityList`, and `FeatList` entry. Multiple
-    /// snapshots can be built from one projection, each capturing its
+    /// resolutions can be built from one projection, each capturing its
     /// own per-scope resolved data. The projection itself is
     /// unchanged and remains reusable across calls.
-    pub fn snapshot(&self, cache: &mut TwoDaCache) -> UtcSnapshot<'a> {
+    pub fn resolve(&self, cache: &mut TwoDaCache) -> UtcResolved<'a> {
         let race_info = cache
             .twoda(tables::RACIALTYPES)
             .ok()
@@ -1428,7 +1428,7 @@ impl<'a> UtcProjection<'a> {
                 .map(|feat_id| dispatch_feat(*feat_id, feat_table))
                 .collect()
         };
-        UtcSnapshot {
+        UtcResolved {
             utc: self.utc,
             race_info,
             appearance_info,
@@ -1441,7 +1441,7 @@ impl<'a> UtcProjection<'a> {
     }
 }
 
-impl<'a> UtcSnapshot<'a> {
+impl<'a> UtcResolved<'a> {
     /// Returns a reference to the source UTC.
     pub fn as_utc(&self) -> &'a Utc {
         self.utc
@@ -1589,16 +1589,16 @@ impl<'a> UtcSnapshot<'a> {
     /// Returns the source UTC's `Equip_ItemList` as a borrowed slice,
     /// exposing slot id + UTI resref + drop flag per entry.
     ///
-    /// Resolution of each `resref` to a [`UtiSnapshot`] is a
+    /// Resolution of each `resref` to a [`UtiResolved`] is a
     /// cross-resource walk (it requires a [`GameVfs`] to fetch the
     /// referenced UTI's bytes) and lives in the cross-resource lint
     /// scope rather than in the UTC decoded view. This accessor
     /// exists so consumers can route equipment access through the
-    /// snapshot for API consistency with the rest of the query
+    /// resolved view for API consistency with the rest of the query
     /// surface; the data itself is the raw [`UtcEquipmentItem`]
     /// slice from the source UTC.
     ///
-    /// [`UtiSnapshot`]: super::uti::UtiSnapshot
+    /// [`UtiResolved`]: super::uti::UtiResolved
     /// [`GameVfs`]: rakata_extract::GameVfs
     pub fn equipment(&self) -> &[UtcEquipmentItem] {
         &self.utc.equipment
@@ -1609,17 +1609,17 @@ impl<'a> UtcSnapshot<'a> {
     /// per entry.
     ///
     /// Same cross-resource caveat as [`Self::equipment`]: resolving
-    /// each `resref` to a [`UtiSnapshot`] requires a [`GameVfs`]
+    /// each `resref` to a [`UtiResolved`] requires a [`GameVfs`]
     /// and lives in cross-resource lint scope.
     ///
-    /// [`UtiSnapshot`]: super::uti::UtiSnapshot
+    /// [`UtiResolved`]: super::uti::UtiResolved
     /// [`GameVfs`]: rakata_extract::GameVfs
     pub fn inventory(&self) -> &[UtcInventoryItem] {
         &self.utc.inventory
     }
 }
 
-/// Categorical filter for [`UtcSnapshot::has_class`].
+/// Categorical filter for [`UtcResolved::has_class`].
 ///
 /// Each named variant maps to the matching [`DecodedClass`] typed
 /// variant. The `AnyJedi` and `AnyDroid` variants are family filters
@@ -1628,7 +1628,7 @@ impl<'a> UtcSnapshot<'a> {
 /// high-level questions of a UTC's class identity.
 ///
 /// [`DecodedClass::Unknown`] entries never match any filter. Callers
-/// wanting to inspect mod-added classes walk [`UtcSnapshot::classes`]
+/// wanting to inspect mod-added classes walk [`UtcResolved::classes`]
 /// directly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ClassKindFilter {
@@ -1682,7 +1682,7 @@ impl ClassKindFilter {
     }
 }
 
-/// Family / aggregation filter for [`UtcSnapshot::has_feat`].
+/// Family / aggregation filter for [`UtcResolved::has_feat`].
 ///
 /// Each variant matches a ladder, family, or roll-up of typed
 /// [`DecodedFeat`] variants. There's no 1:1 named filter per typed
@@ -1691,7 +1691,7 @@ impl ClassKindFilter {
 /// [`DecodedFeat`] directly with `matches!`.
 ///
 /// [`DecodedFeat::Unknown`] entries never match any filter. Callers
-/// wanting to inspect mod-added feat labels walk [`UtcSnapshot::feats`]
+/// wanting to inspect mod-added feat labels walk [`UtcResolved::feats`]
 /// directly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FeatKindFilter {
@@ -1927,23 +1927,23 @@ impl Utc {
     ///
     /// Unlike [`Uti::project`](crate::uti::Uti::project), UTC's
     /// projection takes no context: typed list dispatch happens at
-    /// snapshot time against per-list 2DAs (`classes.2da`, `feat.2da`,
+    /// resolve time against per-list 2DAs (`classes.2da`, `feat.2da`,
     /// `spells.2da`) rather than against one dispatch table at
     /// projection time. The projection stays cheap and scope-free,
-    /// ready to feed one or more snapshots.
+    /// ready to feed one or more resolutions.
     pub fn project(&self) -> UtcProjection<'_> {
         UtcProjection { utc: self }
     }
 
-    /// Builds a [`UtcSnapshot`] of this UTC against the given 2DA
+    /// Builds a [`UtcResolved`] of this UTC against the given 2DA
     /// cache. Single-scope shortcut equivalent to
-    /// `self.project().snapshot(cache)`.
+    /// `self.project().resolve(cache)`.
     ///
     /// For multi-scope workflows (mod conflict analysis, vanilla vs
     /// modded diffs), call [`Utc::project`] once and
-    /// [`UtcProjection::snapshot`] per scope.
-    pub fn snapshot(&self, cache: &mut TwoDaCache) -> UtcSnapshot<'_> {
-        self.project().snapshot(cache)
+    /// [`UtcProjection::resolve`] per scope.
+    pub fn resolve(&self, cache: &mut TwoDaCache) -> UtcResolved<'_> {
+        self.project().resolve(cache)
     }
 }
 
@@ -1994,31 +1994,31 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_returns_snapshot_wrapping_source() {
+    fn resolve_returns_a_view_wrapping_the_source() {
         let utc = Utc::default();
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert!(std::ptr::eq(snapshot.as_utc(), &utc));
+        let resolved = utc.resolve(&mut cache);
+        assert!(std::ptr::eq(resolved.as_utc(), &utc));
     }
 
     #[test]
-    fn sugar_snapshot_matches_project_then_snapshot() {
+    fn sugar_resolve_matches_project_then_resolve() {
         let utc = Utc::default();
         let resolver = GameVfs::new();
 
         let mut sugar_cache = TwoDaCache::new(&resolver);
-        let sugar = utc.snapshot(&mut sugar_cache);
+        let sugar = utc.resolve(&mut sugar_cache);
 
         let mut explicit_cache = TwoDaCache::new(&resolver);
-        let explicit = utc.project().snapshot(&mut explicit_cache);
+        let explicit = utc.project().resolve(&mut explicit_cache);
 
         assert!(std::ptr::eq(sugar.as_utc(), explicit.as_utc()));
     }
 
     #[test]
-    fn one_projection_feeds_independent_snapshots() {
+    fn one_projection_feeds_independent_resolutions() {
         let utc = Utc::default();
         let resolver = GameVfs::new();
         let projection = utc.project();
@@ -2026,8 +2026,8 @@ mod tests {
         let mut cache_a = TwoDaCache::new(&resolver);
         let mut cache_b = TwoDaCache::new(&resolver);
 
-        let snap_a = projection.snapshot(&mut cache_a);
-        let snap_b = projection.snapshot(&mut cache_b);
+        let snap_a = projection.resolve(&mut cache_a);
+        let snap_b = projection.resolve(&mut cache_b);
 
         assert!(std::ptr::eq(snap_a.as_utc(), &utc));
         assert!(std::ptr::eq(snap_b.as_utc(), &utc));
@@ -2045,8 +2045,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert_eq!(snapshot.race_label(), Some("Human"));
+        let resolved = utc.resolve(&mut cache);
+        assert_eq!(resolved.race_label(), Some("Human"));
     }
 
     #[test]
@@ -2062,8 +2062,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert!(snapshot.race_label().is_none());
+        let resolved = utc.resolve(&mut cache);
+        assert!(resolved.race_label().is_none());
     }
 
     #[test]
@@ -2076,8 +2076,8 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert!(snapshot.race_label().is_none());
+        let resolved = utc.resolve(&mut cache);
+        assert!(resolved.race_label().is_none());
     }
 
     #[test]
@@ -2098,10 +2098,10 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert_eq!(snapshot.appearance_label(), Some("Male_Caucasian_Tough"));
-        assert_eq!(snapshot.portrait_label(), Some("po_pmhc01"));
-        assert_eq!(snapshot.soundset_label(), Some("n_default"));
+        let resolved = utc.resolve(&mut cache);
+        assert_eq!(resolved.appearance_label(), Some("Male_Caucasian_Tough"));
+        assert_eq!(resolved.portrait_label(), Some("po_pmhc01"));
+        assert_eq!(resolved.soundset_label(), Some("n_default"));
     }
 
     #[test]
@@ -2113,8 +2113,8 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert_eq!(snapshot.alignment(), 50);
+        let resolved = utc.resolve(&mut cache);
+        assert_eq!(resolved.alignment(), 50);
     }
 
     #[test]
@@ -2129,8 +2129,8 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert_eq!(snapshot.alignment(), 100);
+        let resolved = utc.resolve(&mut cache);
+        assert_eq!(resolved.alignment(), 100);
     }
 
     // -- DecodedClass dispatch --
@@ -2177,8 +2177,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        let kinds: Vec<&str> = snapshot
+        let resolved = utc.resolve(&mut cache);
+        let kinds: Vec<&str> = resolved
             .classes()
             .iter()
             .map(|class| match class {
@@ -2225,8 +2225,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        match &snapshot.classes()[0] {
+        let resolved = utc.resolve(&mut cache);
+        match &resolved.classes()[0] {
             DecodedClass::JediGuardian {
                 class_id, level, ..
             } => {
@@ -2253,8 +2253,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        match &snapshot.classes()[0] {
+        let resolved = utc.resolve(&mut cache);
+        match &resolved.classes()[0] {
             DecodedClass::Unknown {
                 class_id,
                 class_label,
@@ -2283,8 +2283,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        match &snapshot.classes()[0] {
+        let resolved = utc.resolve(&mut cache);
+        match &resolved.classes()[0] {
             DecodedClass::Unknown {
                 class_id,
                 class_label,
@@ -2308,8 +2308,8 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        match &snapshot.classes()[0] {
+        let resolved = utc.resolve(&mut cache);
+        match &resolved.classes()[0] {
             DecodedClass::Unknown {
                 class_id,
                 class_label,
@@ -2336,10 +2336,10 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
+        let resolved = utc.resolve(&mut cache);
         // Duplicates are preserved (vanilla data can stack the same
         // power id) and order matches the source Vec.
-        assert_eq!(snapshot.classes()[0].powers(), &[100, 200, 50, 200]);
+        assert_eq!(resolved.classes()[0].powers(), &[100, 200, 50, 200]);
     }
 
     #[test]
@@ -2361,8 +2361,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert_eq!(snapshot.total_level(), 26);
+        let resolved = utc.resolve(&mut cache);
+        assert_eq!(resolved.total_level(), 26);
     }
 
     #[test]
@@ -2370,7 +2370,7 @@ mod tests {
         // Mod conflict scenario for class dispatch: same UTC,
         // class_id 3 labelled JediGuardian in vanilla but rebadged
         // as a custom name in the mod. The shared projection feeds
-        // two snapshots; each reports its own dispatch outcome.
+        // two resolutions; each reports its own dispatch outcome.
         let utc = Utc {
             classes: vec![class_entry(3, 10, vec![])],
             ..Utc::default()
@@ -2390,8 +2390,8 @@ mod tests {
         let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
         let mut mod_cache = TwoDaCache::new(&mod_resolver);
 
-        let vanilla = projection.snapshot(&mut vanilla_cache);
-        let modded = projection.snapshot(&mut mod_cache);
+        let vanilla = projection.resolve(&mut vanilla_cache);
+        let modded = projection.resolve(&mut mod_cache);
 
         assert!(matches!(
             vanilla.classes()[0],
@@ -2421,13 +2421,13 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert_eq!(snapshot.equipment().len(), 1);
-        assert_eq!(snapshot.equipment()[0].slot_id, 2);
-        assert_eq!(snapshot.equipment()[0].resref, equip_resref);
-        assert_eq!(snapshot.inventory().len(), 1);
-        assert_eq!(snapshot.inventory()[0].entry_id, 0);
-        assert_eq!(snapshot.inventory()[0].resref, inv_resref);
+        let resolved = utc.resolve(&mut cache);
+        assert_eq!(resolved.equipment().len(), 1);
+        assert_eq!(resolved.equipment()[0].slot_id, 2);
+        assert_eq!(resolved.equipment()[0].resref, equip_resref);
+        assert_eq!(resolved.inventory().len(), 1);
+        assert_eq!(resolved.inventory()[0].entry_id, 0);
+        assert_eq!(resolved.inventory()[0].resref, inv_resref);
     }
 
     // -- DecodedSpecialAbility dispatch --
@@ -2465,17 +2465,17 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
+        let resolved = utc.resolve(&mut cache);
         assert!(matches!(
-            snapshot.special_abilities()[0],
+            resolved.special_abilities()[0],
             DecodedSpecialAbility::BodyFuel { .. }
         ));
         assert!(matches!(
-            snapshot.special_abilities()[1],
+            resolved.special_abilities()[1],
             DecodedSpecialAbility::Rage { .. }
         ));
         assert!(matches!(
-            snapshot.special_abilities()[2],
+            resolved.special_abilities()[2],
             DecodedSpecialAbility::MonsterSlamAttack { .. }
         ));
     }
@@ -2493,9 +2493,9 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert_eq!(snapshot.special_abilities().len(), 5);
-        for entry in snapshot.special_abilities() {
+        let resolved = utc.resolve(&mut cache);
+        assert_eq!(resolved.special_abilities().len(), 5);
+        for entry in resolved.special_abilities() {
             assert!(matches!(entry, DecodedSpecialAbility::BodyFuel { .. }));
         }
     }
@@ -2514,8 +2514,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        match &snapshot.special_abilities()[0] {
+        let resolved = utc.resolve(&mut cache);
+        match &resolved.special_abilities()[0] {
             DecodedSpecialAbility::Unknown {
                 spell_id,
                 spell_label,
@@ -2537,8 +2537,8 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert!(snapshot.special_abilities().is_empty());
+        let resolved = utc.resolve(&mut cache);
+        assert!(resolved.special_abilities().is_empty());
     }
 
     // -- ClassKindFilter / high-level helpers --
@@ -2581,9 +2581,9 @@ mod tests {
             let resolver = GameVfs::new().with_override(overrides);
             let mut cache = TwoDaCache::new(&resolver);
 
-            let snapshot = utc.snapshot(&mut cache);
+            let resolved = utc.resolve(&mut cache);
             assert!(
-                snapshot.is_force_user(),
+                resolved.is_force_user(),
                 "class_id {jedi_id} should be a force user"
             );
         }
@@ -2598,9 +2598,9 @@ mod tests {
             let resolver = GameVfs::new().with_override(overrides);
             let mut cache = TwoDaCache::new(&resolver);
 
-            let snapshot = utc.snapshot(&mut cache);
+            let resolved = utc.resolve(&mut cache);
             assert!(
-                !snapshot.is_force_user(),
+                !resolved.is_force_user(),
                 "class_id {non_jedi_id} should not be a force user"
             );
         }
@@ -2615,8 +2615,8 @@ mod tests {
             let resolver = GameVfs::new().with_override(overrides);
             let mut cache = TwoDaCache::new(&resolver);
 
-            let snapshot = utc.snapshot(&mut cache);
-            assert!(snapshot.is_droid(), "class_id {droid_id} should be a droid");
+            let resolved = utc.resolve(&mut cache);
+            assert!(resolved.is_droid(), "class_id {droid_id} should be a droid");
         }
     }
 
@@ -2629,9 +2629,9 @@ mod tests {
             let resolver = GameVfs::new().with_override(overrides);
             let mut cache = TwoDaCache::new(&resolver);
 
-            let snapshot = utc.snapshot(&mut cache);
+            let resolved = utc.resolve(&mut cache);
             assert!(
-                !snapshot.is_droid(),
+                !resolved.is_droid(),
                 "class_id {organic_id} should not be a droid"
             );
         }
@@ -2645,11 +2645,11 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert!(snapshot.has_class(ClassKindFilter::Soldier));
-        assert!(snapshot.has_class(ClassKindFilter::JediGuardian));
-        assert!(!snapshot.has_class(ClassKindFilter::Scout));
-        assert!(!snapshot.has_class(ClassKindFilter::Minion));
+        let resolved = utc.resolve(&mut cache);
+        assert!(resolved.has_class(ClassKindFilter::Soldier));
+        assert!(resolved.has_class(ClassKindFilter::JediGuardian));
+        assert!(!resolved.has_class(ClassKindFilter::Scout));
+        assert!(!resolved.has_class(ClassKindFilter::Minion));
     }
 
     #[test]
@@ -2662,12 +2662,12 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert!(!snapshot.has_class(ClassKindFilter::Soldier));
-        assert!(!snapshot.has_class(ClassKindFilter::AnyJedi));
-        assert!(!snapshot.has_class(ClassKindFilter::AnyDroid));
-        assert!(!snapshot.is_force_user());
-        assert!(!snapshot.is_droid());
+        let resolved = utc.resolve(&mut cache);
+        assert!(!resolved.has_class(ClassKindFilter::Soldier));
+        assert!(!resolved.has_class(ClassKindFilter::AnyJedi));
+        assert!(!resolved.has_class(ClassKindFilter::AnyDroid));
+        assert!(!resolved.is_force_user());
+        assert!(!resolved.is_droid());
     }
 
     #[test]
@@ -2676,10 +2676,10 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert!(!snapshot.is_force_user());
-        assert!(!snapshot.is_droid());
-        assert!(!snapshot.has_class(ClassKindFilter::JediGuardian));
+        let resolved = utc.resolve(&mut cache);
+        assert!(!resolved.is_force_user());
+        assert!(!resolved.is_droid());
+        assert!(!resolved.has_class(ClassKindFilter::JediGuardian));
     }
 
     #[test]
@@ -2688,16 +2688,16 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert!(snapshot.classes().is_empty());
-        assert_eq!(snapshot.total_level(), 0);
+        let resolved = utc.resolve(&mut cache);
+        assert!(resolved.classes().is_empty());
+        assert_eq!(resolved.total_level(), 0);
     }
 
     #[test]
     fn one_projection_yields_diverging_race_labels_per_scope() {
         // Mod conflict scenario: same UTC bytes, two scopes whose
         // racialtypes.2da labels differ at the same row index. The
-        // shared projection feeds two snapshots; each reports its
+        // shared projection feeds two resolutions; each reports its
         // scope's resolved label.
         let utc = Utc {
             race_id: 6,
@@ -2718,8 +2718,8 @@ mod tests {
         let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
         let mut mod_cache = TwoDaCache::new(&mod_resolver);
 
-        let vanilla = projection.snapshot(&mut vanilla_cache);
-        let modded = projection.snapshot(&mut mod_cache);
+        let vanilla = projection.resolve(&mut vanilla_cache);
+        let modded = projection.resolve(&mut mod_cache);
 
         assert_eq!(vanilla.race_label(), Some("Human"));
         assert_eq!(modded.race_label(), Some("Mandalorian"));
@@ -2757,7 +2757,7 @@ mod tests {
         ])
     }
 
-    fn snapshot_feat_kind(feat: &DecodedFeat) -> &'static str {
+    fn feat_kind_label(feat: &DecodedFeat) -> &'static str {
         match feat {
             DecodedFeat::ArmourProfLight { .. } => "ArmourProfLight",
             DecodedFeat::ArmourProfMedium { .. } => "ArmourProfMedium",
@@ -2877,8 +2877,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        let resolved = utc.resolve(&mut cache);
+        let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
             vec!["ArmourProfHeavy", "ArmourProfLight", "ArmourProfMedium"]
@@ -2898,8 +2898,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        let resolved = utc.resolve(&mut cache);
+        let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
             vec![
@@ -2926,8 +2926,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        let resolved = utc.resolve(&mut cache);
+        let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
             vec![
@@ -3014,8 +3014,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        let resolved = utc.resolve(&mut cache);
+        let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
             vec![
@@ -3082,8 +3082,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        let resolved = utc.resolve(&mut cache);
+        let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
             vec![
@@ -3142,8 +3142,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        let resolved = utc.resolve(&mut cache);
+        let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
             vec![
@@ -3182,8 +3182,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        let resolved = utc.resolve(&mut cache);
+        let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
             vec![
@@ -3223,8 +3223,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        let kinds: Vec<&str> = snapshot.feats().iter().map(snapshot_feat_kind).collect();
+        let resolved = utc.resolve(&mut cache);
+        let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
             vec![
@@ -3255,8 +3255,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        match &snapshot.feats()[0] {
+        let resolved = utc.resolve(&mut cache);
+        match &resolved.feats()[0] {
             DecodedFeat::ArmourProfLight { feat_id } => {
                 // feat_id preserved from the source GFF, not from
                 // any vanilla-default lookup.
@@ -3280,8 +3280,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        match &snapshot.feats()[0] {
+        let resolved = utc.resolve(&mut cache);
+        match &resolved.feats()[0] {
             DecodedFeat::Unknown {
                 feat_id,
                 feat_label,
@@ -3307,8 +3307,8 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        match &snapshot.feats()[0] {
+        let resolved = utc.resolve(&mut cache);
+        match &resolved.feats()[0] {
             DecodedFeat::Unknown {
                 feat_id,
                 feat_label,
@@ -3332,8 +3332,8 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        for entry in snapshot.feats() {
+        let resolved = utc.resolve(&mut cache);
+        for entry in resolved.feats() {
             match entry {
                 DecodedFeat::Unknown { feat_label, .. } => assert!(feat_label.is_none()),
                 other => panic!("expected Unknown without label, got {other:?}"),
@@ -3347,8 +3347,8 @@ mod tests {
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert!(snapshot.feats().is_empty());
+        let resolved = utc.resolve(&mut cache);
+        assert!(resolved.feats().is_empty());
     }
 
     #[test]
@@ -3375,9 +3375,9 @@ mod tests {
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
 
-        let snapshot = utc.snapshot(&mut cache);
-        assert_eq!(snapshot.feats().len(), 3);
-        for entry in snapshot.feats() {
+        let resolved = utc.resolve(&mut cache);
+        assert_eq!(resolved.feats().len(), 3);
+        for entry in resolved.feats() {
             assert!(matches!(entry, DecodedFeat::ArmourProfLight { feat_id: 5 }));
         }
     }
@@ -3406,8 +3406,8 @@ mod tests {
         let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
         let mut mod_cache = TwoDaCache::new(&mod_resolver);
 
-        let vanilla = projection.snapshot(&mut vanilla_cache);
-        let modded = projection.snapshot(&mut mod_cache);
+        let vanilla = projection.resolve(&mut vanilla_cache);
+        let modded = projection.resolve(&mut mod_cache);
 
         assert!(matches!(
             vanilla.feats()[0],
@@ -3472,7 +3472,7 @@ mod tests {
             ..Utc::default()
         };
         let mut cache = TwoDaCache::new(&resolver);
-        let snapshot = utc.snapshot(&mut cache);
+        let resolved = utc.resolve(&mut cache);
 
         let cases = [
             (FeatKindFilter::AnyArmourProficiency, true),
@@ -3503,7 +3503,7 @@ mod tests {
         ];
         for (filter, expected) in cases {
             assert_eq!(
-                snapshot.has_feat(filter),
+                resolved.has_feat(filter),
                 expected,
                 "filter {filter:?} expected {expected}"
             );
@@ -3515,14 +3515,14 @@ mod tests {
         let utc = Utc::default();
         let resolver = GameVfs::new();
         let mut cache = TwoDaCache::new(&resolver);
-        let snapshot = utc.snapshot(&mut cache);
+        let resolved = utc.resolve(&mut cache);
         for filter in [
             FeatKindFilter::AnyArmourProficiency,
             FeatKindFilter::AnyPowerAttack,
             FeatKindFilter::AnyForceJump,
             FeatKindFilter::AnySneakAttack,
         ] {
-            assert!(!snapshot.has_feat(filter));
+            assert!(!resolved.has_feat(filter));
         }
     }
 
@@ -3540,11 +3540,11 @@ mod tests {
         add_2da_entry(&mut overrides, "feat", &feat);
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
-        let snapshot = utc.snapshot(&mut cache);
+        let resolved = utc.resolve(&mut cache);
 
-        assert!(matches!(snapshot.feats()[0], DecodedFeat::Unknown { .. }));
-        assert!(!snapshot.has_feat(FeatKindFilter::AnyPowerAttack));
-        assert!(!snapshot.has_feat(FeatKindFilter::AnyArmourProficiency));
+        assert!(matches!(resolved.feats()[0], DecodedFeat::Unknown { .. }));
+        assert!(!resolved.has_feat(FeatKindFilter::AnyPowerAttack));
+        assert!(!resolved.has_feat(FeatKindFilter::AnyArmourProficiency));
     }
 
     #[test]
@@ -3561,11 +3561,11 @@ mod tests {
         add_2da_entry(&mut overrides, "feat", &feat);
         let resolver = GameVfs::new().with_override(overrides);
         let mut cache = TwoDaCache::new(&resolver);
-        let snapshot = utc.snapshot(&mut cache);
+        let resolved = utc.resolve(&mut cache);
 
-        assert!(snapshot.has_feat(FeatKindFilter::AnyPowerAttack));
-        assert!(!snapshot.has_feat(FeatKindFilter::AnyPowerBlast));
-        assert!(!snapshot.has_feat(FeatKindFilter::AnyCriticalStrike));
-        assert!(!snapshot.has_feat(FeatKindFilter::AnyForceJump));
+        assert!(resolved.has_feat(FeatKindFilter::AnyPowerAttack));
+        assert!(!resolved.has_feat(FeatKindFilter::AnyPowerBlast));
+        assert!(!resolved.has_feat(FeatKindFilter::AnyCriticalStrike));
+        assert!(!resolved.has_feat(FeatKindFilter::AnyForceJump));
     }
 }

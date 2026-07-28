@@ -129,23 +129,23 @@ The one place where projection meets enumeration-by-design is `rakata_generics::
 
 When in doubt: if you need byte-exact preservation across a parse-then-write cycle, work with the raw `Gff`. If you need ergonomic, type-safe access to the fields Rakata has audited, work with the typed view.
 
-#### Decoded Views: Projection and Snapshot
+#### Decoded Views: Projection and Resolution
 
 The typed structs (`Uti`, `Utc`, etc.) bring file-native fields into Rust types. A second layer on top, the **decoded view**, resolves those file-native fields against external context. For UTI, that context is the 2DA tables the engine consults at item-property evaluation time: `itempropdef.2da` for property-kind dispatch, `baseitems.2da` for combat / equip metadata, the `iprp_*` cost tables for magnitude resolution.
 
 A decoded view splits into two stages so cross-scope analysis is a first-class operation:
 
-*   **`Uti::project(itempropdef) -> UtiProjection<'_>`**. File-native typed-variant dispatch. Cheap, scope-free, takes only the minimal context (the property-kind dispatch table) needed to pick variants. The projection is the intermediate from which one or many snapshots are built.
-*   **`UtiProjection::snapshot(&mut TwoDaCache) -> UtiSnapshot<'_>`**. Resolves the projection against a full per-scope context. Loads every table the snapshot's query methods could need and caches the resolved values. All query methods on the snapshot are `&self` borrow-free reads against that cached snapshot.
-*   **`Uti::snapshot(&mut TwoDaCache) -> UtiSnapshot<'_>`**. Single-scope shortcut for `project(...).snapshot(...)`. Most callers want this.
+*   **`Uti::project(itempropdef) -> UtiProjection<'_>`**. File-native typed-variant dispatch. Cheap, scope-free, takes only the minimal context (the property-kind dispatch table) needed to pick variants. The projection is the intermediate from which one or many resolutions are built.
+*   **`UtiProjection::resolve(&mut TwoDaCache) -> UtiResolved<'_>`**. Resolves the projection against a full per-scope context. Loads every table the resolved view's query methods could need and caches the values. All query methods on the resolved view are `&self` borrow-free reads against that cache.
+*   **`Uti::resolve(&mut TwoDaCache) -> UtiResolved<'_>`**. Single-scope shortcut for `project(...).resolve(...)`. Most callers want this.
 
-The split exists because tools, the linter, and a future engine shim want to ask "what does this UTI look like under condition X" without re-running the file-native dispatch step for each context. Mod conflict analysis (does this item resolve differently with mod A loaded?), vanilla-vs-modded diffs, and reading a resource as a mounted save sees it all reduce to "build one projection, snapshot under several contexts, compare." The projection step is shared across snapshots; only the per-scope resolution repeats.
+The split exists because tools, the linter, and a future engine shim want to ask "what does this UTI look like under condition X" without re-running the file-native dispatch step for each context. Mod conflict analysis (does this item resolve differently with mod A loaded?), vanilla-vs-modded diffs, and reading a resource as a mounted save sees it all reduce to "build one projection, resolve under several contexts, compare." The projection step is shared across resolutions; only the per-scope resolution repeats.
 
-Snapshots do not retain the cache borrow once constructed. To query a snapshot under a different scope, call `projection.snapshot(&mut other_cache)` again on the same projection. The typed-variant dispatch is not redone.
+A resolved view does not retain the cache borrow once constructed. To query under a different scope, call `projection.resolve(&mut other_cache)` again on the same projection. The typed-variant dispatch is not redone.
 
-The cost-table magnitude resolution recipe each UTI snapshot bakes in is documented in the [Cost-Table Magnitude Resolution](formats/gff/uti.md#cost-table-magnitude-resolution) subsection of the UTI engine audit: which `iprp_costtable.2da` index every typed property kind dispatches through, which column carries the magnitude, and which handlers bypass the dispatch chain entirely.
+The cost-table magnitude resolution recipe each resolved UTI view bakes in is documented in the [Cost-Table Magnitude Resolution](formats/gff/uti.md#cost-table-magnitude-resolution) subsection of the UTI engine audit: which `iprp_costtable.2da` index every typed property kind dispatches through, which column carries the magnitude, and which handlers bypass the dispatch chain entirely.
 
-UTC follows the same shape with format-specific differences: `Utc::project()` takes no minimal context (UTC has no single dispatch table; typed list dispatch happens at snapshot time against per-list 2DAs), while `UtcProjection::snapshot(&mut TwoDaCache)` loads `racialtypes.2da` / `appearance.2da` / `portraits.2da` / `soundset.2da` / `classes.2da` / `spells.2da` and caches scalar-id resolutions, typed `DecodedClass` variants, and typed `DecodedSpecialAbility` variants. `UtcSnapshot` exposes the same `&self` borrow-free query surface (`race_label`, `classes`, `total_level`, `is_force_user`, `is_droid`, `has_class`, `special_abilities`, `equipment`, `inventory`, etc.). `AreSnapshot` and any future generic that grows a decoded view follow the same two-stage rule.
+UTC follows the same shape with format-specific differences: `Utc::project()` takes no minimal context (UTC has no single dispatch table; typed list dispatch happens at resolve time against per-list 2DAs), while `UtcProjection::resolve(&mut TwoDaCache)` loads `racialtypes.2da` / `appearance.2da` / `portraits.2da` / `soundset.2da` / `classes.2da` / `spells.2da` and caches scalar-id resolutions, typed `DecodedClass` variants, and typed `DecodedSpecialAbility` variants. `UtcResolved` exposes the same `&self` borrow-free query surface (`race_label`, `classes`, `total_level`, `is_force_user`, `is_droid`, `has_class`, `special_abilities`, `equipment`, `inventory`, etc.). Any future generic that grows a decoded view follows the same two-stage rule.
 
 ### High-Level Interaction (`rakata-save` & `rakata-lint`)
 

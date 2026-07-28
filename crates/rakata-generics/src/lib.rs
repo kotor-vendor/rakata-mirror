@@ -76,34 +76,34 @@ pub use are::AreMiniGameObstacle;
 pub use are::AreMiniGamePlayer;
 /// Typed nested room model for ARE resources.
 pub use are::AreRoom;
-/// Categorical filter for [`UtcSnapshot::has_class`].
+/// Categorical filter for [`UtcResolved::has_class`].
 pub use decoded::ClassKindFilter;
-/// One decoded UTC class entry surfaced via [`UtcSnapshot::classes`].
+/// One decoded UTC class entry surfaced via [`UtcResolved::classes`].
 pub use decoded::DecodedClass;
-/// One decoded UTC feat entry surfaced via [`UtcSnapshot::feats`].
+/// One decoded UTC feat entry surfaced via [`UtcResolved::feats`].
 pub use decoded::DecodedFeat;
 /// One decoded item-property entry surfaced via [`UtiProjection`] /
-/// [`UtiSnapshot`].
+/// [`UtiResolved`].
 pub use decoded::DecodedProperty;
 /// One decoded UTC special-ability entry surfaced via
-/// [`UtcSnapshot::special_abilities`].
+/// [`UtcResolved::special_abilities`].
 pub use decoded::DecodedSpecialAbility;
-/// Family / aggregation filter for [`UtcSnapshot::has_feat`].
+/// Family / aggregation filter for [`UtcResolved::has_feat`].
 pub use decoded::FeatKindFilter;
-/// Categorical filter for [`UtiSnapshot::has_property_kind`].
+/// Categorical filter for [`UtiResolved::has_property_kind`].
 pub use decoded::PropertyKindFilter;
 /// File-native projection of a [`Utc`] (wraps the source UTC ready to
-/// feed one or more per-scope snapshots).
+/// feed one or more per-scope resolutions).
 pub use decoded::UtcProjection;
-/// Per-scope snapshot of a [`Utc`] built from a [`UtcProjection`] and
+/// Per-scope resolved view of a [`Utc`] built from a [`UtcProjection`] and
 /// a 2DA cache; queries read from cached resolutions and take `&self`.
-pub use decoded::UtcSnapshot;
+pub use decoded::UtcResolved;
 /// File-native projection of a [`Uti`] (typed-variant dispatch only,
 /// no per-scope resolution).
 pub use decoded::UtiProjection;
-/// Per-scope snapshot of a [`Uti`] built from a [`UtiProjection`] and
+/// Per-scope resolved view of a [`Uti`] built from a [`UtiProjection`] and
 /// a 2DA cache; queries read from cached resolutions and take `&self`.
-pub use decoded::UtiSnapshot;
+pub use decoded::UtiResolved;
 /// Reads typed DLG data from a reader.
 pub use dlg::read_dlg;
 /// Reads typed DLG data from bytes.

@@ -71,6 +71,8 @@ pub use game_vfs::ResolutionProvenance;
 /// [`GameVfs::for_each_resource`] or
 /// [`GameVfs::for_each_resource_pair`].
 pub use game_vfs::ResourceOrigin;
+/// Saved module state that enumeration leaves out.
+pub use game_vfs::SaveEnumerationExclusion;
 /// Texture resource plus optional TXI sidecar resolution view.
 pub use game_vfs::TextureWithTxiResult;
 /// Conservative hint for interpreting TPC embedded payload bytes.

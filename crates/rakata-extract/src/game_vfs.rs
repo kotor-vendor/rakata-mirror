@@ -103,6 +103,13 @@ pub enum ResourceOrigin {
         /// Which composite source archive contributed the hit.
         source: CompositeModuleSource,
     },
+    /// From the mounted save game.
+    Save {
+        /// Set when the hit came from the loaded module's saved state,
+        /// naming the module it was stored under. `None` for the save's
+        /// flat session resources.
+        module: Option<ResRef>,
+    },
 }
 
 /// Concrete provenance for a resolved resource.
@@ -145,6 +152,35 @@ impl ResolutionProvenance {
     /// Returns `true` when this hit came from the mounted save.
     pub fn is_save(self) -> bool {
         matches!(self, Self::Save { .. })
+    }
+}
+
+/// Saved module state that enumeration leaves out.
+///
+/// A save holds state for every module the player visited, but only the loaded
+/// module's copies are in play, so enumeration reports only those. This names
+/// the rest so a caller can tell the difference between "the save has nothing
+/// for that module" and "enumeration did not look".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SaveEnumerationExclusion {
+    /// Modules with saved state that enumeration does not report, sorted.
+    pub modules: Vec<ResRef>,
+}
+
+impl std::fmt::Display for SaveEnumerationExclusion {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "enumeration skips saved state for {} module(s) that are not loaded (",
+            self.modules.len()
+        )?;
+        for (index, module) in self.modules.iter().enumerate() {
+            if index > 0 {
+                formatter.write_str(", ")?;
+            }
+            write!(formatter, "{module}")?;
+        }
+        formatter.write_str("); read per-module saved state through a mounted save instead")
     }
 }
 
@@ -700,6 +736,34 @@ impl GameVfs {
         self.save.as_ref()
     }
 
+    /// Reports the saved module state that enumeration will not include.
+    ///
+    /// Returns `None` when nothing is being skipped: no save is mounted, or
+    /// the save's only saved module is the one currently loaded. Otherwise the
+    /// named modules have saved state that [`Self::for_each_resource`] and
+    /// [`Self::for_each_resource_pair`] will not report, because no
+    /// [`Self::resolve`] call returns it either.
+    ///
+    /// Callers that need per-module saved state should go through
+    /// `rakata-save`'s mounted-save view rather than enumeration.
+    pub fn enumeration_exclusions(&self) -> Option<SaveEnumerationExclusion> {
+        let save = self.save.as_ref()?;
+        let loaded = self
+            .active_module
+            .as_ref()
+            .and_then(|module| ResRef::new(module.module_root()).ok());
+        let mut modules: Vec<ResRef> = save
+            .modules()
+            .filter(|module| Some(**module) != loaded)
+            .copied()
+            .collect();
+        if modules.is_empty() {
+            return None;
+        }
+        modules.sort_unstable();
+        Some(SaveEnumerationExclusion { modules })
+    }
+
     /// Opens a module by name without touching `active_module`.
     ///
     /// Looks under `<game_root>/modules/` (case-insensitive),
@@ -913,13 +977,20 @@ impl GameVfs {
     /// `extra_overrides` and missing `chitin` / `override_dir`
     /// surface as zero callback calls, not an error.
     ///
-    /// A mounted save is **not** enumerated, so this can disagree with
-    /// [`Self::resolve`] while one is mounted. Enumeration answers "what does
-    /// this install contain", and a save's contents are neither: its module
-    /// state is scoped to whichever module is loaded, and enumerating every
-    /// visited module's saved copies would report resources that no single
-    /// resolution would ever return. Whatever a save-aware enumeration should
-    /// mean is undecided and has no consumer yet.
+    /// A mounted save participates, because this enumerates the set of
+    /// resources [`Self::resolve`] can currently return: the save's flat
+    /// session resources, and the loaded module's saved copies *instead of*
+    /// the install's, one entry per resource rather than both.
+    ///
+    /// Saved copies belonging to modules that are not loaded are left out,
+    /// permanently. No `resolve` call returns them, so reporting them would
+    /// not be a more complete enumeration but a different question. That
+    /// question is also not answerable in this shape: resrefs are not unique
+    /// inside a save, so two visited modules can each hold a different area of
+    /// the same name and a flat `(resref, bytes)` stream cannot carry both.
+    /// [`Self::enumeration_exclusions`] names what is being skipped;
+    /// `rakata-save`'s mounted-save view is where per-module saved state
+    /// belongs.
     pub fn for_each_resource<F>(
         &self,
         resource_type: ResourceType,
@@ -985,6 +1056,69 @@ impl GameVfs {
         use std::collections::HashSet;
         let type_code = ResourceTypeCode::from(resource_type);
         let mut seen: HashSet<ResRef> = HashSet::new();
+
+        // Tier 0: the mounted save, walked in the same order the resolution
+        // path checks it so enumeration reports exactly what `resolve` would
+        // return. Saved copies of modules that are not loaded are left out on
+        // purpose; see `Self::enumeration_exclusions`.
+        if let Some(save) = &self.save {
+            if let Some(module) = &self.active_module {
+                if let Ok(module_ref) = ResRef::new(module.module_root()) {
+                    if let Some(nested) = save.module(&module_ref) {
+                        for (position, entry) in nested.entries().iter().enumerate() {
+                            if entry.resource_type != type_code || seen.contains(&entry.resref) {
+                                continue;
+                            }
+                            let data = match nested.read_entry(position) {
+                                Ok(data) => data,
+                                Err(error) => {
+                                    trace_warn!(
+                                        error = %error,
+                                        "skipping unreadable saved module resource"
+                                    );
+                                    let _ = &error;
+                                    continue;
+                                }
+                            };
+                            seen.insert(entry.resref);
+                            callback(
+                                &entry.resref,
+                                &data,
+                                ResourceOrigin::Save {
+                                    module: Some(module_ref),
+                                },
+                                Some(module),
+                            );
+                        }
+                    }
+                }
+            }
+
+            // The save's own top-level entries. Not filtered to a known set:
+            // both save writers sweep the whole working directory into the
+            // archive, so incidental resources land here and `resolve` will
+            // happily return them.
+            for (position, entry) in save.archive().entries().iter().enumerate() {
+                if entry.resource_type != type_code || seen.contains(&entry.resref) {
+                    continue;
+                }
+                let data = match save.archive().read_entry(position) {
+                    Ok(data) => data,
+                    Err(error) => {
+                        trace_warn!(error = %error, "skipping unreadable save resource");
+                        let _ = &error;
+                        continue;
+                    }
+                };
+                seen.insert(entry.resref);
+                callback(
+                    &entry.resref,
+                    &data,
+                    ResourceOrigin::Save { module: None },
+                    None,
+                );
+            }
+        }
 
         // Tier 1: extra overrides (last pushed has highest precedence).
         for (idx, source) in self.extra_overrides.iter().enumerate().rev() {
@@ -2133,7 +2267,7 @@ mod tests {
         use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
         use tempfile::TempDir;
 
-        use crate::game_vfs::{GameVfs, ResolutionProvenance};
+        use crate::game_vfs::{GameVfs, ResolutionProvenance, ResourceOrigin};
 
         const SAVE: &str = concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -2316,6 +2450,113 @@ mod tests {
                 vfs.mounted_save().expect("save is mounted").module_count(),
                 4
             );
+        }
+
+        /// Collects one enumeration pass into `(resref, origin)` pairs.
+        fn enumerate(vfs: &GameVfs, kind: ResourceType) -> Vec<(String, ResourceOrigin)> {
+            let mut seen = Vec::new();
+            vfs.for_each_resource(kind, |resref, _data, origin| {
+                seen.push((resref.to_string(), origin));
+            })
+            .expect("enumeration runs");
+            seen.sort_by(|a, b| a.0.cmp(&b.0));
+            seen
+        }
+
+        #[test]
+        fn enumeration_reports_the_saves_flat_session_resources() {
+            let mut vfs = GameVfs::new();
+            vfs.mount_save(SAVE).expect("fixture save mounts");
+
+            let factions = enumerate(&vfs, ResourceType::Fac);
+
+            assert_eq!(
+                factions,
+                vec![("repute".to_string(), ResourceOrigin::Save { module: None })]
+            );
+        }
+
+        #[test]
+        fn enumeration_yields_the_saved_copy_instead_of_the_installs() {
+            let (vfs, _dir) = mounted();
+
+            let gits = enumerate(&vfs, ResourceType::Git);
+
+            // One entry, not two: the saved copy replaces the install's rather
+            // than joining it.
+            assert_eq!(
+                gits,
+                vec![(
+                    AREA.to_string(),
+                    ResourceOrigin::Save {
+                        module: Some(resref(MODULE))
+                    }
+                )]
+            );
+        }
+
+        #[test]
+        fn enumeration_still_reports_install_resources_the_save_lacks() {
+            let (vfs, _dir) = mounted();
+
+            let dialogue = enumerate(&vfs, ResourceType::Dlg);
+
+            assert_eq!(dialogue.len(), 1);
+            assert_eq!(dialogue[0].0, "greeting");
+            assert!(matches!(dialogue[0].1, ResourceOrigin::Module { .. }));
+        }
+
+        #[test]
+        fn enumeration_agrees_with_resolution() {
+            // The contract: enumeration is the set of resources resolve can
+            // currently return.
+            let (vfs, _dir) = mounted();
+
+            for kind in [ResourceType::Git, ResourceType::Are, ResourceType::Dlg] {
+                for (name, origin) in enumerate(&vfs, kind) {
+                    let hit = vfs.resolve(&resref(&name), code(kind)).unwrap_or_else(|| {
+                        panic!("{name} ({kind:?}) enumerated but not resolvable")
+                    });
+                    assert_eq!(
+                        hit.provenance.is_save(),
+                        matches!(origin, ResourceOrigin::Save { .. }),
+                        "{name} ({kind:?}) disagrees on whether it came from the save"
+                    );
+                }
+            }
+        }
+
+        #[test]
+        fn unloaded_modules_saved_state_is_excluded_and_named() {
+            // The quicksave holds four modules; loading none of them means all
+            // four are skipped by enumeration.
+            let mut vfs = GameVfs::new();
+            vfs.mount_save(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../fixtures/saves/000000 - QUICKSAVE/SAVEGAME.sav"
+            ))
+            .expect("quicksave mounts");
+
+            let excluded = vfs
+                .enumeration_exclusions()
+                .expect("four unloaded modules are skipped");
+            assert_eq!(excluded.modules.len(), 4);
+
+            let message = excluded.to_string();
+            assert!(message.contains("tar_m02aa"), "{message}");
+            assert!(message.contains("not loaded"), "{message}");
+        }
+
+        #[test]
+        fn nothing_is_excluded_when_the_saves_only_module_is_loaded() {
+            let (vfs, _dir) = mounted();
+
+            assert!(vfs.enumeration_exclusions().is_none());
+        }
+
+        #[test]
+        fn nothing_is_excluded_without_a_mounted_save() {
+            assert!(GameVfs::new().enumeration_exclusions().is_none());
         }
 
         #[test]

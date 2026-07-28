@@ -257,6 +257,11 @@ fn group_label(origin: &ResourceOrigin) -> String {
         ResourceOrigin::Chitin { .. } => "<chitin>".to_string(),
         ResourceOrigin::OverrideDir { .. } => "<override>".to_string(),
         ResourceOrigin::ExtraOverride { .. } => "<extra-override>".to_string(),
+        // Corpus passes run against an install with no save mounted, so this
+        // is unreachable today. Labelled rather than lumped in with the
+        // install tiers so a save-aware pass reads correctly if one arrives.
+        ResourceOrigin::Save { module: Some(name) } => format!("<save:{name}>"),
+        ResourceOrigin::Save { module: None } => "<save>".to_string(),
     }
 }
 

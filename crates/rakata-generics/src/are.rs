@@ -5,7 +5,8 @@
 //! ## Scope
 //! - Typed access for all engine-read area fields (identity, scripts, map, core flags,
 //!   weather, lighting, grass, stealth/transition save-state, and MiniGame struct).
-//! - Deterministic lossless conversion back to [`Gff`].
+//! - Deterministic lossless conversion back to
+//!   [`Gff`](rakata_formats::gff::Gff).
 //!
 //! ## Field Layout (simplified)
 //! ```text

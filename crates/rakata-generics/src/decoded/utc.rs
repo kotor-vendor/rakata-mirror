@@ -1,7 +1,9 @@
 //! Decoded view over [`Utc`].
 //!
-//! Mirrors the two-stage shape established by [`UtiProjection`] /
-//! [`UtiSnapshot`] in [`super::uti`]. The projection wraps the source
+//! Mirrors the two-stage shape established by
+//! [`UtiProjection`](super::uti::UtiProjection) /
+//! [`UtiSnapshot`](super::uti::UtiSnapshot) in [`super::uti`]. The
+//! projection wraps the source
 //! [`Utc`] reference for file-native access; the snapshot adds the
 //! resolved data the view's query methods read from. Coverage:
 //! scalar-id resolutions (race, appearance, portrait, soundset,

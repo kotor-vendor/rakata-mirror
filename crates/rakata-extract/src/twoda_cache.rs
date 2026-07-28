@@ -9,7 +9,8 @@
 //!
 //! [`TwoDaCache`] is the shared primitive: borrow a [`GameVfs`], call
 //! [`TwoDaCache::twoda`] with a bare table name (no extension), get
-//! back a borrowed [`TwoDa`]. The first call resolves, parses, and
+//! back a borrowed [`TwoDa`](rakata_formats::twoda::TwoDa). The first
+//! call resolves, parses, and
 //! caches the table; subsequent calls hand back the cached parse.
 //! A single instance can serve a whole batch decode pass across
 //! multiple format decoders.

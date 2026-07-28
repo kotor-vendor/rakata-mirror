@@ -2,7 +2,7 @@
 //!
 //! `rakata-lint` validates raw GFF files against engine-derived field
 //! schemas drawn from Ghidra audits of `swkotor.exe`. It operates on
-//! parsed [`Gff`](rakata_formats::gff::Gff) data -- not typed generics
+//! parsed [`Gff`] data -- not typed generics
 //! -- so it sees every field in the binary, including unmodeled ones.
 //!
 //! # Usage

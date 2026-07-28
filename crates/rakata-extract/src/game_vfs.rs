@@ -27,8 +27,8 @@
 //!   for MDL plus optional MDX vertex data.
 //!
 //! ## Case Sensitivity Policy
-//! - Queries are case-insensitive via canonical [`ResRef`]
-//!   normalisation.
+//! - Queries are case-insensitive via canonical
+//!   [`ResRef`](rakata_core::ResRef) normalisation.
 //! - Override collisions resolve deterministically:
 //!   - canonical key: `(lowercase_resref, resource_type)`
 //!   - tie-break: keep first entry after sorted source-label

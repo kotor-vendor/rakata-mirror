@@ -158,6 +158,10 @@ mod tests {
         write_bif_to_vec, BifReadMode, BifResourceStorage, BIF_MAGIC, BIF_VERSION_V10,
         BIF_VERSION_V11, FILE_HEADER_SIZE, FIXED_ENTRY_SIZE,
     };
+    // Only the `bzf`-off build has a test that needs this, so importing it
+    // unconditionally would read as unused whenever the feature is on.
+    #[cfg(not(feature = "bzf"))]
+    use crate::bif::VARIABLE_ENTRY_SIZE;
     use rakata_core::{ResourceId, ResourceTypeCode};
 
     const K1_PLAYER_BIF: &[u8] = include_bytes!(concat!(

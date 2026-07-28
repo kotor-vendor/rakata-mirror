@@ -583,6 +583,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "bzf")]
     #[test]
     fn a_synthesized_compressed_archive_round_trips() {
         use crate::bif::{write_bif_to_vec, Bif, BifContainer};
@@ -630,6 +631,7 @@ mod tests {
     /// `RAKATA_BZF_FIXTURE` at an extracted `.bzf` and the test runs against
     /// ground truth instead of our own encoder's output. Skipped otherwise,
     /// because a synthesized fixture can only prove we agree with ourselves.
+    #[cfg(feature = "bzf")]
     #[test]
     fn a_real_compressed_archive_decodes_when_one_is_provided() {
         let Ok(path) = std::env::var("RAKATA_BZF_FIXTURE") else {

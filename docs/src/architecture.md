@@ -24,26 +24,27 @@ This document outlines how the `rakata` workspace is structured and the design p
 
 ## Workspace Boundaries
 
-*Note: This layout is a living target! Some of these crates (like `rakata-audio` and `rakata-saveeditor`) are currently under active development. As we tackle our near-term roadmap goals -- like building out the `rakata-lint` validation engine -- expect these existing crates to flesh out, alongside brand new sibling crates being added to the ecosystem.*
+*Note: This layout is a living target! `rakata-saveeditor` is under active development, and `rakata-audio` is planned but does not exist yet. As we tackle our near-term roadmap goals -- like building out the `rakata-lint` validation engine -- expect these crates to flesh out, alongside brand new sibling crates being added to the ecosystem.*
 
 The workspace is organized in a clean dependency chain. Crates can only depend on crates listed "above" them:
 
 ```
 rakata-core          (no workspace deps)
   rakata-formats     (depends on: core)
-    rakata-audio     (depends on: core, formats)
-    rakata-generics  (depends on: core, formats)
     rakata-extract   (depends on: core, formats)
-    rakata-lint      (depends on: formats, generics)
+    rakata-generics  (depends on: core, formats, extract)
+    rakata-lint      (depends on: core, formats, extract, generics)
     rakata-save      (depends on: core, formats)
 rakata               (facade: re-exports all library crates)
+
+  rakata-audio       (planned, not yet created)
 ```
 
 ### Library Crates (`crates/`)
 
 *   **`rakata-core`**: The absolute basics (`ResRef`, IDs) and core utilities like file streams and text encoding.
 *   **`rakata-formats`**: Our massive library of parsers and writers (GFF, ERF, BIF, MDL, TPC, etc.). This parses bytes into objects, but doesn't know anything about how the game actually uses them.
-*   **`rakata-audio`**: Audio streaming and decoding for the engine's various sound formats (WAV, ADPCM, MP3).
+*   **`rakata-audio`** *(planned)*: Audio streaming and decoding for the engine's various sound formats (WAV, ADPCM, MP3). Not yet created; WAV reading currently lives in `rakata-formats`.
 *   **`rakata-generics`**: Strongly-typed Rust models for all the different GFF files (like Doors, Items, Characters).
 *   **`rakata-extract`**: The logic for hunting down actual game files in the wild. It knows how to look inside ERFs, check the Override folder, and resolve files just like the engine does.
 *   **`rakata-lint`**: Our rule engine for scanning modded files and checking them against vanilla schema constraints.

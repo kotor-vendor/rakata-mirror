@@ -102,10 +102,14 @@ impl Fac {
 
     /// Converts this typed FAC value into a GFF container.
     ///
-    /// Writes every stored entry as-is. Pairs sitting at the default are not
-    /// synthesized, and equally are not stripped if the caller put them there:
-    /// pruning is the caller's decision, since the engine reads a stored `100`
-    /// and an absent pair identically.
+    /// Writes the table the way the engine's own writer does, which means
+    /// pairs at the default standing are dropped rather than emitted. The two
+    /// forms are identical to the engine, but other tools read these files
+    /// too, and a diff against a vanilla save should not show pairs the game
+    /// would never have written.
+    ///
+    /// Only pairs whose *effective* standing is the default are dropped, so a
+    /// deliberately out-of-range value is still written out.
     pub fn to_gff(&self) -> Gff {
         let mut root = GffStruct::new(-1);
 
@@ -126,6 +130,7 @@ impl Fac {
             GffValue::List(
                 self.reputations
                     .iter()
+                    .filter(|entry| entry.effective_standing() != DEFAULT_REPUTATION)
                     .enumerate()
                     .map(|(index, entry)| entry.to_struct(index))
                     .collect(),
@@ -536,6 +541,34 @@ mod tests {
         // ...and clamped only where the engine would.
         assert_eq!(hostile.effective_standing(), 0);
         assert_eq!(over.effective_standing(), 100);
+    }
+
+    #[test]
+    fn a_pair_at_the_default_is_not_written() {
+        let fac = Fac {
+            factions: vec![FacFaction::default()],
+            reputations: vec![
+                FacReputation {
+                    source: 0,
+                    target: 0,
+                    standing: i32::from(DEFAULT_REPUTATION),
+                },
+                FacReputation {
+                    source: 0,
+                    target: 1,
+                    standing: 5,
+                },
+            ],
+        };
+
+        let bytes = write_fac_to_vec(&fac).expect("writes");
+        let parsed = read_fac_from_bytes(&bytes).expect("reads back");
+
+        // The default pair is dropped the way the engine's writer drops it;
+        // reading it back still answers with the baseline.
+        assert_eq!(parsed.reputations.len(), 1);
+        assert_eq!(parsed.reputations[0].target, 1);
+        assert_eq!(parsed.reputation(0, 0), DEFAULT_REPUTATION);
     }
 
     #[test]

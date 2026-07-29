@@ -57,6 +57,7 @@ Because Placeables act as physical junctions for event hooking, they expose a ma
 | Finding Type | Explanation |
 |---|---|
 | **Legacy Engine Artifacts** | Placeable binaries are littered with legacy metrics from older tools or other Odyssey games (`Comment`, `OpenLockDiff`, `Interruptable`, `Type`, `PaletteID`). The physical KOTOR engine constructor entirely ignores these. |
+| **`IsComputer` Doesn't Exist in the Binary** | `IsComputer` appears in a handful of `.utp` files, always `0`. Its field-name string doesn't exist anywhere in `swkotor.exe`, so no code path can read it -- confirmed dead the same way as several unmodeled DLG fields, not merely "always zero in the sample." |
 
 
 ---

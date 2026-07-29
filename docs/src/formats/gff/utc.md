@@ -44,7 +44,7 @@ The following documents the engine's exact load sequence and field requirements 
 
 > [!NOTE]
 > **Zeroed Data Elements**
-> Legacy structures referencing `Tail` and `Wings` are explicitly hardcoded to `0` during parsing and completely bypassed by the binary loader. This isn't merely inert legacy data, though: `SaveStats` still writes both fields out unconditionally on every save. Whatever values a creature's tail or wings hold in a save file are silently discarded the moment it's loaded back in, a genuine round-trip loss rather than a "never populated" field.
+> `Tail` and `Wings` are stronger than "bypassed": `ReadStatsFromGff` never looks them up in the GFF struct at all -- there's no `ReadFieldBYTE` call for either label anywhere in the function. Instead it performs a flat, unconditional assignment of `0` to both members, overwriting whatever the object already held, regardless of whether the file even contains the fields. This is identical on the `.utc` blueprint path (`LoadFromTemplate`) and the save-instance path (`LoadCreature`) -- both call the same `ReadStatsFromGff`, with no branch anywhere in it that distinguishes the two callers. This isn't merely inert legacy data, though: `SaveStats` still writes both fields out unconditionally on every save. Whatever values a creature's tail or wings hold in a save file are silently discarded the moment it's loaded back in, a genuine round-trip loss rather than a "never populated" field.
 
 #### Core Structural Findings
 
@@ -104,6 +104,8 @@ Seven of the fields above look like round-trip state but are strictly one-way: `
 
 So editing any of these five totals in a save changes nothing; the engine derives the real numbers from the inputs in the right-hand column. The totals exist as convenience snapshots for external tooling, and no state is actually lost.
 
+A corpus scan turns up capitalized variants of these labels -- `FortBonus`, `RefBonus`, `WillBonus` -- in a handful of `.utc` files, always holding `0`. These are dead by construction, not merely dead in practice: [GFF field-label lookup is case-sensitive](index.md), and the only literal strings `ReadStatsFromGff` ever constructs to search for are the lowercase `fortbonus`/`refbonus`/`willbonus` already documented above. A capitalized variant simply never matches during the field-lookup pass; it isn't found, read, discarded, or compared against anything. The same applies to `SubRace` versus the modeled `Subrace` -- the engine only ever looks up `Subrace`, so a `SubRace`-spelled field is unreachable regardless of what value it holds.
+
 `MClassLevUpIn` and `PregameCurrent` are the genuine dead writes: no reader exists anywhere in the binary, not even in the character-generation export path (`SaveCharGenCreature`) that also writes them. The class count `MClassLevUpIn` supposedly bookkeeps is derived from the restored `ClassList`'s length instead, and `PregameCurrent` -- despite the name -- behaves as a continuously-refreshed current-HP mirror that nothing ever reads back.
 
 ##### Gold: Party Members Don't Round-Trip It
@@ -137,6 +139,7 @@ As a minor aside: the per-level and per-class known-spell lists are always label
 | Finding Type | Explanation |
 |---|---|
 | **Legacy Engine Artifacts** | A staggering 17 `.utc` fields (such as `Morale`, `SaveWill`, `BlindSpot`, `PaletteID`) present in older files are actually *Neverwinter Nights* superset metrics that the K1 engine natively ignores. |
+| **Confirmed-Dead by String Absence** | `TemplateList` (a List, present but empty in every `.utc` in a full install -- the single highest-prevalence unmodeled label found in the corpus), `CRAdjust`, `SaveReflex`, and `MemorizedList0` don't exist as field-name strings anywhere in `swkotor.exe` at all, the same decisive test already used to confirm several dead DLG fields. No code path can branch on `TemplateList`'s presence or read its contents; there's no reason for a canonical writer to start emitting an empty one where rakata currently omits it, since nothing reads it either way. `SaveReflex` follows the same dead pattern already documented for `SaveWill`/`SaveFortitude` -- none of the three raw saving-throw fields exist as strings to trace an override from, though the mechanism itself (a live `refbonus`-style computation superseding all three) is inferred by analogy rather than directly confirmed for `SaveReflex`. |
 
 #### Vanilla Data Anomalies
 

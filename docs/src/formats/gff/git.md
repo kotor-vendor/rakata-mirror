@@ -100,6 +100,20 @@ Standard loaders evaluate the generic `ObjectId`, process the localized position
 | **WaypointList** | `LoadWaypoints` | Completely ignores `UseTemplates`--it solely relies on inline data! Z-height is shifted dynamically via `ComputeHeight`. |
 | **TriggerList** | `LoadTriggers` | Geometry properties reuse native `UTT` formatting. Contains unique linkage arrays: `LinkedToModule`, `TransitionDestination`, `LinkedTo`. |
 
+#### `Appearance` Is a Real Instance Override on Doors and Placeables
+
+Both `CSWSDoor::LoadDoor` and `CSWSPlaceable::LoadPlaceable` read a field literally named `Appearance` as a DWORD and truncate it to a single byte -- the same truncation pattern already documented for the `.utd`/`.utp` blueprint reads. For doors, the resolved byte immediately keys `doortypes.2da`'s `Model`/`VisibleModel` columns to pick the door's mesh, so this is a genuine "which visual model represents this object" field, not inert data, and it shares that meaning with the blueprint-level `Appearance` documented on [UTD](utd.md)/[UTP](utp.md). It defaults to `0` when absent (a hardcoded literal on the placeable path; the door struct's own zero-initialized member on the door path).
+
+`Appearance` is already modeled on rakata's `SavedDoor`/`SavedPlaceable` types (the `UseTemplates = 0` save-snapshot form). It is not currently modeled on the sparse `GitDoor`/`GitPlaceable` types (`UseTemplates = 1`, template placements), which only carry `Bearing`/position/`ObjectId`. `LoadDoor`/`LoadPlaceable` are the same shared field readers regardless of which path calls them, so a sparse, template-referencing door or placeable placement that also carries its own `Appearance` value would have that value read as an override on top of whatever the referenced blueprint supplies -- worth verifying against real static (`UseTemplates = 1`) `.git` entries before deciding whether `GitDoor`/`GitPlaceable` need the field added.
+
+Compare [UTE's `Appearance`](ute.md#legacy--ignored-data), which shares the label but is never read by the engine at all -- confirming the two are unrelated despite the shared name.
+
+#### `Description` in a GIT Struct Is Toolset Residue, Not an Override
+
+`Description` is the opposite case from `Appearance`: it's a real, blueprint-level field on both [UTD](utd.md) and [UTP](utp.md), but the area loader never reads it back out of a placed instance's own GIT entry. Traced through both `CSWSDoor::LoadDoorExternal` and `CSWSArea::LoadPlaceables`: the ordinary GIT-instance path resolves `Description` (and every other non-instance field) entirely from the referenced `.utd`/`.utp` blueprint via `LoadFromTemplate`, and the four-field door overlay (`TransitionDestin`/`LinkedTo`/`LinkedToFlags`/`LinkedToModule`, see [UTD](utd.md#save-versus-template-load-paths)) doesn't include `Description`. A `Description` value sitting in a GIT file's own Door or Placeable entry is written by the toolset but never consulted at load time -- consistent with the corpus finding that 99 files carry the field and only one holds a non-empty value. It also isn't area-level metadata: `CSWSArea::LoadProperties`, the function that reads the GIT's own `AreaProperties` struct, has no `Description` field at all.
+
+This was confirmed for Door and Placeable entries specifically; Creature, Item/Store, Trigger, Encounter, Sound, and Camera entries weren't individually checked, so treat the same conclusion as likely but unproven for those list types.
+
 #### Specialized Struct Parsings
 
 | Engine Dispatch Target | Description & Findings |

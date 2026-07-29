@@ -75,6 +75,7 @@ The engine rigorously evaluates geometric and spatial boundaries. Improper defin
 | Finding Type | Explanation |
 |---|---|
 | **Passive Legacy Artifacts** | Unused fields left over from older tools or Odyssey branches (e.g., `TemplateResRef`, `Comment`, `PaletteID`) are completely dark. The engine inherently ignores them. |
+| **Toolset-Only `Appearance`** | Nearly every `.ute` file carries an `Appearance` INT, but `ReadEncounterFromGff` -- the one function that parses every encounter field, blueprint or GIT instance alike -- never queries a field by that name, and no other function in the binary does either. It's the level editor's own icon/model pick for the encounter's spawn marker in the 3D view, invisible to `swkotor.exe`. Compare [`GIT`'s `Appearance`](git.md#appearance-is-a-real-instance-override-on-doors-and-placeables), which is the same label but a genuinely engine-read field on a different object type. |
 | **Superseded Legacy Fields** | The static `Difficulty` field is a completely inactive legacy metric as long as `DifficultyIndex` maps to a valid row inside `encdifficulty.2da`. |
 
 

@@ -40,6 +40,9 @@ The engine allocates the output buffer entirely in-memory and serializes exactly
 > [!NOTE]
 > **The GFF version is always `V3.2`.** The header's version field is written by `CResGFF::CreateGFFFile` (`0x00411260`) from a single global value, and the version string a caller passes in is ignored. So the on-disk version never varies, even where the calling code asks for something else (several save-game writers request `V2.0`, but it never reaches disk). Read the `V3.2` you observe; the version is not a per-resource signal.
 
+> [!NOTE]
+> **Field-label lookup is case-sensitive.** Every `CResGFF::ReadField*` wrapper resolves its label through `CResGFF::GetFieldByLabel` (`0x00411630`), which copies the requested label into a fixed 16-byte buffer with no case-folding and compares it against each field's stored label with an inlined byte-for-byte comparison, not a case-insensitive string function. A label that differs from the one the engine's own code constructs only in capitalization -- `FortBonus` versus the engine's `fortbonus`, for instance -- never matches, full stop; it isn't a fallback path, it's a different, unmatched string. This holds for the whole `ReadField*` family (every scalar and string type), so exact-string field matching in a reader is the behaviorally-correct model of this engine, not a shortcut that happens to work on vanilla data.
+
 ---
 
 ### Engine Blueprints: Specialized GFF Containers

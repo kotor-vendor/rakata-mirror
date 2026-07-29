@@ -52,6 +52,7 @@ The following documents the engine's exact load sequence and field requirements 
 | Finding Type | Explanation |
 |---|---|
 | **Superseded Legacy Fields** | Older asset revisions pad the file with fields like `TemplateResRef`, `Appearance`, `PaletteID`, `Comment`, `LinkedTo`, and `Description`. The KOTOR engine completely ignores these. |
+| **`LinkedToModule` Shares a Label With UTD's, Not Its Behaviour** | A handful of `.utw` files carry a `LinkedToModule` CResRef, always empty. `LoadWaypoint` and `LoadFromTemplate` were both fully decompiled and read only `Tag`, `LocalizedName`, position, orientation, and the map-note fields -- nothing resembling an area-transition field. The `LinkedToModule` string that does exist in the binary is referenced exclusively from Door and Trigger code (`LoadDoor`, `LoadDoorExternal`, `SaveDoor`, `LoadTrigger`, `LoadTriggers`, `SaveTrigger`), never from waypoint code. Waypoints have no area-transition capability in this engine at all; the two fields merely share interned label bytes, not a concept. |
 
 
 ---

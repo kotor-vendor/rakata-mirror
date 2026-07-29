@@ -208,6 +208,8 @@ pub use ifo::IfoExpansion;
 pub use ifo::IfoPlayer;
 /// Typed IFO token entry model.
 pub use ifo::IfoToken;
+/// One class entry from a saved creature's ClassList.
+pub use saved_creature::SavedClass;
 /// A creature as stored inside a save game's module GIT.
 pub use saved_creature::SavedCreature;
 /// Shared script hook bundle for door/placeable trap-related scripts.

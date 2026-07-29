@@ -27,24 +27,31 @@
 //! is duplication; the benefit is that each type writes exactly the field set
 //! it enumerates, with no hand-maintained list of exceptions.
 //!
-//! ## Deferred: the runtime blocks
+//! ## What is not modelled yet
 //!
-//! A real snapshot also carries ten lists and three nested structs. Five of the
-//! lists (`ClassList`, `FeatList`, `SkillList`, `ItemList`, `Equip_ItemList`)
-//! describe progression and inventory. The remainder (`ActionList`,
-//! `EffectList`, `ExpressionList`, `PerceptionList`, `VarTable`, and the
-//! `CombatInfo` / `CombatRoundData` / `SWVarTable` structs) are live runtime
-//! state whose layouts are only partly audited.
+//! Progression is covered: `ClassList`, `FeatList` and `SkillList` all read
+//! and write. Two groups remain.
 //!
-//! None of them are modelled yet, so this type does not read or write them.
-//! That follows the projection rule: a typed view models what it enumerates
-//! and drops the rest, and byte-exact preservation stays with the raw
-//! [`Gff`](rakata_formats::Gff) tree.
+//! `ItemList` and `Equip_ItemList` need a saved-item type of their own. A
+//! saved item is not a reference the way a blueprint's is: where a `.utc`
+//! stores an `InventoryRes` or `EquippedRes` resref, a snapshot stores the
+//! whole item inline, down to a nested `PropertiesList`. That is the same
+//! `UseTemplates = 0` pattern one level further down, and it is its own piece
+//! of work rather than a reuse of the blueprint element types.
+//!
+//! `ActionList`, `EffectList`, `ExpressionList`, `PerceptionList`, `VarTable`
+//! and the `CombatInfo` / `CombatRoundData` / `SWVarTable` structs are live
+//! runtime state whose layouts are only partly audited.
+//!
+//! Neither group is read or written here. That follows the projection rule: a
+//! typed view models what it enumerates and drops the rest, and byte-exact
+//! preservation stays with the raw [`Gff`](rakata_formats::Gff) tree.
 
 use crate::gff_helpers::{
     get_f32, get_i16, get_i32, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
+use crate::utc::UtcSkills;
 use rakata_core::ResRef;
 use rakata_formats::{GffLocalizedString, GffStruct, GffValue};
 
@@ -244,6 +251,14 @@ pub struct SavedCreature {
     /// Movement rate row (`MovementRate`). A blueprint spells this `WalkRate`.
     pub movement_rate: u8,
 
+    // --- Progression lists ---
+    /// Class levels and known powers (`ClassList`).
+    pub classes: Vec<SavedClass>,
+    /// Feat ids (`FeatList`).
+    pub feats: Vec<u16>,
+    /// Skill ranks (`SkillList`), positional as the engine stores them.
+    pub skills: UtcSkills,
+
     // --- Legacy ---
     /// Tail appearance (`Tail`). Hardcoded to zero on read; written anyway.
     pub tail: u8,
@@ -390,6 +405,10 @@ impl SavedCreature {
             animation: get_i32(structure, "Animation").unwrap_or(0),
             creature_size: get_i32(structure, "CreatureSize").unwrap_or(0),
             movement_rate: get_u8(structure, "MovementRate").unwrap_or(0),
+
+            classes: read_list(structure, "ClassList", SavedClass::from_struct),
+            feats: read_list(structure, "FeatList", |e| get_u16(e, "Feat").unwrap_or(0)),
+            skills: read_skills(structure),
 
             tail: get_u8(structure, "Tail").unwrap_or(0),
             wings: get_u8(structure, "Wings").unwrap_or(0),
@@ -598,6 +617,38 @@ impl SavedCreature {
         upsert_field(&mut s, "CreatureSize", GffValue::Int32(self.creature_size));
         upsert_field(&mut s, "MovementRate", GffValue::UInt8(self.movement_rate));
 
+        upsert_field(
+            &mut s,
+            "ClassList",
+            GffValue::List(
+                self.classes
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| c.to_struct(i))
+                    .collect(),
+            ),
+        );
+        upsert_field(
+            &mut s,
+            "FeatList",
+            GffValue::List(
+                self.feats
+                    .iter()
+                    .enumerate()
+                    .map(|(i, feat)| {
+                        let mut e = GffStruct::new(i32::try_from(i).expect("feat index fits i32"));
+                        upsert_field(&mut e, "Feat", GffValue::UInt16(*feat));
+                        e
+                    })
+                    .collect(),
+            ),
+        );
+        upsert_field(
+            &mut s,
+            "SkillList",
+            GffValue::List(write_skills(&self.skills)),
+        );
+
         upsert_field(&mut s, "Tail", GffValue::UInt8(self.tail));
         upsert_field(&mut s, "Wings", GffValue::UInt8(self.wings));
 
@@ -640,6 +691,122 @@ impl SavedCreature {
     }
 }
 
+/// One entry from a saved creature's `ClassList`.
+///
+/// Distinct from [`UtcClass`](crate::utc::UtcClass): a saved class also
+/// carries `SpellsPerDayList`, which a blueprint does not.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SavedClass {
+    /// Class row (`Class`).
+    pub class_id: i32,
+    /// Level in this class (`ClassLevel`).
+    pub class_level: i16,
+    /// Known power ids from `KnownList0` (`Spell`).
+    pub powers: Vec<u16>,
+    /// Remaining casts per level from `SpellsPerDayList` (`NumSpellsLeft`).
+    pub spells_per_day: Vec<u8>,
+}
+
+impl SavedClass {
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            class_id: get_i32(structure, "Class").unwrap_or(0),
+            class_level: get_i16(structure, "ClassLevel").unwrap_or(0),
+            powers: read_list(structure, "KnownList0", |e| {
+                get_u16(e, "Spell").unwrap_or(0)
+            }),
+            spells_per_day: read_list(structure, "SpellsPerDayList", |e| {
+                get_u8(e, "NumSpellsLeft").unwrap_or(0)
+            }),
+        }
+    }
+
+    fn to_struct(&self, index: usize) -> GffStruct {
+        let mut s = GffStruct::new(i32::try_from(index).expect("class index fits i32"));
+        upsert_field(&mut s, "Class", GffValue::Int32(self.class_id));
+        upsert_field(&mut s, "ClassLevel", GffValue::Int16(self.class_level));
+        upsert_field(
+            &mut s,
+            "KnownList0",
+            GffValue::List(
+                self.powers
+                    .iter()
+                    .enumerate()
+                    .map(|(i, spell)| {
+                        let mut e = GffStruct::new(i32::try_from(i).expect("power index fits i32"));
+                        upsert_field(&mut e, "Spell", GffValue::UInt16(*spell));
+                        e
+                    })
+                    .collect(),
+            ),
+        );
+        upsert_field(
+            &mut s,
+            "SpellsPerDayList",
+            GffValue::List(
+                self.spells_per_day
+                    .iter()
+                    .enumerate()
+                    .map(|(i, left)| {
+                        let mut e = GffStruct::new(i32::try_from(i).expect("spell level fits i32"));
+                        upsert_field(&mut e, "NumSpellsLeft", GffValue::UInt8(*left));
+                        e
+                    })
+                    .collect(),
+            ),
+        );
+        s
+    }
+}
+
+/// Maps each element of a list field through `build`, or yields nothing when
+/// the field is absent or not a list.
+fn read_list<T>(structure: &GffStruct, label: &str, build: impl Fn(&GffStruct) -> T) -> Vec<T> {
+    match structure.field(label) {
+        Some(GffValue::List(entries)) => entries.iter().map(build).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Reads `SkillList`, which the engine stores positionally: one `Rank` per
+/// skill row, in `skills.2da` order.
+fn read_skills(structure: &GffStruct) -> UtcSkills {
+    let ranks = read_list(structure, "SkillList", |e| get_u8(e, "Rank").unwrap_or(0));
+    let at = |index: usize| ranks.get(index).copied().unwrap_or(0);
+    UtcSkills {
+        computer_use: at(0),
+        demolitions: at(1),
+        stealth: at(2),
+        awareness: at(3),
+        persuade: at(4),
+        repair: at(5),
+        security: at(6),
+        treat_injury: at(7),
+    }
+}
+
+/// Writes the eight skill ranks back in engine order.
+fn write_skills(skills: &UtcSkills) -> Vec<GffStruct> {
+    [
+        skills.computer_use,
+        skills.demolitions,
+        skills.stealth,
+        skills.awareness,
+        skills.persuade,
+        skills.repair,
+        skills.security,
+        skills.treat_injury,
+    ]
+    .iter()
+    .enumerate()
+    .map(|(index, rank)| {
+        let mut e = GffStruct::new(i32::try_from(index).expect("skill index fits i32"));
+        upsert_field(&mut e, "Rank", GffValue::UInt8(*rank));
+        e
+    })
+    .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -669,6 +836,59 @@ mod tests {
         assert_eq!(empty.current_hit_points, 0);
         assert_eq!(empty.gold, 0);
         assert!(empty.tag.is_empty());
+    }
+
+    #[test]
+    fn progression_lists_round_trip() {
+        let mut creature = SavedCreature::new();
+        creature.classes = vec![SavedClass {
+            class_id: 3,
+            class_level: 7,
+            powers: vec![10, 22, 41],
+            spells_per_day: vec![0, 2, 1],
+        }];
+        creature.feats = vec![1, 5, 9, 44];
+        creature.skills.stealth = 6;
+        creature.skills.treat_injury = 12;
+
+        let parsed = SavedCreature::from_struct(&creature.to_struct(0));
+
+        assert_eq!(parsed.classes, creature.classes);
+        assert_eq!(parsed.feats, creature.feats);
+        assert_eq!(parsed.skills, creature.skills);
+    }
+
+    #[test]
+    fn skill_ranks_keep_their_engine_order() {
+        // SkillList is positional: rank N belongs to skills.2da row N.
+        let mut creature = SavedCreature::new();
+        creature.skills.computer_use = 1;
+        creature.skills.persuade = 4;
+
+        let written = creature.to_struct(0);
+        let GffValue::List(entries) = written.field("SkillList").expect("written") else {
+            panic!("SkillList should be a list");
+        };
+
+        assert_eq!(entries.len(), 8);
+        assert_eq!(get_u8(&entries[0], "Rank"), Some(1));
+        assert_eq!(get_u8(&entries[4], "Rank"), Some(4));
+    }
+
+    #[test]
+    fn a_class_without_powers_still_round_trips() {
+        let mut creature = SavedCreature::new();
+        creature.classes = vec![SavedClass {
+            class_id: 1,
+            class_level: 2,
+            ..SavedClass::default()
+        }];
+
+        let parsed = SavedCreature::from_struct(&creature.to_struct(0));
+
+        assert_eq!(parsed.classes[0].class_id, 1);
+        assert!(parsed.classes[0].powers.is_empty());
+        assert!(parsed.classes[0].spells_per_day.is_empty());
     }
 
     #[test]

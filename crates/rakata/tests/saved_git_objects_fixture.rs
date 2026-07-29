@@ -15,6 +15,8 @@
 //! This spans two crates: `rakata-extract` mounts the saves, `rakata-generics`
 //! parses what comes out, so it lives in the facade.
 
+use std::collections::BTreeSet;
+
 use rakata::core::{ResRef, ResourceType};
 use rakata::extract::SaveSource;
 use rakata::formats::{read_gff_from_bytes, GffStruct, GffValue};
@@ -84,6 +86,8 @@ where
     T: PartialEq + std::fmt::Debug,
 {
     let elements = every_element(list);
+    let mut written = BTreeSet::new();
+    let mut seen = BTreeSet::new();
     assert!(
         elements.len() >= minimum,
         "{list}: expected at least {minimum} elements in the corpus, got {}",
@@ -114,6 +118,39 @@ where
                 "{label}: {list} field `{}` changed value on write",
                 field.label
             );
+        }
+
+        collect_labels(&rewritten, &mut written);
+        collect_labels(&original, &mut seen);
+    }
+
+    // The loop above walks the rewritten fields and skips any label the
+    // original lacks, so a label renamed on both the read and the write side
+    // slips past it: the writer emits the new name, the original has no such
+    // field, and the comparison is skipped. This is the check that catches
+    // that. It works here, unlike for the blueprint views, because the corpus
+    // and the type agree on the form: these are saved objects checked against
+    // saved objects, so a label no engine file contains is a label the engine
+    // does not write.
+    let invented: Vec<&String> = written.difference(&seen).collect();
+    assert!(
+        invented.is_empty(),
+        "{list}: writes labels no engine file in the corpus contains: {invented:?}"
+    );
+}
+
+/// Every label anywhere in the struct tree, nested structs and lists included.
+fn collect_labels(structure: &GffStruct, out: &mut BTreeSet<String>) {
+    for field in &structure.fields {
+        out.insert(field.label.as_str().to_string());
+        match &field.value {
+            GffValue::Struct(inner) => collect_labels(inner, out),
+            GffValue::List(elements) => {
+                for element in elements {
+                    collect_labels(element, out);
+                }
+            }
+            _ => {}
         }
     }
 }

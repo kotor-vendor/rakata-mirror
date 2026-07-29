@@ -6,6 +6,7 @@ mod common;
 mod mdl;
 mod modules;
 mod save;
+mod survey;
 mod twoda;
 mod utc;
 mod uti;
@@ -46,6 +47,9 @@ enum Command {
     /// Corpus round-trip validation.
     #[command(subcommand)]
     Validate(validate::ValidateCommand),
+    /// Corpus field-frequency surveys.
+    #[command(subcommand)]
+    Survey(survey::SurveyCommand),
     /// MDL/MDX model format commands.
     #[command(subcommand)]
     Mdl(mdl::MdlCommand),
@@ -55,12 +59,6 @@ enum Command {
     /// 2DA table inspection commands.
     #[command(subcommand)]
     Twoda(twoda::TwodaCommand),
-    /// UTC (creature blueprint) inspection commands.
-    #[command(subcommand)]
-    Utc(utc::UtcCommand),
-    /// UTI (item blueprint) inspection commands.
-    #[command(subcommand)]
-    Uti(uti::UtiCommand),
     /// Save game inspection commands.
     #[command(subcommand)]
     Save(save::SaveCommand),
@@ -79,6 +77,26 @@ fn main() {
                     mdl::corpus::run(game_dir, quick, threads);
                 }
             }
+        },
+        Command::Survey(cmd) => match cmd {
+            survey::SurveyCommand::Utc { field, detail } => {
+                if detail {
+                    utc::detail::run(game_dir, field, threads);
+                } else {
+                    match field {
+                        utc::detail::ListKind::Classes => {
+                            utc::class_stats::run(game_dir, threads);
+                        }
+                        utc::detail::ListKind::Feats => utc::feat_stats::run(game_dir, threads),
+                        utc::detail::ListKind::SpecialAbilities => {
+                            utc::special_ability_stats::run(game_dir, threads);
+                        }
+                    }
+                }
+            }
+            survey::SurveyCommand::Uti { field } => match field {
+                survey::UtiField::Properties => uti::property_stats::run(game_dir, threads),
+            },
         },
         Command::Mdl(cmd) => match cmd {
             mdl::MdlCommand::Extract { resref, output } => {
@@ -99,17 +117,6 @@ fn main() {
                 row,
                 column,
             } => twoda::cell::run(game_dir, &table_name, row, &column),
-        },
-        Command::Utc(cmd) => match cmd {
-            utc::UtcCommand::ClassStats => utc::class_stats::run(game_dir, threads),
-            utc::UtcCommand::FeatStats => utc::feat_stats::run(game_dir, threads),
-            utc::UtcCommand::SpecialAbilityStats => {
-                utc::special_ability_stats::run(game_dir, threads);
-            }
-            utc::UtcCommand::Detail { list } => utc::detail::run(game_dir, list, threads),
-        },
-        Command::Uti(cmd) => match cmd {
-            uti::UtiCommand::PropertyStats => uti::property_stats::run(game_dir, threads),
         },
         Command::Save(cmd) => match cmd {
             save::SaveCommand::Inspect {

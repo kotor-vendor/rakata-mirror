@@ -210,8 +210,6 @@ pub use ifo::IfoPlayer;
 pub use ifo::IfoToken;
 /// A creature as stored inside a save game's module GIT.
 pub use saved_creature::SavedCreature;
-/// GFF labels of the script hooks a saved creature carries, in index order.
-pub use saved_creature::SCRIPT_LABELS;
 /// Shared script hook bundle for door/placeable trap-related scripts.
 pub use shared::CommonTrapScripts;
 /// Typed GIT trigger geometry point model.

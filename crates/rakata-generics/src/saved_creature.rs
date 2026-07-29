@@ -45,33 +45,11 @@ use crate::gff_helpers::{
     get_f32, get_i16, get_i32, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
-use rakata_core::{ResRef, StrRef};
+use rakata_core::ResRef;
 use rakata_formats::{GffLocalizedString, GffStruct, GffValue};
 
-/// The engine's script-hook field labels, in the order the audit lists them.
-///
-/// [`SavedCreature::scripts`] is indexed by position in this list, so the two
-/// are read together. [`SavedCreature::script`] does the lookup by label.
-pub const SCRIPT_LABELS: [&str; 15] = [
-    "ScriptAttacked",
-    "ScriptDamaged",
-    "ScriptDeath",
-    "ScriptDialogue",
-    "ScriptDisturbed",
-    "ScriptEndDialogu",
-    "ScriptEndRound",
-    "ScriptHeartbeat",
-    "ScriptOnBlocked",
-    "ScriptOnNotice",
-    "ScriptRested",
-    "ScriptSpawn",
-    "ScriptSpellAt",
-    "ScriptUserDefine",
-    "Conversation",
-];
-
 /// A creature as stored inside a save game's module `GIT`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct SavedCreature {
     // --- Identity ---
     /// Object tag (`Tag`).
@@ -86,6 +64,8 @@ pub struct SavedCreature {
     pub object_id: u32,
     /// Runtime area id the creature belongs to (`AreaId`).
     pub area_id: u32,
+    /// Dialogue this creature opens (`Conversation`). Not a script hook.
+    pub conversation: ResRef,
 
     // --- Placement ---
     /// World X position (`XPosition`).
@@ -271,114 +251,40 @@ pub struct SavedCreature {
     pub wings: u8,
 
     // --- Scripts ---
-    /// Script hooks and the conversation resref, keyed by their GFF labels in
-    /// [`SCRIPT_LABELS`] order.
-    pub scripts: Vec<ResRef>,
-}
-
-impl Default for SavedCreature {
-    fn default() -> Self {
-        Self {
-            tag: String::new(),
-            first_name: GffLocalizedString::new(StrRef::invalid()),
-            last_name: GffLocalizedString::new(StrRef::invalid()),
-            description: GffLocalizedString::new(StrRef::invalid()),
-            object_id: 0,
-            area_id: 0,
-            x_position: 0.0,
-            y_position: 0.0,
-            z_position: 0.0,
-            x_orientation: 0.0,
-            y_orientation: 0.0,
-            z_orientation: 0.0,
-            appearance_type: 0,
-            appearance_head: 0,
-            portrait_id: 0,
-            phenotype: 0,
-            color_skin: 0,
-            color_hair: 0,
-            color_tattoo1: 0,
-            color_tattoo2: 0,
-            duplicating_head: 0,
-            use_backup_head: 0,
-            is_disguised: 0,
-            body_bag: 0,
-            strength: 0,
-            dexterity: 0,
-            constitution: 0,
-            intelligence: 0,
-            wisdom: 0,
-            charisma: 0,
-            current_hit_points: 0,
-            hit_points: 0,
-            max_hit_points: 0,
-            pregame_current: 0,
-            force_points: 0,
-            current_force: 0,
-            max_force_points: 0,
-            armor_class: 0,
-            ref_save_throw: 0,
-            will_save_throw: 0,
-            fort_save_throw: 0,
-            ref_bonus: 0,
-            will_bonus: 0,
-            fort_bonus: 0,
-            natural_ac: 0,
-            experience: 0,
-            gold: 0,
-            skill_points: 0,
-            multiclass_level_up_in: 0,
-            joining_xp: 0,
-            starting_package: 0,
-            challenge_rating: 0.0,
-            age: 0,
-            race: 0,
-            subrace: String::new(),
-            subrace_index: 0,
-            deity: String::new(),
-            gender: 0,
-            good_evil: 0,
-            faction_id: 0,
-            sound_set_file: 0,
-            ai_state: 0,
-            not_reorienting: 0,
-            detect_mode: 0,
-            stealth_mode: 0,
-            commandable: 0,
-            listening: 0,
-            party_interact: 0,
-            plot: 0,
-            min1_hp: 0,
-            interruptable: 0,
-            disarmable: 0,
-            is_destroyable: 0,
-            is_raiseable: 0,
-            dead_selectable: 0,
-            is_pc: 0,
-            creation_script_fired: 0,
-            ambient_anim_state: 0,
-            animation: 0,
-            creature_size: 0,
-            movement_rate: 0,
-            tail: 0,
-            wings: 0,
-            scripts: Vec::new(),
-        }
-    }
+    /// On-attacked script (`ScriptAttacked`).
+    pub on_attacked: ResRef,
+    /// On-damaged script (`ScriptDamaged`).
+    pub on_damaged: ResRef,
+    /// On-death script (`ScriptDeath`).
+    pub on_death: ResRef,
+    /// On-dialogue script (`ScriptDialogue`).
+    pub on_dialog: ResRef,
+    /// On-disturbed script (`ScriptDisturbed`).
+    pub on_disturbed: ResRef,
+    /// On-end-dialog script (`ScriptEndDialogu`).
+    pub on_end_dialog: ResRef,
+    /// On-end-round script (`ScriptEndRound`).
+    pub on_end_round: ResRef,
+    /// On-heartbeat script (`ScriptHeartbeat`).
+    pub on_heartbeat: ResRef,
+    /// On-blocked script (`ScriptOnBlocked`).
+    pub on_blocked: ResRef,
+    /// On-notice script (`ScriptOnNotice`).
+    pub on_notice: ResRef,
+    /// On-rested script (`ScriptRested`).
+    pub on_rested: ResRef,
+    /// On-spawn script (`ScriptSpawn`).
+    pub on_spawn: ResRef,
+    /// On-spell-at script (`ScriptSpellAt`).
+    pub on_spell: ResRef,
+    /// On-user-defined script (`ScriptUserDefine`).
+    pub on_user_defined: ResRef,
 }
 
 impl SavedCreature {
     /// Creates an empty snapshot.
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// Returns the script hook stored under `label`, when this type models it.
-    pub fn script(&self, label: &str) -> Option<ResRef> {
-        SCRIPT_LABELS
-            .iter()
-            .position(|candidate| *candidate == label)
-            .and_then(|index| self.scripts.get(index).copied())
     }
 
     /// Reads a snapshot from one `Creature List` element.
@@ -389,11 +295,18 @@ impl SavedCreature {
     pub fn from_struct(structure: &GffStruct) -> Self {
         Self {
             tag: get_string(structure, "Tag").unwrap_or_default(),
-            first_name: locstring(structure, "FirstName"),
-            last_name: locstring(structure, "LastName"),
-            description: locstring(structure, "Description"),
+            first_name: get_locstring(structure, "FirstName")
+                .cloned()
+                .unwrap_or_default(),
+            last_name: get_locstring(structure, "LastName")
+                .cloned()
+                .unwrap_or_default(),
+            description: get_locstring(structure, "Description")
+                .cloned()
+                .unwrap_or_default(),
             object_id: get_u32(structure, "ObjectId").unwrap_or(0),
             area_id: get_u32(structure, "AreaId").unwrap_or(0),
+            conversation: get_resref(structure, "Conversation").unwrap_or_default(),
 
             x_position: get_f32(structure, "XPosition").unwrap_or(0.0),
             y_position: get_f32(structure, "YPosition").unwrap_or(0.0),
@@ -481,10 +394,20 @@ impl SavedCreature {
             tail: get_u8(structure, "Tail").unwrap_or(0),
             wings: get_u8(structure, "Wings").unwrap_or(0),
 
-            scripts: SCRIPT_LABELS
-                .iter()
-                .map(|label| get_resref(structure, label).unwrap_or_default())
-                .collect(),
+            on_attacked: get_resref(structure, "ScriptAttacked").unwrap_or_default(),
+            on_damaged: get_resref(structure, "ScriptDamaged").unwrap_or_default(),
+            on_death: get_resref(structure, "ScriptDeath").unwrap_or_default(),
+            on_dialog: get_resref(structure, "ScriptDialogue").unwrap_or_default(),
+            on_disturbed: get_resref(structure, "ScriptDisturbed").unwrap_or_default(),
+            on_end_dialog: get_resref(structure, "ScriptEndDialogu").unwrap_or_default(),
+            on_end_round: get_resref(structure, "ScriptEndRound").unwrap_or_default(),
+            on_heartbeat: get_resref(structure, "ScriptHeartbeat").unwrap_or_default(),
+            on_blocked: get_resref(structure, "ScriptOnBlocked").unwrap_or_default(),
+            on_notice: get_resref(structure, "ScriptOnNotice").unwrap_or_default(),
+            on_rested: get_resref(structure, "ScriptRested").unwrap_or_default(),
+            on_spawn: get_resref(structure, "ScriptSpawn").unwrap_or_default(),
+            on_spell: get_resref(structure, "ScriptSpellAt").unwrap_or_default(),
+            on_user_defined: get_resref(structure, "ScriptUserDefine").unwrap_or_default(),
         }
     }
 
@@ -514,6 +437,7 @@ impl SavedCreature {
         );
         upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
         upsert_field(&mut s, "AreaId", GffValue::UInt32(self.area_id));
+        upsert_field(&mut s, "Conversation", GffValue::ResRef(self.conversation));
 
         upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
         upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
@@ -677,20 +601,43 @@ impl SavedCreature {
         upsert_field(&mut s, "Tail", GffValue::UInt8(self.tail));
         upsert_field(&mut s, "Wings", GffValue::UInt8(self.wings));
 
-        for (label, resref) in SCRIPT_LABELS.iter().zip(self.scripts.iter()) {
-            upsert_field(&mut s, label, GffValue::ResRef(*resref));
-        }
+        upsert_field(&mut s, "ScriptAttacked", GffValue::ResRef(self.on_attacked));
+        upsert_field(&mut s, "ScriptDamaged", GffValue::ResRef(self.on_damaged));
+        upsert_field(&mut s, "ScriptDeath", GffValue::ResRef(self.on_death));
+        upsert_field(&mut s, "ScriptDialogue", GffValue::ResRef(self.on_dialog));
+        upsert_field(
+            &mut s,
+            "ScriptDisturbed",
+            GffValue::ResRef(self.on_disturbed),
+        );
+        upsert_field(
+            &mut s,
+            "ScriptEndDialogu",
+            GffValue::ResRef(self.on_end_dialog),
+        );
+        upsert_field(
+            &mut s,
+            "ScriptEndRound",
+            GffValue::ResRef(self.on_end_round),
+        );
+        upsert_field(
+            &mut s,
+            "ScriptHeartbeat",
+            GffValue::ResRef(self.on_heartbeat),
+        );
+        upsert_field(&mut s, "ScriptOnBlocked", GffValue::ResRef(self.on_blocked));
+        upsert_field(&mut s, "ScriptOnNotice", GffValue::ResRef(self.on_notice));
+        upsert_field(&mut s, "ScriptRested", GffValue::ResRef(self.on_rested));
+        upsert_field(&mut s, "ScriptSpawn", GffValue::ResRef(self.on_spawn));
+        upsert_field(&mut s, "ScriptSpellAt", GffValue::ResRef(self.on_spell));
+        upsert_field(
+            &mut s,
+            "ScriptUserDefine",
+            GffValue::ResRef(self.on_user_defined),
+        );
 
         s
     }
-}
-
-/// Reads a localized string, falling back to an empty one with an invalid
-/// string reference.
-fn locstring(structure: &GffStruct, label: &str) -> GffLocalizedString {
-    get_locstring(structure, label)
-        .cloned()
-        .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid()))
 }
 
 #[cfg(test)]
@@ -705,10 +652,8 @@ mod tests {
         creature.gold = 1250;
         creature.good_evil = 75;
         creature.ref_bonus = -3;
-        creature.scripts = SCRIPT_LABELS
-            .iter()
-            .map(|_| ResRef::new("k_hen_script").expect("valid resref"))
-            .collect();
+        creature.on_death = ResRef::new("k_hen_death").expect("valid resref");
+        creature.conversation = ResRef::new("k_hen_dlg").expect("valid resref");
 
         let parsed = SavedCreature::from_struct(&creature.to_struct(0));
 
@@ -727,18 +672,30 @@ mod tests {
     }
 
     #[test]
-    fn scripts_are_addressable_by_their_gff_label() {
-        let mut creature = SavedCreature::new();
-        creature.scripts = SCRIPT_LABELS
-            .iter()
-            .map(|label| ResRef::new(&label.to_lowercase()[..8]).expect("valid resref"))
-            .collect();
+    fn a_default_snapshot_writes_every_script_hook() {
+        // The positional Vec this replaced wrote nothing by default and
+        // truncated silently if it were short.
+        let written = SavedCreature::default().to_struct(0);
 
-        assert_eq!(
-            creature.script("ScriptDeath"),
-            Some(ResRef::new("scriptde").expect("valid resref"))
-        );
-        assert!(creature.script("NotAScript").is_none());
+        for label in [
+            "ScriptAttacked",
+            "ScriptDamaged",
+            "ScriptDeath",
+            "ScriptDialogue",
+            "ScriptDisturbed",
+            "ScriptEndDialogu",
+            "ScriptEndRound",
+            "ScriptHeartbeat",
+            "ScriptOnBlocked",
+            "ScriptOnNotice",
+            "ScriptRested",
+            "ScriptSpawn",
+            "ScriptSpellAt",
+            "ScriptUserDefine",
+            "Conversation",
+        ] {
+            assert!(written.field(label).is_some(), "{label} was not written");
+        }
     }
 
     #[test]

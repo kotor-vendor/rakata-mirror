@@ -19,7 +19,8 @@ use rakata::core::{ResRef, ResourceType};
 use rakata::extract::SaveSource;
 use rakata::formats::{read_gff_from_bytes, GffStruct, GffValue};
 use rakata::generics::{
-    SavedDoor, SavedPlaceable, SavedPortrait, SavedSound, SavedStore, SavedTrigger,
+    GitWaypoint, SavedDoor, SavedItem, SavedPlaceable, SavedPortrait, SavedSound, SavedStore,
+    SavedTrigger,
 };
 
 const SAVES: &[&str] = &[
@@ -343,4 +344,66 @@ fn a_saved_sound_keeps_its_playlist_and_has_no_orientation() {
     }
 
     assert!(with_playlist > 0, "no sound in the corpus had a playlist");
+}
+
+#[test]
+fn saved_area_items_match_the_engines_own_fields() {
+    // Loose items dropped on the ground live in the GIT's `List`, and the
+    // corpus shows their struct is a SavedItem field for field.
+    assert_faithful("List", 20, SavedItem::from_struct, |item: &SavedItem| {
+        item.to_struct(0)
+    });
+}
+
+#[test]
+fn waypoints_match_the_engines_own_fields() {
+    assert_faithful(
+        "WaypointList",
+        500,
+        GitWaypoint::from_gff_struct,
+        |waypoint: &GitWaypoint| waypoint.to_gff_struct(),
+    );
+}
+
+#[test]
+fn a_waypoints_map_note_tracks_the_text_not_the_flag() {
+    // HasMapNote and MapNote agree on every waypoint in the corpus, which is
+    // what lets one Option stand in for a flag plus two optional fields.
+    let mut with_note = 0_usize;
+    let mut without = 0_usize;
+
+    for (label, structure) in every_element("WaypointList") {
+        let flagged = matches!(structure.field("HasMapNote"), Some(GffValue::UInt8(1)));
+        let has_text = structure.field("MapNote").is_some();
+        assert_eq!(
+            flagged, has_text,
+            "{label}: HasMapNote disagrees with MapNote"
+        );
+
+        let waypoint = GitWaypoint::from_gff_struct(&structure);
+        assert_eq!(waypoint.map_note.is_some(), has_text);
+        if has_text {
+            with_note += 1;
+        } else {
+            without += 1;
+        }
+
+        let rewritten = waypoint.to_gff_struct();
+        assert_eq!(
+            rewritten.field("MapNote").is_some(),
+            has_text,
+            "{label}: MapNote presence changed on write"
+        );
+        assert_eq!(
+            rewritten.field("MapNoteEnabled").is_some(),
+            has_text,
+            "{label}: MapNoteEnabled presence changed on write"
+        );
+    }
+
+    assert!(
+        with_note > 0,
+        "no waypoint in the corpus carried a map note"
+    );
+    assert!(without > 0, "every waypoint carried a map note");
 }

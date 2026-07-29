@@ -20,6 +20,7 @@ use crate::gff_helpers::{
 };
 use crate::saved_creature::SavedCreature;
 use crate::saved_door::SavedDoor;
+use crate::saved_item::SavedItem;
 use crate::saved_placeable::SavedPlaceable;
 use crate::saved_sound::SavedSound;
 use crate::saved_store::SavedStore;
@@ -132,6 +133,9 @@ pub type GitDoors = GitObjects<GitDoor, SavedDoor>;
 
 /// A `Placeable List` in either of its two forms.
 pub type GitPlaceables = GitObjects<GitPlaceable, SavedPlaceable>;
+
+/// A `List` of loose area items in either of its two forms.
+pub type GitItems = GitObjects<GitItem, SavedItem>;
 
 /// A `SoundList` in either of its two forms.
 pub type GitSounds = GitObjects<GitSound, SavedSound>;
@@ -337,35 +341,118 @@ impl GitPlaceable {
 /// A waypoint instance placed in the area (struct type 5).
 ///
 /// Waypoints carry only position - orientation and template are resolved
-/// by the engine from the linked UTW resource.
+/// A waypoint placed in the area (struct type 5).
+///
+/// Waypoints are the one object list with a single form. `LoadWaypoints`
+/// ignores `UseTemplates` and always reads inline data, so there is no
+/// static / saved split here and [`Git::waypoints`] is a plain [`Vec`].
+///
+/// A map note is one value rather than a flag plus two optionals: across
+/// every waypoint in the fixture saves, `HasMapNote` is set exactly when
+/// `MapNote` is present, so the states where they disagree cannot occur and
+/// are not worth being able to build.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitWaypoint {
+    /// Object tag (`Tag`).
+    pub tag: String,
+    /// Runtime object ID (`ObjectId`).
+    pub object_id: u32,
+    /// Displayed name (`LocalizedName`).
+    pub localized_name: GffLocalizedString,
+    /// Accepts scripted commands (`Commandable`).
+    pub commandable: bool,
+    /// Map note, when this waypoint carries one.
+    pub map_note: Option<GitMapNote>,
+
     /// X position (`XPosition`).
     pub x_position: f32,
     /// Y position (`YPosition`).
     pub y_position: f32,
     /// Z position (`ZPosition`).
     pub z_position: f32,
-    /// Runtime object ID (`ObjectId`). Save-game only.
-    pub object_id: u32,
+    /// X orientation (`XOrientation`).
+    pub x_orientation: f32,
+    /// Y orientation (`YOrientation`).
+    pub y_orientation: f32,
+    /// Z orientation (`ZOrientation`).
+    pub z_orientation: f32,
+}
+
+/// The map note a waypoint carries, if it carries one.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct GitMapNote {
+    /// Note text (`MapNote`).
+    pub text: GffLocalizedString,
+    /// Whether the note shows on the map right now (`MapNoteEnabled`).
+    pub enabled: bool,
 }
 
 impl GitWaypoint {
-    fn from_gff_struct(s: &GffStruct) -> Self {
+    /// Reads one `WaypointList` element.
+    pub fn from_gff_struct(s: &GffStruct) -> Self {
         Self {
+            tag: get_string(s, "Tag").unwrap_or_default(),
+            object_id: get_u32(s, "ObjectId").unwrap_or(0),
+            localized_name: get_locstring(s, "LocalizedName")
+                .cloned()
+                .unwrap_or_default(),
+            commandable: get_bool(s, "Commandable").unwrap_or(false),
+            // Keyed off the text, not the flag: a waypoint with no MapNote
+            // has nothing to show whatever HasMapNote claims.
+            map_note: get_locstring(s, "MapNote").cloned().map(|text| GitMapNote {
+                text,
+                enabled: get_bool(s, "MapNoteEnabled").unwrap_or(false),
+            }),
+
             x_position: get_f32(s, "XPosition").unwrap_or(0.0),
             y_position: get_f32(s, "YPosition").unwrap_or(0.0),
             z_position: get_f32(s, "ZPosition").unwrap_or(0.0),
-            object_id: get_u32(s, "ObjectId").unwrap_or(0),
+            x_orientation: get_f32(s, "XOrientation").unwrap_or(0.0),
+            y_orientation: get_f32(s, "YOrientation").unwrap_or(0.0),
+            z_orientation: get_f32(s, "ZOrientation").unwrap_or(0.0),
         }
     }
 
-    fn to_gff_struct(&self) -> GffStruct {
+    /// Writes this waypoint back into a `WaypointList` element.
+    pub fn to_gff_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(5);
+        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(
+            &mut s,
+            "LocalizedName",
+            GffValue::LocalizedString(self.localized_name.clone()),
+        );
+        upsert_field(
+            &mut s,
+            "Commandable",
+            GffValue::UInt8(self.commandable.into()),
+        );
+
+        upsert_field(
+            &mut s,
+            "HasMapNote",
+            GffValue::UInt8(self.map_note.is_some().into()),
+        );
+        if let Some(note) = &self.map_note {
+            upsert_field(
+                &mut s,
+                "MapNote",
+                GffValue::LocalizedString(note.text.clone()),
+            );
+            upsert_field(
+                &mut s,
+                "MapNoteEnabled",
+                GffValue::UInt8(note.enabled.into()),
+            );
+        }
+
         upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
         upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
         upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
+        upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
+        upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
         s
     }
 }
@@ -977,8 +1064,8 @@ pub struct Git {
     /// The `UseTemplates` discriminator lives here rather than as a separate
     /// flag, so the two cannot disagree about what the list contains.
     pub creatures: GitCreatures,
-    /// Item instances (`List`).
-    pub items: Vec<GitItem>,
+    /// Item instances (`List`), in whichever form the file uses.
+    pub items: GitItems,
     /// Door instances (`Door List`), in whichever form the file uses.
     pub doors: GitDoors,
     /// Placeable instances (`Placeable List`), in whichever form the file uses.
@@ -1061,7 +1148,13 @@ impl Git {
             } else {
                 GitCreatures::Saved(read_list(root, "Creature List", SavedCreature::from_struct))
             },
-            items: read_list(root, "List", GitItem::from_gff_struct),
+            items: read_objects(
+                root,
+                "List",
+                use_templates,
+                GitItem::from_gff_struct,
+                SavedItem::from_struct,
+            ),
             doors: read_objects(
                 root,
                 "Door List",
@@ -1157,7 +1250,13 @@ impl Git {
             GitCreature::to_gff_struct,
             SavedCreature::to_struct,
         );
-        write_list(&mut root, "List", &self.items, GitItem::to_gff_struct);
+        write_objects(
+            &mut root,
+            "List",
+            &self.items,
+            GitItem::to_gff_struct,
+            SavedItem::to_struct,
+        );
         write_objects(
             &mut root,
             "Door List",

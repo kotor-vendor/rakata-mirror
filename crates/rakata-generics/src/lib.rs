@@ -188,6 +188,8 @@ pub use git::GitEncounterPoint;
 pub use git::GitError;
 /// Typed GIT item instance model.
 pub use git::GitItem;
+/// A waypoint map note.
+pub use git::GitMapNote;
 /// The two forms any GIT object list can take.
 pub use git::GitObjects;
 /// Typed GIT placeable instance model.

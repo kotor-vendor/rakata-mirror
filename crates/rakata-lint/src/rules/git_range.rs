@@ -64,7 +64,8 @@ fn referenced_templates_exist(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagn
             "GIT-006",
         )
     }));
-    diagnostics.extend(git.items.iter().enumerate().filter_map(|(i, item)| {
+    let static_items = git.items.as_static().unwrap_or(&[]);
+    diagnostics.extend(static_items.iter().enumerate().filter_map(|(i, item)| {
         check_resref_exists(
             ctx,
             &item.template_resref,
@@ -132,7 +133,7 @@ mod tests {
 
     use rakata_core::ResRef;
     use rakata_extract::{GameVfs, OverrideSource};
-    use rakata_generics::git::{GitCreature, GitCreatures, GitItem, GitStore, GitStores};
+    use rakata_generics::git::{GitCreature, GitCreatures, GitItem, GitItems, GitStore, GitStores};
 
     fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
         let mut source = OverrideSource::new();
@@ -201,10 +202,10 @@ mod tests {
     #[test]
     fn item_uses_uti_kind() {
         let git = Git {
-            items: vec![GitItem {
+            items: GitItems::Static(vec![GitItem {
                 template_resref: ResRef::new("g_w_blade").expect("valid resref"),
                 ..GitItem::default()
-            }],
+            }]),
             ..Git::default()
         };
         let resolver = GameVfs::new();

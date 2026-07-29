@@ -170,6 +170,8 @@ pub use git::write_git_to_vec;
 pub use git::Git;
 /// Typed GIT area-of-effect instance model.
 pub use git::GitAreaEffect;
+/// The dimensions an area-of-effect object covers.
+pub use git::GitAreaEffectShape;
 /// Typed GIT area properties model.
 pub use git::GitAreaProperties;
 /// Typed GIT camera model.

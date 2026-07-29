@@ -407,3 +407,25 @@ fn a_waypoints_map_note_tracks_the_text_not_the_flag() {
     );
     assert!(without > 0, "every waypoint carried a map note");
 }
+
+#[test]
+fn the_corpus_still_has_nothing_to_check_area_effects_against() {
+    // GitAreaEffect's field set comes from the engine's load and save paths
+    // rather than from real data, because no save here carries an
+    // area-of-effect object. This is the tripwire: add a save with one and
+    // this fails, which is the prompt to verify the type against it.
+    assert!(
+        every_element("AreaEffectList").is_empty(),
+        "a save now carries area effects; check GitAreaEffect against them"
+    );
+}
+
+#[test]
+fn the_corpus_still_has_nothing_to_check_encounters_against() {
+    // Encounters are the one object list with no saved form modelled, for
+    // the same reason and with the same tripwire.
+    assert!(
+        every_element("Encounter List").is_empty(),
+        "a save now carries encounters; they can finally be modelled"
+    );
+}

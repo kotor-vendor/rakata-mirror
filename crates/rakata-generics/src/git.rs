@@ -798,50 +798,238 @@ impl GitEncounter {
     }
 }
 
-/// An area-of-effect instance in the area (struct type 0xd).
+/// The dimensions an area-of-effect object covers.
 ///
-/// Area effects use `OrientationX`/`PositionX` naming (not `XOrientation`
-/// or `XPosition`).
+/// `Shape` decides which dimension fields the loader reads at all: `0` reads
+/// `Radius` and nothing else, `1` reads `Length` and `Width` and nothing
+/// else, and any other value reads neither, leaving the effect with no
+/// geometry. Modelling that as one value keeps a circle from carrying a width
+/// and a rectangle from carrying a radius.
+#[derive(Debug, Clone, PartialEq)]
+pub enum GitAreaEffectShape {
+    /// `Shape = 0`: a circle of `Radius`.
+    Circle {
+        /// Effect radius (`Radius`).
+        radius: f32,
+    },
+    /// `Shape = 1`: a rectangle of `Length` by `Width`.
+    Rectangle {
+        /// Effect length (`Length`).
+        length: f32,
+        /// Effect width (`Width`).
+        width: f32,
+    },
+    /// Any other `Shape` byte, which the loader treats as no geometry.
+    None(u8),
+}
+
+impl Default for GitAreaEffectShape {
+    fn default() -> Self {
+        Self::Circle { radius: 0.0 }
+    }
+}
+
+/// An area-of-effect object placed in the area (struct type 13).
+///
+/// These are runtime spell and ability effects. Unlike every other object
+/// list, they have no blueprint: no loader in the binary ever opens a
+/// template for one, so `UseTemplates` has nothing to select between and
+/// [`Git::area_effects`] is a plain [`Vec`] rather than a [`GitObjects`].
+///
+/// # Not exercised by the fixture corpus
+///
+/// Every save in `fixtures/saves/` has an empty `AreaEffectList`, so this
+/// field set comes from the engine's own load and save paths rather than from
+/// real data. A test asserts the lists are still empty, so a corpus that
+/// grows one fails loudly instead of quietly going unchecked.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitAreaEffect {
-    /// X orientation (`OrientationX`).
-    pub orientation_x: f32,
-    /// Y orientation (`OrientationY`).
-    pub orientation_y: f32,
-    /// Z orientation (`OrientationZ`).
-    pub orientation_z: f32,
+    /// Object tag (`Tag`).
+    pub tag: String,
+    /// Runtime object id (`ObjectId`).
+    ///
+    /// Defaults to the engine-wide `OBJECT_INVALID` placeholder rather than
+    /// zero, which is what a freshly constructed object carries.
+    pub object_id: u32,
+    /// Effect row (`AreaEffectId`), into `vfx_persistent.2da`.
+    pub area_effect_id: i32,
+    /// Originating spell (`SpellId`).
+    pub spell_id: u32,
+    /// Save DC of the originating spell (`SpellSaveDC`).
+    pub spell_save_dc: i32,
+    /// Level of the originating spell (`SpellLevel`).
+    pub spell_level: i32,
+    /// Metamagic applied to the originating spell (`MetaMagicType`).
+    pub meta_magic_type: u8,
+
+    /// The ground the effect covers.
+    pub shape: GitAreaEffectShape,
+
+    /// Object that created the effect (`CreatorId`).
+    pub creator_id: u32,
+    /// Object the effect is attached to (`LinkedToObject`).
+    pub linked_to_object: u32,
+    /// Last object to enter the effect (`LastEntered`).
+    pub last_entered: u32,
+    /// Last object to leave the effect (`LastLeft`).
+    pub last_left: u32,
+
+    /// Remaining duration (`Duration`).
+    pub duration: u32,
+    /// How the duration is counted (`DurationType`).
+    pub duration_type: u8,
+    /// Day of the last heartbeat (`LastHrtbtDay`).
+    pub last_heartbeat_day: u32,
+    /// Time of the last heartbeat (`LastHrtbtTime`).
+    pub last_heartbeat_time: u32,
+
     /// X position (`PositionX`).
     pub position_x: f32,
     /// Y position (`PositionY`).
     pub position_y: f32,
     /// Z position (`PositionZ`).
     pub position_z: f32,
-    /// Runtime object ID (`ObjectId`). Save-game only.
-    pub object_id: u32,
+    /// X orientation (`OrientationX`).
+    pub orientation_x: f32,
+    /// Y orientation (`OrientationY`).
+    pub orientation_y: f32,
+    /// Z orientation (`OrientationZ`).
+    pub orientation_z: f32,
+
+    /// `OnHeartbeat`. Written by the engine, never read back.
+    pub on_heartbeat: ResRef,
+    /// `OnUserDefined`. Written by the engine, never read back.
+    pub on_user_defined: ResRef,
+    /// `OnObjEnter`. Written by the engine, never read back.
+    pub on_obj_enter: ResRef,
+    /// `OnObjExit`. Written by the engine, never read back.
+    pub on_obj_exit: ResRef,
 }
+
+/// The engine-wide `OBJECT_INVALID` placeholder a fresh area effect carries.
+const OBJECT_INVALID: u32 = 0x7F00_0000;
 
 impl GitAreaEffect {
     fn from_gff_struct(s: &GffStruct) -> Self {
+        let shape = match get_u8(s, "Shape").unwrap_or(0) {
+            0 => GitAreaEffectShape::Circle {
+                radius: get_f32(s, "Radius").unwrap_or(0.0),
+            },
+            1 => GitAreaEffectShape::Rectangle {
+                length: get_f32(s, "Length").unwrap_or(0.0),
+                width: get_f32(s, "Width").unwrap_or(0.0),
+            },
+            other => GitAreaEffectShape::None(other),
+        };
+
         Self {
-            orientation_x: get_f32(s, "OrientationX").unwrap_or(0.0),
-            orientation_y: get_f32(s, "OrientationY").unwrap_or(0.0),
-            orientation_z: get_f32(s, "OrientationZ").unwrap_or(0.0),
+            tag: get_string(s, "Tag").unwrap_or_default(),
+            object_id: get_u32(s, "ObjectId").unwrap_or(OBJECT_INVALID),
+            area_effect_id: get_i32(s, "AreaEffectId").unwrap_or(0),
+            spell_id: get_u32(s, "SpellId").unwrap_or(0),
+            spell_save_dc: get_i32(s, "SpellSaveDC").unwrap_or(0),
+            spell_level: get_i32(s, "SpellLevel").unwrap_or(0),
+            meta_magic_type: get_u8(s, "MetaMagicType").unwrap_or(0),
+
+            shape,
+
+            creator_id: get_u32(s, "CreatorId").unwrap_or(0),
+            linked_to_object: get_u32(s, "LinkedToObject").unwrap_or(0),
+            last_entered: get_u32(s, "LastEntered").unwrap_or(0),
+            last_left: get_u32(s, "LastLeft").unwrap_or(0),
+
+            duration: get_u32(s, "Duration").unwrap_or(0),
+            duration_type: get_u8(s, "DurationType").unwrap_or(0),
+            last_heartbeat_day: get_u32(s, "LastHrtbtDay").unwrap_or(0),
+            last_heartbeat_time: get_u32(s, "LastHrtbtTime").unwrap_or(0),
+
             position_x: get_f32(s, "PositionX").unwrap_or(0.0),
             position_y: get_f32(s, "PositionY").unwrap_or(0.0),
             position_z: get_f32(s, "PositionZ").unwrap_or(0.0),
-            object_id: get_u32(s, "ObjectId").unwrap_or(0),
+            orientation_x: get_f32(s, "OrientationX").unwrap_or(0.0),
+            orientation_y: get_f32(s, "OrientationY").unwrap_or(0.0),
+            orientation_z: get_f32(s, "OrientationZ").unwrap_or(0.0),
+
+            on_heartbeat: get_resref(s, "OnHeartbeat").unwrap_or_default(),
+            on_user_defined: get_resref(s, "OnUserDefined").unwrap_or_default(),
+            on_obj_enter: get_resref(s, "OnObjEnter").unwrap_or_default(),
+            on_obj_exit: get_resref(s, "OnObjExit").unwrap_or_default(),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(13);
-        upsert_field(&mut s, "OrientationX", GffValue::Single(self.orientation_x));
-        upsert_field(&mut s, "OrientationY", GffValue::Single(self.orientation_y));
-        upsert_field(&mut s, "OrientationZ", GffValue::Single(self.orientation_z));
+
+        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "AreaEffectId", GffValue::Int32(self.area_effect_id));
+        upsert_field(&mut s, "SpellId", GffValue::UInt32(self.spell_id));
+        upsert_field(&mut s, "SpellSaveDC", GffValue::Int32(self.spell_save_dc));
+        upsert_field(&mut s, "SpellLevel", GffValue::Int32(self.spell_level));
+        upsert_field(
+            &mut s,
+            "MetaMagicType",
+            GffValue::UInt8(self.meta_magic_type),
+        );
+
+        // Only the fields the loader would read back for this shape. A
+        // circle with a Width would be a field the engine never wrote.
+        match &self.shape {
+            GitAreaEffectShape::Circle { radius } => {
+                upsert_field(&mut s, "Shape", GffValue::UInt8(0));
+                upsert_field(&mut s, "Radius", GffValue::Single(*radius));
+            }
+            GitAreaEffectShape::Rectangle { length, width } => {
+                upsert_field(&mut s, "Shape", GffValue::UInt8(1));
+                upsert_field(&mut s, "Length", GffValue::Single(*length));
+                upsert_field(&mut s, "Width", GffValue::Single(*width));
+            }
+            GitAreaEffectShape::None(raw) => {
+                upsert_field(&mut s, "Shape", GffValue::UInt8(*raw));
+            }
+        }
+
+        upsert_field(&mut s, "CreatorId", GffValue::UInt32(self.creator_id));
+        upsert_field(
+            &mut s,
+            "LinkedToObject",
+            GffValue::UInt32(self.linked_to_object),
+        );
+        upsert_field(&mut s, "LastEntered", GffValue::UInt32(self.last_entered));
+        upsert_field(&mut s, "LastLeft", GffValue::UInt32(self.last_left));
+
+        upsert_field(&mut s, "Duration", GffValue::UInt32(self.duration));
+        upsert_field(&mut s, "DurationType", GffValue::UInt8(self.duration_type));
+        upsert_field(
+            &mut s,
+            "LastHrtbtDay",
+            GffValue::UInt32(self.last_heartbeat_day),
+        );
+        upsert_field(
+            &mut s,
+            "LastHrtbtTime",
+            GffValue::UInt32(self.last_heartbeat_time),
+        );
+
         upsert_field(&mut s, "PositionX", GffValue::Single(self.position_x));
         upsert_field(&mut s, "PositionY", GffValue::Single(self.position_y));
         upsert_field(&mut s, "PositionZ", GffValue::Single(self.position_z));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "OrientationX", GffValue::Single(self.orientation_x));
+        upsert_field(&mut s, "OrientationY", GffValue::Single(self.orientation_y));
+        upsert_field(&mut s, "OrientationZ", GffValue::Single(self.orientation_z));
+
+        // The engine writes these four and no loader reads them back, so a
+        // restored effect never fires them again. They are written anyway to
+        // match what the engine's own writer produces.
+        upsert_field(&mut s, "OnHeartbeat", GffValue::ResRef(self.on_heartbeat));
+        upsert_field(
+            &mut s,
+            "OnUserDefined",
+            GffValue::ResRef(self.on_user_defined),
+        );
+        upsert_field(&mut s, "OnObjEnter", GffValue::ResRef(self.on_obj_enter));
+        upsert_field(&mut s, "OnObjExit", GffValue::ResRef(self.on_obj_exit));
+
         s
     }
 }
@@ -1079,6 +1267,16 @@ pub struct Git {
     /// Store instances (`StoreList`), in whichever form the file uses.
     pub stores: GitStores,
     /// Encounter instances (`Encounter List`).
+    ///
+    /// Read as static placements whatever `UseTemplates` says, which is
+    /// wrong for a savegame `GIT`: a saved encounter comes back with an
+    /// empty `TemplateResRef` rather than its spawned state. Encounters are
+    /// the one object list still in that position. They are held back
+    /// because there is nothing to model them against: every save in
+    /// `fixtures/saves/` has an empty `Encounter List`, and unlike area
+    /// effects the engine's saved encounter field set is not written down in
+    /// `docs/src/formats/gff/git.md` either. Modelling it from `LoadEncounters`
+    /// alone would ship a field set with no way to check it.
     pub encounters: Vec<GitEncounter>,
     /// Area-of-effect instances (`AreaEffectList`).
     pub area_effects: Vec<GitAreaEffect>,
@@ -2451,6 +2649,73 @@ mod tests {
         assert!((c.x_position - 10.0).abs() < f32::EPSILON);
         assert!((c.y_position - 20.0).abs() < f32::EPSILON);
         assert!((c.y_orientation - 1.0).abs() < f32::EPSILON);
+    }
+
+    fn sample_area_effect() -> GitAreaEffect {
+        GitAreaEffect {
+            tag: "aoe_stasis".to_string(),
+            object_id: 0x7F00_0000,
+            area_effect_id: 12,
+            spell_id: 44,
+            spell_save_dc: 18,
+            spell_level: 3,
+            shape: GitAreaEffectShape::Circle { radius: 5.0 },
+            duration: 30_000,
+            duration_type: 2,
+            position_x: 1.5,
+            orientation_y: 1.0,
+            ..GitAreaEffect::default()
+        }
+    }
+
+    #[test]
+    fn area_effect_round_trips_through_a_list_element() {
+        let effect = sample_area_effect();
+
+        let parsed = GitAreaEffect::from_gff_struct(&effect.to_gff_struct());
+
+        assert_eq!(parsed, effect);
+    }
+
+    #[test]
+    fn an_area_effect_writes_only_the_dimensions_its_shape_uses() {
+        // The loader reads Radius only for shape 0 and Length/Width only for
+        // shape 1, so writing the other pair puts fields on the object the
+        // engine would never read back.
+        let circle = sample_area_effect().to_gff_struct();
+        assert!(circle.field("Radius").is_some());
+        assert!(circle.field("Length").is_none());
+        assert!(circle.field("Width").is_none());
+
+        let rectangle = GitAreaEffect {
+            shape: GitAreaEffectShape::Rectangle {
+                length: 4.0,
+                width: 2.0,
+            },
+            ..sample_area_effect()
+        }
+        .to_gff_struct();
+        assert!(rectangle.field("Radius").is_none());
+        assert!(rectangle.field("Length").is_some());
+        assert!(rectangle.field("Width").is_some());
+
+        let shapeless = GitAreaEffect {
+            shape: GitAreaEffectShape::None(7),
+            ..sample_area_effect()
+        }
+        .to_gff_struct();
+        assert!(shapeless.field("Radius").is_none());
+        assert!(shapeless.field("Length").is_none());
+        assert_eq!(shapeless.field("Shape"), Some(&GffValue::UInt8(7)));
+    }
+
+    #[test]
+    fn an_absent_area_effect_object_id_is_the_invalid_placeholder() {
+        // A fresh effect carries OBJECT_INVALID, not zero, so a struct with
+        // no ObjectId must not read back as object zero.
+        let parsed = GitAreaEffect::from_gff_struct(&GffStruct::new(13));
+
+        assert_eq!(parsed.object_id, 0x7F00_0000);
     }
 
     #[test]

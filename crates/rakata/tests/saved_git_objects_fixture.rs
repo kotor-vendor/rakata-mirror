@@ -18,7 +18,9 @@
 use rakata::core::{ResRef, ResourceType};
 use rakata::extract::SaveSource;
 use rakata::formats::{read_gff_from_bytes, GffStruct, GffValue};
-use rakata::generics::{SavedDoor, SavedPlaceable, SavedPortrait};
+use rakata::generics::{
+    SavedDoor, SavedPlaceable, SavedPortrait, SavedSound, SavedStore, SavedTrigger,
+};
 
 const SAVES: &[&str] = &[
     concat!(
@@ -222,4 +224,123 @@ fn a_placeables_item_list_appears_only_when_it_holds_something() {
         flagged_but_empty > 0,
         "no empty container to prove presence tracks contents rather than the flag"
     );
+}
+
+#[test]
+fn saved_triggers_match_the_engines_own_fields() {
+    assert_faithful(
+        "TriggerList",
+        100,
+        SavedTrigger::from_struct,
+        |trigger: &SavedTrigger| trigger.to_struct(0),
+    );
+}
+
+#[test]
+fn a_saved_trigger_keeps_its_polygon_and_writes_no_trap_dcs() {
+    // Geometry is the whole point of a trigger: lose it and the trigger
+    // covers nothing. The DC fields are the mirror check, since reusing the
+    // door trap block would add three fields the engine does not write here.
+    let mut with_geometry = 0_usize;
+
+    for (label, structure) in every_element("TriggerList") {
+        let trigger = SavedTrigger::from_struct(&structure);
+        assert!(
+            !trigger.geometry.is_empty(),
+            "{label}: trigger came back with no polygon"
+        );
+        with_geometry += 1;
+
+        let rewritten = trigger.to_struct(0);
+        assert_eq!(
+            SavedTrigger::from_struct(&rewritten).geometry,
+            trigger.geometry,
+            "{label}: polygon changed across a round-trip"
+        );
+        for absent in ["TrapDetectDC", "DisarmDC", "TrapFlag"] {
+            assert!(
+                structure.field(absent).is_none() && rewritten.field(absent).is_none(),
+                "{label}: {absent} should appear on neither side"
+            );
+        }
+    }
+
+    assert!(with_geometry > 0, "no trigger in the corpus had geometry");
+}
+
+#[test]
+fn saved_stores_match_the_engines_own_fields() {
+    assert_faithful(
+        "StoreList",
+        10,
+        SavedStore::from_struct,
+        |store: &SavedStore| store.to_struct(0),
+    );
+}
+
+#[test]
+fn a_saved_store_keeps_its_stock() {
+    // Merchant stock is the reason to read a saved store at all: it is what
+    // records that you already bought the good armour.
+    let mut stocked = 0_usize;
+    let mut infinite_items = 0_usize;
+
+    for (label, structure) in every_element("StoreList") {
+        let store = SavedStore::from_struct(&structure);
+        assert!(!store.items.is_empty(), "{label}: store came back empty");
+        stocked += 1;
+        infinite_items += store
+            .items
+            .iter()
+            .filter(|item| item.infinite == Some(true))
+            .count();
+
+        assert_eq!(
+            SavedStore::from_struct(&store.to_struct(0)).items,
+            store.items,
+            "{label}: stock changed across a round-trip"
+        );
+    }
+
+    assert!(stocked > 0, "no store in the corpus carried stock");
+    assert!(infinite_items > 0, "no store item restocked without limit");
+}
+
+#[test]
+fn saved_sounds_match_the_engines_own_fields() {
+    assert_faithful(
+        "SoundList",
+        100,
+        SavedSound::from_struct,
+        |sound: &SavedSound| sound.to_struct(0),
+    );
+}
+
+#[test]
+fn a_saved_sound_keeps_its_playlist_and_has_no_orientation() {
+    let mut with_playlist = 0_usize;
+
+    for (label, structure) in every_element("SoundList") {
+        let sound = SavedSound::from_struct(&structure);
+        assert!(
+            !sound.sounds.is_empty(),
+            "{label}: sound emitter came back with an empty playlist"
+        );
+        with_playlist += 1;
+
+        let rewritten = sound.to_struct(0);
+        assert_eq!(
+            SavedSound::from_struct(&rewritten).sounds,
+            sound.sounds,
+            "{label}: playlist changed across a round-trip"
+        );
+        for absent in ["XOrientation", "YOrientation", "ZOrientation"] {
+            assert!(
+                structure.field(absent).is_none() && rewritten.field(absent).is_none(),
+                "{label}: {absent} should appear on neither side"
+            );
+        }
+    }
+
+    assert!(with_playlist > 0, "no sound in the corpus had a playlist");
 }

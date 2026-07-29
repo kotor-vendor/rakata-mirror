@@ -1,5 +1,5 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
-use rakata_generics::Git;
+use rakata_generics::{Git, GitObjects};
 
 /// Phase 1 lint rules for `.git` (module instance) files.
 pub fn lint(git: &Git) -> Vec<LintDiagnostic> {
@@ -58,14 +58,13 @@ pub fn lint(git: &Git) -> Vec<LintDiagnostic> {
         }
     }
 
-    // GIT-005: GeneratedType Truncation on sounds.
-    let mut generated_type_truncation = false;
-    for sound in &git.sounds {
-        if sound.generated_type > 255 {
-            generated_type_truncation = true;
-            break;
-        }
-    }
+    // GIT-005: GeneratedType Truncation on sounds. Both forms of the list
+    // carry the field, so unlike the template-resolution rules this one has
+    // something to check in a savegame GIT too.
+    let generated_type_truncation = match &git.sounds {
+        GitObjects::Static(sounds) => sounds.iter().any(|s| s.generated_type > 255),
+        GitObjects::Saved(sounds) => sounds.iter().any(|s| s.generated_type > 255),
+    };
     if generated_type_truncation {
         diagnostics.push(LintDiagnostic {
             rule_id: "GIT-005",

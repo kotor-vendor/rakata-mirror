@@ -83,7 +83,8 @@ fn referenced_templates_exist(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagn
             "GIT-006",
         )
     }));
-    diagnostics.extend(git.sounds.iter().enumerate().filter_map(|(i, s)| {
+    let static_sounds = git.sounds.as_static().unwrap_or(&[]);
+    diagnostics.extend(static_sounds.iter().enumerate().filter_map(|(i, s)| {
         check_resref_exists(
             ctx,
             &s.template_resref,
@@ -92,7 +93,8 @@ fn referenced_templates_exist(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagn
             "GIT-006",
         )
     }));
-    diagnostics.extend(git.triggers.iter().enumerate().filter_map(|(i, t)| {
+    let static_triggers = git.triggers.as_static().unwrap_or(&[]);
+    diagnostics.extend(static_triggers.iter().enumerate().filter_map(|(i, t)| {
         check_resref_exists(
             ctx,
             &t.template_resref,
@@ -101,7 +103,8 @@ fn referenced_templates_exist(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagn
             "GIT-006",
         )
     }));
-    diagnostics.extend(git.stores.iter().enumerate().filter_map(|(i, s)| {
+    let static_stores = git.stores.as_static().unwrap_or(&[]);
+    diagnostics.extend(static_stores.iter().enumerate().filter_map(|(i, s)| {
         check_resref_exists(
             ctx,
             &s.resref,
@@ -129,7 +132,7 @@ mod tests {
 
     use rakata_core::ResRef;
     use rakata_extract::{GameVfs, OverrideSource};
-    use rakata_generics::git::{GitCreature, GitCreatures, GitItem, GitStore};
+    use rakata_generics::git::{GitCreature, GitCreatures, GitItem, GitStore, GitStores};
 
     fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
         let mut source = OverrideSource::new();
@@ -181,10 +184,10 @@ mod tests {
     #[test]
     fn store_uses_resref_field_path() {
         let git = Git {
-            stores: vec![GitStore {
+            stores: GitStores::Static(vec![GitStore {
                 resref: ResRef::new("merchant_x").expect("valid resref"),
                 ..GitStore::default()
-            }],
+            }]),
             ..Git::default()
         };
         let resolver = GameVfs::new();

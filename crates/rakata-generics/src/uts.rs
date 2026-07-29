@@ -320,13 +320,13 @@ pub struct UtsSound {
 }
 
 impl UtsSound {
-    fn from_struct(structure: &GffStruct) -> Self {
+    pub(crate) fn from_struct(structure: &GffStruct) -> Self {
         Self {
             sound: get_resref(structure, "Sound").unwrap_or_default(),
         }
     }
 
-    fn to_struct(&self, index: usize) -> GffStruct {
+    pub(crate) fn to_struct(&self, index: usize) -> GffStruct {
         let mut structure =
             GffStruct::new(i32::try_from(index).expect("sound entry index fits i32"));
         upsert_field(&mut structure, "Sound", GffValue::ResRef(self.sound));

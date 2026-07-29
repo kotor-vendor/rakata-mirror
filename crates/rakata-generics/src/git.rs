@@ -21,6 +21,9 @@ use crate::gff_helpers::{
 use crate::saved_creature::SavedCreature;
 use crate::saved_door::SavedDoor;
 use crate::saved_placeable::SavedPlaceable;
+use crate::saved_sound::SavedSound;
+use crate::saved_store::SavedStore;
+use crate::saved_trigger::SavedTrigger;
 use crate::shared::GitTriggerPoint;
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -129,6 +132,15 @@ pub type GitDoors = GitObjects<GitDoor, SavedDoor>;
 
 /// A `Placeable List` in either of its two forms.
 pub type GitPlaceables = GitObjects<GitPlaceable, SavedPlaceable>;
+
+/// A `SoundList` in either of its two forms.
+pub type GitSounds = GitObjects<GitSound, SavedSound>;
+
+/// A `StoreList` in either of its two forms.
+pub type GitStores = GitObjects<GitStore, SavedStore>;
+
+/// A `TriggerList` in either of its two forms.
+pub type GitTriggers = GitObjects<GitTrigger, SavedTrigger>;
 
 /// A creature instance placed in the area (struct type 4).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -973,12 +985,12 @@ pub struct Git {
     pub placeables: GitPlaceables,
     /// Waypoint instances (`WaypointList`).
     pub waypoints: Vec<GitWaypoint>,
-    /// Sound instances (`SoundList`).
-    pub sounds: Vec<GitSound>,
-    /// Trigger instances (`TriggerList`).
-    pub triggers: Vec<GitTrigger>,
-    /// Store instances (`StoreList`).
-    pub stores: Vec<GitStore>,
+    /// Sound instances (`SoundList`), in whichever form the file uses.
+    pub sounds: GitSounds,
+    /// Trigger instances (`TriggerList`), in whichever form the file uses.
+    pub triggers: GitTriggers,
+    /// Store instances (`StoreList`), in whichever form the file uses.
+    pub stores: GitStores,
     /// Encounter instances (`Encounter List`).
     pub encounters: Vec<GitEncounter>,
     /// Area-of-effect instances (`AreaEffectList`).
@@ -1065,9 +1077,27 @@ impl Git {
                 SavedPlaceable::from_struct,
             ),
             waypoints: read_list(root, "WaypointList", GitWaypoint::from_gff_struct),
-            sounds: read_list(root, "SoundList", GitSound::from_gff_struct),
-            triggers: read_list(root, "TriggerList", GitTrigger::from_gff_struct),
-            stores: read_list(root, "StoreList", GitStore::from_gff_struct),
+            sounds: read_objects(
+                root,
+                "SoundList",
+                use_templates,
+                GitSound::from_gff_struct,
+                SavedSound::from_struct,
+            ),
+            triggers: read_objects(
+                root,
+                "TriggerList",
+                use_templates,
+                GitTrigger::from_gff_struct,
+                SavedTrigger::from_struct,
+            ),
+            stores: read_objects(
+                root,
+                "StoreList",
+                use_templates,
+                GitStore::from_gff_struct,
+                SavedStore::from_struct,
+            ),
             encounters: read_list(root, "Encounter List", GitEncounter::from_gff_struct),
             area_effects: read_list(root, "AreaEffectList", GitAreaEffect::from_gff_struct),
 
@@ -1148,23 +1178,26 @@ impl Git {
             &self.waypoints,
             GitWaypoint::to_gff_struct,
         );
-        write_list(
+        write_objects(
             &mut root,
             "SoundList",
             &self.sounds,
             GitSound::to_gff_struct,
+            SavedSound::to_struct,
         );
-        write_list(
+        write_objects(
             &mut root,
             "TriggerList",
             &self.triggers,
             GitTrigger::to_gff_struct,
+            SavedTrigger::to_struct,
         );
-        write_list(
+        write_objects(
             &mut root,
             "StoreList",
             &self.stores,
             GitStore::to_gff_struct,
+            SavedStore::to_struct,
         );
         write_list(
             &mut root,
@@ -2343,7 +2376,11 @@ mod tests {
         let git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
 
         assert_eq!(git.triggers.len(), 1);
-        let t = &git.triggers[0];
+        let statics = git
+            .triggers
+            .as_static()
+            .expect("the fixture sets UseTemplates = 1");
+        let t = &statics[0];
         assert_eq!(t.template_resref, "newtransition9");
         assert_eq!(t.linked_to_module, "tar_m02aa");
         assert_eq!(t.linked_to, "wp_target");

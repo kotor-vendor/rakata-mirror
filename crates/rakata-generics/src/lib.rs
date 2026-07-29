@@ -37,6 +37,12 @@ pub mod saved_door;
 pub mod saved_item;
 /// Placeables as stored inside a save game.
 pub mod saved_placeable;
+/// Sound emitters as stored inside a save game.
+pub mod saved_sound;
+/// Merchant stores as stored inside a save game.
+pub mod saved_store;
+/// Triggers as stored inside a save game.
+pub mod saved_trigger;
 /// Shared typed components reused across generic wrappers.
 pub mod shared;
 /// Typed UTC (`.utc`) model and conversion helpers.
@@ -228,6 +234,12 @@ pub use saved_door::SavedDoor;
 pub use saved_item::SavedItem;
 /// A placeable as stored inside a save game's module GIT.
 pub use saved_placeable::SavedPlaceable;
+/// A sound emitter as stored inside a save game's module GIT.
+pub use saved_sound::SavedSound;
+/// A merchant store as stored inside a save game's module GIT.
+pub use saved_store::SavedStore;
+/// A trigger as stored inside a save game's module GIT.
+pub use saved_trigger::SavedTrigger;
 /// Shared script hook bundle for door/placeable trap-related scripts.
 pub use shared::CommonTrapScripts;
 /// Typed GIT trigger geometry point model.

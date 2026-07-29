@@ -87,6 +87,18 @@ While we try to avoid deep cloning and heavy allocations behind the scenes, we d
 *   **Dumb Parsers**: Format modules in `rakata-formats` are intentionally "dumb". They solely translate between raw byte streams and Rust structs without any awareness of game architecture, filesystems, or what a "module" is.
 *   **Smart Extractors**: All the messy environment logic -- hunting down loose files, enforcing vanilla precedence rules (e.g., checking the Override folder before extracting from a BIF archive), and assembling composite files -- lives safely isolated inside `rakata-extract`. This separation guarantees our parsers can cleanly process isolated test files just as well as they operate in a massive live-game workflow.
 
+### Why `rakata-generics` Depends on `rakata-extract`
+
+This one looks backwards at first glance, so it is worth stating plainly: `rakata-generics` depends on `rakata-extract`, and that is deliberate.
+
+Decoded views resolve file-native values against 2DA tables, and they borrow a `TwoDaCache` to do it -- which is `GameVfs`-backed, and so lives in `rakata-extract`. A typed view that cannot reach the tables cannot resolve anything.
+
+It was flagged as an architectural error once, and a fix was designed: a narrow resource-source trait in `rakata-core`, with `rakata-extract` implementing it, so generics would depend on the abstraction instead of the concrete crate. That work was **deferred, not rejected**. The reasoning was that every real consumer of generics -- the linter, the save layer, the tools -- already depends on `rakata-extract` anyway, so the trait's only beneficiary was an external consumer that had since gone away. Building it then would have been exactly the speculative abstraction the rest of this guide warns against.
+
+**The trigger to revisit is concrete: an external or non-Rust consumer of `rakata-generics` reappears.** Not "it feels wrong". Until then the direct dependency stands.
+
+`rakata-lint` depends on `rakata-extract` for the same reason and under the same rule.
+
 ### Tracing & Telemetry
 
 We strongly encourage instrumenting format parsers with `tracing::instrument` spans to help pinpoint exactly where a badly formed file breaks during a parse. However, this telemetry must remain entirely zero-cost for consumers who don't need it! We achieve this by wrapping public parser entry points in conditional attributes: `#[cfg_attr(feature = "tracing", tracing::instrument(...))]`. If a user doesn't explicitly opt-in via their `Cargo.toml`, the Rust compiler strips the instrumentation entirely.

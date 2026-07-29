@@ -3,10 +3,15 @@
 //! Every committed save carries a `REPUTE` resource the engine wrote itself,
 //! so the typed view can be checked against real output rather than against a
 //! fixture we generated from the same assumptions it encodes.
+//!
+//! This lives in the facade because it spans two crates: `rakata-extract`
+//! mounts the save, `rakata-generics` parses what comes out. Neither owns the
+//! test, and putting it in either one would mean that crate depending on the
+//! other just to run its tests.
 
-use rakata_core::{ResRef, ResourceType};
-use rakata_extract::SaveSource;
-use rakata_generics::{read_fac_from_bytes, write_fac_to_vec, Fac, FacReaction};
+use rakata::core::{ResRef, ResourceType};
+use rakata::extract::SaveSource;
+use rakata::generics::{read_fac_from_bytes, write_fac_to_vec, Fac, FacReaction};
 
 const SAVES: &[&str] = &[
     concat!(

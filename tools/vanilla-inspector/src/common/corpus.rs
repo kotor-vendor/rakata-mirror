@@ -25,9 +25,9 @@
 //! Three roles, each on its own OS thread (spawned via
 //! `std::thread::scope` so they can borrow from the calling stack):
 //!
-//! 1. **Producer.** Runs `GameVfs::for_each_resource(_pair)`, tracks
-//!    tier transitions to emit the stderr heartbeat, and sends owned
-//!    byte tuples through a bounded `crossbeam-channel`.
+//! 1. **Producer.** Runs a `GameVfs` enumeration, tracks tier transitions
+//!    to emit the stderr heartbeat, and sends owned byte tuples through a
+//!    bounded `crossbeam-channel`.
 //! 2. **Workers.** N threads pulling work items from the channel,
 //!    running `worker`, pushing results through a second bounded
 //!    channel.
@@ -92,6 +92,14 @@ impl<'a> Corpus<'a> {
     /// Bubbles up [`GameVfsError`] from the underlying tier walk;
     /// the per-resource `worker` is infallible by contract
     /// (consumers encode failure in `Item`).
+    /// # Every copy, not every resolved resource
+    ///
+    /// Walks `GameVfs::for_each_resource_copy`, so a resref present in many
+    /// containers is visited once per container. That is what a survey wants
+    /// and the opposite of what resolution wants: every module ships a
+    /// `module.ifo`, and counting them through the resolution contract
+    /// reports one.
+    ///
     pub fn for_each<I, A>(
         &self,
         resource_type: ResourceType,
@@ -113,7 +121,7 @@ impl<'a> Corpus<'a> {
             move |work_tx: Sender<(ResRef, Vec<u8>)>| {
                 let mut current_group: Option<String> = None;
                 let mut module_index: usize = 0;
-                vfs.for_each_resource(resource_type, |resref, data, origin| {
+                vfs.for_each_resource_copy(resource_type, |resref, data, origin| {
                     announce_group(&origin, &mut current_group, &mut module_index, module_total);
                     // SendError here would mean every worker has
                     // exited (panic / dropped scope). The walk can't

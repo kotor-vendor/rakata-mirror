@@ -485,6 +485,8 @@ pub use twoda::TwoDaBinaryError;
 pub use twoda::TwoDaBinaryOptions;
 /// In-memory 2DA row type.
 pub use twoda::TwoDaRow;
+/// Capability of producing a parsed 2DA table by name.
+pub use twoda::TwoDaSource;
 /// Reads TXI ASCII data from a reader at the current stream position.
 pub use txi::read_txi;
 /// Reads TXI ASCII data directly from bytes.

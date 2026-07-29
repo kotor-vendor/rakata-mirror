@@ -69,7 +69,7 @@ impl Fac {
         self.reputations
             .iter()
             .find(|entry| entry.source == source && entry.target == target)
-            .map_or(DEFAULT_REPUTATION, |entry| entry.standing)
+            .map_or(DEFAULT_REPUTATION, FacReputation::effective_standing)
     }
 
     /// Returns how `source` reacts to `target`.
@@ -222,11 +222,23 @@ pub struct FacReputation {
     pub source: u32,
     /// Target faction id (`FactionID2`).
     pub target: u32,
-    /// How `source` regards `target` (`FactionRep`), `0`-`100`.
-    pub standing: u8,
+    /// How `source` regards `target` (`FactionRep`), as stored.
+    ///
+    /// Kept as written rather than clamped, so a file carrying an
+    /// out-of-range value still shows it. The engine clamps to `0`-`100` when
+    /// it loads; [`Self::effective_standing`] applies that.
+    pub standing: i32,
 }
 
 impl FacReputation {
+    /// Returns the standing the engine would hold after its load-time clamp.
+    ///
+    /// Values at or above `101` become `100`, negatives become `0`.
+    pub fn effective_standing(&self) -> u8 {
+        u8::try_from(i64::from(self.standing).clamp(0, MAX_REPUTATION))
+            .unwrap_or(DEFAULT_REPUTATION)
+    }
+
     fn from_struct(structure: &GffStruct) -> Self {
         Self {
             source: get_u32(structure, "FactionID1").unwrap_or(0),
@@ -243,33 +255,32 @@ impl FacReputation {
         upsert_field(
             &mut structure,
             "FactionRep",
-            GffValue::UInt32(u32::from(self.standing)),
+            // Back to the bit pattern it was read from, so a stored negative
+            // survives the trip unchanged.
+            GffValue::UInt32(u32::from_ne_bytes(self.standing.to_ne_bytes())),
         );
         structure
     }
 }
 
-/// Reads `FactionRep` the way the engine's load clamp does.
+/// Reads `FactionRep` with the engine's signedness.
 ///
-/// The field is written as a DWORD but the engine clamps it as a signed value:
-/// anything at or above `101` snaps to `100`, anything negative snaps to `0`.
-/// That distinction matters. A stored `-1` reaches us as `0xFFFFFFFF`, and
-/// treating it as unsigned would clamp it to `100` (friendly) when the engine
-/// makes it `0` (hostile).
-fn read_standing(structure: &GffStruct) -> u8 {
-    let raw = match structure.field("FactionRep") {
-        // Reinterpret the DWORD's bits as signed, which is how the engine
-        // reads it. A plain widening conversion would turn a stored -1 into
-        // four billion and clamp it the wrong way.
-        Some(GffValue::UInt32(value)) => i64::from(i32::from_ne_bytes(value.to_ne_bytes())),
-        Some(GffValue::Int32(value)) => i64::from(*value),
-        Some(GffValue::UInt16(value)) => i64::from(*value),
-        Some(GffValue::Int16(value)) => i64::from(*value),
-        Some(GffValue::UInt8(value)) => i64::from(*value),
-        Some(GffValue::Int8(value)) => i64::from(*value),
-        _ => i64::from(DEFAULT_REPUTATION),
-    };
-    u8::try_from(raw.clamp(0, MAX_REPUTATION)).unwrap_or(DEFAULT_REPUTATION)
+/// The field is written as a DWORD, but the engine interprets it as signed.
+/// That distinction changes the answer: a stored `-1` reaches us as
+/// `0xFFFFFFFF`, and reading it unsigned would make it four billion, which
+/// clamps *up* to `100` (friendly) when the engine clamps it *down* to `0`
+/// (hostile). Signedness is how the field is read correctly; the range clamp
+/// is a separate step and belongs to [`FacReputation::effective_standing`].
+fn read_standing(structure: &GffStruct) -> i32 {
+    match structure.field("FactionRep") {
+        Some(GffValue::UInt32(value)) => i32::from_ne_bytes(value.to_ne_bytes()),
+        Some(GffValue::Int32(value)) => *value,
+        Some(GffValue::UInt16(value)) => i32::from(*value),
+        Some(GffValue::Int16(value)) => i32::from(*value),
+        Some(GffValue::UInt8(value)) => i32::from(*value),
+        Some(GffValue::Int8(value)) => i32::from(*value),
+        _ => i32::from(DEFAULT_REPUTATION),
+    }
 }
 
 /// How a standing reads at the script layer.
@@ -497,21 +508,51 @@ mod tests {
     }
 
     #[test]
-    fn a_negative_standing_clamps_to_hostile_not_friendly() {
+    fn a_negative_standing_reads_as_negative_not_as_four_billion() {
         // Written as a DWORD, -1 arrives as 0xFFFFFFFF. Read unsigned it would
-        // clamp up to 100; the engine clamps it down to 0.
+        // become u32::MAX and clamp up to friendly.
         let mut structure = GffStruct::new(0);
         structure.push_field("FactionRep", GffValue::UInt32(u32::MAX));
 
-        assert_eq!(read_standing(&structure), 0);
+        assert_eq!(read_standing(&structure), -1);
     }
 
     #[test]
-    fn an_over_range_standing_clamps_down() {
-        let mut structure = GffStruct::new(0);
-        structure.push_field("FactionRep", GffValue::UInt32(500));
+    fn out_of_range_standings_are_kept_but_clamp_when_asked() {
+        let hostile = FacReputation {
+            source: 0,
+            target: 1,
+            standing: -1,
+        };
+        let over = FacReputation {
+            source: 0,
+            target: 2,
+            standing: 500,
+        };
 
-        assert_eq!(read_standing(&structure), 100);
+        // Stored as written...
+        assert_eq!(hostile.standing, -1);
+        assert_eq!(over.standing, 500);
+        // ...and clamped only where the engine would.
+        assert_eq!(hostile.effective_standing(), 0);
+        assert_eq!(over.effective_standing(), 100);
+    }
+
+    #[test]
+    fn an_out_of_range_standing_survives_a_round_trip() {
+        let fac = Fac {
+            factions: vec![FacFaction::default()],
+            reputations: vec![FacReputation {
+                source: 0,
+                target: 0,
+                standing: -12,
+            }],
+        };
+
+        let bytes = write_fac_to_vec(&fac).expect("writes");
+        let parsed = read_fac_from_bytes(&bytes).expect("reads back");
+
+        assert_eq!(parsed.reputations[0].standing, -12);
     }
 
     #[test]

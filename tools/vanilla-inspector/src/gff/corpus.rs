@@ -18,6 +18,11 @@
 //!   a wrong label, sometimes a field the engine omits when it holds its
 //!   default. Telling those apart needs the audited defaults, which is why
 //!   this reports rather than rules.
+//! - **Fields read at the wrong level.** A leaf the corpus holds at one path
+//!   and the view reads at another. Nothing else catches this: reading the
+//!   wrong parent finds nothing, so nothing is written back, the round-trip is
+//!   stable and every field involved is modelled. It is the one entry here
+//!   that is almost always a defect.
 //! - **Unmodelled labels.** Present in files, never written. Dropping fields
 //!   is what a projection does, so this is a modelling agenda rather than a
 //!   defect list. Each comes with the GFF types it was seen carrying.
@@ -44,6 +49,10 @@
 //! axis: once a field's absent-value is recorded as an audited constant, the
 //! tool can tell "omitted because it equals that constant" from "never
 //! written because of a bug", which is the distinction a list cannot make.
+//!
+//! Paths rather than bare labels throughout, which is what makes the
+//! wrong-level check possible. An earlier version reported labels alone and
+//! turned a wiring defect into what looked like seven unmodelled leaves.
 //!
 //! ## What the counts do and do not tell you
 //!
@@ -72,6 +81,7 @@ struct ViewReport {
     invented: InventedLabels,
     unmodelled: Vec<(String, LabelObservation)>,
     case_variants: Vec<CaseVariantGroup>,
+    misplaced: Vec<(String, String, String)>,
 }
 
 /// Walks every resource of one type, round-trips it through the view, and
@@ -153,6 +163,11 @@ where
         changed,
         invented: census.invented(),
         case_variants: census.case_variants(),
+        misplaced: census
+            .misplaced()
+            .into_iter()
+            .map(|(leaf, seen, written)| (leaf.to_string(), seen.to_string(), written.to_string()))
+            .collect(),
         unmodelled: census
             .unmodelled()
             .into_iter()
@@ -204,6 +219,22 @@ fn report(reports: &[ViewReport]) {
                 for label in labels {
                     println!("    {label}");
                 }
+            }
+        }
+
+        // The wiring check comes first because it outranks everything else
+        // in the report: a field read off the wrong parent is silently
+        // dropped, and it looks like an unmodelled leaf until you see the
+        // two paths side by side.
+        if report.misplaced.is_empty() {
+            println!("  fields read at the wrong level: none");
+        } else {
+            println!(
+                "  fields read at the wrong level ({}):",
+                report.misplaced.len()
+            );
+            for (leaf, seen, written) in &report.misplaced {
+                println!("    {leaf}: corpus has {seen}, view reads/writes {written}");
             }
         }
 

@@ -82,15 +82,34 @@ fn collect_differences(
     }
 }
 
-/// Collects every label in a struct tree, nested structs and lists included.
-fn collect_labels(structure: &GffStruct, out: &mut BTreeSet<String>) {
+/// Joins a parent path and a label into the dotted form the reports use.
+/// Top-level fields are bare labels; list elements carry `[]` on the list.
+fn child_path(parent: &str, label: &str) -> String {
+    if parent.is_empty() {
+        label.to_string()
+    } else {
+        format!("{parent}.{label}")
+    }
+}
+
+/// Collects every field path in a struct tree, nested structs and lists
+/// included.
+///
+/// Paths rather than bare labels, because a label alone cannot distinguish a
+/// field the corpus holds at one level from the same label a view reads at
+/// another. That difference is a defect neither a value comparison nor a
+/// symmetry check can see, since a view reading the wrong parent finds
+/// nothing there and writes nothing back, which is self-consistent.
+fn collect_paths(structure: &GffStruct, parent: &str, out: &mut BTreeSet<String>) {
     for field in &structure.fields {
-        out.insert(field.label.as_str().to_string());
+        let path = child_path(parent, field.label.as_str());
+        out.insert(path.clone());
         match &field.value {
-            GffValue::Struct(inner) => collect_labels(inner, out),
+            GffValue::Struct(inner) => collect_paths(inner, &path, out),
             GffValue::List(elements) => {
+                let element_path = format!("{path}[]");
                 for element in elements {
-                    collect_labels(element, out);
+                    collect_paths(element, &element_path, out);
                 }
             }
             _ => {}
@@ -101,24 +120,32 @@ fn collect_labels(structure: &GffStruct, out: &mut BTreeSet<String>) {
 /// Collects every label in a struct tree alongside the types it was seen
 /// carrying. A label may hold different types in different files, so this
 /// accumulates a set rather than overwriting.
-fn collect_typed_labels(
+fn collect_typed_paths(
     structure: &GffStruct,
+    parent: &str,
     out: &mut BTreeMap<String, (BTreeSet<GffType>, bool)>,
 ) {
     for field in &structure.fields {
-        let entry = out.entry(field.label.as_str().to_string()).or_default();
+        let path = child_path(parent, field.label.as_str());
+        let entry = out.entry(path.clone()).or_default();
         entry.0.insert(gff_value_type(&field.value));
         entry.1 |= is_informative(&field.value);
         match &field.value {
-            GffValue::Struct(inner) => collect_typed_labels(inner, out),
+            GffValue::Struct(inner) => collect_typed_paths(inner, &path, out),
             GffValue::List(elements) => {
+                let element_path = format!("{path}[]");
                 for element in elements {
-                    collect_typed_labels(element, out);
+                    collect_typed_paths(element, &element_path, out);
                 }
             }
             _ => {}
         }
     }
+}
+
+/// The leaf label of a dotted path.
+fn leaf_of(path: &str) -> &str {
+    path.rsplit('.').next().unwrap_or(path)
 }
 
 /// Folds one file's labels into the running observation, counting each label
@@ -266,9 +293,9 @@ impl LabelCensus {
     /// Records one file's original tree and the tree a view rewrote from it.
     pub fn observe(&mut self, original: &GffStruct, rewritten: &GffStruct) {
         let mut in_this_file = BTreeMap::new();
-        collect_typed_labels(original, &mut in_this_file);
+        collect_typed_paths(original, "", &mut in_this_file);
         merge_observation(&mut self.seen, in_this_file);
-        collect_labels(rewritten, &mut self.written);
+        collect_paths(rewritten, "", &mut self.written);
         self.files += 1;
     }
 
@@ -331,8 +358,39 @@ impl LabelCensus {
             .collect()
     }
 
-    /// Labels the corpus contained that the view never writes, each with what
-    /// was observed under it.
+    /// Field paths whose leaf label appears in the corpus at one level and in
+    /// the view's output at another.
+    ///
+    /// This is the wiring-mismatch check, and it exists because nothing else
+    /// catches the shape. A view that reads a field off the wrong parent finds
+    /// nothing there, so it writes nothing back: the round-trip is stable, the
+    /// values that do coincide all match, and every field involved is
+    /// modelled. It looks like a projection dropping a field it never wanted.
+    ///
+    /// Reported as `(leaf, path_in_corpus, path_written)`. A leaf appearing at
+    /// several levels legitimately, which nested formats do, yields one entry
+    /// per crossing pair and is for a reader to judge rather than a verdict.
+    pub fn misplaced(&self) -> Vec<(&str, &str, &str)> {
+        let mut out = Vec::new();
+        for seen_path in self.seen.keys() {
+            if self.written.contains(seen_path) {
+                continue;
+            }
+            let leaf = leaf_of(seen_path);
+            for written_path in &self.written {
+                if written_path != seen_path
+                    && leaf_of(written_path) == leaf
+                    && !self.seen.contains_key(written_path)
+                {
+                    out.push((leaf, seen_path.as_str(), written_path.as_str()));
+                }
+            }
+        }
+        out
+    }
+
+    /// Field paths the corpus contained that the view never writes, each with
+    /// what was observed under it.
     ///
     /// Dropping a field is what a projection does, so this is a starting
     /// point for deciding what is worth modelling rather than a defect list.
@@ -405,7 +463,7 @@ mod tests {
     }
 
     #[test]
-    fn labels_reach_into_lists_and_structs() {
+    fn paths_reach_into_lists_and_structs() {
         let mut root = GffStruct::new(0);
         root.push_field("Items", GffValue::List(vec![scalar("Id", 1)]));
         root.push_field("Inner", GffValue::Struct(Box::new(scalar("Deep", 1))));
@@ -413,9 +471,14 @@ mod tests {
         let mut census = LabelCensus::new();
         census.observe(&root, &GffStruct::new(0));
 
-        let found: Vec<&str> = census.unmodelled().into_iter().map(|(l, _)| l).collect();
-        for label in ["Items", "Id", "Inner", "Deep"] {
-            assert!(found.contains(&label), "{label} should be collected");
+        let found: Vec<&str> = census.unmodelled().into_iter().map(|(p, _)| p).collect();
+        // Paths, not bare labels: the level a field sits at is the whole
+        // point, and `Id` alone would not say which list it came from.
+        for path in ["Items", "Items[].Id", "Inner", "Inner.Deep"] {
+            assert!(
+                found.contains(&path),
+                "{path} should be collected, got {found:?}"
+            );
         }
     }
 
@@ -483,5 +546,73 @@ mod prevalence_tests {
 
         assert_eq!(counts.get("Everywhere"), Some(&3));
         assert_eq!(counts.get("Once"), Some(&1));
+    }
+}
+
+#[cfg(test)]
+mod wiring_tests {
+    use super::*;
+
+    fn nested(parent: &str, child: &str) -> GffStruct {
+        let mut inner = GffStruct::new(0);
+        inner.push_field(child, GffValue::UInt8(1));
+        let mut root = GffStruct::new(0);
+        root.push_field(parent, GffValue::Struct(Box::new(inner)));
+        root
+    }
+
+    #[test]
+    fn a_field_read_off_the_wrong_parent_is_reported_as_misplaced() {
+        // The shape no other check sees. The corpus holds Thing at
+        // Game.Thing; the view looks under Game.Player and so writes
+        // Game.Player.Thing. Values never coincide, the round-trip is
+        // stable, and both labels are modelled.
+        let mut original = GffStruct::new(0);
+        let mut game = GffStruct::new(0);
+        game.push_field("Thing", GffValue::UInt8(7));
+        original.push_field("Game", GffValue::Struct(Box::new(game)));
+
+        let mut rewritten = GffStruct::new(0);
+        let mut game_out = GffStruct::new(0);
+        let mut player = GffStruct::new(0);
+        player.push_field("Thing", GffValue::UInt8(7));
+        game_out.push_field("Player", GffValue::Struct(Box::new(player)));
+        rewritten.push_field("Game", GffValue::Struct(Box::new(game_out)));
+
+        assert!(
+            value_differences(&original, &rewritten).is_empty(),
+            "a value comparison cannot see this, which is why the check exists"
+        );
+
+        let mut census = LabelCensus::new();
+        census.observe(&original, &rewritten);
+
+        assert_eq!(
+            census.misplaced(),
+            vec![("Thing", "Game.Thing", "Game.Player.Thing")]
+        );
+    }
+
+    #[test]
+    fn a_field_at_the_same_path_is_not_misplaced() {
+        let structure = nested("Game", "Thing");
+        let mut census = LabelCensus::new();
+        census.observe(&structure, &structure);
+
+        assert!(census.misplaced().is_empty());
+        assert!(matches!(
+            census.invented(),
+            InventedLabels::Labels(ref labels) if labels.is_empty()
+        ));
+    }
+
+    #[test]
+    fn paths_rather_than_labels_are_reported() {
+        let structure = nested("Game", "Thing");
+        let mut census = LabelCensus::new();
+        census.observe(&structure, &GffStruct::new(0));
+
+        let paths: Vec<&str> = census.unmodelled().into_iter().map(|(p, _)| p).collect();
+        assert!(paths.contains(&"Game.Thing"), "got {paths:?}");
     }
 }

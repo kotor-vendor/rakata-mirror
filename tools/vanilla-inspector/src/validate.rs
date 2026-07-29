@@ -13,6 +13,12 @@ use clap::Subcommand;
 /// Corpus round-trip validation, one variant per format.
 #[derive(Subcommand)]
 pub enum ValidateCommand {
+    /// Round-trip every GFF resource in the install through its typed view.
+    ///
+    /// Reports changed values, labels written that no file contains, and
+    /// labels files contain that no view writes. All three are observations;
+    /// see the module docs for the false positives to expect.
+    Gff,
     /// Round-trip every model in the install.
     Mdl {
         /// Parse only: skip the write, re-read and diff.

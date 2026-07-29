@@ -10,7 +10,7 @@
 use crate::gff::GffValue;
 
 /// Expected GFF field type, mirroring the variants of [`GffValue`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum GffType {
     /// `BYTE` - unsigned 8-bit integer.
     UInt8,

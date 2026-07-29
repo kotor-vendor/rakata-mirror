@@ -23,9 +23,10 @@
 //! the engine omits at its default rather than a wrong label. The caller
 //! supplies that judgement; this module supplies the observation.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::gff::{GffStruct, GffValue};
+use crate::gff_schema::{gff_value_type, GffType};
 
 /// One field whose value changed between the original and the rewrite.
 #[derive(Debug, Clone, PartialEq)]
@@ -80,13 +81,7 @@ fn collect_differences(
     }
 }
 
-/// Every label anywhere in a struct tree, nested structs and lists included.
-pub fn labels(structure: &GffStruct) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
-    collect_labels(structure, &mut out);
-    out
-}
-
+/// Collects every label in a struct tree, nested structs and lists included.
 fn collect_labels(structure: &GffStruct, out: &mut BTreeSet<String>) {
     for field in &structure.fields {
         out.insert(field.label.as_str().to_string());
@@ -95,6 +90,26 @@ fn collect_labels(structure: &GffStruct, out: &mut BTreeSet<String>) {
             GffValue::List(elements) => {
                 for element in elements {
                     collect_labels(element, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Collects every label in a struct tree alongside the types it was seen
+/// carrying. A label may hold different types in different files, so this
+/// accumulates a set rather than overwriting.
+fn collect_typed_labels(structure: &GffStruct, out: &mut BTreeMap<String, BTreeSet<GffType>>) {
+    for field in &structure.fields {
+        out.entry(field.label.as_str().to_string())
+            .or_default()
+            .insert(gff_value_type(&field.value));
+        match &field.value {
+            GffValue::Struct(inner) => collect_typed_labels(inner, out),
+            GffValue::List(elements) => {
+                for element in elements {
+                    collect_typed_labels(element, out);
                 }
             }
             _ => {}
@@ -117,7 +132,7 @@ fn collect_labels(structure: &GffStruct, out: &mut BTreeSet<String>) {
 #[derive(Debug, Clone, Default)]
 pub struct LabelCensus {
     written: BTreeSet<String>,
-    seen: BTreeSet<String>,
+    seen: BTreeMap<String, BTreeSet<GffType>>,
     files: usize,
 }
 
@@ -147,7 +162,7 @@ impl LabelCensus {
 
     /// Records one file's original tree and the tree a view rewrote from it.
     pub fn observe(&mut self, original: &GffStruct, rewritten: &GffStruct) {
-        collect_labels(original, &mut self.seen);
+        collect_typed_labels(original, &mut self.seen);
         collect_labels(rewritten, &mut self.written);
         self.files += 1;
     }
@@ -164,15 +179,28 @@ impl LabelCensus {
         if self.files == 0 {
             return InventedLabels::Undecidable;
         }
-        InventedLabels::Labels(self.written.difference(&self.seen).cloned().collect())
+        InventedLabels::Labels(
+            self.written
+                .iter()
+                .filter(|label| !self.seen.contains_key(*label))
+                .cloned()
+                .collect(),
+        )
     }
 
-    /// Labels the corpus contained that the view never writes.
+    /// Labels the corpus contained that the view never writes, each with the
+    /// types it was seen carrying.
     ///
     /// Dropping a field is what a projection does, so this is a starting
     /// point for deciding what is worth modelling rather than a defect list.
-    pub fn unmodelled(&self) -> Vec<String> {
-        self.seen.difference(&self.written).cloned().collect()
+    /// The types come along because they are what makes the follow-on
+    /// modelling cheap: a label alone still needs looking up.
+    pub fn unmodelled(&self) -> Vec<(&str, &BTreeSet<GffType>)> {
+        self.seen
+            .iter()
+            .filter(|(label, _)| !self.written.contains(*label))
+            .map(|(label, types)| (label.as_str(), types))
+            .collect()
     }
 }
 
@@ -239,10 +267,12 @@ mod tests {
         root.push_field("Items", GffValue::List(vec![scalar("Id", 1)]));
         root.push_field("Inner", GffValue::Struct(Box::new(scalar("Deep", 1))));
 
-        let found = labels(&root);
+        let mut census = LabelCensus::new();
+        census.observe(&root, &GffStruct::new(0));
 
+        let found: Vec<&str> = census.unmodelled().into_iter().map(|(l, _)| l).collect();
         for label in ["Items", "Id", "Inner", "Deep"] {
-            assert!(found.contains(label), "{label} should be collected");
+            assert!(found.contains(&label), "{label} should be collected");
         }
     }
 
@@ -256,7 +286,10 @@ mod tests {
             census.invented(),
             InventedLabels::Labels(vec!["Taag".to_string()])
         );
-        assert_eq!(census.unmodelled(), vec!["Tag".to_string()]);
+        let unmodelled = census.unmodelled();
+        assert_eq!(unmodelled.len(), 1);
+        assert_eq!(unmodelled[0].0, "Tag");
+        assert!(unmodelled[0].1.contains(&GffType::UInt8));
     }
 
     #[test]

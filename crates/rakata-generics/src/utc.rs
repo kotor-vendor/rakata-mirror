@@ -1990,7 +1990,7 @@ impl GffSchema for Utc {
                 constraint: None,
             },
             FieldSchema {
-                label: "ScriptEndDialogue",
+                label: "ScriptEndDialogu",
                 expected_type: GffType::ResRef,
                 required: false,
                 children: None,

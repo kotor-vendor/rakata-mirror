@@ -20,7 +20,8 @@
 
 use rakata::core::{ResRef, ResourceType};
 use rakata::extract::SaveSource;
-use rakata::formats::{read_gff_from_bytes, Gff, GffStruct, GffValue};
+use rakata::formats::gff_compare::value_differences;
+use rakata::formats::{read_gff_from_bytes, Gff};
 use rakata::generics::{Are, Ifo, Utc};
 
 const SAVES: &[&str] = &[
@@ -99,6 +100,17 @@ fn module_resources(kind: ResourceType) -> Vec<(String, Gff)> {
 
 /// Compares every scalar a view writes against the value the engine wrote
 /// under the same label, for every file in the set.
+///
+/// The comparison itself is [`value_differences`], shared with
+/// `vanilla-inspector` so the tool's verdict and this one cannot drift apart.
+///
+/// The invented-label half of the check is deliberately not run here. These
+/// are blueprint views and the committed corpus is savegame-sourced, so they
+/// legitimately write fields a save never carries (`TemplateResRef`,
+/// `PaletteID`, `Comment`). That is a property of this corpus rather than of
+/// these views: point the same check at a real install and it becomes
+/// meaningful. `saved_git_objects_fixture` runs it, because there the corpus
+/// and the views agree on the resource form.
 fn assert_faithful<T, R, W>(kind: &str, files: &[(String, Gff)], minimum: usize, read: R, write: W)
 where
     R: Fn(&Gff) -> T,
@@ -121,42 +133,11 @@ where
             "{label}: {kind} changed across a round-trip"
         );
 
-        compare_scalars(label, kind, &original.root, &rewritten.root);
-    }
-}
-
-/// Walks both structs together, checking the scalars the view rewrote still
-/// hold the engine's own values.
-///
-/// Lists are skipped at this level: element ordering is the view's, not the
-/// file's, so a positional comparison would report differences that are not
-/// defects. Per-type tests that model list contents compare them directly.
-///
-/// A label in the output that the original does not have is skipped rather
-/// than flagged, which is a real blind spot: renaming a label on both the
-/// read and the write side passes here. Closing it needs the reverse check,
-/// that every label written appears in some engine file, and that check
-/// cannot run against these three. They are blueprint views and the corpus
-/// is savegame-sourced, so they legitimately write blueprint-only fields a
-/// save never carries (`TemplateResRef`, `PaletteID`, `Comment`, the
-/// `InventoryRes` / `EquippedRes` resrefs, and so on). The check does run
-/// where corpus and view agree on the form, in `saved_git_objects_fixture`.
-fn compare_scalars(label: &str, kind: &str, original: &GffStruct, rewritten: &GffStruct) {
-    for field in &rewritten.fields {
-        let Some(before) = original.field(field.label.as_str()) else {
-            continue;
-        };
-        match (&before, &field.value) {
-            (GffValue::List(_), _) | (_, GffValue::List(_)) => {}
-            (GffValue::Struct(before_inner), GffValue::Struct(after_inner)) => {
-                compare_scalars(label, kind, before_inner, after_inner);
-            }
-            _ => assert_eq!(
-                *before, field.value,
-                "{label}: {kind} field `{}` changed value on write",
-                field.label
-            ),
-        }
+        let differences = value_differences(&original.root, &rewritten.root);
+        assert!(
+            differences.is_empty(),
+            "{label}: {kind} changed values on write: {differences:?}"
+        );
     }
 }
 

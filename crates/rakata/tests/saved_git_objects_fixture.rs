@@ -15,10 +15,9 @@
 //! This spans two crates: `rakata-extract` mounts the saves, `rakata-generics`
 //! parses what comes out, so it lives in the facade.
 
-use std::collections::BTreeSet;
-
 use rakata::core::{ResRef, ResourceType};
 use rakata::extract::SaveSource;
+use rakata::formats::gff_compare::{value_differences, InventedLabels, LabelCensus};
 use rakata::formats::{read_gff_from_bytes, GffStruct, GffValue};
 use rakata::generics::{
     GitWaypoint, SavedDoor, SavedItem, SavedPlaceable, SavedPortrait, SavedSound, SavedStore,
@@ -86,8 +85,7 @@ where
     T: PartialEq + std::fmt::Debug,
 {
     let elements = every_element(list);
-    let mut written = BTreeSet::new();
-    let mut seen = BTreeSet::new();
+    let mut census = LabelCensus::new();
     assert!(
         elements.len() >= minimum,
         "{list}: expected at least {minimum} elements in the corpus, got {}",
@@ -104,54 +102,27 @@ where
             "{label}: {list} element changed across a round-trip"
         );
 
-        for field in &rewritten.fields {
-            // List ordering is ours, not the file's; nested lists get their
-            // own comparison in the per-type tests that model them.
-            if matches!(field.value, GffValue::List(_)) {
-                continue;
-            }
-            let Some(before) = original.field(field.label.as_str()) else {
-                continue;
-            };
-            assert_eq!(
-                *before, field.value,
-                "{label}: {list} field `{}` changed value on write",
-                field.label
-            );
-        }
+        let differences = value_differences(&original, &rewritten);
+        assert!(
+            differences.is_empty(),
+            "{label}: {list} changed values on write: {differences:?}"
+        );
 
-        collect_labels(&rewritten, &mut written);
-        collect_labels(&original, &mut seen);
+        census.observe(&original, &rewritten);
     }
 
-    // The loop above walks the rewritten fields and skips any label the
-    // original lacks, so a label renamed on both the read and the write side
-    // slips past it: the writer emits the new name, the original has no such
-    // field, and the comparison is skipped. This is the check that catches
-    // that. It works here, unlike for the blueprint views, because the corpus
-    // and the type agree on the form: these are saved objects checked against
-    // saved objects, so a label no engine file contains is a label the engine
-    // does not write.
-    let invented: Vec<&String> = written.difference(&seen).collect();
-    assert!(
-        invented.is_empty(),
-        "{list}: writes labels no engine file in the corpus contains: {invented:?}"
-    );
-}
-
-/// Every label anywhere in the struct tree, nested structs and lists included.
-fn collect_labels(structure: &GffStruct, out: &mut BTreeSet<String>) {
-    for field in &structure.fields {
-        out.insert(field.label.as_str().to_string());
-        match &field.value {
-            GffValue::Struct(inner) => collect_labels(inner, out),
-            GffValue::List(elements) => {
-                for element in elements {
-                    collect_labels(element, out);
-                }
-            }
-            _ => {}
-        }
+    // Comparing values alone cannot see a label the original lacks, so a
+    // label renamed on both the read and the write side passes it unremarked.
+    // The census closes that. It works here, unlike for the blueprint views,
+    // because the corpus and the type agree on the form: these are saved
+    // objects checked against saved objects, so a label no engine file
+    // contains is a label the engine does not write.
+    match census.invented() {
+        InventedLabels::Undecidable => panic!("{list}: no files to compare against"),
+        InventedLabels::Labels(invented) => assert!(
+            invented.is_empty(),
+            "{list}: writes labels no engine file in the corpus contains: {invented:?}"
+        ),
     }
 }
 

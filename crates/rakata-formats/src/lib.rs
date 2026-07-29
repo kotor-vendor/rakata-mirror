@@ -48,6 +48,8 @@ pub mod dds;
 pub mod erf;
 /// GFF binary container support.
 pub mod gff;
+/// Comparing a rewritten GFF tree against its original.
+pub mod gff_compare;
 /// GFF schema types for field validation.
 pub mod gff_schema;
 /// KEY index support.

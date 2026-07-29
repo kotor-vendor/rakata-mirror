@@ -7,13 +7,21 @@
 //! `UseTemplates = 0` rule the containing `GIT` follows, one level further
 //! down.
 //!
-//! ## The two lists differ slightly
+//! ## Saved items live in more than one list
 //!
-//! `Equip_ItemList` entries carry `BodyVariation` and `TextureVar`; carried
-//! inventory entries never do, across every creature in the fixture saves.
-//! Both are modelled as [`Option`] so an item read from one list writes back
-//! into the same shape rather than gaining fields the engine would not have
-//! written there.
+//! The same struct shape turns up in a creature's `ItemList` and
+//! `Equip_ItemList`, in a placeable's and a store's `ItemList`, and in the
+//! area's own loose-item `List`. Which optional fields appear depends on the
+//! list, not on the item:
+//!
+//! - `BodyVariation` and `TextureVar` appear on equipped creature items, and
+//!   on some placeable and store items. No carried creature item in the
+//!   fixture saves has them.
+//! - `Infinite` appears on every store item and on nothing else.
+//!
+//! All three are modelled as [`Option`] so an item read out of one list
+//! writes back into the same shape rather than gaining fields the engine
+//! would not have put there.
 //!
 //! ## What a blueprint has that a snapshot does not
 //!
@@ -77,10 +85,12 @@ pub struct SavedItem {
     /// Pending-deletion flag (`DELETING`).
     pub deleting: bool,
 
-    /// Body variation (`BodyVariation`). Present on equipped items only.
+    /// Body variation (`BodyVariation`). Not written for every list.
     pub body_variation: Option<u8>,
-    /// Texture variation (`TextureVar`). Present on equipped items only.
+    /// Texture variation (`TextureVar`). Not written for every list.
     pub texture_var: Option<u8>,
+    /// Restocks without limit (`Infinite`). Store inventories only.
+    pub infinite: Option<bool>,
 
     /// World X position (`XPosition`).
     pub x_position: f32,
@@ -140,10 +150,12 @@ impl SavedItem {
             new_item: get_bool(structure, "NewItem").unwrap_or(false),
             deleting: get_bool(structure, "DELETING").unwrap_or(false),
 
-            // Absent rather than zero: a carried item has no such field, and
-            // writing one back would add a field the engine never put there.
+            // Absent rather than zero: the engine writes these only in the
+            // lists that use them, and filling them in would add fields it
+            // never put there.
             body_variation: get_u8(structure, "BodyVariation"),
             texture_var: get_u8(structure, "TextureVar"),
+            infinite: get_bool(structure, "Infinite"),
 
             x_position: get_f32(structure, "XPosition").unwrap_or(0.0),
             y_position: get_f32(structure, "YPosition").unwrap_or(0.0),
@@ -224,6 +236,9 @@ impl SavedItem {
         if let Some(value) = self.texture_var {
             upsert_field(&mut s, "TextureVar", GffValue::UInt8(value));
         }
+        if let Some(value) = self.infinite {
+            upsert_field(&mut s, "Infinite", GffValue::UInt8(value.into()));
+        }
 
         upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
         upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
@@ -281,9 +296,9 @@ mod tests {
     }
 
     #[test]
-    fn a_carried_item_does_not_gain_equip_only_fields() {
-        // Inventory entries carry neither field; writing zeros back would add
-        // fields the engine never wrote there.
+    fn an_item_does_not_gain_list_specific_fields() {
+        // A carried creature item has none of the three; writing zeros back
+        // would add fields the engine never wrote there.
         let item = sample();
         assert_eq!(item.body_variation, None);
 
@@ -291,6 +306,19 @@ mod tests {
 
         assert!(written.field("BodyVariation").is_none());
         assert!(written.field("TextureVar").is_none());
+        assert!(written.field("Infinite").is_none());
+    }
+
+    #[test]
+    fn a_store_item_keeps_its_infinite_flag() {
+        let item = SavedItem {
+            infinite: Some(true),
+            ..sample()
+        };
+
+        let parsed = SavedItem::from_struct(&item.to_struct(0));
+
+        assert_eq!(parsed.infinite, Some(true));
     }
 
     #[test]

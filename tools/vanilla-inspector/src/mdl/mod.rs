@@ -30,14 +30,4 @@ pub enum MdlCommand {
         #[arg(long)]
         output: Option<PathBuf>,
     },
-    /// Binary roundtrip validation across the entire model corpus.
-    Corpus {
-        /// Skip the write + re-read + diff step and report parse
-        /// coverage only. Much faster; use when iterating on a
-        /// reader change rather than a writer change.
-        #[arg(long)]
-        quick: bool,
-    },
-    /// ASCII roundtrip validation across the entire model corpus.
-    AsciiCorpus,
 }

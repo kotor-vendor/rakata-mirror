@@ -9,6 +9,7 @@ mod save;
 mod twoda;
 mod utc;
 mod uti;
+mod validate;
 
 use std::path::PathBuf;
 
@@ -36,9 +37,15 @@ struct Cli {
     command: Command,
 }
 
-/// Top-level subcommands grouped by format.
+/// Top-level subcommands.
+///
+/// Corpus-walking work lives under `validate` and `survey`. Everything else
+/// is single-resource or catalogue inspection, grouped by format.
 #[derive(Subcommand)]
 enum Command {
+    /// Corpus round-trip validation.
+    #[command(subcommand)]
+    Validate(validate::ValidateCommand),
     /// MDL/MDX model format commands.
     #[command(subcommand)]
     Mdl(mdl::MdlCommand),
@@ -64,6 +71,15 @@ fn main() {
     let game_dir = cli.game_dir.as_path();
     let threads = cli.threads;
     match cli.command {
+        Command::Validate(cmd) => match cmd {
+            validate::ValidateCommand::Mdl { quick, ascii } => {
+                if ascii {
+                    mdl::ascii_corpus::run(game_dir, threads);
+                } else {
+                    mdl::corpus::run(game_dir, quick, threads);
+                }
+            }
+        },
         Command::Mdl(cmd) => match cmd {
             mdl::MdlCommand::Extract { resref, output } => {
                 mdl::extract::run(game_dir, &resref, &output);
@@ -71,8 +87,6 @@ fn main() {
             mdl::MdlCommand::Inspect { resref, output } => {
                 mdl::inspect::run(game_dir, &resref, output.as_deref());
             }
-            mdl::MdlCommand::Corpus { quick } => mdl::corpus::run(game_dir, quick, threads),
-            mdl::MdlCommand::AsciiCorpus => mdl::ascii_corpus::run(game_dir, threads),
         },
         Command::Modules(cmd) => match cmd {
             modules::ModulesCommand::List => modules::list::run(game_dir),

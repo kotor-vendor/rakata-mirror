@@ -162,9 +162,11 @@ pub struct FacFaction {
     pub name: String,
     /// Parent faction id (`FactionParentID`).
     ///
-    /// Every faction in every save examined so far carries `0xFFFFFFFF`, and
-    /// the engine audit does not record what that value means, so it is kept
-    /// raw rather than modelled as an absent parent.
+    /// A dead sentinel. The engine reads the field and writes it back but
+    /// never consults it; the `0xFFFFFFFF` every faction carries originates in
+    /// the fresh-game `repute.2da` path. Kept as a raw id rather than modelled
+    /// as an absent parent, since there is no live hierarchy for an
+    /// `Option` to describe.
     pub parent_id: u32,
     /// Whether this is one of the standard shared factions (`FactionGlobal`).
     ///

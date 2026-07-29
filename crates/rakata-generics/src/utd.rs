@@ -14,7 +14,7 @@
 //! +-- GenericType / Appearance / OpenState
 //! +-- Lock + trap + durability fields
 //! +-- Script hooks (OnClosed/OnDamaged/...)
-//! +-- Transition fields (LinkedTo/LinkedToFlags/LinkedToModule/TransitionDestination)
+//! +-- Transition fields (LinkedTo/LinkedToFlags/LinkedToModule/TransitionDestin)
 //! ```
 
 use std::io::{Cursor, Read, Write};
@@ -159,7 +159,11 @@ pub struct Utd {
     pub linked_to: String,
     /// Linked target module (`LinkedToModule`).
     pub linked_to_module: ResRef,
-    /// Localized transition destination (`TransitionDestination`).
+    /// Localized transition destination (`TransitionDestin`).
+    ///
+    /// The engine truncates the name to the 16-byte GFF label limit. Vanilla
+    /// `.utd` blueprints do not carry this field at all; it shows up on the
+    /// door and trigger instances inside a module `GIT`.
     pub transition_destination: GffLocalizedString,
     /// Load screen id (`LoadScreenID`).
     pub loadscreen_id: u16,
@@ -310,10 +314,10 @@ impl Utd {
 
         let root = &gff.root;
 
-        if matches!(root.field("TransitionDestination"), Some(value) if !matches!(value, GffValue::LocalizedString(_)))
+        if matches!(root.field("TransitionDestin"), Some(value) if !matches!(value, GffValue::LocalizedString(_)))
         {
             return Err(UtdError::TypeMismatch {
-                field: "TransitionDestination",
+                field: "TransitionDestin",
                 expected: "LocalizedString",
             });
         }
@@ -399,7 +403,10 @@ impl Utd {
             linked_to_flags: get_u8(root, "LinkedToFlags").unwrap_or(0),
             linked_to: get_string(root, "LinkedTo").unwrap_or_default(),
             linked_to_module: get_resref(root, "LinkedToModule").unwrap_or_default(),
-            transition_destination: get_locstring(root, "TransitionDestination")
+            transition_destination: get_locstring(root, "TransitionDestin")
+                // Tolerated spellings from non-binary sources, which are not
+                // bound by the 16-byte label limit.
+                .or_else(|| get_locstring(root, "TransitionDestination"))
                 .or_else(|| get_locstring(root, "TransDest"))
                 .cloned()
                 .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
@@ -556,22 +563,11 @@ impl Utd {
             "LinkedToModule",
             GffValue::ResRef(self.linked_to_module),
         );
-        // GFF binary labels are limited to 16 bytes, so we only update
-        // transition-destination labels when a source template already carries
-        // one (`TransitionDestination` in non-binary sources or `TransDest`).
-        if root.field("TransitionDestination").is_some() {
-            upsert_field(
-                &mut root,
-                "TransitionDestination",
-                GffValue::LocalizedString(self.transition_destination.clone()),
-            );
-        } else if root.field("TransDest").is_some() {
-            upsert_field(
-                &mut root,
-                "TransDest",
-                GffValue::LocalizedString(self.transition_destination.clone()),
-            );
-        }
+        upsert_field(
+            &mut root,
+            "TransitionDestin",
+            GffValue::LocalizedString(self.transition_destination.clone()),
+        );
         upsert_field(
             &mut root,
             "LoadScreenID",
@@ -876,7 +872,7 @@ impl GffSchema for Utd {
                 constraint: None,
             },
             FieldSchema {
-                label: "TransitionDestination",
+                label: "TransitionDestin",
                 expected_type: GffType::LocalizedString,
                 required: false,
                 children: None,
@@ -1109,6 +1105,32 @@ impl GffSchema for Utd {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_transition_destination_survives_a_round_trip() {
+        // Both halves of this were previously dead: the reader only tried
+        // `TransitionDestination`, which exceeds the 16-byte GFF label limit
+        // and so can never appear, and the writer's condition tested the
+        // freshly-built output struct rather than any source, so it never
+        // fired. A door's transition text was dropped on read and on write.
+        let mut root = GffStruct::new(-1);
+        root.push_field(
+            "TransitionDestin",
+            GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(1234))),
+        );
+
+        let utd = Utd::from_gff(&Gff::new(*b"UTD ", root)).expect("parses");
+        assert_eq!(
+            utd.transition_destination.string_ref,
+            StrRef::from_raw(1234)
+        );
+
+        let written = utd.to_gff();
+        assert!(written.root.field("TransitionDestin").is_some());
+
+        let reparsed = Utd::from_gff(&written).expect("reparses");
+        assert_eq!(reparsed.transition_destination, utd.transition_destination);
+    }
+
     use super::*;
 
     const TEST_UTD: &[u8] = include_bytes!(concat!(

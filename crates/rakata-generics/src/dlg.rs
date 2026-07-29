@@ -23,6 +23,33 @@
 //! +-- ReplyList[]     (PC choices, each with EntriesList[])
 //! `-- StuntList[]     (cutscene actor models)
 //! ```
+//!
+//! ## Fields vanilla writes that nothing reads
+//!
+//! A corpus run flags five labels present in real `.dlg` files that no view
+//! writes, and they are all authoring metadata the engine never looks at:
+//!
+//! | field | where |
+//! |---|---|
+//! | `NumWords` | most entries and replies |
+//! | `VO_ID` | most nodes |
+//! | `IsChild` | links |
+//! | `Comment` | nodes |
+//! | `LinkComment` | links |
+//!
+//! None of the five exists as a string literal anywhere in the executable,
+//! so no field read can reach them on any code path. That is a stronger
+//! claim than "the loader we traced ignores them": there is no loader that
+//! could. The engine also contains no word-counting logic, which rules out
+//! `NumWords` being recomputed on save rather than read.
+//!
+//! They stay unmodelled deliberately, per the projection rule. This note
+//! exists so the next corpus run does not buy the same answer twice.
+//!
+//! One loose end: `IsChild` and `LinkComment` co-occur on links, and why
+//! they travel together is not answerable from the engine, since neither is
+//! reachable from it. It is a question about the authoring toolchain rather
+//! than the runtime.
 
 use std::io::{Cursor, Read, Write};
 

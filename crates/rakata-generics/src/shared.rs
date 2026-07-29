@@ -133,6 +133,59 @@ impl CommonTrapScripts {
     }
 }
 
+/// How a saved object names its portrait.
+///
+/// A saved object carries either `Portrait`, a resref naming the image
+/// directly, or `PortraitId`, a row index into `portraits.2da`. Across every
+/// placeable and trigger in the fixture saves the two are exactly
+/// complementary: never both on one object, and never neither. Modelling them
+/// as one value rather than two [`Option`]s means the state where an object
+/// claims both, or claims neither, cannot be built.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SavedPortrait {
+    /// `Portrait`: a resref naming the portrait image.
+    ResRef(ResRef),
+    /// `PortraitId`: a row index into `portraits.2da`.
+    Id(u16),
+}
+
+impl Default for SavedPortrait {
+    /// Row 0 of `portraits.2da`, which is what an object with no portrait
+    /// field at all resolves to.
+    fn default() -> Self {
+        Self::Id(0)
+    }
+}
+
+impl SavedPortrait {
+    /// Reads whichever of the two fields the object carries.
+    ///
+    /// Prefers `Portrait` when both somehow appear, since a resref names an
+    /// image outright and a row index still has to be looked up.
+    pub(crate) fn read<FRes, FU16>(mut get_resref: FRes, mut get_u16: FU16) -> Self
+    where
+        FRes: FnMut(&str) -> Option<ResRef>,
+        FU16: FnMut(&str) -> Option<u16>,
+    {
+        match (get_resref("Portrait"), get_u16("PortraitId")) {
+            (Some(resref), _) => Self::ResRef(resref),
+            (None, Some(id)) => Self::Id(id),
+            (None, None) => Self::default(),
+        }
+    }
+
+    /// Writes back the one field this portrait uses, and only that one.
+    pub(crate) fn write<F>(&self, mut upsert: F)
+    where
+        F: FnMut(&str, GffValue),
+    {
+        match self {
+            Self::ResRef(resref) => upsert("Portrait", GffValue::ResRef(*resref)),
+            Self::Id(id) => upsert("PortraitId", GffValue::UInt16(*id)),
+        }
+    }
+}
+
 /// Shared grid/repository position used by inventory list entries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct InventoryGridPosition {

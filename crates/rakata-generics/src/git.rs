@@ -19,6 +19,7 @@ use crate::gff_helpers::{
     upsert_field,
 };
 use crate::saved_creature::SavedCreature;
+use crate::saved_door::SavedDoor;
 use crate::shared::GitTriggerPoint;
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -121,6 +122,9 @@ impl<S, T> GitObjects<S, T> {
 
 /// A `Creature List` in either of its two forms.
 pub type GitCreatures = GitObjects<GitCreature, SavedCreature>;
+
+/// A `Door List` in either of its two forms.
+pub type GitDoors = GitObjects<GitDoor, SavedDoor>;
 
 /// A creature instance placed in the area (struct type 4).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -959,8 +963,8 @@ pub struct Git {
     pub creatures: GitCreatures,
     /// Item instances (`List`).
     pub items: Vec<GitItem>,
-    /// Door instances (`Door List`).
-    pub doors: Vec<GitDoor>,
+    /// Door instances (`Door List`), in whichever form the file uses.
+    pub doors: GitDoors,
     /// Placeable instances (`Placeable List`).
     pub placeables: Vec<GitPlaceable>,
     /// Waypoint instances (`WaypointList`).
@@ -1006,6 +1010,23 @@ impl Git {
             }
         }
 
+        /// Reads one object list in whichever form `UseTemplates` selects.
+        fn read_objects<S, T>(
+            root: &GffStruct,
+            label: &str,
+            use_templates: bool,
+            read_static: fn(&GffStruct) -> S,
+            read_saved: fn(&GffStruct) -> T,
+        ) -> GitObjects<S, T> {
+            if use_templates {
+                GitObjects::Static(read_list(root, label, read_static))
+            } else {
+                GitObjects::Saved(read_list(root, label, read_saved))
+            }
+        }
+
+        let use_templates = get_bool(root, "UseTemplates").unwrap_or(false);
+
         let area_properties = match root.field("AreaProperties") {
             Some(GffValue::Struct(s)) => Some(GitAreaProperties::from_gff_struct(s)),
             _ => None,
@@ -1025,7 +1046,13 @@ impl Git {
                 GitCreatures::Saved(read_list(root, "Creature List", SavedCreature::from_struct))
             },
             items: read_list(root, "List", GitItem::from_gff_struct),
-            doors: read_list(root, "Door List", GitDoor::from_gff_struct),
+            doors: read_objects(
+                root,
+                "Door List",
+                use_templates,
+                GitDoor::from_gff_struct,
+                SavedDoor::from_struct,
+            ),
             placeables: read_list(root, "Placeable List", GitPlaceable::from_gff_struct),
             waypoints: read_list(root, "WaypointList", GitWaypoint::from_gff_struct),
             sounds: read_list(root, "SoundList", GitSound::from_gff_struct),
@@ -1064,31 +1091,40 @@ impl Git {
             upsert_field(root, label, GffValue::List(structs));
         }
 
-        match &self.creatures {
-            GitCreatures::Static(creatures) => {
-                write_list(
-                    &mut root,
-                    "Creature List",
-                    creatures,
-                    GitCreature::to_gff_struct,
-                );
-            }
-            GitCreatures::Saved(creatures) => {
-                upsert_field(
-                    &mut root,
-                    "Creature List",
-                    GffValue::List(
-                        creatures
-                            .iter()
-                            .enumerate()
-                            .map(|(index, creature)| creature.to_struct(index))
-                            .collect(),
-                    ),
-                );
-            }
+        /// Writes one object list back in whichever form it holds.
+        fn write_objects<S, T>(
+            root: &mut GffStruct,
+            label: &str,
+            objects: &GitObjects<S, T>,
+            write_static: fn(&S) -> GffStruct,
+            write_saved: fn(&T, usize) -> GffStruct,
+        ) {
+            let structs: Vec<GffStruct> = match objects {
+                GitObjects::Static(entries) => entries.iter().map(write_static).collect(),
+                GitObjects::Saved(entries) => entries
+                    .iter()
+                    .enumerate()
+                    .map(|(index, entry)| write_saved(entry, index))
+                    .collect(),
+            };
+            upsert_field(root, label, GffValue::List(structs));
         }
+
+        write_objects(
+            &mut root,
+            "Creature List",
+            &self.creatures,
+            GitCreature::to_gff_struct,
+            SavedCreature::to_struct,
+        );
         write_list(&mut root, "List", &self.items, GitItem::to_gff_struct);
-        write_list(&mut root, "Door List", &self.doors, GitDoor::to_gff_struct);
+        write_objects(
+            &mut root,
+            "Door List",
+            &self.doors,
+            GitDoor::to_gff_struct,
+            SavedDoor::to_struct,
+        );
         write_list(
             &mut root,
             "Placeable List",

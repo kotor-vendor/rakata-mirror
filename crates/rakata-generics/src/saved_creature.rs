@@ -29,15 +29,8 @@
 //!
 //! ## What is not modelled yet
 //!
-//! Progression is covered: `ClassList`, `FeatList` and `SkillList` all read
-//! and write. Two groups remain.
-//!
-//! `ItemList` and `Equip_ItemList` need a saved-item type of their own. A
-//! saved item is not a reference the way a blueprint's is: where a `.utc`
-//! stores an `InventoryRes` or `EquippedRes` resref, a snapshot stores the
-//! whole item inline, down to a nested `PropertiesList`. That is the same
-//! `UseTemplates = 0` pattern one level further down, and it is its own piece
-//! of work rather than a reuse of the blueprint element types.
+//! Progression and inventory are covered: `ClassList`, `FeatList`,
+//! `SkillList`, `ItemList` and `Equip_ItemList` all read and write.
 //!
 //! `ActionList`, `EffectList`, `ExpressionList`, `PerceptionList`, `VarTable`
 //! and the `CombatInfo` / `CombatRoundData` / `SWVarTable` structs are live
@@ -51,6 +44,7 @@ use crate::gff_helpers::{
     get_f32, get_i16, get_i32, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
+use crate::saved_item::SavedItem;
 use crate::utc::UtcSkills;
 use rakata_core::ResRef;
 use rakata_formats::{GffLocalizedString, GffStruct, GffValue};
@@ -258,6 +252,10 @@ pub struct SavedCreature {
     pub feats: Vec<u16>,
     /// Skill ranks (`SkillList`), positional as the engine stores them.
     pub skills: UtcSkills,
+    /// Carried inventory (`ItemList`).
+    pub inventory: Vec<SavedItem>,
+    /// Equipped items (`Equip_ItemList`).
+    pub equipment: Vec<SavedItem>,
 
     // --- Legacy ---
     /// Tail appearance (`Tail`). Hardcoded to zero on read; written anyway.
@@ -409,6 +407,8 @@ impl SavedCreature {
             classes: read_list(structure, "ClassList", SavedClass::from_struct),
             feats: read_list(structure, "FeatList", |e| get_u16(e, "Feat").unwrap_or(0)),
             skills: read_skills(structure),
+            inventory: read_list(structure, "ItemList", SavedItem::from_struct),
+            equipment: read_list(structure, "Equip_ItemList", SavedItem::from_struct),
 
             tail: get_u8(structure, "Tail").unwrap_or(0),
             wings: get_u8(structure, "Wings").unwrap_or(0),

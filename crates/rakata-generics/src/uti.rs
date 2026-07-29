@@ -326,7 +326,7 @@ impl Uti {
 }
 
 /// One UTI property entry from the `PropertiesList` field.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct UtiProperty {
     /// Cost table identifier (`CostTable`).
     pub cost_table: u8,
@@ -351,7 +351,7 @@ pub struct UtiProperty {
 }
 
 impl UtiProperty {
-    fn from_struct(structure: &GffStruct) -> Self {
+    pub(crate) fn from_struct(structure: &GffStruct) -> Self {
         Self {
             cost_table: get_u8(structure, "CostTable").unwrap_or(0),
             cost_value: get_u16(structure, "CostValue").unwrap_or(0),
@@ -366,7 +366,7 @@ impl UtiProperty {
         }
     }
 
-    fn to_struct(&self) -> GffStruct {
+    pub(crate) fn to_struct(&self) -> GffStruct {
         let mut structure = GffStruct::new(0);
 
         upsert_field(

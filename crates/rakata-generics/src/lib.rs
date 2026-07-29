@@ -31,6 +31,8 @@ pub mod git;
 pub mod ifo;
 /// Saved creature snapshots from a save game's module GIT.
 pub mod saved_creature;
+/// Items as stored inside a save game.
+pub mod saved_item;
 /// Shared typed components reused across generic wrappers.
 pub mod shared;
 /// Typed UTC (`.utc`) model and conversion helpers.
@@ -212,6 +214,8 @@ pub use ifo::IfoToken;
 pub use saved_creature::SavedClass;
 /// A creature as stored inside a save game's module GIT.
 pub use saved_creature::SavedCreature;
+/// One item as stored in a save.
+pub use saved_item::SavedItem;
 /// Shared script hook bundle for door/placeable trap-related scripts.
 pub use shared::CommonTrapScripts;
 /// Typed GIT trigger geometry point model.

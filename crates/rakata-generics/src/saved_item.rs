@@ -1,0 +1,326 @@
+//! Items as stored inside a save game.
+//!
+//! A saved creature's `ItemList` and `Equip_ItemList` do not reference items
+//! the way a blueprint does. A `.utc` stores an `InventoryRes` or
+//! `EquippedRes` resref and lets the loader fetch the `.uti`; a snapshot
+//! stores the whole item inline, properties included. That is the same
+//! `UseTemplates = 0` rule the containing `GIT` follows, one level further
+//! down.
+//!
+//! ## The two lists differ slightly
+//!
+//! `Equip_ItemList` entries carry `BodyVariation` and `TextureVar`; carried
+//! inventory entries never do, across every creature in the fixture saves.
+//! Both are modelled as [`Option`] so an item read from one list writes back
+//! into the same shape rather than gaining fields the engine would not have
+//! written there.
+//!
+//! ## What a blueprint has that a snapshot does not
+//!
+//! `TemplateResRef`, `PaletteID` and `Comment` are authoring metadata a
+//! runtime item has no use for, and `UpgradeLevel` is not carried either.
+//! Going the other way, a snapshot adds `ObjectId` and a full position and
+//! orientation, because a saved item exists somewhere in the world rather than
+//! in a template library.
+
+use crate::gff_helpers::{
+    get_bool, get_f32, get_i32, get_locstring, get_string, get_u16, get_u32, get_u8, upsert_field,
+};
+use crate::uti::UtiProperty;
+use rakata_formats::{GffLocalizedString, GffStruct, GffValue};
+
+/// One item as stored in a save.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SavedItem {
+    /// Object tag (`Tag`).
+    pub tag: String,
+    /// Runtime object id (`ObjectId`).
+    pub object_id: u32,
+    /// Base item row (`BaseItem`).
+    pub base_item: i32,
+    /// Localized name (`LocalizedName`).
+    pub localized_name: GffLocalizedString,
+    /// Unidentified description (`Description`).
+    pub description: GffLocalizedString,
+    /// Identified description (`DescIdentified`).
+    pub description_identified: GffLocalizedString,
+
+    /// Stack size (`StackSize`).
+    pub stack_size: u16,
+    /// Remaining charges (`Charges`).
+    pub charges: u8,
+    /// Maximum charges (`MaxCharges`).
+    pub max_charges: u8,
+    /// Base cost (`Cost`).
+    pub cost: u32,
+    /// Additional cost (`AddCost`).
+    pub add_cost: u32,
+    /// Upgrade bitfield (`Upgrades`).
+    pub upgrades: u32,
+    /// Model variation (`ModelVariation`).
+    pub model_variation: u8,
+
+    /// Identified flag (`Identified`).
+    pub identified: bool,
+    /// Droppable flag (`Dropable`).
+    pub droppable: bool,
+    /// Plot-item flag (`Plot`).
+    pub plot: bool,
+    /// Stolen flag (`Stolen`).
+    pub stolen: bool,
+    /// Pickpocketable flag (`Pickpocketable`).
+    pub pickpocketable: bool,
+    /// Non-equippable flag (`NonEquippable`).
+    pub non_equippable: bool,
+    /// Newly-acquired flag (`NewItem`).
+    pub new_item: bool,
+    /// Pending-deletion flag (`DELETING`).
+    pub deleting: bool,
+
+    /// Body variation (`BodyVariation`). Present on equipped items only.
+    pub body_variation: Option<u8>,
+    /// Texture variation (`TextureVar`). Present on equipped items only.
+    pub texture_var: Option<u8>,
+
+    /// World X position (`XPosition`).
+    pub x_position: f32,
+    /// World Y position (`YPosition`).
+    pub y_position: f32,
+    /// World Z position (`ZPosition`).
+    pub z_position: f32,
+    /// Facing X component (`XOrientation`).
+    pub x_orientation: f32,
+    /// Facing Y component (`YOrientation`).
+    pub y_orientation: f32,
+    /// Facing Z component (`ZOrientation`).
+    pub z_orientation: f32,
+
+    /// Item properties (`PropertiesList`). The element shape matches a
+    /// blueprint's field for field, so this reuses [`UtiProperty`] and its
+    /// conversions rather than re-deriving the same reads.
+    pub properties: Vec<UtiProperty>,
+}
+
+impl SavedItem {
+    /// Creates an empty saved item.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Reads one `ItemList` or `Equip_ItemList` element.
+    pub fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            tag: get_string(structure, "Tag").unwrap_or_default(),
+            object_id: get_u32(structure, "ObjectId").unwrap_or(0),
+            base_item: get_i32(structure, "BaseItem").unwrap_or(0),
+            localized_name: get_locstring(structure, "LocalizedName")
+                .cloned()
+                .unwrap_or_default(),
+            description: get_locstring(structure, "Description")
+                .cloned()
+                .unwrap_or_default(),
+            description_identified: get_locstring(structure, "DescIdentified")
+                .cloned()
+                .unwrap_or_default(),
+
+            stack_size: get_u16(structure, "StackSize").unwrap_or(0),
+            charges: get_u8(structure, "Charges").unwrap_or(0),
+            max_charges: get_u8(structure, "MaxCharges").unwrap_or(0),
+            cost: get_u32(structure, "Cost").unwrap_or(0),
+            add_cost: get_u32(structure, "AddCost").unwrap_or(0),
+            upgrades: get_u32(structure, "Upgrades").unwrap_or(0),
+            model_variation: get_u8(structure, "ModelVariation").unwrap_or(0),
+
+            identified: get_bool(structure, "Identified").unwrap_or(false),
+            droppable: get_bool(structure, "Dropable").unwrap_or(false),
+            plot: get_bool(structure, "Plot").unwrap_or(false),
+            stolen: get_bool(structure, "Stolen").unwrap_or(false),
+            pickpocketable: get_bool(structure, "Pickpocketable").unwrap_or(false),
+            non_equippable: get_bool(structure, "NonEquippable").unwrap_or(false),
+            new_item: get_bool(structure, "NewItem").unwrap_or(false),
+            deleting: get_bool(structure, "DELETING").unwrap_or(false),
+
+            // Absent rather than zero: a carried item has no such field, and
+            // writing one back would add a field the engine never put there.
+            body_variation: get_u8(structure, "BodyVariation"),
+            texture_var: get_u8(structure, "TextureVar"),
+
+            x_position: get_f32(structure, "XPosition").unwrap_or(0.0),
+            y_position: get_f32(structure, "YPosition").unwrap_or(0.0),
+            z_position: get_f32(structure, "ZPosition").unwrap_or(0.0),
+            x_orientation: get_f32(structure, "XOrientation").unwrap_or(0.0),
+            y_orientation: get_f32(structure, "YOrientation").unwrap_or(0.0),
+            z_orientation: get_f32(structure, "ZOrientation").unwrap_or(0.0),
+
+            properties: match structure.field("PropertiesList") {
+                Some(GffValue::List(entries)) => entries
+                    .iter()
+                    .map(UtiProperty::from_struct)
+                    .collect::<Vec<_>>(),
+                _ => Vec::new(),
+            },
+        }
+    }
+
+    /// Writes this item back into a list element.
+    pub fn to_struct(&self, index: usize) -> GffStruct {
+        let mut s = GffStruct::new(i32::try_from(index).expect("item index fits i32"));
+
+        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "BaseItem", GffValue::Int32(self.base_item));
+        upsert_field(
+            &mut s,
+            "LocalizedName",
+            GffValue::LocalizedString(self.localized_name.clone()),
+        );
+        upsert_field(
+            &mut s,
+            "Description",
+            GffValue::LocalizedString(self.description.clone()),
+        );
+        upsert_field(
+            &mut s,
+            "DescIdentified",
+            GffValue::LocalizedString(self.description_identified.clone()),
+        );
+
+        upsert_field(&mut s, "StackSize", GffValue::UInt16(self.stack_size));
+        upsert_field(&mut s, "Charges", GffValue::UInt8(self.charges));
+        upsert_field(&mut s, "MaxCharges", GffValue::UInt8(self.max_charges));
+        upsert_field(&mut s, "Cost", GffValue::UInt32(self.cost));
+        upsert_field(&mut s, "AddCost", GffValue::UInt32(self.add_cost));
+        upsert_field(&mut s, "Upgrades", GffValue::UInt32(self.upgrades));
+        upsert_field(
+            &mut s,
+            "ModelVariation",
+            GffValue::UInt8(self.model_variation),
+        );
+
+        upsert_field(
+            &mut s,
+            "Identified",
+            GffValue::UInt8(self.identified.into()),
+        );
+        upsert_field(&mut s, "Dropable", GffValue::UInt8(self.droppable.into()));
+        upsert_field(&mut s, "Plot", GffValue::UInt8(self.plot.into()));
+        upsert_field(&mut s, "Stolen", GffValue::UInt8(self.stolen.into()));
+        upsert_field(
+            &mut s,
+            "Pickpocketable",
+            GffValue::UInt8(self.pickpocketable.into()),
+        );
+        upsert_field(
+            &mut s,
+            "NonEquippable",
+            GffValue::UInt8(self.non_equippable.into()),
+        );
+        upsert_field(&mut s, "NewItem", GffValue::UInt8(self.new_item.into()));
+        upsert_field(&mut s, "DELETING", GffValue::UInt8(self.deleting.into()));
+
+        if let Some(value) = self.body_variation {
+            upsert_field(&mut s, "BodyVariation", GffValue::UInt8(value));
+        }
+        if let Some(value) = self.texture_var {
+            upsert_field(&mut s, "TextureVar", GffValue::UInt8(value));
+        }
+
+        upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
+        upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
+        upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
+        upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
+        upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
+        upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
+
+        upsert_field(
+            &mut s,
+            "PropertiesList",
+            GffValue::List(self.properties.iter().map(UtiProperty::to_struct).collect()),
+        );
+
+        s
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample() -> SavedItem {
+        SavedItem {
+            tag: "g_w_blstrpstl001".to_string(),
+            object_id: 0x8000_0042,
+            base_item: 4,
+            stack_size: 1,
+            charges: 3,
+            cost: 250,
+            identified: true,
+            droppable: true,
+            x_position: 12.5,
+            properties: vec![UtiProperty {
+                cost_table: 2,
+                cost_value: 7,
+                property_name: 45,
+                subtype: 3,
+                chance_appear: 100,
+                useable: Some(true),
+                uses_per_day: Some(5),
+                ..UtiProperty::default()
+            }],
+            ..SavedItem::default()
+        }
+    }
+
+    #[test]
+    fn round_trips_through_a_list_element() {
+        let item = sample();
+
+        let parsed = SavedItem::from_struct(&item.to_struct(0));
+
+        assert_eq!(parsed, item);
+    }
+
+    #[test]
+    fn a_carried_item_does_not_gain_equip_only_fields() {
+        // Inventory entries carry neither field; writing zeros back would add
+        // fields the engine never wrote there.
+        let item = sample();
+        assert_eq!(item.body_variation, None);
+
+        let written = item.to_struct(0);
+
+        assert!(written.field("BodyVariation").is_none());
+        assert!(written.field("TextureVar").is_none());
+    }
+
+    #[test]
+    fn an_equipped_item_keeps_its_equip_only_fields() {
+        let item = SavedItem {
+            body_variation: Some(2),
+            texture_var: Some(1),
+            ..sample()
+        };
+
+        let parsed = SavedItem::from_struct(&item.to_struct(0));
+
+        assert_eq!(parsed.body_variation, Some(2));
+        assert_eq!(parsed.texture_var, Some(1));
+    }
+
+    #[test]
+    fn optional_property_fields_stay_absent_when_unset() {
+        let item = SavedItem {
+            properties: vec![UtiProperty::default()],
+            ..SavedItem::default()
+        };
+
+        let written = item.to_struct(0);
+        let GffValue::List(entries) = written.field("PropertiesList").expect("written") else {
+            panic!("PropertiesList should be a list");
+        };
+
+        assert!(entries[0].field("Useable").is_none());
+        assert!(entries[0].field("UsesPerDay").is_none());
+        assert!(entries[0].field("UpgradeType").is_none());
+    }
+}

@@ -174,6 +174,21 @@ pub struct LabelObservation {
     /// Prevalence alone misranks: a label present in every file and empty in
     /// all of them carries no information, while a label in a handful of
     /// files holding real values does. Ranking needs both.
+    ///
+    /// # This orders work; it does not decide what to model
+    ///
+    /// Neither this count nor the file count predicts whether a field is
+    /// worth modelling, and both have now been wrong in both directions:
+    ///
+    /// - A `.utc` `TemplateList` is in nearly every creature and empty in all
+    ///   of them. High prevalence, no value, and no runtime consumer.
+    /// - A swoop-track `.are`'s rate-of-fire fields sit at their defaults in
+    ///   every file that has them. No value, and read by real code.
+    /// - `module.ifo`'s `Mod_VO_ID` carries a string in most modules. High
+    ///   value, and the label does not exist in the executable at all.
+    ///
+    /// Only what the loader does with a field settles it. These counts are
+    /// for deciding what to look at first.
     pub files_with_value: usize,
 }
 

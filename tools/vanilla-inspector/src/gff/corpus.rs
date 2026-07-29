@@ -33,6 +33,23 @@
 //!   unmodelled and the new one looks invented. That is policy working.
 //! - A view that writes a field unconditionally shows up as inventing it
 //!   whenever vanilla omits the field at its default.
+//! - A view that *conditionally* omits a field at an audited default shows up
+//!   the same way, because the corpus only ever holds that default. `Ifo`'s
+//!   `Mod_Hak` is the first of these: modelled, documented, correctly written
+//!   only when set, and flagged anyway.
+//!
+//! That last class will grow as the write policy spreads, and it is
+//! deliberately not suppressed here. A suppression list would hide the
+//! genuine cases alongside the expected ones. The real fix is the defaults
+//! axis: once a field's absent-value is recorded as an audited constant, the
+//! tool can tell "omitted because it equals that constant" from "never
+//! written because of a bug", which is the distinction a list cannot make.
+//!
+//! ## What the counts do and do not tell you
+//!
+//! Neither the file count nor the live-value count predicts whether a field
+//! deserves modelling; see `LabelObservation::files_with_value` for the three
+//! cases where each has been misleading. They order the work.
 
 use std::collections::BTreeSet;
 use std::path::Path;

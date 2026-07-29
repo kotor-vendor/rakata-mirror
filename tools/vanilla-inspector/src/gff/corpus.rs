@@ -38,13 +38,13 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use rakata_core::{ResRef, ResourceType};
-use rakata_extract::GameVfs;
-use rakata_formats::gff_compare::{value_differences, InventedLabels, LabelCensus};
-use rakata_formats::gff_schema::GffType;
-use rakata_formats::{read_gff_from_bytes, Gff};
+use rakata_formats::gff_compare::{
+    value_differences, InventedLabels, LabelCensus, LabelObservation,
+};
+use rakata_formats::{read_gff_from_bytes, Gff, GffStruct};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
-use crate::common::open_game;
+use crate::common::{make_corpus, open_game};
 
 /// What one view's pass over the corpus found.
 struct ViewReport {
@@ -53,47 +53,80 @@ struct ViewReport {
     unparsed: usize,
     changed: BTreeSet<String>,
     invented: InventedLabels,
-    unmodelled: Vec<(String, BTreeSet<GffType>)>,
+    unmodelled: Vec<(String, LabelObservation)>,
 }
 
 /// Walks every resource of one type, round-trips it through the view, and
 /// gathers what differed.
+///
+/// Uses the shared [`Corpus`](crate::common::Corpus) walker rather than a
+/// direct enumeration, so `--threads` applies here as it does to every other
+/// corpus command. The per-file results are independent, so the merge is a
+/// fold.
 fn check<T, R, W>(
-    game: &GameVfs,
+    corpus: &crate::common::Corpus<'_>,
     view: &'static str,
     kind: ResourceType,
     read: R,
     write: W,
 ) -> ViewReport
 where
-    R: Fn(&Gff) -> Option<T>,
-    W: Fn(&T) -> Gff,
+    R: Fn(&Gff) -> Option<T> + Send + Sync,
+    W: Fn(&T) -> Gff + Send + Sync,
+    T: Send,
 {
-    let mut census = LabelCensus::new();
-    let mut changed = BTreeSet::new();
-    let mut files = 0_usize;
-    let mut unparsed = 0_usize;
-
-    let walked = game.for_each_resource(kind, |_resref: &ResRef, data: &[u8], _origin| {
-        let Ok(original) = read_gff_from_bytes(data) else {
-            unparsed += 1;
-            return;
-        };
-        let Some(parsed) = read(&original) else {
-            unparsed += 1;
-            return;
-        };
-        let rewritten = write(&parsed);
-
-        for difference in value_differences(&original.root, &rewritten.root) {
-            changed.insert(difference.label);
-        }
-        census.observe(&original.root, &rewritten.root);
-        files += 1;
-    });
-    if walked.is_err() {
-        eprintln!("{view}: enumeration failed, results are partial");
+    /// One file's contribution, kept small so it can cross a thread boundary.
+    struct FileOutcome {
+        parsed: Option<(GffStruct, GffStruct)>,
+        changed: BTreeSet<String>,
     }
+
+    let folded = corpus.for_each(
+        kind,
+        || (LabelCensus::new(), BTreeSet::new(), 0_usize, 0_usize),
+        |_resref: &ResRef, data: &[u8]| {
+            let Ok(original) = read_gff_from_bytes(data) else {
+                return FileOutcome {
+                    parsed: None,
+                    changed: BTreeSet::new(),
+                };
+            };
+            let Some(parsed) = read(&original) else {
+                return FileOutcome {
+                    parsed: None,
+                    changed: BTreeSet::new(),
+                };
+            };
+            let rewritten = write(&parsed);
+            let changed = value_differences(&original.root, &rewritten.root)
+                .into_iter()
+                .map(|difference| difference.label)
+                .collect();
+            FileOutcome {
+                parsed: Some((original.root, rewritten.root)),
+                changed,
+            }
+        },
+        |(mut census, mut changed, mut files, mut unparsed), outcome: FileOutcome| {
+            match outcome.parsed {
+                Some((original, rewritten)) => {
+                    census.observe(&original, &rewritten);
+                    changed.extend(outcome.changed);
+                    files += 1;
+                }
+                None => unparsed += 1,
+            }
+            (census, changed, files, unparsed)
+        },
+    );
+
+    let (census, changed, files, unparsed) = match folded {
+        Ok(result) => result,
+        Err(error) => {
+            eprintln!("{view}: enumeration failed ({error}), reporting nothing for it");
+            (LabelCensus::new(), BTreeSet::new(), 0, 0)
+        }
+    };
 
     ViewReport {
         view,
@@ -104,13 +137,18 @@ where
         unmodelled: census
             .unmodelled()
             .into_iter()
-            .map(|(label, types)| (label.to_string(), types.clone()))
+            .map(|(label, observation)| (label.to_string(), observation.clone()))
             .collect(),
     }
 }
 
-fn type_names(types: &BTreeSet<GffType>) -> String {
-    types.iter().map(|t| t.name()).collect::<Vec<_>>().join("|")
+fn type_names(observation: &LabelObservation) -> String {
+    observation
+        .types
+        .iter()
+        .map(|t| t.name())
+        .collect::<Vec<_>>()
+        .join("|")
 }
 
 fn report(reports: &[ViewReport]) {
@@ -157,16 +195,27 @@ fn report(reports: &[ViewReport]) {
                 "  in files but never written ({}):",
                 report.unmodelled.len()
             );
-            for (label, types) in &report.unmodelled {
-                println!("    {:<24} {}", label, type_names(types));
+            // Sorted by how many files carry the label, because that is
+            // the difference between a field worth modelling and a stray.
+            let mut by_prevalence: Vec<_> = report.unmodelled.iter().collect();
+            by_prevalence.sort_by_key(|(label, o)| (std::cmp::Reverse(o.files), label.clone()));
+            for (label, observation) in by_prevalence {
+                println!(
+                    "    {:<24} {:>6}/{:<6} {}",
+                    label,
+                    observation.files,
+                    report.files,
+                    type_names(observation)
+                );
             }
         }
     }
 }
 
 /// Runs every view against the install.
-pub fn run(game_dir: &Path) {
+pub fn run(game_dir: &Path, threads: Option<usize>) {
     let game = open_game(game_dir);
+    let corpus = make_corpus(&game, threads);
 
     // Each view is named rather than derived, because the mapping from a
     // resource type to the view that reads it is knowledge this tool has and
@@ -174,7 +223,7 @@ pub fn run(game_dir: &Path) {
     macro_rules! view {
         ($name:literal, $kind:expr, $t:ty) => {
             check(
-                &game,
+                &corpus,
                 $name,
                 $kind,
                 |gff| <$t>::from_gff(gff).ok(),

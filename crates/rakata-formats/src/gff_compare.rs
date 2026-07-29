@@ -117,6 +117,19 @@ fn collect_typed_labels(structure: &GffStruct, out: &mut BTreeMap<String, BTreeS
     }
 }
 
+/// Folds one file's labels into the running observation, counting each label
+/// once per file rather than once per occurrence.
+fn merge_observation(
+    into: &mut BTreeMap<String, LabelObservation>,
+    from: BTreeMap<String, BTreeSet<GffType>>,
+) {
+    for (label, types) in from {
+        let entry = into.entry(label).or_default();
+        entry.types.extend(types);
+        entry.files += 1;
+    }
+}
+
 /// Which labels a view writes that no file was seen to contain, accumulated
 /// over a corpus.
 ///
@@ -132,8 +145,22 @@ fn collect_typed_labels(structure: &GffStruct, out: &mut BTreeMap<String, BTreeS
 #[derive(Debug, Clone, Default)]
 pub struct LabelCensus {
     written: BTreeSet<String>,
-    seen: BTreeMap<String, BTreeSet<GffType>>,
+    seen: BTreeMap<String, LabelObservation>,
     files: usize,
+}
+
+/// What a corpus was seen to carry under one label.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LabelObservation {
+    /// Types the label was seen holding. A label may hold different types in
+    /// different files, so this is a set rather than one value.
+    pub types: BTreeSet<GffType>,
+    /// How many files carried the label.
+    ///
+    /// This is what turns a label list into a priority order. A label in
+    /// every file and a label in one are very different propositions, and
+    /// without the count they read identically.
+    pub files: usize,
 }
 
 /// Whether a corpus can decide the invented-label question at all.
@@ -162,7 +189,9 @@ impl LabelCensus {
 
     /// Records one file's original tree and the tree a view rewrote from it.
     pub fn observe(&mut self, original: &GffStruct, rewritten: &GffStruct) {
-        collect_typed_labels(original, &mut self.seen);
+        let mut in_this_file = BTreeMap::new();
+        collect_typed_labels(original, &mut in_this_file);
+        merge_observation(&mut self.seen, in_this_file);
         collect_labels(rewritten, &mut self.written);
         self.files += 1;
     }
@@ -188,18 +217,18 @@ impl LabelCensus {
         )
     }
 
-    /// Labels the corpus contained that the view never writes, each with the
-    /// types it was seen carrying.
+    /// Labels the corpus contained that the view never writes, each with what
+    /// was observed under it.
     ///
     /// Dropping a field is what a projection does, so this is a starting
     /// point for deciding what is worth modelling rather than a defect list.
     /// The types come along because they are what makes the follow-on
     /// modelling cheap: a label alone still needs looking up.
-    pub fn unmodelled(&self) -> Vec<(&str, &BTreeSet<GffType>)> {
+    pub fn unmodelled(&self) -> Vec<(&str, &LabelObservation)> {
         self.seen
             .iter()
             .filter(|(label, _)| !self.written.contains(*label))
-            .map(|(label, types)| (label.as_str(), types))
+            .map(|(label, observation)| (label.as_str(), observation))
             .collect()
     }
 }
@@ -289,7 +318,8 @@ mod tests {
         let unmodelled = census.unmodelled();
         assert_eq!(unmodelled.len(), 1);
         assert_eq!(unmodelled[0].0, "Tag");
-        assert!(unmodelled[0].1.contains(&GffType::UInt8));
+        assert!(unmodelled[0].1.types.contains(&GffType::UInt8));
+        assert_eq!(unmodelled[0].1.files, 1);
     }
 
     #[test]
@@ -308,5 +338,35 @@ mod tests {
         census.observe(&scalar("Tag", 1), &scalar("Tag", 1));
 
         assert_eq!(census.invented(), InventedLabels::Labels(Vec::new()));
+    }
+}
+
+#[cfg(test)]
+mod prevalence_tests {
+    use super::*;
+
+    #[test]
+    fn an_unmodelled_label_carries_how_many_files_had_it() {
+        // A label in one file of a thousand and a label in all thousand read
+        // identically without the count, and they are not the same finding.
+        let mut census = LabelCensus::new();
+        let mut common = GffStruct::new(0);
+        common.push_field("Everywhere", GffValue::UInt8(1));
+        let mut rare = GffStruct::new(0);
+        rare.push_field("Everywhere", GffValue::UInt8(1));
+        rare.push_field("Once", GffValue::UInt8(1));
+
+        census.observe(&common, &GffStruct::new(0));
+        census.observe(&common, &GffStruct::new(0));
+        census.observe(&rare, &GffStruct::new(0));
+
+        let counts: BTreeMap<&str, usize> = census
+            .unmodelled()
+            .into_iter()
+            .map(|(label, observation)| (label, observation.files))
+            .collect();
+
+        assert_eq!(counts.get("Everywhere"), Some(&3));
+        assert_eq!(counts.get("Once"), Some(&1));
     }
 }

@@ -86,10 +86,25 @@ pub struct FieldSchema {
     pub label: &'static str,
     /// Expected GFF value type.
     pub expected_type: GffType,
-    /// Whether the field is required for the engine to function correctly.
+    /// Whether the engine misbehaves when this field is absent.
     ///
-    /// Missing required fields produce warnings (the engine typically falls
-    /// back to a default, but the modder likely intended to set the field).
+    /// Set this only where an audit says the loader does something worse than
+    /// substitute a default. The one traced case aborts the containing
+    /// structure outright, dropping a whole gun bank rather than loading it
+    /// with a zero rate of fire, so "absent" and "absent and defaulted" are
+    /// not the same outcome.
+    ///
+    /// An earlier version of this comment said the engine "typically falls
+    /// back to a default" and treated the flag as a hint that the author
+    /// probably meant to set the field. That was never audited, and the case
+    /// we have since traced does the opposite. A field the loader defaults
+    /// harmlessly is not required, however much an author might have meant to
+    /// fill it in; leave it `false`.
+    ///
+    /// Consumed by `rakata-lint`'s SCHEMA-002, which warns on absence. The
+    /// severity of that warning is the same for every required field, so this
+    /// stays a `bool`: one audited failure mode is not two, and until there
+    /// are more the type costs nothing to widen later.
     pub required: bool,
     /// Sub-schema for List elements or Struct children. `None` for leaf fields.
     ///

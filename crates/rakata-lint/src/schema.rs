@@ -201,6 +201,13 @@ pub fn validate_schema(
 
 #[cfg(test)]
 mod tests {
+    //! The schemas here are synthetic: they exercise the rules, and their
+    //! labels and flags carry no claim about K1. In particular a fixture
+    //! marking `Tag` as `required` is testing that SCHEMA-002 fires on an
+    //! absent required field, not asserting that the engine mishandles a
+    //! creature with no tag. No production schema sets `required` yet, so
+    //! nothing here can be read as an example of when to.
+
     use super::*;
     use rakata_formats::gff::{GffField, GffLocalizedString};
     use rakata_formats::gff_schema::GffType;

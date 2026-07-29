@@ -224,6 +224,16 @@ pub struct GffLocalizedString {
     pub substrings: Vec<GffLocalizedSubstring>,
 }
 
+impl Default for GffLocalizedString {
+    /// An empty localized string: no TLK reference and no substrings.
+    ///
+    /// `StrRef::invalid()` is the engine's own "no TLK entry" marker rather
+    /// than a stand-in, so this is the genuine empty value for the type.
+    fn default() -> Self {
+        Self::new(StrRef::invalid())
+    }
+}
+
 impl GffLocalizedString {
     /// Creates an empty localized string.
     pub fn new(string_ref: impl Into<StrRef>) -> Self {
@@ -665,3 +675,18 @@ pub mod serde_json_fmt {
 pub use serde_json_fmt::{
     read_gff_from_json, read_gff_from_json_bytes, write_gff_to_json, write_gff_to_json_vec,
 };
+
+#[cfg(test)]
+mod tests {
+    use super::GffLocalizedString;
+    use rakata_core::StrRef;
+
+    #[test]
+    fn a_default_localized_string_is_empty_and_unreferenced() {
+        let value = GffLocalizedString::default();
+
+        assert_eq!(value.string_ref, StrRef::invalid());
+        assert!(value.substrings.is_empty());
+        assert_eq!(value, GffLocalizedString::new(StrRef::invalid()));
+    }
+}

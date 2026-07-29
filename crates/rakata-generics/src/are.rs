@@ -32,12 +32,12 @@
 //! |   +-- Type / MovementPerSec / LateralAccel / Bump_Plane
 //! |   +-- DoBumping / UseInertia / DOF / Music
 //! |   +-- Far_Clip / Near_Clip / CameraViewAngle
-//! |   `-- Player        (Struct -> AreMiniGamePlayer)
-//! |       +-- Models    (List<AreMiniGameModel>)
-//! |       +-- Track / Camera / CameraRotate
-//! |       +-- Mouse     (Struct -> AreMiniGameMouse)
-//! |       +-- Enemies   (List<AreMiniGameEnemy>)
-//! |       `-- Obstacles (List<AreMiniGameObstacle>)
+//! |   +-- Player        (Struct -> AreMiniGamePlayer)
+//! |   |   +-- Models    (List<AreMiniGameModel>)
+//! |   |   `-- Track / Camera / CameraRotate
+//! |   +-- Mouse         (Struct -> AreMiniGameMouse)
+//! |   +-- Enemies       (List<AreMiniGameEnemy>)
+//! |   `-- Obstacles     (List<AreMiniGameObstacle>)
 //! +-- Map              (Struct)
 //! |   +-- NorthAxis / MapZoom / MapResX
 //! |   +-- MapPt{1,2}{X,Y} / WorldPt{1,2}{X,Y}
@@ -46,6 +46,19 @@
 //!     `-- PartSounds   (List<Struct>)
 //!         +-- Looping / ModelPart / OmenEvent / Sound
 //! ```
+//!
+//! `Mouse`, `Enemies` and `Obstacles` are siblings of `Player`, not children.
+//! This diagram and the reader both nested them under `Player` until a corpus
+//! extraction showed otherwise, which meant every enemy and obstacle in the
+//! game was silently read as absent: 95 enemies and 67 obstacles across the
+//! four minigame areas. `CSWMiniGame::Load` reads the `Enemies` and
+//! `Obstacles` lists off the `MiniGame` struct, so those two are
+//! engine-attested. `Mouse` sits alongside them in the one vanilla file that
+//! carries it, but its loader path is untraced, so that level rests on the
+//! data alone.
+//!
+//! `Type` selects the mode: 1 is swoop racing, 2 is the turret sequence.
+//! Naming anything here for swoop alone names half the subsystem.
 
 use std::io::{Cursor, Read, Write};
 
@@ -255,6 +268,15 @@ pub struct AreMiniGame {
     pub camera_view_angle: f32,
     /// Player sub-struct (`Player`).
     pub player: Option<AreMiniGamePlayer>,
+    /// Mouse axis settings (`Mouse`).
+    ///
+    /// A sibling of `Player`, not a child of it. Only one vanilla minigame
+    /// area carries the struct at all.
+    pub mouse: AreMiniGameMouse,
+    /// Enemy list (`Enemies`), a sibling of `Player`.
+    pub enemies: Vec<AreMiniGameEnemy>,
+    /// Obstacle list (`Obstacles`), a sibling of `Player`.
+    pub obstacles: Vec<AreMiniGameObstacle>,
 }
 
 impl Default for AreMiniGame {
@@ -272,6 +294,9 @@ impl Default for AreMiniGame {
             near_clip: 0.1,
             camera_view_angle: 65.0,
             player: None,
+            mouse: AreMiniGameMouse::default(),
+            enemies: Vec::new(),
+            obstacles: Vec::new(),
         }
     }
 }
@@ -289,6 +314,50 @@ impl AreMiniGame {
             None => None,
         };
 
+        // Siblings of `Player`, not children. `CSWMiniGame::Load` reads the
+        // `Enemies` and `Obstacles` lists off this struct, and every vanilla
+        // minigame area puts them here. `Mouse` sits alongside them in the
+        // one file that has it; its loader path is untraced, so the level is
+        // data-attested rather than engine-attested.
+        let mouse = match structure.field("Mouse") {
+            Some(GffValue::Struct(s)) => AreMiniGameMouse::from_struct(s),
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "MiniGame.Mouse",
+                    expected: "Struct",
+                });
+            }
+            None => AreMiniGameMouse::default(),
+        };
+
+        let enemies = match structure.field("Enemies") {
+            Some(GffValue::List(items)) => items
+                .iter()
+                .map(AreMiniGameEnemy::from_struct)
+                .collect::<Result<Vec<_>, _>>()?,
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "MiniGame.Enemies",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
+        let obstacles = match structure.field("Obstacles") {
+            Some(GffValue::List(items)) => items
+                .iter()
+                .map(AreMiniGameObstacle::from_struct)
+                .collect::<Vec<_>>(),
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "MiniGame.Obstacles",
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
         Ok(Self {
             mini_game_type: get_u32(structure, "Type").unwrap_or(0),
             movement_per_sec: get_f32(structure, "MovementPerSec").unwrap_or(0.0),
@@ -302,6 +371,9 @@ impl AreMiniGame {
             near_clip: get_f32(structure, "Near_Clip").unwrap_or(0.1),
             camera_view_angle: get_f32(structure, "CameraViewAngle").unwrap_or(65.0),
             player,
+            mouse,
+            enemies,
+            obstacles,
         })
     }
 
@@ -341,6 +413,23 @@ impl AreMiniGame {
                 GffValue::Struct(Box::new(player.to_struct())),
             );
         }
+        upsert_field(
+            &mut s,
+            "Mouse",
+            GffValue::Struct(Box::new(self.mouse.to_struct())),
+        );
+        let enemy_structs: Vec<GffStruct> = self
+            .enemies
+            .iter()
+            .map(AreMiniGameEnemy::to_struct)
+            .collect();
+        upsert_field(&mut s, "Enemies", GffValue::List(enemy_structs));
+        let obstacle_structs: Vec<GffStruct> = self
+            .obstacles
+            .iter()
+            .map(AreMiniGameObstacle::to_struct)
+            .collect();
+        upsert_field(&mut s, "Obstacles", GffValue::List(obstacle_structs));
         s
     }
 }
@@ -356,12 +445,6 @@ pub struct AreMiniGamePlayer {
     pub camera: ResRef,
     /// Camera rotation flag (`CameraRotate`).
     pub camera_rotate: bool,
-    /// Mouse axis settings (`Mouse`).
-    pub mouse: AreMiniGameMouse,
-    /// Enemy list (`Enemies`).
-    pub enemies: Vec<AreMiniGameEnemy>,
-    /// Obstacle list (`Obstacles`).
-    pub obstacles: Vec<AreMiniGameObstacle>,
 }
 
 impl AreMiniGamePlayer {
@@ -380,53 +463,11 @@ impl AreMiniGamePlayer {
             None => Vec::new(),
         };
 
-        let mouse = match structure.field("Mouse") {
-            Some(GffValue::Struct(s)) => AreMiniGameMouse::from_struct(s),
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "MiniGame.Player.Mouse",
-                    expected: "Struct",
-                });
-            }
-            None => AreMiniGameMouse::default(),
-        };
-
-        let enemies = match structure.field("Enemies") {
-            Some(GffValue::List(items)) => items
-                .iter()
-                .map(AreMiniGameEnemy::from_struct)
-                .collect::<Result<Vec<_>, _>>()?,
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "MiniGame.Player.Enemies",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
-        };
-
-        let obstacles = match structure.field("Obstacles") {
-            Some(GffValue::List(items)) => items
-                .iter()
-                .map(AreMiniGameObstacle::from_struct)
-                .collect::<Vec<_>>(),
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "MiniGame.Player.Obstacles",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
-        };
-
         Ok(Self {
             models,
             track: get_resref(structure, "Track").unwrap_or_default(),
             camera: get_resref(structure, "Camera").unwrap_or_default(),
             camera_rotate: get_bool(structure, "CameraRotate").unwrap_or(false),
-            mouse,
-            enemies,
-            obstacles,
         })
     }
 
@@ -445,23 +486,6 @@ impl AreMiniGamePlayer {
             "CameraRotate",
             GffValue::UInt8(u8::from(self.camera_rotate)),
         );
-        upsert_field(
-            &mut s,
-            "Mouse",
-            GffValue::Struct(Box::new(self.mouse.to_struct())),
-        );
-        let enemy_structs: Vec<GffStruct> = self
-            .enemies
-            .iter()
-            .map(AreMiniGameEnemy::to_struct)
-            .collect();
-        upsert_field(&mut s, "Enemies", GffValue::List(enemy_structs));
-        let obstacle_structs: Vec<GffStruct> = self
-            .obstacles
-            .iter()
-            .map(AreMiniGameObstacle::to_struct)
-            .collect();
-        upsert_field(&mut s, "Obstacles", GffValue::List(obstacle_structs));
         s
     }
 }
@@ -2743,20 +2767,21 @@ mod tests {
                 track: ResRef::new("trk_race01").expect("valid test resref"),
                 camera: ResRef::new("cam_swoop").expect("valid test resref"),
                 camera_rotate: true,
-                mouse: AreMiniGameMouse {
-                    axis_x: 1,
-                    axis_y: 2,
-                    flip_axis_x: true,
-                    flip_axis_y: false,
-                },
-                enemies: vec![AreMiniGameEnemy {
-                    models: Vec::new(),
-                    track: ResRef::new("trk_enemy01").expect("valid test resref"),
-                }],
-                obstacles: vec![AreMiniGameObstacle {
-                    name: ResRef::new("obs_rock").expect("valid test resref"),
-                }],
             }),
+            // Siblings of `Player`, matching where the files put them.
+            mouse: AreMiniGameMouse {
+                axis_x: 1,
+                axis_y: 2,
+                flip_axis_x: true,
+                flip_axis_y: false,
+            },
+            enemies: vec![AreMiniGameEnemy {
+                models: Vec::new(),
+                track: ResRef::new("trk_enemy01").expect("valid test resref"),
+            }],
+            obstacles: vec![AreMiniGameObstacle {
+                name: ResRef::new("obs_rock").expect("valid test resref"),
+            }],
         };
 
         let mut are = Are::new();
@@ -2785,14 +2810,39 @@ mod tests {
         assert_eq!(player.track, "trk_race01");
         assert_eq!(player.camera, "cam_swoop");
         assert!(player.camera_rotate);
-        assert_eq!(player.mouse.axis_x, 1);
-        assert_eq!(player.mouse.axis_y, 2);
-        assert!(player.mouse.flip_axis_x);
-        assert!(!player.mouse.flip_axis_y);
-        assert_eq!(player.enemies.len(), 1);
-        assert!(player.enemies[0].models.is_empty());
-        assert_eq!(player.enemies[0].track, "trk_enemy01");
-        assert_eq!(player.obstacles.len(), 1);
-        assert_eq!(player.obstacles[0].name, "obs_rock");
+        assert_eq!(mg_out.mouse.axis_x, 1);
+        assert_eq!(mg_out.mouse.axis_y, 2);
+        assert!(mg_out.mouse.flip_axis_x);
+        assert!(!mg_out.mouse.flip_axis_y);
+        assert_eq!(mg_out.enemies.len(), 1);
+        assert!(mg_out.enemies[0].models.is_empty());
+        assert_eq!(mg_out.enemies[0].track, "trk_enemy01");
+        assert_eq!(mg_out.obstacles.len(), 1);
+        assert_eq!(mg_out.obstacles[0].name, "obs_rock");
+
+        // Pin the level, not just the round-trip. The reader looked these up
+        // on `Player` for as long as the type existed, which read every
+        // vanilla minigame as having no enemies and no obstacles at all. A
+        // round-trip could not catch it: nothing was read, so nothing was
+        // written, and the two agreed.
+        let encoded_gff = are.to_gff();
+        let Some(GffValue::Struct(mini_game)) = encoded_gff.root.field("MiniGame") else {
+            panic!("MiniGame must be a struct");
+        };
+        for label in ["Mouse", "Enemies", "Obstacles"] {
+            assert!(
+                mini_game.field(label).is_some(),
+                "{label} belongs on MiniGame"
+            );
+        }
+        let Some(GffValue::Struct(player_struct)) = mini_game.field("Player") else {
+            panic!("Player must be a struct");
+        };
+        for label in ["Mouse", "Enemies", "Obstacles"] {
+            assert!(
+                player_struct.field(label).is_none(),
+                "{label} must not be written under Player"
+            );
+        }
     }
 }

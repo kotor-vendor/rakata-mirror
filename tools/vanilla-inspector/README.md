@@ -18,6 +18,43 @@ vanilla-inspector --game-dir /path/to/kotor twoda dump itempropdef
 RAKATA_K1_GAME_DIR=/path/to/kotor vanilla-inspector twoda dump itempropdef
 ```
 
+### Corpus commands: `validate` and `survey`
+
+Anything that walks the whole corpus lives under one of two verbs. `validate` asks whether the corpus round-trips; `survey` asks what vanilla actually uses. Everything else is single-resource or catalogue inspection and stays grouped by format.
+
+The dividing line is whether a command walks the corpus at all, which is why `--threads` applies to these two and to nothing else.
+
+```bash
+# Binary roundtrip across the full vanilla model corpus
+vanilla-inspector validate mdl [--quick]
+
+# ASCII roundtrip across the same corpus
+vanilla-inspector validate mdl --ascii
+```
+
+`validate mdl --quick` skips the write + re-read + structural diff steps and reports parse coverage only. Use when iterating on a reader change; drop the flag when iterating on a writer change, since the write path is exactly what it skips.
+
+Surveys walk every resource of a format, decode the typed view, and tally which 2DA rows the corpus references. Output is joined against the relevant 2DA for labels and sorted by item-count descending, so the most load-bearing rows surface first. Used to prioritise which ids need typed decoded-view variants: an id no vanilla resource references does not need one.
+
+```bash
+# UTC.classes frequencies, joined against classes.2da
+vanilla-inspector survey utc classes
+
+# UTC.feats frequencies, joined against feat.2da
+vanilla-inspector survey utc feats
+
+# UTC.special_abilities (spell_id) frequencies, joined against spells.2da
+vanilla-inspector survey utc special-abilities
+
+# UTI.properties (property_name) frequencies, joined against itempropdef.2da
+vanilla-inspector survey uti properties
+
+# The same walk per resource instead of aggregated
+vanilla-inspector survey utc classes --detail
+```
+
+`--detail` is the survey you want once an aggregate number looks wrong and you need to know which resources produced it.
+
 ### MDL/MDX
 
 ```bash
@@ -26,35 +63,6 @@ vanilla-inspector mdl extract <RESREF> [--output <DIR>]
 
 # Roundtrip a single model and emit a byte-level diff
 vanilla-inspector mdl inspect <RESREF> [--output <DIR>]
-
-# Binary roundtrip across the full vanilla model corpus
-vanilla-inspector mdl corpus [--quick]
-
-# ASCII roundtrip across the full vanilla model corpus
-vanilla-inspector mdl ascii-corpus
-```
-
-`mdl corpus --quick` skips the write + re-read + structural diff steps and reports parse coverage only. Use when iterating on a reader change; drop the flag when iterating on a writer change.
-
-### UTC/UTI surveys
-
-Corpus-wide field-frequency surveys. Each command walks every UTC (or UTI) resource, decodes the typed view, and tallies which 2DA rows the corpus references. Output is cross-referenced against the relevant 2DA for labels and sorted by item-count descending so the most load-bearing rows surface first. Used to prioritise which ids need typed decoded-view variants.
-
-```bash
-# UTC.classes frequencies, joined against classes.2da
-vanilla-inspector utc class-stats
-
-# UTC.feats frequencies, joined against feat.2da
-vanilla-inspector utc feat-stats
-
-# UTC.special_abilities (spell_id) frequencies, joined against spells.2da
-vanilla-inspector utc special-ability-stats
-
-# UTI.properties (property_name) frequencies, joined against itempropdef.2da
-vanilla-inspector uti property-stats
-
-# Inverse of the *-stats surveys: per-resource breakdown of one UTC list field
-vanilla-inspector utc detail <classes|feats|special-abilities>
 ```
 
 ### 2DA tables

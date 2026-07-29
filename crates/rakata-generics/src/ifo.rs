@@ -104,11 +104,18 @@ pub struct Ifo {
     // --- Module identity ---
     /// Module ID blob (`Mod_ID`), kept at whatever length the file carries.
     ///
-    /// Vanilla `module.ifo` writes 16 bytes and savegame `module.ifo` writes
-    /// 32. What the difference means is not established, so this stores the
-    /// bytes rather than asserting a length: a GFF binary field is
-    /// arbitrary-length by format, and a fixed-size type here would have to
-    /// invent a rule the format does not have.
+    /// Vanilla `module.ifo` carries 16 bytes; every savegame `module.ifo`
+    /// carries 32. The difference is an engine artefact rather than a format
+    /// rule: the loader reads this into a fixed 32-byte buffer it never
+    /// zeroes, and the writer always emits all 32 back, so a vanilla module
+    /// widens to 32 the first time the game saves it and the upper half is
+    /// whatever was in that memory.
+    ///
+    /// **Do not pad short values to 32 bytes to match.** That reproduces the
+    /// engine's own bug, and it is the tempting move for anyone who checks
+    /// only savegames, where 32 looks canonical. Reading 16 and writing 16
+    /// leaves the file exactly as its author wrote it. The engine never
+    /// consumes or compares this value, so neither behaviour affects play.
     pub module_id: Vec<u8>,
     /// Creator ID (`Mod_Creator_ID`).
     pub creator_id: i32,

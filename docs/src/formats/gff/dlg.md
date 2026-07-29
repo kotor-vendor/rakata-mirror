@@ -29,7 +29,7 @@ Rakata maps a Dialogue into the `rakata_generics::Dlg` struct. The struct's Rust
 
 The following documents the engine's exact load sequence and field requirements for `.dlg` files mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSDialog::LoadDialog` (`0x005a2ae0`), cascading through `LoadDialogBase` (`0x005a11c0`) and `LoadDialogCamera` (`0x005a1ab0`).)*
+*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSDialog::LoadDialog` (`0x005a2ae0`), cascading through `LoadDialogBase` (`0x0059f5f0`) and `LoadDialogCamera` (`0x0059eaa0`).)*
 
 The `LoadDialog` subroutine processes the root-level conversation configuration before iterating over the heavily nested `EntryList` and `ReplyList`. For each of those conversational nodes, it delegates parsing to `LoadDialogBase` (for text and scripts) and `LoadDialogCamera` (for viewport directions). 
 
@@ -73,9 +73,30 @@ Dialogues operate as highly interconnected link-lists.
 - **Reply -> Entry Links** (`EntriesList` within a Reply Node): Maps the `Index` to the `.EntryList` bounds. 
 - **Start Indices** (`StartingList`): Uses the exact same linkage schema as a Reply->Entry link. Validates `Index` against `entry_count`.
 
+All three link-list variants read only `Active` (a CResRef condition script) and `Index`; `RepliesList` additionally reads `DisplayInactive`, and no link-list variant reads anything else.
+
 > [!WARNING]
 > **Corrupted Link Constraints**
 > `Index` paths are strictly evaluated against the internal array bounds prior to traversing. If a node tries to link out of bounds, it immediately triggers a fatal `Load Failure` within the engine.
+
+#### `DisplayInactive` Gates Whether a Failing Link Is Hidden or Shown Disabled
+
+`DisplayInactive` defaults to `0` when absent from a `RepliesList` entry. At runtime, `SendDialogReplies` (`0x005a3820`) evaluates each reply link's `Active` condition script; when that condition is false, `DisplayInactive` decides what happens next: a nonzero value still builds and sends the reply to the client (shown as a disabled option), while a zero value drops the reply from the outgoing list entirely, so the client never sees it at all. `EntriesList` and `StartingList` links have no equivalent field and are always dropped outright when their condition fails.
+
+No vanilla `.dlg` file contains `DisplayInactive` at all, which means every vanilla dialogue takes the drop-entirely branch for every conditionally-failing reply -- the shipped game never exercises the "show as disabled" behavior. Writing an explicit `DisplayInactive = 0` is behaviorally identical to omitting the field outright (both resolve to the same default), so rakata's writer emitting it costs nothing functionally, but it does diverge from vanilla's own convention of never writing the field at all.
+
+#### Fields the Loader Never Reads: `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`
+
+A corpus scan of vanilla `.dlg` files turns up five fields present and carrying real values that no loader function ever reads. This isn't inferred from tracing every call site -- it's confirmed directly: `CResGFF::ReadField*` always takes the field's name as a literal string argument, and none of these five label strings, `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`, exist anywhere in the compiled binary at all (verified against a working string search that does find neighboring labels like `VO_ResRef` and `DisplayInactive`). A field whose name string doesn't exist in the binary cannot be read by any code path, so this is a stronger result than "untraced" -- these fields are structurally inert at runtime, full stop.
+
+Because none of the five is ever handed to a reader, the usual "what happens when the field is absent" question doesn't apply to them the way it does to fields the engine actually reads: there's no default-substitution logic and no carried-over-value behavior to describe, because there's no reader code path to hit in the first place. Presence or absence in the file makes no difference to engine state.
+
+What each field appears to be, going by name and by the patterns already documented for other formats in this codebase:
+
+- **`NumWords`**: reads like toolset-computed word-count metadata (translation/VO-scheduling bookkeeping), never read back by the engine. No word-counting logic over `Text` exists anywhere in the binary either, so it isn't silently recomputed and re-verified on load -- it's pure dead round-trip data.
+- **`VO_ID`**: reads like an authoring-side lookup key into an external voice-over production database, distinct from the engine's own `VO_ResRef` playback resref. Never consumed by the runtime.
+- **`Comment`**: the same dead-authoring-metadata pattern already documented for UTC and UTD's `Comment` fields, just more absolute here -- those formats at least read the field into an unused struct member; DLG's loader doesn't reference the string at all.
+- **`IsChild`** and **`LinkComment`**: the corpus counts line up exactly (`LinkComment` present in exactly the 542 files where `IsChild` carries a value), suggesting the two are one editor-side subsystem rather than independent fields. This can't be confirmed or refuted from the compiled engine, though, because the runtime loader never parses either field on any struct -- not the node, not the link-entry struct, nowhere. Whatever relationship they have is entirely a property of the original toolset's `.dlg` authoring format, invisible to and unenforced by the shipped game.
 
 #### Ancillary Configuration Lists
 - **AnimList**: Defines custom `Participant` models and their accompanying `Animation` (`WORD`) action index to loop.

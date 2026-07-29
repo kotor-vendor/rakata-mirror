@@ -47,6 +47,12 @@ pub struct DlgLink {
     pub index: u32,
     /// Display-inactive flag (`DisplayInactive`). Only meaningful on
     /// entry->reply links; defaults to false for reply->entry links.
+    ///
+    /// Set, a reply whose `Active` condition fails is still shown to the
+    /// player as a disabled option; clear, it is dropped from the list. No
+    /// vanilla dialogue sets it, so shipped content always takes the drop
+    /// branch, but it gates behaviour rather than being inert, so it is a
+    /// capability a mod can reach for.
     pub display_inactive: bool,
 }
 
@@ -63,7 +69,17 @@ impl DlgLink {
         let mut s = GffStruct::new(0);
         upsert_field(&mut s, "Active", GffValue::ResRef(self.active));
         upsert_field(&mut s, "Index", GffValue::UInt32(self.index));
-        if include_display_inactive {
+        // Omitted at its default rather than always written. The engine's
+        // absent-value here is an audited constant of 0 and our default
+        // matches it, so leaving the field out reproduces what vanilla
+        // writes, which is nothing. Anything else has to be written, since
+        // an absent field would read back as the constant and lose it.
+        //
+        // This is the general write policy, not a rule for this field: omit
+        // only where the absent-value is an audited constant *and* the value
+        // equals it. A default that is unverified, or one the engine carries
+        // over from prior state, must always be written.
+        if include_display_inactive && self.display_inactive {
             upsert_field(
                 &mut s,
                 "DisplayInactive",
@@ -1239,6 +1255,29 @@ impl GffSchema for Dlg {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn display_inactive_is_omitted_at_its_default_and_written_otherwise() {
+        // The write policy in one test. Vanilla never writes this field, and
+        // its absent-value is an audited constant matching our default, so
+        // writing a zero would put a field on every link the engine leaves
+        // out. Writing it when set is the other half: an omitted field reads
+        // back as the constant, which would silently drop the flag.
+        let cleared = DlgLink::default();
+        assert!(!cleared.display_inactive);
+        assert!(cleared
+            .to_gff_struct(true)
+            .field("DisplayInactive")
+            .is_none());
+
+        let set = DlgLink {
+            display_inactive: true,
+            ..DlgLink::default()
+        };
+        let written = set.to_gff_struct(true);
+        assert_eq!(written.field("DisplayInactive"), Some(&GffValue::UInt8(1)));
+        assert!(DlgLink::from_gff_struct(&written).display_inactive);
+    }
 
     /// Build a minimal DLG GFF for testing.
     fn make_test_dlg_gff() -> Gff {

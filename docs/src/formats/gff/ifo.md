@@ -118,6 +118,14 @@ Certain blocks of data inside the `.ifo` are deliberately evaluated *only* when 
 | **Custom TLK Tokens** | `Mod_Tokens` holds runtime overrides for custom TLK string tokens. Only entries with a token index greater than 9 are ever written back out -- indices 0-9 are reserved/built-in and never re-emitted. Each entry carries `Mod_TokensNumber` (the token index) and `Mod_TokensValue` (the replacement string). |
 | **Limbo Creatures** | Creatures held in limbo (party members not in the active area) are serialized by a separate pass (`SaveLimboCreatures`) into the module `IFO` itself, each as an `ObjectId` plus a full `SaveCreature` blob. This list reuses the label `Creature List`, the same label the `GIT` uses for area creatures, so the two share a name but live in different containers (the `IFO` top level versus the area `GIT`). |
 
+#### More Confirmed-Dead NWN Residue: `Mod_VO_ID`, `Expansion_Pack`, `Mod_GVar_List`
+
+A corpus scan across 117 real `module.ifo` files (vanilla and save-bundled) turned up three more fields alongside the already-documented `Mod_Hak`/`Mod_IsNWMFile` legacy residue, none of which the engine reads or writes anywhere. Confirmed by the same decisive test used elsewhere in this codebase: none of the three field-name strings exist anywhere in `swkotor.exe` at all, which settles it outright -- GFF field access here is string-literal lookup, so a label the binary never spells out can't be read by `LoadModuleStart` or written by `SaveModuleIFOStart`, full stop. There's no read call site to trace and no absent-field default to give, because there's no read at all in any of the three cases.
+
+- **`Mod_VO_ID`** (CExoString) is the most notable of the three: it carries a value in 98 of the 117 files scanned, the highest live-value density of any unmodeled field found in this codebase's completeness audits, yet the engine never reads it under any code path. It shares the exact fate of `.uti`'s already-confirmed-dead `VO_ID` field: both look like an authoring-side voice-over production lookup key, and neither has a runtime consumer in K1. Model it as dead/toolset-only rather than a live field with a meaningful default.
+- **`Expansion_Pack`** (WORD) is present in every file and always `0`. This is NWN/Aurora expansion-selector residue, consistent with the `Mod_IsNWMFile`/`Mod_Hak` precedents on this same format -- a real, unrelated `Expansion_ID`/`Expansion_Name` pair exists in the binary (used by `Mod_Expan_List`, already modeled), but `Expansion_Pack` itself is a different, unread label.
+- **`Mod_GVar_List`** (List) is present in every file and always empty. K1's actual campaign-global mechanism lives exclusively in the save-scoped [`GLOBALVARS.res`](../save/globalvars.md) (`GVT `), a completely separate system with no code path connecting it back to this module-scoped field. `Mod_GVar_List` is NWN module-format residue that happens to share vocabulary with the real mechanism, nothing more.
+
 
 ---
 

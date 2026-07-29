@@ -18,7 +18,7 @@
 use rakata::core::{ResRef, ResourceType};
 use rakata::extract::SaveSource;
 use rakata::formats::{read_gff_from_bytes, GffStruct, GffValue};
-use rakata::generics::{SavedDoor, SavedPortrait};
+use rakata::generics::{SavedDoor, SavedPlaceable, SavedPortrait};
 
 const SAVES: &[&str] = &[
     concat!(
@@ -173,4 +173,53 @@ fn every_saved_door_names_its_portrait_exactly_one_way() {
             SavedPortrait::Id(_) => assert!(has_id),
         }
     }
+}
+
+#[test]
+fn saved_placeables_match_the_engines_own_fields() {
+    assert_faithful(
+        "Placeable List",
+        500,
+        SavedPlaceable::from_struct,
+        |placeable: &SavedPlaceable| placeable.to_struct(0),
+    );
+}
+
+#[test]
+fn a_placeables_item_list_appears_only_when_it_holds_something() {
+    // The engine writes ItemList only for a container with contents, and
+    // plenty of placeables set HasInventory while carrying none. Writing an
+    // empty list back would put a field on hundreds of objects that never
+    // had one.
+    let mut with_contents = 0_usize;
+    let mut flagged_but_empty = 0_usize;
+
+    for (label, structure) in every_element("Placeable List") {
+        let placeable = SavedPlaceable::from_struct(&structure);
+        let rewritten = placeable.to_struct(0);
+
+        assert_eq!(
+            structure.field("ItemList").is_some(),
+            rewritten.field("ItemList").is_some(),
+            "{label}: ItemList presence changed on write"
+        );
+        if let Some(GffValue::List(items)) = structure.field("ItemList") {
+            assert!(!items.is_empty(), "{label}: engine wrote an empty ItemList");
+            with_contents += 1;
+        } else if placeable.has_inventory {
+            flagged_but_empty += 1;
+        }
+
+        assert_eq!(
+            SavedPlaceable::from_struct(&rewritten).items,
+            placeable.items,
+            "{label}: contents changed across a round-trip"
+        );
+    }
+
+    assert!(with_contents > 0, "no placeable in the corpus held items");
+    assert!(
+        flagged_but_empty > 0,
+        "no empty container to prove presence tracks contents rather than the flag"
+    );
 }

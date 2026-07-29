@@ -73,7 +73,8 @@ fn referenced_templates_exist(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagn
             "GIT-006",
         )
     }));
-    diagnostics.extend(git.placeables.iter().enumerate().filter_map(|(i, p)| {
+    let static_placeables = git.placeables.as_static().unwrap_or(&[]);
+    diagnostics.extend(static_placeables.iter().enumerate().filter_map(|(i, p)| {
         check_resref_exists(
             ctx,
             &p.template_resref,

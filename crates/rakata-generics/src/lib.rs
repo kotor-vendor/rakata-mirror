@@ -35,6 +35,8 @@ pub mod saved_creature;
 pub mod saved_door;
 /// Items as stored inside a save game.
 pub mod saved_item;
+/// Placeables as stored inside a save game.
+pub mod saved_placeable;
 /// Shared typed components reused across generic wrappers.
 pub mod shared;
 /// Typed UTC (`.utc`) model and conversion helpers.
@@ -224,6 +226,8 @@ pub use saved_creature::SavedCreature;
 pub use saved_door::SavedDoor;
 /// One item as stored in a save.
 pub use saved_item::SavedItem;
+/// A placeable as stored inside a save game's module GIT.
+pub use saved_placeable::SavedPlaceable;
 /// Shared script hook bundle for door/placeable trap-related scripts.
 pub use shared::CommonTrapScripts;
 /// Typed GIT trigger geometry point model.

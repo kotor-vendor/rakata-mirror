@@ -20,6 +20,7 @@ use crate::gff_helpers::{
 };
 use crate::saved_creature::SavedCreature;
 use crate::saved_door::SavedDoor;
+use crate::saved_placeable::SavedPlaceable;
 use crate::shared::GitTriggerPoint;
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -125,6 +126,9 @@ pub type GitCreatures = GitObjects<GitCreature, SavedCreature>;
 
 /// A `Door List` in either of its two forms.
 pub type GitDoors = GitObjects<GitDoor, SavedDoor>;
+
+/// A `Placeable List` in either of its two forms.
+pub type GitPlaceables = GitObjects<GitPlaceable, SavedPlaceable>;
 
 /// A creature instance placed in the area (struct type 4).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -965,8 +969,8 @@ pub struct Git {
     pub items: Vec<GitItem>,
     /// Door instances (`Door List`), in whichever form the file uses.
     pub doors: GitDoors,
-    /// Placeable instances (`Placeable List`).
-    pub placeables: Vec<GitPlaceable>,
+    /// Placeable instances (`Placeable List`), in whichever form the file uses.
+    pub placeables: GitPlaceables,
     /// Waypoint instances (`WaypointList`).
     pub waypoints: Vec<GitWaypoint>,
     /// Sound instances (`SoundList`).
@@ -1053,7 +1057,13 @@ impl Git {
                 GitDoor::from_gff_struct,
                 SavedDoor::from_struct,
             ),
-            placeables: read_list(root, "Placeable List", GitPlaceable::from_gff_struct),
+            placeables: read_objects(
+                root,
+                "Placeable List",
+                use_templates,
+                GitPlaceable::from_gff_struct,
+                SavedPlaceable::from_struct,
+            ),
             waypoints: read_list(root, "WaypointList", GitWaypoint::from_gff_struct),
             sounds: read_list(root, "SoundList", GitSound::from_gff_struct),
             triggers: read_list(root, "TriggerList", GitTrigger::from_gff_struct),
@@ -1125,11 +1135,12 @@ impl Git {
             GitDoor::to_gff_struct,
             SavedDoor::to_struct,
         );
-        write_list(
+        write_objects(
             &mut root,
             "Placeable List",
             &self.placeables,
             GitPlaceable::to_gff_struct,
+            SavedPlaceable::to_struct,
         );
         write_list(
             &mut root,
@@ -2316,7 +2327,11 @@ mod tests {
         let git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
 
         assert_eq!(git.placeables.len(), 1);
-        let p = &git.placeables[0];
+        let statics = git
+            .placeables
+            .as_static()
+            .expect("the fixture sets UseTemplates = 1");
+        let p = &statics[0];
         assert_eq!(p.template_resref, "plc_footlkr");
         assert!((p.bearing - 1.57).abs() < 0.01);
         assert!((p.x - 15.0).abs() < f32::EPSILON);

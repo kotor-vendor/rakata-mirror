@@ -32,38 +32,33 @@ use thiserror::Error;
 // Instance sub-types
 // =========================================================================
 
-/// The two forms a `Creature List` can take.
+/// The two forms an object list in a `GIT` can take.
 ///
-/// `UseTemplates` decides which. A module's static `.git` sets it to `1`: each
-/// element is a sparse placement carrying a `TemplateResRef`, and the engine
-/// loads the matching `.utc` and overlays the instance fields the element
-/// holds. A savegame `GIT` leaves it at `0`, and each element is a full
-/// self-contained snapshot read field by field, with no template to resolve.
-/// A field missing from a saved element falls back to the engine's hardcoded
-/// default rather than to a blueprint value.
+/// `UseTemplates` decides which, for every object list at once. A module's
+/// static `.git` sets it to `1`: each element is a sparse placement carrying
+/// a `TemplateResRef`, and the engine loads the matching blueprint and
+/// overlays the instance fields the element holds. A savegame `GIT` leaves it
+/// at `0`, and each element is a full self-contained snapshot read field by
+/// field, with no template to resolve. A field missing from a saved element
+/// falls back to the engine's hardcoded default rather than to a blueprint
+/// value.
 ///
 /// The flag is not kept as a separate field on [`Git`], because it describes
 /// exactly this choice and storing both would let them disagree.
 ///
-/// # The other object lists are not dispatched yet
+/// # Waypoints are the exception
 ///
-/// `UseTemplates` governs every object list, not only creatures, so doors,
-/// placeables, triggers, encounters, stores, sounds, items and area effects
-/// each have the same two forms. Only creatures are modelled in both so far.
-/// The rest are read as static placements whatever the flag says, which is
-/// wrong for a savegame `GIT`: a saved door comes back with an empty
-/// `TemplateResRef` rather than its saved state. Waypoints are the exception
-/// the engine itself makes, since `LoadWaypoints` ignores `UseTemplates` and
-/// always reads inline data.
+/// `LoadWaypoints` ignores `UseTemplates` and always reads inline data, so
+/// [`Git::waypoints`] is a plain [`Vec`] rather than one of these.
 #[derive(Debug, Clone, PartialEq)]
-pub enum GitCreatures {
-    /// `UseTemplates = 1`: sparse placements referencing `.utc` blueprints.
-    Static(Vec<GitCreature>),
+pub enum GitObjects<S, T> {
+    /// `UseTemplates = 1`: sparse placements referencing blueprints.
+    Static(Vec<S>),
     /// `UseTemplates = 0`: full snapshots, as a savegame stores them.
-    Saved(Vec<SavedCreature>),
+    Saved(Vec<T>),
 }
 
-impl Default for GitCreatures {
+impl<S, T> Default for GitObjects<S, T> {
     /// Matches the engine's loader default of `0` for an absent
     /// `UseTemplates`.
     fn default() -> Self {
@@ -71,14 +66,14 @@ impl Default for GitCreatures {
     }
 }
 
-impl GitCreatures {
+impl<S, T> GitObjects<S, T> {
     /// Returns whether this list references blueprints rather than carrying
     /// snapshots, which is what `UseTemplates` records.
     pub fn uses_templates(&self) -> bool {
         matches!(self, Self::Static(_))
     }
 
-    /// Returns the number of creature entries, whichever form they take.
+    /// Returns the number of entries, whichever form they take.
     pub fn len(&self) -> usize {
         match self {
             Self::Static(entries) => entries.len(),
@@ -86,13 +81,13 @@ impl GitCreatures {
         }
     }
 
-    /// Returns whether the list holds no creatures.
+    /// Returns whether the list holds no entries.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
     /// Returns the static placements, or `None` when the list is saved content.
-    pub fn as_static(&self) -> Option<&[GitCreature]> {
+    pub fn as_static(&self) -> Option<&[S]> {
         match self {
             Self::Static(entries) => Some(entries),
             Self::Saved(_) => None,
@@ -100,7 +95,7 @@ impl GitCreatures {
     }
 
     /// Returns the saved snapshots, or `None` when the list is static content.
-    pub fn as_saved(&self) -> Option<&[SavedCreature]> {
+    pub fn as_saved(&self) -> Option<&[T]> {
         match self {
             Self::Saved(entries) => Some(entries),
             Self::Static(_) => None,
@@ -108,7 +103,7 @@ impl GitCreatures {
     }
 
     /// Mutable view of the static placements, or `None` for saved content.
-    pub fn as_static_mut(&mut self) -> Option<&mut Vec<GitCreature>> {
+    pub fn as_static_mut(&mut self) -> Option<&mut Vec<S>> {
         match self {
             Self::Static(entries) => Some(entries),
             Self::Saved(_) => None,
@@ -116,13 +111,16 @@ impl GitCreatures {
     }
 
     /// Mutable view of the saved snapshots, or `None` for static content.
-    pub fn as_saved_mut(&mut self) -> Option<&mut Vec<SavedCreature>> {
+    pub fn as_saved_mut(&mut self) -> Option<&mut Vec<T>> {
         match self {
             Self::Saved(entries) => Some(entries),
             Self::Static(_) => None,
         }
     }
 }
+
+/// A `Creature List` in either of its two forms.
+pub type GitCreatures = GitObjects<GitCreature, SavedCreature>;
 
 /// A creature instance placed in the area (struct type 4).
 #[derive(Debug, Clone, PartialEq, Default)]

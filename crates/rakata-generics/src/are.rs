@@ -268,11 +268,24 @@ pub struct AreMiniGame {
     pub camera_view_angle: f32,
     /// Player sub-struct (`Player`).
     pub player: Option<AreMiniGamePlayer>,
-    /// Mouse axis settings (`Mouse`).
+    /// Mouse axis settings (`Mouse`), when the area carries the struct.
     ///
-    /// A sibling of `Player`, not a child of it. Only one vanilla minigame
-    /// area carries the struct at all.
-    pub mouse: AreMiniGameMouse,
+    /// A sibling of `Player`, not a child of it. One vanilla minigame area of
+    /// four has it.
+    ///
+    /// [`Option`] rather than a defaulted value, because presence and default
+    /// are different questions for a struct. A default answers what the
+    /// engine substitutes for an absent scalar; it says nothing about whether
+    /// a nested struct exists. Materialising an all-zero `Mouse` for the
+    /// three files without one and then writing it back would invent
+    /// structure those files never had. `MiniGame` itself is an `Option` on
+    /// [`Are`] for the same reason, so this matches the convention already in
+    /// place rather than adding a second one.
+    ///
+    /// What the engine does with an absent `Mouse` is untraced, which is the
+    /// argument for `Option` rather than against it: preserving the file's
+    /// actual state invents nothing under that ignorance.
+    pub mouse: Option<AreMiniGameMouse>,
     /// Enemy list (`Enemies`), a sibling of `Player`.
     pub enemies: Vec<AreMiniGameEnemy>,
     /// Obstacle list (`Obstacles`), a sibling of `Player`.
@@ -294,7 +307,7 @@ impl Default for AreMiniGame {
             near_clip: 0.1,
             camera_view_angle: 65.0,
             player: None,
-            mouse: AreMiniGameMouse::default(),
+            mouse: None,
             enemies: Vec::new(),
             obstacles: Vec::new(),
         }
@@ -320,14 +333,14 @@ impl AreMiniGame {
         // one file that has it; its loader path is untraced, so the level is
         // data-attested rather than engine-attested.
         let mouse = match structure.field("Mouse") {
-            Some(GffValue::Struct(s)) => AreMiniGameMouse::from_struct(s),
+            Some(GffValue::Struct(s)) => Some(AreMiniGameMouse::from_struct(s)),
             Some(_) => {
                 return Err(AreError::TypeMismatch {
                     field: "MiniGame.Mouse",
                     expected: "Struct",
                 });
             }
-            None => AreMiniGameMouse::default(),
+            None => None,
         };
 
         let enemies = match structure.field("Enemies") {
@@ -413,11 +426,13 @@ impl AreMiniGame {
                 GffValue::Struct(Box::new(player.to_struct())),
             );
         }
-        upsert_field(
-            &mut s,
-            "Mouse",
-            GffValue::Struct(Box::new(self.mouse.to_struct())),
-        );
+        if let Some(mouse) = &self.mouse {
+            upsert_field(
+                &mut s,
+                "Mouse",
+                GffValue::Struct(Box::new(mouse.to_struct())),
+            );
+        }
         let enemy_structs: Vec<GffStruct> = self
             .enemies
             .iter()
@@ -2769,12 +2784,12 @@ mod tests {
                 camera_rotate: true,
             }),
             // Siblings of `Player`, matching where the files put them.
-            mouse: AreMiniGameMouse {
+            mouse: Some(AreMiniGameMouse {
                 axis_x: 1,
                 axis_y: 2,
                 flip_axis_x: true,
                 flip_axis_y: false,
-            },
+            }),
             enemies: vec![AreMiniGameEnemy {
                 models: Vec::new(),
                 track: ResRef::new("trk_enemy01").expect("valid test resref"),
@@ -2810,10 +2825,11 @@ mod tests {
         assert_eq!(player.track, "trk_race01");
         assert_eq!(player.camera, "cam_swoop");
         assert!(player.camera_rotate);
-        assert_eq!(mg_out.mouse.axis_x, 1);
-        assert_eq!(mg_out.mouse.axis_y, 2);
-        assert!(mg_out.mouse.flip_axis_x);
-        assert!(!mg_out.mouse.flip_axis_y);
+        let mouse = mg_out.mouse.as_ref().expect("Mouse must survive roundtrip");
+        assert_eq!(mouse.axis_x, 1);
+        assert_eq!(mouse.axis_y, 2);
+        assert!(mouse.flip_axis_x);
+        assert!(!mouse.flip_axis_y);
         assert_eq!(mg_out.enemies.len(), 1);
         assert!(mg_out.enemies[0].models.is_empty());
         assert_eq!(mg_out.enemies[0].track, "trk_enemy01");
@@ -2844,5 +2860,26 @@ mod tests {
                 "{label} must not be written under Player"
             );
         }
+    }
+
+    #[test]
+    fn an_area_without_a_mouse_struct_does_not_gain_one() {
+        // Three of the four vanilla minigame areas carry no `Mouse`. Writing
+        // an all-zero one back would invent structure they never had, which a
+        // defaulted field rather than an `Option` would do silently.
+        let mut are = Are::new();
+        are.mini_game = Some(AreMiniGame {
+            mouse: None,
+            ..AreMiniGame::default()
+        });
+
+        let encoded = are.to_gff();
+        let Some(GffValue::Struct(mini_game)) = encoded.root.field("MiniGame") else {
+            panic!("MiniGame must be a struct");
+        };
+        assert!(mini_game.field("Mouse").is_none());
+
+        let reparsed = Are::from_gff(&encoded).expect("parses");
+        assert!(reparsed.mini_game.expect("minigame").mouse.is_none());
     }
 }

@@ -19,6 +19,7 @@ Rakata maps a Game Instance Template into the `rakata_generics::Git` struct. The
 | **Root Behavior** | Template-versus-inline loading mode and the live weather state | `UseTemplates`, `CurrentWeather`, `WeatherStarted` |
 | **Object Instance Lists** | One list per entity class, placing creatures, doors, placeables, triggers, sounds, encounters, waypoints, stores, items, cameras, and area effects | `Creature List`, `Door List`, `TriggerList`, `SoundList` |
 | **Per-Instance Placement** | Each element's template reference, position, and orientation (field naming varies by entity class; see below) | `TemplateResRef`, `XPosition`, `Bearing`, `ObjectId` |
+| **Saved Snapshots** | The full inline object each list holds instead when `UseTemplates = 0`, as a savegame GIT stores it | `SavedCreature`, `SavedDoor`, `SavedPlaceable`, `SavedTrigger` |
 | **Area Singletons** | The stealth and ambient-audio state struct, plus the save-only minimap exploration blob | `AreaProperties`, `AreaMap` |
 
 `rakata-lint` validates these fields against the engine constraints documented below.
@@ -49,6 +50,28 @@ Notably, `UseTemplates` itself has no save-writer path at all: `SaveGIT` never e
 > A module's static `.git` sets `UseTemplates = 1`: each object element is a *sparse* placement that carries a `TemplateResRef`, and the engine loads the matching blueprint (`.utc`/`.utd`/`.utp`/`.utt`/...) and overlays the few instance fields the element holds. A **savegame** GIT (bundled inside `SAVEGAME.sav`) instead sets `UseTemplates = 0`: each element is a *full self-contained snapshot* read field by field, with no `TemplateResRef` and no blueprint load. A field missing from a `UseTemplates = 0` element resolves to the engine's hardcoded default, not to a blueprint. See the [Save Game Deep Dive](../../internals/save_deep_dive.md) for how savegames bundle and read these GITs.
 >
 > One object type is effectively savegame-only: area-of-effect objects (`AreaEffectList`) are runtime spell/ability effects with no template (note their absence from the GIT-006 `TemplateResRef` set below), so they appear in savegame GITs rather than static module layouts.
+
+#### How Rakata Models the Two Forms
+
+Each dispatching list is a `GitObjects<Static, Saved>`: `Static` for `UseTemplates = 1` placements, `Saved` for `UseTemplates = 0` snapshots. The flag is not kept as a separate field on `Git`, because the enum already records the choice and storing both would let them disagree.
+
+| List | Static form | Saved form |
+|---|---|---|
+| `Creature List` | `GitCreature` | `SavedCreature` |
+| `Door List` | `GitDoor` | `SavedDoor` |
+| `Placeable List` | `GitPlaceable` | `SavedPlaceable` |
+| `TriggerList` | `GitTrigger` | `SavedTrigger` |
+| `StoreList` | `GitStore` | `SavedStore` |
+| `SoundList` | `GitSound` | `SavedSound` |
+| `List` (items) | `GitItem` | `SavedItem` |
+
+Three lists sit outside that shape:
+
+*   **`WaypointList`** is a plain `Vec<GitWaypoint>`, because `LoadWaypoints` ignores the flag entirely and there is only ever one form to read.
+*   **`AreaEffectList`** is a plain `Vec<GitAreaEffect>`, because these objects have no blueprint at all, so the saved form is the only form.
+*   **`Encounter List`** is still read as static placements whatever the flag says, which is wrong for a savegame GIT. It is the one list whose saved field set is not modelled: no save in the fixture corpus carries an encounter, and unlike area effects its saved layout is not written down here either, so there would be nothing to check a model against.
+
+Saved snapshots are checked against the fixture save corpus rather than synthetic fixtures: every object of every modelled type is parsed, written back, and compared field by field against what the engine originally wrote. `AreaEffectList` is the exception, since no fixture save has one; its field set comes from the load and save behaviour documented below, and a test asserts the list is still empty so a corpus that grows one does not go unchecked.
 
 #### Field Naming Inconsistencies
 
@@ -132,13 +155,13 @@ Implemented under `rakata_lint::rules::git`.
 2. **GIT-002 (Camera Array Bounds):** Errors when `CameraList` contains 51 or more entries; triggers an immediate engine-level loader failure.
 3. **GIT-003 (Stealth Clamping):** Warns when `StealthXPCurrent > StealthXPMax`; the engine clamps on evaluation.
 4. **GIT-004 (Ambient Volume Truncation):** Warns when `AmbientSndDayVol` or `AmbientSndNitVol` are outside `0..=255`; the engine truncates to an 8-bit byte.
-5. **GIT-005 (Sound GeneratedType Truncation):** Warns when any sound's `GeneratedType` exceeds 255; the engine truncates to an 8-bit byte on save.
+5. **GIT-005 (Sound GeneratedType Truncation):** Warns when any sound's `GeneratedType` exceeds 255; the engine truncates to an 8-bit byte on save. Both forms of `SoundList` carry the field, so this one applies to savegame content as well as static.
 
 #### Phase 2 (resource existence, requires `LintContext`)
 
 Implemented under `rakata_lint::rules::git_range`.
 
-6. **GIT-006 (Template Resref Existence):** Warns when any per-instance `TemplateResRef` does not resolve to its expected typed template file: `CreatureList[].TemplateResRef` (.utc), `List[].TemplateResRef` (.uti, item instances), `Placeable List[].TemplateResRef` (.utp), `SoundList[].TemplateResRef` (.uts), `TriggerList[].TemplateResRef` (.utt), `StoreList[].ResRef` (.utm), and `Encounter List[].TemplateResRef` (.ute). Door and Waypoint instances are inlined and have no template; trigger `LinkedToModule` is deferred to Phase 3 cross-resource checks.
+6. **GIT-006 (Template Resref Existence):** Warns when any per-instance `TemplateResRef` does not resolve to its expected typed template file: `CreatureList[].TemplateResRef` (.utc), `List[].TemplateResRef` (.uti, item instances), `Placeable List[].TemplateResRef` (.utp), `SoundList[].TemplateResRef` (.uts), `TriggerList[].TemplateResRef` (.utt), `StoreList[].ResRef` (.utm), and `Encounter List[].TemplateResRef` (.ute). Door and Waypoint instances are inlined and have no template; trigger `LinkedToModule` is deferred to Phase 3 cross-resource checks. The rule only looks at the static form of each list, since a `UseTemplates = 0` snapshot has no resref to resolve in the first place.
 
 ---
 

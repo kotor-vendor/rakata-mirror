@@ -52,10 +52,13 @@ use thiserror::Error;
 /// The flag is not kept as a separate field on [`Git`], because it describes
 /// exactly this choice and storing both would let them disagree.
 ///
-/// # Waypoints are the exception
+/// # Three lists are not one of these
 ///
-/// `LoadWaypoints` ignores `UseTemplates` and always reads inline data, so
-/// [`Git::waypoints`] is a plain [`Vec`] rather than one of these.
+/// Waypoints, because `LoadWaypoints` ignores `UseTemplates` and always
+/// reads inline data, so there is nothing to select between. Area effects,
+/// because no loader in the binary opens a template for one, so that list is
+/// only ever the saved form. Encounters, because their saved field set is
+/// not modelled yet; see [`Git::encounters`] for why.
 #[derive(Debug, Clone, PartialEq)]
 pub enum GitObjects<S, T> {
     /// `UseTemplates = 1`: sparse placements referencing blueprints.

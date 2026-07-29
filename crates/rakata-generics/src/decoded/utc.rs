@@ -12,8 +12,7 @@
 //! and typed [`DecodedFeat`] variants over `FeatList`.
 
 use rakata_core::tables;
-use rakata_extract::TwoDaCache;
-use rakata_formats::twoda::TwoDa;
+use rakata_formats::twoda::{TwoDa, TwoDaSource};
 
 use crate::utc::{Utc, UtcClass, UtcEquipmentItem, UtcInventoryItem, UtcSpecialAbility};
 
@@ -889,9 +888,9 @@ pub struct UtcProjection<'a> {
 /// the typed-variant projection of `ClassList`.
 ///
 /// All query methods take `&self` and read from the cached resolution.
-/// The resolved view does not retain the [`TwoDaCache`] borrow once
-/// constructed; to query under a different scope, build a fresh
-/// resolve again from the same projection.
+/// The resolved view does not retain the [`TwoDaSource`] borrow
+/// once constructed; to query under a different scope, build a
+/// fresh resolve again from the same projection.
 #[derive(Debug)]
 pub struct UtcResolved<'a> {
     utc: &'a Utc,
@@ -1388,25 +1387,21 @@ impl<'a> UtcProjection<'a> {
     /// resolutions can be built from one projection, each capturing its
     /// own per-scope resolved data. The projection itself is
     /// unchanged and remains reusable across calls.
-    pub fn resolve(&self, cache: &mut TwoDaCache) -> UtcResolved<'a> {
+    pub fn resolve(&self, cache: &mut impl TwoDaSource) -> UtcResolved<'a> {
         let race_info = cache
             .twoda(tables::RACIALTYPES)
-            .ok()
             .and_then(|table| RaceInfo::from_row(table, self.utc.race_id));
         let appearance_info = cache
             .twoda(tables::APPEARANCE)
-            .ok()
             .and_then(|table| AppearanceInfo::from_row(table, self.utc.appearance_id));
         let portrait_info = cache
             .twoda(tables::PORTRAITS)
-            .ok()
             .and_then(|table| PortraitInfo::from_row(table, self.utc.portrait_id));
         let soundset_info = cache
             .twoda("soundset")
-            .ok()
             .and_then(|table| SoundsetInfo::from_row(table, self.utc.soundset_id));
         let decoded_classes = {
-            let classes_table = cache.twoda(tables::CLASSES).ok();
+            let classes_table = cache.twoda(tables::CLASSES);
             self.utc
                 .classes
                 .iter()
@@ -1414,7 +1409,7 @@ impl<'a> UtcProjection<'a> {
                 .collect()
         };
         let decoded_special_abilities = {
-            let spells_table = cache.twoda("spells").ok();
+            let spells_table = cache.twoda("spells");
             self.utc
                 .special_abilities
                 .iter()
@@ -1422,7 +1417,7 @@ impl<'a> UtcProjection<'a> {
                 .collect()
         };
         let decoded_feats = {
-            let feat_table = cache.twoda(tables::FEAT).ok();
+            let feat_table = cache.twoda(tables::FEAT);
             self.utc
                 .feats
                 .iter()
@@ -1591,7 +1586,7 @@ impl<'a> UtcResolved<'a> {
     /// exposing slot id + UTI resref + drop flag per entry.
     ///
     /// Resolution of each `resref` to a [`UtiResolved`] is a
-    /// cross-resource walk (it requires a [`GameVfs`] to fetch the
+    /// cross-resource walk (it needs a resource tree to fetch the
     /// referenced UTI's bytes) and lives in the cross-resource lint
     /// scope rather than in the UTC decoded view. This accessor
     /// exists so consumers can route equipment access through the
@@ -1600,7 +1595,6 @@ impl<'a> UtcResolved<'a> {
     /// slice from the source UTC.
     ///
     /// [`UtiResolved`]: super::uti::UtiResolved
-    /// [`GameVfs`]: rakata_extract::GameVfs
     pub fn equipment(&self) -> &[UtcEquipmentItem] {
         &self.utc.equipment
     }
@@ -1610,11 +1604,10 @@ impl<'a> UtcResolved<'a> {
     /// per entry.
     ///
     /// Same cross-resource caveat as [`Self::equipment`]: resolving
-    /// each `resref` to a [`UtiResolved`] requires a [`GameVfs`]
+    /// each `resref` to a [`UtiResolved`] needs a resource tree
     /// and lives in cross-resource lint scope.
     ///
     /// [`UtiResolved`]: super::uti::UtiResolved
-    /// [`GameVfs`]: rakata_extract::GameVfs
     pub fn inventory(&self) -> &[UtcInventoryItem] {
         &self.utc.inventory
     }
@@ -1943,7 +1936,7 @@ impl Utc {
     /// For multi-scope workflows (mod conflict analysis, vanilla vs
     /// modded diffs), call [`Utc::project`] once and
     /// [`UtcProjection::resolve`] per scope.
-    pub fn resolve(&self, cache: &mut TwoDaCache) -> UtcResolved<'_> {
+    pub fn resolve(&self, cache: &mut impl TwoDaSource) -> UtcResolved<'_> {
         self.project().resolve(cache)
     }
 }
@@ -1951,9 +1944,8 @@ impl Utc {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rakata_core::{ResourceType, ResourceTypeCode};
-    use rakata_extract::{GameVfs, OverrideSource};
-    use rakata_formats::twoda::{write_twoda_to_vec, TwoDaRow};
+    use crate::decoded::test_tables::TestTables;
+    use rakata_formats::twoda::TwoDaRow;
 
     fn label_only_2da(rows: &[(usize, &str)]) -> TwoDa {
         let max_row = rows.iter().map(|(idx, _)| *idx).max().unwrap_or(0);
@@ -1975,16 +1967,8 @@ mod tests {
         }
     }
 
-    fn add_2da_entry(overrides: &mut OverrideSource, name: &str, table: &TwoDa) {
-        let bytes = write_twoda_to_vec(table).expect("serialize 2da fixture");
-        overrides
-            .add_entry(
-                name,
-                ResourceTypeCode::from(ResourceType::TwoDa),
-                bytes,
-                "test",
-            )
-            .expect("add override entry");
+    fn add_2da_entry(tables: &mut TestTables, name: &str, table: &TwoDa) {
+        tables.insert(name, table);
     }
 
     #[test]
@@ -1997,23 +1981,20 @@ mod tests {
     #[test]
     fn resolve_returns_a_view_wrapping_the_source() {
         let utc = Utc::default();
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert!(std::ptr::eq(resolved.as_utc(), &utc));
     }
 
     #[test]
     fn sugar_resolve_matches_project_then_resolve() {
         let utc = Utc::default();
-        let resolver = GameVfs::new();
+        let mut sugar_tables = TestTables::new();
+        let mut explicit_tables = TestTables::new();
 
-        let mut sugar_cache = TwoDaCache::new(&resolver);
-        let sugar = utc.resolve(&mut sugar_cache);
-
-        let mut explicit_cache = TwoDaCache::new(&resolver);
-        let explicit = utc.project().resolve(&mut explicit_cache);
+        let sugar = utc.resolve(&mut sugar_tables);
+        let explicit = utc.project().resolve(&mut explicit_tables);
 
         assert!(std::ptr::eq(sugar.as_utc(), explicit.as_utc()));
     }
@@ -2021,14 +2002,13 @@ mod tests {
     #[test]
     fn one_projection_feeds_independent_resolutions() {
         let utc = Utc::default();
-        let resolver = GameVfs::new();
         let projection = utc.project();
 
-        let mut cache_a = TwoDaCache::new(&resolver);
-        let mut cache_b = TwoDaCache::new(&resolver);
+        let mut tables_a = TestTables::new();
+        let mut tables_b = TestTables::new();
 
-        let snap_a = projection.resolve(&mut cache_a);
-        let snap_b = projection.resolve(&mut cache_b);
+        let snap_a = projection.resolve(&mut tables_a);
+        let snap_b = projection.resolve(&mut tables_b);
 
         assert!(std::ptr::eq(snap_a.as_utc(), &utc));
         assert!(std::ptr::eq(snap_b.as_utc(), &utc));
@@ -2041,12 +2021,10 @@ mod tests {
             ..Utc::default()
         };
         let racialtypes = label_only_2da(&[(6, "Human")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "racialtypes", &racialtypes);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "racialtypes", &racialtypes);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert_eq!(resolved.race_label(), Some("Human"));
     }
 
@@ -2058,12 +2036,10 @@ mod tests {
             ..Utc::default()
         };
         let racialtypes = label_only_2da(&[(0, "Human"), (1, "Droid")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "racialtypes", &racialtypes);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "racialtypes", &racialtypes);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert!(resolved.race_label().is_none());
     }
 
@@ -2073,11 +2049,10 @@ mod tests {
             race_id: 6,
             ..Utc::default()
         };
-        // GameVfs knows nothing about racialtypes.2da.
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        // The source knows nothing about racialtypes.2da.
+        let mut tables = TestTables::new();
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert!(resolved.race_label().is_none());
     }
 
@@ -2092,14 +2067,12 @@ mod tests {
         let appearance = label_only_2da(&[(12, "Male_Caucasian_Tough")]);
         let portraits = label_only_2da(&[(34, "po_pmhc01")]);
         let soundset = label_only_2da(&[(56, "n_default")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "appearance", &appearance);
-        add_2da_entry(&mut overrides, "portraits", &portraits);
-        add_2da_entry(&mut overrides, "soundset", &soundset);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "appearance", &appearance);
+        add_2da_entry(&mut tables, "portraits", &portraits);
+        add_2da_entry(&mut tables, "soundset", &soundset);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert_eq!(resolved.appearance_label(), Some("Male_Caucasian_Tough"));
         assert_eq!(resolved.portrait_label(), Some("po_pmhc01"));
         assert_eq!(resolved.soundset_label(), Some("n_default"));
@@ -2111,10 +2084,9 @@ mod tests {
             alignment: 50,
             ..Utc::default()
         };
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert_eq!(resolved.alignment(), 50);
     }
 
@@ -2127,10 +2099,9 @@ mod tests {
             alignment: 200,
             ..Utc::default()
         };
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert_eq!(resolved.alignment(), 100);
     }
 
@@ -2173,12 +2144,10 @@ mod tests {
             (7, "ExpertDroid"),
             (8, "Minion"),
         ]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "classes", &classes);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "classes", &classes);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         let kinds: Vec<&str> = resolved
             .classes()
             .iter()
@@ -2221,12 +2190,10 @@ mod tests {
             ..Utc::default()
         };
         let classes = label_only_2da(&[(42, "JediGuardian")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "classes", &classes);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "classes", &classes);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         match &resolved.classes()[0] {
             DecodedClass::JediGuardian {
                 class_id, level, ..
@@ -2249,12 +2216,10 @@ mod tests {
             ..Utc::default()
         };
         let classes = label_only_2da(&[(9, "DarkJediMaster")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "classes", &classes);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "classes", &classes);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         match &resolved.classes()[0] {
             DecodedClass::Unknown {
                 class_id,
@@ -2279,12 +2244,10 @@ mod tests {
             ..Utc::default()
         };
         let classes = label_only_2da(&[(0, "Soldier")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "classes", &classes);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "classes", &classes);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         match &resolved.classes()[0] {
             DecodedClass::Unknown {
                 class_id,
@@ -2300,16 +2263,15 @@ mod tests {
 
     #[test]
     fn unknown_class_carries_no_label_when_classes_2da_unavailable() {
-        // GameVfs knows nothing about classes.2da; every entry
+        // The source knows nothing about classes.2da; every entry
         // surfaces as Unknown with no label.
         let utc = Utc {
             classes: vec![class_entry(3, 5, vec![])],
             ..Utc::default()
         };
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         match &resolved.classes()[0] {
             DecodedClass::Unknown {
                 class_id,
@@ -2332,12 +2294,10 @@ mod tests {
             ..Utc::default()
         };
         let classes = label_only_2da(&[(4, "JediConsular")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "classes", &classes);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "classes", &classes);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         // Duplicates are preserved (vanilla data can stack the same
         // power id) and order matches the source Vec.
         assert_eq!(resolved.classes()[0].powers(), &[100, 200, 50, 200]);
@@ -2357,12 +2317,10 @@ mod tests {
             ..Utc::default()
         };
         let classes = label_only_2da(&[(0, ""), (3, "JediGuardian"), (5, "JediSentinel")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "classes", &classes);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "classes", &classes);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert_eq!(resolved.total_level(), 26);
     }
 
@@ -2378,21 +2336,17 @@ mod tests {
         };
 
         let vanilla_classes = label_only_2da(&[(3, "JediGuardian")]);
-        let mut vanilla_overrides = OverrideSource::new();
-        add_2da_entry(&mut vanilla_overrides, "classes", &vanilla_classes);
-        let vanilla_resolver = GameVfs::new().with_override(vanilla_overrides);
+        let mut vanilla_tables = TestTables::new();
+        add_2da_entry(&mut vanilla_tables, "classes", &vanilla_classes);
 
         let mod_classes = label_only_2da(&[(3, "MandalorianWarrior")]);
-        let mut mod_overrides = OverrideSource::new();
-        add_2da_entry(&mut mod_overrides, "classes", &mod_classes);
-        let mod_resolver = GameVfs::new().with_override(mod_overrides);
+        let mut mod_tables = TestTables::new();
+        add_2da_entry(&mut mod_tables, "classes", &mod_classes);
 
         let projection = utc.project();
-        let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
-        let mut mod_cache = TwoDaCache::new(&mod_resolver);
 
-        let vanilla = projection.resolve(&mut vanilla_cache);
-        let modded = projection.resolve(&mut mod_cache);
+        let vanilla = projection.resolve(&mut vanilla_tables);
+        let modded = projection.resolve(&mut mod_tables);
 
         assert!(matches!(
             vanilla.classes()[0],
@@ -2419,10 +2373,9 @@ mod tests {
             inventory: vec![UtcInventoryItem::new(0, inv_resref)],
             ..Utc::default()
         };
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert_eq!(resolved.equipment().len(), 1);
         assert_eq!(resolved.equipment()[0].slot_id, 2);
         assert_eq!(resolved.equipment()[0].resref, equip_resref);
@@ -2461,12 +2414,10 @@ mod tests {
             ],
             ..Utc::default()
         };
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "spells", &vanilla_spells_2da());
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "spells", &vanilla_spells_2da());
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert!(matches!(
             resolved.special_abilities()[0],
             DecodedSpecialAbility::BodyFuel { .. }
@@ -2489,12 +2440,10 @@ mod tests {
             special_abilities: (0..5).map(|_| ability_entry(52, 0, 1)).collect(),
             ..Utc::default()
         };
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "spells", &vanilla_spells_2da());
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "spells", &vanilla_spells_2da());
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert_eq!(resolved.special_abilities().len(), 5);
         for entry in resolved.special_abilities() {
             assert!(matches!(entry, DecodedSpecialAbility::BodyFuel { .. }));
@@ -2510,12 +2459,10 @@ mod tests {
             special_abilities: vec![ability_entry(299, 1, 1)],
             ..Utc::default()
         };
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "spells", &vanilla_spells_2da());
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "spells", &vanilla_spells_2da());
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         match &resolved.special_abilities()[0] {
             DecodedSpecialAbility::Unknown {
                 spell_id,
@@ -2535,10 +2482,9 @@ mod tests {
     #[test]
     fn empty_special_ability_list_decodes_to_empty_slice() {
         let utc = Utc::default();
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert!(resolved.special_abilities().is_empty());
     }
 
@@ -2568,21 +2514,19 @@ mod tests {
         ])
     }
 
-    fn vanilla_class_cache(overrides: &mut OverrideSource) {
+    fn vanilla_class_cache(tables: &mut TestTables) {
         let classes = vanilla_classes_2da();
-        add_2da_entry(overrides, "classes", &classes);
+        add_2da_entry(tables, "classes", &classes);
     }
 
     #[test]
     fn is_force_user_matches_any_jedi_class() {
         for jedi_id in [3, 4, 5] {
             let utc = utc_with_classes(&[jedi_id]);
-            let mut overrides = OverrideSource::new();
-            vanilla_class_cache(&mut overrides);
-            let resolver = GameVfs::new().with_override(overrides);
-            let mut cache = TwoDaCache::new(&resolver);
+            let mut tables = TestTables::new();
+            vanilla_class_cache(&mut tables);
 
-            let resolved = utc.resolve(&mut cache);
+            let resolved = utc.resolve(&mut tables);
             assert!(
                 resolved.is_force_user(),
                 "class_id {jedi_id} should be a force user"
@@ -2594,12 +2538,10 @@ mod tests {
     fn is_force_user_false_for_non_jedi_classes() {
         for non_jedi_id in [0, 1, 2, 6, 7, 8] {
             let utc = utc_with_classes(&[non_jedi_id]);
-            let mut overrides = OverrideSource::new();
-            vanilla_class_cache(&mut overrides);
-            let resolver = GameVfs::new().with_override(overrides);
-            let mut cache = TwoDaCache::new(&resolver);
+            let mut tables = TestTables::new();
+            vanilla_class_cache(&mut tables);
 
-            let resolved = utc.resolve(&mut cache);
+            let resolved = utc.resolve(&mut tables);
             assert!(
                 !resolved.is_force_user(),
                 "class_id {non_jedi_id} should not be a force user"
@@ -2611,12 +2553,10 @@ mod tests {
     fn is_droid_matches_combat_and_expert_droid() {
         for droid_id in [6, 7] {
             let utc = utc_with_classes(&[droid_id]);
-            let mut overrides = OverrideSource::new();
-            vanilla_class_cache(&mut overrides);
-            let resolver = GameVfs::new().with_override(overrides);
-            let mut cache = TwoDaCache::new(&resolver);
+            let mut tables = TestTables::new();
+            vanilla_class_cache(&mut tables);
 
-            let resolved = utc.resolve(&mut cache);
+            let resolved = utc.resolve(&mut tables);
             assert!(resolved.is_droid(), "class_id {droid_id} should be a droid");
         }
     }
@@ -2625,12 +2565,10 @@ mod tests {
     fn is_droid_false_for_organic_classes() {
         for organic_id in [0, 1, 2, 3, 4, 5, 8] {
             let utc = utc_with_classes(&[organic_id]);
-            let mut overrides = OverrideSource::new();
-            vanilla_class_cache(&mut overrides);
-            let resolver = GameVfs::new().with_override(overrides);
-            let mut cache = TwoDaCache::new(&resolver);
+            let mut tables = TestTables::new();
+            vanilla_class_cache(&mut tables);
 
-            let resolved = utc.resolve(&mut cache);
+            let resolved = utc.resolve(&mut tables);
             assert!(
                 !resolved.is_droid(),
                 "class_id {organic_id} should not be a droid"
@@ -2641,12 +2579,10 @@ mod tests {
     #[test]
     fn has_class_matches_specific_typed_variants() {
         let utc = utc_with_classes(&[0, 3]);
-        let mut overrides = OverrideSource::new();
-        vanilla_class_cache(&mut overrides);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        vanilla_class_cache(&mut tables);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert!(resolved.has_class(ClassKindFilter::Soldier));
         assert!(resolved.has_class(ClassKindFilter::JediGuardian));
         assert!(!resolved.has_class(ClassKindFilter::Scout));
@@ -2658,12 +2594,10 @@ mod tests {
         // class_id 99 has no matching row; it surfaces as Unknown.
         // No typed-variant filter (or family filter) matches it.
         let utc = utc_with_classes(&[99]);
-        let mut overrides = OverrideSource::new();
-        vanilla_class_cache(&mut overrides);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        vanilla_class_cache(&mut tables);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert!(!resolved.has_class(ClassKindFilter::Soldier));
         assert!(!resolved.has_class(ClassKindFilter::AnyJedi));
         assert!(!resolved.has_class(ClassKindFilter::AnyDroid));
@@ -2674,10 +2608,9 @@ mod tests {
     #[test]
     fn empty_class_list_helpers_all_return_false() {
         let utc = Utc::default();
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert!(!resolved.is_force_user());
         assert!(!resolved.is_droid());
         assert!(!resolved.has_class(ClassKindFilter::JediGuardian));
@@ -2686,10 +2619,9 @@ mod tests {
     #[test]
     fn empty_class_list_decodes_to_empty_classes_slice() {
         let utc = Utc::default();
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert!(resolved.classes().is_empty());
         assert_eq!(resolved.total_level(), 0);
     }
@@ -2706,21 +2638,17 @@ mod tests {
         };
 
         let vanilla_races = label_only_2da(&[(6, "Human")]);
-        let mut vanilla_overrides = OverrideSource::new();
-        add_2da_entry(&mut vanilla_overrides, "racialtypes", &vanilla_races);
-        let vanilla_resolver = GameVfs::new().with_override(vanilla_overrides);
+        let mut vanilla_tables = TestTables::new();
+        add_2da_entry(&mut vanilla_tables, "racialtypes", &vanilla_races);
 
         let mod_races = label_only_2da(&[(6, "Mandalorian")]);
-        let mut mod_overrides = OverrideSource::new();
-        add_2da_entry(&mut mod_overrides, "racialtypes", &mod_races);
-        let mod_resolver = GameVfs::new().with_override(mod_overrides);
+        let mut mod_tables = TestTables::new();
+        add_2da_entry(&mut mod_tables, "racialtypes", &mod_races);
 
         let projection = utc.project();
-        let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
-        let mut mod_cache = TwoDaCache::new(&mod_resolver);
 
-        let vanilla = projection.resolve(&mut vanilla_cache);
-        let modded = projection.resolve(&mut mod_cache);
+        let vanilla = projection.resolve(&mut vanilla_tables);
+        let modded = projection.resolve(&mut mod_tables);
 
         assert_eq!(vanilla.race_label(), Some("Human"));
         assert_eq!(modded.race_label(), Some("Mandalorian"));
@@ -2873,12 +2801,10 @@ mod tests {
             feats: vec![4, 5, 6],
             ..Utc::default()
         };
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &weapon_feats_2da());
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
@@ -2894,12 +2820,10 @@ mod tests {
             feats: vec![39, 40, 41, 42, 43, 44, 45, 93],
             ..Utc::default()
         };
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &weapon_feats_2da());
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
@@ -2922,12 +2846,10 @@ mod tests {
             feats: vec![32, 33, 34, 35, 36, 37, 38],
             ..Utc::default()
         };
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &weapon_feats_2da());
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
@@ -3010,12 +2932,10 @@ mod tests {
             ],
             ..Utc::default()
         };
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &long_tail_feats_2da());
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &long_tail_feats_2da());
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
@@ -3078,12 +2998,10 @@ mod tests {
             ],
             ..Utc::default()
         };
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &survival_feats_2da());
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &survival_feats_2da());
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
@@ -3138,12 +3056,10 @@ mod tests {
             ],
             ..Utc::default()
         };
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &force_feats_2da());
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &force_feats_2da());
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
@@ -3178,12 +3094,10 @@ mod tests {
             ],
             ..Utc::default()
         };
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &combat_feats_2da());
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &combat_feats_2da());
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
@@ -3219,12 +3133,10 @@ mod tests {
             feats: vec![46, 47, 48, 49, 50, 51, 52],
             ..Utc::default()
         };
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &weapon_feats_2da());
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         let kinds: Vec<&str> = resolved.feats().iter().map(feat_kind_label).collect();
         assert_eq!(
             kinds,
@@ -3251,12 +3163,10 @@ mod tests {
             ..Utc::default()
         };
         let feat = label_only_2da(&[(500, "ARMOUR_PROF_LIGHT")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &feat);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &feat);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         match &resolved.feats()[0] {
             DecodedFeat::ArmourProfLight { feat_id } => {
                 // feat_id preserved from the source GFF, not from
@@ -3276,12 +3186,10 @@ mod tests {
             ..Utc::default()
         };
         let feat = label_only_2da(&[(5000, "MOD_MYSTERY_FEAT")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &feat);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &feat);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         match &resolved.feats()[0] {
             DecodedFeat::Unknown {
                 feat_id,
@@ -3303,12 +3211,10 @@ mod tests {
             ..Utc::default()
         };
         let feat = label_only_2da(&[(0, ""), (1, "ADVANCED_JEDI_DEFENSE")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &feat);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &feat);
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         match &resolved.feats()[0] {
             DecodedFeat::Unknown {
                 feat_id,
@@ -3323,17 +3229,16 @@ mod tests {
 
     #[test]
     fn feat_decodes_to_unknown_with_no_label_when_feat_2da_unavailable() {
-        // GameVfs knows nothing about feat.2da; every entry surfaces
+        // The source knows nothing about feat.2da; every entry surfaces
         // as Unknown with no label regardless of whether the id maps
         // to a typed variant under a resolved table.
         let utc = Utc {
             feats: vec![5, 93],
             ..Utc::default()
         };
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         for entry in resolved.feats() {
             match entry {
                 DecodedFeat::Unknown { feat_label, .. } => assert!(feat_label.is_none()),
@@ -3345,10 +3250,9 @@ mod tests {
     #[test]
     fn empty_feat_list_decodes_to_empty_slice() {
         let utc = Utc::default();
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert!(resolved.feats().is_empty());
     }
 
@@ -3371,12 +3275,10 @@ mod tests {
             feats: vec![5, 5, 5],
             ..Utc::default()
         };
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &weapon_feats_2da());
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &weapon_feats_2da());
 
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
         assert_eq!(resolved.feats().len(), 3);
         for entry in resolved.feats() {
             assert!(matches!(entry, DecodedFeat::ArmourProfLight { feat_id: 5 }));
@@ -3394,21 +3296,17 @@ mod tests {
             ..Utc::default()
         };
 
-        let mut vanilla_overrides = OverrideSource::new();
-        add_2da_entry(&mut vanilla_overrides, "feat", &weapon_feats_2da());
-        let vanilla_resolver = GameVfs::new().with_override(vanilla_overrides);
+        let mut vanilla_tables = TestTables::new();
+        add_2da_entry(&mut vanilla_tables, "feat", &weapon_feats_2da());
 
         let mod_feat = label_only_2da(&[(5, "MOD_FIBER_ARMOUR")]);
-        let mut mod_overrides = OverrideSource::new();
-        add_2da_entry(&mut mod_overrides, "feat", &mod_feat);
-        let mod_resolver = GameVfs::new().with_override(mod_overrides);
+        let mut mod_tables = TestTables::new();
+        add_2da_entry(&mut mod_tables, "feat", &mod_feat);
 
         let projection = utc.project();
-        let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
-        let mut mod_cache = TwoDaCache::new(&mod_resolver);
 
-        let vanilla = projection.resolve(&mut vanilla_cache);
-        let modded = projection.resolve(&mut mod_cache);
+        let vanilla = projection.resolve(&mut vanilla_tables);
+        let modded = projection.resolve(&mut mod_tables);
 
         assert!(matches!(
             vanilla.feats()[0],
@@ -3432,7 +3330,7 @@ mod tests {
     fn has_feat_matches_each_family_filter() {
         // One UTC carrying a representative feat per family, then
         // every family filter is asserted to flip.
-        let mut overrides = OverrideSource::new();
+        let mut tables = TestTables::new();
         // Merge fixtures so a single 2DA covers every label the
         // dispatch tests below need.
         let combined = label_only_2da(&[
@@ -3462,8 +3360,7 @@ mod tests {
             (54, "XXXX_GUARD_STANCE"),
             (72, "XXXX_SKILL_FOCUS_AWARENESS"),
         ]);
-        add_2da_entry(&mut overrides, "feat", &combined);
-        let resolver = GameVfs::new().with_override(overrides);
+        add_2da_entry(&mut tables, "feat", &combined);
 
         let utc = Utc {
             feats: vec![
@@ -3472,8 +3369,7 @@ mod tests {
             ],
             ..Utc::default()
         };
-        let mut cache = TwoDaCache::new(&resolver);
-        let resolved = utc.resolve(&mut cache);
+        let resolved = utc.resolve(&mut tables);
 
         let cases = [
             (FeatKindFilter::AnyArmourProficiency, true),
@@ -3514,9 +3410,8 @@ mod tests {
     #[test]
     fn has_feat_returns_false_for_empty_feat_list() {
         let utc = Utc::default();
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
-        let resolved = utc.resolve(&mut cache);
+        let mut tables = TestTables::new();
+        let resolved = utc.resolve(&mut tables);
         for filter in [
             FeatKindFilter::AnyArmourProficiency,
             FeatKindFilter::AnyPowerAttack,
@@ -3537,11 +3432,9 @@ mod tests {
             ..Utc::default()
         };
         let feat = label_only_2da(&[(5000, "MOD_POWER_ATTACK_REWORK")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &feat);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
-        let resolved = utc.resolve(&mut cache);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &feat);
+        let resolved = utc.resolve(&mut tables);
 
         assert!(matches!(resolved.feats()[0], DecodedFeat::Unknown { .. }));
         assert!(!resolved.has_feat(FeatKindFilter::AnyPowerAttack));
@@ -3558,11 +3451,9 @@ mod tests {
             ..Utc::default()
         };
         let feat = label_only_2da(&[(28, "POWER_ATTACK")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "feat", &feat);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
-        let resolved = utc.resolve(&mut cache);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "feat", &feat);
+        let resolved = utc.resolve(&mut tables);
 
         assert!(resolved.has_feat(FeatKindFilter::AnyPowerAttack));
         assert!(!resolved.has_feat(FeatKindFilter::AnyPowerBlast));

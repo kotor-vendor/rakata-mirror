@@ -19,7 +19,7 @@ mod gff_helpers;
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
-/// GameVfs-backed decoded views over typed generic models.
+/// Table-backed decoded views over typed generic models.
 pub mod decoded;
 /// Typed DLG (`.dlg`) model and conversion helpers.
 pub mod dlg;

@@ -2789,7 +2789,6 @@ name = "rakata-generics"
 version = "0.3.0"
 dependencies = [
  "rakata-core",
- "rakata-extract",
  "rakata-formats",
  "thiserror 2.0.18",
  "tracing",

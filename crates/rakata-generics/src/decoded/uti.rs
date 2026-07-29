@@ -1,9 +1,9 @@
-//! GameVfs-backed decoded views over typed generic models.
+//! Table-backed decoded views over typed generic models.
 //!
 //! Typed generic structs (`Uti`, `Utc`, ...) expose engine integers
 //! verbatim because the on-disk format does. This module layers a
-//! decoded view on top: callers borrow a [`TwoDaCache`] and ask for
-//! `view = thing.resolve(&mut cache)`, then query the view with
+//! decoded view on top: callers hand in a [`TwoDaSource`] and ask
+//! for `view = thing.resolve(&mut tables)`, then query the view with
 //! semantics-bearing methods (e.g. `view.is_weapon()`,
 //! `view.damage_bonuses()`). The resolved view is built by composing a
 //! cheap projection with a per-scope resolution step; see
@@ -12,8 +12,8 @@
 //!
 //! ## Mod-friendliness
 //!
-//! Decoding reads against the user's actually-loaded 2DA tables via
-//! the [`GameVfs`](rakata_extract::GameVfs) the cache borrows.
+//! Decoding reads against whatever tables the caller hands in, which
+//! against a live install means the user's actually-loaded 2DAs.
 //! Properties whose `PropertyName` does not resolve in
 //! `itempropdef.2da` round-trip into [`DecodedProperty::Unknown`]
 //! with `property_label = None`; properties whose row exists but
@@ -24,8 +24,7 @@
 //! downgraded to `Unknown`.
 
 use rakata_core::tables;
-use rakata_extract::TwoDaCache;
-use rakata_formats::twoda::TwoDa;
+use rakata_formats::twoda::{TwoDa, TwoDaSource};
 
 use crate::uti::{Uti, UtiProperty};
 
@@ -875,7 +874,7 @@ impl DecodedProperty {
     /// (e.g. `"Acid"` from `iprp_damagecost.2da`), not a TLK-resolved
     /// display name. Tooling that needs the localized display name
     /// must resolve the `Name` column against a talktable separately.
-    pub fn subtype_label(&self, cache: &mut TwoDaCache) -> Option<String> {
+    pub fn subtype_label(&self, cache: &mut impl TwoDaSource) -> Option<String> {
         let (property_id, subtype) = match self {
             DecodedProperty::AbilityBonus {
                 property_id,
@@ -1084,7 +1083,7 @@ impl DecodedProperty {
             } => (*property_id, *subtype),
         };
         let subtype_resref = {
-            let propdef = cache.twoda(tables::ITEMPROPDEF).ok()?;
+            let propdef = cache.twoda(tables::ITEMPROPDEF)?;
             propdef
                 .cell(usize::from(property_id), "SubTypeResRef")?
                 .to_string()
@@ -1092,7 +1091,7 @@ impl DecodedProperty {
         if subtype_resref.is_empty() {
             return None;
         }
-        let subtype_table = cache.twoda(&subtype_resref).ok()?;
+        let subtype_table = cache.twoda(&subtype_resref)?;
         subtype_table
             .cell(usize::from(subtype), "label")
             .map(str::to_string)
@@ -1127,9 +1126,9 @@ pub struct UtiProjection<'a> {
 /// view's query methods need.
 ///
 /// All query methods take `&self` and read from this cached resolution.
-/// The resolved view does not retain the [`TwoDaCache`] borrow once
-/// constructed; to query under a different scope, build a fresh
-/// resolve again from the same projection.
+/// The resolved view does not retain the [`TwoDaSource`] borrow
+/// once constructed; to query under a different scope, build a
+/// fresh resolve again from the same projection.
 ///
 /// Combat / equip queries (`is_weapon`, `is_consumable`,
 /// `equip_slot_mask`, `model_type`) read against a cached
@@ -1215,7 +1214,7 @@ fn parse_hex_u32_cell(table: &TwoDa, row: usize, column: &str) -> Option<u32> {
 /// failed lookups (missing 2DA, out-of-range row, unparseable cell).
 /// The per-kind recipe follows the "Cost-Table Magnitude Resolution"
 /// subsection of `docs/src/formats/gff/uti.md`.
-fn resolve_magnitude(prop: &DecodedProperty, cache: &mut TwoDaCache) -> Option<i32> {
+fn resolve_magnitude(prop: &DecodedProperty, cache: &mut impl TwoDaSource) -> Option<i32> {
     match prop {
         // Bypass handler per the audit: ApplyDamageBonus reads
         // CostValue directly as the damage amount with no per-cost
@@ -1227,7 +1226,7 @@ fn resolve_magnitude(prop: &DecodedProperty, cache: &mut TwoDaCache) -> Option<i
         // ignored by the handler, so the lookup table is fixed here
         // too.
         DecodedProperty::AbilityBonus { cost_value, .. } => {
-            let table = cache.twoda("iprp_bonuscost").ok()?;
+            let table = cache.twoda("iprp_bonuscost")?;
             parse_i32_cell(table, usize::from(*cost_value), "Value")
         }
         // ApplyDamageImmunity reads the cost-table index from each
@@ -1251,7 +1250,7 @@ fn resolve_magnitude(prop: &DecodedProperty, cache: &mut TwoDaCache) -> Option<i
 /// resref; that table's row at `cost_value`, column `column`, holds
 /// the magnitude. Any missing link in the chain surfaces as `None`.
 fn resolve_dynamic_magnitude(
-    cache: &mut TwoDaCache,
+    cache: &mut impl TwoDaSource,
     cost_table: u8,
     cost_value: u16,
     column: &str,
@@ -1261,7 +1260,7 @@ fn resolve_dynamic_magnitude(
     // would otherwise alias the cache mutation that loads the
     // per-cost table.
     let cost_2da_name = {
-        let costtable = cache.twoda("iprp_costtable").ok()?;
+        let costtable = cache.twoda("iprp_costtable")?;
         costtable
             .cell(usize::from(cost_table), "Name")?
             .trim()
@@ -1270,7 +1269,7 @@ fn resolve_dynamic_magnitude(
     if cost_2da_name.is_empty() {
         return None;
     }
-    let table = cache.twoda(&cost_2da_name).ok()?;
+    let table = cache.twoda(&cost_2da_name)?;
     parse_i32_cell(table, usize::from(cost_value), column)
 }
 
@@ -1304,10 +1303,9 @@ impl<'a> UtiProjection<'a> {
     /// Multiple resolutions can be built from one projection, each
     /// capturing its own per-scope resolved data. The projection
     /// itself is unchanged and remains reusable across calls.
-    pub fn resolve(&self, cache: &mut TwoDaCache) -> UtiResolved<'a> {
+    pub fn resolve(&self, cache: &mut impl TwoDaSource) -> UtiResolved<'a> {
         let base_item_info = cache
             .twoda(tables::BASEITEMS)
-            .ok()
             .and_then(|table| BaseItemInfo::from_row(table, self.uti.base_item));
         let resolved_magnitudes = self
             .decoded_properties
@@ -1624,12 +1622,12 @@ impl Uti {
     /// modded diffs), call [`Uti::project`] once and
     /// [`UtiProjection::resolve`] per scope so the typed-variant
     /// dispatch is not redone for each context.
-    pub fn resolve(&self, cache: &mut TwoDaCache) -> UtiResolved<'_> {
+    pub fn resolve(&self, cache: &mut impl TwoDaSource) -> UtiResolved<'_> {
         // Inner block releases the itempropdef borrow before
         // `UtiProjection::resolve` re-borrows the cache for
         // baseitems.
         let projection = {
-            let propdef = cache.twoda(tables::ITEMPROPDEF).ok();
+            let propdef = cache.twoda(tables::ITEMPROPDEF);
             self.project(propdef)
         };
         projection.resolve(cache)
@@ -1949,10 +1947,9 @@ fn active_uses_per_day(raw: Option<u8>) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::decoded::test_tables::TestTables;
     use crate::uti::UtiProperty;
-    use rakata_core::{ResourceType, ResourceTypeCode};
-    use rakata_extract::{GameVfs, OverrideSource};
-    use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
+    use rakata_formats::twoda::{TwoDa, TwoDaRow};
 
     fn property(property_name: u16, subtype: u16) -> UtiProperty {
         UtiProperty {
@@ -1989,30 +1986,15 @@ mod tests {
         }
     }
 
-    fn override_with_2da(name: &str, table: &TwoDa) -> OverrideSource {
-        let bytes = write_twoda_to_vec(table).expect("write 2da fixture");
-        let mut overrides = OverrideSource::new();
-        overrides
-            .add_entry(
-                name,
-                ResourceTypeCode::from(ResourceType::TwoDa),
-                bytes,
-                "test",
-            )
-            .expect("add override entry");
-        overrides
-    }
-
     #[test]
     fn decodes_every_property_into_unknown_variant() {
         let uti = Uti {
             properties: vec![property(0, 1), property(7, 12), property(45, 0)],
             ..Uti::default()
         };
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
         assert_eq!(view.properties().len(), 3);
         assert!(view
             .decoded_properties
@@ -2034,10 +2016,9 @@ mod tests {
             properties: vec![shaped.clone()],
             ..Uti::default()
         };
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
         let DecodedProperty::Unknown {
             property_id,
             subtype,
@@ -2063,15 +2044,13 @@ mod tests {
         // Synthetic labels with no matching typed routing arm; both
         // properties end up in `Unknown` carrying the resolved label.
         let table = itempropdef_with_labels(&[(0, "Test_Kind_A"), (7, "Test_Kind_B")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(7, 0), property(0, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown variant for synthetic label");
@@ -2089,15 +2068,13 @@ mod tests {
         // the last row, so the label resolves to None and decode
         // routes to Unknown.
         let table = itempropdef_with_labels(&[(0, "Test_Kind_A"), (1, "Test_Kind_B")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(99, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown variant for absent row");
@@ -2109,14 +2086,13 @@ mod tests {
     fn property_label_is_none_when_itempropdef_is_missing() {
         // No source contains itempropdef.2da. Decode succeeds, every
         // property routes to Unknown with label = None.
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
         let uti = Uti {
             properties: vec![property(0, 0), property(7, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         for prop in view.properties() {
             let DecodedProperty::Unknown { property_label, .. } = prop else {
@@ -2132,15 +2108,13 @@ mod tests {
         // matches no typed routing arm. Decode produces Unknown with
         // the mod's label preserved.
         let table = itempropdef_with_labels(&[(200, "FakeMod_GrantsCookies")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(200, 5)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::Unknown {
             property_id,
@@ -2159,10 +2133,9 @@ mod tests {
     #[test]
     fn empty_property_list_decodes_to_empty_view() {
         let uti = Uti::default();
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
         assert!(view.properties().is_empty());
     }
 
@@ -2172,9 +2145,7 @@ mod tests {
         // decoder routes that property to the typed AbilityBonus
         // variant rather than Unknown.
         let table = itempropdef_with_labels(&[(0, "Ability")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut shaped = property(0, 2);
         shaped.cost_table = 1;
@@ -2183,7 +2154,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::AbilityBonus {
             property_id,
@@ -2206,15 +2177,13 @@ mod tests {
         // range. The decode still routes to AbilityBonus and the raw
         // subtype id passes through.
         let table = itempropdef_with_labels(&[(0, "Ability")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(0, 99)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::AbilityBonus { subtype_id, .. } = &view.properties()[0] else {
             panic!("expected AbilityBonus variant for mod-extended subtype");
@@ -2235,11 +2204,9 @@ mod tests {
             (4, "WIS"),
             (5, "CHA"),
         ]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_abilities", &abilities);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_abilities", &abilities);
 
         let prop = DecodedProperty::AbilityBonus {
             property_id: 0,
@@ -2247,7 +2214,7 @@ mod tests {
             cost_table: 0,
             cost_value: 0,
         };
-        assert_eq!(prop.subtype_label(&mut cache).as_deref(), Some("INT"));
+        assert_eq!(prop.subtype_label(&mut tables).as_deref(), Some("INT"));
     }
 
     #[test]
@@ -2256,9 +2223,7 @@ mod tests {
         // `ImprovedSavingThrows`. The decoder routes that property to
         // the typed SaveBonus variant rather than Unknown.
         let table = itempropdef_with_labels(&[(26, "ImprovedSavingThrows")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut shaped = property(26, 1);
         shaped.cost_table = 2;
@@ -2267,7 +2232,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::SaveBonus {
             property_id,
@@ -2290,15 +2255,13 @@ mod tests {
         // range. The decode still routes to SaveBonus and the raw
         // subtype id passes through.
         let table = itempropdef_with_labels(&[(26, "ImprovedSavingThrows")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(26, 200)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::SaveBonus { subtype_id, .. } = &view.properties()[0] else {
             panic!("expected SaveBonus variant for mod-extended subtype");
@@ -2320,9 +2283,7 @@ mod tests {
             (33, "ReducedSavingThrows"),
             (34, "ReducedSpecificSavingThrow"),
         ]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![
@@ -2333,7 +2294,7 @@ mod tests {
             ],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         assert!(matches!(
             view.properties()[0],
@@ -2360,11 +2321,9 @@ mod tests {
         let propdef =
             itempropdef_with_subtypes(&[(26, "ImprovedSavingThrows", "iprp_saveelement")]);
         let saveelement = subtype_2da(&[(0, "Universal"), (1, "Acid"), (2, "Cold")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_saveelement", &saveelement);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_saveelement", &saveelement);
 
         let prop = DecodedProperty::SaveBonus {
             property_id: 26,
@@ -2372,7 +2331,7 @@ mod tests {
             cost_table: 0,
             cost_value: 0,
         };
-        assert_eq!(prop.subtype_label(&mut cache).as_deref(), Some("Cold"));
+        assert_eq!(prop.subtype_label(&mut tables).as_deref(), Some("Cold"));
     }
 
     #[test]
@@ -2391,12 +2350,10 @@ mod tests {
         let saveelement = subtype_2da(&[(0, "Universal"), (1, "Acid"), (2, "Cold")]);
         let savingthrow = subtype_2da(&[(0, "Fortitude"), (1, "Reflex"), (2, "Will")]);
 
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_saveelement", &saveelement);
-        add_2da_entry(&mut overrides, "iprp_savingthrow", &savingthrow);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_saveelement", &saveelement);
+        add_2da_entry(&mut tables, "iprp_savingthrow", &savingthrow);
 
         let specific_bonus = DecodedProperty::SaveBonusSpecific {
             property_id: 27,
@@ -2405,7 +2362,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            specific_bonus.subtype_label(&mut cache).as_deref(),
+            specific_bonus.subtype_label(&mut tables).as_deref(),
             Some("Will")
         );
 
@@ -2416,7 +2373,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            universal_penalty.subtype_label(&mut cache).as_deref(),
+            universal_penalty.subtype_label(&mut tables).as_deref(),
             Some("Acid")
         );
 
@@ -2427,7 +2384,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            specific_penalty.subtype_label(&mut cache).as_deref(),
+            specific_penalty.subtype_label(&mut tables).as_deref(),
             Some("Fortitude")
         );
     }
@@ -2438,9 +2395,7 @@ mod tests {
         // decoder routes that property to the typed DamageBonus
         // variant rather than Unknown.
         let table = itempropdef_with_labels(&[(11, "Damage")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut shaped = property(11, 5);
         shaped.cost_table = 4;
@@ -2449,7 +2404,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::DamageBonus {
             property_id,
@@ -2476,15 +2431,13 @@ mod tests {
         // (row 13) now have their own typed variants and are covered
         // elsewhere; this test focuses on the prefix-trap case.
         let table = itempropdef_with_labels(&[(18, "Damage_Vulnerability")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(18, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown variant for `Damage_Vulnerability`");
@@ -2495,15 +2448,13 @@ mod tests {
     #[test]
     fn damage_immunity_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(14, "DamageImmunity")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(14, 7)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::DamageImmunity {
             property_id,
@@ -2522,15 +2473,13 @@ mod tests {
         // Vanilla label is `DamageResist` (no `-ance` suffix), and
         // that's what the decoder must match.
         let table = itempropdef_with_labels(&[(17, "DamageResist")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(17, 3)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::DamageResistance {
             property_id,
@@ -2551,15 +2500,13 @@ mod tests {
         // DamageResistance arm must not absorb it; the decoder routes
         // it to Unknown until it gets its own typed variant.
         let table = itempropdef_with_labels(&[(16, "DamageReduced")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(16, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown variant for `DamageReduced`");
@@ -2584,11 +2531,9 @@ mod tests {
             (5, "Acid"),
             (6, "Cold"),
         ]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_damagetype", &damagetype);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_damagetype", &damagetype);
 
         let bonus = DecodedProperty::DamageBonus {
             property_id: 11,
@@ -2596,7 +2541,7 @@ mod tests {
             cost_table: 0,
             cost_value: 0,
         };
-        assert_eq!(bonus.subtype_label(&mut cache).as_deref(), Some("Acid"));
+        assert_eq!(bonus.subtype_label(&mut tables).as_deref(), Some("Acid"));
 
         let immunity = DecodedProperty::DamageImmunity {
             property_id: 14,
@@ -2604,7 +2549,7 @@ mod tests {
             cost_table: 0,
             cost_value: 0,
         };
-        assert_eq!(immunity.subtype_label(&mut cache).as_deref(), Some("Cold"));
+        assert_eq!(immunity.subtype_label(&mut tables).as_deref(), Some("Cold"));
 
         let resistance = DecodedProperty::DamageResistance {
             property_id: 17,
@@ -2613,7 +2558,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            resistance.subtype_label(&mut cache).as_deref(),
+            resistance.subtype_label(&mut tables).as_deref(),
             Some("Slashing")
         );
     }
@@ -2625,9 +2570,7 @@ mod tests {
         // dimension; subtype_id is preserved for round-trip fidelity
         // even though the engine ignores it.
         let table = itempropdef_with_labels(&[(1, "Armor")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut shaped = property(1, 0);
         shaped.cost_table = 2;
@@ -2636,7 +2579,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::AcBonus {
             property_id,
@@ -2664,15 +2607,13 @@ mod tests {
             (3, "ArmorDamageType"),
             (4, "ArmorRacialGroup"),
         ]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(2, 0), property(3, 0), property(4, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         for prop in view.properties() {
             assert!(
@@ -2685,9 +2626,7 @@ mod tests {
     #[test]
     fn enhancement_bonus_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(5, "Enhancement")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut shaped = property(5, 0);
         shaped.cost_table = 2;
@@ -2696,7 +2635,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::EnhancementBonus {
             property_id,
@@ -2722,15 +2661,13 @@ mod tests {
             (6, "EnhancementAlignmentGroup"),
             (7, "EnhancementRacialGroup"),
         ]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(6, 0), property(7, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         assert!(matches!(
             view.properties()[0],
@@ -2749,9 +2686,7 @@ mod tests {
         // (which the engine consumes via iprp_paramtable.2da to convey
         // the effect's magnitude / DC / duration).
         let table = itempropdef_with_labels(&[(32, "OnHit")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut shaped = property(32, 4);
         shaped.cost_table = 25;
@@ -2762,7 +2697,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::OnHit {
             property_id,
@@ -2788,15 +2723,13 @@ mod tests {
         // Vanilla row 48 is `OnMonsterHit`, a related but distinct
         // kind that the OnHit arm must not absorb.
         let table = itempropdef_with_labels(&[(48, "OnMonsterHit")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(48, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown variant for `OnMonsterHit`");
@@ -2808,11 +2741,9 @@ mod tests {
     fn on_hit_subtype_label_resolves_via_iprp_onhit() {
         let propdef = itempropdef_with_subtypes(&[(32, "OnHit", "iprp_onhit")]);
         let onhit = subtype_2da(&[(0, "Sleep"), (1, "Daze"), (4, "Stun")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_onhit", &onhit);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_onhit", &onhit);
 
         let prop = DecodedProperty::OnHit {
             property_id: 32,
@@ -2822,7 +2753,7 @@ mod tests {
             param1: 0,
             param1_value: 0,
         };
-        assert_eq!(prop.subtype_label(&mut cache).as_deref(), Some("Stun"));
+        assert_eq!(prop.subtype_label(&mut tables).as_deref(), Some("Stun"));
     }
 
     #[test]
@@ -2831,9 +2762,7 @@ mod tests {
         // short-circuit to None rather than treating subtype_id=0 as a
         // valid row index against some unrelated table.
         let propdef = itempropdef_with_subtypes(&[(1, "Armor", "")]);
-        let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &propdef);
 
         let prop = DecodedProperty::AcBonus {
             property_id: 1,
@@ -2841,7 +2770,7 @@ mod tests {
             cost_table: 2,
             cost_value: 5,
         };
-        assert!(prop.subtype_label(&mut cache).is_none());
+        assert!(prop.subtype_label(&mut tables).is_none());
     }
 
     fn active_property(property_name: u16, subtype: u16) -> UtiProperty {
@@ -2861,9 +2790,7 @@ mod tests {
         // UsesPerDay omitted in the GFF, the active-property
         // defaults apply: useable = true, uses_per_day = None.
         let table = itempropdef_with_labels(&[(10, "CastSpell")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut shaped = active_property(10, 42);
         shaped.cost_table = 3;
@@ -2872,7 +2799,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::CastSpell {
             property_id,
@@ -2899,9 +2826,7 @@ mod tests {
         // Useable. An explicit `Useable=false` must pass through; the
         // engine treats the item as inactive in that case.
         let table = itempropdef_with_labels(&[(10, "CastSpell")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut shaped = active_property(10, 0);
         shaped.useable = Some(false);
@@ -2909,7 +2834,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::CastSpell { useable, .. } = &view.properties()[0] else {
             panic!("expected CastSpell variant");
@@ -2923,9 +2848,7 @@ mod tests {
         // omitted UsesPerDay and an explicit `0xFF` decode to None.
         // A non-sentinel cap passes through as Some(N).
         let table = itempropdef_with_labels(&[(10, "CastSpell")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut sentinel = active_property(10, 0);
         sentinel.uses_per_day = Some(0xFF);
@@ -2935,7 +2858,7 @@ mod tests {
             properties: vec![sentinel, explicit],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::CastSpell { uses_per_day, .. } = &view.properties()[0] else {
             panic!("expected CastSpell variant for sentinel");
@@ -2952,11 +2875,9 @@ mod tests {
     fn cast_spell_subtype_label_resolves_via_spells_2da() {
         let propdef = itempropdef_with_subtypes(&[(10, "CastSpell", "spells")]);
         let spells = subtype_2da(&[(0, "Cure_Wounds"), (5, "Force_Push")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "spells", &spells);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "spells", &spells);
 
         let prop = DecodedProperty::CastSpell {
             property_id: 10,
@@ -2967,7 +2888,7 @@ mod tests {
             uses_per_day: None,
         };
         assert_eq!(
-            prop.subtype_label(&mut cache).as_deref(),
+            prop.subtype_label(&mut tables).as_deref(),
             Some("Force_Push")
         );
     }
@@ -2975,9 +2896,7 @@ mod tests {
     #[test]
     fn trap_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(46, "Trap")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut shaped = active_property(46, 2);
         shaped.uses_per_day = Some(1);
@@ -2985,7 +2904,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::Trap {
             property_id,
@@ -3007,11 +2926,9 @@ mod tests {
     fn trap_subtype_label_resolves_via_traps_2da() {
         let propdef = itempropdef_with_subtypes(&[(46, "Trap", "traps")]);
         let traps = subtype_2da(&[(0, "Minor_Frag"), (3, "Deadly_Plasma")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "traps", &traps);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "traps", &traps);
 
         let prop = DecodedProperty::Trap {
             property_id: 46,
@@ -3022,7 +2939,7 @@ mod tests {
             uses_per_day: Some(1),
         };
         assert_eq!(
-            prop.subtype_label(&mut cache).as_deref(),
+            prop.subtype_label(&mut tables).as_deref(),
             Some("Deadly_Plasma")
         );
     }
@@ -3034,9 +2951,7 @@ mod tests {
         // active-property defaults (useable = true when GFF omits
         // Useable, uses_per_day = None for the 0xFF sentinel).
         let table = itempropdef_with_labels(&[(37, "ThievesTools")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut shaped = active_property(37, 0);
         shaped.cost_table = 1;
@@ -3046,7 +2961,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::ThievesTools {
             property_id,
@@ -3072,9 +2987,7 @@ mod tests {
         // helper must short-circuit to None rather than dispatching
         // against an unrelated table.
         let propdef = itempropdef_with_subtypes(&[(37, "ThievesTools", "")]);
-        let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &propdef);
 
         let prop = DecodedProperty::ThievesTools {
             property_id: 37,
@@ -3084,7 +2997,7 @@ mod tests {
             useable: true,
             uses_per_day: None,
         };
-        assert!(prop.subtype_label(&mut cache).is_none());
+        assert!(prop.subtype_label(&mut tables).is_none());
     }
 
     #[test]
@@ -3095,9 +3008,7 @@ mod tests {
         // underscore per Rust naming conventions, but the dispatch
         // matches the verbatim vanilla label.
         let table = itempropdef_with_labels(&[(53, "Computer_Spike")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut shaped = active_property(53, 0);
         shaped.cost_table = 1;
@@ -3108,7 +3019,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::ComputerSpike {
             property_id,
@@ -3131,9 +3042,7 @@ mod tests {
     #[test]
     fn computer_spike_subtype_label_returns_none_for_subtypeless_property() {
         let propdef = itempropdef_with_subtypes(&[(53, "Computer_Spike", "")]);
-        let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &propdef);
 
         let prop = DecodedProperty::ComputerSpike {
             property_id: 53,
@@ -3143,7 +3052,7 @@ mod tests {
             useable: true,
             uses_per_day: Some(2),
         };
-        assert!(prop.subtype_label(&mut cache).is_none());
+        assert!(prop.subtype_label(&mut tables).is_none());
     }
 
     #[test]
@@ -3151,9 +3060,7 @@ mod tests {
         // Vanilla itempropdef row 38 carries the label `AttackBonus`.
         // The decoder routes that property to AttackBonus.
         let table = itempropdef_with_labels(&[(38, "AttackBonus")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut shaped = property(38, 0);
         shaped.cost_table = 2;
@@ -3162,7 +3069,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::AttackBonus {
             property_id,
@@ -3190,15 +3097,13 @@ mod tests {
             (39, "AttackBonusAlignmentGroup"),
             (40, "AttackBonusRacialGroup"),
         ]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(39, 0), property(40, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         assert!(matches!(
             view.properties()[0],
@@ -3213,15 +3118,13 @@ mod tests {
     #[test]
     fn keen_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(28, "Keen")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(28, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::Keen { property_id, .. } = &view.properties()[0] else {
             panic!("expected Keen variant for `Keen` label");
@@ -3235,15 +3138,13 @@ mod tests {
         // Rust variant drops it per naming convention but the
         // dispatch matches the underscored form verbatim.
         let table = itempropdef_with_labels(&[(49, "Massive_Criticals")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(49, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::MassiveCriticals { property_id, .. } = &view.properties()[0] else {
             panic!("expected MassiveCriticals variant for `Massive_Criticals` label");
@@ -3254,15 +3155,13 @@ mod tests {
     #[test]
     fn blaster_bolt_deflect_increase_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(55, "Blaster_Bolt_Deflect_Increase")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(55, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::BlasterBoltDeflectIncrease { property_id, .. } = &view.properties()[0]
         else {
@@ -3280,15 +3179,13 @@ mod tests {
         // dispatch matches the exact vanilla spellings, not
         // normalized forms.
         let table = itempropdef_with_labels(&[(56, "Blaster_Bolt_Defect_Decrease")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(56, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown for the vanilla-typo sibling");
@@ -3304,15 +3201,13 @@ mod tests {
         // Vanilla label uses lowercase `d` (`Monster_damage`); the
         // dispatch matches that exact spelling.
         let table = itempropdef_with_labels(&[(51, "Monster_damage")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(51, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::MonsterDamage { property_id, .. } = &view.properties()[0] else {
             panic!("expected MonsterDamage variant for `Monster_damage` label");
@@ -3332,9 +3227,7 @@ mod tests {
             (51, "Monster_damage", ""),
             (55, "Blaster_Bolt_Deflect_Increase", ""),
         ]);
-        let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &propdef);
 
         for prop in [
             DecodedProperty::Keen {
@@ -3369,7 +3262,7 @@ mod tests {
             },
         ] {
             assert!(
-                prop.subtype_label(&mut cache).is_none(),
+                prop.subtype_label(&mut tables).is_none(),
                 "expected None subtype_label for subtypeless variant, got {prop:?}"
             );
         }
@@ -3378,15 +3271,13 @@ mod tests {
     #[test]
     fn bonus_feats_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(9, "BonusFeats")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(9, 12)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::BonusFeats {
             property_id,
@@ -3403,15 +3294,13 @@ mod tests {
     #[test]
     fn immunity_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(24, "Immunity")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(24, 5)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::Immunity {
             property_id,
@@ -3428,15 +3317,13 @@ mod tests {
     #[test]
     fn skill_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(36, "Skill")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(36, 2)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::Skill {
             property_id,
@@ -3457,15 +3344,13 @@ mod tests {
         // and stays in Unknown until a consumer asks; the Skill arm
         // must not absorb it.
         let table = itempropdef_with_labels(&[(21, "DecreasedSkill")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(21, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown for `DecreasedSkill`");
@@ -3487,13 +3372,11 @@ mod tests {
         let immunities = subtype_2da(&[(0, "Mind_Affecting"), (5, "Paralysis")]);
         let skills = subtype_2da(&[(0, "Computer_Use"), (2, "Persuade")]);
 
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "feat", &feats);
-        add_2da_entry(&mut overrides, "iprp_immunity", &immunities);
-        add_2da_entry(&mut overrides, "skills", &skills);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "feat", &feats);
+        add_2da_entry(&mut tables, "iprp_immunity", &immunities);
+        add_2da_entry(&mut tables, "skills", &skills);
 
         let feat = DecodedProperty::BonusFeats {
             property_id: 9,
@@ -3502,7 +3385,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            feat.subtype_label(&mut cache).as_deref(),
+            feat.subtype_label(&mut tables).as_deref(),
             Some("Force_Sensitive")
         );
 
@@ -3513,7 +3396,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            immunity.subtype_label(&mut cache).as_deref(),
+            immunity.subtype_label(&mut tables).as_deref(),
             Some("Paralysis")
         );
 
@@ -3523,7 +3406,10 @@ mod tests {
             cost_table: 0,
             cost_value: 0,
         };
-        assert_eq!(skill.subtype_label(&mut cache).as_deref(), Some("Persuade"));
+        assert_eq!(
+            skill.subtype_label(&mut tables).as_deref(),
+            Some("Persuade")
+        );
     }
 
     #[test]
@@ -3533,15 +3419,13 @@ mod tests {
         // routes that property to UseLimitationFeat with the raw
         // feat row as subtype.
         let table = itempropdef_with_labels(&[(57, "Use_Limitation_Feat")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(57, 42)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::UseLimitationFeat {
             property_id,
@@ -3558,15 +3442,13 @@ mod tests {
     #[test]
     fn use_limitation_racial_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(45, "UseLimitationRacial")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(45, 3)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::UseLimitationRacial {
             property_id,
@@ -3583,15 +3465,13 @@ mod tests {
     #[test]
     fn use_limitation_alignment_group_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(43, "UseLimitationAlignmentGroup")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(43, 2)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::UseLimitationAlignmentGroup {
             property_id,
@@ -3615,15 +3495,13 @@ mod tests {
         // left in Unknown until a consumer asks. The other
         // use-limitation arms must not absorb it.
         let table = itempropdef_with_labels(&[(44, "UseLimitationClass")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(44, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::Unknown { property_label, .. } = &view.properties()[0] else {
             panic!("expected Unknown variant for `UseLimitationClass`");
@@ -3634,9 +3512,7 @@ mod tests {
     #[test]
     fn damage_racial_group_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(13, "DamageRacialGroup")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut shaped = property(13, 3);
         shaped.cost_table = 4;
@@ -3645,7 +3521,7 @@ mod tests {
             properties: vec![shaped],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::DamageRacialGroup {
             property_id,
@@ -3665,15 +3541,13 @@ mod tests {
     #[test]
     fn damage_alignment_group_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(12, "DamageAlignmentGroup")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(12, 4)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::DamageAlignmentGroup {
             property_id,
@@ -3690,15 +3564,13 @@ mod tests {
     #[test]
     fn enhancement_racial_group_label_routes_to_typed_variant() {
         let table = itempropdef_with_labels(&[(7, "EnhancementRacialGroup")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(7, 3)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::EnhancementRacialGroup {
             property_id,
@@ -3726,12 +3598,10 @@ mod tests {
         let racial = subtype_2da(&[(0, "Human"), (3, "Wookiee")]);
         let aligngrp = subtype_2da(&[(0, "Lawful_Good"), (4, "Chaotic_Evil")]);
 
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "racialtypes", &racial);
-        add_2da_entry(&mut overrides, "iprp_aligngrp", &aligngrp);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "racialtypes", &racial);
+        add_2da_entry(&mut tables, "iprp_aligngrp", &aligngrp);
 
         let damage_racial = DecodedProperty::DamageRacialGroup {
             property_id: 13,
@@ -3740,7 +3610,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            damage_racial.subtype_label(&mut cache).as_deref(),
+            damage_racial.subtype_label(&mut tables).as_deref(),
             Some("Wookiee")
         );
 
@@ -3751,7 +3621,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            damage_alignment.subtype_label(&mut cache).as_deref(),
+            damage_alignment.subtype_label(&mut tables).as_deref(),
             Some("Chaotic_Evil")
         );
 
@@ -3762,7 +3632,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            enhancement_racial.subtype_label(&mut cache).as_deref(),
+            enhancement_racial.subtype_label(&mut tables).as_deref(),
             Some("Wookiee")
         );
     }
@@ -3781,13 +3651,11 @@ mod tests {
         let racial = subtype_2da(&[(0, "Human"), (3, "Wookiee")]);
         let feats = subtype_2da(&[(0, "Toughness"), (42, "Force_Sensitive")]);
 
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_aligngrp", &aligngrp);
-        add_2da_entry(&mut overrides, "racialtypes", &racial);
-        add_2da_entry(&mut overrides, "feat", &feats);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_aligngrp", &aligngrp);
+        add_2da_entry(&mut tables, "racialtypes", &racial);
+        add_2da_entry(&mut tables, "feat", &feats);
 
         let alignment = DecodedProperty::UseLimitationAlignmentGroup {
             property_id: 43,
@@ -3796,7 +3664,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            alignment.subtype_label(&mut cache).as_deref(),
+            alignment.subtype_label(&mut tables).as_deref(),
             Some("Chaotic_Evil")
         );
 
@@ -3806,7 +3674,10 @@ mod tests {
             cost_table: 0,
             cost_value: 0,
         };
-        assert_eq!(racial.subtype_label(&mut cache).as_deref(), Some("Wookiee"));
+        assert_eq!(
+            racial.subtype_label(&mut tables).as_deref(),
+            Some("Wookiee")
+        );
 
         let feat = DecodedProperty::UseLimitationFeat {
             property_id: 57,
@@ -3815,7 +3686,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            feat.subtype_label(&mut cache).as_deref(),
+            feat.subtype_label(&mut tables).as_deref(),
             Some("Force_Sensitive")
         );
     }
@@ -3836,9 +3707,7 @@ mod tests {
             (54, "Regeneration_Force_Points"),
             (59, "Disguise"),
         ]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![
@@ -3852,7 +3721,7 @@ mod tests {
             ],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         assert!(matches!(
             view.properties()[0],
@@ -3896,9 +3765,7 @@ mod tests {
             (35, "Regeneration", ""),
             (54, "Regeneration_Force_Points", ""),
         ]);
-        let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &propdef);
 
         for prop in [
             DecodedProperty::AttackPenalty {
@@ -3939,7 +3806,7 @@ mod tests {
             },
         ] {
             assert!(
-                prop.subtype_label(&mut cache).is_none(),
+                prop.subtype_label(&mut tables).is_none(),
                 "expected None subtype_label for subtypeless variant, got {prop:?}"
             );
         }
@@ -3949,11 +3816,9 @@ mod tests {
     fn disguise_subtype_label_resolves_via_appearance_2da() {
         let propdef = itempropdef_with_subtypes(&[(59, "Disguise", "appearance")]);
         let appearance = subtype_2da(&[(0, "Human"), (7, "Tusken_Raider")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "appearance", &appearance);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "appearance", &appearance);
 
         let prop = DecodedProperty::Disguise {
             property_id: 59,
@@ -3962,7 +3827,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            prop.subtype_label(&mut cache).as_deref(),
+            prop.subtype_label(&mut tables).as_deref(),
             Some("Tusken_Raider")
         );
     }
@@ -3982,9 +3847,7 @@ mod tests {
             (39, "AttackBonusAlignmentGroup"),
             (47, "True_Seeing"),
         ]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let mut light_prop = property(29, 0);
         light_prop.param1 = 9;
@@ -3993,7 +3856,7 @@ mod tests {
             properties: vec![property(6, 2), light_prop, property(39, 3), property(47, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         let DecodedProperty::EnhancementAlignmentGroup {
             subtype_id: ealignment_subtype,
@@ -4043,11 +3906,9 @@ mod tests {
         ]);
         let aligngrp = subtype_2da(&[(0, "Lawful_Good"), (2, "Neutral"), (4, "Chaotic_Evil")]);
 
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_aligngrp", &aligngrp);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_aligngrp", &aligngrp);
 
         let enhancement = DecodedProperty::EnhancementAlignmentGroup {
             property_id: 6,
@@ -4056,7 +3917,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            enhancement.subtype_label(&mut cache).as_deref(),
+            enhancement.subtype_label(&mut tables).as_deref(),
             Some("Chaotic_Evil")
         );
 
@@ -4067,7 +3928,7 @@ mod tests {
             cost_value: 0,
         };
         assert_eq!(
-            attack.subtype_label(&mut cache).as_deref(),
+            attack.subtype_label(&mut tables).as_deref(),
             Some("Lawful_Good")
         );
     }
@@ -4077,9 +3938,7 @@ mod tests {
         // Light (row 29) and TrueSeeing (row 47) carry no
         // SubTypeResRef in vanilla; the helper must return None.
         let propdef = itempropdef_with_subtypes(&[(29, "Light", ""), (47, "True_Seeing", "")]);
-        let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &propdef);
 
         let light = DecodedProperty::Light {
             property_id: 29,
@@ -4089,7 +3948,7 @@ mod tests {
             param1: 9,
             param1_value: 4,
         };
-        assert!(light.subtype_label(&mut cache).is_none());
+        assert!(light.subtype_label(&mut tables).is_none());
 
         let true_seeing = DecodedProperty::TrueSeeing {
             property_id: 47,
@@ -4097,7 +3956,7 @@ mod tests {
             cost_table: 0,
             cost_value: 0,
         };
-        assert!(true_seeing.subtype_label(&mut cache).is_none());
+        assert!(true_seeing.subtype_label(&mut tables).is_none());
     }
 
     #[test]
@@ -4119,9 +3978,7 @@ mod tests {
             (48, "OnMonsterHit"),
             (56, "Blaster_Bolt_Defect_Decrease"),
         ]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![
@@ -4136,7 +3993,7 @@ mod tests {
             ],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         for prop in view.properties() {
             assert!(
@@ -4152,10 +4009,9 @@ mod tests {
             properties: vec![property(7, 0), property(0, 0), property(45, 0)],
             ..Uti::default()
         };
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
         let ids: Vec<u16> = view
             .properties()
             .iter()
@@ -4213,10 +4069,9 @@ mod tests {
             base_item: 35,
             ..Uti::default()
         };
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
         assert!(view.is_armor());
         // Sanity: matches the source's own pure check.
         assert_eq!(view.is_armor(), uti.is_armor());
@@ -4229,10 +4084,9 @@ mod tests {
             base_item: 0,
             ..Uti::default()
         };
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
         assert!(!view.is_armor());
     }
 
@@ -4280,10 +4134,9 @@ mod tests {
             base_item: 2,
             ..Uti::default()
         };
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
         assert!(!view.is_weapon());
         assert!(!view.is_consumable());
         assert!(view.equip_slot_mask().is_none());
@@ -4295,15 +4148,13 @@ mod tests {
         // `baseitems.2da` is loaded but does not contain row 99.
         // Queries should behave as if the table were missing.
         let table = baseitems_with_rows(&[(2, "2", "1", "0x00030", "0")]);
-        let overrides = override_with_2da("baseitems", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("baseitems", &table);
 
         let uti = Uti {
             base_item: 99,
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
         assert!(!view.is_weapon());
         assert!(!view.is_consumable());
         assert!(view.equip_slot_mask().is_none());
@@ -4316,21 +4167,19 @@ mod tests {
         // Row 35 is an armor row with weaponwield blank (-> 0).
         let table =
             baseitems_with_rows(&[(2, "2", "1", "0x00030", "0"), (35, "", "1", "0x00018", "0")]);
-        let overrides = override_with_2da("baseitems", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("baseitems", &table);
 
         let weapon = Uti {
             base_item: 2,
             ..Uti::default()
         };
-        assert!(weapon.resolve(&mut cache).is_weapon());
+        assert!(weapon.resolve(&mut tables).is_weapon());
 
         let armor = Uti {
             base_item: 35,
             ..Uti::default()
         };
-        assert!(!armor.resolve(&mut cache).is_weapon());
+        assert!(!armor.resolve(&mut tables).is_weapon());
     }
 
     #[test]
@@ -4342,21 +4191,19 @@ mod tests {
             (60, "0", "99", "0x40000", "0"),
             (35, "0", "1", "0x00018", "0"),
         ]);
-        let overrides = override_with_2da("baseitems", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("baseitems", &table);
 
         let stim = Uti {
             base_item: 60,
             ..Uti::default()
         };
-        assert!(stim.resolve(&mut cache).is_consumable());
+        assert!(stim.resolve(&mut tables).is_consumable());
 
         let armor = Uti {
             base_item: 35,
             ..Uti::default()
         };
-        assert!(!armor.resolve(&mut cache).is_consumable());
+        assert!(!armor.resolve(&mut tables).is_consumable());
     }
 
     #[test]
@@ -4369,16 +4216,14 @@ mod tests {
             (3, "2", "1", "0X00030", "0"),
             (4, "2", "1", "00030", "0"),
         ]);
-        let overrides = override_with_2da("baseitems", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("baseitems", &table);
 
         for base in [2, 3, 4] {
             let uti = Uti {
                 base_item: base,
                 ..Uti::default()
             };
-            assert_eq!(uti.resolve(&mut cache).equip_slot_mask(), Some(0x0030));
+            assert_eq!(uti.resolve(&mut tables).equip_slot_mask(), Some(0x0030));
         }
     }
 
@@ -4389,16 +4234,14 @@ mod tests {
             (38, "0", "1", "0x00018", "1"),
             (75, "0", "1", "0x00400", "2"),
         ]);
-        let overrides = override_with_2da("baseitems", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("baseitems", &table);
 
         for (base, expected) in [(2, 0_u8), (38, 1), (75, 2)] {
             let uti = Uti {
                 base_item: base,
                 ..Uti::default()
             };
-            assert_eq!(uti.resolve(&mut cache).model_type(), Some(expected));
+            assert_eq!(uti.resolve(&mut tables).model_type(), Some(expected));
         }
     }
 
@@ -4415,9 +4258,7 @@ mod tests {
             (5, "Enhancement"),
             (57, "Use_Limitation_Feat"),
         ]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![
@@ -4431,7 +4272,7 @@ mod tests {
             ],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         assert!(view.has_property_kind(PropertyKindFilter::Ability));
         assert!(view.has_property_kind(PropertyKindFilter::Active));
@@ -4447,15 +4288,13 @@ mod tests {
         // Item with only an AbilityBonus should match Ability but
         // none of the other filters.
         let table = itempropdef_with_labels(&[(0, "Ability")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(0, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         assert!(view.has_property_kind(PropertyKindFilter::Ability));
         for filter in [
@@ -4487,16 +4326,14 @@ mod tests {
             (15, "DamagePenalty"),
             (17, "DamageResist"),
         ]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         for row in [11_u16, 12, 13, 14, 15, 17] {
             let uti = Uti {
                 properties: vec![property(row, 0)],
                 ..Uti::default()
             };
-            let view = uti.resolve(&mut cache);
+            let view = uti.resolve(&mut tables);
             assert!(
                 view.has_property_kind(PropertyKindFilter::Damage),
                 "expected Damage filter to match row {row}"
@@ -4509,15 +4346,13 @@ mod tests {
         // A property whose label has no typed dispatch arm becomes
         // Unknown; no filter family includes Unknown.
         let table = itempropdef_with_labels(&[(200, "FakeMod_GrantsCookies")]);
-        let overrides = override_with_2da("itempropdef", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &table);
 
         let uti = Uti {
             properties: vec![property(200, 0)],
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
 
         for filter in [
             PropertyKindFilter::Damage,
@@ -4538,9 +4373,8 @@ mod tests {
     #[test]
     fn has_property_kind_returns_false_for_empty_property_list() {
         let uti = Uti::default();
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
-        let view = uti.resolve(&mut cache);
+        let mut tables = TestTables::new();
+        let view = uti.resolve(&mut tables);
 
         for filter in [
             PropertyKindFilter::Damage,
@@ -4561,15 +4395,13 @@ mod tests {
         // query falls back to its documented safe default rather than
         // crashing or surfacing garbage.
         let table = baseitems_with_rows(&[(2, "junk", "stuff", "not-hex", "wat")]);
-        let overrides = override_with_2da("baseitems", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("baseitems", &table);
 
         let uti = Uti {
             base_item: 2,
             ..Uti::default()
         };
-        let view = uti.resolve(&mut cache);
+        let view = uti.resolve(&mut tables);
         assert!(!view.is_weapon());
         assert!(!view.is_consumable());
         assert!(view.equip_slot_mask().is_none());
@@ -4609,16 +4441,8 @@ mod tests {
         itempropdef_with_labels(labels)
     }
 
-    fn add_2da_entry(overrides: &mut OverrideSource, name: &str, table: &TwoDa) {
-        let bytes = write_twoda_to_vec(table).expect("write 2da fixture");
-        overrides
-            .add_entry(
-                name,
-                ResourceTypeCode::from(ResourceType::TwoDa),
-                bytes,
-                "test",
-            )
-            .expect("add override entry");
+    fn add_2da_entry(tables: &mut TestTables, name: &str, table: &TwoDa) {
+        tables.insert(name, table);
     }
 
     #[test]
@@ -4631,11 +4455,9 @@ mod tests {
         ]);
         let damagecost = subtype_2da(&[(0, "Bludgeoning"), (5, "Acid")]);
 
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_damagecost", &damagecost);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_damagecost", &damagecost);
 
         let prop = DecodedProperty::Unknown {
             property_id: 7,
@@ -4646,7 +4468,7 @@ mod tests {
             param1: 0,
             param1_value: 0,
         };
-        assert_eq!(prop.subtype_label(&mut cache).as_deref(), Some("Acid"));
+        assert_eq!(prop.subtype_label(&mut tables).as_deref(), Some("Acid"));
     }
 
     #[test]
@@ -4654,10 +4476,8 @@ mod tests {
         // Property 7 exists but has no subtype dimension (empty
         // SubTypeResRef cell). Engine short-circuits; helper does too.
         let propdef = itempropdef_with_subtypes(&[(7, "Light", "")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
 
         let prop = DecodedProperty::Unknown {
             property_id: 7,
@@ -4668,7 +4488,7 @@ mod tests {
             param1: 0,
             param1_value: 0,
         };
-        assert!(prop.subtype_label(&mut cache).is_none());
+        assert!(prop.subtype_label(&mut tables).is_none());
     }
 
     #[test]
@@ -4676,10 +4496,8 @@ mod tests {
         // Property 99 isn't in itempropdef at all (row absent). No
         // dispatch chain to walk.
         let propdef = itempropdef_with_subtypes(&[(0, "Ability", "iprp_abilities")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
 
         let prop = DecodedProperty::Unknown {
             property_id: 99,
@@ -4690,7 +4508,7 @@ mod tests {
             param1: 0,
             param1_value: 0,
         };
-        assert!(prop.subtype_label(&mut cache).is_none());
+        assert!(prop.subtype_label(&mut tables).is_none());
     }
 
     #[test]
@@ -4698,10 +4516,8 @@ mod tests {
         // itempropdef points at iprp_damagecost but no source provides
         // that 2DA. Helper must not panic.
         let propdef = itempropdef_with_subtypes(&[(7, "Damage", "iprp_damagecost")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
 
         let prop = DecodedProperty::Unknown {
             property_id: 7,
@@ -4712,7 +4528,7 @@ mod tests {
             param1: 0,
             param1_value: 0,
         };
-        assert!(prop.subtype_label(&mut cache).is_none());
+        assert!(prop.subtype_label(&mut tables).is_none());
     }
 
     #[test]
@@ -4720,11 +4536,9 @@ mod tests {
         // Subtype 99 is past the loaded subtype table's row count.
         let propdef = itempropdef_with_subtypes(&[(7, "Damage", "iprp_damagecost")]);
         let damagecost = subtype_2da(&[(0, "Bludgeoning"), (1, "Slashing")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_damagecost", &damagecost);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_damagecost", &damagecost);
 
         let prop = DecodedProperty::Unknown {
             property_id: 7,
@@ -4735,14 +4549,13 @@ mod tests {
             param1: 0,
             param1_value: 0,
         };
-        assert!(prop.subtype_label(&mut cache).is_none());
+        assert!(prop.subtype_label(&mut tables).is_none());
     }
 
     #[test]
     fn subtype_label_returns_none_when_itempropdef_is_missing() {
         // No 2DAs at all. Helper must not panic.
-        let resolver = GameVfs::new();
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
 
         let prop = DecodedProperty::Unknown {
             property_id: 7,
@@ -4753,7 +4566,7 @@ mod tests {
             param1: 0,
             param1_value: 0,
         };
-        assert!(prop.subtype_label(&mut cache).is_none());
+        assert!(prop.subtype_label(&mut tables).is_none());
     }
 
     #[test]
@@ -4763,11 +4576,9 @@ mod tests {
         // surface that label without downgrading to None.
         let propdef = itempropdef_with_subtypes(&[(7, "Damage", "iprp_damagecost")]);
         let damagecost = subtype_2da(&[(200, "FakeMod_PsionicBurn")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_damagecost", &damagecost);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_damagecost", &damagecost);
 
         let prop = DecodedProperty::Unknown {
             property_id: 7,
@@ -4779,7 +4590,7 @@ mod tests {
             param1_value: 0,
         };
         assert_eq!(
-            prop.subtype_label(&mut cache).as_deref(),
+            prop.subtype_label(&mut tables).as_deref(),
             Some("FakeMod_PsionicBurn")
         );
     }
@@ -4836,12 +4647,10 @@ mod tests {
             ..Uti::default()
         };
         let baseitems = baseitems_with_rows(&[(0, "5", "0", "0x0010", "3")]);
-        let overrides = override_with_2da("baseitems", &baseitems);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("baseitems", &baseitems);
 
         let projection = uti.project(None);
-        let resolved = projection.resolve(&mut cache);
+        let resolved = projection.resolve(&mut tables);
 
         assert!(resolved.is_weapon());
         assert_eq!(resolved.equip_slot_mask(), Some(0x0010));
@@ -4861,20 +4670,16 @@ mod tests {
         };
 
         let vanilla_baseitems = baseitems_with_rows(&[(0, "5", "0", "0x0010", "3")]);
-        let vanilla_overrides = override_with_2da("baseitems", &vanilla_baseitems);
-        let vanilla_resolver = GameVfs::new().with_override(vanilla_overrides);
-        let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
+        let mut vanilla_tables = TestTables::with("baseitems", &vanilla_baseitems);
 
         // Mod rebalances the row so the same base_item id is no
         // longer wielded as a weapon (weaponwield = 0).
         let mod_baseitems = baseitems_with_rows(&[(0, "0", "10", "0x0000", "0")]);
-        let mod_overrides = override_with_2da("baseitems", &mod_baseitems);
-        let mod_resolver = GameVfs::new().with_override(mod_overrides);
-        let mut mod_cache = TwoDaCache::new(&mod_resolver);
+        let mut mod_tables = TestTables::with("baseitems", &mod_baseitems);
 
         let projection = uti.project(None);
-        let vanilla = projection.resolve(&mut vanilla_cache);
-        let modded = projection.resolve(&mut mod_cache);
+        let vanilla = projection.resolve(&mut vanilla_tables);
+        let modded = projection.resolve(&mut mod_tables);
 
         assert!(vanilla.is_weapon());
         assert!(!modded.is_weapon());
@@ -4884,7 +4689,7 @@ mod tests {
 
     #[test]
     fn resolve_sugar_matches_project_then_resolve() {
-        // `Uti::resolve(&mut cache)` is defined as sugar for
+        // `Uti::resolve(&mut tables)` is defined as sugar for
         // `project(propdef_from_cache).resolve(cache)`. Both paths
         // must produce identical resolutions on every query they
         // expose.
@@ -4895,20 +4700,20 @@ mod tests {
         };
         let propdef = itempropdef_with_labels(&[(0, "Ability")]);
         let baseitems = baseitems_with_rows(&[(0, "5", "0", "0x0010", "3")]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "baseitems", &baseitems);
-        let resolver = GameVfs::new().with_override(overrides);
+        let mut sugar_tables = TestTables::new();
+        add_2da_entry(&mut sugar_tables, "itempropdef", &propdef);
+        add_2da_entry(&mut sugar_tables, "baseitems", &baseitems);
+        let mut explicit_tables = TestTables::new();
+        add_2da_entry(&mut explicit_tables, "itempropdef", &propdef);
+        add_2da_entry(&mut explicit_tables, "baseitems", &baseitems);
 
-        let mut sugar_cache = TwoDaCache::new(&resolver);
-        let sugar = uti.resolve(&mut sugar_cache);
+        let sugar = uti.resolve(&mut sugar_tables);
 
-        let mut explicit_cache = TwoDaCache::new(&resolver);
         let projection = {
-            let propdef_ref = explicit_cache.twoda(tables::ITEMPROPDEF).ok();
+            let propdef_ref = explicit_tables.twoda(tables::ITEMPROPDEF);
             uti.project(propdef_ref)
         };
-        let explicit = projection.resolve(&mut explicit_cache);
+        let explicit = projection.resolve(&mut explicit_tables);
 
         assert_eq!(sugar.properties(), explicit.properties());
         assert_eq!(sugar.is_weapon(), explicit.is_weapon());
@@ -5003,11 +4808,9 @@ mod tests {
             ..Uti::default()
         };
         let propdef = itempropdef_with_labels(&[(11, "Damage")]);
-        let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &propdef);
 
-        let resolved = uti.resolve(&mut cache);
+        let resolved = uti.resolve(&mut tables);
         let yielded: Vec<(u16, i32)> = resolved.damage_bonuses().collect();
         assert_eq!(yielded, vec![(3, 7), (5, 12)]);
     }
@@ -5027,20 +4830,18 @@ mod tests {
         };
         let propdef = itempropdef_with_labels(&[(0, "Ability")]);
         let bonuscost = cost_value_2da(&[(4, 2), (7, 5)]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_bonuscost", &bonuscost);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_bonuscost", &bonuscost);
 
-        let resolved = uti.resolve(&mut cache);
+        let resolved = uti.resolve(&mut tables);
         let yielded: Vec<(u16, i32)> = resolved.ability_bonuses().collect();
         assert_eq!(yielded, vec![(2, 2), (4, 5)]);
     }
 
     #[test]
     fn ability_bonuses_yield_nothing_when_iprp_bonuscost_missing() {
-        // GameVfs has itempropdef so the AbilityBonus variant
+        // The source has itempropdef so the AbilityBonus variant
         // dispatches, but iprp_bonuscost is absent. The iterator
         // silently skips properties whose magnitude could not be
         // resolved rather than panicking or yielding a sentinel.
@@ -5049,11 +4850,9 @@ mod tests {
             ..Uti::default()
         };
         let propdef = itempropdef_with_labels(&[(0, "Ability")]);
-        let overrides = override_with_2da("itempropdef", &propdef);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::with("itempropdef", &propdef);
 
-        let resolved = uti.resolve(&mut cache);
+        let resolved = uti.resolve(&mut tables);
         assert_eq!(resolved.ability_bonuses().count(), 0);
     }
 
@@ -5071,14 +4870,12 @@ mod tests {
         // Index 5 -> "iprp_immuncost", matching vanilla's layout.
         let costtable = iprp_costtable_with_entries(&[(5, "IPRP_IMMUNCOST")]);
         let immuncost = cost_value_2da(&[(3, 50)]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_costtable", &costtable);
-        add_2da_entry(&mut overrides, "iprp_immuncost", &immuncost);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_costtable", &costtable);
+        add_2da_entry(&mut tables, "iprp_immuncost", &immuncost);
 
-        let resolved = uti.resolve(&mut cache);
+        let resolved = uti.resolve(&mut tables);
         let yielded: Vec<(u16, i32)> = resolved.damage_immunities().collect();
         assert_eq!(yielded, vec![(8, 50)]);
     }
@@ -5096,14 +4893,12 @@ mod tests {
         let propdef = itempropdef_with_labels(&[(14, "DamageImmunity")]);
         let costtable = iprp_costtable_with_entries(&[(26, "mod_immuncost")]);
         let modded_cost = cost_value_2da(&[(1, 75)]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_costtable", &costtable);
-        add_2da_entry(&mut overrides, "mod_immuncost", &modded_cost);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_costtable", &costtable);
+        add_2da_entry(&mut tables, "mod_immuncost", &modded_cost);
 
-        let resolved = uti.resolve(&mut cache);
+        let resolved = uti.resolve(&mut tables);
         let yielded: Vec<(u16, i32)> = resolved.damage_immunities().collect();
         assert_eq!(yielded, vec![(8, 75)]);
     }
@@ -5125,15 +4920,13 @@ mod tests {
         let bonuscost = cost_value_2da(&[(4, 2)]);
         let costtable = iprp_costtable_with_entries(&[(5, "iprp_immuncost")]);
         let immuncost = cost_value_2da(&[(3, 50)]);
-        let mut overrides = OverrideSource::new();
-        add_2da_entry(&mut overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut overrides, "iprp_bonuscost", &bonuscost);
-        add_2da_entry(&mut overrides, "iprp_costtable", &costtable);
-        add_2da_entry(&mut overrides, "iprp_immuncost", &immuncost);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
+        let mut tables = TestTables::new();
+        add_2da_entry(&mut tables, "itempropdef", &propdef);
+        add_2da_entry(&mut tables, "iprp_bonuscost", &bonuscost);
+        add_2da_entry(&mut tables, "iprp_costtable", &costtable);
+        add_2da_entry(&mut tables, "iprp_immuncost", &immuncost);
 
-        let resolved = uti.resolve(&mut cache);
+        let resolved = uti.resolve(&mut tables);
         assert_eq!(resolved.ability_bonuses().collect::<Vec<_>>(), vec![(2, 2)]);
         assert_eq!(resolved.damage_bonuses().collect::<Vec<_>>(), vec![(3, 7)]);
         assert_eq!(
@@ -5155,26 +4948,21 @@ mod tests {
         let propdef = itempropdef_with_labels(&[(0, "Ability")]);
 
         let vanilla_bonus = cost_value_2da(&[(4, 2)]);
-        let mut vanilla_overrides = OverrideSource::new();
-        add_2da_entry(&mut vanilla_overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut vanilla_overrides, "iprp_bonuscost", &vanilla_bonus);
-        let vanilla_resolver = GameVfs::new().with_override(vanilla_overrides);
+        let mut vanilla_tables = TestTables::new();
+        add_2da_entry(&mut vanilla_tables, "itempropdef", &propdef);
+        add_2da_entry(&mut vanilla_tables, "iprp_bonuscost", &vanilla_bonus);
 
         let mod_bonus = cost_value_2da(&[(4, 6)]); // Mod rebalances row 4 from +2 to +6.
-        let mut mod_overrides = OverrideSource::new();
-        add_2da_entry(&mut mod_overrides, "itempropdef", &propdef);
-        add_2da_entry(&mut mod_overrides, "iprp_bonuscost", &mod_bonus);
-        let mod_resolver = GameVfs::new().with_override(mod_overrides);
-
-        let mut vanilla_cache = TwoDaCache::new(&vanilla_resolver);
-        let mut mod_cache = TwoDaCache::new(&mod_resolver);
+        let mut mod_tables = TestTables::new();
+        add_2da_entry(&mut mod_tables, "itempropdef", &propdef);
+        add_2da_entry(&mut mod_tables, "iprp_bonuscost", &mod_bonus);
 
         let projection = {
-            let propdef_ref = vanilla_cache.twoda(tables::ITEMPROPDEF).ok();
+            let propdef_ref = vanilla_tables.twoda(tables::ITEMPROPDEF);
             uti.project(propdef_ref)
         };
-        let vanilla = projection.resolve(&mut vanilla_cache);
-        let modded = projection.resolve(&mut mod_cache);
+        let vanilla = projection.resolve(&mut vanilla_tables);
+        let modded = projection.resolve(&mut mod_tables);
 
         assert_eq!(vanilla.ability_bonuses().collect::<Vec<_>>(), vec![(2, 2)]);
         assert_eq!(modded.ability_bonuses().collect::<Vec<_>>(), vec![(2, 6)]);

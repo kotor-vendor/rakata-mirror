@@ -32,7 +32,7 @@ The workspace is organized in a clean dependency chain. Crates can only depend o
 rakata-core          (no workspace deps)
   rakata-formats     (depends on: core)
     rakata-extract   (depends on: core, formats)
-    rakata-generics  (depends on: core, formats, extract)
+    rakata-generics  (depends on: core, formats)
     rakata-lint      (depends on: core, formats, extract, generics)
     rakata-save      (depends on: core, formats)
 rakata               (facade: re-exports all library crates)
@@ -87,19 +87,23 @@ While we try to avoid deep cloning and heavy allocations behind the scenes, we d
 *   **Dumb Parsers**: Format modules in `rakata-formats` are intentionally "dumb". They solely translate between raw byte streams and Rust structs without any awareness of game architecture, filesystems, or what a "module" is.
 *   **Smart Extractors**: All the messy environment logic -- hunting down loose files, enforcing vanilla precedence rules (e.g., checking the Override folder before extracting from a BIF archive), and assembling composite files -- lives safely isolated inside `rakata-extract`. This separation guarantees our parsers can cleanly process isolated test files just as well as they operate in a massive live-game workflow.
 
-### Why `rakata-generics` Depends on `rakata-extract`
+### How 2DA Tables Reach a Decoded View
 
-This one looks backwards at first glance, so it is worth stating plainly: `rakata-generics` depends on `rakata-extract`, and that is deliberate.
+Decoded views resolve file-native values against 2DA tables, which means something has to hand them a table. For a long time that something was `TwoDaCache` itself, and since the cache is `GameVfs`-backed, `rakata-generics` depended on `rakata-extract` to get it. That edge pointed backwards: generics is foundational and extract sits above it, so every consumer that only wanted to parse and resolve bytes got the whole VFS along for the ride.
 
-Decoded views resolve file-native values against 2DA tables, and they borrow a `TwoDaCache` to do it -- which is `GameVfs`-backed, and so lives in `rakata-extract`. A typed view that cannot reach the tables cannot resolve anything.
+The fix was to notice that `twoda_cache.rs` had three separable things fused into one file:
 
-The edge is narrower than the crate boundary makes it look. Production code in generics calls exactly one method on the cache, `twoda(name)`, plus the `tables::*` name constants, and `GameVfs` itself never appears outside test setup. The `TwoDa` that comes back already lives in `rakata-formats`, which generics depends on regardless.
+*   **Identity** -- what tables exist and what they are called: `TwoDaName`, `tables::*`. This is game-content knowledge of the same kind `ResourceType` carries, so it lives in `rakata-core`. A 2DA parser has no business knowing `appearance.2da` exists.
+*   **Capability** -- something can hand me a table by name: the `TwoDaSource` trait. It returns `&TwoDa`, so `rakata-formats` is the lowest crate that can name the return type. A home in core would need `core -> formats`, which would be a worse inversion than the one being fixed.
+*   **Implementation** -- the VFS hands me tables and I remember them: `TwoDaCache`, `TwoDaCacheError`. The cache holds a `&GameVfs`, and nothing below extract knows what a VFS is, so this stays in `rakata-extract`.
 
-It was flagged as an architectural error once, and a fix was designed: a narrow table-source trait sitting next to `TwoDa` in `rakata-formats`, implemented by `rakata-extract` for `TwoDaCache`, so generics would depend on the abstraction instead of the concrete crate. That work was **deferred, not rejected**. The reasoning was that every real consumer of generics -- the linter, the save layer, the tools -- already depends on `rakata-extract` anyway, so the trait's only beneficiary was an external consumer that had since gone away. Building it then would have been exactly the speculative abstraction the rest of this guide warns against.
+Generics needs identity and capability. It never needed implementation; it was taking implementation in order to get the other two. `resolve()` now takes `&mut impl TwoDaSource`, and `rakata-extract` appears nowhere in the generics manifest -- not in `[dependencies]`, and not in `[dev-dependencies]` either. Tests that span both crates live in the `rakata` facade, which is the umbrella over all four members and the natural home for tests that cross them.
 
-It now lives in the issue tracker ([#36](https://codeberg.org/Synchro/rakata/issues/36)) rather than behind a trigger. The first deferral named a condition to revisit on, that condition quietly came and went, and nothing prompted anyone to look. A trigger only works if something is watching it, so the revisit is a ticket.
+`TwoDaSource::twoda` returns `Option<&TwoDa>` rather than a `Result`. Every consumer discarded the error, so an error type would have carried a variant nothing reads. A caller that genuinely needs to tell "no such table" from "the bytes would not parse" asks the cache directly through its inherent method, which still carries the full `TwoDaCacheError`.
 
-`rakata-lint` also depends on `rakata-extract`, but **not** under the same rule, and the two should not be cited together. Lint is a leaf: nothing depends on it, so a concrete dependency propagates to nobody and there is nothing to revisit. Generics is foundational, and that is the whole reason its case stayed open. Weigh this kind of call by where the crate sits in the graph, not by whether the edge looks tidy in isolation.
+`rakata-lint` also depends on `rakata-extract`, but **not** under the same rule, and the two should not be cited together. Lint is a leaf: nothing depends on it, so a concrete dependency propagates to nobody and there is nothing to revisit. Generics is foundational, and that is the whole reason its case stayed open long after it was first flagged. Weigh this kind of call by where the crate sits in the graph, not by whether the edge looks tidy in isolation.
+
+One process note worth keeping. This was flagged as an architectural error once and correctly deferred, on the grounds that every real consumer already depended on `rakata-extract` anyway, so building the trait then would have been the speculative abstraction the rest of this guide warns against. The deferral named a condition to revisit on. That condition quietly came and went and nothing prompted anyone to look, because a trigger only works if something is watching it. The second time it came up it became a ticket instead.
 
 ### Tracing & Telemetry
 
@@ -151,8 +155,8 @@ The typed structs (`Uti`, `Utc`, etc.) bring file-native fields into Rust types.
 A decoded view splits into two stages so cross-scope analysis is a first-class operation:
 
 *   **`Uti::project(itempropdef) -> UtiProjection<'_>`**. File-native typed-variant dispatch. Cheap, scope-free, takes only the minimal context (the property-kind dispatch table) needed to pick variants. The projection is the intermediate from which one or many resolutions are built.
-*   **`UtiProjection::resolve(&mut TwoDaCache) -> UtiResolved<'_>`**. Resolves the projection against a full per-scope context. Loads every table the resolved view's query methods could need and caches the values. All query methods on the resolved view are `&self` borrow-free reads against that cache.
-*   **`Uti::resolve(&mut TwoDaCache) -> UtiResolved<'_>`**. Single-scope shortcut for `project(...).resolve(...)`. Most callers want this.
+*   **`UtiProjection::resolve(&mut impl TwoDaSource) -> UtiResolved<'_>`**. Resolves the projection against a full per-scope context. Loads every table the resolved view's query methods could need and caches the values. All query methods on the resolved view are `&self` borrow-free reads against that cache.
+*   **`Uti::resolve(&mut impl TwoDaSource) -> UtiResolved<'_>`**. Single-scope shortcut for `project(...).resolve(...)`. Most callers want this.
 
 The split exists because tools, the linter, and a future engine shim want to ask "what does this UTI look like under condition X" without re-running the file-native dispatch step for each context. Mod conflict analysis (does this item resolve differently with mod A loaded?), vanilla-vs-modded diffs, and reading a resource as a mounted save sees it all reduce to "build one projection, resolve under several contexts, compare." The projection step is shared across resolutions; only the per-scope resolution repeats.
 
@@ -160,7 +164,7 @@ A resolved view does not retain the cache borrow once constructed. To query unde
 
 The cost-table magnitude resolution recipe each resolved UTI view bakes in is documented in the [Cost-Table Magnitude Resolution](formats/gff/uti.md#cost-table-magnitude-resolution) subsection of the UTI engine audit: which `iprp_costtable.2da` index every typed property kind dispatches through, which column carries the magnitude, and which handlers bypass the dispatch chain entirely.
 
-UTC follows the same shape with format-specific differences: `Utc::project()` takes no minimal context (UTC has no single dispatch table; typed list dispatch happens at resolve time against per-list 2DAs), while `UtcProjection::resolve(&mut TwoDaCache)` loads `racialtypes.2da` / `appearance.2da` / `portraits.2da` / `soundset.2da` / `classes.2da` / `spells.2da` and caches scalar-id resolutions, typed `DecodedClass` variants, and typed `DecodedSpecialAbility` variants. `UtcResolved` exposes the same `&self` borrow-free query surface (`race_label`, `classes`, `total_level`, `is_force_user`, `is_droid`, `has_class`, `special_abilities`, `equipment`, `inventory`, etc.). Any future generic that grows a decoded view follows the same two-stage rule.
+UTC follows the same shape with format-specific differences: `Utc::project()` takes no minimal context (UTC has no single dispatch table; typed list dispatch happens at resolve time against per-list 2DAs), while `UtcProjection::resolve(&mut impl TwoDaSource)` loads `racialtypes.2da` / `appearance.2da` / `portraits.2da` / `soundset.2da` / `classes.2da` / `spells.2da` and caches scalar-id resolutions, typed `DecodedClass` variants, and typed `DecodedSpecialAbility` variants. `UtcResolved` exposes the same `&self` borrow-free query surface (`race_label`, `classes`, `total_level`, `is_force_user`, `is_droid`, `has_class`, `special_abilities`, `equipment`, `inventory`, etc.). Any future generic that grows a decoded view follows the same two-stage rule.
 
 ### High-Level Interaction (`rakata-save` & `rakata-lint`)
 

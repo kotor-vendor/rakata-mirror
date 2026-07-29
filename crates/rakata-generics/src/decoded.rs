@@ -9,6 +9,8 @@
 //! architecture guide applies uniformly: every decoded view splits into
 //! a cheap, scope-free projection and a per-scope resolved view.
 
+#[cfg(test)]
+mod test_tables;
 pub mod utc;
 pub mod uti;
 

@@ -51,7 +51,11 @@ fn referenced_templates_exist(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagn
 
     let mut diagnostics = Vec::new();
 
-    diagnostics.extend(git.creatures.iter().enumerate().filter_map(|(i, c)| {
+    // Only static placements carry a `TemplateResRef` to validate. A savegame
+    // GIT stores full snapshots with no template to resolve, so there is
+    // nothing here for this rule to check.
+    let static_creatures = git.creatures.as_static().unwrap_or(&[]);
+    diagnostics.extend(static_creatures.iter().enumerate().filter_map(|(i, c)| {
         check_resref_exists(
             ctx,
             &c.template_resref,
@@ -124,7 +128,7 @@ mod tests {
 
     use rakata_core::ResRef;
     use rakata_extract::{GameVfs, OverrideSource};
-    use rakata_generics::git::{GitCreature, GitItem, GitStore};
+    use rakata_generics::git::{GitCreature, GitCreatures, GitItem, GitStore};
 
     fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
         let mut source = OverrideSource::new();
@@ -139,10 +143,10 @@ mod tests {
     #[test]
     fn missing_creature_template_emits_diagnostic() {
         let git = Git {
-            creatures: vec![GitCreature {
+            creatures: GitCreatures::Static(vec![GitCreature {
                 template_resref: ResRef::new("g_missing").expect("valid resref"),
                 ..GitCreature::default()
-            }],
+            }]),
             ..Git::default()
         };
         let resolver = GameVfs::new();
@@ -160,10 +164,10 @@ mod tests {
     #[test]
     fn present_template_emits_no_diagnostic() {
         let git = Git {
-            creatures: vec![GitCreature {
+            creatures: GitCreatures::Static(vec![GitCreature {
                 template_resref: ResRef::new("g_present").expect("valid resref"),
                 ..GitCreature::default()
-            }],
+            }]),
             ..Git::default()
         };
         let utc = ResourceTypeCode::from(ResourceType::Utc);

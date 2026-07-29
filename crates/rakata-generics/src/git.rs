@@ -18,6 +18,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u32, get_u8,
     upsert_field,
 };
+use crate::saved_creature::SavedCreature;
 use crate::shared::GitTriggerPoint;
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -30,6 +31,98 @@ use thiserror::Error;
 // =========================================================================
 // Instance sub-types
 // =========================================================================
+
+/// The two forms a `Creature List` can take.
+///
+/// `UseTemplates` decides which. A module's static `.git` sets it to `1`: each
+/// element is a sparse placement carrying a `TemplateResRef`, and the engine
+/// loads the matching `.utc` and overlays the instance fields the element
+/// holds. A savegame `GIT` leaves it at `0`, and each element is a full
+/// self-contained snapshot read field by field, with no template to resolve.
+/// A field missing from a saved element falls back to the engine's hardcoded
+/// default rather than to a blueprint value.
+///
+/// The flag is not kept as a separate field on [`Git`], because it describes
+/// exactly this choice and storing both would let them disagree.
+///
+/// # The other object lists are not dispatched yet
+///
+/// `UseTemplates` governs every object list, not only creatures, so doors,
+/// placeables, triggers, encounters, stores, sounds, items and area effects
+/// each have the same two forms. Only creatures are modelled in both so far.
+/// The rest are read as static placements whatever the flag says, which is
+/// wrong for a savegame `GIT`: a saved door comes back with an empty
+/// `TemplateResRef` rather than its saved state. Waypoints are the exception
+/// the engine itself makes, since `LoadWaypoints` ignores `UseTemplates` and
+/// always reads inline data.
+#[derive(Debug, Clone, PartialEq)]
+pub enum GitCreatures {
+    /// `UseTemplates = 1`: sparse placements referencing `.utc` blueprints.
+    Static(Vec<GitCreature>),
+    /// `UseTemplates = 0`: full snapshots, as a savegame stores them.
+    Saved(Vec<SavedCreature>),
+}
+
+impl Default for GitCreatures {
+    /// Matches the engine's loader default of `0` for an absent
+    /// `UseTemplates`.
+    fn default() -> Self {
+        Self::Saved(Vec::new())
+    }
+}
+
+impl GitCreatures {
+    /// Returns whether this list references blueprints rather than carrying
+    /// snapshots, which is what `UseTemplates` records.
+    pub fn uses_templates(&self) -> bool {
+        matches!(self, Self::Static(_))
+    }
+
+    /// Returns the number of creature entries, whichever form they take.
+    pub fn len(&self) -> usize {
+        match self {
+            Self::Static(entries) => entries.len(),
+            Self::Saved(entries) => entries.len(),
+        }
+    }
+
+    /// Returns whether the list holds no creatures.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Returns the static placements, or `None` when the list is saved content.
+    pub fn as_static(&self) -> Option<&[GitCreature]> {
+        match self {
+            Self::Static(entries) => Some(entries),
+            Self::Saved(_) => None,
+        }
+    }
+
+    /// Returns the saved snapshots, or `None` when the list is static content.
+    pub fn as_saved(&self) -> Option<&[SavedCreature]> {
+        match self {
+            Self::Saved(entries) => Some(entries),
+            Self::Static(_) => None,
+        }
+    }
+
+    /// Mutable view of the static placements, or `None` for saved content.
+    pub fn as_static_mut(&mut self) -> Option<&mut Vec<GitCreature>> {
+        match self {
+            Self::Static(entries) => Some(entries),
+            Self::Saved(_) => None,
+        }
+    }
+
+    /// Mutable view of the saved snapshots, or `None` for static content.
+    pub fn as_saved_mut(&mut self) -> Option<&mut Vec<SavedCreature>> {
+        match self {
+            Self::Saved(entries) => Some(entries),
+            Self::Static(_) => None,
+        }
+    }
+}
 
 /// A creature instance placed in the area (struct type 4).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -860,12 +953,12 @@ pub struct Git {
     pub current_weather: u8,
     /// Weather started flag (`WeatherStarted`). If area is an interior, engine forcibly overrides to 0 (false).
     pub weather_started: bool,
-    /// Use-templates flag (`UseTemplates`).
-    pub use_templates: bool,
-
     // --- Object instance lists (10) ---
-    /// Creature instances (`Creature List`).
-    pub creatures: Vec<GitCreature>,
+    /// Creature instances (`Creature List`), in whichever form the file uses.
+    ///
+    /// The `UseTemplates` discriminator lives here rather than as a separate
+    /// flag, so the two cannot disagree about what the list contains.
+    pub creatures: GitCreatures,
     /// Item instances (`List`).
     pub items: Vec<GitItem>,
     /// Door instances (`Door List`).
@@ -923,9 +1016,16 @@ impl Git {
         Ok(Self {
             current_weather: get_u8(root, "CurrentWeather").unwrap_or(0),
             weather_started: get_bool(root, "WeatherStarted").unwrap_or(false),
-            use_templates: get_bool(root, "UseTemplates").unwrap_or(false),
 
-            creatures: read_list(root, "Creature List", GitCreature::from_gff_struct),
+            creatures: if get_bool(root, "UseTemplates").unwrap_or(false) {
+                GitCreatures::Static(read_list(
+                    root,
+                    "Creature List",
+                    GitCreature::from_gff_struct,
+                ))
+            } else {
+                GitCreatures::Saved(read_list(root, "Creature List", SavedCreature::from_struct))
+            },
             items: read_list(root, "List", GitItem::from_gff_struct),
             doors: read_list(root, "Door List", GitDoor::from_gff_struct),
             placeables: read_list(root, "Placeable List", GitPlaceable::from_gff_struct),
@@ -955,23 +1055,40 @@ impl Git {
             "WeatherStarted",
             GffValue::UInt8(u8::from(self.weather_started)),
         );
-        upsert_field(
-            &mut root,
-            "UseTemplates",
-            GffValue::UInt8(u8::from(self.use_templates)),
-        );
+        // A static module `.git` sets the flag; a savegame `GIT` omits it,
+        // because `SaveGIT` never writes it and the loader defaults to 0.
+        if self.creatures.uses_templates() {
+            upsert_field(&mut root, "UseTemplates", GffValue::UInt8(1));
+        }
 
         fn write_list<T>(root: &mut GffStruct, label: &str, items: &[T], f: fn(&T) -> GffStruct) {
             let structs: Vec<GffStruct> = items.iter().map(f).collect();
             upsert_field(root, label, GffValue::List(structs));
         }
 
-        write_list(
-            &mut root,
-            "Creature List",
-            &self.creatures,
-            GitCreature::to_gff_struct,
-        );
+        match &self.creatures {
+            GitCreatures::Static(creatures) => {
+                write_list(
+                    &mut root,
+                    "Creature List",
+                    creatures,
+                    GitCreature::to_gff_struct,
+                );
+            }
+            GitCreatures::Saved(creatures) => {
+                upsert_field(
+                    &mut root,
+                    "Creature List",
+                    GffValue::List(
+                        creatures
+                            .iter()
+                            .enumerate()
+                            .map(|(index, creature)| creature.to_struct(index))
+                            .collect(),
+                    ),
+                );
+            }
+        }
         write_list(&mut root, "List", &self.items, GitItem::to_gff_struct);
         write_list(&mut root, "Door List", &self.doors, GitDoor::to_gff_struct);
         write_list(
@@ -2139,7 +2256,7 @@ mod tests {
 
         assert_eq!(git.current_weather, 0);
         assert!(!git.weather_started);
-        assert!(git.use_templates);
+        assert!(git.creatures.uses_templates());
     }
 
     #[test]
@@ -2148,7 +2265,11 @@ mod tests {
         let git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
 
         assert_eq!(git.creatures.len(), 1);
-        let c = &git.creatures[0];
+        let statics = git
+            .creatures
+            .as_static()
+            .expect("the fixture sets UseTemplates = 1");
+        let c = &statics[0];
         assert_eq!(c.template_resref, "n_darthbandon");
         assert!((c.x_position - 10.0).abs() < f32::EPSILON);
         assert!((c.y_position - 20.0).abs() < f32::EPSILON);
@@ -2215,8 +2336,12 @@ mod tests {
     fn typed_edits_roundtrip_through_gff_writer() {
         let gff = make_test_git_gff();
         let mut git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
-        git.creatures[0].template_resref = ResRef::new("n_sithsoldier").expect("valid test resref");
-        git.creatures[0].x_position = 100.0;
+        let statics = git
+            .creatures
+            .as_static_mut()
+            .expect("the fixture sets UseTemplates = 1");
+        statics[0].template_resref = ResRef::new("n_sithsoldier").expect("valid test resref");
+        statics[0].x_position = 100.0;
         git.area_properties
             .as_mut()
             .expect("test GFF includes AreaProperties")
@@ -2225,8 +2350,12 @@ mod tests {
         let bytes = write_git_to_vec(&git).expect("write succeeds");
         let reparsed = read_git_from_bytes(&bytes).expect("reparse succeeds");
 
-        assert_eq!(reparsed.creatures[0].template_resref, "n_sithsoldier");
-        assert!((reparsed.creatures[0].x_position - 100.0).abs() < f32::EPSILON);
+        let reparsed_statics = reparsed
+            .creatures
+            .as_static()
+            .expect("round-trip keeps UseTemplates = 1");
+        assert_eq!(reparsed_statics[0].template_resref, "n_sithsoldier");
+        assert!((reparsed_statics[0].x_position - 100.0).abs() < f32::EPSILON);
         assert_eq!(
             reparsed
                 .area_properties

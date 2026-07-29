@@ -166,6 +166,8 @@ pub use git::GitAreaProperties;
 pub use git::GitCamera;
 /// Typed GIT creature instance model.
 pub use git::GitCreature;
+/// The two forms a GIT `Creature List` can take.
+pub use git::GitCreatures;
 /// Typed GIT door instance model.
 pub use git::GitDoor;
 /// Typed GIT encounter instance model.

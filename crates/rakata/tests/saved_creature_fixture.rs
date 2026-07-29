@@ -15,7 +15,7 @@
 use rakata::core::{ResRef, ResourceType};
 use rakata::extract::SaveSource;
 use rakata::formats::{read_gff_from_bytes, GffStruct, GffValue};
-use rakata::generics::SavedCreature;
+use rakata::generics::{Git, GitCreatures, SavedCreature};
 
 const SAVES: &[&str] = &[
     concat!(
@@ -209,4 +209,53 @@ fn items_survive_against_real_creatures() {
     assert!(carried > 0, "no creature carried inventory");
     assert!(equipped > 0, "no creature had equipment");
     assert!(with_properties > 0, "no item carried properties");
+}
+
+#[test]
+fn a_saved_git_dispatches_to_saved_creatures() {
+    // A savegame GIT omits `UseTemplates`, so the loader default of 0 applies
+    // and every creature element is a full snapshot rather than a placement.
+    let mut modules_checked = 0_usize;
+
+    for path in SAVES {
+        let save = SaveSource::open(path).expect("fixture save mounts");
+        let modules: Vec<ResRef> = save.modules().copied().collect();
+        for module in modules {
+            let nested = save.module(&module).expect("module was enumerated");
+            let Ok(Some(bytes)) =
+                nested.resolve(&module_git_resref(nested), ResourceType::Git.into())
+            else {
+                continue;
+            };
+            let gff = read_gff_from_bytes(&bytes).expect("saved GIT parses");
+
+            // The engine never writes the flag into a save.
+            assert!(
+                gff.root.field("UseTemplates").is_none(),
+                "{module}: a saved GIT carried UseTemplates"
+            );
+
+            let git = Git::from_gff(&gff).expect("saved GIT builds a typed view");
+            assert!(
+                matches!(git.creatures, GitCreatures::Saved(_)),
+                "{module}: saved content dispatched to static placements"
+            );
+            assert!(!git.creatures.uses_templates());
+            modules_checked += 1;
+        }
+    }
+
+    assert!(modules_checked > 0, "no saved module GIT was examined");
+}
+
+#[test]
+fn a_static_git_dispatches_to_placements() {
+    // The mirror case: with the flag set, the same list is read as sparse
+    // placements that carry a TemplateResRef.
+    let mut root = rakata::formats::GffStruct::new(-1);
+    root.push_field("UseTemplates", GffValue::UInt8(1));
+    let git = Git::from_gff(&rakata::formats::Gff::new(*b"GIT ", root)).expect("parses");
+
+    assert!(matches!(git.creatures, GitCreatures::Static(_)));
+    assert!(git.creatures.uses_templates());
 }

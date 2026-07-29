@@ -93,11 +93,13 @@ This one looks backwards at first glance, so it is worth stating plainly: `rakat
 
 Decoded views resolve file-native values against 2DA tables, and they borrow a `TwoDaCache` to do it -- which is `GameVfs`-backed, and so lives in `rakata-extract`. A typed view that cannot reach the tables cannot resolve anything.
 
-It was flagged as an architectural error once, and a fix was designed: a narrow resource-source trait in `rakata-core`, with `rakata-extract` implementing it, so generics would depend on the abstraction instead of the concrete crate. That work was **deferred, not rejected**. The reasoning was that every real consumer of generics -- the linter, the save layer, the tools -- already depends on `rakata-extract` anyway, so the trait's only beneficiary was an external consumer that had since gone away. Building it then would have been exactly the speculative abstraction the rest of this guide warns against.
+The edge is narrower than the crate boundary makes it look. Production code in generics calls exactly one method on the cache, `twoda(name)`, plus the `tables::*` name constants, and `GameVfs` itself never appears outside test setup. The `TwoDa` that comes back already lives in `rakata-formats`, which generics depends on regardless.
 
-**The trigger to revisit is concrete: an external or non-Rust consumer of `rakata-generics` reappears.** Not "it feels wrong". Until then the direct dependency stands.
+It was flagged as an architectural error once, and a fix was designed: a narrow table-source trait sitting next to `TwoDa` in `rakata-formats`, implemented by `rakata-extract` for `TwoDaCache`, so generics would depend on the abstraction instead of the concrete crate. That work was **deferred, not rejected**. The reasoning was that every real consumer of generics -- the linter, the save layer, the tools -- already depends on `rakata-extract` anyway, so the trait's only beneficiary was an external consumer that had since gone away. Building it then would have been exactly the speculative abstraction the rest of this guide warns against.
 
-`rakata-lint` depends on `rakata-extract` for the same reason and under the same rule.
+It now lives in the issue tracker ([#36](https://codeberg.org/Synchro/rakata/issues/36)) rather than behind a trigger. The first deferral named a condition to revisit on, that condition quietly came and went, and nothing prompted anyone to look. A trigger only works if something is watching it, so the revisit is a ticket.
+
+`rakata-lint` also depends on `rakata-extract`, but **not** under the same rule, and the two should not be cited together. Lint is a leaf: nothing depends on it, so a concrete dependency propagates to nobody and there is nothing to revisit. Generics is foundational, and that is the whole reason its case stayed open. Weigh this kind of call by where the crate sits in the graph, not by whether the edge looks tidy in isolation.
 
 ### Tracing & Telemetry
 

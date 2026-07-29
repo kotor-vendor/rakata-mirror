@@ -28,7 +28,7 @@ Rakata maps a Door into the `rakata_generics::Utd` struct. The struct's Rustdocs
 
 The following information documents the engine's exact load sequence and field requirements for `.utd` files mapped from `swkotor.exe`. 
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from the primary dispatcher `CSWSDoor::LoadDoor` at `0x0058a1f0`.)*
+*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from the shared field-reading routine `CSWSDoor::LoadDoor` at `0x0058a1f0`; see "Save versus Template Load Paths" below for the actual top-level dispatcher.)*
 
 #### Structural Load Phasing
 
@@ -42,7 +42,9 @@ The engine processes a Door structurally by mapping its sub-fields into distinct
 
 #### Save versus Template Load Paths
 
-A single `UseTemplates` flag, forwarded down from the area loader, decides how a door's fields get populated on load. When the flag is clear, the engine reads the door's full instance snapshot directly out of the savegame; every field is already sitting in that struct. When the flag is set, the engine instead reads `TemplateResRef` and opens the referenced `.utd` blueprint, loading the door fresh from that blueprint struct. Because a blueprint has no idea which specific instance it belongs to, four instance-only fields -- `TransitionDestination`, `LinkedTo`, `LinkedToFlags`, and `LinkedToModule` -- are overlaid back onto the freshly-loaded door from the original save instance immediately afterward.
+A single `UseTemplates` flag, forwarded down from the area loader, decides how a door's fields get populated on load. The actual branch point is `CSWSDoor::LoadDoorExternal` (`0x0058c7ca`), the true top-level dispatcher; `LoadDoor` (`0x0058a1f0`) is the shared field-reading routine both branches ultimately call. When the flag is clear, `LoadDoorExternal` calls `LoadDoor` directly on the door's full instance snapshot out of the savegame; every field is already sitting in that struct. When the flag is set, `LoadDoorExternal` calls `CSWSDoor::LoadFromTemplate` (`0x0058b468`), which reads `TemplateResRef`, opens the referenced `.utd` blueprint, and calls the same `LoadDoor` against the blueprint's own struct. Because a blueprint has no idea which specific instance it belongs to, four instance-only fields -- `TransitionDestin` (the on-disk, 16-byte-truncated label for what the engine's own source calls `TransitionDestination`; both names refer to the same field, see the note below), `LinkedTo`, `LinkedToFlags`, and `LinkedToModule` -- are overlaid back onto the freshly-loaded door from the original save instance immediately afterward, back in `LoadDoorExternal`. This overlay is unconditional whenever the template branch is taken and the blueprint load succeeds; the only way to skip it is for the blueprint load itself to fail (an empty or unresolvable `TemplateResRef`), which aborts the whole door load rather than merely skipping the overlay.
+
+`LoadDoor` itself makes no distinction between the two callers: its read of `TransitionDestin` runs unconditionally regardless of whether the struct it was handed is the blueprint's or the save instance's. So on a template-backed door, the field genuinely is read off the blueprint -- it just never gets a chance to matter, because `LoadDoorExternal`'s overlay overwrites it with the save instance's value immediately after `LoadDoor` returns. A hand-authored `.utd` carrying `TransitionDestin` would have it read the same way, and then discarded the same way.
 
 #### Core Structural Findings
 The `CSWSDoor` parser natively guarantees strict state adjustments upon parsing. 

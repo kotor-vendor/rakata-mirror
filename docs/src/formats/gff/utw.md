@@ -34,7 +34,7 @@ The following documents the engine's exact load sequence and field requirements 
 | Function | Size | Behavior |
 |---|---|---|
 | `LoadWaypoint` | 682 B | The main constructor. It loads the waypoint's identity, map geometry, and checks for mini-map pins. |
-| `LoadFromTemplate` | 134 B | A fallback used when dynamically spawning a waypoint from a script. |
+| `LoadFromTemplate` (`0x005c83b0`) | 134 B | A fallback used when dynamically spawning a waypoint from a script. It is a thin wrapper: open the `.utw` file's own GFF, fetch its top-level struct, and hand off to `LoadWaypoint` -- there is no separate field-reading logic for the script-spawn path. |
 
 #### Core Structural Findings
 
@@ -42,9 +42,10 @@ The following documents the engine's exact load sequence and field requirements 
 |---|---|
 | **Map Note Two-Gate Pattern** | If `HasMapNote` is `0` or missing, the engine skips reading the map note entirely. If it is `1`, it reads the strings but uses a second gate: if the `MapNote` string itself is missing, the entire map pin block is discarded silently. |
 | **Orientation Normalization** | The engine computes the squared magnitude of the orientation vectors. If it is not exactly `1.0`, it automatically calls `Vector::Normalize()` to fix the math. Non-unit vectors are tolerated but corrected instantly at load. |
-| **Position Override** | When a waypoint is loaded from a `.git` area layout via `LoadWaypoints`, the engine re-reads the X and Y coordinates directly from the `.git` file, completely overriding the `.utw`. It also forcefully calculates the Z height based on the terrain collision mesh via `ComputeHeight`. |
+| **Position Override** | When a waypoint is loaded from a `.git` area layout via `LoadWaypoints`, the engine re-reads the X and Y coordinates directly from the `.git` file, completely overriding the `.utw`. It also forcefully calculates the Z height based on the terrain collision mesh via `ComputeHeight`. This is a second read layered on top of the one below, not a replacement for it: `LoadWaypoint` itself always reads position and orientation first, from whichever struct it's handed, blueprint or GIT instance alike. |
 | **Dynamic Identification** | Waypoints never pull an `ObjectId` from their own `.utw` file. It is always forcibly assigned by the `.git` list element (defaulting to `0x7f000000`). |
 | **No Template Path for Placed Waypoints** | The area's `UseTemplates` flag -- which switches triggers, stores, and sounds between a save-snapshot read and a template-blueprint read -- is accepted by `LoadWaypoints` but never inspected. Every waypoint placed in a `.git` layout is always a full inline read of the waypoint struct. `LoadFromTemplate` only matters for a waypoint a script spawns dynamically at runtime, not for one placed in an area. |
+| **Blueprint Placement Fields Are Real, Not GIT-Exclusive** | `LoadWaypoint` unconditionally reads `XPosition`, `YPosition`, `ZPosition`, `XOrientation`, `YOrientation`, and a sixth field rakata does not currently model, `ZOrientation` -- a full 3-component orientation vector, not the 2-component pair the typed struct exposes -- and applies all of them via `SetPosition`/`SetOrientation` before it reads anything else. This runs identically whether the source struct came from a `.git` instance or a `.utw` blueprint opened through `LoadFromTemplate`. A script-spawned waypoint (`LoadFromTemplate`) has no GIT instance to override it afterward, so a hand-authored `.utw` carrying these fields would have its placement taken from the blueprint directly and durably, not transiently. Only a waypoint placed in a `.git` area layout gets the X/Y/Z override described above; vanilla blueprints simply never author the fields because there's no vanilla workflow that needs a script-spawned waypoint's own position baked into the template. |
 
 #### Legacy & Ignored Data
 

@@ -36,12 +36,20 @@ The engine processes an Encounter structurally across several chunked subroutine
 
 | Function | Size | Behavior |
 |---|---|---|
-| `ReadEncounterFromGff` | 3445 B | The initial pass that sets up the encounter's identity, difficulty limits, and the spawn list. |
+| `ReadEncounterFromGff` (`0x00592430`) | 3445 B | The initial pass that sets up the encounter's identity, difficulty limits, and the spawn list. It also reads the runtime spawn-tracking fields, `AreaList`, and `SpawnList` inline -- see "Runtime Fields Are Read on the Blueprint Path Too" below. |
 | `ReadEncounterScriptsFromGff` | 567 B | Attaches scripts that trigger when players enter, exit, or exhaust the spawn pool. |
-| `LoadEncounterSpawnPoints` | 364 B | Reads the coordinates so the engine knows exactly where to spawn the creatures. |
+| `LoadEncounterSpawnPoints` (`0x00590410`) | 364 B | Reads the coordinates so the engine knows exactly where to spawn the creatures. Called from inside `ReadEncounterFromGff` itself, gated only on whether the source struct has a non-empty `SpawnPointList`. |
 | `LoadEncounterGeometry` | 651 B | Reads the coordinates that trace the trigger's boundaries on the floor. |
 
 `ReadEncounterFromGff` and `ReadEncounterScriptsFromGff` are shared verbatim between two callers: the save-game path reads them straight off the area's GIT struct, while the blueprint/template path reads the same fields off the `.ute` file's own top-level struct. There is no `UseTemplates` branch inside the field readers themselves; the fork only decides which file supplies the struct.
+
+#### Runtime Fields Are Read on the Blueprint Path Too
+
+`NumberSpawned`, `HeartbeatDay`, `HeartbeatTime`, `LastSpawnDay`, `LastSpawnTime`, `LastEntered`, `LastLeft`, `Started`, `Exhausted`, `CurrentSpawns`, `CustomScriptId`, `AreaListMaxSize`, `SpawnPoolActive`, `AreaPoints`, plus the `SpawnPointList`, `AreaList`, and `SpawnList` lists, all read as one contiguous, unconditional block inside `ReadEncounterFromGff`. None of them sit behind a source-type check; the function reads whatever the struct it was handed contains, blueprint or GIT instance alike.
+
+The actual blueprint-versus-instance fork lives two calls up, in `CSWSArea::LoadEncounters` (`0x00505060`): with no template, it calls `CSWSEncounter::LoadEncounter` (`0x00593830`) directly on the GIT instance struct; with a template, it opens the `.ute` named by the instance's `TemplateResRef` and calls `CSWSEncounter::LoadFromTemplate` (`0x00593a90`), which runs `ReadEncounterFromGff` against the blueprint's own struct. Afterward, `LoadEncounters` re-reads position, `Geometry`, and `SpawnPointList` a second time from the GIT instance as overrides -- but the runtime-tracking scalars, `AreaList`, and `SpawnList` are **not** among the re-read fields, so whatever a template supplies for those would stand as read, with no instance-level override mechanism at all.
+
+Practically: the corpus-observed absence of these fields from every vanilla `.ute` is an authoring-tool habit, not an engine restriction. A hand-authored `.ute` carrying them would have every one read and applied on the ordinary template-load path. One authoring hazard worth flagging: `AreaList`'s read allocates its buffer using `AreaListMaxSize`, itself one of the fields read from the same struct just above it -- a file that supplies `AreaList` entries without a large enough `AreaListMaxSize` would size the destination buffer too small, with nothing in the loader stopping the read.
 
 #### Core Structural Findings
 

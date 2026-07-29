@@ -27,6 +27,14 @@
 //! is duplication; the benefit is that each type writes exactly the field set
 //! it enumerates, with no hand-maintained list of exceptions.
 //!
+//! If you go looking to quantify that overlap, note that "a root-level field of
+//! [`Utc`](crate::utc::Utc)" is not a well-defined set. Its list helpers handle
+//! both the list's own label and the labels of the elements inside it, so
+//! whether `Spell`, `Feat` or `Rank` counts as root or nested depends entirely
+//! on how you slice the source. Counts derived that way do not reconcile and
+//! are not worth deriving. The field *names* on either side are exact; the
+//! arithmetic over them is not, and nothing here depends on it.
+//!
 //! ## What is not modelled yet
 //!
 //! Progression and inventory are covered: `ClassList`, `FeatList`,

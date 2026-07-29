@@ -23,7 +23,8 @@
 //! an existing property's `iprp_*.2da` subtype range do not get
 //! downgraded to `Unknown`.
 
-use rakata_extract::{tables, TwoDaCache};
+use rakata_core::tables;
+use rakata_extract::TwoDaCache;
 use rakata_formats::twoda::TwoDa;
 
 use crate::uti::{Uti, UtiProperty};

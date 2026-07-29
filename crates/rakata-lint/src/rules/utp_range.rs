@@ -4,8 +4,8 @@
 //! are dispatched from [`lint_with_context`](crate::lint_with_context)
 //! when the GFF file type is `UTP `.
 
+use rakata_core::tables;
 use rakata_core::{ResourceType, ResourceTypeCode};
-use rakata_extract::tables;
 use rakata_generics::Utp;
 
 use crate::context::LintContext;

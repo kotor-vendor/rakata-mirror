@@ -4,7 +4,7 @@
 //! are dispatched from [`lint_with_context`](crate::lint_with_context)
 //! when the GFF file type is `UTI `.
 
-use rakata_extract::tables;
+use rakata_core::tables;
 use rakata_generics::Uti;
 
 use crate::context::LintContext;

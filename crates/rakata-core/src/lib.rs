@@ -30,6 +30,8 @@ pub mod resref;
 pub mod strref;
 /// Shared text encoding helpers for binary format parsers/writers.
 pub mod text;
+/// Validated 2DA table names and the known vanilla table set.
+pub mod twoda_name;
 
 /// Zero-allocation ASCII case-insensitive string ordering.
 pub use ascii::cmp_ascii_case_insensitive;
@@ -63,3 +65,7 @@ pub use text::EncodeTextError;
 pub use text::LanguageEncodingError;
 /// Supported text encodings used by KotOR formats.
 pub use text::TextEncoding;
+/// Compile-time-validated `TwoDaName` constants for vanilla K1 2DAs.
+pub use twoda_name::tables;
+/// Validated 2DA table name.
+pub use twoda_name::TwoDaName;

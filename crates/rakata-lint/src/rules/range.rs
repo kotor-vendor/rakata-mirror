@@ -6,8 +6,9 @@
 //! failure. This module factors that boilerplate out so each rule
 //! body only describes its own predicate.
 
+use rakata_core::tables;
 use rakata_core::{ResRef, ResourceTypeCode};
-use rakata_extract::{tables, TwoDaCacheError};
+use rakata_extract::TwoDaCacheError;
 use rakata_formats::twoda::TwoDa;
 
 use crate::context::LintContext;

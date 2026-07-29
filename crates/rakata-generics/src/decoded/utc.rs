@@ -11,7 +11,8 @@
 //! typed [`DecodedSpecialAbility`] variants over `SpecAbilityList`,
 //! and typed [`DecodedFeat`] variants over `FeatList`.
 
-use rakata_extract::{tables, TwoDaCache};
+use rakata_core::tables;
+use rakata_extract::TwoDaCache;
 use rakata_formats::twoda::TwoDa;
 
 use crate::utc::{Utc, UtcClass, UtcEquipmentItem, UtcInventoryItem, UtcSpecialAbility};

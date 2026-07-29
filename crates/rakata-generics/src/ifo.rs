@@ -102,8 +102,14 @@ pub struct Ifo {
     pub nwm_res_name: String,
 
     // --- Module identity ---
-    /// 32-byte module ID blob (`Mod_ID`).
-    pub module_id: [u8; 32],
+    /// Module ID blob (`Mod_ID`), kept at whatever length the file carries.
+    ///
+    /// Vanilla `module.ifo` writes 16 bytes and savegame `module.ifo` writes
+    /// 32. What the difference means is not established, so this stores the
+    /// bytes rather than asserting a length: a GFF binary field is
+    /// arbitrary-length by format, and a fixed-size type here would have to
+    /// invent a rule the format does not have.
+    pub module_id: Vec<u8>,
     /// Creator ID (`Mod_Creator_ID`).
     pub creator_id: i32,
     /// Module version (`Mod_Version`).
@@ -230,7 +236,7 @@ impl Default for Ifo {
             is_save_game: false,
             is_nwm_file: false,
             nwm_res_name: String::new(),
-            module_id: [0u8; 32],
+            module_id: Vec::new(),
             creator_id: 0,
             version: 0,
             tag: String::new(),
@@ -310,10 +316,8 @@ impl Ifo {
         };
 
         let module_id = match root.field("Mod_ID") {
-            Some(GffValue::Binary(data)) if data.len() == 32 => {
-                <[u8; 32]>::try_from(data.as_slice()).expect("length verified above")
-            }
-            _ => [0u8; 32],
+            Some(GffValue::Binary(data)) => data.clone(),
+            _ => Vec::new(),
         };
 
         let areas = match root.field("Mod_Area_list") {
@@ -472,7 +476,7 @@ impl Ifo {
         upsert_field(
             &mut root,
             "Mod_ID",
-            GffValue::Binary(self.module_id.to_vec()),
+            GffValue::Binary(self.module_id.clone()),
         );
         upsert_field(
             &mut root,
@@ -1537,9 +1541,32 @@ mod tests {
         assert!(!ifo.is_save_game);
         assert!(!ifo.is_nwm_file);
         assert!(ifo.nwm_res_name.is_empty());
-        assert_eq!(ifo.module_id, [0xAB; 32]);
+        assert_eq!(ifo.module_id, vec![0xAB; 32]);
         assert_eq!(ifo.creator_id, 42);
         assert_eq!(ifo.version, 3);
+    }
+
+    #[test]
+    fn a_module_id_of_any_length_survives_a_round_trip() {
+        // Vanilla `module.ifo` carries 16 bytes here and a savegame carries
+        // 32. Requiring one length replaced the other with zeros, silently,
+        // on every vanilla module in the game.
+        for length in [0, 1, 15, 16, 17, 31, 32, 33, 64] {
+            let mut root = GffStruct::new(-1);
+            root.push_field("Mod_ID", GffValue::Binary(vec![0xCD; length]));
+            let ifo = Ifo::from_gff(&Gff::new(*b"IFO ", root)).expect("must parse");
+
+            assert_eq!(
+                ifo.module_id,
+                vec![0xCD; length],
+                "a {length}-byte Mod_ID must survive the read"
+            );
+            assert_eq!(
+                Ifo::from_gff(&ifo.to_gff()).expect("must parse").module_id,
+                vec![0xCD; length],
+                "a {length}-byte Mod_ID must survive the write"
+            );
+        }
     }
 
     #[test]

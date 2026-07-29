@@ -39,7 +39,7 @@ use std::path::Path;
 
 use rakata_core::{ResRef, ResourceType};
 use rakata_formats::gff_compare::{
-    value_differences, InventedLabels, LabelCensus, LabelObservation,
+    value_differences, CaseVariantGroup, InventedLabels, LabelCensus, LabelObservation,
 };
 use rakata_formats::{read_gff_from_bytes, Gff, GffStruct};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
@@ -54,6 +54,7 @@ struct ViewReport {
     changed: BTreeSet<String>,
     invented: InventedLabels,
     unmodelled: Vec<(String, LabelObservation)>,
+    case_variants: Vec<CaseVariantGroup>,
 }
 
 /// Walks every resource of one type, round-trips it through the view, and
@@ -134,6 +135,7 @@ where
         unparsed,
         changed,
         invented: census.invented(),
+        case_variants: census.case_variants(),
         unmodelled: census
             .unmodelled()
             .into_iter()
@@ -188,6 +190,37 @@ fn report(reports: &[ViewReport]) {
             }
         }
 
+        // A family the view reads in only some of its spellings is a
+        // reader defect waiting on a file that uses the other one.
+        let partial: Vec<&CaseVariantGroup> = report
+            .case_variants
+            .iter()
+            .filter(|group| group.written.len() < group.spellings.len())
+            .collect();
+        if partial.is_empty() {
+            println!("  case-variant families read in every spelling: yes");
+        } else {
+            println!(
+                "  case-variant families read in only some spellings ({}):",
+                partial.len()
+            );
+            for group in partial {
+                for (spelling, observation) in &group.spellings {
+                    println!(
+                        "    {:<24} {:>8} {:>8}  {}",
+                        spelling,
+                        observation.files_with_value,
+                        observation.files,
+                        if group.written.contains(spelling) {
+                            "read+written"
+                        } else {
+                            "NOT READ"
+                        }
+                    );
+                }
+            }
+        }
+
         if report.unmodelled.is_empty() {
             println!("  unmodelled labels: none");
         } else {
@@ -195,16 +228,28 @@ fn report(reports: &[ViewReport]) {
                 "  in files but never written ({}):",
                 report.unmodelled.len()
             );
-            // Sorted by how many files carry the label, because that is
-            // the difference between a field worth modelling and a stray.
-            let mut by_prevalence: Vec<_> = report.unmodelled.iter().collect();
-            by_prevalence.sort_by_key(|(label, o)| (std::cmp::Reverse(o.files), label.clone()));
-            for (label, observation) in by_prevalence {
+            // Ranked by how many files hold a real value, not by how many
+            // carry the label. A field present everywhere and empty
+            // everywhere outranks nothing; a rare field with live values in
+            // it is the one worth asking about.
+            let mut ranked: Vec<_> = report.unmodelled.iter().collect();
+            ranked.sort_by_key(|(label, o)| {
+                (
+                    std::cmp::Reverse(o.files_with_value),
+                    std::cmp::Reverse(o.files),
+                    label.clone(),
+                )
+            });
+            println!(
+                "    {:<24} {:>8} {:>8}  types",
+                "label", "w/value", "present"
+            );
+            for (label, observation) in ranked {
                 println!(
-                    "    {:<24} {:>6}/{:<6} {}",
+                    "    {:<24} {:>8} {:>8}  {}",
                     label,
+                    observation.files_with_value,
                     observation.files,
-                    report.files,
                     type_names(observation)
                 );
             }

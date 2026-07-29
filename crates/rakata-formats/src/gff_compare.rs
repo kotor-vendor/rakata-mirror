@@ -27,6 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::gff::{GffStruct, GffValue};
 use crate::gff_schema::{gff_value_type, GffType};
+use rakata_core::StrRef;
 
 /// One field whose value changed between the original and the rewrite.
 #[derive(Debug, Clone, PartialEq)]
@@ -100,11 +101,14 @@ fn collect_labels(structure: &GffStruct, out: &mut BTreeSet<String>) {
 /// Collects every label in a struct tree alongside the types it was seen
 /// carrying. A label may hold different types in different files, so this
 /// accumulates a set rather than overwriting.
-fn collect_typed_labels(structure: &GffStruct, out: &mut BTreeMap<String, BTreeSet<GffType>>) {
+fn collect_typed_labels(
+    structure: &GffStruct,
+    out: &mut BTreeMap<String, (BTreeSet<GffType>, bool)>,
+) {
     for field in &structure.fields {
-        out.entry(field.label.as_str().to_string())
-            .or_default()
-            .insert(gff_value_type(&field.value));
+        let entry = out.entry(field.label.as_str().to_string()).or_default();
+        entry.0.insert(gff_value_type(&field.value));
+        entry.1 |= is_informative(&field.value);
         match &field.value {
             GffValue::Struct(inner) => collect_typed_labels(inner, out),
             GffValue::List(elements) => {
@@ -121,12 +125,15 @@ fn collect_typed_labels(structure: &GffStruct, out: &mut BTreeMap<String, BTreeS
 /// once per file rather than once per occurrence.
 fn merge_observation(
     into: &mut BTreeMap<String, LabelObservation>,
-    from: BTreeMap<String, BTreeSet<GffType>>,
+    from: BTreeMap<String, (BTreeSet<GffType>, bool)>,
 ) {
-    for (label, types) in from {
+    for (label, (types, informative)) in from {
         let entry = into.entry(label).or_default();
         entry.types.extend(types);
         entry.files += 1;
+        if informative {
+            entry.files_with_value += 1;
+        }
     }
 }
 
@@ -161,6 +168,60 @@ pub struct LabelObservation {
     /// every file and a label in one are very different propositions, and
     /// without the count they read identically.
     pub files: usize,
+    /// How many files carried the label holding something other than its
+    /// zero value.
+    ///
+    /// Prevalence alone misranks: a label present in every file and empty in
+    /// all of them carries no information, while a label in a handful of
+    /// files holding real values does. Ranking needs both.
+    pub files_with_value: usize,
+}
+
+/// Whether a value carries anything beyond the type's zero.
+///
+/// Deliberately shallow. This is a triage signal for deciding which labels
+/// are worth investigating, not a claim about what the engine treats as
+/// meaningful: a field's real default may be something other than zero, and
+/// only an audit of the loader can say.
+fn is_informative(value: &GffValue) -> bool {
+    match value {
+        GffValue::UInt8(v) => *v != 0,
+        GffValue::Int8(v) => *v != 0,
+        GffValue::UInt16(v) => *v != 0,
+        GffValue::Int16(v) => *v != 0,
+        GffValue::UInt32(v) => *v != 0,
+        GffValue::Int32(v) => *v != 0,
+        GffValue::UInt64(v) => *v != 0,
+        GffValue::Int64(v) => *v != 0,
+        GffValue::Single(v) => *v != 0.0,
+        GffValue::Double(v) => *v != 0.0,
+        GffValue::String(v) => !v.is_empty(),
+        GffValue::ResRef(v) => !v.as_bytes().is_empty(),
+        GffValue::LocalizedString(v) => {
+            v.string_ref != StrRef::invalid() || !v.substrings.is_empty()
+        }
+        GffValue::Binary(v) => v.iter().any(|byte| *byte != 0),
+        GffValue::Struct(v) => !v.fields.is_empty(),
+        GffValue::List(v) => !v.is_empty(),
+        GffValue::Vector3(v) => v.iter().any(|f| *f != 0.0),
+        GffValue::Vector4(v) => v.iter().any(|f| *f != 0.0),
+        GffValue::StrRef(v) => *v != StrRef::invalid(),
+    }
+}
+
+/// A family of labels that differ only by letter case.
+///
+/// GFF label lookup is case-sensitive, so a view reading one spelling sees
+/// nothing in a file that uses another. Vanilla does ship such families, and
+/// the crate already carries a hand-written tolerant read for one of them, so
+/// the question is how many more there are rather than whether any exist.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CaseVariantGroup {
+    /// Each spelling found in the corpus, with what was seen under it.
+    pub spellings: Vec<(String, LabelObservation)>,
+    /// The spellings the view writes. A family where this holds fewer than
+    /// every spelling is one the view reads in only some of its forms.
+    pub written: BTreeSet<String>,
 }
 
 /// Whether a corpus can decide the invented-label question at all.
@@ -215,6 +276,44 @@ impl LabelCensus {
                 .cloned()
                 .collect(),
         )
+    }
+
+    /// Families of labels in the corpus differing only by letter case.
+    ///
+    /// Returns only families with more than one spelling, since a lone
+    /// spelling has nothing to disagree with. What makes a family worth
+    /// attention is when [`CaseVariantGroup::written`] does not cover every
+    /// spelling: the view then reads some files' copy of that field and not
+    /// others'.
+    pub fn case_variants(&self) -> Vec<CaseVariantGroup> {
+        let mut families: BTreeMap<String, Vec<&String>> = BTreeMap::new();
+        for label in self.seen.keys() {
+            families
+                .entry(label.to_lowercase())
+                .or_default()
+                .push(label);
+        }
+
+        families
+            .into_values()
+            .filter(|spellings| spellings.len() > 1)
+            .map(|spellings| CaseVariantGroup {
+                written: spellings
+                    .iter()
+                    .filter(|label| self.written.contains(**label))
+                    .map(|label| (*label).clone())
+                    .collect(),
+                spellings: spellings
+                    .into_iter()
+                    .map(|label| {
+                        (
+                            label.clone(),
+                            self.seen.get(label).cloned().unwrap_or_default(),
+                        )
+                    })
+                    .collect(),
+            })
+            .collect()
     }
 
     /// Labels the corpus contained that the view never writes, each with what
@@ -320,6 +419,7 @@ mod tests {
         assert_eq!(unmodelled[0].0, "Tag");
         assert!(unmodelled[0].1.types.contains(&GffType::UInt8));
         assert_eq!(unmodelled[0].1.files, 1);
+        assert_eq!(unmodelled[0].1.files_with_value, 1);
     }
 
     #[test]

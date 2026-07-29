@@ -57,3 +57,4 @@
   - [GFF List Corruption](internals/gff_list_corruption.md)
   - [MDL & MDX Deep Dive](internals/mdl_deep_dive.md)
   - [Save Game Deep Dive](internals/save_deep_dive.md)
+  - [Swoop & Turret Minigame Deep Dive](internals/minigame_deep_dive.md)

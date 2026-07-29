@@ -92,6 +92,8 @@ KOTOR handles dynamic sunlight constraints separately between Sun and Moon.
 | `Bump_Plane` | Bounds are heavily clamped to `0..3`. |
 | Nested Arrays | The struct natively requires sub-struct `Player` arrays (Models, Camera, Axes) and `Enemy/Obstacles` lists to operate properly. |
 
+The `Player` struct, each `Enemies` list entry, and each `Obstacles` list entry are three genuinely different shapes, not siblings sharing one flat layout -- `Player` and `Enemies` share a common vehicle base (hitpoints, a nested weapon `Gun_Banks` list, `Scripts`, `Sounds`) with `Player` adding its own movement/track-boundary fields on top, while `Obstacles` are a much lighter leaf with only a `Scripts` struct. See the [Swoop & Turret Minigame Deep Dive](../../internals/minigame_deep_dive.md) for the full field-by-field breakdown and absent-field defaults.
+
 
 ---
 

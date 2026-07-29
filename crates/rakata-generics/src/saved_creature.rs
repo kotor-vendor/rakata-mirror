@@ -648,6 +648,28 @@ impl SavedCreature {
             "SkillList",
             GffValue::List(write_skills(&self.skills)),
         );
+        upsert_field(
+            &mut s,
+            "ItemList",
+            GffValue::List(
+                self.inventory
+                    .iter()
+                    .enumerate()
+                    .map(|(index, item)| item.to_struct(index))
+                    .collect(),
+            ),
+        );
+        upsert_field(
+            &mut s,
+            "Equip_ItemList",
+            GffValue::List(
+                self.equipment
+                    .iter()
+                    .enumerate()
+                    .map(|(index, item)| item.to_struct(index))
+                    .collect(),
+            ),
+        );
 
         upsert_field(&mut s, "Tail", GffValue::UInt8(self.tail));
         upsert_field(&mut s, "Wings", GffValue::UInt8(self.wings));

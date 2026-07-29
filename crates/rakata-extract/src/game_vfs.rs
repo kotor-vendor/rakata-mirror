@@ -112,6 +112,48 @@ pub enum ResourceOrigin {
     },
 }
 
+/// Which of the two enumeration contracts a tier walk is serving.
+///
+/// The tiers are walked identically either way; only whether a resref that
+/// has already been reported suppresses later copies differs. Keeping that
+/// as one parameter of one walk means the two contracts cannot drift into
+/// disagreeing about tier order or precedence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WalkMode {
+    /// One entry per resref: exactly what `resolve` would return.
+    Resolved,
+    /// Every copy in every container, including resrefs that a resolution
+    /// walk would report once and shadow thereafter.
+    EveryCopy,
+}
+
+impl WalkMode {
+    /// Whether this resref has already been reported and should be skipped.
+    fn already_reported(self, seen: &std::collections::HashSet<ResRef>, resref: &ResRef) -> bool {
+        match self {
+            Self::Resolved => seen.contains(resref),
+            Self::EveryCopy => false,
+        }
+    }
+
+    /// Records a resref as reported. Deliberately separate from the check,
+    /// because a tier that fails to read an entry must not mark it seen and
+    /// mask the copy a lower tier could have supplied.
+    fn record(self, seen: &mut std::collections::HashSet<ResRef>, resref: ResRef) {
+        if self == Self::Resolved {
+            seen.insert(resref);
+        }
+    }
+
+    /// Combined check and record, for the tiers whose read cannot fail.
+    fn reject(self, seen: &mut std::collections::HashSet<ResRef>, resref: ResRef) -> bool {
+        match self {
+            Self::Resolved => !seen.insert(resref),
+            Self::EveryCopy => false,
+        }
+    }
+}
+
 /// Concrete provenance for a resolved resource.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ResolutionProvenance {
@@ -991,6 +1033,13 @@ impl GameVfs {
     /// [`Self::enumeration_exclusions`] names what is being skipped;
     /// `rakata-save`'s mounted-save view is where per-module saved state
     /// belongs.
+    ///
+    /// # This reports each resref once
+    ///
+    /// Two containers holding the same resref yield one callback, not two,
+    /// because that is what resolution means. For counting or cataloguing,
+    /// where a `module.ifo` in every module should be a hundred results
+    /// rather than one, use [`Self::for_each_resource_copy`].
     pub fn for_each_resource<F>(
         &self,
         resource_type: ResourceType,
@@ -999,9 +1048,55 @@ impl GameVfs {
     where
         F: FnMut(&ResRef, &[u8], ResourceOrigin),
     {
-        self.walk_tiers(resource_type, |resref, data, origin, _module_ctx| {
-            callback(resref, data, origin);
-        })
+        self.walk_tiers(
+            resource_type,
+            WalkMode::Resolved,
+            |resref, data, origin, _module_ctx| {
+                callback(resref, data, origin);
+            },
+        )
+    }
+
+    /// Yields **every copy** of `resource_type` in every container, including
+    /// resrefs a resolution walk reports once and shadows thereafter.
+    ///
+    /// This is the survey contract, and it answers a different question from
+    /// [`Self::for_each_resource`]. That one enumerates what
+    /// [`Self::resolve`] can return, so it reports each resref once and the
+    /// shadowed copies never appear. This one reports each copy, so a resref
+    /// present in a hundred modules yields a hundred times.
+    ///
+    /// Reach for this when counting or cataloguing rather than resolving.
+    /// Every module carries a `module.ifo`, so a resolution walk sees one and
+    /// a survey sees one per module; the same collision hides area and
+    /// instance files that different modules happen to name alike.
+    ///
+    /// The [`ResourceOrigin`] passed to the callback is what disambiguates
+    /// them: [`ResourceOrigin::Module`] names the module a copy came from, so
+    /// two same-named areas stay distinguishable.
+    ///
+    /// Errors match [`Self::for_each_resource`], since the tier walk is the
+    /// same one.
+    ///
+    /// A mounted save participates on the same terms as it does there, which
+    /// means saved copies of modules that are not loaded stay excluded. That
+    /// is a property of what the VFS has mounted rather than of this
+    /// contract; see [`Self::enumeration_exclusions`].
+    pub fn for_each_resource_copy<F>(
+        &self,
+        resource_type: ResourceType,
+        mut callback: F,
+    ) -> Result<(), GameVfsError>
+    where
+        F: FnMut(&ResRef, &[u8], ResourceOrigin),
+    {
+        self.walk_tiers(
+            resource_type,
+            WalkMode::EveryCopy,
+            |resref, data, origin, _module_ctx| {
+                callback(resref, data, origin);
+            },
+        )
     }
 
     /// Yields every primary resource of `primary_type` alongside
@@ -1026,19 +1121,24 @@ impl GameVfs {
         F: FnMut(&ResRef, &[u8], Option<&[u8]>, ResourceOrigin),
     {
         let companion_code = ResourceTypeCode::from(companion_type);
-        self.walk_tiers(primary_type, |resref, data, origin, module_ctx| {
-            let companion = self.resolve_with_module_override(
-                resref,
-                companion_code,
-                module_ctx.or(self.active_module.as_ref()),
-            );
-            let companion_data = companion.as_ref().map(|r| r.data.as_ref());
-            callback(resref, data, companion_data, origin);
-        })
+        self.walk_tiers(
+            primary_type,
+            WalkMode::Resolved,
+            |resref, data, origin, module_ctx| {
+                let companion = self.resolve_with_module_override(
+                    resref,
+                    companion_code,
+                    module_ctx.or(self.active_module.as_ref()),
+                );
+                let companion_data = companion.as_ref().map(|r| r.data.as_ref());
+                callback(resref, data, companion_data, origin);
+            },
+        )
     }
 
-    /// Shared tier walk for [`Self::for_each_resource`] and
-    /// [`Self::for_each_resource_pair`].
+    /// Shared tier walk for [`Self::for_each_resource`],
+    /// [`Self::for_each_resource_pair`] and
+    /// [`Self::for_each_resource_copy`].
     ///
     /// The callback receives `module_ctx = Some(&module)` when the
     /// hit came from tier 2 (active module) or tier 3 (transient
@@ -1048,6 +1148,7 @@ impl GameVfs {
     fn walk_tiers<F>(
         &self,
         resource_type: ResourceType,
+        mode: WalkMode,
         mut callback: F,
     ) -> Result<(), GameVfsError>
     where
@@ -1066,7 +1167,9 @@ impl GameVfs {
                 if let Ok(module_ref) = ResRef::new(module.module_root()) {
                     if let Some(nested) = save.module(&module_ref) {
                         for (position, entry) in nested.entries().iter().enumerate() {
-                            if entry.resource_type != type_code || seen.contains(&entry.resref) {
+                            if entry.resource_type != type_code
+                                || mode.already_reported(&seen, &entry.resref)
+                            {
                                 continue;
                             }
                             let data = match nested.read_entry(position) {
@@ -1080,7 +1183,7 @@ impl GameVfs {
                                     continue;
                                 }
                             };
-                            seen.insert(entry.resref);
+                            mode.record(&mut seen, entry.resref);
                             callback(
                                 &entry.resref,
                                 &data,
@@ -1099,7 +1202,7 @@ impl GameVfs {
             // archive, so incidental resources land here and `resolve` will
             // happily return them.
             for (position, entry) in save.archive().entries().iter().enumerate() {
-                if entry.resource_type != type_code || seen.contains(&entry.resref) {
+                if entry.resource_type != type_code || mode.already_reported(&seen, &entry.resref) {
                     continue;
                 }
                 let data = match save.archive().read_entry(position) {
@@ -1110,7 +1213,7 @@ impl GameVfs {
                         continue;
                     }
                 };
-                seen.insert(entry.resref);
+                mode.record(&mut seen, entry.resref);
                 callback(
                     &entry.resref,
                     &data,
@@ -1126,7 +1229,7 @@ impl GameVfs {
                 if entry.resource_type != type_code {
                     continue;
                 }
-                if !seen.insert(entry.resref) {
+                if mode.reject(&mut seen, entry.resref) {
                     continue;
                 }
                 callback(
@@ -1154,7 +1257,7 @@ impl GameVfs {
                         continue;
                     }
                 };
-                if !seen.insert(resref) {
+                if mode.reject(&mut seen, resref) {
                     continue;
                 }
                 callback(
@@ -1198,8 +1301,8 @@ impl GameVfs {
                             continue;
                         }
                     };
-                    if !seen.contains(&resref) {
-                        seen.insert(resref);
+                    if !mode.already_reported(&seen, &resref) {
+                        mode.record(&mut seen, resref);
                         callback(
                             &resref,
                             &data,
@@ -1219,7 +1322,7 @@ impl GameVfs {
             if entry.resource_type != type_code {
                 continue;
             }
-            if !seen.insert(entry.resref) {
+            if mode.reject(&mut seen, entry.resref) {
                 continue;
             }
             callback(
@@ -1239,7 +1342,7 @@ impl GameVfs {
                 if entry.resource_type != type_code {
                     continue;
                 }
-                if seen.contains(&entry.resref) {
+                if mode.already_reported(&seen, &entry.resref) {
                     continue;
                 }
                 let bif_index = entry.resource_id.bif_index();
@@ -1258,7 +1361,7 @@ impl GameVfs {
                         continue;
                     }
                 };
-                seen.insert(entry.resref);
+                mode.record(&mut seen, entry.resref);
                 callback(
                     &entry.resref,
                     &data,
@@ -1935,6 +2038,54 @@ mod tests {
         assert_eq!(&*resolved.texture.data, b"lower-texture");
         let txi = resolved.txi.expect("txi");
         assert_eq!(&*txi.data, b"higher-txi");
+    }
+
+    #[test]
+    fn resolution_collapses_a_shadowed_resref_and_the_survey_keeps_both() {
+        // The whole point of the second contract. Two override tiers hold the
+        // same resref; resolution reports the winner once, a survey reports
+        // both copies. Getting this backwards is how ~106 module.ifo files
+        // became one row in an inventory.
+        let lower = OverrideSource::from_inputs(vec![OverrideInput {
+            resref: "module".into(),
+            resource_type: ResourceTypeCode::from(ResourceType::Ifo),
+            data: b"lower-ifo".to_vec(),
+            source_label: "lower/module.ifo".into(),
+        }])
+        .expect("lower override source");
+        let higher = OverrideSource::from_inputs(vec![OverrideInput {
+            resref: "module".into(),
+            resource_type: ResourceTypeCode::from(ResourceType::Ifo),
+            data: b"higher-ifo".to_vec(),
+            source_label: "higher/module.ifo".into(),
+        }])
+        .expect("higher override source");
+
+        let resolver = GameVfs::new().with_override(lower).with_override(higher);
+
+        let mut resolved = Vec::new();
+        resolver
+            .for_each_resource(ResourceType::Ifo, |_resref, data, _origin| {
+                resolved.push(data.to_vec());
+            })
+            .expect("enumeration succeeds");
+        assert_eq!(
+            resolved,
+            vec![b"higher-ifo".to_vec()],
+            "resolution reports the winning copy only"
+        );
+
+        let mut copies = Vec::new();
+        resolver
+            .for_each_resource_copy(ResourceType::Ifo, |_resref, data, _origin| {
+                copies.push(data.to_vec());
+            })
+            .expect("enumeration succeeds");
+        assert_eq!(
+            copies,
+            vec![b"higher-ifo".to_vec(), b"lower-ifo".to_vec()],
+            "the survey reports every copy, highest tier first"
+        );
     }
 
     #[test]

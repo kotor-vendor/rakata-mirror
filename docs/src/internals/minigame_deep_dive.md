@@ -1,6 +1,6 @@
 # Swoop & Turret Minigame Deep Dive
 
-The `MiniGame` struct nested inside an [ARE](../formats/gff/are.md)'s top-level GFF configures the optional swoop-racing or turret minigame an area can host, gated by a `Type` field (`1` = Swoop, `2` = Turret). A corpus scan of vanilla `.are` files turned up 52 GFF labels inside this struct that no typed view modelled, concentrated in the handful of area files that actually ship a minigame. This page documents what the loader does with all of them, and the shape they nest in.
+The `MiniGame` struct nested inside an [ARE](../formats/gff/are.md)'s top-level GFF configures the optional swoop-racing or turret minigame an area can host, gated by a `Type` field (`1` = Swoop, `2` = Turret). A corpus scan of vanilla `.are` files turned up 53 GFF labels inside this struct that no typed view modelled, concentrated in the handful of area files that actually ship a minigame. This page documents what the loader does with all of them, and the shape they nest in.
 
 *(Documented from Ghidra decompilation of `swkotor.exe`. Entry point: `CSWMiniGame::Load` (`0x006723d0`).)*
 
@@ -9,9 +9,9 @@ The `MiniGame` struct nested inside an [ARE](../formats/gff/are.md)'s top-level 
 `CSWMiniGame::Load` reads three things off the top-level `MiniGame` struct: a single `Player` struct, an `Enemies` list, and an `Obstacles` list. The three diverge sharply in what they carry:
 
 - **`Obstacles`** are the lightest of the three. Each entry is matched by its `Name` resref to an already-placed object (`CSWMiniGameObjectArray::GetMiniGameObjectByName`, `0x0066bfb0`), and `CSWMGObstacle::Load` (`0x0066d0b0`) reads **only** a nested `Scripts` struct -- no weapon, lifecycle, or geometry data at all.
-- **`Player`** and each **`Enemies`** entry are both backed by the same underlying object, `CSWTrackFollower`. `CSWMiniPlayer::Load` (`0x006702f0`) and `CSWMiniEnemy::Load` (`0x006705f0`) both delegate first to `CSWTrackFollower::Load` (`0x0066fff0`) on an embedded `follower` sub-object, which is where the bulk of the 52 fields actually live, then each reads its own extra fields on top.
+- **`Player`** and each **`Enemies`** entry are both backed by the same underlying object, `CSWTrackFollower`. `CSWMiniPlayer::Load` (`0x006702f0`) and `CSWMiniEnemy::Load` (`0x006705f0`) both delegate first to `CSWTrackFollower::Load` (`0x0066fff0`) on an embedded `follower` sub-object, which is where the bulk of the 53 fields actually live, then each reads its own extra fields on top.
 
-So this isn't one flat struct with 52 siblings -- it's three distinct object shapes sharing a common base, plus movement fields that only make sense on the vehicle the player actually drives.
+So this isn't one flat struct with 53 siblings -- it's three distinct object shapes sharing a common base, plus movement fields that only make sense on the vehicle the player actually drives.
 
 ## The Shared Vehicle Base (`CSWTrackFollower`)
 
@@ -27,12 +27,14 @@ So this isn't one flat struct with 52 siblings -- it's three distinct object sha
 
 Then it reads a `Gun_Banks` list (covered below), a nested `Scripts` struct via `CSWTrackFollower::LoadScripts` (`0x0066c740`), and a nested `Sounds` struct via `CSWTrackFollower::LoadSounds` (`0x0066f7e0`).
 
-`CSWTrackFollower::LoadScripts` overrides the base `CSWMiniGameObject::LoadScripts` (`0x0066c420`, the same one `Obstacles` use for their own, smaller `Scripts` struct) and adds three fields on top of the base set. Every script field, base and override alike, follows the same pattern: default empty `CResRef`, and **always** written into an indexed script-slot array via a virtual setter regardless of whether the file supplied a value -- an absent field overwrites with empty rather than leaving a prior value in place.
+`CSWTrackFollower::LoadScripts` overrides the base `CSWMiniGameObject::LoadScripts` (`0x0066c420`, the same one `Obstacles` use for their own, smaller `Scripts` struct) and adds five fields on top of the base set. Every script field, base and override alike, follows the same pattern: default empty `CResRef`, and **always** written into an indexed script-slot array via a virtual setter regardless of whether the file supplied a value -- an absent field overwrites with empty rather than leaving a prior value in place.
 
 | Field | Owner | Notes |
 |---|---|---|
-| `OnCreate`, `OnHitBullet`, `OnHitFollower`, `OnAnimEvent` | Base (`CSWMiniGameObject::LoadScripts`) | Shared by `Obstacles`' own `Scripts` struct too. |
+| `OnCreate`, `OnHitBullet`, `OnHitFollower`, `OnAnimEvent`, `OnHeartbeat` | Base (`CSWMiniGameObject::LoadScripts`) | Shared by `Obstacles`' own `Scripts` struct too. |
 | `OnDamage`, `OnDeath`, `OnFire`, `OnHitObstacle`, `OnTrackLoop` | Override (`CSWTrackFollower::LoadScripts`) | Player/Enemy only. |
+
+`OnHeartbeat` is the last of the five the base reads, and it was missing from an earlier draft of this page. The reason is worth keeping: the corpus scan that produced the field inventory keyed on bare labels rather than paths, and the ARE root has an `OnHeartbeat` of its own that a typed view already models, so the nested one was counted as covered and never surfaced. Every vanilla player carries a real script name in it. Path-keyed scans do not have this blind spot, which is why the tooling moved to them.
 
 `CSWTrackFollower::LoadSounds` reads `Engine` and `Death`, both defaulting to empty `CResRef` and always written (same overwrite-on-absence pattern as scripts). A non-empty `Engine` sound is additionally forced into looping playback.
 
@@ -66,7 +68,7 @@ A block of fields sit flat on the Player struct itself, read directly by `CSWMin
 
 ## The "Present But Never Live" 13 Are Genuinely Read
 
-Unlike the [unmodelled DLG field set](../formats/gff/dlg.md#fields-the-loader-never-reads-numwords-vo_id-ischild-comment-linkcomment), where a binary-wide string search settled the question outright (none of those five labels exist in the executable at all), that shortcut does not apply here: every one of the 52 labels in this subsystem, including the 13 that never carried a real value across the four scanned area files, exists in the binary and is read by real loader code with real default-handling, per the tables above (`Bump_Damage`, `Engine`, `Maximum_Speed`, `Minimum_Speed`, `OnAnimEvent`, `OnHitBullet`, `OnTrackLoop`, `Start_Offset_Y`, `Start_Offset_Z`, `Target_Offset_X`, `Target_Offset_Y`, `TunnelYNeg`, `TunnelYPos`). Nothing in the read path distinguishes them from their "live" siblings in the same functions -- they simply never happened to diverge from the engine default in the four vanilla files that carry a minigame at all. None of the 52 are toolset-only scaffolding.
+Unlike the [unmodelled DLG field set](../formats/gff/dlg.md#fields-the-loader-never-reads-numwords-vo_id-ischild-comment-linkcomment), where a binary-wide string search settled the question outright (none of those five labels exist in the executable at all), that shortcut does not apply here: every one of the 53 labels in this subsystem, including the 13 that never carried a real value across the four scanned area files, exists in the binary and is read by real loader code with real default-handling, per the tables above (`Bump_Damage`, `Engine`, `Maximum_Speed`, `Minimum_Speed`, `OnAnimEvent`, `OnHitBullet`, `OnTrackLoop`, `Start_Offset_Y`, `Start_Offset_Z`, `Target_Offset_X`, `Target_Offset_Y`, `TunnelYNeg`, `TunnelYPos`). Nothing in the read path distinguishes them from their "live" siblings in the same functions -- they simply never happened to diverge from the engine default in the four vanilla files that carry a minigame at all. None of the 53 are toolset-only scaffolding.
 
 ## One Subsystem, Composed From Several Concerns
 

@@ -154,19 +154,18 @@ impl<S, T> GitObjects<S, T> {
 /// Zero is a perfectly valid object id, so it is the wrong stand-in for
 /// "unassigned": defaulting there claims a placement refers to whichever
 /// object the engine numbered first.
-const OBJECT_INVALID: u32 = 0x7F00_0000;
+pub(crate) const OBJECT_INVALID: u32 = 0x7F00_0000;
 
 /// Reads a runtime `ObjectId`, falling back to [`OBJECT_INVALID`].
 ///
 /// Every GIT object type shares this default, and reading it through one
 /// helper is what stops the next type added from picking zero again.
 ///
-/// Note that the `Default` impls derived on these types still produce zero for
-/// the field, so `T::default()` and `T` read from an empty struct disagree.
-/// Nine near-identical hand-written `Default` impls is the wrong way to close
-/// that, since `ObjectId` is the most obvious candidate in the file for the
-/// shared-block extraction, and a block carries one `Default` for all of them.
-fn object_id_or_invalid(s: &GffStruct) -> u32 {
+/// The `Default` impls derived on these types still produce zero for the
+/// field, so `T::default()` and `T` read from an empty struct disagree. The
+/// fix is a newtype whose own `Default` is the placeholder, which lets every
+/// type keep its derive.
+pub(crate) fn object_id_or_invalid(s: &GffStruct) -> u32 {
     get_u32(s, "ObjectId").unwrap_or(OBJECT_INVALID)
 }
 
@@ -976,6 +975,39 @@ mod tests {
         );
         assert_eq!(
             GitAreaEffect::from_gff_struct(&GffStruct::new(13)).object_id,
+            OBJECT_INVALID
+        );
+
+        // The saved forms read the same label through the same instruction,
+        // which runs before the static-versus-save branch, so they cannot
+        // legitimately differ from the placements above. They defaulted to
+        // zero until this was checked rather than assumed.
+        assert_eq!(
+            crate::git::creature::SavedCreature::from_struct(&empty).object_id,
+            OBJECT_INVALID
+        );
+        assert_eq!(
+            crate::git::door::SavedDoor::from_struct(&empty).object_id,
+            OBJECT_INVALID
+        );
+        assert_eq!(
+            crate::git::item::SavedItem::from_struct(&empty).object_id,
+            OBJECT_INVALID
+        );
+        assert_eq!(
+            crate::git::placeable::SavedPlaceable::from_struct(&empty).object_id,
+            OBJECT_INVALID
+        );
+        assert_eq!(
+            crate::git::sound::SavedSound::from_struct(&empty).object_id,
+            OBJECT_INVALID
+        );
+        assert_eq!(
+            crate::git::store::SavedStore::from_struct(&empty).object_id,
+            OBJECT_INVALID
+        );
+        assert_eq!(
+            crate::git::trigger::SavedTrigger::from_struct(&empty).object_id,
             OBJECT_INVALID
         );
     }

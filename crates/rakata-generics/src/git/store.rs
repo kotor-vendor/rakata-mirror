@@ -9,7 +9,7 @@ use rakata_formats::{
 use super::item::SavedItem;
 use super::object_id_or_invalid;
 use crate::gff_helpers::{
-    get_f32, get_i32, get_locstring, get_resref, get_string, get_u32, get_u8, upsert_field,
+    get_f32, get_i32, get_locstring, get_resref, get_string, get_u8, upsert_field,
 };
 
 /// A store instance placed in the area (struct type 0xb).
@@ -201,7 +201,7 @@ impl SavedStore {
     pub fn from_struct(structure: &GffStruct) -> Self {
         Self {
             tag: get_string(structure, "Tag").unwrap_or_default(),
-            object_id: get_u32(structure, "ObjectId").unwrap_or(0),
+            object_id: object_id_or_invalid(structure),
             loc_name: get_locstring(structure, "LocName")
                 .cloned()
                 .unwrap_or_default(),

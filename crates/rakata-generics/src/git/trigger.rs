@@ -415,7 +415,7 @@ impl SavedTrigger {
     pub fn from_struct(structure: &GffStruct) -> Self {
         Self {
             tag: get_string(structure, "Tag").unwrap_or_default(),
-            object_id: get_u32(structure, "ObjectId").unwrap_or(0),
+            object_id: object_id_or_invalid(structure),
             creator_id: get_u32(structure, "CreatorId").unwrap_or(0),
 
             trigger_type: get_i32(structure, "Type").unwrap_or(0),

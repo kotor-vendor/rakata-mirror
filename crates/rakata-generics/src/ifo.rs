@@ -33,6 +33,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u64,
     get_u8, upsert_field,
 };
+use crate::git::OBJECT_INVALID;
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldLife, FieldSchema, GffSchema, GffType},
@@ -332,7 +333,7 @@ impl Ifo {
                 .iter()
                 .map(|s| IfoArea {
                     area_name: get_resref(s, "Area_Name").unwrap_or_default(),
-                    object_id: get_u32(s, "ObjectId").unwrap_or(0),
+                    object_id: get_u32(s, "ObjectId").unwrap_or(OBJECT_INVALID),
                 })
                 .collect(),
             _ => Vec::new(),
@@ -694,7 +695,11 @@ impl Ifo {
             .map(|area| {
                 let mut s = GffStruct::new(6);
                 s.push_field("Area_Name", GffValue::ResRef(area.area_name));
-                if area.object_id != 0 {
+                // Omit at the placeholder, not at zero. The read defaults an
+                // absent `ObjectId` to `OBJECT_INVALID`, so comparing against
+                // zero here would write the placeholder back onto every module
+                // IFO that never carried the label.
+                if area.object_id != OBJECT_INVALID {
                     s.push_field("ObjectId", GffValue::UInt32(area.object_id));
                 }
                 s
@@ -1675,9 +1680,13 @@ mod tests {
 
         assert_eq!(ifo.areas.len(), 2);
         assert_eq!(ifo.areas[0].area_name, "m01aa");
-        assert_eq!(ifo.areas[0].object_id, 0);
+        // Absent, so the placeholder rather than object zero. This test
+        // asserted `0` while the reader defaulted there, which is a test and
+        // an implementation sharing one mistake rather than confirming each
+        // other.
+        assert_eq!(ifo.areas[0].object_id, OBJECT_INVALID);
         assert_eq!(ifo.areas[1].area_name, "m01ab");
-        assert_eq!(ifo.areas[1].object_id, 0);
+        assert_eq!(ifo.areas[1].object_id, OBJECT_INVALID);
     }
 
     #[test]

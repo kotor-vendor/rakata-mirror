@@ -278,7 +278,7 @@ impl SavedPlaceable {
     pub fn from_struct(structure: &GffStruct) -> Self {
         Self {
             tag: get_string(structure, "Tag").unwrap_or_default(),
-            object_id: get_u32(structure, "ObjectId").unwrap_or(0),
+            object_id: object_id_or_invalid(structure),
 
             appearance: get_u32(structure, "Appearance").unwrap_or(0),
             animation: get_i32(structure, "Animation").unwrap_or(0),

@@ -457,7 +457,7 @@ impl SavedCreature {
             description: get_locstring(structure, "Description")
                 .cloned()
                 .unwrap_or_default(),
-            object_id: get_u32(structure, "ObjectId").unwrap_or(0),
+            object_id: object_id_or_invalid(structure),
             area_id: get_u32(structure, "AreaId").unwrap_or(0),
             conversation: get_resref(structure, "Conversation").unwrap_or_default(),
 

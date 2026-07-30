@@ -225,23 +225,30 @@ fn walk(root: &GffStruct, schema: &[FieldSchema], path: &str) -> Vec<LintDiagnos
     diagnostics
 }
 
-/// Folds the per-occurrence dead-field hits into one diagnostic per label.
+/// Folds the per-occurrence dead-field hits into one diagnostic per field.
 ///
-/// A dead field is a property of the label, not of the individual struct
-/// carrying it, and the labels that are dead are exactly the ones vanilla
-/// repeats: a dialogue holds a `Comment` on every entry and every reply. One
-/// diagnostic per occurrence buries every other rule under thousands of copies
-/// of the same sentence.
+/// A dead field is a property of the field, not of each struct carrying it,
+/// and the dead ones are exactly the labels vanilla repeats: a dialogue holds
+/// a `Comment` on every entry and every reply. One diagnostic per occurrence
+/// buries every other rule under thousands of copies of one sentence.
 ///
-/// Grouped by label rather than by path, so `EntryList[].Comment` and
-/// `ReplyList[].Comment` fold together. Grouping by path would keep one
-/// diagnostic per list *element*, which is the volume this exists to remove.
+/// The key is the path with list indices stripped, not the bare label.
+/// [`FieldLife`] is declared per schema entry and so per path, which means two
+/// entries sharing a leaf name can carry different reasons for being dead.
+/// GIT has exactly that: `Door List[].Description` is a blueprint value the
+/// instance path never reads back, and `WaypointList[].Description` has no
+/// source at all because a waypoint resolves no template. Folding on the leaf
+/// would merge those into one diagnostic carrying one reason, discarding the
+/// distinction for whichever lost. Different paths may differ in reason; one
+/// path cannot differ from itself.
+///
+/// Indices are stripped so the elements of a list fold together, which is
+/// where the volume actually is.
 ///
 /// Every occurrence path is kept in `fields`, so nothing is lost: a caller
 /// that wants them all has them, and one that wants a summary reads the count
-/// off the message. Note this collapses within one call, which is one
-/// resource: two files carrying the same dead label stay two diagnostics,
-/// because nothing here sees across files.
+/// off the message. The fold is per call, and a call is one resource, so two
+/// files carrying the same dead field stay two diagnostics.
 fn collapse_dead_fields(diagnostics: Vec<LintDiagnostic>) -> Vec<LintDiagnostic> {
     let mut out: Vec<LintDiagnostic> = Vec::with_capacity(diagnostics.len());
     // Label -> index into `out`, so the surviving order matches where each
@@ -253,12 +260,12 @@ fn collapse_dead_fields(diagnostics: Vec<LintDiagnostic>) -> Vec<LintDiagnostic>
             out.push(diagnostic);
             continue;
         }
-        let label = diagnostic
+        let field = diagnostic
             .fields
             .first()
-            .map(|path| leaf_label(path).to_string())
+            .map(|path| strip_indices(path))
             .unwrap_or_default();
-        let key = (label, diagnostic.rule_id);
+        let key = (field, diagnostic.rule_id);
         match seen.get(&key) {
             Some(&index) => out[index].fields.extend(diagnostic.fields),
             None => {
@@ -277,13 +284,16 @@ fn collapse_dead_fields(diagnostics: Vec<LintDiagnostic>) -> Vec<LintDiagnostic>
     out
 }
 
-/// The label at the end of a dotted path, with any list index stripped.
-fn leaf_label(path: &str) -> &str {
-    let leaf = path.rsplit('.').next().unwrap_or(path);
-    match leaf.find('[') {
-        Some(i) => &leaf[..i],
-        None => leaf,
-    }
+/// A dotted path with every list index removed, so `EntryList[3].Comment`
+/// and `EntryList[9].Comment` name the same field.
+fn strip_indices(path: &str) -> String {
+    path.split('.')
+        .map(|segment| match segment.find('[') {
+            Some(i) => &segment[..i],
+            None => segment,
+        })
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 /// **SCHEMA-005 (Dead Field):** what to say about a field the engine never
@@ -450,11 +460,13 @@ mod tests {
     }
 
     #[test]
-    fn dead_field_occurrences_collapse_within_a_resource_but_not_across_them() {
-        // The failure mode worth guarding is over-collapse. Keying on the
-        // label alone across a whole run would turn an install's worth of
-        // dead fields into a handful of diagnostics and read as a large
-        // improvement while having lost every per-file count.
+    fn dead_field_occurrences_collapse_per_field_not_per_leaf_label() {
+        // Over-collapse is the failure worth guarding: it would look like a
+        // large improvement while destroying what the diagnostics say. Two
+        // shapes of it. Folding across list elements is wanted; folding two
+        // different fields that share a leaf name is not, because
+        // `FieldLife` is declared per path and two paths can be dead for
+        // different reasons.
         let schema = &[
             FieldSchema {
                 label: "Comment",
@@ -472,7 +484,11 @@ mod tests {
                 children: Some(&[FieldSchema {
                     label: "Comment",
                     expected_type: GffType::String,
-                    life: FieldLife::ReadOnlyDead,
+                    // A different reason from the root's, which is the case
+                    // GIT already has: a door's `Description` is a blueprint
+                    // value read from elsewhere, a waypoint's has no source
+                    // at all. One diagnostic cannot carry both.
+                    life: FieldLife::WriteOnlyDead,
                     required: false,
                     children: None,
                     constraint: None,
@@ -481,19 +497,38 @@ mod tests {
             },
         ];
 
-        // One resource carrying the same dead label three times: once at the
-        // root and once in each of two list elements. The two levels must
-        // fold together, since deadness belongs to the label rather than to
-        // the struct that happens to carry it.
         let element = || make_struct(vec![("Comment", GffValue::String("x".into()))]);
         let mut root = make_struct(vec![("Comment", GffValue::String("top".into()))]);
         root.push_field("EntryList", GffValue::List(vec![element(), element()]));
 
         let first = validate_schema(&root, schema, "");
-        assert_eq!(first.len(), 1, "one resource, one label, one diagnostic");
-        assert_eq!(first[0].rule_id, "SCHEMA-005");
-        assert_eq!(first[0].fields.len(), 3, "every occurrence path is kept");
-        assert!(first[0].message.contains("(3 occurrences)"));
+        assert_eq!(
+            first.len(),
+            2,
+            "two fields sharing a leaf name must stay two diagnostics"
+        );
+
+        let root_entry = first
+            .iter()
+            .find(|d| d.fields == vec!["Comment".to_string()])
+            .expect("the root Comment reports on its own");
+        assert!(root_entry.message.contains("setting it has no effect"));
+        assert!(!root_entry.message.contains("occurrences"));
+
+        let nested = first
+            .iter()
+            .find(|d| d.fields.len() == 2)
+            .expect("the two list elements fold together");
+        assert_eq!(
+            nested.fields,
+            vec![
+                "EntryList[0].Comment".to_string(),
+                "EntryList[1].Comment".to_string()
+            ],
+            "every occurrence path is kept"
+        );
+        assert!(nested.message.contains("written by the K1 engine"));
+        assert!(nested.message.contains("(2 occurrences)"));
 
         // A second resource is a second call, and nothing here sees across
         // calls, so its diagnostics stay its own.
@@ -501,16 +536,9 @@ mod tests {
         let combined: Vec<_> = first.into_iter().chain(second).collect();
         assert_eq!(
             combined.len(),
-            2,
-            "two resources with the same dead label stay two diagnostics"
+            4,
+            "two resources with the same dead fields stay separate"
         );
-        for diagnostic in &combined {
-            assert_eq!(
-                diagnostic.fields.len(),
-                3,
-                "each keeps its own occurrence count"
-            );
-        }
     }
 
     #[test]

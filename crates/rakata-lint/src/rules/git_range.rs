@@ -30,19 +30,25 @@ pub(crate) fn lint(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
 /// Per-list type mapping:
 /// - CreatureList[].TemplateResRef -> .utc
 /// - List[].TemplateResRef          -> .uti  (item instances)
+/// - Door List[].TemplateResRef     -> .utd
 /// - Placeable List[].TemplateResRef -> .utp
 /// - SoundList[].TemplateResRef     -> .uts
 /// - TriggerList[].TemplateResRef   -> .utt
 /// - StoreList[].ResRef             -> .utm
 /// - Encounter List[].TemplateResRef -> .ute
 ///
-/// Door and Waypoint instances are inlined in the GIT (no template
-/// reference) and are not checked. Trigger `LinkedToModule` (area
-/// transition target) is not checked here -- module-file resolution
-/// is outside the GameVfs's `(resref, ResourceTypeCode)` API.
+/// Waypoints are the one list with a `TemplateResRef` this rule skips on
+/// purpose. `LoadWaypoint` never looks the field up under any path, so a
+/// waypoint pointing at a missing file is not a defect: nothing was going
+/// to open it. Every vanilla waypoint carries one regardless.
+///
+/// Trigger `LinkedToModule` (area transition target) is not checked here --
+/// module-file resolution is outside the GameVfs's
+/// `(resref, ResourceTypeCode)` API.
 fn referenced_templates_exist(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
     let utc = ResourceTypeCode::from(ResourceType::Utc);
     let uti = ResourceTypeCode::from(ResourceType::Uti);
+    let utd = ResourceTypeCode::from(ResourceType::Utd);
     let utp = ResourceTypeCode::from(ResourceType::Utp);
     let uts = ResourceTypeCode::from(ResourceType::Uts);
     let utt = ResourceTypeCode::from(ResourceType::Utt);
@@ -71,6 +77,16 @@ fn referenced_templates_exist(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagn
             &item.template_resref,
             uti,
             format!("List[{i}].TemplateResRef"),
+            "GIT-006",
+        )
+    }));
+    let static_doors = git.doors.as_static().unwrap_or(&[]);
+    diagnostics.extend(static_doors.iter().enumerate().filter_map(|(i, d)| {
+        check_resref_exists(
+            ctx,
+            &d.template_resref,
+            utd,
+            format!("Door List[{i}].TemplateResRef"),
             "GIT-006",
         )
     }));
@@ -133,7 +149,9 @@ mod tests {
 
     use rakata_core::ResRef;
     use rakata_extract::{GameVfs, OverrideSource};
-    use rakata_generics::git::{GitCreature, GitCreatures, GitItem, GitItems, GitStore, GitStores};
+    use rakata_generics::git::{
+        GitCreature, GitCreatures, GitDoor, GitDoors, GitItem, GitItems, GitStore, GitStores,
+    };
 
     fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
         let mut source = OverrideSource::new();
@@ -214,6 +232,47 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].fields, vec!["List[0].TemplateResRef".to_string()]);
         assert!(diags[0].message.contains(".uti"));
+    }
+
+    #[test]
+    fn missing_door_template_emits_diagnostic() {
+        // The rule skipped doors on the belief that door placements are
+        // inlined with no template to resolve. They are not: every vanilla
+        // door names a `.utd`, so a mod shipping a door pointing at a
+        // missing blueprint used to pass clean.
+        let git = Git {
+            doors: GitDoors::Static(vec![GitDoor {
+                template_resref: ResRef::new("door_missing").expect("valid resref"),
+                ..GitDoor::default()
+            }]),
+            ..Git::default()
+        };
+        let resolver = GameVfs::new();
+        let ctx = LintContext::new(&resolver);
+        let diags = lint(&git, &ctx);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].rule_id, "GIT-006");
+        assert_eq!(
+            diags[0].fields,
+            vec!["Door List[0].TemplateResRef".to_string()]
+        );
+        assert!(diags[0].message.contains(".utd"));
+    }
+
+    #[test]
+    fn present_door_template_emits_no_diagnostic() {
+        let git = Git {
+            doors: GitDoors::Static(vec![GitDoor {
+                template_resref: ResRef::new("door_present").expect("valid resref"),
+                ..GitDoor::default()
+            }]),
+            ..Git::default()
+        };
+        let utd = ResourceTypeCode::from(ResourceType::Utd);
+        let overrides = override_source_with(&[("door_present", utd)]);
+        let resolver = GameVfs::new().with_override(overrides);
+        let ctx = LintContext::new(&resolver);
+        assert!(lint(&git, &ctx).is_empty());
     }
 
     #[test]

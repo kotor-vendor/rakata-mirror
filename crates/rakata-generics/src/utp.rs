@@ -812,6 +812,23 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
 impl GffSchema for Utp {
     fn schema() -> &'static [FieldSchema] {
         static SCHEMA: &[FieldSchema] = &[
+            FieldSchema {
+                label: "Animation",
+                expected_type: GffType::Int32,
+                life: FieldLife::Live,
+                required: false,
+                children: None,
+                constraint: None,
+            },
+            // Door-only hook; a placeable never reads it. See the field doc.
+            FieldSchema {
+                label: "OnFailToOpen",
+                expected_type: GffType::ResRef,
+                life: FieldLife::ReadOnlyDead,
+                required: false,
+                children: None,
+                constraint: None,
+            },
             // --- Identity ---
             FieldSchema {
                 label: "Tag",
@@ -1546,7 +1563,7 @@ mod tests {
 
     #[test]
     fn schema_field_count() {
-        assert_eq!(Utp::schema().len(), 69);
+        assert_eq!(Utp::schema().len(), 71);
     }
 
     #[test]

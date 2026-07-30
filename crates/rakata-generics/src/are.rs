@@ -1197,6 +1197,14 @@ fn get_map_point_f32(structure: &GffStruct, label: &str) -> Option<f32> {
 /// ARE `Rooms` list entry child schema.
 static ROOMS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
+        label: "PartSounds",
+        expected_type: GffType::List,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
         label: "RoomName",
         expected_type: GffType::String,
         life: FieldLife::Live,
@@ -2318,7 +2326,7 @@ mod tests {
                 .children
                 .expect("Rooms children must be present")
                 .len(),
-            5
+            6
         );
     }
 

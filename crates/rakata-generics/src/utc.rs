@@ -1245,6 +1245,14 @@ fn write_skill_rank(skill: &mut GffStruct, rank: u8) {
 /// UTC `ClassList` entry child schema.
 static CLASS_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
+        label: "KnownList0",
+        expected_type: GffType::List,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
         label: "Class",
         expected_type: GffType::Int32,
         life: FieldLife::Live,
@@ -1409,6 +1417,14 @@ static EQUIP_ITEM_LIST_CHILDREN: &[FieldSchema] = &[
 impl GffSchema for Utc {
     fn schema() -> &'static [FieldSchema] {
         static SCHEMA: &[FieldSchema] = &[
+            FieldSchema {
+                label: "MaxHitPoints",
+                expected_type: GffType::Int16,
+                life: FieldLife::Live,
+                required: false,
+                children: None,
+                constraint: None,
+            },
             // ===== ReadStatsFromGff scalars (57) =====
             // --- Names / identity ---
             FieldSchema {
@@ -2618,7 +2634,7 @@ mod tests {
 
     #[test]
     fn schema_field_count() {
-        assert_eq!(Utc::schema().len(), 108);
+        assert_eq!(Utc::schema().len(), 109);
     }
 
     #[test]
@@ -2635,7 +2651,7 @@ mod tests {
     fn schema_has_expected_list_children() {
         let schema = Utc::schema();
         let expected: &[(&str, usize)] = &[
-            ("ClassList", 3),
+            ("ClassList", 4),
             ("FeatList", 1),
             ("SkillList", 1),
             ("SpecAbilityList", 3),

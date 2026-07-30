@@ -2003,6 +2003,78 @@ static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
 
 /// GIT `WaypointList` entry child schema (struct type 5).
 static WAYPOINT_LIST_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Tag",
+        expected_type: GffType::String,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LocalizedName",
+        expected_type: GffType::LocalizedString,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Commandable",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "HasMapNote",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "MapNote",
+        expected_type: GffType::LocalizedString,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "MapNoteEnabled",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "XOrientation",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "YOrientation",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "ZOrientation",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
     // Legitimate content, and meaningless here: waypoints have no transition
     // capability, so a destination tag on one names a target for a transition
     // that cannot fire. Empty in every vanilla waypoint.
@@ -2451,6 +2523,182 @@ static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
 
 /// GIT `AreaEffectList` entry child schema (struct type 0xd).
 static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Tag",
+        expected_type: GffType::String,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "AreaEffectId",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "SpellId",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "SpellSaveDC",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "SpellLevel",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "MetaMagicType",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Shape",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Radius",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Length",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Width",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "CreatorId",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LinkedToObject",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LastEntered",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LastLeft",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Duration",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "DurationType",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LastHrtbtDay",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LastHrtbtTime",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnHeartbeat",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnUserDefined",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnObjEnter",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnObjExit",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
@@ -3436,7 +3684,7 @@ mod tests {
             .expect("schema must contain WaypointList");
         assert_eq!(
             waypoint.children.expect("WaypointList has children").len(),
-            6
+            15
         );
 
         let sound = schema
@@ -3481,7 +3729,7 @@ mod tests {
                 .children
                 .expect("AreaEffectList has children")
                 .len(),
-            7
+            29
         );
 
         let area_props = schema

@@ -254,11 +254,16 @@ impl AreMiniGame {
 /// whether or not the file supplied one, so an absent field clears a prior
 /// script rather than leaving it in place.
 ///
-/// `OnHeartbeat` is the fifth slot the base reads, after `OnAnimEvent`. It was
-/// missing from the write-up of this subsystem, and from the corpus scan the
-/// write-up was checked against, because the ARE root carries a script field
-/// under the same label: a scan keyed on bare labels sees the root's and
-/// counts the nested one as already modelled.
+/// `OnHeartbeat` sits in the base set by inference rather than audit: every
+/// obstacle in the corpus carries five script labels, and obstacles reach only
+/// the base loader, so the fifth has nowhere else to belong. Whether the
+/// engine reads it is unconfirmed. Presence in the file justifies modelling it
+/// either way.
+///
+/// It was missing from the write-up of this subsystem, and from the corpus
+/// scan the write-up was checked against, because the ARE root carries a
+/// script field under the same label: a scan keyed on bare labels sees the
+/// root's and counts the nested one as already modelled.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct AreMiniGameObjectScripts {
     /// Fired when the object is created (`OnCreate`).

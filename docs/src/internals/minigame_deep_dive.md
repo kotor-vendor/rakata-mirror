@@ -27,14 +27,18 @@ So this isn't one flat struct with 53 siblings -- it's three distinct object sha
 
 Then it reads a `Gun_Banks` list (covered below), a nested `Scripts` struct via `CSWTrackFollower::LoadScripts` (`0x0066c740`), and a nested `Sounds` struct via `CSWTrackFollower::LoadSounds` (`0x0066f7e0`).
 
-`CSWTrackFollower::LoadScripts` overrides the base `CSWMiniGameObject::LoadScripts` (`0x0066c420`, the same one `Obstacles` use for their own, smaller `Scripts` struct) and adds five fields on top of the base set. Every script field, base and override alike, follows the same pattern: default empty `CResRef`, and **always** written into an indexed script-slot array via a virtual setter regardless of whether the file supplied a value -- an absent field overwrites with empty rather than leaving a prior value in place.
+`CSWTrackFollower::LoadScripts` overrides the base `CSWMiniGameObject::LoadScripts` (`0x0066c420`, the same one `Obstacles` use for their own, smaller `Scripts` struct) and adds five fields on top of the base set, listed in the override row below. An earlier draft of this sentence said three, which contradicted the page's own table. Every script field, base and override alike, follows the same pattern: default empty `CResRef`, and **always** written into an indexed script-slot array via a virtual setter regardless of whether the file supplied a value -- an absent field overwrites with empty rather than leaving a prior value in place.
 
 | Field | Owner | Notes |
 |---|---|---|
-| `OnCreate`, `OnHitBullet`, `OnHitFollower`, `OnAnimEvent`, `OnHeartbeat` | Base (`CSWMiniGameObject::LoadScripts`) | Shared by `Obstacles`' own `Scripts` struct too. |
+| `OnCreate`, `OnHitBullet`, `OnHitFollower`, `OnAnimEvent` | Base (`CSWMiniGameObject::LoadScripts`) | Shared by `Obstacles`' own `Scripts` struct too. |
+| `OnHeartbeat` | Base, **inferred** | Present in every `Scripts` struct in the corpus, read path unconfirmed. See below. |
 | `OnDamage`, `OnDeath`, `OnFire`, `OnHitObstacle`, `OnTrackLoop` | Override (`CSWTrackFollower::LoadScripts`) | Player/Enemy only. |
 
-`OnHeartbeat` is the last of the five the base reads, and it was missing from an earlier draft of this page. The reason is worth keeping: the corpus scan that produced the field inventory keyed on bare labels rather than paths, and the ARE root has an `OnHeartbeat` of its own that a typed view already models, so the nested one was counted as covered and never surfaced. Every vanilla player carries a real script name in it. Path-keyed scans do not have this blind spot, which is why the tooling moved to them.
+> [!NOTE]
+> `OnHeartbeat` is placed in the base set by inference, not by audit. Two facts point at it: every `Obstacles` entry in the corpus carries a `Scripts` struct with exactly five labels, and this page's own audit established that obstacles go through the base loader and nothing else. Five labels through a loader documented as reading four leaves the fifth needing a home, and the base set is the only one obstacles reach. Whether the base loader actually reads the field is unconfirmed, and confirming it is queued for a reverse-engineering pass. The typed view models it regardless, since presence in the file is reason enough to carry a field.
+
+`OnHeartbeat` was absent from an earlier draft of this page, and the reason is worth keeping. The corpus scan that produced the field inventory keyed on bare labels rather than paths, and the ARE root has an `OnHeartbeat` of its own that a typed view already models, so the nested one was counted as covered and never surfaced. Every vanilla player carries a real script name in it. Path-keyed scans do not have this blind spot, which is why the tooling moved to them.
 
 `CSWTrackFollower::LoadSounds` reads `Engine` and `Death`, both defaulting to empty `CResRef` and always written (same overwrite-on-absence pattern as scripts). A non-empty `Engine` sound is additionally forced into looping playback.
 

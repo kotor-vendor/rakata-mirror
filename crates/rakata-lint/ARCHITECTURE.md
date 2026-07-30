@@ -86,7 +86,9 @@ Each `<type>.rs` holds the Phase 1 (intra-resource) rules for that GFF type. The
 Generic schema rules use the `SCHEMA-` prefix:
 - `SCHEMA-001` — Type mismatch (field exists but wrong GFF type)
 - `SCHEMA-002` — Missing required field
-- `SCHEMA-003` — Unrecognized field (not read by K1 engine)
+- `SCHEMA-003` — Unrecognized field (not declared in the schema at all)
+- `SCHEMA-004` — Value outside a declared numeric constraint
+- `SCHEMA-005` — Dead field (declared, and the engine never reads it)
 
 Per-type behavioral rules use the type prefix (e.g., `UTW-001`, `UTI-006`). These are added as the behavioral rule functions are implemented and are numbered within their format's rule set.
 

@@ -7,7 +7,7 @@
 //! or Struct children.
 
 use rakata_formats::gff::{GffStruct, GffValue};
-use rakata_formats::gff_schema::{gff_value_type, FieldSchema};
+use rakata_formats::gff_schema::{gff_value_type, FieldLife, FieldSchema};
 
 use crate::diagnostic::{LintDiagnostic, Severity};
 
@@ -20,6 +20,8 @@ use crate::diagnostic::{LintDiagnostic, Severity};
 ///   toolset-only, K2, or a typo).
 /// - **Constraint bounds** (`SCHEMA-004`): numeric value outside the
 ///   `RangeInt` or `RangeFloat` constraint declared on the schema entry.
+/// - **Dead fields** (`SCHEMA-005`): field is declared but the engine never
+///   reads it, so setting it has no effect. See [`dead_field_note`].
 ///
 /// When a schema entry has `children`, validation recurses:
 /// - **List** fields: each element struct is validated against the child schema.
@@ -43,6 +45,19 @@ pub fn validate_schema(
         };
 
         if let Some(expected) = schema.iter().find(|s| s.label == field.label.as_str()) {
+            // Recognized, which is not the same as consumed. A field the
+            // engine never reads is the one an author is most likely to set
+            // and least likely to learn anything from, since the result is
+            // silence rather than an error.
+            if let Some(reason) = dead_field_note(expected.life) {
+                diagnostics.push(LintDiagnostic {
+                    rule_id: "SCHEMA-005",
+                    fields: vec![field_path.clone()],
+                    severity: Severity::Info,
+                    message: reason.into(),
+                });
+            }
+
             // Field is recognized - check type.
             let actual_type = gff_value_type(&field.value);
             if actual_type != expected.expected_type {
@@ -199,6 +214,30 @@ pub fn validate_schema(
     diagnostics
 }
 
+/// **SCHEMA-005 (Dead Field):** what to say about a field the engine never
+/// reads, or `None` for a live one.
+///
+/// Two kinds, because the advice differs. A `ReadOnlyDead` field is one an
+/// author can set and be misled by, so the message is about the edit having no
+/// effect. A `WriteOnlyDead` field is one the engine emitted itself, so the
+/// author did not put it there and the message says that instead of implying
+/// they did.
+///
+/// Both are `Info`. Nothing is broken: the file is valid, the engine loads it,
+/// and the only cost is a change that does not take. That is worth surfacing
+/// and not worth interrupting anyone over.
+fn dead_field_note(life: FieldLife) -> Option<&'static str> {
+    match life {
+        FieldLife::Live => None,
+        FieldLife::ReadOnlyDead => {
+            Some("field is never read by the K1 engine; setting it has no effect")
+        }
+        FieldLife::WriteOnlyDead => {
+            Some("field is written by the K1 engine and never read back; editing it has no effect")
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     //! The schemas here are synthetic: they exercise the rules, and their
@@ -210,7 +249,7 @@ mod tests {
 
     use super::*;
     use rakata_formats::gff::{GffField, GffLocalizedString};
-    use rakata_formats::gff_schema::{FieldLife, GffType};
+    use rakata_formats::gff_schema::GffType;
 
     fn make_struct(fields: Vec<(&str, GffValue)>) -> GffStruct {
         GffStruct {
@@ -295,6 +334,61 @@ mod tests {
         let diags = validate_schema(&root, schema, "");
 
         assert!(diags.is_empty());
+    }
+
+    #[test]
+    fn dead_field_reported_separately_from_an_unrecognized_one() {
+        // The two used to be indistinguishable, because a dead label left out
+        // of the schema is exactly what SCHEMA-003 fires on. Declaring it
+        // moves it here, where the message can say what the engine does
+        // instead of implying the label is unknown.
+        let schema = &[
+            FieldSchema {
+                label: "Tag",
+                expected_type: GffType::String,
+                life: FieldLife::ReadOnlyDead,
+                required: false,
+                children: None,
+                constraint: None,
+            },
+            FieldSchema {
+                label: "ObjectId",
+                expected_type: GffType::UInt32,
+                life: FieldLife::WriteOnlyDead,
+                required: false,
+                children: None,
+                constraint: None,
+            },
+        ];
+        let root = make_struct(vec![
+            ("Tag", GffValue::String("mydoor".into())),
+            ("ObjectId", GffValue::UInt32(4)),
+        ]);
+        let diags = validate_schema(&root, schema, "");
+
+        assert_eq!(diags.len(), 2);
+        for diagnostic in &diags {
+            assert_eq!(diagnostic.rule_id, "SCHEMA-005");
+            assert_eq!(diagnostic.severity, Severity::Info);
+        }
+        // The two dead kinds do not get the same sentence: one is the
+        // author's edit going nowhere, the other is the engine's own output.
+        assert!(diags[0].message.contains("setting it has no effect"));
+        assert!(diags[1].message.contains("written by the K1 engine"));
+    }
+
+    #[test]
+    fn a_live_field_produces_no_dead_diagnostic() {
+        let schema = &[FieldSchema {
+            label: "Tag",
+            expected_type: GffType::String,
+            life: FieldLife::Live,
+            required: false,
+            children: None,
+            constraint: None,
+        }];
+        let root = make_struct(vec![("Tag", GffValue::String("ok".into()))]);
+        assert!(validate_schema(&root, schema, "").is_empty());
     }
 
     #[test]

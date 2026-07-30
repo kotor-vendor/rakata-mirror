@@ -114,6 +114,16 @@ Compare [UTE's `Appearance`](ute.md#legacy--ignored-data), which shares the labe
 
 This was confirmed for Door and Placeable entries specifically; Creature, Item/Store, Trigger, Encounter, Sound, and Camera entries weren't individually checked, so treat the same conclusion as likely but unproven for those list types.
 
+#### The Blueprint's `Tag` Always Wins
+
+[UTD's "Save versus Template Load Paths"](utd.md#save-versus-template-load-paths) documents that a templated door's `Tag` comes from its `.utd` blueprint, with no per-instance overlay -- so two doors sharing one blueprint would share one tag. That turns out to be general engine behavior, not a door-specific gap: every templated GIT object type follows the identical pattern. Confirmed directly for Placeable, Trigger, Sound, Store, and Encounter, and for Creature and Item as time allowed:
+
+- **Placeable, Sound, Encounter, Creature, Item**: the shared field-reading routine (`LoadPlaceable`, `CSWSSoundObject::Load`, `ReadEncounterFromGff`, the `LoadCreature`/`LoadFromTemplate` pair via `ReadStatsFromGff`, `LoadDataFromGff`) reads `Tag` unconditionally from whichever struct it's handed -- the placed instance's own struct on a direct load, the blueprint's top-level struct on a template load. The area-level dispatcher's post-template overlay, where one exists at all, only ever covers position/orientation/geometry -- never `Tag`.
+- **Trigger**: same pattern, and `Tag` sits in the identical family as the door overlay -- `CSWSArea::LoadTriggers` overlays `TransitionDestination`/`LinkedTo`/`LinkedToModule`/`LinkedToFlags` plus position/geometry back from the GIT instance after a template load, but `Tag` is conspicuously not among them.
+- **Store**: uses `ResRef` rather than `TemplateResRef` for templating (already documented elsewhere on this page), but does carry a genuine, separate `Tag` field, read unconditionally by `LoadStore` the same way. `LoadStores`' post-template overlay covers only orientation and position.
+
+So there's no engine-side protection anywhere against two placements that share one blueprint ending up with the same `Tag` -- for any templated object type, not just doors. Vanilla avoids the collision purely by authoring convention (effectively one blueprint per placed instance), the same workaround already documented for doors. A lint rule for this should be written generically across every templating GIT object type, not scoped to doors.
+
 #### Specialized Struct Parsings
 
 | Engine Dispatch Target | Description & Findings |

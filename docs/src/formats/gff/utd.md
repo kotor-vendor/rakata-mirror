@@ -48,6 +48,8 @@ A single `UseTemplates` flag, forwarded down from the area loader, decides how a
 
 **`Tag` is a fifth field with instance-only stakes, but it isn't overlaid.** `LoadDoor` contains the only `Tag` read in the entire door-load call graph, so on a templated door `Tag` comes from the blueprint, exactly like `Appearance` or `HP` -- and unlike the four fields above, nothing in `LoadDoorExternal` re-reads `Tag` from the placed instance afterward. That's a real gap in the instance-overlay mechanism, not a documentation omission: multiple doors sharing one `.utd` blueprint would share one `Tag`, which would break any script that targets a door by tag. In practice this doesn't bite, because the vanilla toolset works around it at the content level rather than the engine level -- real modules generally give each placed door its own dedicated `.utd`, one blueprint per instance, rather than truly sharing a single template across multiple doors. A corpus scan bears this out: every door instance in a full install carries a real, distinct `TemplateResRef` value. The mechanism is technically "templated," but the authoring convention makes it behave like one blueprint per door in practice.
 
+This isn't a door-specific quirk: every templated GIT object type behaves identically. See [GIT's "The Blueprint's `Tag` Always Wins"](git.md#the-blueprints-tag-always-wins) for the general pattern across Placeables, Triggers, Sounds, Stores, Encounters, Creatures, and Items.
+
 #### Core Structural Findings
 The `CSWSDoor` parser natively guarantees strict state adjustments upon parsing. 
 

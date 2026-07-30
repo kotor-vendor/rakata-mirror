@@ -1256,7 +1256,7 @@ mod tests {
             .iter()
             .find(|f| f.label == "Door List")
             .expect("schema must contain Door List");
-        assert_eq!(door.children.expect("Door List has children").len(), 11);
+        assert_eq!(door.children.expect("Door List has children").len(), 12);
 
         let placeable = schema
             .iter()
@@ -1267,7 +1267,7 @@ mod tests {
                 .children
                 .expect("Placeable List has children")
                 .len(),
-            6
+            7
         );
 
         let waypoint = schema

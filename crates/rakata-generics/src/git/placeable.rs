@@ -27,6 +27,15 @@ pub struct GitPlaceable {
     pub y: f32,
     /// Z position (`Z`).
     pub z: f32,
+    /// Visual model override (`Appearance`).
+    ///
+    /// Read on a sparse placement as well as a saved one: `LoadDoor` and
+    /// `LoadPlaceable` are the same field readers whichever path calls them,
+    /// so a template-referencing placement carrying its own `Appearance` has
+    /// that value read as an override on top of the blueprint's. Read as a
+    /// DWORD and truncated to a byte, which for a door keys `doortypes.2da`'s
+    /// model columns. Defaults to `0` when absent.
+    pub appearance: u32,
     /// Runtime object ID (`ObjectId`). Save-game only.
     pub object_id: ObjectId,
 }
@@ -39,6 +48,7 @@ impl GitPlaceable {
             x: get_f32(s, "X").unwrap_or(0.0),
             y: get_f32(s, "Y").unwrap_or(0.0),
             z: get_f32(s, "Z").unwrap_or(0.0),
+            appearance: get_u32(s, "Appearance").unwrap_or(0),
             object_id: object_id_or_invalid(s),
         }
     }
@@ -54,6 +64,7 @@ impl GitPlaceable {
         upsert_field(&mut s, "X", GffValue::Single(self.x));
         upsert_field(&mut s, "Y", GffValue::Single(self.y));
         upsert_field(&mut s, "Z", GffValue::Single(self.z));
+        upsert_field(&mut s, "Appearance", GffValue::UInt32(self.appearance));
         upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         s
     }
@@ -61,6 +72,14 @@ impl GitPlaceable {
 
 /// GIT `Placeable List` entry child schema (struct type 9).
 pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Appearance",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,

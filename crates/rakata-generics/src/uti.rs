@@ -815,6 +815,34 @@ mod tests {
     ));
 
     #[test]
+    fn model_variation_falls_back_to_the_legacy_model_part_label() {
+        // An ancient file carries `ModelPart1` and no `ModelVariation`, and
+        // the engine reads the former in that case. A round-trip cannot show
+        // this: the view writes the canonical label, so the old one is gone
+        // on the second pass whether or not it was ever read.
+        let mut root = GffStruct::new(-1);
+        root.push_field("ModelPart1", GffValue::UInt8(3));
+        let uti = Uti::from_gff(&Gff::new(*b"UTI ", root)).expect("parses");
+        assert_eq!(uti.model_variation, 3, "the legacy label must be read");
+
+        // Present but zero is not absent, so no fallback: the engine's own
+        // zero-check handles that case and would otherwise be bypassed here.
+        let mut both = GffStruct::new(-1);
+        both.push_field("ModelVariation", GffValue::UInt8(0));
+        both.push_field("ModelPart1", GffValue::UInt8(7));
+        let uti = Uti::from_gff(&Gff::new(*b"UTI ", both)).expect("parses");
+        assert_eq!(
+            uti.model_variation, 0,
+            "a present zero wins over the fallback"
+        );
+
+        // Written canonically: the legacy spelling is not re-emitted.
+        let written = uti.to_gff();
+        assert!(written.root.field("ModelVariation").is_some());
+        assert!(written.root.field("ModelPart1").is_none());
+    }
+
+    #[test]
     fn reads_core_uti_fields_from_fixture() {
         let uti = read_uti_from_bytes(TEST_UTI).expect("fixture must parse");
 

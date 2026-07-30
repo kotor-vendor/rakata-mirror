@@ -62,6 +62,15 @@ pub struct GitDoor {
     pub linked_to_flags: u8,
     /// Player-facing name of the destination (`TransitionDestin`).
     pub transition_destination: GffLocalizedString,
+    /// Visual model override (`Appearance`).
+    ///
+    /// Read on a sparse placement as well as a saved one: `LoadDoor` and
+    /// `LoadPlaceable` are the same field readers whichever path calls them,
+    /// so a template-referencing placement carrying its own `Appearance` has
+    /// that value read as an override on top of the blueprint's. Read as a
+    /// DWORD and truncated to a byte, which for a door keys `doortypes.2da`'s
+    /// model columns. Defaults to `0` when absent.
+    pub appearance: u32,
     /// Runtime object ID (`ObjectId`). Save-game only.
     pub object_id: ObjectId,
 }
@@ -80,6 +89,7 @@ impl GitDoor {
             transition_destination: get_locstring(s, "TransitionDestin")
                 .cloned()
                 .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
+            appearance: get_u32(s, "Appearance").unwrap_or(0),
             object_id: object_id_or_invalid(s),
         }
     }
@@ -111,6 +121,7 @@ impl GitDoor {
             "TransitionDestin",
             GffValue::LocalizedString(self.transition_destination.clone()),
         );
+        upsert_field(&mut s, "Appearance", GffValue::UInt32(self.appearance));
         upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         s
     }
@@ -118,6 +129,14 @@ impl GitDoor {
 
 /// GIT `Door List` entry child schema (struct type 8).
 pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Appearance",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,

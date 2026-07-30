@@ -1878,7 +1878,9 @@ static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Tag",
         expected_type: GffType::String,
-        life: FieldLife::ReadOnlyDead,
+        life: FieldLife::ReadOnlyDead(
+            "a templated placement takes its tag from the blueprint, which the placement cannot override",
+        ),
         required: false,
         children: None,
         constraint: None,
@@ -2009,7 +2011,9 @@ static WAYPOINT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Appearance",
         expected_type: GffType::UInt8,
-        life: FieldLife::ReadOnlyDead,
+        life: FieldLife::ReadOnlyDead(
+            "a waypoint has no rendered model to select, and no waypoint load path reads the field",
+        ),
         required: false,
         children: None,
         constraint: None,
@@ -2021,7 +2025,9 @@ static WAYPOINT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Description",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::ReadOnlyDead,
+        life: FieldLife::ReadOnlyDead(
+            "a waypoint resolves no template, so this value has no source anywhere rather than one that goes unread",
+        ),
         required: false,
         children: None,
         constraint: None,
@@ -2104,7 +2110,9 @@ static WAYPOINT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedTo",
         expected_type: GffType::String,
-        life: FieldLife::ReadOnlyDead,
+        life: FieldLife::ReadOnlyDead(
+            "a waypoint has no transition capability, so there is nothing for a destination tag to name",
+        ),
         required: false,
         children: None,
         constraint: None,
@@ -2115,7 +2123,9 @@ static WAYPOINT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
-        life: FieldLife::ReadOnlyDead,
+        life: FieldLife::ReadOnlyDead(
+            "no waypoint load path reads it, including the script-spawn fallback, where the resref comes from the script call",
+        ),
         required: false,
         children: None,
         constraint: None,
@@ -2241,7 +2251,9 @@ static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Tag",
         expected_type: GffType::String,
-        life: FieldLife::ReadOnlyDead,
+        life: FieldLife::ReadOnlyDead(
+            "a templated placement takes its tag from the blueprint, which the placement cannot override",
+        ),
         required: false,
         children: None,
         constraint: None,
@@ -2790,7 +2802,9 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "EnvAudio",
         expected_type: GffType::Int32,
-        life: FieldLife::ReadOnlyDead,
+        life: FieldLife::ReadOnlyDead(
+            "the only EnvAudio the engine reads is the ARE per-room field, a different field sharing the label",
+        ),
         required: false,
         children: None,
         constraint: None,

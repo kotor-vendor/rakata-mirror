@@ -694,7 +694,9 @@ static ENTRY_REPLY_LINK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "IsChild",
         expected_type: GffType::UInt8,
-        life: FieldLife::ReadOnlyDead,
+        life: FieldLife::ReadOnlyDead(
+            "the label string does not exist anywhere in the engine binary, so no read path can name it",
+        ),
         required: false,
         children: None,
         constraint: None,
@@ -702,7 +704,9 @@ static ENTRY_REPLY_LINK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkComment",
         expected_type: GffType::String,
-        life: FieldLife::ReadOnlyDead,
+        life: FieldLife::ReadOnlyDead(
+            "the label string does not exist anywhere in the engine binary, so no read path can name it",
+        ),
         required: false,
         children: None,
         constraint: None,
@@ -742,7 +746,9 @@ static REPLY_ENTRY_LINK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "IsChild",
         expected_type: GffType::UInt8,
-        life: FieldLife::ReadOnlyDead,
+        life: FieldLife::ReadOnlyDead(
+            "the label string does not exist anywhere in the engine binary, so no read path can name it",
+        ),
         required: false,
         children: None,
         constraint: None,
@@ -750,7 +756,9 @@ static REPLY_ENTRY_LINK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkComment",
         expected_type: GffType::String,
-        life: FieldLife::ReadOnlyDead,
+        life: FieldLife::ReadOnlyDead(
+            "the label string does not exist anywhere in the engine binary, so no read path can name it",
+        ),
         required: false,
         children: None,
         constraint: None,
@@ -824,7 +832,9 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Comment",
         expected_type: GffType::String,
-        life: FieldLife::ReadOnlyDead,
+        life: FieldLife::ReadOnlyDead(
+            "the label string does not exist anywhere in the engine binary, so no read path can name it",
+        ),
         required: false,
         children: None,
         constraint: None,
@@ -1049,7 +1059,9 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Comment",
         expected_type: GffType::String,
-        life: FieldLife::ReadOnlyDead,
+        life: FieldLife::ReadOnlyDead(
+            "the label string does not exist anywhere in the engine binary, so no read path can name it",
+        ),
         required: false,
         children: None,
         constraint: None,
@@ -1275,7 +1287,9 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "NumWords",
                 expected_type: GffType::UInt32,
-                life: FieldLife::ReadOnlyDead,
+                life: FieldLife::ReadOnlyDead(
+                    "the label string does not exist anywhere in the engine binary, so no read path can name it",
+                ),
                 required: false,
                 children: None,
                 constraint: None,
@@ -1283,7 +1297,9 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "VO_ID",
                 expected_type: GffType::String,
-                life: FieldLife::ReadOnlyDead,
+                life: FieldLife::ReadOnlyDead(
+                    "the label string does not exist anywhere in the engine binary, so no read path can name it",
+                ),
                 required: false,
                 children: None,
                 constraint: None,

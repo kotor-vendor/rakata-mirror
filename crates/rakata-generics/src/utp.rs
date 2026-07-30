@@ -824,7 +824,9 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnFailToOpen",
                 expected_type: GffType::ResRef,
-                life: FieldLife::ReadOnlyDead,
+                life: FieldLife::ReadOnlyDead(
+                    "this hook belongs to doors; a placeable never reads it",
+                ),
                 required: false,
                 children: None,
                 constraint: None,

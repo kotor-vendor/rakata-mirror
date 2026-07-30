@@ -92,19 +92,30 @@ impl GffType {
 pub enum FieldLife {
     /// The engine reads this label at this path.
     Live,
-    /// Legitimate file content the engine never reads.
+    /// Legitimate file content the engine never reads, with why.
     ///
     /// A modder trap: the label looks settable and has no effect. The
     /// canonical case is a value that lives on a blueprint, where the copy on
     /// an instance placement loses to the blueprint's with no overlay.
-    ReadOnlyDead,
-    /// The engine writes this label and never reads it back.
+    ///
+    /// The payload is the reason, phrased to finish the sentence "setting it
+    /// has no effect, because ...", and it is a payload rather than an
+    /// optional note so that no marking can exist without one. A diagnostic
+    /// that can only say "this field is dead" tells an author less than the
+    /// schema already knows; what makes it worth reading is "the engine takes
+    /// a door's tag from the blueprint and ignores this".
+    ///
+    /// Two entries sharing a leaf label can carry different reasons, which is
+    /// why the reason takes part in how diagnostics are grouped rather than
+    /// only in how they read.
+    ReadOnlyDead(&'static str),
+    /// The engine writes this label and never reads it back, with why.
     ///
     /// Distinct from [`Self::ReadOnlyDead`] in who put it there. Editing one
     /// of these is equally pointless, but a file missing it is not a file
     /// anyone authored wrong, so a diagnostic should not treat the two the
     /// same way.
-    WriteOnlyDead,
+    WriteOnlyDead(&'static str),
 }
 
 /// Schema definition for a single GFF field.

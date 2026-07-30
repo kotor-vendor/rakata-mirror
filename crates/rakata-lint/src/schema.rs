@@ -65,7 +65,7 @@ fn walk(root: &GffStruct, schema: &[FieldSchema], path: &str) -> Vec<LintDiagnos
                     rule_id: "SCHEMA-005",
                     fields: vec![field_path.clone()],
                     severity: Severity::Info,
-                    message: reason.into(),
+                    message: reason,
                 });
             }
 
@@ -232,18 +232,17 @@ fn walk(root: &GffStruct, schema: &[FieldSchema], path: &str) -> Vec<LintDiagnos
 /// a `Comment` on every entry and every reply. One diagnostic per occurrence
 /// buries every other rule under thousands of copies of one sentence.
 ///
-/// The key is the path with list indices stripped, not the bare label.
-/// [`FieldLife`] is declared per schema entry and so per path, which means two
-/// entries sharing a leaf name can carry different reasons for being dead.
-/// GIT has exactly that: `Door List[].Description` is a blueprint value the
-/// instance path never reads back, and `WaypointList[].Description` has no
-/// source at all because a waypoint resolves no template. Folding on the leaf
-/// would merge those into one diagnostic carrying one reason, discarding the
-/// distinction for whichever lost. Different paths may differ in reason; one
-/// path cannot differ from itself.
+/// The key is the label together with the reason, which is what the two
+/// halves of the question actually are. Paths sharing a label and a reason
+/// are one finding said twice, so `EntryList[].Comment` and
+/// `ReplyList[].Comment` fold: same toolset field, same reason. Paths sharing
+/// a label and differing in reason are two findings, so
+/// `Door List[].Description` and `WaypointList[].Description` do not: one is
+/// a blueprint value the instance path never reads back, the other has no
+/// source at all because a waypoint resolves no template.
 ///
-/// Indices are stripped so the elements of a list fold together, which is
-/// where the volume actually is.
+/// Keying on the path instead would split the first pair for nothing; keying
+/// on the label alone would merge the second and discard a reason.
 ///
 /// Every occurrence path is kept in `fields`, so nothing is lost: a caller
 /// that wants them all has them, and one that wants a summary reads the count
@@ -253,19 +252,21 @@ fn collapse_dead_fields(diagnostics: Vec<LintDiagnostic>) -> Vec<LintDiagnostic>
     let mut out: Vec<LintDiagnostic> = Vec::with_capacity(diagnostics.len());
     // Label -> index into `out`, so the surviving order matches where each
     // label was first seen rather than an arbitrary map order.
-    let mut seen: BTreeMap<(String, &'static str), usize> = BTreeMap::new();
+    let mut seen: BTreeMap<(String, String), usize> = BTreeMap::new();
 
     for diagnostic in diagnostics {
         if diagnostic.rule_id != "SCHEMA-005" {
             out.push(diagnostic);
             continue;
         }
-        let field = diagnostic
+        let label = diagnostic
             .fields
             .first()
-            .map(|path| strip_indices(path))
+            .map(|path| leaf_label(path).to_string())
             .unwrap_or_default();
-        let key = (field, diagnostic.rule_id);
+        // The message carries the reason verbatim, so keying on it splits two
+        // paths that share a label and differ in why they are dead.
+        let key = (label, diagnostic.message.clone());
         match seen.get(&key) {
             Some(&index) => out[index].fields.extend(diagnostic.fields),
             None => {
@@ -284,16 +285,13 @@ fn collapse_dead_fields(diagnostics: Vec<LintDiagnostic>) -> Vec<LintDiagnostic>
     out
 }
 
-/// A dotted path with every list index removed, so `EntryList[3].Comment`
-/// and `EntryList[9].Comment` name the same field.
-fn strip_indices(path: &str) -> String {
-    path.split('.')
-        .map(|segment| match segment.find('[') {
-            Some(i) => &segment[..i],
-            None => segment,
-        })
-        .collect::<Vec<_>>()
-        .join(".")
+/// The label at the end of a dotted path, with any list index stripped.
+fn leaf_label(path: &str) -> &str {
+    let leaf = path.rsplit('.').next().unwrap_or(path);
+    match leaf.find('[') {
+        Some(i) => &leaf[..i],
+        None => leaf,
+    }
 }
 
 /// **SCHEMA-005 (Dead Field):** what to say about a field the engine never
@@ -308,15 +306,16 @@ fn strip_indices(path: &str) -> String {
 /// Both are `Info`. Nothing is broken: the file is valid, the engine loads it,
 /// and the only cost is a change that does not take. That is worth surfacing
 /// and not worth interrupting anyone over.
-fn dead_field_note(life: FieldLife) -> Option<&'static str> {
+fn dead_field_note(life: FieldLife) -> Option<String> {
     match life {
         FieldLife::Live => None,
-        FieldLife::ReadOnlyDead => {
-            Some("field is never read by the K1 engine; setting it has no effect")
-        }
-        FieldLife::WriteOnlyDead => {
-            Some("field is written by the K1 engine and never read back; editing it has no effect")
-        }
+        FieldLife::ReadOnlyDead(reason) => Some(format!(
+            "field is never read by the K1 engine, so setting it has no effect: {reason}"
+        )),
+        FieldLife::WriteOnlyDead(reason) => Some(format!(
+            "field is written by the K1 engine and never read back, so editing it has no effect: \
+             {reason}"
+        )),
     }
 }
 
@@ -428,7 +427,7 @@ mod tests {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
-                life: FieldLife::ReadOnlyDead,
+                life: FieldLife::ReadOnlyDead("test reason"),
                 required: false,
                 children: None,
                 constraint: None,
@@ -436,7 +435,7 @@ mod tests {
             FieldSchema {
                 label: "ObjectId",
                 expected_type: GffType::UInt32,
-                life: FieldLife::WriteOnlyDead,
+                life: FieldLife::WriteOnlyDead("the engine assigns it at load"),
                 required: false,
                 children: None,
                 constraint: None,
@@ -460,84 +459,107 @@ mod tests {
     }
 
     #[test]
-    fn dead_field_occurrences_collapse_per_field_not_per_leaf_label() {
-        // Over-collapse is the failure worth guarding: it would look like a
-        // large improvement while destroying what the diagnostics say. Two
-        // shapes of it. Folding across list elements is wanted; folding two
-        // different fields that share a leaf name is not, because
-        // `FieldLife` is declared per path and two paths can be dead for
-        // different reasons.
+    fn dead_fields_fold_on_a_shared_reason_and_split_on_a_different_one() {
+        // Both halves of the key, because a key can be load-bearing on one
+        // side and decorative on the other. Same label and same reason is one
+        // finding said twice and must fold; same label and a different reason
+        // is two findings and must not, or the surviving diagnostic tells an
+        // author the wrong thing about one of them.
+        const SHARED: &str = "the label string is not in the engine binary";
+        const OTHER: &str = "a waypoint resolves no template, so it has no source at all";
+
+        let leaf = |life| FieldSchema {
+            label: "Description",
+            expected_type: GffType::String,
+            life,
+            required: false,
+            children: None,
+            constraint: None,
+        };
+        static DOORS: &[FieldSchema] = &[FieldSchema {
+            label: "Description",
+            expected_type: GffType::String,
+            life: FieldLife::ReadOnlyDead(SHARED),
+            required: false,
+            children: None,
+            constraint: None,
+        }];
+        static WAYPOINTS: &[FieldSchema] = &[FieldSchema {
+            label: "Description",
+            expected_type: GffType::String,
+            life: FieldLife::ReadOnlyDead(OTHER),
+            required: false,
+            children: None,
+            constraint: None,
+        }];
+        static TRIGGERS: &[FieldSchema] = &[FieldSchema {
+            label: "Description",
+            expected_type: GffType::String,
+            life: FieldLife::ReadOnlyDead(SHARED),
+            required: false,
+            children: None,
+            constraint: None,
+        }];
+        let _ = leaf(FieldLife::Live);
+
+        let list = |children| FieldSchema {
+            label: "x",
+            expected_type: GffType::List,
+            life: FieldLife::Live,
+            required: false,
+            children: Some(children),
+            constraint: None,
+        };
         let schema = &[
             FieldSchema {
-                label: "Comment",
-                expected_type: GffType::String,
-                life: FieldLife::ReadOnlyDead,
-                required: false,
-                children: None,
-                constraint: None,
+                label: "DoorList",
+                ..list(DOORS)
             },
             FieldSchema {
-                label: "EntryList",
-                expected_type: GffType::List,
-                life: FieldLife::Live,
-                required: false,
-                children: Some(&[FieldSchema {
-                    label: "Comment",
-                    expected_type: GffType::String,
-                    // A different reason from the root's, which is the case
-                    // GIT already has: a door's `Description` is a blueprint
-                    // value read from elsewhere, a waypoint's has no source
-                    // at all. One diagnostic cannot carry both.
-                    life: FieldLife::WriteOnlyDead,
-                    required: false,
-                    children: None,
-                    constraint: None,
-                }]),
-                constraint: None,
+                label: "TriggerList",
+                ..list(TRIGGERS)
+            },
+            FieldSchema {
+                label: "WaypointList",
+                ..list(WAYPOINTS)
             },
         ];
 
-        let element = || make_struct(vec![("Comment", GffValue::String("x".into()))]);
-        let mut root = make_struct(vec![("Comment", GffValue::String("top".into()))]);
-        root.push_field("EntryList", GffValue::List(vec![element(), element()]));
+        let element = || make_struct(vec![("Description", GffValue::String("x".into()))]);
+        let mut root = GffStruct::new(0);
+        root.push_field("DoorList", GffValue::List(vec![element(), element()]));
+        root.push_field("TriggerList", GffValue::List(vec![element()]));
+        root.push_field("WaypointList", GffValue::List(vec![element()]));
 
-        let first = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, "");
         assert_eq!(
-            first.len(),
+            diags.len(),
             2,
-            "two fields sharing a leaf name must stay two diagnostics"
+            "the two paths sharing a reason fold; the third splits"
         );
 
-        let root_entry = first
+        let folded = diags
             .iter()
-            .find(|d| d.fields == vec!["Comment".to_string()])
-            .expect("the root Comment reports on its own");
-        assert!(root_entry.message.contains("setting it has no effect"));
-        assert!(!root_entry.message.contains("occurrences"));
-
-        let nested = first
-            .iter()
-            .find(|d| d.fields.len() == 2)
-            .expect("the two list elements fold together");
+            .find(|d| d.message.contains(SHARED))
+            .expect("the shared reason reports once");
         assert_eq!(
-            nested.fields,
+            folded.fields,
             vec![
-                "EntryList[0].Comment".to_string(),
-                "EntryList[1].Comment".to_string()
+                "DoorList[0].Description".to_string(),
+                "DoorList[1].Description".to_string(),
+                "TriggerList[0].Description".to_string(),
             ],
-            "every occurrence path is kept"
+            "list elements and separate paths with one reason all fold together"
         );
-        assert!(nested.message.contains("written by the K1 engine"));
-        assert!(nested.message.contains("(2 occurrences)"));
+        assert!(folded.message.contains("(3 occurrences)"));
 
-        // A second resource is a second call, and nothing here sees across
-        // calls, so its diagnostics stay its own.
-        let second = validate_schema(&root, schema, "");
-        let combined: Vec<_> = first.into_iter().chain(second).collect();
+        let split = diags
+            .iter()
+            .find(|d| d.message.contains(OTHER))
+            .expect("the different reason keeps its own diagnostic and its own text");
         assert_eq!(
-            combined.len(),
-            4,
-            "two resources with the same dead fields stay separate"
+            split.fields,
+            vec!["WaypointList[0].Description".to_string()]
         );
     }
 
@@ -546,7 +568,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Tag",
             expected_type: GffType::String,
-            life: FieldLife::ReadOnlyDead,
+            life: FieldLife::ReadOnlyDead("test reason"),
             required: false,
             children: None,
             constraint: None,

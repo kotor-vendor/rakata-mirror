@@ -86,6 +86,26 @@ When adding a brand new format, please make sure your PR includes:
 *   **Mutation Tests**: A quick pass to verify the parser safely rejects malformed or corrupted inputs without panicking (usually wired up via `corruption_matrix.rs`).
 *   **Module Documentation**: A clean rustdoc block showing the basic format layout.
 
+### What Did This Green Actually Verify?
+
+A passing test is not automatically evidence. Two failure modes turn up here often enough that they're worth naming, and they answer the same question badly: *what did this green actually verify?*
+
+**It shares the code's blind spot.** A test written from the same understanding as the implementation verifies self-consistency, not correctness. When the minigame nesting was wrong, the reader, the `are.rs` module diagram and the round-trip test all encoded the same misreading — three sources agreeing was one error with three copies, and every enemy and obstacle in the game read as absent for as long as the type existed. The corpus was the only independent source, because it was the only one nobody wrote.
+
+**It never reached its subject.** The check ran, reported success, and its target was never touched. Every one of these looked identical to a real pass:
+
+*   `cargo test <filter>` matching zero tests still prints `test result: ok`. Hence `scripts/test-filter.sh`, which fails when a filter matches nothing.
+*   A value comparison that walked one side's fields skipped every label the other side lacked — so renaming a field on *both* sides passed.
+*   Schema guards descend only where a schema entry declares `children`, so levels reached through `children: None` passed by never being visited.
+*   A test for diagnostic aggregation tripped a type-mismatch rule first and returned before reaching the aggregation at all.
+*   A guard written to catch skipped levels walked a `default()` value whose lists were empty, so it stopped above every level it existed to cover.
+
+That last one is the shape in miniature: **a coverage guard should prove it arrived somewhere, not just that it didn't complain.** If a test's job is to reach a place and look, assert that it got there.
+
+**So falsify before trusting.** Reintroduce the defect, run the test, and watch the *right* assertion fail. Four of the five above were caught this way and not otherwise. Where a check keys on something with two halves, falsify both — when a fold keyed on `(path, reason)`, breaking the path half and breaking the reason half had to fail differently, and that's what made the key defensible rather than merely plausible.
+
+None of this argues for more tests. It argues for knowing what the ones you have actually looked at.
+
 ### The Reserved Field Rule
 
 Game engines are weird, and sometimes they leave mysterious "padding" or "reserved" sections in their binary formats. Every struct field that corresponds to a reserved region must be:

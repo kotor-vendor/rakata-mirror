@@ -1087,7 +1087,22 @@ pub struct AreMiniGameEnemy {
     /// other byte flags as `bool`. The spec records the type and the default
     /// and says nothing about the value being interpreted as a flag, so
     /// narrowing would turn a `2` into a `1` on write on the strength of a
-    /// guess about the name.
+    /// guess about the name. The range vanilla happens to use is evidence
+    /// about vanilla's content, not about the field's domain.
+    ///
+    /// The inconsistency with this module's six `bool` fields runs the other
+    /// way from how it looks, and it is deliberate. `DoBumping`,
+    /// `UseInertia`, `CameraRotate`, `RotatingModel`, `FlipAxisX` and
+    /// `FlipAxisY` appear nowhere in the minigame or ARE specs: they predate
+    /// the audit that covered this subsystem, so each is a `bool` on the
+    /// strength of its name alone. `Trigger` is the one with a traced read.
+    /// Do not "fix" it to match them.
+    ///
+    /// Left as is rather than widened, because a corpus round-trip reports no
+    /// changed values across ARE, which means no vanilla file carries a value
+    /// outside `0`/`1` in any of the six. The narrowing is lossless against
+    /// real content and latent rather than live, so this is a note and a
+    /// cheap future audit question, not a defect.
     pub trigger: u8,
 }
 

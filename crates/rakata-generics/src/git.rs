@@ -128,6 +128,28 @@ impl<S, T> GitObjects<S, T> {
     }
 }
 
+/// The engine-wide `OBJECT_INVALID` placeholder, which is what an object that
+/// has not been assigned a runtime id carries.
+///
+/// Zero is a perfectly valid object id, so it is the wrong stand-in for
+/// "unassigned": defaulting there claims a placement refers to whichever
+/// object the engine numbered first.
+const OBJECT_INVALID: u32 = 0x7F00_0000;
+
+/// Reads a runtime `ObjectId`, falling back to [`OBJECT_INVALID`].
+///
+/// Every GIT object type shares this default, and reading it through one
+/// helper is what stops the next type added from picking zero again.
+///
+/// Note that the `Default` impls derived on these types still produce zero for
+/// the field, so `T::default()` and `T` read from an empty struct disagree.
+/// Nine near-identical hand-written `Default` impls is the wrong way to close
+/// that, since `ObjectId` is the most obvious candidate in the file for the
+/// shared-block extraction, and a block carries one `Default` for all of them.
+fn object_id_or_invalid(s: &GffStruct) -> u32 {
+    get_u32(s, "ObjectId").unwrap_or(OBJECT_INVALID)
+}
+
 /// A `Creature List` in either of its two forms.
 pub type GitCreatures = GitObjects<GitCreature, SavedCreature>;
 
@@ -180,7 +202,7 @@ impl GitCreature {
             x_orientation: get_f32(s, "XOrientation").unwrap_or(0.0),
             y_orientation: get_f32(s, "YOrientation").unwrap_or(0.0),
             z_orientation: get_f32(s, "ZOrientation").unwrap_or(0.0),
-            object_id: get_u32(s, "ObjectId").unwrap_or(0),
+            object_id: object_id_or_invalid(s),
         }
     }
 
@@ -233,7 +255,7 @@ impl GitItem {
             x_orientation: get_f32(s, "XOrientation").unwrap_or(0.0),
             y_orientation: get_f32(s, "YOrientation").unwrap_or(0.0),
             z_orientation: get_f32(s, "ZOrientation").unwrap_or(0.0),
-            object_id: get_u32(s, "ObjectId").unwrap_or(0),
+            object_id: object_id_or_invalid(s),
         }
     }
 
@@ -285,7 +307,7 @@ impl GitDoor {
             x: get_f32(s, "X").unwrap_or(0.0),
             y: get_f32(s, "Y").unwrap_or(0.0),
             z: get_f32(s, "Z").unwrap_or(0.0),
-            object_id: get_u32(s, "ObjectId").unwrap_or(0),
+            object_id: object_id_or_invalid(s),
         }
     }
 
@@ -325,7 +347,7 @@ impl GitPlaceable {
             x: get_f32(s, "X").unwrap_or(0.0),
             y: get_f32(s, "Y").unwrap_or(0.0),
             z: get_f32(s, "Z").unwrap_or(0.0),
-            object_id: get_u32(s, "ObjectId").unwrap_or(0),
+            object_id: object_id_or_invalid(s),
         }
     }
 
@@ -399,7 +421,7 @@ impl GitWaypoint {
     pub fn from_gff_struct(s: &GffStruct) -> Self {
         Self {
             tag: get_string(s, "Tag").unwrap_or_default(),
-            object_id: get_u32(s, "ObjectId").unwrap_or(0),
+            object_id: object_id_or_invalid(s),
             localized_name: get_locstring(s, "LocalizedName")
                 .cloned()
                 .unwrap_or_default(),
@@ -489,7 +511,7 @@ impl GitSound {
             x_position: get_f32(s, "XPosition").unwrap_or(0.0),
             y_position: get_f32(s, "YPosition").unwrap_or(0.0),
             z_position: get_f32(s, "ZPosition").unwrap_or(0.0),
-            object_id: get_u32(s, "ObjectId").unwrap_or(0),
+            object_id: object_id_or_invalid(s),
         }
     }
 
@@ -582,7 +604,7 @@ impl GitTrigger {
             y_position: get_f32(s, "YPosition").unwrap_or(0.0),
             z_position: get_f32(s, "ZPosition").unwrap_or(0.0),
             geometry,
-            object_id: get_u32(s, "ObjectId").unwrap_or(0),
+            object_id: object_id_or_invalid(s),
         }
     }
 
@@ -653,7 +675,7 @@ impl GitStore {
             x_position: get_f32(s, "XPosition").unwrap_or(0.0),
             y_position: get_f32(s, "YPosition").unwrap_or(0.0),
             z_position: get_f32(s, "ZPosition").unwrap_or(0.0),
-            object_id: get_u32(s, "ObjectId").unwrap_or(0),
+            object_id: object_id_or_invalid(s),
         }
     }
 
@@ -777,7 +799,7 @@ impl GitEncounter {
             z_position: get_f32(s, "ZPosition").unwrap_or(0.0),
             geometry,
             spawn_points,
-            object_id: get_u32(s, "ObjectId").unwrap_or(0),
+            object_id: object_id_or_invalid(s),
         }
     }
 
@@ -913,9 +935,6 @@ pub struct GitAreaEffect {
     pub on_obj_exit: ResRef,
 }
 
-/// The engine-wide `OBJECT_INVALID` placeholder a fresh area effect carries.
-const OBJECT_INVALID: u32 = 0x7F00_0000;
-
 impl GitAreaEffect {
     fn from_gff_struct(s: &GffStruct) -> Self {
         let shape = match get_u8(s, "Shape").unwrap_or(0) {
@@ -931,7 +950,7 @@ impl GitAreaEffect {
 
         Self {
             tag: get_string(s, "Tag").unwrap_or_default(),
-            object_id: get_u32(s, "ObjectId").unwrap_or(OBJECT_INVALID),
+            object_id: object_id_or_invalid(s),
             area_effect_id: get_i32(s, "AreaEffectId").unwrap_or(0),
             spell_id: get_u32(s, "SpellId").unwrap_or(0),
             spell_save_dc: get_i32(s, "SpellSaveDC").unwrap_or(0),
@@ -2717,12 +2736,42 @@ mod tests {
     }
 
     #[test]
-    fn an_absent_area_effect_object_id_is_the_invalid_placeholder() {
-        // A fresh effect carries OBJECT_INVALID, not zero, so a struct with
-        // no ObjectId must not read back as object zero.
-        let parsed = GitAreaEffect::from_gff_struct(&GffStruct::new(13));
+    fn an_absent_object_id_is_the_invalid_placeholder_on_every_type() {
+        // Zero is a valid object id, so defaulting there claims an unplaced
+        // object refers to whichever object the engine numbered first. Only
+        // the area effect got this right; every other type read zero. No
+        // vanilla static GIT carries ObjectId at all, so every one of them
+        // was affected.
+        let empty = GffStruct::new(0);
 
-        assert_eq!(parsed.object_id, 0x7F00_0000);
+        assert_eq!(
+            GitCreature::from_gff_struct(&empty).object_id,
+            OBJECT_INVALID
+        );
+        assert_eq!(GitItem::from_gff_struct(&empty).object_id, OBJECT_INVALID);
+        assert_eq!(GitDoor::from_gff_struct(&empty).object_id, OBJECT_INVALID);
+        assert_eq!(
+            GitPlaceable::from_gff_struct(&empty).object_id,
+            OBJECT_INVALID
+        );
+        assert_eq!(
+            GitWaypoint::from_gff_struct(&empty).object_id,
+            OBJECT_INVALID
+        );
+        assert_eq!(GitSound::from_gff_struct(&empty).object_id, OBJECT_INVALID);
+        assert_eq!(
+            GitTrigger::from_gff_struct(&empty).object_id,
+            OBJECT_INVALID
+        );
+        assert_eq!(GitStore::from_gff_struct(&empty).object_id, OBJECT_INVALID);
+        assert_eq!(
+            GitEncounter::from_gff_struct(&empty).object_id,
+            OBJECT_INVALID
+        );
+        assert_eq!(
+            GitAreaEffect::from_gff_struct(&GffStruct::new(13)).object_id,
+            OBJECT_INVALID
+        );
     }
 
     #[test]

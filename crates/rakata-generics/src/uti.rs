@@ -33,7 +33,7 @@ use crate::gff_helpers::{
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema, GffType},
+    gff_schema::{FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -473,6 +473,7 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PropertyName",
         expected_type: GffType::UInt16,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -480,6 +481,7 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Subtype",
         expected_type: GffType::UInt16,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -487,6 +489,7 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CostTable",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -494,6 +497,7 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CostValue",
         expected_type: GffType::UInt16,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -501,6 +505,7 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Param1",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -508,6 +513,7 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Param1Value",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -515,6 +521,7 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ChanceAppear",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -522,6 +529,7 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Useable",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -529,6 +537,7 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "UsesPerDay",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -536,6 +545,7 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "UpgradeType",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -549,6 +559,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "BaseItem",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -556,6 +567,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -563,6 +575,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Identified",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -570,6 +583,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Description",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -577,6 +591,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "DescIdentified",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -584,6 +599,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "LocalizedName",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -591,6 +607,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "StackSize",
                 expected_type: GffType::UInt16,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -598,6 +615,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Stolen",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -605,6 +623,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Upgrades",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -612,6 +631,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Dropable",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -619,6 +639,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Pickpocketable",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -626,6 +647,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "NonEquippable",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -633,6 +655,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "ModelVariation",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -640,6 +663,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "TextureVar",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -647,6 +671,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Charges",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -654,6 +679,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "MaxCharges",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -661,6 +687,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "NewItem",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -668,6 +695,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "DELETING",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -675,6 +703,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "AddCost",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -682,6 +711,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Plot",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -690,6 +720,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "PropertiesList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(PROPERTIES_LIST_CHILDREN),
                 constraint: None,
@@ -698,6 +729,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "TemplateResRef",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -705,6 +737,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Comment",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -712,6 +745,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "PaletteID",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -719,6 +753,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Cost",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -726,6 +761,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "BodyVariation",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -733,6 +769,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "UpgradeLevel",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -740,6 +777,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "ModelPart1",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,

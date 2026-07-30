@@ -31,7 +31,7 @@
 
 use rakata_core::ResRef;
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffType},
+    gff_schema::{FieldLife, FieldSchema, GffType},
     GffStruct, GffValue,
 };
 
@@ -1141,6 +1141,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Type",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1148,6 +1149,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MovementPerSec",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1155,6 +1157,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LateralAccel",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1162,6 +1165,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Bump_Plane",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1169,6 +1173,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DoBumping",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1176,6 +1181,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "UseInertia",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1183,6 +1189,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DOF",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1190,6 +1197,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Music",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1197,6 +1205,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Far_Clip",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1204,6 +1213,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Near_Clip",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1211,6 +1221,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CameraViewAngle",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1218,6 +1229,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Player",
         expected_type: GffType::Struct,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1225,6 +1237,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mouse",
         expected_type: GffType::Struct,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1232,6 +1245,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Enemies",
         expected_type: GffType::List,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1239,6 +1253,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Obstacles",
         expected_type: GffType::List,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,

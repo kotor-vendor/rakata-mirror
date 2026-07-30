@@ -20,7 +20,7 @@ use crate::gff_helpers::{
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema, GffType},
+    gff_schema::{FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -283,6 +283,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -290,6 +291,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "LocalizedName",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -297,6 +299,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "HasMapNote",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -304,6 +307,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "MapNoteEnabled",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -311,6 +315,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "MapNote",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -318,6 +323,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "XPosition",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -325,6 +331,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "YPosition",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -332,6 +339,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "ZPosition",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -339,6 +347,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "XOrientation",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -346,6 +355,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "YOrientation",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -353,6 +363,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "ZOrientation",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -361,6 +372,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "TemplateResRef",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -368,6 +380,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "Appearance",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -375,6 +388,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "PaletteID",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -382,6 +396,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "Comment",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -389,6 +404,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "LinkedTo",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -396,6 +412,7 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "Description",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,

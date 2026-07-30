@@ -210,7 +210,7 @@ mod tests {
 
     use super::*;
     use rakata_formats::gff::{GffField, GffLocalizedString};
-    use rakata_formats::gff_schema::GffType;
+    use rakata_formats::gff_schema::{FieldLife, GffType};
 
     fn make_struct(fields: Vec<(&str, GffValue)>) -> GffStruct {
         GffStruct {
@@ -232,6 +232,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Tag",
             expected_type: GffType::String,
+            life: FieldLife::Live,
             required: false,
             children: None,
             constraint: None,
@@ -251,6 +252,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Tag",
             expected_type: GffType::String,
+            life: FieldLife::Live,
             required: false,
             children: None,
             constraint: None,
@@ -266,6 +268,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Tag",
             expected_type: GffType::String,
+            life: FieldLife::Live,
             required: true,
             children: None,
             constraint: None,
@@ -283,6 +286,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Tag",
             expected_type: GffType::String,
+            life: FieldLife::Live,
             required: false,
             children: None,
             constraint: None,
@@ -298,6 +302,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Tag",
             expected_type: GffType::String,
+            life: FieldLife::Live,
             required: false,
             children: None,
             constraint: None,
@@ -319,6 +324,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "LocalizedName",
             expected_type: GffType::LocalizedString,
+            life: FieldLife::Live,
             required: false,
             children: None,
             constraint: None,
@@ -341,6 +347,7 @@ mod tests {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: true,
                 children: None,
                 constraint: None,
@@ -348,6 +355,7 @@ mod tests {
             FieldSchema {
                 label: "Appearance",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -372,6 +380,7 @@ mod tests {
         let child_schema: &[FieldSchema] = &[FieldSchema {
             label: "Sound",
             expected_type: GffType::ResRef,
+            life: FieldLife::Live,
             required: false,
             children: None,
             constraint: None,
@@ -379,6 +388,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Sounds",
             expected_type: GffType::List,
+            life: FieldLife::Live,
             required: false,
             children: Some(child_schema),
             constraint: None,
@@ -416,6 +426,7 @@ mod tests {
         let child_schema: &[FieldSchema] = &[FieldSchema {
             label: "MapResX",
             expected_type: GffType::Int32,
+            life: FieldLife::Live,
             required: false,
             children: None,
             constraint: None,
@@ -423,6 +434,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Map",
             expected_type: GffType::Struct,
+            life: FieldLife::Live,
             required: false,
             children: Some(child_schema),
             constraint: None,
@@ -450,6 +462,7 @@ mod tests {
         let child_schema: &[FieldSchema] = &[FieldSchema {
             label: "X",
             expected_type: GffType::Single,
+            life: FieldLife::Live,
             required: false,
             children: None,
             constraint: None,
@@ -457,6 +470,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Geometry",
             expected_type: GffType::List,
+            life: FieldLife::Live,
             required: false,
             children: Some(child_schema),
             constraint: None,
@@ -490,6 +504,7 @@ mod tests {
             FieldSchema {
                 label: "ValidInt",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 100)),
@@ -497,6 +512,7 @@ mod tests {
             FieldSchema {
                 label: "InvalidInt",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 100)),
@@ -504,6 +520,7 @@ mod tests {
             FieldSchema {
                 label: "ValidFloat",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: Some(FieldConstraint::RangeFloat(-1.0, 1.0)),
@@ -511,6 +528,7 @@ mod tests {
             FieldSchema {
                 label: "InvalidFloat",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: Some(FieldConstraint::RangeFloat(-1.0, 1.0)),

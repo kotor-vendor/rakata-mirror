@@ -43,7 +43,7 @@ use crate::gff_helpers::{
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema, GffType},
+    gff_schema::{FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -708,6 +708,7 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "X",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -715,6 +716,7 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Y",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -722,6 +724,7 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Z",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -733,6 +736,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ResRef",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -740,6 +744,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CR",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -747,6 +752,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SingleSpawn",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -758,6 +764,7 @@ static SPAWN_POINT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "X",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -765,6 +772,7 @@ static SPAWN_POINT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Y",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -772,6 +780,7 @@ static SPAWN_POINT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Z",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -779,6 +788,7 @@ static SPAWN_POINT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Orientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -789,6 +799,7 @@ static SPAWN_POINT_LIST_CHILDREN: &[FieldSchema] = &[
 static AREA_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
     label: "AreaObject",
     expected_type: GffType::UInt32,
+    life: FieldLife::Live,
     required: false,
     children: None,
     constraint: None,
@@ -799,6 +810,7 @@ static SPAWN_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SpawnResRef",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -806,6 +818,7 @@ static SPAWN_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SpawnCR",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -819,6 +832,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -826,6 +840,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "LocalizedName",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -834,6 +849,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "Active",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -841,6 +857,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "Reset",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -848,6 +865,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "ResetTime",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -855,6 +873,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "Respawns",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -862,6 +881,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "SpawnOption",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -869,6 +889,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "MaxCreatures",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -876,6 +897,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "RecCreatures",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -883,6 +905,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "PlayerOnly",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -890,6 +913,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "Faction",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -898,6 +922,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "DifficultyIndex",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -905,6 +930,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "Difficulty",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -913,6 +939,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "XPosition",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -920,6 +947,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "YPosition",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -927,6 +955,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "ZPosition",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -935,6 +964,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "OnEntered",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -942,6 +972,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "OnExit",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -949,6 +980,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "OnHeartbeat",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -956,6 +988,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "OnExhausted",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -963,6 +996,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "OnUserDefined",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -971,6 +1005,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "NumberSpawned",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -978,6 +1013,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "HeartbeatDay",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -985,6 +1021,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "HeartbeatTime",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -992,6 +1029,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "LastSpawnDay",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -999,6 +1037,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "LastSpawnTime",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1006,6 +1045,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "LastEntered",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1013,6 +1053,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "LastLeft",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1020,6 +1061,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "Started",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1027,6 +1069,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "Exhausted",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1034,6 +1077,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "CurrentSpawns",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1041,6 +1085,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "CustomScriptId",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1049,6 +1094,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "AreaListMaxSize",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1056,6 +1102,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "SpawnPoolActive",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1063,6 +1110,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "AreaPoints",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1071,6 +1119,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "Geometry",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(GEOMETRY_CHILDREN),
                 constraint: None,
@@ -1078,6 +1127,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "CreatureList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(CREATURE_LIST_CHILDREN),
                 constraint: None,
@@ -1085,6 +1135,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "SpawnPointList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(SPAWN_POINT_LIST_CHILDREN),
                 constraint: None,
@@ -1092,6 +1143,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "AreaList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(AREA_LIST_CHILDREN),
                 constraint: None,
@@ -1099,6 +1151,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "SpawnList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(SPAWN_LIST_CHILDREN),
                 constraint: None,
@@ -1107,6 +1160,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "TemplateResRef",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1114,6 +1168,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "Comment",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1121,6 +1176,7 @@ impl GffSchema for Ute {
             FieldSchema {
                 label: "PaletteID",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,

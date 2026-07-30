@@ -28,7 +28,7 @@ use crate::gff_helpers::{
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema, GffType},
+    gff_schema::{FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -396,6 +396,7 @@ pub fn write_uts_to_vec(uts: &Uts) -> Result<Vec<u8>, UtsError> {
 static SOUNDS_CHILDREN: &[FieldSchema] = &[FieldSchema {
     label: "Sound",
     expected_type: GffType::ResRef,
+    life: FieldLife::Live,
     required: false,
     children: None,
     constraint: None,
@@ -408,6 +409,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -415,6 +417,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Active",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -422,6 +425,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Positional",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -429,6 +433,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Looping",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -436,6 +441,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Volume",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -443,6 +449,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "VolumeVrtn",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -450,6 +457,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Times",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -457,6 +465,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "PitchVariation",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -464,6 +473,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Hours",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -471,6 +481,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "GeneratedType",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -478,6 +489,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Interval",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -485,6 +497,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "IntervalVrtn",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -492,6 +505,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "MinDistance",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -499,6 +513,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "MaxDistance",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -506,6 +521,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Continuous",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -513,6 +529,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Random",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -520,6 +537,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "FixedVariance",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -527,6 +545,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "RandomPosition",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -534,6 +553,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "RandomRangeX",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -541,6 +561,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "RandomRangeY",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -548,6 +569,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "XPosition",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -555,6 +577,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "YPosition",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -562,6 +585,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "ZPosition",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -570,6 +594,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Sounds",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(SOUNDS_CHILDREN),
                 constraint: None,
@@ -578,6 +603,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "TemplateResRef",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -585,6 +611,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "LocName",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -592,6 +619,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Comment",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -599,6 +627,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Elevation",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -606,6 +635,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Priority",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -613,6 +643,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "PaletteID",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,

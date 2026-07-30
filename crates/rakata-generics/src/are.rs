@@ -48,7 +48,7 @@ use crate::gff_helpers::{
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{FieldConstraint, FieldSchema, GffSchema, GffType},
+    gff_schema::{FieldConstraint, FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -1199,6 +1199,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "RoomName",
         expected_type: GffType::String,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1206,6 +1207,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "EnvAudio",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1213,6 +1215,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AmbientScale",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1220,6 +1223,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ForceRating",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1227,6 +1231,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DisableWeather",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1238,6 +1243,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MapResX",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1245,6 +1251,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "NorthAxis",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1252,6 +1259,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MapZoom",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1259,6 +1267,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MapPt1X",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1266,6 +1275,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MapPt1Y",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1273,6 +1283,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MapPt2X",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1280,6 +1291,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MapPt2Y",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1287,6 +1299,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "WorldPt1X",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1294,6 +1307,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "WorldPt1Y",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1301,6 +1315,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "WorldPt2X",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1308,6 +1323,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "WorldPt2Y",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1319,6 +1335,7 @@ static EXPANSION_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Expansion_Name",
         expected_type: GffType::LocalizedString,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1326,6 +1343,7 @@ static EXPANSION_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Expansion_ID",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1339,6 +1357,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ID",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1346,6 +1365,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Creator_ID",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1353,6 +1373,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Version",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1360,6 +1381,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Comments",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1367,6 +1389,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Name",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1374,6 +1397,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1382,6 +1406,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "OnHeartbeat",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1389,6 +1414,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "OnUserDefined",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1396,6 +1422,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "OnEnter",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1403,6 +1430,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "OnExit",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1411,6 +1439,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Flags",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1418,6 +1447,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "CameraStyle",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1425,6 +1455,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DefaultEnvMap",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1432,6 +1463,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Unescapable",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1439,6 +1471,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "RestrictMode",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1447,6 +1480,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ChanceRain",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 100)),
@@ -1454,6 +1488,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ChanceSnow",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 100)),
@@ -1461,6 +1496,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ChanceLightning",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 100)),
@@ -1468,6 +1504,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "WindPower",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 2)),
@@ -1475,6 +1512,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ChanceFog",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1483,6 +1521,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonAmbientColor",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1490,6 +1529,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonDiffuseColor",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1497,6 +1537,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonFogColor",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1504,6 +1545,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunAmbientColor",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1511,6 +1553,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunDiffuseColor",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1518,6 +1561,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunFogColor",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1525,6 +1569,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DynAmbientColor",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1532,6 +1577,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonFogNear",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1539,6 +1585,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonFogFar",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1546,6 +1593,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunFogNear",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1553,6 +1601,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunFogFar",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1560,6 +1609,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonFogOn",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1567,6 +1617,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunFogOn",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1574,6 +1625,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonShadows",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1581,6 +1633,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunShadows",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1588,6 +1641,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DayNightCycle",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1595,6 +1649,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "IsNight",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1602,6 +1657,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ShadowOpacity",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1609,6 +1665,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "LightingScheme",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1616,6 +1673,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "NoRest",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1624,6 +1682,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ModSpotCheck",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1631,6 +1690,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ModListenCheck",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1639,6 +1699,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Diffuse",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1646,6 +1707,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Ambient",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1653,6 +1715,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Density",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1660,6 +1723,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_QuadSize",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1667,6 +1731,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_TexName",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1674,6 +1739,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Prob_LL",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1681,6 +1747,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Prob_LR",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1688,6 +1755,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Prob_UL",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1695,6 +1763,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Prob_UR",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1702,6 +1771,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "AlphaTest",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1710,6 +1780,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "StealthXPMax",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1717,6 +1788,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "StealthXPCurrent",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1724,6 +1796,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "StealthXPLoss",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1731,6 +1804,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "StealthXPEnabled",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1738,6 +1812,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "TransPending",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1745,6 +1820,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "TransPendNextID",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1752,6 +1828,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "TransPendCurrID",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1760,6 +1837,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "LoadScreenID",
                 expected_type: GffType::UInt16,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1768,6 +1846,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Rooms",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(ROOMS_CHILDREN),
                 constraint: None,
@@ -1775,6 +1854,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Expansion_List",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(EXPANSION_LIST_CHILDREN),
                 constraint: None,
@@ -1782,6 +1862,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Map",
                 expected_type: GffType::Struct,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(MAP_CHILDREN),
                 constraint: None,
@@ -1789,6 +1870,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MiniGame",
                 expected_type: GffType::Struct,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(minigame::MINI_GAME_CHILDREN),
                 constraint: None,
@@ -1797,6 +1879,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DisableTransit",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1804,6 +1887,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "NoHangBack",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1811,6 +1895,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "PlayerOnly",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1818,6 +1903,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "PlayerVsPlayer",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1825,6 +1911,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Emissive",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1833,6 +1920,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DirtyARGBOne",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1840,6 +1928,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DirtySizeOne",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1847,6 +1936,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DirtyFormulaOne",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1854,6 +1944,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DirtyFuncOne",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1861,6 +1952,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DirtyARGBTwo",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1868,6 +1960,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DirtySizeTwo",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1875,6 +1968,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DirtyFormulaTwo",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1882,6 +1976,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DirtyFuncTwo",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1889,6 +1984,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DirtyARGBThree",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1896,6 +1992,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DirtySizeThree",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1903,6 +2000,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DirtyFormulaThre",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1910,6 +2008,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DirtyFuncThree",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,

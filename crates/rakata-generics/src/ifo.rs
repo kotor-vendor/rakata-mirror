@@ -35,7 +35,7 @@ use crate::gff_helpers::{
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema, GffType},
+    gff_schema::{FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -842,6 +842,7 @@ static EXPANSION_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Expansion_Name",
         expected_type: GffType::LocalizedString,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -849,6 +850,7 @@ static EXPANSION_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Expansion_ID",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -860,6 +862,7 @@ static CUTSCENE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CutScene_Name",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -867,6 +870,7 @@ static CUTSCENE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CutScene_ID",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -878,6 +882,7 @@ static AREA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Area_Name",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -885,6 +890,7 @@ static AREA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -896,6 +902,7 @@ static PLAYER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mod_CommntyName",
         expected_type: GffType::String,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -903,6 +910,7 @@ static PLAYER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mod_FirstName",
         expected_type: GffType::LocalizedString,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -910,6 +918,7 @@ static PLAYER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mod_LastName",
         expected_type: GffType::LocalizedString,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -917,6 +926,7 @@ static PLAYER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mod_IsPrimaryPlr",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -928,6 +938,7 @@ static TOKENS_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mod_TokensNumber",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -935,6 +946,7 @@ static TOKENS_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mod_TokensValue",
         expected_type: GffType::String,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -948,6 +960,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_ID",
                 expected_type: GffType::Binary,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -955,6 +968,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Creator_ID",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -962,6 +976,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Version",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -969,6 +984,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Name",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -976,6 +992,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Description",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -983,6 +1000,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Tag",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -990,6 +1008,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_IsSaveGame",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -997,6 +1016,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_IsNWMFile",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1004,6 +1024,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_NWMResName",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1012,6 +1033,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartMovie",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1019,6 +1041,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Entry_Area",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1026,6 +1049,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Entry_X",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1033,6 +1057,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Entry_Y",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1040,6 +1065,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Entry_Z",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1047,6 +1073,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Entry_Dir_X",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1054,6 +1081,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Entry_Dir_Y",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1062,6 +1090,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_MinPerHour",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1069,6 +1098,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_DawnHour",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1076,6 +1106,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_DuskHour",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1083,6 +1114,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_XPScale",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1091,6 +1123,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartYear",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1098,6 +1131,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartMonth",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1105,6 +1139,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartDay",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1112,6 +1147,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartHour",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1119,6 +1155,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Transition",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1126,6 +1163,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartMinute",
                 expected_type: GffType::UInt16,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1133,6 +1171,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartSecond",
                 expected_type: GffType::UInt16,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1140,6 +1179,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartMiliSec",
                 expected_type: GffType::UInt16,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1147,6 +1187,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_PauseTime",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1154,6 +1195,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_PauseDay",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1162,6 +1204,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Effect_NxtId",
                 expected_type: GffType::UInt64,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1169,6 +1212,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_NextCharId0",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1176,6 +1220,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_NextCharId1",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1183,6 +1228,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_NextObjId0",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1190,6 +1236,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_NextObjId1",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1198,6 +1245,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Hak",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1206,6 +1254,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnHeartbeat",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1213,6 +1262,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnUsrDefined",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1220,6 +1270,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnModLoad",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1227,6 +1278,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnModStart",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1234,6 +1286,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnClientEntr",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1241,6 +1294,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnClientLeav",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1248,6 +1302,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnActvtItem",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1255,6 +1310,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnAcquirItem",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1262,6 +1318,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnUnAqreItem",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1269,6 +1326,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnPlrDeath",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1276,6 +1334,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnPlrDying",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1283,6 +1342,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnSpawnBtnDn",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1290,6 +1350,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnPlrRest",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1297,6 +1358,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnPlrLvlUp",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1304,6 +1366,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnEquipItem",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1312,6 +1375,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Expan_List",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(EXPANSION_LIST_CHILDREN),
                 constraint: None,
@@ -1319,6 +1383,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_CutSceneList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(CUTSCENE_LIST_CHILDREN),
                 constraint: None,
@@ -1326,6 +1391,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Area_list",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(AREA_LIST_CHILDREN),
                 constraint: None,
@@ -1333,6 +1399,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_PlayerList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(PLAYER_LIST_CHILDREN),
                 constraint: None,
@@ -1340,6 +1407,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Tokens",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(TOKENS_LIST_CHILDREN),
                 constraint: None,
@@ -1348,6 +1416,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "SWVarTable",
                 expected_type: GffType::Struct,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1355,6 +1424,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "VarTable",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,

@@ -20,7 +20,7 @@ use crate::gff_helpers::{
 use crate::shared::InventoryGridPosition;
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema, GffType},
+    gff_schema::{FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -301,6 +301,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "InventoryRes",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -308,6 +309,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Infinite",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -315,6 +317,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -322,6 +325,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Dropable",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -329,6 +333,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Repos_PosX",
         expected_type: GffType::UInt16,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -336,6 +341,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Repos_PosY",
         expected_type: GffType::UInt16,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -343,6 +349,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Repos_Posy",
         expected_type: GffType::UInt16,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -356,6 +363,7 @@ impl GffSchema for Utm {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -363,6 +371,7 @@ impl GffSchema for Utm {
             FieldSchema {
                 label: "LocName",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -370,6 +379,7 @@ impl GffSchema for Utm {
             FieldSchema {
                 label: "MarkDown",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -377,6 +387,7 @@ impl GffSchema for Utm {
             FieldSchema {
                 label: "MarkUp",
                 expected_type: GffType::Int32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -384,6 +395,7 @@ impl GffSchema for Utm {
             FieldSchema {
                 label: "OnOpenStore",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -391,6 +403,7 @@ impl GffSchema for Utm {
             FieldSchema {
                 label: "BuySellFlag",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -399,6 +412,7 @@ impl GffSchema for Utm {
             FieldSchema {
                 label: "ItemList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(ITEM_LIST_CHILDREN),
                 constraint: None,
@@ -407,6 +421,7 @@ impl GffSchema for Utm {
             FieldSchema {
                 label: "ResRef",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -414,6 +429,7 @@ impl GffSchema for Utm {
             FieldSchema {
                 label: "Comment",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -421,6 +437,7 @@ impl GffSchema for Utm {
             FieldSchema {
                 label: "ID",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,

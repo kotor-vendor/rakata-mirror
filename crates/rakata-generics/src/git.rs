@@ -28,7 +28,7 @@ use crate::saved_trigger::SavedTrigger;
 use crate::shared::GitTriggerPoint;
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema, GffType},
+    gff_schema::{FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -1724,6 +1724,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1731,6 +1732,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1738,6 +1740,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1745,6 +1748,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1752,6 +1756,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1759,6 +1764,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XOrientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1766,6 +1772,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YOrientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1773,6 +1780,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZOrientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1784,6 +1792,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1791,6 +1800,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1798,6 +1808,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1805,6 +1816,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1812,6 +1824,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1819,6 +1832,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XOrientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1826,6 +1840,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YOrientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1833,6 +1848,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZOrientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1844,6 +1860,7 @@ static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1851,6 +1868,17 @@ static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    // Legitimate content in every vanilla door placement, and read by
+    // nothing: the tag comes from the `.utd` blueprint with no overlay.
+    FieldSchema {
+        label: "Tag",
+        expected_type: GffType::String,
+        life: FieldLife::ReadOnlyDead,
         required: false,
         children: None,
         constraint: None,
@@ -1858,6 +1886,7 @@ static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedToModule",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1865,6 +1894,7 @@ static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedTo",
         expected_type: GffType::String,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1872,6 +1902,7 @@ static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedToFlags",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1879,6 +1910,7 @@ static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TransitionDestin",
         expected_type: GffType::LocalizedString,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1886,6 +1918,7 @@ static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Bearing",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1893,6 +1926,7 @@ static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "X",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1900,6 +1934,7 @@ static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Y",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1907,6 +1942,7 @@ static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Z",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1918,6 +1954,7 @@ static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1925,6 +1962,7 @@ static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1932,6 +1970,7 @@ static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Bearing",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1939,6 +1978,7 @@ static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "X",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1946,6 +1986,7 @@ static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Y",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1953,6 +1994,7 @@ static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Z",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1961,9 +2003,32 @@ static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
 
 /// GIT `WaypointList` entry child schema (struct type 5).
 static WAYPOINT_LIST_CHILDREN: &[FieldSchema] = &[
+    // Legitimate content, and meaningless here: waypoints have no transition
+    // capability, so a destination tag on one names a target for a transition
+    // that cannot fire. Empty in every vanilla waypoint.
+    FieldSchema {
+        label: "LinkedTo",
+        expected_type: GffType::String,
+        life: FieldLife::ReadOnlyDead,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    // Present in every vanilla waypoint and read by no load path, including
+    // the script-spawn fallback, where the resref comes from the script's own
+    // CreateObject argument rather than from the file.
+    FieldSchema {
+        label: "TemplateResRef",
+        expected_type: GffType::ResRef,
+        life: FieldLife::ReadOnlyDead,
+        required: false,
+        children: None,
+        constraint: None,
+    },
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1971,6 +2036,7 @@ static WAYPOINT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1978,6 +2044,7 @@ static WAYPOINT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1985,6 +2052,7 @@ static WAYPOINT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -1996,6 +2064,7 @@ static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2003,6 +2072,7 @@ static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2010,6 +2080,7 @@ static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "GeneratedType",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2017,6 +2088,7 @@ static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2024,6 +2096,7 @@ static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2031,6 +2104,7 @@ static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2042,6 +2116,7 @@ static TRIGGER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PointX",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2049,6 +2124,7 @@ static TRIGGER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PointY",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2056,6 +2132,7 @@ static TRIGGER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PointZ",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2064,9 +2141,20 @@ static TRIGGER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
 
 /// GIT `TriggerList` entry child schema (struct type 1).
 static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
+    // Legitimate content, and read by nothing: a templated trigger takes its
+    // tag from the `.utt` blueprint with no overlay, same as a door.
+    FieldSchema {
+        label: "Tag",
+        expected_type: GffType::String,
+        life: FieldLife::ReadOnlyDead,
+        required: false,
+        children: None,
+        constraint: None,
+    },
     FieldSchema {
         label: "XOrientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2074,6 +2162,7 @@ static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YOrientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2081,6 +2170,7 @@ static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZOrientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2088,6 +2178,7 @@ static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2095,6 +2186,7 @@ static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2102,6 +2194,7 @@ static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedToModule",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2109,6 +2202,7 @@ static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TransitionDestin",
         expected_type: GffType::LocalizedString,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2116,6 +2210,7 @@ static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedTo",
         expected_type: GffType::String,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2123,6 +2218,7 @@ static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedToFlags",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2130,6 +2226,7 @@ static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2137,6 +2234,7 @@ static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2144,6 +2242,7 @@ static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2151,6 +2250,7 @@ static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Geometry",
         expected_type: GffType::List,
+        life: FieldLife::Live,
         required: false,
         children: Some(TRIGGER_GEOMETRY_CHILDREN),
         constraint: None,
@@ -2162,6 +2262,7 @@ static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2169,6 +2270,7 @@ static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ResRef",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2176,6 +2278,7 @@ static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XOrientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2183,6 +2286,7 @@ static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YOrientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2190,6 +2294,7 @@ static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZOrientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2197,6 +2302,7 @@ static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2204,6 +2310,7 @@ static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2211,6 +2318,7 @@ static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2222,6 +2330,7 @@ static ENCOUNTER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "X",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2229,6 +2338,7 @@ static ENCOUNTER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Y",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2236,6 +2346,7 @@ static ENCOUNTER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Z",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2247,6 +2358,7 @@ static ENCOUNTER_SPAWN_POINT_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "X",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2254,6 +2366,7 @@ static ENCOUNTER_SPAWN_POINT_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Y",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2261,6 +2374,7 @@ static ENCOUNTER_SPAWN_POINT_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Z",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2268,6 +2382,7 @@ static ENCOUNTER_SPAWN_POINT_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Orientation",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2279,6 +2394,7 @@ static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2286,6 +2402,7 @@ static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2293,6 +2410,7 @@ static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2300,6 +2418,7 @@ static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2307,6 +2426,7 @@ static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZPosition",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2314,6 +2434,7 @@ static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Geometry",
         expected_type: GffType::List,
+        life: FieldLife::Live,
         required: false,
         children: Some(ENCOUNTER_GEOMETRY_CHILDREN),
         constraint: None,
@@ -2321,6 +2442,7 @@ static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SpawnPointList",
         expected_type: GffType::List,
+        life: FieldLife::Live,
         required: false,
         children: Some(ENCOUNTER_SPAWN_POINT_CHILDREN),
         constraint: None,
@@ -2332,6 +2454,7 @@ static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2339,6 +2462,7 @@ static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OrientationX",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2346,6 +2470,7 @@ static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OrientationY",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2353,6 +2478,7 @@ static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OrientationZ",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2360,6 +2486,7 @@ static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PositionX",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2367,6 +2494,7 @@ static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PositionY",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2374,6 +2502,7 @@ static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PositionZ",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2385,6 +2514,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Unescapable",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2392,6 +2522,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "StealthXPMax",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2399,6 +2530,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "StealthXPCurrent",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2406,6 +2538,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "StealthXPLoss",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2413,6 +2546,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "StealthXPEnabled",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2420,6 +2554,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TransPending",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2427,6 +2562,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TransPendNextID",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2434,6 +2570,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TransPendCurrID",
         expected_type: GffType::UInt8,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2441,6 +2578,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SunFogColor",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2449,6 +2587,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MusicDelay",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2456,6 +2595,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MusicDay",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2463,6 +2603,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MusicNight",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2470,6 +2611,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MusicBattle",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2477,6 +2619,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AmbientSndDay",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2484,6 +2627,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AmbientSndNight",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2491,6 +2635,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AmbientSndDayVol",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2498,6 +2643,7 @@ static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AmbientSndNitVol",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2509,6 +2655,7 @@ static AREA_MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AreaMapResX",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2516,6 +2663,7 @@ static AREA_MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AreaMapResY",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2523,6 +2671,7 @@ static AREA_MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AreaMapDataSize",
         expected_type: GffType::UInt32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2530,6 +2679,7 @@ static AREA_MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AreaMapData",
         expected_type: GffType::Binary,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2541,6 +2691,7 @@ static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CameraID",
         expected_type: GffType::Int32,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2548,6 +2699,7 @@ static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Position",
         expected_type: GffType::Vector3,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2555,6 +2707,7 @@ static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Orientation",
         expected_type: GffType::Vector4,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2562,6 +2715,7 @@ static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Pitch",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2569,6 +2723,7 @@ static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Height",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2576,6 +2731,7 @@ static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FieldOfView",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2583,6 +2739,7 @@ static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MicRange",
         expected_type: GffType::Single,
+        life: FieldLife::Live,
         required: false,
         children: None,
         constraint: None,
@@ -2596,6 +2753,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "CurrentWeather",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -2603,6 +2761,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "WeatherStarted",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -2610,6 +2769,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "UseTemplates",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -2618,6 +2778,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "Creature List",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(CREATURE_LIST_CHILDREN),
                 constraint: None,
@@ -2625,6 +2786,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "List",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(ITEM_LIST_CHILDREN),
                 constraint: None,
@@ -2632,6 +2794,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "Door List",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(DOOR_LIST_CHILDREN),
                 constraint: None,
@@ -2639,6 +2802,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "Placeable List",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(PLACEABLE_LIST_CHILDREN),
                 constraint: None,
@@ -2646,6 +2810,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "WaypointList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(WAYPOINT_LIST_CHILDREN),
                 constraint: None,
@@ -2653,6 +2818,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "SoundList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(SOUND_LIST_CHILDREN),
                 constraint: None,
@@ -2660,6 +2826,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "TriggerList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(TRIGGER_LIST_CHILDREN),
                 constraint: None,
@@ -2667,6 +2834,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "StoreList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(STORE_LIST_CHILDREN),
                 constraint: None,
@@ -2674,6 +2842,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "Encounter List",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(ENCOUNTER_LIST_CHILDREN),
                 constraint: None,
@@ -2681,6 +2850,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "AreaEffectList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(AREA_EFFECT_LIST_CHILDREN),
                 constraint: None,
@@ -2689,6 +2859,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "AreaProperties",
                 expected_type: GffType::Struct,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(AREA_PROPERTIES_CHILDREN),
                 constraint: None,
@@ -2696,6 +2867,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "AreaMap",
                 expected_type: GffType::Struct,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(AREA_MAP_CHILDREN),
                 constraint: None,
@@ -2704,6 +2876,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "CameraList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(CAMERA_LIST_CHILDREN),
                 constraint: None,
@@ -2712,6 +2885,7 @@ impl GffSchema for Git {
             FieldSchema {
                 label: "VarTable",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -3242,7 +3416,7 @@ mod tests {
             .iter()
             .find(|f| f.label == "Door List")
             .expect("schema must contain Door List");
-        assert_eq!(door.children.expect("Door List has children").len(), 10);
+        assert_eq!(door.children.expect("Door List has children").len(), 11);
 
         let placeable = schema
             .iter()
@@ -3262,7 +3436,7 @@ mod tests {
             .expect("schema must contain WaypointList");
         assert_eq!(
             waypoint.children.expect("WaypointList has children").len(),
-            4
+            6
         );
 
         let sound = schema
@@ -3277,7 +3451,7 @@ mod tests {
             .expect("schema must contain TriggerList");
         assert_eq!(
             trigger.children.expect("TriggerList has children").len(),
-            13
+            14
         );
 
         let store = schema

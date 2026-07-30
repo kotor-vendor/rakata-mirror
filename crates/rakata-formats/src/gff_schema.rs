@@ -76,16 +76,54 @@ impl GffType {
     }
 }
 
+/// What the engine does with a label, in each direction.
+///
+/// A schema answers "what can a legitimate file contain", which is a wider
+/// question than "what does the engine read". Labels the engine never reads
+/// still appear in files the toolset wrote and in files the engine itself
+/// wrote, so they belong in the schema; leaving them out would make an
+/// unrecognized-field check fire once per shipped resource.
+///
+/// Keeping them in without saying they are dead is not much better. A
+/// diagnostic can then only say the field is unrecognized, when the useful
+/// message is that setting it does nothing and here is what the engine reads
+/// instead. This is the axis that carries the difference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldLife {
+    /// The engine reads this label at this path.
+    Live,
+    /// Legitimate file content the engine never reads.
+    ///
+    /// A modder trap: the label looks settable and has no effect. The
+    /// canonical case is a value that lives on a blueprint, where the copy on
+    /// an instance placement loses to the blueprint's with no overlay.
+    ReadOnlyDead,
+    /// The engine writes this label and never reads it back.
+    ///
+    /// Distinct from [`Self::ReadOnlyDead`] in who put it there. Editing one
+    /// of these is equally pointless, but a file missing it is not a file
+    /// anyone authored wrong, so a diagnostic should not treat the two the
+    /// same way.
+    WriteOnlyDead,
+}
+
 /// Schema definition for a single GFF field.
 ///
-/// Describes a field the K1 engine reads for a particular GFF resource type,
-/// as determined by Phase 0 Ghidra audits.
+/// Describes a field that can legitimately appear in a particular GFF
+/// resource type. Whether the engine reads it is [`FieldSchema::life`], not a
+/// condition of being here.
 #[derive(Debug, Clone)]
 pub struct FieldSchema {
     /// GFF field label (e.g., `"Tag"`, `"Appearance_Type"`).
     pub label: &'static str,
     /// Expected GFF value type.
     pub expected_type: GffType,
+    /// What the engine does with this label, in each direction.
+    ///
+    /// [`FieldLife::Live`] for anything the engine reads, which is nearly
+    /// everything here. The dead variants exist so a diagnostic can name what
+    /// actually happens instead of reporting the label as unrecognized.
+    pub life: FieldLife,
     /// Whether the engine misbehaves when this field is absent.
     ///
     /// Set this only where an audit says the loader does something worse than
@@ -135,7 +173,7 @@ pub enum FieldConstraint {
 /// # Example
 ///
 /// ```
-/// use rakata_formats::gff_schema::{FieldSchema, GffSchema, GffType};
+/// use rakata_formats::gff_schema::{FieldLife, FieldSchema, GffSchema, GffType};
 ///
 /// struct MyType;
 ///
@@ -145,6 +183,7 @@ pub enum FieldConstraint {
 ///             FieldSchema {
 ///                 label: "Tag",
 ///                 expected_type: GffType::String,
+///                 life: FieldLife::Live,
 ///                 required: false,
 ///                 children: None,
 ///                 constraint: None,
@@ -249,6 +288,7 @@ mod tests {
                 &[FieldSchema {
                     label: "Tag",
                     expected_type: GffType::String,
+                    life: FieldLife::Live,
                     required: false,
                     children: None,
                     constraint: None,

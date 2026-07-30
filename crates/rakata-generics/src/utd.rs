@@ -26,7 +26,7 @@ use crate::gff_helpers::{
 use crate::shared::{CommonTrapScripts, TrapSettings};
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{FieldConstraint, FieldSchema, GffSchema, GffType},
+    gff_schema::{FieldConstraint, FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -643,6 +643,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -650,6 +651,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "LocName",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -657,6 +659,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Description",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -664,6 +667,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Conversation",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -671,6 +675,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Faction",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -679,6 +684,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Appearance",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 255)),
@@ -686,6 +692,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "GenericType",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -693,6 +700,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OpenState",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -701,6 +709,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "HP",
                 expected_type: GffType::Int16,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -708,6 +717,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "CurrentHP",
                 expected_type: GffType::Int16,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -715,6 +725,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Hardness",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -722,6 +733,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Fort",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -729,6 +741,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Ref",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -736,6 +749,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Will",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -744,6 +758,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Plot",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -751,6 +766,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Static",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -758,6 +774,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Invulnerable",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -765,6 +782,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Min1HP",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -773,6 +791,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Locked",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -780,6 +799,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Lockable",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -787,6 +807,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OpenLockDC",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -794,6 +815,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "CloseLockDC",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -801,6 +823,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "SecretDoorDC",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -808,6 +831,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "KeyName",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -815,6 +839,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "KeyRequired",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -822,6 +847,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "AutoRemoveKey",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -830,6 +856,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Bearing",
                 expected_type: GffType::Single,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -838,6 +865,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "PortraitId",
                 expected_type: GffType::UInt16,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -845,6 +873,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Portrait",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -853,6 +882,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "LinkedToFlags",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -860,6 +890,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "LinkedTo",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -867,6 +898,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "LinkedToModule",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -874,6 +906,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "TransitionDestin",
                 expected_type: GffType::LocalizedString,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -881,6 +914,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "LoadScreenID",
                 expected_type: GffType::UInt16,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -889,6 +923,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "TrapType",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -896,6 +931,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "TrapDisarmable",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -903,6 +939,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "TrapDetectable",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -910,6 +947,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "DisarmDC",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -917,6 +955,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "TrapDetectDC",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -924,6 +963,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "TrapFlag",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -931,6 +971,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "TrapOneShot",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -939,6 +980,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnClosed",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -946,6 +988,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnDamaged",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -953,6 +996,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnDeath",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -960,6 +1004,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnDisarm",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -967,6 +1012,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnHeartbeat",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -974,6 +1020,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnLock",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -981,6 +1028,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnMeleeAttacked",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -988,6 +1036,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnOpen",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -995,6 +1044,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnSpellCastAt",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1002,6 +1052,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnTrapTriggered",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1009,6 +1060,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnUnlock",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1016,6 +1068,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnUserDefined",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1023,6 +1076,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnClick",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1030,6 +1084,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnFailToOpen",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1037,6 +1092,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OnDialog",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1045,6 +1101,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "TemplateResRef",
                 expected_type: GffType::ResRef,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1052,6 +1109,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Comment",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1059,6 +1117,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "PaletteID",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1066,6 +1125,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "AnimationState",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1073,6 +1133,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OpenLockDiff",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1080,6 +1141,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OpenLockDiffMod",
                 expected_type: GffType::Int8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1087,6 +1149,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "NotBlastable",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -1094,6 +1157,7 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "Interruptable",
                 expected_type: GffType::UInt8,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,

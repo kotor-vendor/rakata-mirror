@@ -30,7 +30,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{get_bool, get_string, get_u32, upsert_field};
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema, GffType},
+    gff_schema::{FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue,
 };
 use thiserror::Error;
@@ -379,6 +379,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionName",
                 expected_type: GffType::String,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -386,6 +387,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionParentID",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -393,6 +395,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionGlobal",
                 expected_type: GffType::UInt16,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -402,6 +405,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionID1",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -409,6 +413,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionID2",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -416,6 +421,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionRep",
                 expected_type: GffType::UInt32,
+                life: FieldLife::Live,
                 required: false,
                 children: None,
                 constraint: None,
@@ -425,6 +431,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(FACTION_CHILDREN),
                 constraint: None,
@@ -432,6 +439,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "RepList",
                 expected_type: GffType::List,
+                life: FieldLife::Live,
                 required: false,
                 children: Some(REP_CHILDREN),
                 constraint: None,

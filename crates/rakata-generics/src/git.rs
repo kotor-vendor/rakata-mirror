@@ -942,10 +942,8 @@ mod tests {
         // was affected.
         let empty = GffStruct::new(0);
 
-        assert_eq!(
-            GitCreature::from_gff_struct(&empty).object_id,
-            ObjectId::INVALID
-        );
+        // No `GitCreature` here: the static creature path never reads the
+        // label, so the type does not model it. See `git/creature.rs`.
         assert_eq!(
             GitItem::from_gff_struct(&empty).object_id,
             ObjectId::INVALID

@@ -86,6 +86,18 @@ pub struct Uti {
     /// Toolset comment (`Comment`). Never read by the K1 engine.
     pub comment: String,
     /// Model variation (`ModelVariation`). If 0, the engine forces this to 1 at runtime.
+    ///
+    /// Read tolerantly and written canonically. The engine's read has a
+    /// legacy fallback baked into it: when `ModelVariation` is absent
+    /// entirely, rather than merely zero, it falls back to the older
+    /// `ModelPart1` label before applying the same zero-check. So an ancient
+    /// file carrying only `ModelPart1` still gets a model, and this field
+    /// carries whichever of the two the file supplied.
+    ///
+    /// `ModelPart2` and `ModelPart3` are not part of that fallback and are
+    /// read nowhere: their label strings are absent from the binary. Files
+    /// carrying all three are authoring-tool habit, and only `ModelPart1`
+    /// reaches the engine.
     pub model_variation: u8,
     /// Body variation (`BodyVariation`). Ignored by the engine, which reads from `baseitems.2da` instead.
     pub body_variation: u8,
@@ -207,7 +219,9 @@ impl Uti {
             add_cost: get_u32(root, "AddCost").unwrap_or(0),
             palette_id: get_u8(root, "PaletteID").unwrap_or(0),
             comment: get_string(root, "Comment").unwrap_or_default(),
-            model_variation: get_u8(root, "ModelVariation").unwrap_or(0),
+            model_variation: get_u8(root, "ModelVariation")
+                .or_else(|| get_u8(root, "ModelPart1"))
+                .unwrap_or(0),
             body_variation: get_u8(root, "BodyVariation").unwrap_or(0),
             texture_variation: get_u8(root, "TextureVar").unwrap_or(0),
             upgrade_level: get_u8(root, "UpgradeLevel").unwrap_or(0),
@@ -774,6 +788,10 @@ impl GffSchema for Uti {
                 children: None,
                 constraint: None,
             },
+            // Live, and the reason is the fallback rather than a read of its
+            // own: when `ModelVariation` is absent the engine reads this
+            // instead. `ModelPart2` and `ModelPart3` are not part of that and
+            // are declared dead.
             FieldSchema {
                 label: "ModelPart1",
                 expected_type: GffType::UInt8,

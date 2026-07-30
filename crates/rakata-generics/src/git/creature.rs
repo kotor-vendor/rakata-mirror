@@ -32,10 +32,25 @@ pub struct GitCreature {
     pub y_orientation: f32,
     /// Z orientation (`ZOrientation`).
     pub z_orientation: f32,
-    /// Runtime object ID (`ObjectId`). Save-game only.
-    pub object_id: ObjectId,
 }
 
+// `ObjectId` is modelled on `SavedCreature` below and deliberately not here,
+// which reads as an oversight now that the two forms share a file.
+//
+// The static creature path never reads the label. The constructor takes the
+// placeholder as a bare literal with no lookup against `ObjectId` anywhere in
+// that branch, which is the same never-looked-up status as `.utc`'s `Tail`
+// and `Wings` rather than a read with a default behind it.
+//
+// This is creature-specific. Every other object type reads the label once
+// before the static-versus-saved branch, so their static forms are genuinely
+// read-with-default and keep the field.
+//
+// The label stays declared in the schema, so a static creature carrying one
+// is legitimate content rather than an unrecognized field. Saying it is dead
+// *here* and live on the saved form is not something `FieldLife` can express,
+// since it is one path with two lives, and that gap is recorded with the
+// wider schema question rather than worked around.
 impl GitCreature {
     pub(crate) fn from_gff_struct(s: &GffStruct) -> Self {
         Self {
@@ -46,7 +61,6 @@ impl GitCreature {
             x_orientation: get_f32(s, "XOrientation").unwrap_or(0.0),
             y_orientation: get_f32(s, "YOrientation").unwrap_or(0.0),
             z_orientation: get_f32(s, "ZOrientation").unwrap_or(0.0),
-            object_id: object_id_or_invalid(s),
         }
     }
 
@@ -63,7 +77,6 @@ impl GitCreature {
         upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
         upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
         upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         s
     }
 }

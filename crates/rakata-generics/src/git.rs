@@ -421,9 +421,21 @@ impl GitPlaceable {
 /// Waypoints are the one object list with a single form. `LoadWaypoints`
 /// ignores `UseTemplates` and always reads inline data, so there is no
 /// static / saved split here and [`Git::waypoints`] is a plain [`Vec`].
-/// Confirmed by decompilation: no waypoint-loading code path ever reads a
-/// `TemplateResRef` field by name, not even a discarded one -- unlike
+///
+/// ## `TemplateResRef` is dead here, and deliberately unmodelled
+///
+/// Every waypoint in a real install carries a `TemplateResRef`, and nothing
+/// reads it. No waypoint load path looks the label up under any name,
+/// including the script-spawn fallback, where the resref comes from the
+/// script's own `CreateObject` argument rather than from the file. Unlike
 /// [`GitDoor`], a waypoint placement never resolves a blueprint.
+///
+/// Present in every file is not a reason to model it. The projection rule has
+/// no prevalence threshold: a field the engine ignores is one the typed view
+/// can drop however common it is, and callers needing byte fidelity work with
+/// the raw [`Gff`] tree. Modelling it would also invite a resref-existence
+/// check on a name nothing opens, which is the concrete cost of treating
+/// prevalence as significance.
 ///
 /// A map note is one value rather than a flag plus two optionals: across
 /// every waypoint in the fixture saves, `HasMapNote` is set exactly when

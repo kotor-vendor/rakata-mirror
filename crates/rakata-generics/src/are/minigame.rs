@@ -36,7 +36,7 @@ use rakata_formats::{
 };
 
 use crate::are::AreError;
-use crate::gff_helpers::{get_bool, get_f32, get_resref, get_u32, upsert_field};
+use crate::gff_helpers::{get_bool, get_f32, get_i32, get_resref, get_u32, upsert_field};
 
 /// Typed view over the ARE `MiniGame` nested struct.
 #[derive(Debug, Clone, PartialEq)]
@@ -246,21 +246,76 @@ impl AreMiniGame {
     }
 }
 
-/// Typed view over the `MiniGame.Player` sub-struct.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct AreMiniGamePlayer {
-    /// Player model list (`Models`).
+/// The fields the player vehicle and every enemy vehicle both carry.
+///
+/// The engine backs both with one class, `CSWTrackFollower`, and both
+/// `CSWMiniPlayer::Load` and `CSWMiniEnemy::Load` delegate to
+/// `CSWTrackFollower::Load` on an embedded sub-object before reading anything
+/// of their own. So the sharing here is a fact about the engine's object
+/// graph, not a resemblance spotted between two field lists.
+///
+/// That distinction is why this base exists where the equivalent for creatures
+/// was rejected: a shared base built from the intersection of two field lists
+/// is a coincidence given a name, and it breaks the moment one side gains a
+/// field. This one is a class the engine actually has, so a field added to
+/// either vehicle is a field added to that class or to the subclass, and the
+/// model has somewhere honest to put it either way.
+///
+/// Obstacles sit outside this entirely. `CSWMGObstacle::Load` reads a name and
+/// a scripts struct, with no lifecycle, weapon or track data at all.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AreMiniGameVehicle {
+    /// Model list (`Models`).
     pub models: Vec<AreMiniGameModel>,
-    /// Track resref (`Track`).
+    /// Track resref (`Track`) the vehicle follows.
     pub track: ResRef,
-    /// Camera resref (`Camera`) - only used for turret type (type 2).
-    pub camera: ResRef,
-    /// Camera rotation flag (`CameraRotate`).
-    pub camera_rotate: bool,
+    /// Current hit points (`Hit_Points`).
+    ///
+    /// The engine applies the file's value only when it is greater than zero.
+    /// A zero or absent value leaves whatever the object was constructed with,
+    /// so zero here means "engine decides", not "starts dead".
+    pub hit_points: u32,
+    /// Maximum hit points (`Max_HPs`), gated the same way as [`Self::hit_points`].
+    pub max_hps: u32,
+    /// Collision sphere radius (`Sphere_Radius`).
+    ///
+    /// Default `-1.0`, which the engine reads as a sentinel: it applies the
+    /// value only when it is at or above zero, so a negative radius means the
+    /// constructed default stands.
+    pub sphere_radius: f32,
+    /// Invulnerability window in seconds after a hit (`Invince_Period`).
+    pub invince_period: f32,
+    /// Damage dealt to whatever this vehicle bumps into (`Bump_Damage`).
+    pub bump_damage: i32,
+    /// Number of times the vehicle loops its track (`Num_Loops`).
+    ///
+    /// Default `-10`, a sentinel the engine passes through to a virtual setter
+    /// whose own handling of it was not traced. Vanilla writes `-1` for every
+    /// enemy, which is a different sentinel again.
+    pub num_loops: i32,
 }
 
-impl AreMiniGamePlayer {
-    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
+impl Default for AreMiniGameVehicle {
+    fn default() -> Self {
+        Self {
+            models: Vec::new(),
+            track: ResRef::blank(),
+            hit_points: 0,
+            max_hps: 0,
+            sphere_radius: -1.0,
+            invince_period: 0.0,
+            bump_damage: 0,
+            num_loops: -10,
+        }
+    }
+}
+
+impl AreMiniGameVehicle {
+    /// Reads the shared fields off a `Player` struct or an `Enemies` entry.
+    ///
+    /// `models_field` is the path this read reports on a type mismatch, since
+    /// the same code runs at two different places in the tree.
+    fn from_struct(structure: &GffStruct, models_field: &'static str) -> Result<Self, AreError> {
         let models = match structure.field("Models") {
             Some(GffValue::List(items)) => items
                 .iter()
@@ -268,7 +323,7 @@ impl AreMiniGamePlayer {
                 .collect::<Vec<_>>(),
             Some(_) => {
                 return Err(AreError::TypeMismatch {
-                    field: "MiniGame.Player.Models",
+                    field: models_field,
                     expected: "List",
                 });
             }
@@ -278,6 +333,49 @@ impl AreMiniGamePlayer {
         Ok(Self {
             models,
             track: get_resref(structure, "Track").unwrap_or_default(),
+            hit_points: get_u32(structure, "Hit_Points").unwrap_or(0),
+            max_hps: get_u32(structure, "Max_HPs").unwrap_or(0),
+            sphere_radius: get_f32(structure, "Sphere_Radius").unwrap_or(-1.0),
+            invince_period: get_f32(structure, "Invince_Period").unwrap_or(0.0),
+            bump_damage: get_i32(structure, "Bump_Damage").unwrap_or(0),
+            num_loops: get_i32(structure, "Num_Loops").unwrap_or(-10),
+        })
+    }
+
+    /// Writes the shared fields into an already-created struct, so the caller
+    /// can add its own on top.
+    fn write_into(&self, s: &mut GffStruct) {
+        let model_structs: Vec<GffStruct> = self
+            .models
+            .iter()
+            .map(AreMiniGameModel::to_struct)
+            .collect();
+        upsert_field(s, "Models", GffValue::List(model_structs));
+        upsert_field(s, "Track", GffValue::ResRef(self.track));
+        upsert_field(s, "Hit_Points", GffValue::UInt32(self.hit_points));
+        upsert_field(s, "Max_HPs", GffValue::UInt32(self.max_hps));
+        upsert_field(s, "Sphere_Radius", GffValue::Single(self.sphere_radius));
+        upsert_field(s, "Invince_Period", GffValue::Single(self.invince_period));
+        upsert_field(s, "Bump_Damage", GffValue::Int32(self.bump_damage));
+        upsert_field(s, "Num_Loops", GffValue::Int32(self.num_loops));
+    }
+}
+
+/// Typed view over the `MiniGame.Player` sub-struct.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AreMiniGamePlayer {
+    /// The vehicle fields shared with every enemy.
+    pub vehicle: AreMiniGameVehicle,
+    /// Camera resref (`Camera`) - only used for turret type (type 2).
+    pub camera: ResRef,
+    /// Camera rotation flag (`CameraRotate`).
+    pub camera_rotate: bool,
+}
+
+impl AreMiniGamePlayer {
+    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
+        Ok(Self {
+            vehicle: AreMiniGameVehicle::from_struct(structure, "MiniGame.Player.Models")?,
             camera: get_resref(structure, "Camera").unwrap_or_default(),
             camera_rotate: get_bool(structure, "CameraRotate").unwrap_or(false),
         })
@@ -285,13 +383,7 @@ impl AreMiniGamePlayer {
 
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        let model_structs: Vec<GffStruct> = self
-            .models
-            .iter()
-            .map(AreMiniGameModel::to_struct)
-            .collect();
-        upsert_field(&mut s, "Models", GffValue::List(model_structs));
-        upsert_field(&mut s, "Track", GffValue::ResRef(self.track));
+        self.vehicle.write_into(&mut s);
         upsert_field(&mut s, "Camera", GffValue::ResRef(self.camera));
         upsert_field(
             &mut s,
@@ -381,46 +473,23 @@ impl AreMiniGameMouse {
     }
 }
 
-/// Typed view over one enemy entry in `MiniGame.Player.Enemies`.
+/// Typed view over one enemy entry in `MiniGame.Enemies`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct AreMiniGameEnemy {
-    /// Enemy model list (`Models`).
-    pub models: Vec<AreMiniGameModel>,
-    /// Enemy track resref (`Track`).
-    pub track: ResRef,
+    /// The vehicle fields shared with the player.
+    pub vehicle: AreMiniGameVehicle,
 }
 
 impl AreMiniGameEnemy {
     fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
-        let models = match structure.field("Models") {
-            Some(GffValue::List(items)) => items
-                .iter()
-                .map(AreMiniGameModel::from_struct)
-                .collect::<Vec<_>>(),
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "MiniGame.Player.Enemies[].Models",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
-        };
-
         Ok(Self {
-            models,
-            track: get_resref(structure, "Track").unwrap_or_default(),
+            vehicle: AreMiniGameVehicle::from_struct(structure, "MiniGame.Enemies[].Models")?,
         })
     }
 
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        let model_structs: Vec<GffStruct> = self
-            .models
-            .iter()
-            .map(AreMiniGameModel::to_struct)
-            .collect();
-        upsert_field(&mut s, "Models", GffValue::List(model_structs));
-        upsert_field(&mut s, "Track", GffValue::ResRef(self.track));
+        self.vehicle.write_into(&mut s);
         s
     }
 }
@@ -636,11 +705,19 @@ mod tests {
             near_clip: 0.5,
             camera_view_angle: 70.0,
             player: Some(AreMiniGamePlayer {
-                models: vec![AreMiniGameModel {
-                    model: ResRef::new("swoopbike").expect("valid test resref"),
-                    rotating_model: false,
-                }],
-                track: ResRef::new("trk_race01").expect("valid test resref"),
+                vehicle: AreMiniGameVehicle {
+                    models: vec![AreMiniGameModel {
+                        model: ResRef::new("swoopbike").expect("valid test resref"),
+                        rotating_model: false,
+                    }],
+                    track: ResRef::new("trk_race01").expect("valid test resref"),
+                    hit_points: 120,
+                    max_hps: 150,
+                    sphere_radius: 4.5,
+                    invince_period: 0.75,
+                    bump_damage: 9,
+                    num_loops: 3,
+                },
                 camera: ResRef::new("cam_swoop").expect("valid test resref"),
                 camera_rotate: true,
             }),
@@ -652,8 +729,14 @@ mod tests {
                 flip_axis_y: false,
             }),
             enemies: vec![AreMiniGameEnemy {
-                models: Vec::new(),
-                track: ResRef::new("trk_enemy01").expect("valid test resref"),
+                vehicle: AreMiniGameVehicle {
+                    track: ResRef::new("trk_enemy01").expect("valid test resref"),
+                    hit_points: 40,
+                    max_hps: 40,
+                    sphere_radius: 2.0,
+                    num_loops: -1,
+                    ..AreMiniGameVehicle::default()
+                },
             }],
             obstacles: vec![AreMiniGameObstacle {
                 name: ResRef::new("obs_rock").expect("valid test resref"),
@@ -680,10 +763,16 @@ mod tests {
         assert!((mg_out.camera_view_angle - 70.0).abs() < f32::EPSILON);
 
         let player = mg_out.player.expect("Player must survive roundtrip");
-        assert_eq!(player.models.len(), 1);
-        assert_eq!(player.models[0].model, "swoopbike");
-        assert!(!player.models[0].rotating_model);
-        assert_eq!(player.track, "trk_race01");
+        assert_eq!(player.vehicle.models.len(), 1);
+        assert_eq!(player.vehicle.models[0].model, "swoopbike");
+        assert!(!player.vehicle.models[0].rotating_model);
+        assert_eq!(player.vehicle.track, "trk_race01");
+        assert_eq!(player.vehicle.hit_points, 120);
+        assert_eq!(player.vehicle.max_hps, 150);
+        assert!((player.vehicle.sphere_radius - 4.5).abs() < f32::EPSILON);
+        assert!((player.vehicle.invince_period - 0.75).abs() < f32::EPSILON);
+        assert_eq!(player.vehicle.bump_damage, 9);
+        assert_eq!(player.vehicle.num_loops, 3);
         assert_eq!(player.camera, "cam_swoop");
         assert!(player.camera_rotate);
         let mouse = mg_out.mouse.as_ref().expect("Mouse must survive roundtrip");
@@ -692,8 +781,10 @@ mod tests {
         assert!(mouse.flip_axis_x);
         assert!(!mouse.flip_axis_y);
         assert_eq!(mg_out.enemies.len(), 1);
-        assert!(mg_out.enemies[0].models.is_empty());
-        assert_eq!(mg_out.enemies[0].track, "trk_enemy01");
+        assert!(mg_out.enemies[0].vehicle.models.is_empty());
+        assert_eq!(mg_out.enemies[0].vehicle.track, "trk_enemy01");
+        assert_eq!(mg_out.enemies[0].vehicle.hit_points, 40);
+        assert_eq!(mg_out.enemies[0].vehicle.num_loops, -1);
         assert_eq!(mg_out.obstacles.len(), 1);
         assert_eq!(mg_out.obstacles[0].name, "obs_rock");
 

@@ -689,6 +689,24 @@ pub fn write_dlg_to_vec(dlg: &Dlg) -> Result<Vec<u8>, DlgError> {
 
 /// Entry->Reply link children (`RepliesList` entries within each EntryList node).
 static ENTRY_REPLY_LINK_CHILDREN: &[FieldSchema] = &[
+    // Dead: the label strings do not exist in the compiled engine, so no
+    // read path can name them. See dlg.md's "Fields the Loader Never Reads".
+    FieldSchema {
+        label: "IsChild",
+        expected_type: GffType::UInt8,
+        life: FieldLife::ReadOnlyDead,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LinkComment",
+        expected_type: GffType::String,
+        life: FieldLife::ReadOnlyDead,
+        required: false,
+        children: None,
+        constraint: None,
+    },
     FieldSchema {
         label: "Active",
         expected_type: GffType::ResRef,
@@ -719,6 +737,24 @@ static ENTRY_REPLY_LINK_CHILDREN: &[FieldSchema] = &[
 ///
 /// Also used by `StartingList` entries (same schema: Active + Index).
 static REPLY_ENTRY_LINK_CHILDREN: &[FieldSchema] = &[
+    // Dead: the label strings do not exist in the compiled engine, so no
+    // read path can name them. See dlg.md's "Fields the Loader Never Reads".
+    FieldSchema {
+        label: "IsChild",
+        expected_type: GffType::UInt8,
+        life: FieldLife::ReadOnlyDead,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LinkComment",
+        expected_type: GffType::String,
+        life: FieldLife::ReadOnlyDead,
+        required: false,
+        children: None,
+        constraint: None,
+    },
     FieldSchema {
         label: "Active",
         expected_type: GffType::ResRef,
@@ -783,6 +819,16 @@ static STUNT_LIST_CHILDREN: &[FieldSchema] = &[
 
 /// Entry node children: LoadDialogBase + LoadDialogCamera + RepliesList link.
 static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
+    // Dead: the label strings do not exist in the compiled engine, so no
+    // read path can name them. See dlg.md's "Fields the Loader Never Reads".
+    FieldSchema {
+        label: "Comment",
+        expected_type: GffType::String,
+        life: FieldLife::ReadOnlyDead,
+        required: false,
+        children: None,
+        constraint: None,
+    },
     // --- LoadDialogBase fields ---
     FieldSchema {
         label: "Text",
@@ -998,6 +1044,16 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
 
 /// Reply node children: LoadDialogBase + LoadDialogCamera + EntriesList link.
 static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
+    // Dead: the label strings do not exist in the compiled engine, so no
+    // read path can name them. See dlg.md's "Fields the Loader Never Reads".
+    FieldSchema {
+        label: "Comment",
+        expected_type: GffType::String,
+        life: FieldLife::ReadOnlyDead,
+        required: false,
+        children: None,
+        constraint: None,
+    },
     // --- LoadDialogBase fields (identical to entry) ---
     FieldSchema {
         label: "Text",
@@ -1214,6 +1270,24 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
 impl GffSchema for Dlg {
     fn schema() -> &'static [FieldSchema] {
         static SCHEMA: &[FieldSchema] = &[
+            // Dead: the label strings do not exist in the compiled engine, so no
+            // read path can name them. See dlg.md's "Fields the Loader Never Reads".
+            FieldSchema {
+                label: "NumWords",
+                expected_type: GffType::UInt32,
+                life: FieldLife::ReadOnlyDead,
+                required: false,
+                children: None,
+                constraint: None,
+            },
+            FieldSchema {
+                label: "VO_ID",
+                expected_type: GffType::String,
+                life: FieldLife::ReadOnlyDead,
+                required: false,
+                children: None,
+                constraint: None,
+            },
             // --- Conversation config (13 scalars) ---
             FieldSchema {
                 label: "CameraModel",
@@ -1678,7 +1752,7 @@ mod tests {
 
     #[test]
     fn schema_field_count() {
-        assert_eq!(Dlg::schema().len(), 17);
+        assert_eq!(Dlg::schema().len(), 19);
     }
 
     #[test]
@@ -1698,7 +1772,7 @@ mod tests {
             .find(|f| f.label == "EntryList")
             .expect("EntryList must exist");
         let children = entry_list.children.expect("EntryList must have children");
-        assert_eq!(children.len(), 26);
+        assert_eq!(children.len(), 27);
     }
 
     #[test]
@@ -1708,6 +1782,6 @@ mod tests {
             .find(|f| f.label == "ReplyList")
             .expect("ReplyList must exist");
         let children = reply_list.children.expect("ReplyList must have children");
-        assert_eq!(children.len(), 26);
+        assert_eq!(children.len(), 27);
     }
 }

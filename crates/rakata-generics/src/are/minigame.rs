@@ -532,6 +532,27 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         children: None,
         constraint: None,
     },
+    FieldSchema {
+        label: "Mouse",
+        expected_type: GffType::Struct,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Enemies",
+        expected_type: GffType::List,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Obstacles",
+        expected_type: GffType::List,
+        required: false,
+        children: None,
+        constraint: None,
+    },
 ];
 
 #[cfg(test)]
@@ -540,6 +561,50 @@ mod tests {
 
     use crate::are::{read_are_from_bytes, write_are_to_vec, Are};
     use rakata_formats::Gff;
+
+    /// Asserts every label the writer emits is declared in the schema at the
+    /// level it lands on.
+    ///
+    /// Recursion only happens where a schema entry declares `children`, so a
+    /// level with `children: None` is skipped rather than failed. That keeps
+    /// the guard honest while the subsystem's child schemas are still being
+    /// filled in: it covers exactly the levels that claim to be covered.
+    fn assert_declared(structure: &GffStruct, schema: &[FieldSchema], path: &str) {
+        for field in &structure.fields {
+            let entry = schema
+                .iter()
+                .find(|f| f.label == field.label.as_str())
+                .unwrap_or_else(|| {
+                    panic!("{path}.{} is written but not in the schema", field.label)
+                });
+            let child_path = format!("{path}.{}", field.label);
+            match (&field.value, entry.children) {
+                (GffValue::Struct(inner), Some(children)) => {
+                    assert_declared(inner, children, &child_path);
+                }
+                (GffValue::List(items), Some(children)) => {
+                    for item in items {
+                        assert_declared(item, children, &child_path);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn every_written_minigame_label_is_in_the_schema() {
+        // Populated rather than default, so the fields the writer only emits
+        // when present are actually emitted.
+        let mini_game = AreMiniGame {
+            player: Some(AreMiniGamePlayer::default()),
+            mouse: Some(AreMiniGameMouse::default()),
+            enemies: vec![AreMiniGameEnemy::default()],
+            obstacles: vec![AreMiniGameObstacle::default()],
+            ..AreMiniGame::default()
+        };
+        assert_declared(&mini_game.to_struct(), MINI_GAME_CHILDREN, "MiniGame");
+    }
 
     #[test]
     fn type_mismatch_on_mini_game_field_is_error() {

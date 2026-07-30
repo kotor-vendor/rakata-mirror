@@ -2003,6 +2003,29 @@ static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
 
 /// GIT `WaypointList` entry child schema (struct type 5).
 static WAYPOINT_LIST_CHILDREN: &[FieldSchema] = &[
+    // Dead: `LoadWaypoint`'s field list has no room for it, and a waypoint
+    // has no rendered model to select in the first place. Unrelated to the
+    // `Appearance` on a door or placeable despite the shared label.
+    FieldSchema {
+        label: "Appearance",
+        expected_type: GffType::UInt8,
+        life: FieldLife::ReadOnlyDead,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    // Dead, and not for the reason a door's or placeable's is. Those have a
+    // blueprint that carries the real value and an instance copy that goes
+    // unread. A waypoint resolves no `TemplateResRef` at all, so this value
+    // has no source anywhere rather than a source that loses.
+    FieldSchema {
+        label: "Description",
+        expected_type: GffType::LocalizedString,
+        life: FieldLife::ReadOnlyDead,
+        required: false,
+        children: None,
+        constraint: None,
+    },
     FieldSchema {
         label: "Tag",
         expected_type: GffType::String,
@@ -2759,6 +2782,19 @@ static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
 
 /// GIT `AreaProperties` struct child schema.
 static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
+    // Dead, and the strongest negative in the GIT set. Not "no reader was
+    // found" but "there is nowhere else it could be read from": the
+    // "EnvAudio" string occurs once in the executable with one
+    // cross-reference, and that reference is ARE's per-room reader. A
+    // different field that happens to share the label, not this one.
+    FieldSchema {
+        label: "EnvAudio",
+        expected_type: GffType::Int32,
+        life: FieldLife::ReadOnlyDead,
+        required: false,
+        children: None,
+        constraint: None,
+    },
     FieldSchema {
         label: "Unescapable",
         expected_type: GffType::UInt8,
@@ -3684,7 +3720,7 @@ mod tests {
             .expect("schema must contain WaypointList");
         assert_eq!(
             waypoint.children.expect("WaypointList has children").len(),
-            15
+            17
         );
 
         let sound = schema
@@ -3741,7 +3777,7 @@ mod tests {
                 .children
                 .expect("AreaProperties has children")
                 .len(),
-            17
+            18
         );
 
         let area_map = schema

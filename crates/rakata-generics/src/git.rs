@@ -258,8 +258,12 @@ impl GitItem {
 /// A door instance placed in the area (struct type 8).
 ///
 /// Doors use `Bearing` for orientation and `X`/`Y`/`Z` for position (not
-/// `XPosition`/`YPosition`/`ZPosition`). No `TemplateResRef` - doors are
-/// matched to their layout definition by the engine.
+/// `XPosition`/`YPosition`/`ZPosition`). Unlike [`GitWaypoint`], a static
+/// door placement genuinely does resolve a `TemplateResRef` against a
+/// `.utd` blueprint; this type does not yet model that field. See
+/// `docs/src/formats/gff/git.md`'s `Appearance` section and
+/// `docs/src/formats/gff/utd.md`'s "Save versus Template Load Paths" for
+/// the engine behavior this type is missing.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitDoor {
     /// Facing angle in radians (`Bearing`).
@@ -341,14 +345,14 @@ impl GitPlaceable {
     }
 }
 
-/// A waypoint instance placed in the area (struct type 5).
-///
-/// Waypoints carry only position - orientation and template are resolved
 /// A waypoint placed in the area (struct type 5).
 ///
 /// Waypoints are the one object list with a single form. `LoadWaypoints`
 /// ignores `UseTemplates` and always reads inline data, so there is no
 /// static / saved split here and [`Git::waypoints`] is a plain [`Vec`].
+/// Confirmed by decompilation: no waypoint-loading code path ever reads a
+/// `TemplateResRef` field by name, not even a discarded one -- unlike
+/// [`GitDoor`], a waypoint placement never resolves a blueprint.
 ///
 /// A map note is one value rather than a flag plus two optionals: across
 /// every waypoint in the fixture saves, `HasMapNote` is set exactly when

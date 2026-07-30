@@ -1,0 +1,313 @@
+//! Waypoint placements in a GIT, and the map note one can carry.
+
+use rakata_formats::{
+    gff_schema::{FieldLife, FieldSchema, GffType},
+    GffLocalizedString, GffStruct, GffValue,
+};
+
+use super::object_id_or_invalid;
+use crate::gff_helpers::{get_bool, get_f32, get_locstring, get_string, upsert_field};
+
+/// A waypoint placed in the area (struct type 5).
+///
+/// Waypoints are the one object list with a single form. `LoadWaypoints`
+/// ignores `UseTemplates` and always reads inline data, so there is no
+/// static / saved split here and [`Git::waypoints`](super::Git::waypoints) is a plain [`Vec`].
+///
+/// ## `TemplateResRef` is dead here, and deliberately unmodelled
+///
+/// Every waypoint in a real install carries a `TemplateResRef`, and nothing
+/// reads it. No waypoint load path looks the label up under any name,
+/// including the script-spawn fallback, where the resref comes from the
+/// script's own `CreateObject` argument rather than from the file. Unlike
+/// [`GitDoor`](super::GitDoor), a waypoint placement never resolves a blueprint.
+///
+/// Present in every file is not a reason to model it. The projection rule has
+/// no prevalence threshold: a field the engine ignores is one the typed view
+/// can drop however common it is, and callers needing byte fidelity work with
+/// the raw [`Gff`](rakata_formats::Gff) tree. Modelling it would also invite a resref-existence
+/// check on a name nothing opens, which is the concrete cost of treating
+/// prevalence as significance.
+///
+/// ## `LinkedTo` is dead here too
+///
+/// The transition group belongs to doors and triggers. A waypoint cannot
+/// carry the player anywhere, so a destination tag on one names a target for
+/// a transition that will never fire. Every waypoint in a real install
+/// carries the label and every one of them leaves it empty, which is what a
+/// field the toolset writes and nothing consumes looks like.
+///
+/// `Tag`, in contrast, is live and modelled. A waypoint is always inline with
+/// no blueprint behind it, so unlike [`GitDoor`](super::GitDoor) there is no second copy for
+/// the placement's to lose to.
+///
+/// A map note is one value rather than a flag plus two optionals: across
+/// every waypoint in the fixture saves, `HasMapNote` is set exactly when
+/// `MapNote` is present, so the states where they disagree cannot occur and
+/// are not worth being able to build.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct GitWaypoint {
+    /// Object tag (`Tag`).
+    pub tag: String,
+    /// Runtime object ID (`ObjectId`).
+    pub object_id: u32,
+    /// Displayed name (`LocalizedName`).
+    pub localized_name: GffLocalizedString,
+    /// Accepts scripted commands (`Commandable`).
+    pub commandable: bool,
+    /// Map note, when this waypoint carries one.
+    pub map_note: Option<GitMapNote>,
+
+    /// X position (`XPosition`).
+    pub x_position: f32,
+    /// Y position (`YPosition`).
+    pub y_position: f32,
+    /// Z position (`ZPosition`).
+    pub z_position: f32,
+    /// X orientation (`XOrientation`).
+    pub x_orientation: f32,
+    /// Y orientation (`YOrientation`).
+    pub y_orientation: f32,
+    /// Z orientation (`ZOrientation`).
+    pub z_orientation: f32,
+}
+
+/// The map note a waypoint carries, if it carries one.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct GitMapNote {
+    /// Note text (`MapNote`).
+    pub text: GffLocalizedString,
+    /// Whether the note shows on the map right now (`MapNoteEnabled`).
+    pub enabled: bool,
+}
+
+impl GitWaypoint {
+    /// Reads one `WaypointList` element.
+    pub fn from_gff_struct(s: &GffStruct) -> Self {
+        Self {
+            tag: get_string(s, "Tag").unwrap_or_default(),
+            object_id: object_id_or_invalid(s),
+            localized_name: get_locstring(s, "LocalizedName")
+                .cloned()
+                .unwrap_or_default(),
+            commandable: get_bool(s, "Commandable").unwrap_or(false),
+            // Keyed off the text, not the flag: a waypoint with no MapNote
+            // has nothing to show whatever HasMapNote claims.
+            map_note: get_locstring(s, "MapNote").cloned().map(|text| GitMapNote {
+                text,
+                enabled: get_bool(s, "MapNoteEnabled").unwrap_or(false),
+            }),
+
+            x_position: get_f32(s, "XPosition").unwrap_or(0.0),
+            y_position: get_f32(s, "YPosition").unwrap_or(0.0),
+            z_position: get_f32(s, "ZPosition").unwrap_or(0.0),
+            x_orientation: get_f32(s, "XOrientation").unwrap_or(0.0),
+            y_orientation: get_f32(s, "YOrientation").unwrap_or(0.0),
+            z_orientation: get_f32(s, "ZOrientation").unwrap_or(0.0),
+        }
+    }
+
+    /// Writes this waypoint back into a `WaypointList` element.
+    pub fn to_gff_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(5);
+        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(
+            &mut s,
+            "LocalizedName",
+            GffValue::LocalizedString(self.localized_name.clone()),
+        );
+        upsert_field(
+            &mut s,
+            "Commandable",
+            GffValue::UInt8(self.commandable.into()),
+        );
+
+        upsert_field(
+            &mut s,
+            "HasMapNote",
+            GffValue::UInt8(self.map_note.is_some().into()),
+        );
+        if let Some(note) = &self.map_note {
+            upsert_field(
+                &mut s,
+                "MapNote",
+                GffValue::LocalizedString(note.text.clone()),
+            );
+            upsert_field(
+                &mut s,
+                "MapNoteEnabled",
+                GffValue::UInt8(note.enabled.into()),
+            );
+        }
+
+        upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
+        upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
+        upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
+        upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
+        upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
+        upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
+        s
+    }
+}
+
+/// GIT `WaypointList` entry child schema (struct type 5).
+pub(crate) static WAYPOINT_LIST_CHILDREN: &[FieldSchema] = &[
+    // Dead: `LoadWaypoint`'s field list has no room for it, and a waypoint
+    // has no rendered model to select in the first place. Unrelated to the
+    // `Appearance` on a door or placeable despite the shared label.
+    FieldSchema {
+        label: "Appearance",
+        expected_type: GffType::UInt8,
+        life: FieldLife::ReadOnlyDead(
+            "a waypoint has no rendered model to select, and no waypoint load path reads the field",
+        ),
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    // Dead, and not for the reason a door's or placeable's is. Those have a
+    // blueprint that carries the real value and an instance copy that goes
+    // unread. A waypoint resolves no `TemplateResRef` at all, so this value
+    // has no source anywhere rather than a source that loses.
+    FieldSchema {
+        label: "Description",
+        expected_type: GffType::LocalizedString,
+        life: FieldLife::ReadOnlyDead(
+            "a waypoint resolves no template, so this value has no source anywhere rather than one that goes unread",
+        ),
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Tag",
+        expected_type: GffType::String,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LocalizedName",
+        expected_type: GffType::LocalizedString,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Commandable",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "HasMapNote",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "MapNote",
+        expected_type: GffType::LocalizedString,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "MapNoteEnabled",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "XOrientation",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "YOrientation",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "ZOrientation",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    // Legitimate content, and meaningless here: waypoints have no transition
+    // capability, so a destination tag on one names a target for a transition
+    // that cannot fire. Empty in every vanilla waypoint.
+    FieldSchema {
+        label: "LinkedTo",
+        expected_type: GffType::String,
+        life: FieldLife::ReadOnlyDead(
+            "a waypoint has no transition capability, so there is nothing for a destination tag to name",
+        ),
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    // Present in every vanilla waypoint and read by no load path, including
+    // the script-spawn fallback, where the resref comes from the script's own
+    // CreateObject argument rather than from the file.
+    FieldSchema {
+        label: "TemplateResRef",
+        expected_type: GffType::ResRef,
+        life: FieldLife::ReadOnlyDead(
+            "no waypoint load path reads it, including the script-spawn fallback, where the resref comes from the script call",
+        ),
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "ObjectId",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "XPosition",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "YPosition",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "ZPosition",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];

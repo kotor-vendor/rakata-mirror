@@ -1,0 +1,335 @@
+//! Area-level properties and the map block, both single structs on the GIT root.
+
+use rakata_formats::{
+    gff_schema::{FieldLife, FieldSchema, GffType},
+    GffStruct, GffValue,
+};
+
+use crate::gff_helpers::{get_bool, get_i32, get_u32, get_u8, upsert_field};
+
+/// Area-level properties (music, ambient sound, stealth XP, fog).
+///
+/// This is a single `Struct` in the GIT root (field label `AreaProperties`).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct GitAreaProperties {
+    /// Unescapable flag (`Unescapable`).
+    pub unescapable: bool,
+    /// Stealth XP maximum (`StealthXPMax`).
+    pub stealth_xp_max: u32,
+    /// Current stealth XP count (`StealthXPCurrent`). Save-game state. Natively clamped by the engine to not exceed `StealthXPMax`.
+    pub stealth_xp_current: u32,
+    /// Stealth XP loss per detection (`StealthXPLoss`).
+    pub stealth_xp_loss: u32,
+    /// Stealth XP enabled flag (`StealthXPEnabled`).
+    pub stealth_xp_enabled: bool,
+    /// Transition pending flag (`TransPending`). Save-game state.
+    pub trans_pending: bool,
+    /// Pending transition next ID (`TransPendNextID`). Save-game state.
+    pub trans_pend_next_id: u8,
+    /// Pending transition current ID (`TransPendCurrID`). Save-game state.
+    pub trans_pend_curr_id: u8,
+    /// Sun/fog color packed as RGBA (`SunFogColor`).
+    pub sun_fog_color: u32,
+    /// Music delay in ms (`MusicDelay`).
+    pub music_delay: i32,
+    /// Daytime music track ID (`MusicDay`). References ambientmusic.2da.
+    pub music_day: i32,
+    /// Night-time music track ID (`MusicNight`). References ambientmusic.2da.
+    pub music_night: i32,
+    /// Battle music track ID (`MusicBattle`). References ambientmusic.2da.
+    pub music_battle: i32,
+    /// Daytime ambient sound ID (`AmbientSndDay`). References ambientsound.2da.
+    pub ambient_snd_day: i32,
+    /// Night-time ambient sound ID (`AmbientSndNight`). References ambientsound.2da.
+    pub ambient_snd_night: i32,
+    /// Daytime ambient sound volume (`AmbientSndDayVol`). Values outside 0-255 are truncated and wrapped to an 8-bit byte.
+    pub ambient_snd_day_vol: i32,
+    /// Night-time ambient sound volume (`AmbientSndNitVol`). Values outside 0-255 are truncated and wrapped to an 8-bit byte.
+    pub ambient_snd_nit_vol: i32,
+}
+
+impl GitAreaProperties {
+    pub(crate) fn from_gff_struct(s: &GffStruct) -> Self {
+        Self {
+            unescapable: get_bool(s, "Unescapable").unwrap_or(false),
+            stealth_xp_max: get_u32(s, "StealthXPMax").unwrap_or(0),
+            stealth_xp_current: get_u32(s, "StealthXPCurrent").unwrap_or(0),
+            stealth_xp_loss: get_u32(s, "StealthXPLoss").unwrap_or(0),
+            stealth_xp_enabled: get_bool(s, "StealthXPEnabled").unwrap_or(false),
+            trans_pending: get_bool(s, "TransPending").unwrap_or(false),
+            trans_pend_next_id: get_u8(s, "TransPendNextID").unwrap_or(0),
+            trans_pend_curr_id: get_u8(s, "TransPendCurrID").unwrap_or(0),
+            sun_fog_color: get_u32(s, "SunFogColor").unwrap_or(0),
+            music_delay: get_i32(s, "MusicDelay").unwrap_or(0),
+            music_day: get_i32(s, "MusicDay").unwrap_or(0),
+            music_night: get_i32(s, "MusicNight").unwrap_or(0),
+            music_battle: get_i32(s, "MusicBattle").unwrap_or(0),
+            ambient_snd_day: get_i32(s, "AmbientSndDay").unwrap_or(0),
+            ambient_snd_night: get_i32(s, "AmbientSndNight").unwrap_or(0),
+            ambient_snd_day_vol: get_i32(s, "AmbientSndDayVol").unwrap_or(0),
+            ambient_snd_nit_vol: get_i32(s, "AmbientSndNitVol").unwrap_or(0),
+        }
+    }
+
+    pub(crate) fn to_gff_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        upsert_field(
+            &mut s,
+            "Unescapable",
+            GffValue::UInt8(u8::from(self.unescapable)),
+        );
+        upsert_field(
+            &mut s,
+            "StealthXPMax",
+            GffValue::UInt32(self.stealth_xp_max),
+        );
+        upsert_field(
+            &mut s,
+            "StealthXPCurrent",
+            GffValue::UInt32(self.stealth_xp_current),
+        );
+        upsert_field(
+            &mut s,
+            "StealthXPLoss",
+            GffValue::UInt32(self.stealth_xp_loss),
+        );
+        upsert_field(
+            &mut s,
+            "StealthXPEnabled",
+            GffValue::UInt8(u8::from(self.stealth_xp_enabled)),
+        );
+        upsert_field(
+            &mut s,
+            "TransPending",
+            GffValue::UInt8(u8::from(self.trans_pending)),
+        );
+        upsert_field(
+            &mut s,
+            "TransPendNextID",
+            GffValue::UInt8(self.trans_pend_next_id),
+        );
+        upsert_field(
+            &mut s,
+            "TransPendCurrID",
+            GffValue::UInt8(self.trans_pend_curr_id),
+        );
+        upsert_field(&mut s, "SunFogColor", GffValue::UInt32(self.sun_fog_color));
+        upsert_field(&mut s, "MusicDelay", GffValue::Int32(self.music_delay));
+        upsert_field(&mut s, "MusicDay", GffValue::Int32(self.music_day));
+        upsert_field(&mut s, "MusicNight", GffValue::Int32(self.music_night));
+        upsert_field(&mut s, "MusicBattle", GffValue::Int32(self.music_battle));
+        upsert_field(
+            &mut s,
+            "AmbientSndDay",
+            GffValue::Int32(self.ambient_snd_day),
+        );
+        upsert_field(
+            &mut s,
+            "AmbientSndNight",
+            GffValue::Int32(self.ambient_snd_night),
+        );
+        upsert_field(
+            &mut s,
+            "AmbientSndDayVol",
+            GffValue::Int32(self.ambient_snd_day_vol),
+        );
+        upsert_field(
+            &mut s,
+            "AmbientSndNitVol",
+            GffValue::Int32(self.ambient_snd_nit_vol),
+        );
+        s
+    }
+}
+
+/// GIT `AreaProperties` struct child schema.
+pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
+    // Dead, and the strongest negative in the GIT set. Not "no reader was
+    // found" but "there is nowhere else it could be read from": the
+    // "EnvAudio" string occurs once in the executable with one
+    // cross-reference, and that reference is ARE's per-room reader. A
+    // different field that happens to share the label, not this one.
+    FieldSchema {
+        label: "EnvAudio",
+        expected_type: GffType::Int32,
+        life: FieldLife::ReadOnlyDead(
+            "the only EnvAudio the engine reads is the ARE per-room field, a different field sharing the label",
+        ),
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Unescapable",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "StealthXPMax",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "StealthXPCurrent",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "StealthXPLoss",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "StealthXPEnabled",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "TransPending",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "TransPendNextID",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "TransPendCurrID",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "SunFogColor",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    // --- Ambient sound fields (CSWSAmbientSound::Load) ---
+    FieldSchema {
+        label: "MusicDelay",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "MusicDay",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "MusicNight",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "MusicBattle",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "AmbientSndDay",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "AmbientSndNight",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "AmbientSndDayVol",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "AmbientSndNitVol",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];
+
+/// GIT `AreaMap` struct child schema. Save-game only.
+pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "AreaMapResX",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "AreaMapResY",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "AreaMapDataSize",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "AreaMapData",
+        expected_type: GffType::Binary,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];

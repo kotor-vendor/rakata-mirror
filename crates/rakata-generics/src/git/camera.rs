@@ -1,0 +1,124 @@
+//! Static camera entries in a GIT.
+
+use rakata_formats::{
+    gff_schema::{FieldLife, FieldSchema, GffType},
+    GffStruct, GffValue,
+};
+
+use crate::gff_helpers::{get_f32, get_i32, upsert_field};
+
+/// A static camera entry in the area.
+///
+/// `Position` is a GFF Vector3 and `Orientation` is a GFF Quaternion (Vector4).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct GitCamera {
+    /// Camera ID (`CameraID`).
+    pub camera_id: i32,
+    /// Position as GFF Vector3 (`Position`).
+    pub position: [f32; 3],
+    /// Orientation as GFF Quaternion (`Orientation`).
+    pub orientation: [f32; 4],
+    /// Pitch angle (`Pitch`).
+    pub pitch: f32,
+    /// Height offset (`Height`).
+    pub height: f32,
+    /// Field of view (`FieldOfView`, engine default 55.0).
+    pub field_of_view: f32,
+    /// Microphone range (`MicRange`).
+    pub mic_range: f32,
+}
+
+impl GitCamera {
+    pub(crate) fn from_gff_struct(s: &GffStruct) -> Self {
+        let position = match s.field("Position") {
+            Some(GffValue::Vector3(v)) => *v,
+            _ => [0.0, 0.0, 0.0],
+        };
+        let orientation = match s.field("Orientation") {
+            Some(GffValue::Vector4(v)) => *v,
+            _ => [0.0, 0.0, 0.0, 1.0],
+        };
+
+        Self {
+            camera_id: get_i32(s, "CameraID").unwrap_or(-1),
+            position,
+            orientation,
+            pitch: get_f32(s, "Pitch").unwrap_or(0.0),
+            height: get_f32(s, "Height").unwrap_or(0.0),
+            field_of_view: get_f32(s, "FieldOfView").unwrap_or(55.0),
+            mic_range: get_f32(s, "MicRange").unwrap_or(0.0),
+        }
+    }
+
+    pub(crate) fn to_gff_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        upsert_field(&mut s, "CameraID", GffValue::Int32(self.camera_id));
+        upsert_field(&mut s, "Position", GffValue::Vector3(self.position));
+        upsert_field(&mut s, "Orientation", GffValue::Vector4(self.orientation));
+        upsert_field(&mut s, "Pitch", GffValue::Single(self.pitch));
+        upsert_field(&mut s, "Height", GffValue::Single(self.height));
+        upsert_field(&mut s, "FieldOfView", GffValue::Single(self.field_of_view));
+        upsert_field(&mut s, "MicRange", GffValue::Single(self.mic_range));
+        s
+    }
+}
+
+/// GIT `CameraList` entry child schema. Client-side only. Max 50 entries.
+pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "CameraID",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Position",
+        expected_type: GffType::Vector3,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Orientation",
+        expected_type: GffType::Vector4,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Pitch",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Height",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "FieldOfView",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "MicRange",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];

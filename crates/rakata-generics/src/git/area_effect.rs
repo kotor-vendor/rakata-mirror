@@ -1,0 +1,479 @@
+//! Area-of-effect objects, which savegame GITs carry and module GITs do not.
+
+use rakata_core::ResRef;
+use rakata_formats::{
+    gff_schema::{FieldLife, FieldSchema, GffType},
+    GffStruct, GffValue,
+};
+
+use super::object_id_or_invalid;
+use crate::gff_helpers::{get_f32, get_i32, get_resref, get_string, get_u32, get_u8, upsert_field};
+
+/// The dimensions an area-of-effect object covers.
+///
+/// `Shape` decides which dimension fields the loader reads at all: `0` reads
+/// `Radius` and nothing else, `1` reads `Length` and `Width` and nothing
+/// else, and any other value reads neither, leaving the effect with no
+/// geometry. Modelling that as one value keeps a circle from carrying a width
+/// and a rectangle from carrying a radius.
+#[derive(Debug, Clone, PartialEq)]
+pub enum GitAreaEffectShape {
+    /// `Shape = 0`: a circle of `Radius`.
+    Circle {
+        /// Effect radius (`Radius`).
+        radius: f32,
+    },
+    /// `Shape = 1`: a rectangle of `Length` by `Width`.
+    Rectangle {
+        /// Effect length (`Length`).
+        length: f32,
+        /// Effect width (`Width`).
+        width: f32,
+    },
+    /// Any other `Shape` byte, which the loader treats as no geometry.
+    None(u8),
+}
+
+impl Default for GitAreaEffectShape {
+    fn default() -> Self {
+        Self::Circle { radius: 0.0 }
+    }
+}
+
+/// An area-of-effect object placed in the area (struct type 13).
+///
+/// These are runtime spell and ability effects. Unlike every other object
+/// list, they have no blueprint: no loader in the binary ever opens a
+/// template for one, so `UseTemplates` has nothing to select between and
+/// [`Git::area_effects`](super::Git::area_effects) is a plain [`Vec`] rather than a [`GitObjects`](super::GitObjects).
+///
+/// # Not exercised by the fixture corpus
+///
+/// Every save in `fixtures/saves/` has an empty `AreaEffectList`, so this
+/// field set comes from the engine's own load and save paths rather than from
+/// real data. A test asserts the lists are still empty, so a corpus that
+/// grows one fails loudly instead of quietly going unchecked.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct GitAreaEffect {
+    /// Object tag (`Tag`).
+    pub tag: String,
+    /// Runtime object id (`ObjectId`).
+    ///
+    /// Defaults to the engine-wide `OBJECT_INVALID` placeholder rather than
+    /// zero, which is what a freshly constructed object carries.
+    pub object_id: u32,
+    /// Effect row (`AreaEffectId`), into `vfx_persistent.2da`.
+    pub area_effect_id: i32,
+    /// Originating spell (`SpellId`).
+    pub spell_id: u32,
+    /// Save DC of the originating spell (`SpellSaveDC`).
+    pub spell_save_dc: i32,
+    /// Level of the originating spell (`SpellLevel`).
+    pub spell_level: i32,
+    /// Metamagic applied to the originating spell (`MetaMagicType`).
+    pub meta_magic_type: u8,
+
+    /// The ground the effect covers.
+    pub shape: GitAreaEffectShape,
+
+    /// Object that created the effect (`CreatorId`).
+    pub creator_id: u32,
+    /// Object the effect is attached to (`LinkedToObject`).
+    pub linked_to_object: u32,
+    /// Last object to enter the effect (`LastEntered`).
+    pub last_entered: u32,
+    /// Last object to leave the effect (`LastLeft`).
+    pub last_left: u32,
+
+    /// Remaining duration (`Duration`).
+    pub duration: u32,
+    /// How the duration is counted (`DurationType`).
+    pub duration_type: u8,
+    /// Day of the last heartbeat (`LastHrtbtDay`).
+    pub last_heartbeat_day: u32,
+    /// Time of the last heartbeat (`LastHrtbtTime`).
+    pub last_heartbeat_time: u32,
+
+    /// X position (`PositionX`).
+    pub position_x: f32,
+    /// Y position (`PositionY`).
+    pub position_y: f32,
+    /// Z position (`PositionZ`).
+    pub position_z: f32,
+    /// X orientation (`OrientationX`).
+    pub orientation_x: f32,
+    /// Y orientation (`OrientationY`).
+    pub orientation_y: f32,
+    /// Z orientation (`OrientationZ`).
+    pub orientation_z: f32,
+
+    /// `OnHeartbeat`. Written by the engine, never read back.
+    pub on_heartbeat: ResRef,
+    /// `OnUserDefined`. Written by the engine, never read back.
+    pub on_user_defined: ResRef,
+    /// `OnObjEnter`. Written by the engine, never read back.
+    pub on_obj_enter: ResRef,
+    /// `OnObjExit`. Written by the engine, never read back.
+    pub on_obj_exit: ResRef,
+}
+
+impl GitAreaEffect {
+    pub(crate) fn from_gff_struct(s: &GffStruct) -> Self {
+        let shape = match get_u8(s, "Shape").unwrap_or(0) {
+            0 => GitAreaEffectShape::Circle {
+                radius: get_f32(s, "Radius").unwrap_or(0.0),
+            },
+            1 => GitAreaEffectShape::Rectangle {
+                length: get_f32(s, "Length").unwrap_or(0.0),
+                width: get_f32(s, "Width").unwrap_or(0.0),
+            },
+            other => GitAreaEffectShape::None(other),
+        };
+
+        Self {
+            tag: get_string(s, "Tag").unwrap_or_default(),
+            object_id: object_id_or_invalid(s),
+            area_effect_id: get_i32(s, "AreaEffectId").unwrap_or(0),
+            spell_id: get_u32(s, "SpellId").unwrap_or(0),
+            spell_save_dc: get_i32(s, "SpellSaveDC").unwrap_or(0),
+            spell_level: get_i32(s, "SpellLevel").unwrap_or(0),
+            meta_magic_type: get_u8(s, "MetaMagicType").unwrap_or(0),
+
+            shape,
+
+            creator_id: get_u32(s, "CreatorId").unwrap_or(0),
+            linked_to_object: get_u32(s, "LinkedToObject").unwrap_or(0),
+            last_entered: get_u32(s, "LastEntered").unwrap_or(0),
+            last_left: get_u32(s, "LastLeft").unwrap_or(0),
+
+            duration: get_u32(s, "Duration").unwrap_or(0),
+            duration_type: get_u8(s, "DurationType").unwrap_or(0),
+            last_heartbeat_day: get_u32(s, "LastHrtbtDay").unwrap_or(0),
+            last_heartbeat_time: get_u32(s, "LastHrtbtTime").unwrap_or(0),
+
+            position_x: get_f32(s, "PositionX").unwrap_or(0.0),
+            position_y: get_f32(s, "PositionY").unwrap_or(0.0),
+            position_z: get_f32(s, "PositionZ").unwrap_or(0.0),
+            orientation_x: get_f32(s, "OrientationX").unwrap_or(0.0),
+            orientation_y: get_f32(s, "OrientationY").unwrap_or(0.0),
+            orientation_z: get_f32(s, "OrientationZ").unwrap_or(0.0),
+
+            on_heartbeat: get_resref(s, "OnHeartbeat").unwrap_or_default(),
+            on_user_defined: get_resref(s, "OnUserDefined").unwrap_or_default(),
+            on_obj_enter: get_resref(s, "OnObjEnter").unwrap_or_default(),
+            on_obj_exit: get_resref(s, "OnObjExit").unwrap_or_default(),
+        }
+    }
+
+    pub(crate) fn to_gff_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(13);
+
+        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "AreaEffectId", GffValue::Int32(self.area_effect_id));
+        upsert_field(&mut s, "SpellId", GffValue::UInt32(self.spell_id));
+        upsert_field(&mut s, "SpellSaveDC", GffValue::Int32(self.spell_save_dc));
+        upsert_field(&mut s, "SpellLevel", GffValue::Int32(self.spell_level));
+        upsert_field(
+            &mut s,
+            "MetaMagicType",
+            GffValue::UInt8(self.meta_magic_type),
+        );
+
+        // Only the fields the loader would read back for this shape. A
+        // circle with a Width would be a field the engine never wrote.
+        match &self.shape {
+            GitAreaEffectShape::Circle { radius } => {
+                upsert_field(&mut s, "Shape", GffValue::UInt8(0));
+                upsert_field(&mut s, "Radius", GffValue::Single(*radius));
+            }
+            GitAreaEffectShape::Rectangle { length, width } => {
+                upsert_field(&mut s, "Shape", GffValue::UInt8(1));
+                upsert_field(&mut s, "Length", GffValue::Single(*length));
+                upsert_field(&mut s, "Width", GffValue::Single(*width));
+            }
+            GitAreaEffectShape::None(raw) => {
+                upsert_field(&mut s, "Shape", GffValue::UInt8(*raw));
+            }
+        }
+
+        upsert_field(&mut s, "CreatorId", GffValue::UInt32(self.creator_id));
+        upsert_field(
+            &mut s,
+            "LinkedToObject",
+            GffValue::UInt32(self.linked_to_object),
+        );
+        upsert_field(&mut s, "LastEntered", GffValue::UInt32(self.last_entered));
+        upsert_field(&mut s, "LastLeft", GffValue::UInt32(self.last_left));
+
+        upsert_field(&mut s, "Duration", GffValue::UInt32(self.duration));
+        upsert_field(&mut s, "DurationType", GffValue::UInt8(self.duration_type));
+        upsert_field(
+            &mut s,
+            "LastHrtbtDay",
+            GffValue::UInt32(self.last_heartbeat_day),
+        );
+        upsert_field(
+            &mut s,
+            "LastHrtbtTime",
+            GffValue::UInt32(self.last_heartbeat_time),
+        );
+
+        upsert_field(&mut s, "PositionX", GffValue::Single(self.position_x));
+        upsert_field(&mut s, "PositionY", GffValue::Single(self.position_y));
+        upsert_field(&mut s, "PositionZ", GffValue::Single(self.position_z));
+        upsert_field(&mut s, "OrientationX", GffValue::Single(self.orientation_x));
+        upsert_field(&mut s, "OrientationY", GffValue::Single(self.orientation_y));
+        upsert_field(&mut s, "OrientationZ", GffValue::Single(self.orientation_z));
+
+        // The engine writes these four and no loader reads them back, so a
+        // restored effect never fires them again. They are written anyway to
+        // match what the engine's own writer produces.
+        upsert_field(&mut s, "OnHeartbeat", GffValue::ResRef(self.on_heartbeat));
+        upsert_field(
+            &mut s,
+            "OnUserDefined",
+            GffValue::ResRef(self.on_user_defined),
+        );
+        upsert_field(&mut s, "OnObjEnter", GffValue::ResRef(self.on_obj_enter));
+        upsert_field(&mut s, "OnObjExit", GffValue::ResRef(self.on_obj_exit));
+
+        s
+    }
+}
+
+/// GIT `AreaEffectList` entry child schema (struct type 0xd).
+pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Tag",
+        expected_type: GffType::String,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "AreaEffectId",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "SpellId",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "SpellSaveDC",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "SpellLevel",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "MetaMagicType",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Shape",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Radius",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Length",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Width",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "CreatorId",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LinkedToObject",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LastEntered",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LastLeft",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Duration",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "DurationType",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LastHrtbtDay",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LastHrtbtTime",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnHeartbeat",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnUserDefined",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnObjEnter",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnObjExit",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "ObjectId",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OrientationX",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OrientationY",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OrientationZ",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "PositionX",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "PositionY",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "PositionZ",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];

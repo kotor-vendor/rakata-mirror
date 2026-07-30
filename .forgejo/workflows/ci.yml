@@ -33,6 +33,13 @@ jobs:
       - name: Run Tests
         run: cargo test --workspace
 
+      # Same invocation the deploy job builds the published API docs with, so
+      # a link that breaks the deploy fails here first, on the pull request.
+      - name: Check Rustdocs
+        run: cargo doc --no-deps --workspace
+        env:
+          RUSTDOCFLAGS: -D warnings
+
   deploy-pages:
     needs: test
     runs-on: ubuntu-rust

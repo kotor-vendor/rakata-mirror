@@ -86,6 +86,8 @@ KOTOR handles dynamic sunlight constraints separately between Sun and Moon.
 
 Each entry in the `Rooms` list carries its own `EnvAudio` INT, read by `LoadAreaHeader` alongside that room's `AmbientScale`, defaulting to `0` when absent. It's a genuine per-room reverb/environment-audio zone selector, not inert data: `CSWRoom::SetRoomEnvAudioProps` matches each room by name and copies its `EnvAudio`/`AmbientScale` pair into the client-side audio setup that runs when an area loads. (The exact downstream reverb table or effect it selects wasn't traced past that per-room handoff.)
 
+Don't confuse this with a same-named field on the GIT's own area-level `AreaProperties` struct (see [GIT's `AreaProperties.EnvAudio`](git.md#areapropertiesenvaudio-is-toolset-only-duplication)) -- that one is a different struct entirely, and unlike this per-room field, it's never read by anything.
+
 #### The Minigame Struct 
 *Read via `CSWMiniGame::Load` (`0x006723d0`)*. If a minigame context triggers, the `.are` reads the nested `Type` (`DWORD` mapping `1=Swoop`, `2=Turret`). It injects highly specialized float properties modifying basic terrain speeds:
 

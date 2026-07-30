@@ -36,7 +36,7 @@ use rakata_formats::{
 };
 
 use crate::are::AreError;
-use crate::gff_helpers::{get_bool, get_f32, get_i32, get_resref, get_u32, upsert_field};
+use crate::gff_helpers::{get_bool, get_f32, get_i32, get_resref, get_u32, get_u8, upsert_field};
 
 /// Typed view over the ARE `MiniGame` nested struct.
 #[derive(Debug, Clone, PartialEq)]
@@ -1075,18 +1075,34 @@ impl AreMiniGameMouse {
 pub struct AreMiniGameEnemy {
     /// The vehicle fields shared with the player.
     pub vehicle: AreMiniGameVehicle,
+    /// Enemy-only flag (`Trigger`), default `0`.
+    ///
+    /// The one field an enemy reads beyond the shared base. Unlike the
+    /// carry-over fields there, the default is applied unconditionally: the
+    /// read's presence flag is never inspected, so an absent `Trigger` lands
+    /// as `0` exactly as if the file had written one.
+    ///
+    /// Kept as the byte the file holds rather than narrowed to a `bool`, even
+    /// though vanilla only ever writes `0` or `1` and the module models its
+    /// other byte flags as `bool`. The spec records the type and the default
+    /// and says nothing about the value being interpreted as a flag, so
+    /// narrowing would turn a `2` into a `1` on write on the strength of a
+    /// guess about the name.
+    pub trigger: u8,
 }
 
 impl AreMiniGameEnemy {
     fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
         Ok(Self {
             vehicle: AreMiniGameVehicle::from_struct(structure, &ENEMY_PATHS)?,
+            trigger: get_u8(structure, "Trigger").unwrap_or(0),
         })
     }
 
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
         self.vehicle.write_into(&mut s);
+        upsert_field(&mut s, "Trigger", GffValue::UInt8(self.trigger));
         s
     }
 }
@@ -1135,6 +1151,709 @@ impl AreMiniGameObstacle {
         s
     }
 }
+
+/// One entry in a `Models` list.
+static MODEL_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Model",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "RotatingModel",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];
+
+/// The `Scripts` struct on an obstacle: the base set and nothing else.
+static OBJECT_SCRIPTS_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "OnCreate",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnHeartbeat",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnAnimEvent",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnHitBullet",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnHitFollower",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];
+
+/// The `Scripts` struct on a vehicle: the base set plus five.
+static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "OnCreate",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnHeartbeat",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnAnimEvent",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnHitBullet",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnHitFollower",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnDamage",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnDeath",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnFire",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnHitObstacle",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "OnTrackLoop",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];
+
+/// The `Sounds` struct on a vehicle.
+static SOUNDS_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Engine",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Death",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];
+
+/// The `Bullet` struct inside one gun bank.
+///
+/// The first five are `required` because absence does something worse than
+/// default: each read reports a presence flag gating the next, so one missing
+/// field truncates the chain and the bank is never created. A file missing
+/// `Speed` does not get a zero-speed bank, it gets no bank.
+static BULLET_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Damage",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: true,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Lifespan",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: true,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Rate_Of_Fire",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: true,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Speed",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: true,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Target_Type",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: true,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Bullet_Model",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Collision_Sound",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];
+
+/// One entry in a `Gun_Banks` list.
+///
+/// `BankID` and `Gun_Model` are `required` for the same reason as the
+/// `Bullet` five: an absent `BankID` resolves to the skip sentinel and an
+/// invalid `Gun_Model` aborts the bank, so in both cases the bank does not
+/// exist rather than existing with a default.
+///
+/// The four targeting fields are read only for enemies. A player's bank
+/// carries none of them, which is legitimate rather than missing, so they
+/// are not `required`.
+static GUN_BANK_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "BankID",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: true,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Gun_Model",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: true,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Bullet",
+        expected_type: GffType::Struct,
+        life: FieldLife::Live,
+        required: false,
+        children: Some(BULLET_CHILDREN),
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Fire_Sound",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Sensing_Radius",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Horiz_Spread",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Vert_Spread",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Inaccuracy",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];
+
+/// The `MiniGame.Player` struct: the shared vehicle set plus the camera
+/// and the movement block only the player reads.
+static PLAYER_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Models",
+        expected_type: GffType::List,
+        life: FieldLife::Live,
+        required: false,
+        children: Some(MODEL_CHILDREN),
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Track",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Hit_Points",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Max_HPs",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Sphere_Radius",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Invince_Period",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Bump_Damage",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Num_Loops",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Scripts",
+        expected_type: GffType::Struct,
+        life: FieldLife::Live,
+        required: false,
+        children: Some(VEHICLE_SCRIPTS_CHILDREN),
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Sounds",
+        expected_type: GffType::Struct,
+        life: FieldLife::Live,
+        required: false,
+        children: Some(SOUNDS_CHILDREN),
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Gun_Banks",
+        expected_type: GffType::List,
+        life: FieldLife::Live,
+        required: false,
+        children: Some(GUN_BANK_CHILDREN),
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Camera",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "CameraRotate",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Minimum_Speed",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Maximum_Speed",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Accel_Secs",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "TunnelXPos",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "TunnelXNeg",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "TunnelYPos",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "TunnelYNeg",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "TunnelZPos",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "TunnelZNeg",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "TunnelInfinite",
+        expected_type: GffType::Vector3,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Start_Offset_X",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Start_Offset_Y",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Start_Offset_Z",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Target_Offset_X",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Target_Offset_Y",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Target_Offset_Z",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];
+
+/// One `MiniGame.Enemies` entry: the shared vehicle set plus `Trigger`.
+static ENEMY_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Models",
+        expected_type: GffType::List,
+        life: FieldLife::Live,
+        required: false,
+        children: Some(MODEL_CHILDREN),
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Track",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Hit_Points",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Max_HPs",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Sphere_Radius",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Invince_Period",
+        expected_type: GffType::Single,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Bump_Damage",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Num_Loops",
+        expected_type: GffType::Int32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Scripts",
+        expected_type: GffType::Struct,
+        life: FieldLife::Live,
+        required: false,
+        children: Some(VEHICLE_SCRIPTS_CHILDREN),
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Sounds",
+        expected_type: GffType::Struct,
+        life: FieldLife::Live,
+        required: false,
+        children: Some(SOUNDS_CHILDREN),
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Gun_Banks",
+        expected_type: GffType::List,
+        life: FieldLife::Live,
+        required: false,
+        children: Some(GUN_BANK_CHILDREN),
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Trigger",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];
+
+/// One `MiniGame.Obstacles` entry.
+static OBSTACLE_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "Name",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Scripts",
+        expected_type: GffType::Struct,
+        life: FieldLife::Live,
+        required: false,
+        children: Some(OBJECT_SCRIPTS_CHILDREN),
+        constraint: None,
+    },
+];
+
+/// The `MiniGame.Mouse` struct.
+static MOUSE_CHILDREN: &[FieldSchema] = &[
+    FieldSchema {
+        label: "AxisX",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "AxisY",
+        expected_type: GffType::UInt32,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "FlipAxisX",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "FlipAxisY",
+        expected_type: GffType::UInt8,
+        life: FieldLife::Live,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+];
 
 /// ARE `MiniGame` struct child schema.
 pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
@@ -1231,7 +1950,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Struct,
         life: FieldLife::Live,
         required: false,
-        children: None,
+        children: Some(PLAYER_CHILDREN),
         constraint: None,
     },
     FieldSchema {
@@ -1239,7 +1958,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Struct,
         life: FieldLife::Live,
         required: false,
-        children: None,
+        children: Some(MOUSE_CHILDREN),
         constraint: None,
     },
     FieldSchema {
@@ -1247,7 +1966,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::List,
         life: FieldLife::Live,
         required: false,
-        children: None,
+        children: Some(ENEMY_CHILDREN),
         constraint: None,
     },
     FieldSchema {
@@ -1255,7 +1974,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::List,
         life: FieldLife::Live,
         required: false,
-        children: None,
+        children: Some(OBSTACLE_CHILDREN),
         constraint: None,
     },
 ];
@@ -1299,16 +2018,54 @@ mod tests {
 
     #[test]
     fn every_written_minigame_label_is_in_the_schema() {
-        // Populated rather than default, so the fields the writer only emits
-        // when present are actually emitted.
+        // Every optional struct present and every list non-empty, because a
+        // default value leaves the lists empty and the walk then stops above
+        // the levels this is meant to cover. The `Bullet` and targeting
+        // levels sit four deep and are only reachable through a populated
+        // gun bank.
+        let vehicle = || AreMiniGameVehicle {
+            models: vec![AreMiniGameModel::default()],
+            gun_banks: vec![AreMiniGameGunBank {
+                bullet: Some(AreMiniGameBullet::default()),
+                targeting: Some(AreMiniGameTargeting::default()),
+                ..AreMiniGameGunBank::default()
+            }],
+            ..AreMiniGameVehicle::default()
+        };
         let mini_game = AreMiniGame {
-            player: Some(AreMiniGamePlayer::default()),
+            player: Some(AreMiniGamePlayer {
+                vehicle: vehicle(),
+                ..AreMiniGamePlayer::default()
+            }),
             mouse: Some(AreMiniGameMouse::default()),
-            enemies: vec![AreMiniGameEnemy::default()],
+            enemies: vec![AreMiniGameEnemy {
+                vehicle: vehicle(),
+                trigger: 1,
+            }],
             obstacles: vec![AreMiniGameObstacle::default()],
             ..AreMiniGame::default()
         };
-        assert_declared(&mini_game.to_struct(), MINI_GAME_CHILDREN, "MiniGame");
+
+        let written = mini_game.to_struct();
+        // Assert the walk reaches the deepest level before trusting that it
+        // found nothing there. A guard that passes by stopping early is the
+        // failure this whole batch keeps running into.
+        let deepest = written
+            .field("Player")
+            .and_then(|v| match v {
+                GffValue::Struct(p) => p.field("Gun_Banks"),
+                _ => None,
+            })
+            .and_then(|v| match v {
+                GffValue::List(banks) => banks.first().and_then(|b| b.field("Bullet")),
+                _ => None,
+            });
+        assert!(
+            matches!(deepest, Some(GffValue::Struct(_))),
+            "the fixture must reach MiniGame.Player.Gun_Banks[].Bullet"
+        );
+
+        assert_declared(&written, MINI_GAME_CHILDREN, "MiniGame");
     }
 
     #[test]
@@ -1396,6 +2153,7 @@ mod tests {
                     num_loops: -1,
                     ..AreMiniGameVehicle::default()
                 },
+                trigger: 1,
             }],
             obstacles: vec![AreMiniGameObstacle {
                 name: ResRef::new("obs_rock").expect("valid test resref"),

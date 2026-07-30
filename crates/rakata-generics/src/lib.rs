@@ -69,7 +69,6 @@ pub use are::write_are_to_vec;
 pub use are::Are;
 /// Errors produced while reading/writing typed ARE data.
 pub use are::AreError;
-/// Typed nested map model for ARE resources.
 pub use are::AreMap;
 /// Typed mini-game model for ARE resources.
 pub use are::AreMiniGame;
@@ -259,6 +258,9 @@ pub use shared::CommonTrapScripts;
 pub use shared::GitTriggerPoint;
 /// Shared inventory grid/repository position.
 pub use shared::InventoryGridPosition;
+/// Typed nested map model for ARE resources.
+/// A runtime object handle, defaulting to the engine's invalid placeholder.
+pub use shared::ObjectId;
 /// How a saved object names its portrait.
 pub use shared::SavedPortrait;
 /// Shared trap settings block used by multiple generic wrappers.

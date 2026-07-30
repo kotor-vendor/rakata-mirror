@@ -11,6 +11,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
+use crate::shared::ObjectId;
 use crate::uti::UtiProperty;
 
 /// An item instance placed in the area (struct type 0).
@@ -31,7 +32,7 @@ pub struct GitItem {
     /// Z orientation (`ZOrientation`).
     pub z_orientation: f32,
     /// Runtime object ID (`ObjectId`). Save-game only.
-    pub object_id: u32,
+    pub object_id: ObjectId,
 }
 
 impl GitItem {
@@ -61,7 +62,7 @@ impl GitItem {
         upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
         upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
         upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         s
     }
 }
@@ -177,7 +178,7 @@ pub struct SavedItem {
     /// Object tag (`Tag`).
     pub tag: String,
     /// Runtime object id (`ObjectId`).
-    pub object_id: u32,
+    pub object_id: ObjectId,
     /// Base item row (`BaseItem`).
     pub base_item: i32,
     /// Localized name (`LocalizedName`).
@@ -313,7 +314,7 @@ impl SavedItem {
         let mut s = GffStruct::new(i32::try_from(index).expect("item index fits i32"));
 
         upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         upsert_field(&mut s, "BaseItem", GffValue::Int32(self.base_item));
         upsert_field(
             &mut s,
@@ -398,7 +399,7 @@ mod tests {
     fn sample() -> SavedItem {
         SavedItem {
             tag: "g_w_blstrpstl001".to_string(),
-            object_id: 0x8000_0042,
+            object_id: ObjectId::new(0x8000_0042),
             base_item: 4,
             stack_size: 1,
             charges: 3,

@@ -33,7 +33,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u64,
     get_u8, upsert_field,
 };
-use crate::git::OBJECT_INVALID;
+use crate::shared::ObjectId;
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{FieldLife, FieldSchema, GffSchema, GffType},
@@ -48,7 +48,7 @@ pub struct IfoArea {
     /// Area resref (`Area_Name`).
     pub area_name: ResRef,
     /// Object ID assigned at runtime in save games (`ObjectId`).
-    pub object_id: u32,
+    pub object_id: ObjectId,
 }
 
 /// Typed IFO expansion list entry (`Mod_Expan_List`).
@@ -333,7 +333,7 @@ impl Ifo {
                 .iter()
                 .map(|s| IfoArea {
                     area_name: get_resref(s, "Area_Name").unwrap_or_default(),
-                    object_id: get_u32(s, "ObjectId").unwrap_or(OBJECT_INVALID),
+                    object_id: get_u32(s, "ObjectId").map_or(ObjectId::INVALID, ObjectId::new),
                 })
                 .collect(),
             _ => Vec::new(),
@@ -699,8 +699,8 @@ impl Ifo {
                 // absent `ObjectId` to `OBJECT_INVALID`, so comparing against
                 // zero here would write the placeholder back onto every module
                 // IFO that never carried the label.
-                if area.object_id != OBJECT_INVALID {
-                    s.push_field("ObjectId", GffValue::UInt32(area.object_id));
+                if area.object_id.is_valid() {
+                    s.push_field("ObjectId", GffValue::UInt32(area.object_id.get()));
                 }
                 s
             })
@@ -1684,9 +1684,9 @@ mod tests {
         // asserted `0` while the reader defaulted there, which is a test and
         // an implementation sharing one mistake rather than confirming each
         // other.
-        assert_eq!(ifo.areas[0].object_id, OBJECT_INVALID);
+        assert_eq!(ifo.areas[0].object_id, ObjectId::INVALID);
         assert_eq!(ifo.areas[1].area_name, "m01ab");
-        assert_eq!(ifo.areas[1].object_id, OBJECT_INVALID);
+        assert_eq!(ifo.areas[1].object_id, ObjectId::INVALID);
     }
 
     #[test]
@@ -1720,7 +1720,7 @@ mod tests {
 
         assert_eq!(ifo.areas.len(), 1);
         assert_eq!(ifo.areas[0].area_name, "m01aa");
-        assert_eq!(ifo.areas[0].object_id, 0x7F00_0001);
+        assert_eq!(ifo.areas[0].object_id, ObjectId::new(0x7F00_0001));
     }
 
     #[test]
@@ -1783,7 +1783,7 @@ mod tests {
         ifo.entry_x = 50.0;
         ifo.areas.push(IfoArea {
             area_name: ResRef::new("m01ac").expect("valid test resref"),
-            object_id: 0,
+            object_id: ObjectId::new(0),
         });
 
         let bytes = write_ifo_to_vec(&ifo).expect("write succeeds");

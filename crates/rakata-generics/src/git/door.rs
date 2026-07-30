@@ -11,7 +11,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i16, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
-use crate::shared::{SavedPortrait, TrapSettings};
+use crate::shared::{ObjectId, SavedPortrait, TrapSettings};
 
 /// A door instance placed in the area (struct type 8).
 ///
@@ -63,7 +63,7 @@ pub struct GitDoor {
     /// Player-facing name of the destination (`TransitionDestin`).
     pub transition_destination: GffLocalizedString,
     /// Runtime object ID (`ObjectId`). Save-game only.
-    pub object_id: u32,
+    pub object_id: ObjectId,
 }
 
 impl GitDoor {
@@ -111,7 +111,7 @@ impl GitDoor {
             "TransitionDestin",
             GffValue::LocalizedString(self.transition_destination.clone()),
         );
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         s
     }
 }
@@ -247,7 +247,7 @@ pub struct SavedDoor {
     /// Object tag (`Tag`).
     pub tag: String,
     /// Runtime object id (`ObjectId`).
-    pub object_id: u32,
+    pub object_id: ObjectId,
 
     /// Appearance row (`Appearance`), into `genericdoors.2da`.
     pub appearance: u32,
@@ -450,7 +450,7 @@ impl SavedDoor {
         let mut s = GffStruct::new(i32::try_from(index).expect("door index fits i32"));
 
         upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
 
         upsert_field(&mut s, "Appearance", GffValue::UInt32(self.appearance));
         upsert_field(&mut s, "GenericType", GffValue::UInt8(self.generic_type));
@@ -580,7 +580,7 @@ mod tests {
     fn sample() -> SavedDoor {
         SavedDoor {
             tag: "sec_door_01".to_string(),
-            object_id: 0x8000_0031,
+            object_id: ObjectId::new(0x8000_0031),
             appearance: 12,
             generic_type: 3,
             portrait: SavedPortrait::Id(42),

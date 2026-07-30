@@ -147,7 +147,7 @@ fn saved_doors_carry_state_worth_reading() {
     for (label, structure) in every_element("Door List") {
         let door = SavedDoor::from_struct(&structure);
         assert!(
-            !door.tag.is_empty() || door.object_id != 0,
+            !door.tag.is_empty() || door.object_id.is_valid(),
             "{label} parsed to an empty door"
         );
         if door.locked {

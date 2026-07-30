@@ -12,6 +12,7 @@ use crate::gff_helpers::{
     get_f32, get_i16, get_i32, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
+use crate::shared::ObjectId;
 use crate::utc::UtcSkills;
 
 /// A creature instance placed in the area (struct type 4).
@@ -32,7 +33,7 @@ pub struct GitCreature {
     /// Z orientation (`ZOrientation`).
     pub z_orientation: f32,
     /// Runtime object ID (`ObjectId`). Save-game only.
-    pub object_id: u32,
+    pub object_id: ObjectId,
 }
 
 impl GitCreature {
@@ -62,7 +63,7 @@ impl GitCreature {
         upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
         upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
         upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         s
     }
 }
@@ -202,7 +203,7 @@ pub struct SavedCreature {
     /// Localized description (`Description`).
     pub description: GffLocalizedString,
     /// Runtime object id (`ObjectId`).
-    pub object_id: u32,
+    pub object_id: ObjectId,
     /// Runtime area id the creature belongs to (`AreaId`).
     pub area_id: u32,
     /// Dialogue this creature opens (`Conversation`). Not a script hook.
@@ -594,7 +595,7 @@ impl SavedCreature {
             "Description",
             GffValue::LocalizedString(self.description.clone()),
         );
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         upsert_field(&mut s, "AreaId", GffValue::UInt32(self.area_id));
         upsert_field(&mut s, "Conversation", GffValue::ResRef(self.conversation));
 

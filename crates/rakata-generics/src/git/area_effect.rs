@@ -8,6 +8,7 @@ use rakata_formats::{
 
 use super::object_id_or_invalid;
 use crate::gff_helpers::{get_f32, get_i32, get_resref, get_string, get_u32, get_u8, upsert_field};
+use crate::shared::ObjectId;
 
 /// The dimensions an area-of-effect object covers.
 ///
@@ -61,7 +62,7 @@ pub struct GitAreaEffect {
     ///
     /// Defaults to the engine-wide `OBJECT_INVALID` placeholder rather than
     /// zero, which is what a freshly constructed object carries.
-    pub object_id: u32,
+    pub object_id: ObjectId,
     /// Effect row (`AreaEffectId`), into `vfx_persistent.2da`.
     pub area_effect_id: i32,
     /// Originating spell (`SpellId`).
@@ -169,7 +170,7 @@ impl GitAreaEffect {
         let mut s = GffStruct::new(13);
 
         upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         upsert_field(&mut s, "AreaEffectId", GffValue::Int32(self.area_effect_id));
         upsert_field(&mut s, "SpellId", GffValue::UInt32(self.spell_id));
         upsert_field(&mut s, "SpellSaveDC", GffValue::Int32(self.spell_save_dc));

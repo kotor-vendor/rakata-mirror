@@ -10,6 +10,7 @@ use super::object_id_or_invalid;
 use crate::gff_helpers::{
     get_bool, get_f32, get_resref, get_string, get_u32, get_u8, upsert_field,
 };
+use crate::shared::ObjectId;
 use crate::uts::UtsSound;
 
 /// A sound instance placed in the area (struct type 6).
@@ -26,7 +27,7 @@ pub struct GitSound {
     /// Z position (`ZPosition`).
     pub z_position: f32,
     /// Runtime object ID (`ObjectId`). Save-game only.
-    pub object_id: u32,
+    pub object_id: ObjectId,
 }
 
 impl GitSound {
@@ -56,7 +57,7 @@ impl GitSound {
         upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
         upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
         upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         s
     }
 }
@@ -139,7 +140,7 @@ pub struct SavedSound {
     /// Object tag (`Tag`).
     pub tag: String,
     /// Runtime object id (`ObjectId`).
-    pub object_id: u32,
+    pub object_id: ObjectId,
     /// Accepts scripted commands (`Commandable`).
     pub commandable: bool,
 
@@ -247,7 +248,7 @@ impl SavedSound {
         let mut s = GffStruct::new(i32::try_from(index).expect("sound index fits i32"));
 
         upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         upsert_field(
             &mut s,
             "Commandable",
@@ -339,7 +340,7 @@ mod tests {
     fn sample() -> SavedSound {
         SavedSound {
             tag: "amb_wind".to_string(),
-            object_id: 0x8000_0004,
+            object_id: ObjectId::new(0x8000_0004),
             active: true,
             looping: true,
             positional: true,

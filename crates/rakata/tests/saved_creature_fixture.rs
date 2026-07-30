@@ -90,7 +90,7 @@ fn every_saved_creature_parses() {
         // A creature the engine wrote always has a tag or a name; an entirely
         // blank parse means the field labels are wrong.
         assert!(
-            !creature.tag.is_empty() || creature.object_id != 0,
+            !creature.tag.is_empty() || creature.object_id.is_valid(),
             "{label} parsed to an empty creature"
         );
     }

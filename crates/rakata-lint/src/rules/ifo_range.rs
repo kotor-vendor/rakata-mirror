@@ -81,6 +81,7 @@ mod tests {
     use rakata_core::ResRef;
     use rakata_extract::{GameVfs, OverrideSource};
     use rakata_generics::ifo::IfoArea;
+    use rakata_generics::shared::ObjectId;
 
     fn override_source_with(entries: &[(&str, ResourceTypeCode)]) -> OverrideSource {
         let mut source = OverrideSource::new();
@@ -112,7 +113,7 @@ mod tests {
         let ifo = Ifo {
             areas: vec![IfoArea {
                 area_name: ResRef::new("absent").expect("valid"),
-                object_id: 0,
+                object_id: ObjectId::default(),
             }],
             ..Ifo::default()
         };

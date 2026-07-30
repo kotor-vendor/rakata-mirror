@@ -11,7 +11,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
-use crate::shared::{GitTriggerPoint, SavedPortrait};
+use crate::shared::{GitTriggerPoint, ObjectId, SavedPortrait};
 
 /// A trigger instance placed in the area (struct type 1).
 ///
@@ -60,7 +60,7 @@ pub struct GitTrigger {
     /// Geometry polygon vertices (`Geometry`).
     pub geometry: Vec<GitTriggerPoint>,
     /// Runtime object ID (`ObjectId`). Save-game only.
-    pub object_id: u32,
+    pub object_id: ObjectId,
 }
 
 impl Default for GitTrigger {
@@ -78,7 +78,7 @@ impl Default for GitTrigger {
             y_orientation: 0.0,
             z_orientation: 0.0,
             geometry: Vec::new(),
-            object_id: 0,
+            object_id: ObjectId::new(0),
         }
     }
 }
@@ -144,7 +144,7 @@ impl GitTrigger {
         let geom_structs: Vec<GffStruct> =
             self.geometry.iter().map(|p| p.to_gff_struct()).collect();
         upsert_field(&mut s, "Geometry", GffValue::List(geom_structs));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         s
     }
 }
@@ -328,7 +328,7 @@ pub struct SavedTrigger {
     /// Object tag (`Tag`).
     pub tag: String,
     /// Runtime object id (`ObjectId`).
-    pub object_id: u32,
+    pub object_id: ObjectId,
     /// Object that created this trigger at runtime (`CreatorId`).
     pub creator_id: u32,
 
@@ -477,7 +477,7 @@ impl SavedTrigger {
         let mut s = GffStruct::new(i32::try_from(index).expect("trigger index fits i32"));
 
         upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         upsert_field(&mut s, "CreatorId", GffValue::UInt32(self.creator_id));
 
         upsert_field(&mut s, "Type", GffValue::Int32(self.trigger_type));
@@ -608,7 +608,7 @@ mod tests {
     fn sample() -> SavedTrigger {
         SavedTrigger {
             tag: "tr_transition".to_string(),
-            object_id: 0x8000_0012,
+            object_id: ObjectId::new(0x8000_0012),
             trigger_type: 1,
             portrait: SavedPortrait::Id(0),
             geometry: vec![

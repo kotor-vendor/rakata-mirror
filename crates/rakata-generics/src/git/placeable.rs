@@ -12,7 +12,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i16, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
-use crate::shared::{SavedPortrait, TrapSettings};
+use crate::shared::{ObjectId, SavedPortrait, TrapSettings};
 
 /// A placeable instance placed in the area (struct type 9).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -28,7 +28,7 @@ pub struct GitPlaceable {
     /// Z position (`Z`).
     pub z: f32,
     /// Runtime object ID (`ObjectId`). Save-game only.
-    pub object_id: u32,
+    pub object_id: ObjectId,
 }
 
 impl GitPlaceable {
@@ -54,7 +54,7 @@ impl GitPlaceable {
         upsert_field(&mut s, "X", GffValue::Single(self.x));
         upsert_field(&mut s, "Y", GffValue::Single(self.y));
         upsert_field(&mut s, "Z", GffValue::Single(self.z));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         s
     }
 }
@@ -142,7 +142,7 @@ pub struct SavedPlaceable {
     /// Object tag (`Tag`).
     pub tag: String,
     /// Runtime object id (`ObjectId`).
-    pub object_id: u32,
+    pub object_id: ObjectId,
 
     /// Appearance row (`Appearance`), into `placeables.2da`.
     pub appearance: u32,
@@ -368,7 +368,7 @@ impl SavedPlaceable {
         let mut s = GffStruct::new(i32::try_from(index).expect("placeable index fits i32"));
 
         upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
 
         upsert_field(&mut s, "Appearance", GffValue::UInt32(self.appearance));
         upsert_field(&mut s, "Animation", GffValue::Int32(self.animation));
@@ -530,7 +530,7 @@ mod tests {
     fn sample() -> SavedPlaceable {
         SavedPlaceable {
             tag: "footlocker01".to_string(),
-            object_id: 0x8000_0077,
+            object_id: ObjectId::new(0x8000_0077),
             appearance: 68,
             portrait: SavedPortrait::Id(0),
             x: 4.25,

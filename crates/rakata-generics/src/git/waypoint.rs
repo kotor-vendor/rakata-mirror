@@ -7,6 +7,7 @@ use rakata_formats::{
 
 use super::object_id_or_invalid;
 use crate::gff_helpers::{get_bool, get_f32, get_locstring, get_string, upsert_field};
+use crate::shared::ObjectId;
 
 /// A waypoint placed in the area (struct type 5).
 ///
@@ -50,7 +51,7 @@ pub struct GitWaypoint {
     /// Object tag (`Tag`).
     pub tag: String,
     /// Runtime object ID (`ObjectId`).
-    pub object_id: u32,
+    pub object_id: ObjectId,
     /// Displayed name (`LocalizedName`).
     pub localized_name: GffLocalizedString,
     /// Accepts scripted commands (`Commandable`).
@@ -111,7 +112,7 @@ impl GitWaypoint {
     pub fn to_gff_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(5);
         upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         upsert_field(
             &mut s,
             "LocalizedName",

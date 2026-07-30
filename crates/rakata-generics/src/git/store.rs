@@ -11,6 +11,7 @@ use super::object_id_or_invalid;
 use crate::gff_helpers::{
     get_f32, get_i32, get_locstring, get_resref, get_string, get_u8, upsert_field,
 };
+use crate::shared::ObjectId;
 
 /// A store instance placed in the area (struct type 0xb).
 ///
@@ -32,7 +33,7 @@ pub struct GitStore {
     /// Z position (`ZPosition`).
     pub z_position: f32,
     /// Runtime object ID (`ObjectId`). Save-game only.
-    pub object_id: u32,
+    pub object_id: ObjectId,
 }
 
 impl GitStore {
@@ -58,7 +59,7 @@ impl GitStore {
         upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
         upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
         upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         s
     }
 }
@@ -159,7 +160,7 @@ pub struct SavedStore {
     /// Object tag (`Tag`).
     pub tag: String,
     /// Runtime object id (`ObjectId`).
-    pub object_id: u32,
+    pub object_id: ObjectId,
     /// Displayed name (`LocName`).
     pub loc_name: GffLocalizedString,
 
@@ -233,7 +234,7 @@ impl SavedStore {
         let mut s = GffStruct::new(i32::try_from(index).expect("store index fits i32"));
 
         upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         upsert_field(
             &mut s,
             "LocName",
@@ -281,7 +282,7 @@ mod tests {
     fn round_trips_through_a_list_element() {
         let store = SavedStore {
             tag: "dan_merchant".to_string(),
-            object_id: 0x8000_0009,
+            object_id: ObjectId::new(0x8000_0009),
             buy_sell_flag: 3,
             mark_up: 100,
             mark_down: 50,

@@ -8,6 +8,7 @@ use rakata_formats::{
 
 use super::object_id_or_invalid;
 use crate::gff_helpers::{get_f32, get_resref, upsert_field};
+use crate::shared::ObjectId;
 
 /// A vertex in an encounter geometry polygon (`X`/`Y`/`Z`).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -87,7 +88,7 @@ pub struct GitEncounter {
     /// Spawn point list (`SpawnPointList`).
     pub spawn_points: Vec<GitSpawnPoint>,
     /// Runtime object ID (`ObjectId`). Save-game only.
-    pub object_id: u32,
+    pub object_id: ObjectId,
 }
 
 impl GitEncounter {
@@ -138,7 +139,7 @@ impl GitEncounter {
             .map(|sp| sp.to_gff_struct())
             .collect();
         upsert_field(&mut s, "SpawnPointList", GffValue::List(spawn_structs));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
+        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         s
     }
 }

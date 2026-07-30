@@ -6,6 +6,60 @@
 use rakata_core::ResRef;
 use rakata_formats::GffValue;
 
+/// A runtime object handle, as the engine hands them out.
+///
+/// A newtype rather than a bare `u32` because the two are not
+/// interchangeable: zero is a perfectly ordinary object id, so a plain
+/// integer field cannot tell "object number zero" from "no object". Every
+/// type carrying one of these had that bug, defaulting to zero and thereby
+/// claiming an unplaced object referred to whichever object the engine
+/// numbered first.
+///
+/// [`Default`] is [`Self::INVALID`], which is what makes the fix structural.
+/// A type holding this can keep `#[derive(Default)]` and get the right value,
+/// where a bare `u32` needs every author to remember.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ObjectId(u32);
+
+impl ObjectId {
+    /// The engine-wide `OBJECT_INVALID` placeholder, carried by anything that
+    /// has not been assigned a runtime id.
+    pub const INVALID: Self = Self(0x7F00_0000);
+
+    /// Wraps a raw handle.
+    pub const fn new(raw: u32) -> Self {
+        Self(raw)
+    }
+
+    /// The raw handle, for writing back into a GFF field.
+    pub const fn get(self) -> u32 {
+        self.0
+    }
+
+    /// Whether this names an actual object rather than the placeholder.
+    pub const fn is_valid(self) -> bool {
+        self.0 != Self::INVALID.0
+    }
+}
+
+impl Default for ObjectId {
+    fn default() -> Self {
+        Self::INVALID
+    }
+}
+
+impl From<u32> for ObjectId {
+    fn from(raw: u32) -> Self {
+        Self(raw)
+    }
+}
+
+impl From<ObjectId> for u32 {
+    fn from(id: ObjectId) -> Self {
+        id.0
+    }
+}
+
 /// Shared trap configuration block used by door/placeable/trap-like templates.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct TrapSettings {

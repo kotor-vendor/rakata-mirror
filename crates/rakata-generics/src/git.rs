@@ -280,14 +280,25 @@ impl GitItem {
 /// A door instance placed in the area (struct type 8).
 ///
 /// Doors use `Bearing` for orientation and `X`/`Y`/`Z` for position (not
-/// `XPosition`/`YPosition`/`ZPosition`). Unlike [`GitWaypoint`], a static
-/// door placement genuinely does resolve a `TemplateResRef` against a
-/// `.utd` blueprint; this type does not yet model that field. See
-/// `docs/src/formats/gff/git.md`'s `Appearance` section and
-/// `docs/src/formats/gff/utd.md`'s "Save versus Template Load Paths" for
-/// the engine behavior this type is missing.
+/// `XPosition`/`YPosition`/`ZPosition`).
+///
+/// Unlike [`GitWaypoint`], a static door placement genuinely does resolve its
+/// `TemplateResRef` against a `.utd` blueprint, and it carries the same
+/// transition group a trigger does. This type modelled neither for a while,
+/// which meant round-tripping any vanilla module returned doors with no
+/// blueprint to instantiate from and no tag to reference. See
+/// `docs/src/formats/gff/utd.md`'s "Save versus Template Load Paths".
+///
+/// `Tag` comes from the placement here, but the engine takes a templated
+/// door's tag from the blueprint with no overlay, so two placements sharing a
+/// blueprint share a tag. Vanilla gives every door its own blueprint and never
+/// trips over it.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitDoor {
+    /// Template resref (`TemplateResRef`), resolved against a `.utd`.
+    pub template_resref: ResRef,
+    /// Object tag (`Tag`).
+    pub tag: String,
     /// Facing angle in radians (`Bearing`).
     pub bearing: f32,
     /// X position (`X`).
@@ -296,6 +307,14 @@ pub struct GitDoor {
     pub y: f32,
     /// Z position (`Z`).
     pub z: f32,
+    /// Destination module for a transition door (`LinkedToModule`).
+    pub linked_to_module: ResRef,
+    /// Destination object tag within that module (`LinkedTo`).
+    pub linked_to: String,
+    /// What [`Self::linked_to`] names (`LinkedToFlags`).
+    pub linked_to_flags: u8,
+    /// Player-facing name of the destination (`TransitionDestin`).
+    pub transition_destination: GffLocalizedString,
     /// Runtime object ID (`ObjectId`). Save-game only.
     pub object_id: u32,
 }
@@ -303,20 +322,50 @@ pub struct GitDoor {
 impl GitDoor {
     fn from_gff_struct(s: &GffStruct) -> Self {
         Self {
+            template_resref: get_resref(s, "TemplateResRef").unwrap_or_default(),
+            tag: get_string(s, "Tag").unwrap_or_default(),
             bearing: get_f32(s, "Bearing").unwrap_or(0.0),
             x: get_f32(s, "X").unwrap_or(0.0),
             y: get_f32(s, "Y").unwrap_or(0.0),
             z: get_f32(s, "Z").unwrap_or(0.0),
+            linked_to_module: get_resref(s, "LinkedToModule").unwrap_or_default(),
+            linked_to: get_string(s, "LinkedTo").unwrap_or_default(),
+            linked_to_flags: get_u8(s, "LinkedToFlags").unwrap_or(0),
+            transition_destination: get_locstring(s, "TransitionDestin")
+                .cloned()
+                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
             object_id: object_id_or_invalid(s),
         }
     }
 
     fn to_gff_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(8);
+        upsert_field(
+            &mut s,
+            "TemplateResRef",
+            GffValue::ResRef(self.template_resref),
+        );
+        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(&mut s, "Bearing", GffValue::Single(self.bearing));
         upsert_field(&mut s, "X", GffValue::Single(self.x));
         upsert_field(&mut s, "Y", GffValue::Single(self.y));
         upsert_field(&mut s, "Z", GffValue::Single(self.z));
+        upsert_field(
+            &mut s,
+            "LinkedToModule",
+            GffValue::ResRef(self.linked_to_module),
+        );
+        upsert_field(&mut s, "LinkedTo", GffValue::String(self.linked_to.clone()));
+        upsert_field(
+            &mut s,
+            "LinkedToFlags",
+            GffValue::UInt8(self.linked_to_flags),
+        );
+        upsert_field(
+            &mut s,
+            "TransitionDestin",
+            GffValue::LocalizedString(self.transition_destination.clone()),
+        );
         upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id));
         s
     }
@@ -1738,6 +1787,48 @@ static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         constraint: None,
     },
     FieldSchema {
+        label: "TemplateResRef",
+        expected_type: GffType::ResRef,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "Tag",
+        expected_type: GffType::String,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LinkedToModule",
+        expected_type: GffType::ResRef,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LinkedTo",
+        expected_type: GffType::String,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "LinkedToFlags",
+        expected_type: GffType::UInt8,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "TransitionDestin",
+        expected_type: GffType::LocalizedString,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
         label: "Bearing",
         expected_type: GffType::Single,
         required: false,
@@ -2736,6 +2827,60 @@ mod tests {
     }
 
     #[test]
+    fn a_door_placement_keeps_its_blueprint_and_transition() {
+        // The view modelled position and bearing only, so a vanilla door
+        // round-tripped into a placement with nothing to instantiate from,
+        // no tag for a script to find it by, and no transition. Every one of
+        // these is set in vanilla modules.
+        let mut door = GffStruct::new(8);
+        door.push_field(
+            "TemplateResRef",
+            GffValue::ResRef(ResRef::new("m13aa_door01").expect("valid test resref")),
+        );
+        door.push_field("Tag", GffValue::String("EnclaveDoor".into()));
+        door.push_field("Bearing", GffValue::Single(1.57));
+        door.push_field(
+            "LinkedToModule",
+            GffValue::ResRef(ResRef::new("danm14aa").expect("valid test resref")),
+        );
+        door.push_field("LinkedTo", GffValue::String("from_courtyard".into()));
+        door.push_field("LinkedToFlags", GffValue::UInt8(2));
+        door.push_field(
+            "TransitionDestin",
+            GffValue::LocalizedString(GffLocalizedString::new(
+                StrRef::from_index(31982).expect("valid test strref"),
+            )),
+        );
+
+        let parsed = GitDoor::from_gff_struct(&door);
+        assert_eq!(parsed.template_resref, "m13aa_door01");
+        assert_eq!(parsed.tag, "EnclaveDoor");
+        assert_eq!(parsed.linked_to_module, "danm14aa");
+        assert_eq!(parsed.linked_to, "from_courtyard");
+        assert_eq!(parsed.linked_to_flags, 2);
+        assert_eq!(
+            parsed.transition_destination.string_ref,
+            StrRef::from_index(31982).expect("valid test strref")
+        );
+
+        let written = parsed.to_gff_struct();
+        for label in [
+            "TemplateResRef",
+            "Tag",
+            "LinkedToModule",
+            "LinkedTo",
+            "LinkedToFlags",
+            "TransitionDestin",
+        ] {
+            assert_eq!(
+                written.field(label),
+                door.field(label),
+                "{label} must survive the round-trip unchanged"
+            );
+        }
+    }
+
+    #[test]
     fn an_absent_object_id_is_the_invalid_placeholder_on_every_type() {
         // Zero is a valid object id, so defaulting there claims an unplaced
         // object refers to whichever object the engine numbered first. Only
@@ -3015,7 +3160,7 @@ mod tests {
             .iter()
             .find(|f| f.label == "Door List")
             .expect("schema must contain Door List");
-        assert_eq!(door.children.expect("Door List has children").len(), 5);
+        assert_eq!(door.children.expect("Door List has children").len(), 11);
 
         let placeable = schema
             .iter()

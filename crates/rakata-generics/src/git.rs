@@ -289,16 +289,27 @@ impl GitItem {
 /// blueprint to instantiate from and no tag to reference. See
 /// `docs/src/formats/gff/utd.md`'s "Save versus Template Load Paths".
 ///
-/// `Tag` comes from the placement here, but the engine takes a templated
-/// door's tag from the blueprint with no overlay, so two placements sharing a
-/// blueprint share a tag. Vanilla gives every door its own blueprint and never
-/// trips over it.
+/// ## `Tag` is dead here, and deliberately unmodelled
+///
+/// Every door placement in a real install carries a `Tag`, with a real value,
+/// and the engine does not read it. A templated door takes its tag from the
+/// `.utd` blueprint, and there is no overlay: the placement's copy has no way
+/// to win. Same label and same concept as the blueprint's live one, which is
+/// exactly why it needs saying. A field being read somewhere is not evidence
+/// about this copy.
+///
+/// That makes it a modder trap rather than a harmless leftover. Set it on a
+/// placement expecting that door to answer to the new tag and nothing
+/// happens, silently. It belongs in a Phase 1 rule on the raw tree, which is
+/// where a dead field can be reported instead of quietly dropped.
+///
+/// A consequence worth its own rule: two placements sharing a blueprint get
+/// the same tag, so a tag-based script reference to either breaks. Vanilla
+/// gives every door its own blueprint and never trips it. Filed as #46.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitDoor {
     /// Template resref (`TemplateResRef`), resolved against a `.utd`.
     pub template_resref: ResRef,
-    /// Object tag (`Tag`).
-    pub tag: String,
     /// Facing angle in radians (`Bearing`).
     pub bearing: f32,
     /// X position (`X`).
@@ -323,7 +334,6 @@ impl GitDoor {
     fn from_gff_struct(s: &GffStruct) -> Self {
         Self {
             template_resref: get_resref(s, "TemplateResRef").unwrap_or_default(),
-            tag: get_string(s, "Tag").unwrap_or_default(),
             bearing: get_f32(s, "Bearing").unwrap_or(0.0),
             x: get_f32(s, "X").unwrap_or(0.0),
             y: get_f32(s, "Y").unwrap_or(0.0),
@@ -345,7 +355,6 @@ impl GitDoor {
             "TemplateResRef",
             GffValue::ResRef(self.template_resref),
         );
-        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(&mut s, "Bearing", GffValue::Single(self.bearing));
         upsert_field(&mut s, "X", GffValue::Single(self.x));
         upsert_field(&mut s, "Y", GffValue::Single(self.y));
@@ -436,6 +445,18 @@ impl GitPlaceable {
 /// the raw [`Gff`] tree. Modelling it would also invite a resref-existence
 /// check on a name nothing opens, which is the concrete cost of treating
 /// prevalence as significance.
+///
+/// ## `LinkedTo` is dead here too
+///
+/// The transition group belongs to doors and triggers. A waypoint cannot
+/// carry the player anywhere, so a destination tag on one names a target for
+/// a transition that will never fire. Every waypoint in a real install
+/// carries the label and every one of them leaves it empty, which is what a
+/// field the toolset writes and nothing consumes looks like.
+///
+/// `Tag`, in contrast, is live and modelled. A waypoint is always inline with
+/// no blueprint behind it, so unlike [`GitDoor`] there is no second copy for
+/// the placement's to lose to.
 ///
 /// A map note is one value rather than a flag plus two optionals: across
 /// every waypoint in the fixture saves, `HasMapNote` is set exactly when
@@ -601,6 +622,14 @@ impl GitSound {
 /// Triggers carry geometry (vertex polygon) and optional area-transition
 /// fields (`LinkedToModule`, `LinkedTo`, `LinkedToFlags`,
 /// `TransitionDestination`).
+///
+/// ## `Tag` is dead here, and deliberately unmodelled
+///
+/// Every trigger placement that carries a `Tag` carries a real value, and the
+/// engine does not read it at this path: a templated trigger takes its tag
+/// from the `.utt` blueprint, with no overlay from the placement. Same
+/// situation as [`GitDoor`], and the same trap. Setting it on a placement
+/// looks like renaming that trigger and changes nothing.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GitTrigger {
     /// Template resref (`TemplateResRef`).
@@ -1806,13 +1835,6 @@ static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         constraint: None,
     },
     FieldSchema {
-        label: "Tag",
-        expected_type: GffType::String,
-        required: false,
-        children: None,
-        constraint: None,
-    },
-    FieldSchema {
         label: "LinkedToModule",
         expected_type: GffType::ResRef,
         required: false,
@@ -2841,9 +2863,8 @@ mod tests {
     #[test]
     fn a_door_placement_keeps_its_blueprint_and_transition() {
         // The view modelled position and bearing only, so a vanilla door
-        // round-tripped into a placement with nothing to instantiate from,
-        // no tag for a script to find it by, and no transition. Every one of
-        // these is set in vanilla modules.
+        // round-tripped into a placement with nothing to instantiate from
+        // and no transition. Both are set in vanilla modules.
         let mut door = GffStruct::new(8);
         door.push_field(
             "TemplateResRef",
@@ -2866,7 +2887,6 @@ mod tests {
 
         let parsed = GitDoor::from_gff_struct(&door);
         assert_eq!(parsed.template_resref, "m13aa_door01");
-        assert_eq!(parsed.tag, "EnclaveDoor");
         assert_eq!(parsed.linked_to_module, "danm14aa");
         assert_eq!(parsed.linked_to, "from_courtyard");
         assert_eq!(parsed.linked_to_flags, 2);
@@ -2878,7 +2898,6 @@ mod tests {
         let written = parsed.to_gff_struct();
         for label in [
             "TemplateResRef",
-            "Tag",
             "LinkedToModule",
             "LinkedTo",
             "LinkedToFlags",
@@ -2890,6 +2909,15 @@ mod tests {
                 "{label} must survive the round-trip unchanged"
             );
         }
+
+        // `Tag` is the one label here the engine does not read at this path:
+        // a templated door takes its tag from the blueprint with no overlay.
+        // Modelling it would hand callers a field that looks settable and
+        // does nothing, so the view drops it and a raw-tree rule reports it.
+        assert!(
+            written.field("Tag").is_none(),
+            "the placement's Tag is dead and must not be written back"
+        );
     }
 
     #[test]
@@ -3172,7 +3200,7 @@ mod tests {
             .iter()
             .find(|f| f.label == "Door List")
             .expect("schema must contain Door List");
-        assert_eq!(door.children.expect("Door List has children").len(), 11);
+        assert_eq!(door.children.expect("Door List has children").len(), 10);
 
         let placeable = schema
             .iter()

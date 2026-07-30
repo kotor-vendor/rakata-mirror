@@ -73,10 +73,10 @@ pub struct AreMiniGame {
     /// [`Option`] rather than a defaulted value, because presence and default
     /// are different questions for a struct. A default answers what the
     /// engine substitutes for an absent scalar; it says nothing about whether
-    /// a nested struct exists. Materialising an all-zero `Mouse` for the
+    /// a nested struct exists. Materializing an all-zero `Mouse` for the
     /// three files without one and then writing it back would invent
     /// structure those files never had. `MiniGame` itself is an `Option` on
-    /// [`Are`] for the same reason, so this matches the convention already in
+    /// [`Are`](crate::Are) for the same reason, so this matches the convention already in
     /// place rather than adding a second one.
     ///
     /// What the engine does with an absent `Mouse` is untraced, which is the
@@ -409,12 +409,12 @@ const ENEMY_PATHS: VehiclePaths = VehiclePaths {
 /// of their own. So the sharing here is a fact about the engine's object
 /// graph, not a resemblance spotted between two field lists.
 ///
-/// That distinction is why this base exists where the equivalent for creatures
-/// was rejected: a shared base built from the intersection of two field lists
-/// is a coincidence given a name, and it breaks the moment one side gains a
-/// field. This one is a class the engine actually has, so a field added to
-/// either vehicle is a field added to that class or to the subclass, and the
-/// model has somewhere honest to put it either way.
+/// The distinction decides whether a shared base is worth having at all. One
+/// derived from the intersection of two field lists is a coincidence given a
+/// name, and it breaks the moment either side gains a field the other lacks.
+/// This one names a class the engine has, so a new field belongs either to
+/// that class or to one of the two subclasses, and the model has somewhere
+/// honest to put it either way.
 ///
 /// Obstacles sit outside this entirely. `CSWMGObstacle::Load` reads a name and
 /// a scripts struct, with no lifecycle, weapon or track data at all.
@@ -454,7 +454,7 @@ pub struct AreMiniGameVehicle {
     /// [`AreMiniGame::mouse`]. The engine's read here is traced and provably
     /// indifferent: an absent `Scripts` and one holding nothing but empty
     /// resrefs leave the object in the same state, because every slot is
-    /// written whether or not the file supplied it. Materialising one invents
+    /// written whether or not the file supplied it. Materializing one invents
     /// a label but no behaviour. Once absent-value auditing can express "omit
     /// when equal to the audited default", an all-empty `Scripts` is a
     /// candidate to stop being written at all.

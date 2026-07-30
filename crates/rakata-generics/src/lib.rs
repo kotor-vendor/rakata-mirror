@@ -30,19 +30,12 @@ pub mod git;
 /// Typed IFO (`.ifo`) model and conversion helpers.
 pub mod ifo;
 /// Saved creature snapshots from a save game's module GIT.
-pub mod saved_creature;
 /// Doors as stored inside a save game.
-pub mod saved_door;
 /// Items as stored inside a save game.
-pub mod saved_item;
 /// Placeables as stored inside a save game.
-pub mod saved_placeable;
 /// Sound emitters as stored inside a save game.
-pub mod saved_sound;
 /// Merchant stores as stored inside a save game.
-pub mod saved_store;
 /// Triggers as stored inside a save game.
-pub mod saved_trigger;
 /// Shared typed components reused across generic wrappers.
 pub mod shared;
 /// Typed UTC (`.utc`) model and conversion helpers.
@@ -174,10 +167,26 @@ pub use fac::FacFaction;
 pub use fac::FacReaction;
 /// One stored standing from a FAC `RepList`.
 pub use fac::FacReputation;
+/// One class entry from a saved creature's ClassList.
+pub use git::creature::SavedClass;
+/// A creature as stored inside a save game's module GIT.
+pub use git::creature::SavedCreature;
+/// A door as stored inside a save game's module GIT.
+pub use git::door::SavedDoor;
+/// One item as stored in a save.
+pub use git::item::SavedItem;
+/// A placeable as stored inside a save game's module GIT.
+pub use git::placeable::SavedPlaceable;
 /// Reads typed GIT data from a reader.
 pub use git::read_git;
 /// Reads typed GIT data from bytes.
 pub use git::read_git_from_bytes;
+/// A sound emitter as stored inside a save game's module GIT.
+pub use git::sound::SavedSound;
+/// A merchant store as stored inside a save game's module GIT.
+pub use git::store::SavedStore;
+/// A trigger as stored inside a save game's module GIT.
+pub use git::trigger::SavedTrigger;
 /// Writes typed GIT data to a writer.
 pub use git::write_git;
 /// Writes typed GIT data to bytes.
@@ -244,22 +253,6 @@ pub use ifo::IfoExpansion;
 pub use ifo::IfoPlayer;
 /// Typed IFO token entry model.
 pub use ifo::IfoToken;
-/// One class entry from a saved creature's ClassList.
-pub use saved_creature::SavedClass;
-/// A creature as stored inside a save game's module GIT.
-pub use saved_creature::SavedCreature;
-/// A door as stored inside a save game's module GIT.
-pub use saved_door::SavedDoor;
-/// One item as stored in a save.
-pub use saved_item::SavedItem;
-/// A placeable as stored inside a save game's module GIT.
-pub use saved_placeable::SavedPlaceable;
-/// A sound emitter as stored inside a save game's module GIT.
-pub use saved_sound::SavedSound;
-/// A merchant store as stored inside a save game's module GIT.
-pub use saved_store::SavedStore;
-/// A trigger as stored inside a save game's module GIT.
-pub use saved_trigger::SavedTrigger;
 /// Shared script hook bundle for door/placeable trap-related scripts.
 pub use shared::CommonTrapScripts;
 /// Typed GIT trigger geometry point model.

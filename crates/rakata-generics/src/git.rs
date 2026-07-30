@@ -15,13 +15,13 @@
 use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{get_bool, get_u32, get_u8, upsert_field};
-use crate::saved_creature::SavedCreature;
-use crate::saved_door::SavedDoor;
-use crate::saved_item::SavedItem;
-use crate::saved_placeable::SavedPlaceable;
-use crate::saved_sound::SavedSound;
-use crate::saved_store::SavedStore;
-use crate::saved_trigger::SavedTrigger;
+use crate::git::creature::SavedCreature;
+use crate::git::door::SavedDoor;
+use crate::git::item::SavedItem;
+use crate::git::placeable::SavedPlaceable;
+use crate::git::sound::SavedSound;
+use crate::git::store::SavedStore;
+use crate::git::trigger::SavedTrigger;
 use rakata_formats::{
     gff_schema::{FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue,

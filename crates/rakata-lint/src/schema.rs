@@ -6,6 +6,8 @@
 //! [`children`](FieldSchema::children), validation recurses into List elements
 //! or Struct children.
 
+use std::collections::BTreeMap;
+
 use rakata_formats::gff::{GffStruct, GffValue};
 use rakata_formats::gff_schema::{gff_value_type, FieldLife, FieldSchema};
 
@@ -34,6 +36,15 @@ pub fn validate_schema(
     schema: &[FieldSchema],
     path: &str,
 ) -> Vec<LintDiagnostic> {
+    collapse_dead_fields(walk(root, schema, path))
+}
+
+/// The walk itself, emitting one diagnostic per occurrence.
+///
+/// Recurses into itself rather than into [`validate_schema`], so the
+/// aggregation runs exactly once over the whole tree instead of once per
+/// nesting level.
+fn walk(root: &GffStruct, schema: &[FieldSchema], path: &str) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 
     // Check each field present in the GFF against the schema.
@@ -173,11 +184,11 @@ pub fn validate_schema(
                         GffValue::List(elements) => {
                             for (i, element) in elements.iter().enumerate() {
                                 let elem_path = format!("{field_path}[{i}]");
-                                diagnostics.extend(validate_schema(element, children, &elem_path));
+                                diagnostics.extend(walk(element, children, &elem_path));
                             }
                         }
                         GffValue::Struct(inner) => {
-                            diagnostics.extend(validate_schema(inner, children, &field_path));
+                            diagnostics.extend(walk(inner, children, &field_path));
                         }
                         _ => {} // type already checked above
                     }
@@ -212,6 +223,67 @@ pub fn validate_schema(
     }
 
     diagnostics
+}
+
+/// Folds the per-occurrence dead-field hits into one diagnostic per label.
+///
+/// A dead field is a property of the label, not of the individual struct
+/// carrying it, and the labels that are dead are exactly the ones vanilla
+/// repeats: a dialogue holds a `Comment` on every entry and every reply. One
+/// diagnostic per occurrence buries every other rule under thousands of copies
+/// of the same sentence.
+///
+/// Grouped by label rather than by path, so `EntryList[].Comment` and
+/// `ReplyList[].Comment` fold together. Grouping by path would keep one
+/// diagnostic per list *element*, which is the volume this exists to remove.
+///
+/// Every occurrence path is kept in `fields`, so nothing is lost: a caller
+/// that wants them all has them, and one that wants a summary reads the count
+/// off the message. Note this collapses within one call, which is one
+/// resource: two files carrying the same dead label stay two diagnostics,
+/// because nothing here sees across files.
+fn collapse_dead_fields(diagnostics: Vec<LintDiagnostic>) -> Vec<LintDiagnostic> {
+    let mut out: Vec<LintDiagnostic> = Vec::with_capacity(diagnostics.len());
+    // Label -> index into `out`, so the surviving order matches where each
+    // label was first seen rather than an arbitrary map order.
+    let mut seen: BTreeMap<(String, &'static str), usize> = BTreeMap::new();
+
+    for diagnostic in diagnostics {
+        if diagnostic.rule_id != "SCHEMA-005" {
+            out.push(diagnostic);
+            continue;
+        }
+        let label = diagnostic
+            .fields
+            .first()
+            .map(|path| leaf_label(path).to_string())
+            .unwrap_or_default();
+        let key = (label, diagnostic.rule_id);
+        match seen.get(&key) {
+            Some(&index) => out[index].fields.extend(diagnostic.fields),
+            None => {
+                seen.insert(key, out.len());
+                out.push(diagnostic);
+            }
+        }
+    }
+
+    for index in seen.into_values() {
+        let occurrences = out[index].fields.len();
+        if occurrences > 1 {
+            out[index].message = format!("{} ({occurrences} occurrences)", out[index].message);
+        }
+    }
+    out
+}
+
+/// The label at the end of a dotted path, with any list index stripped.
+fn leaf_label(path: &str) -> &str {
+    let leaf = path.rsplit('.').next().unwrap_or(path);
+    match leaf.find('[') {
+        Some(i) => &leaf[..i],
+        None => leaf,
+    }
 }
 
 /// **SCHEMA-005 (Dead Field):** what to say about a field the engine never
@@ -375,6 +447,87 @@ mod tests {
         // author's edit going nowhere, the other is the engine's own output.
         assert!(diags[0].message.contains("setting it has no effect"));
         assert!(diags[1].message.contains("written by the K1 engine"));
+    }
+
+    #[test]
+    fn dead_field_occurrences_collapse_within_a_resource_but_not_across_them() {
+        // The failure mode worth guarding is over-collapse. Keying on the
+        // label alone across a whole run would turn an install's worth of
+        // dead fields into a handful of diagnostics and read as a large
+        // improvement while having lost every per-file count.
+        let schema = &[
+            FieldSchema {
+                label: "Comment",
+                expected_type: GffType::String,
+                life: FieldLife::ReadOnlyDead,
+                required: false,
+                children: None,
+                constraint: None,
+            },
+            FieldSchema {
+                label: "EntryList",
+                expected_type: GffType::List,
+                life: FieldLife::Live,
+                required: false,
+                children: Some(&[FieldSchema {
+                    label: "Comment",
+                    expected_type: GffType::String,
+                    life: FieldLife::ReadOnlyDead,
+                    required: false,
+                    children: None,
+                    constraint: None,
+                }]),
+                constraint: None,
+            },
+        ];
+
+        // One resource carrying the same dead label three times: once at the
+        // root and once in each of two list elements. The two levels must
+        // fold together, since deadness belongs to the label rather than to
+        // the struct that happens to carry it.
+        let element = || make_struct(vec![("Comment", GffValue::String("x".into()))]);
+        let mut root = make_struct(vec![("Comment", GffValue::String("top".into()))]);
+        root.push_field("EntryList", GffValue::List(vec![element(), element()]));
+
+        let first = validate_schema(&root, schema, "");
+        assert_eq!(first.len(), 1, "one resource, one label, one diagnostic");
+        assert_eq!(first[0].rule_id, "SCHEMA-005");
+        assert_eq!(first[0].fields.len(), 3, "every occurrence path is kept");
+        assert!(first[0].message.contains("(3 occurrences)"));
+
+        // A second resource is a second call, and nothing here sees across
+        // calls, so its diagnostics stay its own.
+        let second = validate_schema(&root, schema, "");
+        let combined: Vec<_> = first.into_iter().chain(second).collect();
+        assert_eq!(
+            combined.len(),
+            2,
+            "two resources with the same dead label stay two diagnostics"
+        );
+        for diagnostic in &combined {
+            assert_eq!(
+                diagnostic.fields.len(),
+                3,
+                "each keeps its own occurrence count"
+            );
+        }
+    }
+
+    #[test]
+    fn a_single_dead_occurrence_carries_no_count_suffix() {
+        let schema = &[FieldSchema {
+            label: "Tag",
+            expected_type: GffType::String,
+            life: FieldLife::ReadOnlyDead,
+            required: false,
+            children: None,
+            constraint: None,
+        }];
+        let root = make_struct(vec![("Tag", GffValue::String("x".into()))]);
+        let diags = validate_schema(&root, schema, "");
+
+        assert_eq!(diags.len(), 1);
+        assert!(!diags[0].message.contains("occurrences"));
     }
 
     #[test]

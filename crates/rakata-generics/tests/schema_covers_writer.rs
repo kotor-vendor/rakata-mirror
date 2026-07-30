@@ -39,6 +39,23 @@
 //! that label cannot produce. Those went in by hand alongside what the guard
 //! caught, and the pattern to watch for is a writer with an `if let Some`
 //! around an `upsert_field`.
+//!
+//! ## Why a static scan does not replace this
+//!
+//! Scanning the source for every string literal handed to `upsert_field`
+//! would close the conditional-write hole, since a static check does not care
+//! whether a branch is taken. It is worth having, and it is not a superset of
+//! this guard.
+//!
+//! The two miss opposite things. A static scan reads the view's own source and
+//! sees nothing emitted through a helper: `CommonTrapScripts::write` takes an
+//! upsert closure and emits its labels from `shared.rs`, so a scan of `utd.rs`
+//! finds none of them. Running the writer finds them all, because it does not
+//! care where in the crate the `upsert` call lives.
+//!
+//! That gets more load-bearing rather than less as shared field-group blocks
+//! spread, since every label moved into a block is a label a static scan stops
+//! seeing at its use site. Both checks stay.
 
 use rakata_formats::gff_schema::{FieldSchema, GffSchema};
 use rakata_formats::{GffStruct, GffValue};

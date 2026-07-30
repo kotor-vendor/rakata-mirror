@@ -80,18 +80,34 @@ pub use are::AreError;
 pub use are::AreMap;
 /// Typed mini-game model for ARE resources.
 pub use are::AreMiniGame;
+/// Ballistics of one mini-game gun bank.
+pub use are::AreMiniGameBullet;
 /// Typed mini-game enemy model for ARE resources.
 pub use are::AreMiniGameEnemy;
+/// One weapon hardpoint on a mini-game vehicle.
+pub use are::AreMiniGameGunBank;
 /// Typed mini-game model entry for ARE resources.
 pub use are::AreMiniGameModel;
 /// Typed mini-game mouse settings for ARE resources.
 pub use are::AreMiniGameMouse;
+/// Base script slots shared by every mini-game object.
+pub use are::AreMiniGameObjectScripts;
 /// Typed mini-game obstacle model for ARE resources.
 pub use are::AreMiniGameObstacle;
 /// Typed mini-game player model for ARE resources.
 pub use are::AreMiniGamePlayer;
+/// Engine and destruction sounds on a mini-game vehicle.
+pub use are::AreMiniGameSounds;
+/// AI aiming parameters on an enemy gun bank.
+pub use are::AreMiniGameTargeting;
+/// Fields shared by the mini-game player and every enemy.
+pub use are::AreMiniGameVehicle;
+/// Script slots a mini-game vehicle adds over the base set.
+pub use are::AreMiniGameVehicleScripts;
 /// Typed nested room model for ARE resources.
 pub use are::AreRoom;
+/// The `BankID` value meaning the engine skips a gun bank.
+pub use are::BANK_ID_NONE;
 /// Categorical filter for [`UtcResolved::has_class`].
 pub use decoded::ClassKindFilter;
 /// One decoded UTC class entry surfaced via [`UtcResolved::classes`].

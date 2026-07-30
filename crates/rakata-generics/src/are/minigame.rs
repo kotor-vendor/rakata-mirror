@@ -380,6 +380,218 @@ impl AreMiniGameSounds {
     }
 }
 
+/// The `BankID` value that means "no bank".
+///
+/// The engine reads `BankID` with this as its default and then gates bank
+/// creation by comparing the *resolved* value against the same literal, with
+/// no separate check for whether the file supplied one. So an absent `BankID`
+/// and one written explicitly as `0xffffffff` are the same case, which is why
+/// the view models one `u32` rather than an `Option` that would claim to tell
+/// them apart.
+pub const BANK_ID_NONE: u32 = 0xFFFF_FFFF;
+
+/// The ballistics of one gun bank (`Bullet`).
+///
+/// The first five fields are a presence-gated chain: each read reports
+/// whether the file supplied the field, and that gates whether the next one
+/// is attempted at all. If any is genuinely absent the chain truncates and
+/// the bank is never created, so there is no such thing as a partial bank
+/// built from defaults. `Bullet_Model` and `Collision_Sound` are read
+/// unconditionally once the chain completes.
+///
+/// The view models all seven as plain fields rather than making the chain
+/// visible in the type. A file missing one of the five is malformed, and
+/// saying so is a diagnostic's job: the schema marks them required and lint
+/// reports the dropped bank. Seven `Option`s would push that judgement onto
+/// every caller that only wanted to read a rate of fire.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AreMiniGameBullet {
+    /// Damage per hit (`Damage`).
+    pub damage: u32,
+    /// Seconds before the bullet expires (`Lifespan`).
+    pub lifespan: f32,
+    /// Seconds between shots (`Rate_Of_Fire`).
+    pub rate_of_fire: f32,
+    /// Travel speed (`Speed`).
+    pub speed: f32,
+    /// What the bank is allowed to shoot at (`Target_Type`).
+    pub target_type: u32,
+    /// Bullet model resref (`Bullet_Model`).
+    pub bullet_model: ResRef,
+    /// Sound played on impact (`Collision_Sound`).
+    pub collision_sound: ResRef,
+}
+
+impl AreMiniGameBullet {
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            damage: get_u32(structure, "Damage").unwrap_or(0),
+            lifespan: get_f32(structure, "Lifespan").unwrap_or(0.0),
+            rate_of_fire: get_f32(structure, "Rate_Of_Fire").unwrap_or(0.0),
+            speed: get_f32(structure, "Speed").unwrap_or(0.0),
+            target_type: get_u32(structure, "Target_Type").unwrap_or(0),
+            bullet_model: get_resref(structure, "Bullet_Model").unwrap_or_default(),
+            collision_sound: get_resref(structure, "Collision_Sound").unwrap_or_default(),
+        }
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        upsert_field(&mut s, "Damage", GffValue::UInt32(self.damage));
+        upsert_field(&mut s, "Lifespan", GffValue::Single(self.lifespan));
+        upsert_field(&mut s, "Rate_Of_Fire", GffValue::Single(self.rate_of_fire));
+        upsert_field(&mut s, "Speed", GffValue::Single(self.speed));
+        upsert_field(&mut s, "Target_Type", GffValue::UInt32(self.target_type));
+        upsert_field(&mut s, "Bullet_Model", GffValue::ResRef(self.bullet_model));
+        upsert_field(
+            &mut s,
+            "Collision_Sound",
+            GffValue::ResRef(self.collision_sound),
+        );
+        s
+    }
+}
+
+/// The AI aiming parameters an enemy gun bank carries.
+///
+/// Flat on the bank entry, siblings of `Bullet` rather than fields inside it,
+/// and read only for enemies: the player's own guns never carry them. Grouped
+/// here because they are one concept and because the grouping is what lets
+/// the bank say "this is an enemy's" without a separate flag.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AreMiniGameTargeting {
+    /// How far the bank looks for a target (`Sensing_Radius`).
+    pub sensing_radius: f32,
+    /// Horizontal firing arc (`Horiz_Spread`).
+    pub horiz_spread: f32,
+    /// Vertical firing arc (`Vert_Spread`).
+    pub vert_spread: f32,
+    /// How far shots stray from the target (`Inaccuracy`).
+    pub inaccuracy: f32,
+}
+
+impl AreMiniGameTargeting {
+    /// The four labels, which are read and written as a set.
+    const LABELS: [&'static str; 4] = [
+        "Sensing_Radius",
+        "Horiz_Spread",
+        "Vert_Spread",
+        "Inaccuracy",
+    ];
+
+    /// Reads the group, or `None` when the bank is not an enemy's.
+    ///
+    /// Presence is keyed on all four rather than any, because the engine
+    /// reads them as a presence-gated chain and aborts the whole bank if one
+    /// is missing. A bank with three of the four is a bank the engine drops,
+    /// so treating that as `Some` would report a working set where the file
+    /// describes a broken one. No vanilla bank is partial: enemy banks carry
+    /// all four and player banks carry none.
+    fn from_struct(structure: &GffStruct) -> Option<Self> {
+        if !Self::LABELS
+            .iter()
+            .all(|label| structure.field(label).is_some())
+        {
+            return None;
+        }
+        Some(Self {
+            sensing_radius: get_f32(structure, "Sensing_Radius").unwrap_or(0.0),
+            horiz_spread: get_f32(structure, "Horiz_Spread").unwrap_or(0.0),
+            vert_spread: get_f32(structure, "Vert_Spread").unwrap_or(0.0),
+            inaccuracy: get_f32(structure, "Inaccuracy").unwrap_or(0.0),
+        })
+    }
+
+    fn write_into(&self, s: &mut GffStruct) {
+        upsert_field(s, "Sensing_Radius", GffValue::Single(self.sensing_radius));
+        upsert_field(s, "Horiz_Spread", GffValue::Single(self.horiz_spread));
+        upsert_field(s, "Vert_Spread", GffValue::Single(self.vert_spread));
+        upsert_field(s, "Inaccuracy", GffValue::Single(self.inaccuracy));
+    }
+}
+
+/// One entry in a vehicle's `Gun_Banks` list.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AreMiniGameGunBank {
+    /// Which hardpoint this bank occupies (`BankID`).
+    ///
+    /// [`BANK_ID_NONE`] means the engine skips the bank entirely.
+    pub bank_id: u32,
+    /// Gun model resref (`Gun_Model`).
+    ///
+    /// An invalid or absent resref aborts the bank, so an empty value here
+    /// describes a bank that will not be created.
+    pub gun_model: ResRef,
+    /// Ballistics (`Bullet`), absent when the bank carries no such struct.
+    ///
+    /// [`Option`] because absence is not the same as a zeroed struct. The
+    /// engine skips a bank with no `Bullet`; a view that materialised an
+    /// all-zero one and wrote it back would turn a bank the engine drops into
+    /// one it creates and fires at zero speed. That is a silent change of
+    /// meaning on write, which is the failure this type exists to avoid.
+    pub bullet: Option<AreMiniGameBullet>,
+    /// Sound played when the bank fires (`Fire_Sound`).
+    ///
+    /// A sibling of `Bullet`, not a field inside it, despite reading like one.
+    pub fire_sound: ResRef,
+    /// AI aiming parameters, present on enemy banks and absent on the
+    /// player's.
+    pub targeting: Option<AreMiniGameTargeting>,
+}
+
+impl Default for AreMiniGameGunBank {
+    fn default() -> Self {
+        Self {
+            bank_id: BANK_ID_NONE,
+            gun_model: ResRef::blank(),
+            bullet: None,
+            fire_sound: ResRef::blank(),
+            targeting: None,
+        }
+    }
+}
+
+impl AreMiniGameGunBank {
+    fn from_struct(structure: &GffStruct, bullet_field: &'static str) -> Result<Self, AreError> {
+        let bullet = match structure.field("Bullet") {
+            Some(GffValue::Struct(s)) => Some(AreMiniGameBullet::from_struct(s)),
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: bullet_field,
+                    expected: "Struct",
+                });
+            }
+            None => None,
+        };
+
+        Ok(Self {
+            bank_id: get_u32(structure, "BankID").unwrap_or(BANK_ID_NONE),
+            gun_model: get_resref(structure, "Gun_Model").unwrap_or_default(),
+            bullet,
+            fire_sound: get_resref(structure, "Fire_Sound").unwrap_or_default(),
+            targeting: AreMiniGameTargeting::from_struct(structure),
+        })
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        upsert_field(&mut s, "BankID", GffValue::UInt32(self.bank_id));
+        upsert_field(&mut s, "Gun_Model", GffValue::ResRef(self.gun_model));
+        if let Some(bullet) = &self.bullet {
+            upsert_field(
+                &mut s,
+                "Bullet",
+                GffValue::Struct(Box::new(bullet.to_struct())),
+            );
+        }
+        upsert_field(&mut s, "Fire_Sound", GffValue::ResRef(self.fire_sound));
+        if let Some(targeting) = &self.targeting {
+            targeting.write_into(&mut s);
+        }
+        s
+    }
+}
+
 /// Where one vehicle's nested reads sit in the tree, for error reporting.
 ///
 /// A vehicle is read at two different paths, and [`AreError::TypeMismatch`]
@@ -389,18 +601,24 @@ struct VehiclePaths {
     models: &'static str,
     scripts: &'static str,
     sounds: &'static str,
+    gun_banks: &'static str,
+    bullet: &'static str,
 }
 
 const PLAYER_PATHS: VehiclePaths = VehiclePaths {
     models: "MiniGame.Player.Models",
     scripts: "MiniGame.Player.Scripts",
     sounds: "MiniGame.Player.Sounds",
+    gun_banks: "MiniGame.Player.Gun_Banks",
+    bullet: "MiniGame.Player.Gun_Banks[].Bullet",
 };
 
 const ENEMY_PATHS: VehiclePaths = VehiclePaths {
     models: "MiniGame.Enemies[].Models",
     scripts: "MiniGame.Enemies[].Scripts",
     sounds: "MiniGame.Enemies[].Sounds",
+    gun_banks: "MiniGame.Enemies[].Gun_Banks",
+    bullet: "MiniGame.Enemies[].Gun_Banks[].Bullet",
 };
 
 /// The fields the player vehicle and every enemy vehicle both carry.
@@ -464,6 +682,8 @@ pub struct AreMiniGameVehicle {
     /// Engine and destruction sounds (`Sounds`), on the same footing as
     /// [`Self::scripts`].
     pub sounds: AreMiniGameSounds,
+    /// Weapon hardpoints (`Gun_Banks`).
+    pub gun_banks: Vec<AreMiniGameGunBank>,
 }
 
 impl Default for AreMiniGameVehicle {
@@ -479,6 +699,7 @@ impl Default for AreMiniGameVehicle {
             num_loops: -10,
             scripts: AreMiniGameVehicleScripts::default(),
             sounds: AreMiniGameSounds::default(),
+            gun_banks: Vec::new(),
         }
     }
 }
@@ -522,6 +743,20 @@ impl AreMiniGameVehicle {
             None => AreMiniGameSounds::default(),
         };
 
+        let gun_banks = match structure.field("Gun_Banks") {
+            Some(GffValue::List(items)) => items
+                .iter()
+                .map(|item| AreMiniGameGunBank::from_struct(item, paths.bullet))
+                .collect::<Result<Vec<_>, _>>()?,
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: paths.gun_banks,
+                    expected: "List",
+                });
+            }
+            None => Vec::new(),
+        };
+
         Ok(Self {
             models,
             track: get_resref(structure, "Track").unwrap_or_default(),
@@ -533,6 +768,7 @@ impl AreMiniGameVehicle {
             num_loops: get_i32(structure, "Num_Loops").unwrap_or(-10),
             scripts,
             sounds,
+            gun_banks,
         })
     }
 
@@ -562,6 +798,12 @@ impl AreMiniGameVehicle {
             "Sounds",
             GffValue::Struct(Box::new(self.sounds.to_struct())),
         );
+        let bank_structs: Vec<GffStruct> = self
+            .gun_banks
+            .iter()
+            .map(AreMiniGameGunBank::to_struct)
+            .collect();
+        upsert_field(s, "Gun_Banks", GffValue::List(bank_structs));
     }
 }
 
@@ -1108,6 +1350,16 @@ mod tests {
                         engine: ResRef::new("snd_engine").expect("valid test resref"),
                         death: ResRef::new("snd_boom").expect("valid test resref"),
                     },
+                    gun_banks: vec![AreMiniGameGunBank {
+                        bank_id: 0,
+                        gun_model: ResRef::new("mgg_turret").expect("valid test resref"),
+                        bullet: Some(AreMiniGameBullet {
+                            damage: 30,
+                            speed: 300.0,
+                            ..AreMiniGameBullet::default()
+                        }),
+                        ..AreMiniGameGunBank::default()
+                    }],
                 },
                 camera: ResRef::new("cam_swoop").expect("valid test resref"),
                 camera_rotate: true,
@@ -1211,6 +1463,56 @@ mod tests {
             assert!(
                 player_struct.field(label).is_none(),
                 "{label} must not be written under Player"
+            );
+        }
+    }
+
+    #[test]
+    fn a_gun_bank_without_a_bullet_stays_without_one() {
+        // The engine skips a bank with no `Bullet`. Materialising an all-zero
+        // one on read and writing it back would turn a bank the engine drops
+        // into a bank it creates, firing zero-speed bullets. The round-trip
+        // would look stable the whole time.
+        let bank = AreMiniGameGunBank::from_struct(&GffStruct::new(0), "test.Bullet")
+            .expect("a bank with no fields still parses");
+        assert!(bank.bullet.is_none());
+        assert_eq!(bank.bank_id, BANK_ID_NONE);
+
+        let written = bank.to_struct();
+        assert!(
+            written.field("Bullet").is_none(),
+            "an absent Bullet must not be invented on write"
+        );
+    }
+
+    #[test]
+    fn targeting_needs_all_four_labels_to_count_as_present() {
+        // The engine reads the four as a presence-gated chain and aborts the
+        // bank if one is missing, so three of four describes a bank that gets
+        // dropped. Reporting that as a working targeting group would claim
+        // the file says something it does not.
+        let mut partial = GffStruct::new(0);
+        partial.push_field("Sensing_Radius", GffValue::Single(200.0));
+        partial.push_field("Horiz_Spread", GffValue::Single(70.0));
+        partial.push_field("Vert_Spread", GffValue::Single(70.0));
+        let bank = AreMiniGameGunBank::from_struct(&partial, "test.Bullet").expect("parses");
+        assert!(bank.targeting.is_none(), "three of four is not a set");
+
+        let mut full = partial.clone();
+        full.push_field("Inaccuracy", GffValue::Single(0.01));
+        let bank = AreMiniGameGunBank::from_struct(&full, "test.Bullet").expect("parses");
+        let targeting = bank.targeting.expect("all four present");
+        assert!((targeting.sensing_radius - 200.0).abs() < f32::EPSILON);
+        assert!((targeting.inaccuracy - 0.01).abs() < f32::EPSILON);
+
+        // A player bank carries none of them and must not gain four zeroes.
+        let player_bank =
+            AreMiniGameGunBank::from_struct(&GffStruct::new(0), "test.Bullet").expect("parses");
+        let written = player_bank.to_struct();
+        for label in AreMiniGameTargeting::LABELS {
+            assert!(
+                written.field(label).is_none(),
+                "{label} belongs to enemy banks only"
             );
         }
     }

@@ -55,8 +55,10 @@ use rakata_formats::{
 use thiserror::Error;
 
 pub use minigame::{
-    AreMiniGame, AreMiniGameEnemy, AreMiniGameModel, AreMiniGameMouse, AreMiniGameObstacle,
-    AreMiniGamePlayer,
+    AreMiniGame, AreMiniGameBullet, AreMiniGameEnemy, AreMiniGameGunBank, AreMiniGameModel,
+    AreMiniGameMouse, AreMiniGameObjectScripts, AreMiniGameObstacle, AreMiniGamePlayer,
+    AreMiniGameSounds, AreMiniGameTargeting, AreMiniGameVehicle, AreMiniGameVehicleScripts,
+    BANK_ID_NONE,
 };
 
 /// Typed ARE model built from/to [`Gff`] data.

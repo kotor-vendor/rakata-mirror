@@ -31,14 +31,10 @@ Then it reads a `Gun_Banks` list (covered below), a nested `Scripts` struct via 
 
 | Field | Owner | Notes |
 |---|---|---|
-| `OnCreate`, `OnHitBullet`, `OnHitFollower`, `OnAnimEvent` | Base (`CSWMiniGameObject::LoadScripts`) | Shared by `Obstacles`' own `Scripts` struct too. |
-| `OnHeartbeat` | Base, **inferred** | Present in every `Scripts` struct in the corpus, read path unconfirmed. See below. |
+| `OnCreate`, `OnHitBullet`, `OnHitFollower`, `OnAnimEvent`, `OnHeartbeat` | Base (`CSWMiniGameObject::LoadScripts`) | Shared by `Obstacles`' own `Scripts` struct too. Confirmed by direct decompilation: the function reads exactly these five fields, in this order, `OnHeartbeat` trailing `OnAnimEvent` as the fifth and last read. |
 | `OnDamage`, `OnDeath`, `OnFire`, `OnHitObstacle`, `OnTrackLoop` | Override (`CSWTrackFollower::LoadScripts`) | Player/Enemy only. |
 
-> [!NOTE]
-> `OnHeartbeat` is placed in the base set by inference, not by audit. Two facts point at it: every `Obstacles` entry in the corpus carries a `Scripts` struct with exactly five labels, and this page's own audit established that obstacles go through the base loader and nothing else. Five labels through a loader documented as reading four leaves the fifth needing a home, and the base set is the only one obstacles reach. Whether the base loader actually reads the field is unconfirmed, and confirming it is queued for a reverse-engineering pass. The typed view models it regardless, since presence in the file is reason enough to carry a field.
-
-`OnHeartbeat` was absent from an earlier draft of this page, and the reason is worth keeping. The corpus scan that produced the field inventory keyed on bare labels rather than paths, and the ARE root has an `OnHeartbeat` of its own that a typed view already models, so the nested one was counted as covered and never surfaced. Every vanilla player carries a real script name in it. Path-keyed scans do not have this blind spot, which is why the tooling moved to them.
+`OnHeartbeat` was absent from an earlier draft of this page, and the reason is worth keeping. The corpus scan that produced the field inventory keyed on bare labels rather than paths, and the ARE root has an `OnHeartbeat` of its own that a typed view already models, so the nested one was counted as covered and never surfaced. Every vanilla player carries a real script name in it. Path-keyed scans do not have this blind spot, which is why the tooling moved to them. It was initially re-added to the base set by inference (five labels in every `Obstacles` `Scripts` struct, four documented reads, obstacles reaching only the base loader) rather than by audit; that inference has since been confirmed directly against the decompiled function, so the base set stands at five fields, audited rather than inferred.
 
 `CSWTrackFollower::LoadSounds` reads `Engine` and `Death`, both defaulting to empty `CResRef` and always written (same overwrite-on-absence pattern as scripts). A non-empty `Engine` sound is additionally forced into looping playback.
 
@@ -48,7 +44,7 @@ Then it reads a `Gun_Banks` list (covered below), a nested `Scripts` struct via 
 
 | Field | Owner | Absent-field behaviour |
 |---|---|---|
-| `BankID` | Bank entry | Default sentinel `0xffffffff`; if absent, the whole bank entry is skipped and no bank is created. |
+| `BankID` | Bank entry | Read with a default of `0xffffffff` if absent. The gate that decides whether to build the bank at all checks the *resolved value* against that same literal, not whether the field was present in the file -- confirmed identical in both `CSWMiniPlayer::LoadGun` and `CSWMiniEnemy::LoadGun`. So an absent `BankID` and one explicitly written as `0xffffffff` are indistinguishable to the loader: both skip bank creation the same way. There is no separate "field was present" check anywhere in this gate. |
 | `Gun_Model` | Bank entry | Default empty, gated by resref validity; invalid or absent aborts the whole bank. |
 | `Damage`, `Lifespan`, `Rate_Of_Fire`, `Speed`, `Target_Type` | `Bullet` struct | Each defaults to `0`/`0.0`, but each read also reports a presence flag that gates whether the *next* field in this chain is even attempted. If any one of these five is genuinely absent, the chain truncates silently and the bank is never created -- there's no partial bank built from defaults. |
 | `Bullet_Model`, `Collision_Sound` | `Bullet` struct | Default empty; read unconditionally once `Target_Type` has succeeded, no further gating. |

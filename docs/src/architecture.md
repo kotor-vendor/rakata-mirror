@@ -144,6 +144,24 @@ This naturally splits into two audiences served by one storage layer:
 *   **Tools** (save editor, mod linter, format inspector) reach for the typed views. They want type-safe access to known fields and don't care about unmodelled bytes.
 *   **Engines or byte-fidelity workflows** (a future engine shim, a roundtrip auditor, anyone preserving toolset annotations) work directly with the raw `Gff` from `rakata-formats`. They own the staleness contract explicitly.
 
+##### What gets enumerated: the engine has to read it
+
+"Model what's enumerated" only helps once you know what earns a place in the enumeration. The criterion is narrow on purpose:
+
+> **A typed view models a field if and only if the engine reads it at that GFF path.**
+
+A field the engine never reads is a **dead field**. It gets recorded as dead where a reader will meet it, with the evidence, and it gets diagnosed by a Phase 1 lint rule walking the raw `Gff`. It does not go in the typed view. That is not a hole in the projection. `crates/rakata-lint/ARCHITECTURE.md`'s first design principle already puts schema and intra-resource checks on the raw tree for exactly this reason: they exist to validate the fields typed views drop.
+
+Three clarifications carry most of the weight:
+
+*   **"At that path" is the whole test.** A door blueprint's `Tag` is read; the `Tag` on a door *placement* in a GIT is not, because the engine takes a templated door's tag from the blueprint. Same label, same concept, one live copy and one dead one. A concept being live somewhere else says nothing about this copy.
+*   **Prevalence is not a criterion.** `WaypointList[].TemplateResRef` appears in every waypoint in a retail install and no load path reads it. The corpus tells you where to look, never what to model.
+*   **"Path" means the GFF path, not a decode-time variant.** The rule stops at the structural position and does not reach inside a decoded enum. `PropertyList[].Subtype` is read at its path, so it is modelled, even though which property kinds actually consume it varies; `decoded/uti.rs` keeping `subtype_id` on the kinds that ignore it is shape parity across variants, and correct. The question to ask is whether there is *any* configuration in which the engine reads this label at this structural position. For `Subtype`, yes. For `WaypointList[].TemplateResRef`, never.
+
+The point of the lint rule is that a dead field is a modder trap: someone sets it, expects an effect, and gets nothing. Silence is the worst answer, and the typed view is the wrong place to break that silence.
+
+`Ifo.Mod_Hak`, `Utc.SaveWill` and `Utc.SaveFortitude` are modelled and documented dead. They predate this rule and round-trip harmlessly, so they stay. Treat them as legacy exceptions rather than precedent; the next field's case has to stand on the criterion above rather than on their existence.
+
 The one place where projection meets enumeration-by-design is `rakata_generics::decoded::DecodedProperty`. UTI item properties carry a `PropertyName` that indexes into `itempropdef.2da`, a table mods can extend with new rows. The enum has an `Unknown` variant that preserves the raw fields for one entry within an enumerated list, so an unrecognized property kind still surfaces through the decode pass instead of being dropped. It is a per-entry catch-all, not a struct-level accumulator, and the staleness risk is low because property entries are independent records.
 
 When in doubt: if you need byte-exact preservation across a parse-then-write cycle, work with the raw `Gff`. If you need ergonomic, type-safe access to the fields Rakata has audited, work with the typed view.

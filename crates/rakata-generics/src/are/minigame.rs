@@ -158,7 +158,7 @@ impl AreMiniGame {
             Some(GffValue::List(items)) => items
                 .iter()
                 .map(AreMiniGameObstacle::from_struct)
-                .collect::<Vec<_>>(),
+                .collect::<Result<Vec<_>, _>>()?,
             Some(_) => {
                 return Err(AreError::TypeMismatch {
                     field: "MiniGame.Obstacles",
@@ -246,6 +246,161 @@ impl AreMiniGame {
     }
 }
 
+/// The `Scripts` struct every minigame object carries.
+///
+/// Read by `CSWMiniGameObject::LoadScripts`, which obstacles use directly and
+/// vehicles extend (see [`AreMiniGameVehicleScripts`]). Every slot defaults to
+/// an empty resref and the engine writes that empty value into the script slot
+/// whether or not the file supplied one, so an absent field clears a prior
+/// script rather than leaving it in place.
+///
+/// `OnHeartbeat` is the fifth slot the base reads, after `OnAnimEvent`. It was
+/// missing from the write-up of this subsystem, and from the corpus scan the
+/// write-up was checked against, because the ARE root carries a script field
+/// under the same label: a scan keyed on bare labels sees the root's and
+/// counts the nested one as already modelled.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AreMiniGameObjectScripts {
+    /// Fired when the object is created (`OnCreate`).
+    pub on_create: ResRef,
+    /// Fired on the object's heartbeat (`OnHeartbeat`).
+    pub on_heartbeat: ResRef,
+    /// Fired on a model animation event (`OnAnimEvent`).
+    pub on_anim_event: ResRef,
+    /// Fired when a bullet hits the object (`OnHitBullet`).
+    pub on_hit_bullet: ResRef,
+    /// Fired when a track follower hits the object (`OnHitFollower`).
+    pub on_hit_follower: ResRef,
+}
+
+impl AreMiniGameObjectScripts {
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            on_create: get_resref(structure, "OnCreate").unwrap_or_default(),
+            on_heartbeat: get_resref(structure, "OnHeartbeat").unwrap_or_default(),
+            on_anim_event: get_resref(structure, "OnAnimEvent").unwrap_or_default(),
+            on_hit_bullet: get_resref(structure, "OnHitBullet").unwrap_or_default(),
+            on_hit_follower: get_resref(structure, "OnHitFollower").unwrap_or_default(),
+        }
+    }
+
+    fn write_into(&self, s: &mut GffStruct) {
+        upsert_field(s, "OnCreate", GffValue::ResRef(self.on_create));
+        upsert_field(s, "OnHeartbeat", GffValue::ResRef(self.on_heartbeat));
+        upsert_field(s, "OnAnimEvent", GffValue::ResRef(self.on_anim_event));
+        upsert_field(s, "OnHitBullet", GffValue::ResRef(self.on_hit_bullet));
+        upsert_field(s, "OnHitFollower", GffValue::ResRef(self.on_hit_follower));
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        self.write_into(&mut s);
+        s
+    }
+}
+
+/// The `Scripts` struct on a vehicle, which is the object set plus five more.
+///
+/// `CSWTrackFollower::LoadScripts` overrides the base and reads the extra five
+/// on top of it. Obstacles never carry them, and the corpus agrees: an
+/// obstacle's `Scripts` holds exactly the base set.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AreMiniGameVehicleScripts {
+    /// The slots shared with obstacles.
+    pub object: AreMiniGameObjectScripts,
+    /// Fired when the vehicle takes damage (`OnDamage`).
+    pub on_damage: ResRef,
+    /// Fired when the vehicle is destroyed (`OnDeath`).
+    pub on_death: ResRef,
+    /// Fired when the vehicle fires a gun bank (`OnFire`).
+    pub on_fire: ResRef,
+    /// Fired when the vehicle hits an obstacle (`OnHitObstacle`).
+    pub on_hit_obstacle: ResRef,
+    /// Fired each time the vehicle completes a track loop (`OnTrackLoop`).
+    pub on_track_loop: ResRef,
+}
+
+impl AreMiniGameVehicleScripts {
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            object: AreMiniGameObjectScripts::from_struct(structure),
+            on_damage: get_resref(structure, "OnDamage").unwrap_or_default(),
+            on_death: get_resref(structure, "OnDeath").unwrap_or_default(),
+            on_fire: get_resref(structure, "OnFire").unwrap_or_default(),
+            on_hit_obstacle: get_resref(structure, "OnHitObstacle").unwrap_or_default(),
+            on_track_loop: get_resref(structure, "OnTrackLoop").unwrap_or_default(),
+        }
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        self.object.write_into(&mut s);
+        upsert_field(&mut s, "OnDamage", GffValue::ResRef(self.on_damage));
+        upsert_field(&mut s, "OnDeath", GffValue::ResRef(self.on_death));
+        upsert_field(&mut s, "OnFire", GffValue::ResRef(self.on_fire));
+        upsert_field(
+            &mut s,
+            "OnHitObstacle",
+            GffValue::ResRef(self.on_hit_obstacle),
+        );
+        upsert_field(&mut s, "OnTrackLoop", GffValue::ResRef(self.on_track_loop));
+        s
+    }
+}
+
+/// The `Sounds` struct on a vehicle.
+///
+/// Read by `CSWTrackFollower::LoadSounds`. Both default to empty and are
+/// written into their slots whether or not the file supplied them, the same
+/// overwrite-on-absence pattern the scripts follow. A non-empty `Engine` sound
+/// is additionally forced into looping playback.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AreMiniGameSounds {
+    /// Looping engine sound (`Engine`).
+    pub engine: ResRef,
+    /// One-shot destruction sound (`Death`).
+    pub death: ResRef,
+}
+
+impl AreMiniGameSounds {
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
+            engine: get_resref(structure, "Engine").unwrap_or_default(),
+            death: get_resref(structure, "Death").unwrap_or_default(),
+        }
+    }
+
+    fn to_struct(&self) -> GffStruct {
+        let mut s = GffStruct::new(0);
+        upsert_field(&mut s, "Engine", GffValue::ResRef(self.engine));
+        upsert_field(&mut s, "Death", GffValue::ResRef(self.death));
+        s
+    }
+}
+
+/// Where one vehicle's nested reads sit in the tree, for error reporting.
+///
+/// A vehicle is read at two different paths, and [`AreError::TypeMismatch`]
+/// carries a `&'static str`, so the paths cannot be built at read time. Two
+/// constants below cover both cases.
+struct VehiclePaths {
+    models: &'static str,
+    scripts: &'static str,
+    sounds: &'static str,
+}
+
+const PLAYER_PATHS: VehiclePaths = VehiclePaths {
+    models: "MiniGame.Player.Models",
+    scripts: "MiniGame.Player.Scripts",
+    sounds: "MiniGame.Player.Sounds",
+};
+
+const ENEMY_PATHS: VehiclePaths = VehiclePaths {
+    models: "MiniGame.Enemies[].Models",
+    scripts: "MiniGame.Enemies[].Scripts",
+    sounds: "MiniGame.Enemies[].Sounds",
+};
+
 /// The fields the player vehicle and every enemy vehicle both carry.
 ///
 /// The engine backs both with one class, `CSWTrackFollower`, and both
@@ -293,6 +448,20 @@ pub struct AreMiniGameVehicle {
     /// whose own handling of it was not traced. Vanilla writes `-1` for every
     /// enemy, which is a different sentinel again.
     pub num_loops: i32,
+    /// Script slots (`Scripts`).
+    ///
+    /// Not an [`Option`] despite being a nested struct, unlike
+    /// [`AreMiniGame::mouse`]. The engine's read here is traced and provably
+    /// indifferent: an absent `Scripts` and one holding nothing but empty
+    /// resrefs leave the object in the same state, because every slot is
+    /// written whether or not the file supplied it. Materialising one invents
+    /// a label but no behaviour. Once absent-value auditing can express "omit
+    /// when equal to the audited default", an all-empty `Scripts` is a
+    /// candidate to stop being written at all.
+    pub scripts: AreMiniGameVehicleScripts,
+    /// Engine and destruction sounds (`Sounds`), on the same footing as
+    /// [`Self::scripts`].
+    pub sounds: AreMiniGameSounds,
 }
 
 impl Default for AreMiniGameVehicle {
@@ -306,16 +475,15 @@ impl Default for AreMiniGameVehicle {
             invince_period: 0.0,
             bump_damage: 0,
             num_loops: -10,
+            scripts: AreMiniGameVehicleScripts::default(),
+            sounds: AreMiniGameSounds::default(),
         }
     }
 }
 
 impl AreMiniGameVehicle {
     /// Reads the shared fields off a `Player` struct or an `Enemies` entry.
-    ///
-    /// `models_field` is the path this read reports on a type mismatch, since
-    /// the same code runs at two different places in the tree.
-    fn from_struct(structure: &GffStruct, models_field: &'static str) -> Result<Self, AreError> {
+    fn from_struct(structure: &GffStruct, paths: &VehiclePaths) -> Result<Self, AreError> {
         let models = match structure.field("Models") {
             Some(GffValue::List(items)) => items
                 .iter()
@@ -323,11 +491,33 @@ impl AreMiniGameVehicle {
                 .collect::<Vec<_>>(),
             Some(_) => {
                 return Err(AreError::TypeMismatch {
-                    field: models_field,
+                    field: paths.models,
                     expected: "List",
                 });
             }
             None => Vec::new(),
+        };
+
+        let scripts = match structure.field("Scripts") {
+            Some(GffValue::Struct(s)) => AreMiniGameVehicleScripts::from_struct(s),
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: paths.scripts,
+                    expected: "Struct",
+                });
+            }
+            None => AreMiniGameVehicleScripts::default(),
+        };
+
+        let sounds = match structure.field("Sounds") {
+            Some(GffValue::Struct(s)) => AreMiniGameSounds::from_struct(s),
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: paths.sounds,
+                    expected: "Struct",
+                });
+            }
+            None => AreMiniGameSounds::default(),
         };
 
         Ok(Self {
@@ -339,6 +529,8 @@ impl AreMiniGameVehicle {
             invince_period: get_f32(structure, "Invince_Period").unwrap_or(0.0),
             bump_damage: get_i32(structure, "Bump_Damage").unwrap_or(0),
             num_loops: get_i32(structure, "Num_Loops").unwrap_or(-10),
+            scripts,
+            sounds,
         })
     }
 
@@ -358,6 +550,16 @@ impl AreMiniGameVehicle {
         upsert_field(s, "Invince_Period", GffValue::Single(self.invince_period));
         upsert_field(s, "Bump_Damage", GffValue::Int32(self.bump_damage));
         upsert_field(s, "Num_Loops", GffValue::Int32(self.num_loops));
+        upsert_field(
+            s,
+            "Scripts",
+            GffValue::Struct(Box::new(self.scripts.to_struct())),
+        );
+        upsert_field(
+            s,
+            "Sounds",
+            GffValue::Struct(Box::new(self.sounds.to_struct())),
+        );
     }
 }
 
@@ -375,7 +577,7 @@ pub struct AreMiniGamePlayer {
 impl AreMiniGamePlayer {
     fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
         Ok(Self {
-            vehicle: AreMiniGameVehicle::from_struct(structure, "MiniGame.Player.Models")?,
+            vehicle: AreMiniGameVehicle::from_struct(structure, &PLAYER_PATHS)?,
             camera: get_resref(structure, "Camera").unwrap_or_default(),
             camera_rotate: get_bool(structure, "CameraRotate").unwrap_or(false),
         })
@@ -483,7 +685,7 @@ pub struct AreMiniGameEnemy {
 impl AreMiniGameEnemy {
     fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
         Ok(Self {
-            vehicle: AreMiniGameVehicle::from_struct(structure, "MiniGame.Enemies[].Models")?,
+            vehicle: AreMiniGameVehicle::from_struct(structure, &ENEMY_PATHS)?,
         })
     }
 
@@ -494,23 +696,47 @@ impl AreMiniGameEnemy {
     }
 }
 
-/// Typed view over one obstacle entry in `MiniGame.Player.Obstacles`.
+/// Typed view over one obstacle entry in `MiniGame.Obstacles`.
+///
+/// The lightest of the three object shapes. `CSWMGObstacle::Load` matches the
+/// entry to an already-placed object by `Name` and reads its `Scripts` struct,
+/// and nothing else: no lifecycle, no weapons, no track geometry.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct AreMiniGameObstacle {
-    /// Obstacle name resref (`Name`).
+    /// Obstacle name resref (`Name`), matched against a placed object.
     pub name: ResRef,
+    /// Script slots (`Scripts`), the base set with none of the vehicle
+    /// additions.
+    pub scripts: AreMiniGameObjectScripts,
 }
 
 impl AreMiniGameObstacle {
-    fn from_struct(structure: &GffStruct) -> Self {
-        Self {
+    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
+        let scripts = match structure.field("Scripts") {
+            Some(GffValue::Struct(s)) => AreMiniGameObjectScripts::from_struct(s),
+            Some(_) => {
+                return Err(AreError::TypeMismatch {
+                    field: "MiniGame.Obstacles[].Scripts",
+                    expected: "Struct",
+                });
+            }
+            None => AreMiniGameObjectScripts::default(),
+        };
+
+        Ok(Self {
             name: get_resref(structure, "Name").unwrap_or_default(),
-        }
+            scripts,
+        })
     }
 
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
         upsert_field(&mut s, "Name", GffValue::ResRef(self.name));
+        upsert_field(
+            &mut s,
+            "Scripts",
+            GffValue::Struct(Box::new(self.scripts.to_struct())),
+        );
         s
     }
 }
@@ -717,6 +943,18 @@ mod tests {
                     invince_period: 0.75,
                     bump_damage: 9,
                     num_loops: 3,
+                    scripts: AreMiniGameVehicleScripts {
+                        object: AreMiniGameObjectScripts {
+                            on_heartbeat: ResRef::new("mg_beat").expect("valid test resref"),
+                            ..AreMiniGameObjectScripts::default()
+                        },
+                        on_fire: ResRef::new("mg_fire").expect("valid test resref"),
+                        ..AreMiniGameVehicleScripts::default()
+                    },
+                    sounds: AreMiniGameSounds {
+                        engine: ResRef::new("snd_engine").expect("valid test resref"),
+                        death: ResRef::new("snd_boom").expect("valid test resref"),
+                    },
                 },
                 camera: ResRef::new("cam_swoop").expect("valid test resref"),
                 camera_rotate: true,
@@ -740,6 +978,10 @@ mod tests {
             }],
             obstacles: vec![AreMiniGameObstacle {
                 name: ResRef::new("obs_rock").expect("valid test resref"),
+                scripts: AreMiniGameObjectScripts {
+                    on_hit_follower: ResRef::new("mg_bump").expect("valid test resref"),
+                    ..AreMiniGameObjectScripts::default()
+                },
             }],
         };
 
@@ -773,6 +1015,10 @@ mod tests {
         assert!((player.vehicle.invince_period - 0.75).abs() < f32::EPSILON);
         assert_eq!(player.vehicle.bump_damage, 9);
         assert_eq!(player.vehicle.num_loops, 3);
+        assert_eq!(player.vehicle.scripts.object.on_heartbeat, "mg_beat");
+        assert_eq!(player.vehicle.scripts.on_fire, "mg_fire");
+        assert_eq!(player.vehicle.sounds.engine, "snd_engine");
+        assert_eq!(player.vehicle.sounds.death, "snd_boom");
         assert_eq!(player.camera, "cam_swoop");
         assert!(player.camera_rotate);
         let mouse = mg_out.mouse.as_ref().expect("Mouse must survive roundtrip");
@@ -787,6 +1033,7 @@ mod tests {
         assert_eq!(mg_out.enemies[0].vehicle.num_loops, -1);
         assert_eq!(mg_out.obstacles.len(), 1);
         assert_eq!(mg_out.obstacles[0].name, "obs_rock");
+        assert_eq!(mg_out.obstacles[0].scripts.on_hit_follower, "mg_bump");
 
         // Pin the level, not just the round-trip. The reader looked these up
         // on `Player` for as long as the type existed, which read every
@@ -810,6 +1057,57 @@ mod tests {
             assert!(
                 player_struct.field(label).is_none(),
                 "{label} must not be written under Player"
+            );
+        }
+    }
+
+    #[test]
+    fn an_obstacle_writes_the_base_script_set_and_no_vehicle_slots() {
+        // `CSWMGObstacle::Load` goes through the base LoadScripts, so the five
+        // slots the track-follower override adds have no reader on an
+        // obstacle. Writing them would put labels in the file that the engine
+        // never looks for, and the corpus agrees: no vanilla obstacle carries
+        // one. A round-trip cannot catch this on its own, since an invented
+        // label reads back as whatever was invented.
+        let mut are = Are::new();
+        are.mini_game = Some(AreMiniGame {
+            obstacles: vec![AreMiniGameObstacle::default()],
+            ..AreMiniGame::default()
+        });
+
+        let encoded = are.to_gff();
+        let Some(GffValue::Struct(mini_game)) = encoded.root.field("MiniGame") else {
+            panic!("MiniGame must be a struct");
+        };
+        let Some(GffValue::List(obstacles)) = mini_game.field("Obstacles") else {
+            panic!("Obstacles must be a list");
+        };
+        let Some(GffValue::Struct(scripts)) = obstacles[0].field("Scripts") else {
+            panic!("an obstacle must carry a Scripts struct");
+        };
+
+        for label in [
+            "OnCreate",
+            "OnHeartbeat",
+            "OnAnimEvent",
+            "OnHitBullet",
+            "OnHitFollower",
+        ] {
+            assert!(
+                scripts.field(label).is_some(),
+                "{label} is in the base script set"
+            );
+        }
+        for label in [
+            "OnDamage",
+            "OnDeath",
+            "OnFire",
+            "OnHitObstacle",
+            "OnTrackLoop",
+        ] {
+            assert!(
+                scripts.field(label).is_none(),
+                "{label} belongs to the vehicle override, not an obstacle"
             );
         }
     }

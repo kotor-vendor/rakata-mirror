@@ -566,7 +566,7 @@ impl AreMiniGameVehicle {
 }
 
 /// Typed view over the `MiniGame.Player` sub-struct.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct AreMiniGamePlayer {
     /// The vehicle fields shared with every enemy.
     pub vehicle: AreMiniGameVehicle,
@@ -574,6 +574,86 @@ pub struct AreMiniGamePlayer {
     pub camera: ResRef,
     /// Camera rotation flag (`CameraRotate`).
     pub camera_rotate: bool,
+    /// Lower speed bound (`Minimum_Speed`).
+    ///
+    /// Default `-1.0`, a sentinel: the engine applies the value only when it
+    /// is at or above zero, so a negative bound leaves the constructed one.
+    pub minimum_speed: f32,
+    /// Upper speed bound (`Maximum_Speed`), default `100.0`.
+    ///
+    /// Gated the same way as [`Self::minimum_speed`], which for a default of
+    /// `100.0` means the gate never rejects it.
+    pub maximum_speed: f32,
+    /// Seconds to accelerate across the speed range (`Accel_Secs`).
+    ///
+    /// The engine keeps only the acceleration it derives from this and the
+    /// two speed bounds, never the field itself, and the derivation has three
+    /// branches: exactly `0.0` gives the full speed range as the rate, a
+    /// negative value skips the derivation, and anything else divides the
+    /// range by it. The view models the file's value, since that is what the
+    /// file holds and what a caller edits.
+    pub accel_secs: f32,
+    /// Positive-X track boundary (`TunnelXPos`).
+    pub tunnel_x_pos: f32,
+    /// Negative-X track boundary (`TunnelXNeg`).
+    pub tunnel_x_neg: f32,
+    /// Positive-Y track boundary (`TunnelYPos`).
+    pub tunnel_y_pos: f32,
+    /// Negative-Y track boundary (`TunnelYNeg`).
+    pub tunnel_y_neg: f32,
+    /// Positive-Z track boundary (`TunnelZPos`).
+    pub tunnel_z_pos: f32,
+    /// Negative-Z track boundary (`TunnelZNeg`).
+    pub tunnel_z_neg: f32,
+    /// Per-axis flags for an unbounded tunnel (`TunnelInfinite`).
+    ///
+    /// A GFF vector rather than three floats, unlike the bounds it modifies.
+    pub tunnel_infinite: [f32; 3],
+    /// Start position X offset (`Start_Offset_X`).
+    ///
+    /// The engine assembles the three into one vector and feeds it to the
+    /// vehicle's origin. They stay three fields here because that is how the
+    /// file stores them.
+    pub start_offset_x: f32,
+    /// Start position Y offset (`Start_Offset_Y`).
+    pub start_offset_y: f32,
+    /// Start position Z offset (`Start_Offset_Z`).
+    pub start_offset_z: f32,
+    /// Camera target X offset (`Target_Offset_X`).
+    ///
+    /// Three independent floats, and not assembled into a vector the way the
+    /// start offsets are.
+    pub target_offset_x: f32,
+    /// Camera target Y offset (`Target_Offset_Y`).
+    pub target_offset_y: f32,
+    /// Camera target Z offset (`Target_Offset_Z`).
+    pub target_offset_z: f32,
+}
+
+impl Default for AreMiniGamePlayer {
+    fn default() -> Self {
+        Self {
+            vehicle: AreMiniGameVehicle::default(),
+            camera: ResRef::blank(),
+            camera_rotate: false,
+            minimum_speed: -1.0,
+            maximum_speed: 100.0,
+            accel_secs: -1.0,
+            tunnel_x_pos: 0.0,
+            tunnel_x_neg: 0.0,
+            tunnel_y_pos: 0.0,
+            tunnel_y_neg: 0.0,
+            tunnel_z_pos: 0.0,
+            tunnel_z_neg: 0.0,
+            tunnel_infinite: [0.0; 3],
+            start_offset_x: 0.0,
+            start_offset_y: 0.0,
+            start_offset_z: 0.0,
+            target_offset_x: 0.0,
+            target_offset_y: 0.0,
+            target_offset_z: 0.0,
+        }
+    }
 }
 
 impl AreMiniGamePlayer {
@@ -582,6 +662,25 @@ impl AreMiniGamePlayer {
             vehicle: AreMiniGameVehicle::from_struct(structure, &PLAYER_PATHS)?,
             camera: get_resref(structure, "Camera").unwrap_or_default(),
             camera_rotate: get_bool(structure, "CameraRotate").unwrap_or(false),
+            minimum_speed: get_f32(structure, "Minimum_Speed").unwrap_or(-1.0),
+            maximum_speed: get_f32(structure, "Maximum_Speed").unwrap_or(100.0),
+            accel_secs: get_f32(structure, "Accel_Secs").unwrap_or(-1.0),
+            tunnel_x_pos: get_f32(structure, "TunnelXPos").unwrap_or(0.0),
+            tunnel_x_neg: get_f32(structure, "TunnelXNeg").unwrap_or(0.0),
+            tunnel_y_pos: get_f32(structure, "TunnelYPos").unwrap_or(0.0),
+            tunnel_y_neg: get_f32(structure, "TunnelYNeg").unwrap_or(0.0),
+            tunnel_z_pos: get_f32(structure, "TunnelZPos").unwrap_or(0.0),
+            tunnel_z_neg: get_f32(structure, "TunnelZNeg").unwrap_or(0.0),
+            tunnel_infinite: match structure.field("TunnelInfinite") {
+                Some(GffValue::Vector3(v)) => *v,
+                _ => [0.0; 3],
+            },
+            start_offset_x: get_f32(structure, "Start_Offset_X").unwrap_or(0.0),
+            start_offset_y: get_f32(structure, "Start_Offset_Y").unwrap_or(0.0),
+            start_offset_z: get_f32(structure, "Start_Offset_Z").unwrap_or(0.0),
+            target_offset_x: get_f32(structure, "Target_Offset_X").unwrap_or(0.0),
+            target_offset_y: get_f32(structure, "Target_Offset_Y").unwrap_or(0.0),
+            target_offset_z: get_f32(structure, "Target_Offset_Z").unwrap_or(0.0),
         })
     }
 
@@ -593,6 +692,58 @@ impl AreMiniGamePlayer {
             &mut s,
             "CameraRotate",
             GffValue::UInt8(u8::from(self.camera_rotate)),
+        );
+        upsert_field(
+            &mut s,
+            "Minimum_Speed",
+            GffValue::Single(self.minimum_speed),
+        );
+        upsert_field(
+            &mut s,
+            "Maximum_Speed",
+            GffValue::Single(self.maximum_speed),
+        );
+        upsert_field(&mut s, "Accel_Secs", GffValue::Single(self.accel_secs));
+        upsert_field(&mut s, "TunnelXPos", GffValue::Single(self.tunnel_x_pos));
+        upsert_field(&mut s, "TunnelXNeg", GffValue::Single(self.tunnel_x_neg));
+        upsert_field(&mut s, "TunnelYPos", GffValue::Single(self.tunnel_y_pos));
+        upsert_field(&mut s, "TunnelYNeg", GffValue::Single(self.tunnel_y_neg));
+        upsert_field(&mut s, "TunnelZPos", GffValue::Single(self.tunnel_z_pos));
+        upsert_field(&mut s, "TunnelZNeg", GffValue::Single(self.tunnel_z_neg));
+        upsert_field(
+            &mut s,
+            "TunnelInfinite",
+            GffValue::Vector3(self.tunnel_infinite),
+        );
+        upsert_field(
+            &mut s,
+            "Start_Offset_X",
+            GffValue::Single(self.start_offset_x),
+        );
+        upsert_field(
+            &mut s,
+            "Start_Offset_Y",
+            GffValue::Single(self.start_offset_y),
+        );
+        upsert_field(
+            &mut s,
+            "Start_Offset_Z",
+            GffValue::Single(self.start_offset_z),
+        );
+        upsert_field(
+            &mut s,
+            "Target_Offset_X",
+            GffValue::Single(self.target_offset_x),
+        );
+        upsert_field(
+            &mut s,
+            "Target_Offset_Y",
+            GffValue::Single(self.target_offset_y),
+        );
+        upsert_field(
+            &mut s,
+            "Target_Offset_Z",
+            GffValue::Single(self.target_offset_z),
         );
         s
     }
@@ -960,6 +1111,7 @@ mod tests {
                 },
                 camera: ResRef::new("cam_swoop").expect("valid test resref"),
                 camera_rotate: true,
+                ..AreMiniGamePlayer::default()
             }),
             // Siblings of `Player`, matching where the files put them.
             mouse: Some(AreMiniGameMouse {
@@ -1061,6 +1213,54 @@ mod tests {
                 "{label} must not be written under Player"
             );
         }
+    }
+
+    #[test]
+    fn the_player_movement_block_round_trips_and_defaults_to_its_sentinels() {
+        // Three of these default to something other than zero, and two of the
+        // three are sentinels meaning "leave the constructed value alone". A
+        // player struct with none of them set must come back saying that,
+        // not saying the vehicle has a zero speed range.
+        let bare = AreMiniGamePlayer::from_struct(&GffStruct::new(0)).expect("parses");
+        assert!((bare.minimum_speed - -1.0).abs() < f32::EPSILON);
+        assert!((bare.maximum_speed - 100.0).abs() < f32::EPSILON);
+        assert!((bare.accel_secs - -1.0).abs() < f32::EPSILON);
+        assert_eq!(bare.tunnel_infinite, [0.0; 3]);
+
+        let player = AreMiniGamePlayer {
+            minimum_speed: 5.0,
+            maximum_speed: 42.5,
+            accel_secs: 2.5,
+            tunnel_x_pos: 45.0,
+            tunnel_x_neg: 2.0,
+            tunnel_y_pos: 3.0,
+            tunnel_y_neg: 4.0,
+            tunnel_z_pos: 9999.0,
+            tunnel_z_neg: -9999.0,
+            tunnel_infinite: [0.0, 0.0, 1.0],
+            start_offset_x: 7.0,
+            start_offset_y: 8.0,
+            start_offset_z: 9.0,
+            target_offset_x: 10.0,
+            target_offset_y: 11.0,
+            target_offset_z: -5.0,
+            ..AreMiniGamePlayer::default()
+        };
+
+        let back = AreMiniGamePlayer::from_struct(&player.to_struct()).expect("parses");
+        assert_eq!(back, player);
+
+        // `TunnelInfinite` is a GFF vector while the bounds it modifies are
+        // separate floats, so the writer has to keep them different shapes.
+        let written = player.to_struct();
+        assert!(matches!(
+            written.field("TunnelInfinite"),
+            Some(GffValue::Vector3([0.0, 0.0, 1.0]))
+        ));
+        assert!(matches!(
+            written.field("TunnelZPos"),
+            Some(GffValue::Single(_))
+        ));
     }
 
     #[test]

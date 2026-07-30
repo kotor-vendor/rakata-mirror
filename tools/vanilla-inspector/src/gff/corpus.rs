@@ -85,8 +85,8 @@ struct ViewReport {
     partial_leaves: Vec<PartialLeaf>,
 }
 
-/// Owned form of [`LeafPathSplit`], since the report outlives the census it
-/// was read from.
+/// Owned form of [`LeafPathSplit`](rakata_formats::gff_compare::LeafPathSplit),
+/// since the report outlives the census it was read from.
 struct PartialLeaf {
     leaf: String,
     modelled: Vec<String>,

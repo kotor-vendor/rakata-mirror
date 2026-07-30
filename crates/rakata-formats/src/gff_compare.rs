@@ -183,6 +183,20 @@ pub struct LabelCensus {
     files: usize,
 }
 
+/// One leaf label the view models at some of its corpus paths and not others.
+///
+/// Produced by [`LabelCensus::partially_modelled_leaves`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeafPathSplit<'a> {
+    /// The label shared by every path below.
+    pub leaf: &'a str,
+    /// Paths the view reads and writes.
+    pub modelled: Vec<&'a str>,
+    /// Paths the corpus carries that the view does not, with what was seen at
+    /// each, so the reader can weigh them without a second pass.
+    pub unmodelled: Vec<(&'a str, &'a LabelObservation)>,
+}
+
 /// What a corpus was seen to carry under one label.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LabelObservation {
@@ -389,6 +403,53 @@ impl LabelCensus {
         out
     }
 
+    /// Leaf labels the corpus carries at several paths, where the view models
+    /// some of those paths and not others.
+    ///
+    /// The blind spot this closes is a reviewer's, not a tool's. Scanning a
+    /// list of unmodelled labels, a leaf that also appears somewhere modelled
+    /// reads as covered: the eye matches the name, finds it in the view, and
+    /// moves on. `OnHeartbeat` survived exactly that way, modelled on the ARE
+    /// root and dropped inside every nested minigame `Scripts` struct, and the
+    /// inventory that was supposed to surface it counted the root's and called
+    /// the label done.
+    ///
+    /// Distinct from [`Self::misplaced`], which asks whether a path the view
+    /// writes exists in any file. Here every path involved is real; the
+    /// question is only whether the view covers all of them. A leaf covered at
+    /// every path it appears at is not reported, and neither is one covered
+    /// nowhere, since [`Self::unmodelled`] already lists that.
+    ///
+    /// A mixed result is not automatically a defect. Formats reuse labels at
+    /// unrelated levels, and a projection may want one and not the other. It
+    /// is a prompt to decide, with the paths side by side.
+    pub fn partially_modelled_leaves(&self) -> Vec<LeafPathSplit<'_>> {
+        let mut by_leaf: BTreeMap<&str, Vec<&String>> = BTreeMap::new();
+        for path in self.seen.keys() {
+            by_leaf.entry(leaf_of(path)).or_default().push(path);
+        }
+
+        by_leaf
+            .into_iter()
+            .filter_map(|(leaf, paths)| {
+                let (modelled, unmodelled): (Vec<_>, Vec<_>) = paths
+                    .into_iter()
+                    .partition(|path| self.written.contains(*path));
+                if modelled.is_empty() || unmodelled.is_empty() {
+                    return None;
+                }
+                Some(LeafPathSplit {
+                    leaf,
+                    modelled: modelled.into_iter().map(String::as_str).collect(),
+                    unmodelled: unmodelled
+                        .into_iter()
+                        .map(|path| (path.as_str(), &self.seen[path]))
+                        .collect(),
+                })
+            })
+            .collect()
+    }
+
     /// Field paths the corpus contained that the view never writes, each with
     /// what was observed under it.
     ///
@@ -591,6 +652,71 @@ mod wiring_tests {
             census.misplaced(),
             vec![("Thing", "Game.Thing", "Game.Player.Thing")]
         );
+    }
+
+    #[test]
+    fn a_leaf_modelled_at_one_path_and_dropped_at_another_is_reported() {
+        // The `OnHeartbeat` shape. The corpus holds the label twice: once at
+        // the root, which the view models, and once nested, which it drops.
+        // Nothing else flags it. The nested path is in `unmodelled`, but a
+        // reviewer reading that list finds the label in the view, matches on
+        // the name and moves on, which is how the real one survived a scan
+        // built to catch it.
+        let mut original = GffStruct::new(0);
+        original.push_field("OnHeartbeat", GffValue::UInt8(1));
+        let mut scripts = GffStruct::new(0);
+        scripts.push_field("OnHeartbeat", GffValue::UInt8(2));
+        original.push_field("Scripts", GffValue::Struct(Box::new(scripts)));
+
+        // The view writes only the root one.
+        let mut rewritten = GffStruct::new(0);
+        rewritten.push_field("OnHeartbeat", GffValue::UInt8(1));
+
+        let mut census = LabelCensus::new();
+        census.observe(&original, &rewritten);
+
+        assert!(
+            census.misplaced().is_empty(),
+            "both paths are real, so this is not a wiring mismatch"
+        );
+
+        let split = census.partially_modelled_leaves();
+        assert_eq!(split.len(), 1);
+        assert_eq!(split[0].leaf, "OnHeartbeat");
+        assert_eq!(split[0].modelled, vec!["OnHeartbeat"]);
+        assert_eq!(
+            split[0]
+                .unmodelled
+                .iter()
+                .map(|(path, _)| *path)
+                .collect::<Vec<_>>(),
+            vec!["Scripts.OnHeartbeat"]
+        );
+    }
+
+    #[test]
+    fn a_leaf_covered_at_every_path_it_appears_at_is_not_reported() {
+        let mut structure = GffStruct::new(0);
+        structure.push_field("OnHeartbeat", GffValue::UInt8(1));
+        let mut scripts = GffStruct::new(0);
+        scripts.push_field("OnHeartbeat", GffValue::UInt8(2));
+        structure.push_field("Scripts", GffValue::Struct(Box::new(scripts)));
+
+        let mut census = LabelCensus::new();
+        census.observe(&structure, &structure);
+        assert!(census.partially_modelled_leaves().is_empty());
+    }
+
+    #[test]
+    fn a_leaf_covered_nowhere_is_left_to_the_unmodelled_list() {
+        // Reporting it here too would duplicate `unmodelled` and bury the
+        // mixed cases this query exists for.
+        let structure = nested("Game", "Thing");
+        let mut census = LabelCensus::new();
+        census.observe(&structure, &GffStruct::new(0));
+
+        assert!(census.partially_modelled_leaves().is_empty());
+        assert_eq!(census.unmodelled().len(), 2);
     }
 
     #[test]

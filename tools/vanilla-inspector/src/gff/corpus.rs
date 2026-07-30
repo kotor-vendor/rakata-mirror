@@ -82,6 +82,15 @@ struct ViewReport {
     unmodelled: Vec<(String, LabelObservation)>,
     case_variants: Vec<CaseVariantGroup>,
     misplaced: Vec<(String, String, String)>,
+    partial_leaves: Vec<PartialLeaf>,
+}
+
+/// Owned form of [`LeafPathSplit`], since the report outlives the census it
+/// was read from.
+struct PartialLeaf {
+    leaf: String,
+    modelled: Vec<String>,
+    dropped: Vec<(String, LabelObservation)>,
 }
 
 /// Walks every resource of one type, round-trips it through the view, and
@@ -168,6 +177,19 @@ where
             .into_iter()
             .map(|(leaf, seen, written)| (leaf.to_string(), seen.to_string(), written.to_string()))
             .collect(),
+        partial_leaves: census
+            .partially_modelled_leaves()
+            .into_iter()
+            .map(|split| PartialLeaf {
+                leaf: split.leaf.to_string(),
+                modelled: split.modelled.iter().map(|p| (*p).to_string()).collect(),
+                dropped: split
+                    .unmodelled
+                    .iter()
+                    .map(|(path, observation)| ((*path).to_string(), (*observation).clone()))
+                    .collect(),
+            })
+            .collect(),
         unmodelled: census
             .unmodelled()
             .into_iter()
@@ -235,6 +257,33 @@ fn report(reports: &[ViewReport]) {
             );
             for (leaf, seen, written) in &report.misplaced {
                 println!("    {leaf}: corpus has {seen}, view reads/writes {written}");
+            }
+        }
+
+        // Ranks above the plain unmodelled list because these are the entries
+        // that list hides: the label is in the view, so a reader scanning
+        // names finds it and stops looking.
+        if report.partial_leaves.is_empty() {
+            println!("  leaves modelled at some paths and not others: none");
+        } else {
+            println!(
+                "  leaves modelled at some paths and not others ({}):",
+                report.partial_leaves.len()
+            );
+            for split in &report.partial_leaves {
+                println!("    {}", split.leaf);
+                for path in &split.modelled {
+                    println!("      modelled    {path}");
+                }
+                for (path, observation) in &split.dropped {
+                    println!(
+                        "      DROPPED     {:<44} {:>6} w/value {:>6} present  {}",
+                        path,
+                        observation.files_with_value,
+                        observation.files,
+                        type_names(observation)
+                    );
+                }
             }
         }
 

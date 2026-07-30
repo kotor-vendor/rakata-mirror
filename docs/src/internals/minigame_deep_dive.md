@@ -52,6 +52,12 @@ Then it reads a `Gun_Banks` list (covered below), a nested `Scripts` struct via 
 
 `CSWMiniEnemy::LoadGun` additionally reads four AI-targeting fields directly on the bank entry (also siblings of `Bullet`, bundled into a `CSWMGTargettingParameters` value): `Sensing_Radius`, `Horiz_Spread`, `Vert_Spread`, `Inaccuracy`. These are enemy-only -- the player's own guns don't carry them. Each defaults to `0.0` and follows the same presence-gate chain as the `Bullet` fields: absence of any one aborts the read before `Bullet` is even fetched.
 
+## Enemy-Only: `Trigger`
+
+`CSWMiniEnemy::Load` reads one more field directly on the Enemy entry itself, not on a gun bank: `Trigger` (BYTE), stored on the shared `CSWTrackFollower` base. It defaults to `0` when absent, and that default is applied unconditionally -- the read's own presence flag is never inspected, so a missing `Trigger` stamps `0` on load exactly as if the file had written it explicitly, rather than leaving the object's already-constructed value in place.
+
+Despite carrying a nonzero value in most vanilla enemy entries, `Trigger` looks write-only in this build: an exhaustive check of `CSWTrackFollower`'s and `CSWMiniGame`'s own behavior methods (`Update`, `Go`, `Hit`, `OnDamage`, `OnDeath`, `OnHitObstacle`, hit-check dispatch) and the script-facing per-follower accessor (which switches over hitpoints, max hitpoints, loop count, gun-bank count, and invulnerability) turned up no read of this value anywhere. Nothing observed gates on it, animates from it, or exposes it to scripts. This closes out the last previously-unmodeled field in this struct: all 53 are now traced.
+
 ## Movement and Track Geometry (Player-Only)
 
 A block of fields sit flat on the Player struct itself, read directly by `CSWMiniPlayer::Load`, and **never appear on Enemies or Obstacles at all** -- they describe the track boundaries and the player vehicle's own acceleration curve, not anything an enemy or a static obstacle needs.

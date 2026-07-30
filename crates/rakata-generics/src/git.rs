@@ -649,6 +649,18 @@ pub struct GitTrigger {
     pub y_position: f32,
     /// Z position (`ZPosition`).
     pub z_position: f32,
+    /// X orientation (`XOrientation`).
+    ///
+    /// Every trigger in a retail install leaves the three orientation fields
+    /// at zero, which is why they went unnoticed while the other object types
+    /// got theirs. A trigger's shape comes from [`Self::geometry`], so
+    /// rotating one is not something vanilla content ever needed. That says
+    /// nothing about a mod that does.
+    pub x_orientation: f32,
+    /// Y orientation (`YOrientation`).
+    pub y_orientation: f32,
+    /// Z orientation (`ZOrientation`).
+    pub z_orientation: f32,
     /// Geometry polygon vertices (`Geometry`).
     pub geometry: Vec<GitTriggerPoint>,
     /// Runtime object ID (`ObjectId`). Save-game only.
@@ -666,6 +678,9 @@ impl Default for GitTrigger {
             x_position: 0.0,
             y_position: 0.0,
             z_position: 0.0,
+            x_orientation: 0.0,
+            y_orientation: 0.0,
+            z_orientation: 0.0,
             geometry: Vec::new(),
             object_id: 0,
         }
@@ -693,6 +708,9 @@ impl GitTrigger {
             x_position: get_f32(s, "XPosition").unwrap_or(0.0),
             y_position: get_f32(s, "YPosition").unwrap_or(0.0),
             z_position: get_f32(s, "ZPosition").unwrap_or(0.0),
+            x_orientation: get_f32(s, "XOrientation").unwrap_or(0.0),
+            y_orientation: get_f32(s, "YOrientation").unwrap_or(0.0),
+            z_orientation: get_f32(s, "ZOrientation").unwrap_or(0.0),
             geometry,
             object_id: object_id_or_invalid(s),
         }
@@ -724,6 +742,9 @@ impl GitTrigger {
         upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
         upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
         upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
+        upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
+        upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
+        upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
         let geom_structs: Vec<GffStruct> =
             self.geometry.iter().map(|p| p.to_gff_struct()).collect();
         upsert_field(&mut s, "Geometry", GffValue::List(geom_structs));
@@ -2044,6 +2065,27 @@ static TRIGGER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
 /// GIT `TriggerList` entry child schema (struct type 1).
 static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
+        label: "XOrientation",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "YOrientation",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
+        label: "ZOrientation",
+        expected_type: GffType::Single,
+        required: false,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
         required: false,
@@ -3235,7 +3277,7 @@ mod tests {
             .expect("schema must contain TriggerList");
         assert_eq!(
             trigger.children.expect("TriggerList has children").len(),
-            10
+            13
         );
 
         let store = schema

@@ -65,6 +65,22 @@ Every scalar field `ReadEncounterFromGff`/`ReadEncounterScriptsFromGff` reads sh
 | `SpawnOption` | `0` |
 | `MaxCreatures` | `8` |
 | `RecCreatures` | `2` |
+| `NumberSpawned` | `0` |
+| `HeartbeatDay` | `0` |
+| `HeartbeatTime` | `0` |
+| `LastSpawnDay` | `0` |
+| `LastSpawnTime` | `0` |
+| `CurrentSpawns` | `0` |
+| `AreaListMaxSize` | `16` |
+| `SpawnPoolActive` | `0.0` -- a float, confirmed against both the struct layout and the `ReadFieldFLOAT` call, not the integer its neighbors might suggest |
+| `LastEntered` | `0x7F000000` (`OBJECT_INVALID`) |
+| `LastLeft` | `0x7F000000` (`OBJECT_INVALID`) |
+
+Despite sitting next to `HeartbeatDay`/`LastSpawnDay` in both the struct and the field list, `LastEntered` and `LastLeft` are not calendar-style integers -- they're genuine object-reference fields, confirmed directly against the constructor's own literal writes (`0x7F000000`, not `0`) and against the read call, which pulls them through the same `ReadFieldDWORD` path used for every plain-DWORD field on this struct (GFF has no distinct "object reference" field type; the sentinel value is what marks these as references, not the mechanics of the read). All twelve of the above are absent from every one of the 133 vanilla `.ute` files in a full install, so these constructed defaults are what every encounter in the shipped game actually runs on.
+
+#### `CustomScriptId` and `AreaPoints` Default to Uninitialized Memory, Not a Constructed Value
+
+Every other field on this page carries over a genuine, reproducible constructor default when absent. `CustomScriptId` and `AreaPoints` break that pattern: `CSWSEncounter`'s constructor never assigns either member at all, confirmed both in the decompiled constructor and by walking the raw disassembly for a write to either field's struct offset -- neither appears, while every neighboring offset does. The object itself is allocated with a bare, unzeroed allocation and no memset step runs anywhere in construction, so an absent `CustomScriptId` or `AreaPoints` doesn't carry over a stable value the way `LastEntered` or `HeartbeatDay` do -- it carries over whatever garbage happened to already be sitting in that heap memory at allocation time. This is the same "uninitialized memory, not zero" hazard already documented for [six of UTI's `PropertiesList` scalars](uti.md#propertieslist-scalars-six-of-seven-default-to-uninitialized-memory-not-zero), and it applies here for the identical reason: nothing initializes the member before the read's own "default if absent" argument reads it back out.
 | `PlayerOnly` | `false` |
 | `Faction` | `1` |
 | `OnEntered`, `OnExit`, `OnHeartbeat`, `OnExhausted`, `OnUserDefined` | Empty resref/script, all five read in that order with the identical mechanism |

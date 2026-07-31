@@ -32,14 +32,16 @@
 //!
 //! ## What it deliberately does not check
 //!
-//! [`AbsentDefault::Derived`](rakata_formats::gff_schema::AbsentDefault::Derived)
+//! [`AbsentDefault::NotAConstant`](rakata_formats::gff_schema::AbsentDefault::NotAConstant)
 //! and `Unverified` yield no constant, so entries carrying them are skipped
-//! rather than failed. `Derived` needs the sibling set to a known value, which
-//! is a per-field test rather than a sweep; `Uti::MaxCharges` reusing whatever
-//! `Charges` resolved to and `Utc::MovementRate` falling back to `WalkRate`
-//! are the two that exist today. `Unverified` is the honest state for a label
-//! no page has traced, and skipping it is what lets the audited entries mean
-//! something.
+//! rather than failed. They mean opposite things and are skipped for different
+//! reasons. `NotAConstant` is an audited answer this comparison cannot express:
+//! `Uti::MaxCharges` reuses whatever `Charges` resolved to, `Utc`'s
+//! `MovementRate` and `WalkRate` fall back to each other's label, and an absent
+//! `Utc::SkillList` leaves eight ranks at eight zeroes. Those want per-field
+//! tests with the siblings set, not a sweep. `Unverified` is the honest state
+//! for a label no page has traced, and skipping it is what lets the audited
+//! entries mean something.
 //!
 //! `required` entries are skipped too. Absence there aborts the containing
 //! structure rather than producing a default, which is a different outcome and

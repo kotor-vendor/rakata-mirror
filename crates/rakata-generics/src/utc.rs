@@ -1970,7 +1970,7 @@ impl GffSchema for Utc {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Derived("utc.md: MovementRate falls back to the WalkRate label; what the pair resolves to when neither is present is not documented"),
+                absent: AbsentDefault::NotAConstant("utc.md: MovementRate falls back to the WalkRate label; what the pair resolves to when neither is present is not documented"),
                 children: None,
                 constraint: None,
             },
@@ -1979,7 +1979,7 @@ impl GffSchema for Utc {
                 expected_type: GffType::Int32,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Derived("utc.md: WalkRate falls back to the object's current movement_rate, the mirror of the MovementRate-falls-back-to-WalkRate rule"),
+                absent: AbsentDefault::NotAConstant("utc.md: WalkRate falls back to the object's current movement_rate, the mirror of the MovementRate-falls-back-to-WalkRate rule"),
                 children: None,
                 constraint: None,
             },
@@ -2252,13 +2252,9 @@ impl GffSchema for Utc {
                 expected_type: GffType::List,
                 life: FieldLife::Live,
                 required: false,
-                // utc.md traces this: an absent `SkillList` skips the block and leaves the
-            // eight skill ranks at whatever they held, which is eight zeroes on a
-            // fresh load. That is a structured value rather than one constant, and
-            // `DefaultValue` deliberately holds only constants, so the axis records
-            // nothing here. `Utc::default()` carries the eight zeroed entries, which
-            // is the same fact in the place that can express it.
-            absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::NotAConstant(
+                    "utc.md: an absent SkillList skips the block and leaves the eight skill ranks at whatever they held, eight zeroes on a fresh load, which is a structured value rather than one constant",
+                ),
                 children: Some(SKILL_LIST_CHILDREN),
                 constraint: None,
             },

@@ -151,8 +151,6 @@ pub enum DefaultValue {
     Text(&'static str),
     /// A `CExoLocString` with no strref and no substrings.
     EmptyLocalizedString,
-    /// A list with no elements.
-    EmptyList,
     /// `Vector`.
     Vector3([f32; 3]),
     /// `Quaternion`.
@@ -180,7 +178,6 @@ impl DefaultValue {
             DefaultValue::Single(_) => GffType::Single,
             DefaultValue::Text(_) => GffType::String,
             DefaultValue::EmptyLocalizedString => GffType::LocalizedString,
-            DefaultValue::EmptyList => GffType::List,
             DefaultValue::Vector3(_) => GffType::Vector3,
             DefaultValue::Vector4(_) => GffType::Vector4,
         }
@@ -207,7 +204,6 @@ impl DefaultValue {
             (DefaultValue::EmptyLocalizedString, GffValue::LocalizedString(b)) => {
                 b.string_ref.is_invalid() && b.substrings.is_empty()
             }
-            (DefaultValue::EmptyList, GffValue::List(b)) => b.is_empty(),
             (DefaultValue::Vector3(a), GffValue::Vector3(b)) => {
                 a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits())
             }
@@ -260,15 +256,27 @@ pub enum AbsentDefault {
     /// open, so the constructed value is part of the answer rather than a
     /// footnote to it.
     Constructed(DefaultValue, DocCitation),
-    /// Audited, and the value is a function of a sibling field.
+    /// Audited, and the answer is known, but it is not one constant.
     ///
-    /// Carries a citation but no derivation. Encoding the latter would mean a
-    /// small expression language in a static table to serve two fields, when
-    /// the readers already do it in a line or two with the siblings in scope
-    /// (`MaxCharges` reuses whatever `Charges` resolved to; `MovementRate`
-    /// falls back to `WalkRate`). What the schema needs to say is that the
-    /// value is known, is not a constant, and must never be omitted on write.
-    Derived(DocCitation),
+    /// Two shapes land here. The value can be a function of a sibling field:
+    /// `Uti::MaxCharges` reuses whatever `Charges` resolved to, and `Utc`'s
+    /// `MovementRate` and `WalkRate` each fall back to the other's label. Or it
+    /// can be structured rather than scalar: an absent `Utc::SkillList` leaves
+    /// eight skill ranks at eight zeroes, which no [`DefaultValue`] can hold.
+    ///
+    /// Carries a citation but no encoding of the answer. Encoding a derivation
+    /// would mean a small expression language in a static table to serve a
+    /// handful of fields, when the readers already do it in a line or two with
+    /// the siblings in scope; encoding a structured value would mean a variant
+    /// per shape. What the schema needs to say is that the value is known, is
+    /// not a constant, and must never be omitted on write.
+    ///
+    /// **Not a synonym for [`Self::Unverified`].** Folding these together would
+    /// throw away an audit, and it would do real damage downstream: the danger
+    /// list a consumer builds is unverified fields weighted by how often their
+    /// fallback fires, so filing a known answer as unknown plants a permanent
+    /// false alarm in the one output that ranking exists to produce.
+    NotAConstant(DocCitation),
     /// Nobody has traced what the engine does without this field.
     ///
     /// A terminal state, not a gap to be embarrassed about: it is what lets
@@ -282,12 +290,12 @@ pub enum AbsentDefault {
 impl AbsentDefault {
     /// The constant the engine ends up holding, when it is one.
     ///
-    /// `None` for [`Self::Derived`] and [`Self::Unverified`], which is what
+    /// `None` for [`Self::NotAConstant`] and [`Self::Unverified`], which is what
     /// keeps both out of the omit rule and out of the reader guard.
     pub fn value(&self) -> Option<DefaultValue> {
         match self {
             AbsentDefault::Stamped(v, _) | AbsentDefault::Constructed(v, _) => Some(*v),
-            AbsentDefault::Derived(_) | AbsentDefault::Unverified => None,
+            AbsentDefault::NotAConstant(_) | AbsentDefault::Unverified => None,
         }
     }
 
@@ -299,7 +307,7 @@ impl AbsentDefault {
         match self {
             AbsentDefault::Stamped(_, doc)
             | AbsentDefault::Constructed(_, doc)
-            | AbsentDefault::Derived(doc) => Some(*doc),
+            | AbsentDefault::NotAConstant(doc) => Some(*doc),
             AbsentDefault::Unverified => None,
         }
     }
@@ -535,7 +543,7 @@ mod tests {
 
     #[test]
     fn only_the_audited_variants_yield_a_value_to_compare() {
-        // What keeps Derived and Unverified out of both the omit rule and the
+        // What keeps NotAConstant and Unverified out of both the omit rule and the
         // reader guard: neither can produce a constant to compare against.
         assert_eq!(
             AbsentDefault::Stamped(DefaultValue::UInt8(0), "a page").value(),
@@ -545,9 +553,12 @@ mod tests {
             AbsentDefault::Constructed(DefaultValue::UInt8(1), "a page").value(),
             Some(DefaultValue::UInt8(1))
         );
-        assert_eq!(AbsentDefault::Derived("a page").value(), None);
+        assert_eq!(AbsentDefault::NotAConstant("a page").value(), None);
         // Everything that claims to know something says where it learned it.
-        assert_eq!(AbsentDefault::Derived("a page").citation(), Some("a page"));
+        assert_eq!(
+            AbsentDefault::NotAConstant("a page").citation(),
+            Some("a page")
+        );
         assert_eq!(AbsentDefault::Unverified.citation(), None);
         assert_eq!(AbsentDefault::Unverified.value(), None);
     }

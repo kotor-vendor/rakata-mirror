@@ -85,7 +85,7 @@ use support::populated_gff;
 /// having nothing to check. Populating from the audited pages is what turns a
 /// zero into coverage.
 const POPULATED: &[(&str, usize)] = &[
-    ("Are", 0),
+    ("Are", 52),
     ("Dlg", 0),
     ("Fac", 0),
     ("Git", 0),

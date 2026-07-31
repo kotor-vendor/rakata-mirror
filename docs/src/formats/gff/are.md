@@ -44,11 +44,12 @@ The initial `LoadArea` dispatch branches out to parse the `.are` GFF, `.lyt` lay
 
 | Field Category | Engine Property & Behavioral Quirk |
 |---|---|
-| **Identity** | `Name` (LocString), `Comments` (String), `ID` (Int) -> Standard definition strings. |
+| **Identity** | `Name` (LocString), `Comments` (String), `ID` (Int) -> Standard definition strings. All three default unconditionally when absent: `Name` to an empty localized string, `Comments` to an empty string, `ID` to `0`. `Creator_ID` (Int) and `Version` (DWord) share the same unconditional-`0` default. |
 | **Identity** | `Tag` (String) -> **Lowercased on load** (via `CExoString::LowerCase`). The only tag to behave this way! |
 | **Scripts** | `OnHeartbeat`, `OnUserDefined`, `...` -> `CResRef` script payloads. |
 | **State Flags** | `Flags` (DWord) -> `Bit 0` explicitly marks an `Interior` environment. |
 | **State Flags** | `RestrictMode` (Byte) -> **Hardcoded Event:** Changing this to a non-zero value during gameplay forces `CSWPartyTable::UnstealthParty`. |
+| **Identity** | `CameraStyle` (Int), `DefaultEnvMap` (ResRef), `LoadScreenID` (WORD) -> All three default unconditionally when absent: `CameraStyle` to `0`, `DefaultEnvMap` to an empty resref, `LoadScreenID` to `0`. |
 
 > [!NOTE]
 > **Internal Weather Truncation**
@@ -58,10 +59,12 @@ The initial `LoadArea` dispatch branches out to parse the `.are` GFF, `.lyt` lay
 
 | Field | Type | Engine Evaluation |
 |---|---|---|
-| `ChanceFog` | `INT` | Stored persistently as an integer. |
-| `ChanceRain`, `ChanceSnow`, `ChanceLightning`, `WindPower` | `INT` | **Warning:** The engine explicitly truncates these INT properties to 8-bit bytes at runtime. Values over 255 silently wrap around. |
+| `ChanceFog` | `INT` | Stored persistently as an integer. Defaults to `0` if missing, unconditional -- the same read shape as `ChanceRain`/`ChanceSnow`/`ChanceLightning`/`WindPower` (all default `0` too), just not narrowed to a byte. When the area's interior flag is set, `ChanceFog` gets zeroed a second time in the post-process pass alongside the other four, so an interior area's fog chance is forced to `0` twice over rather than once. |
+| `ChanceRain`, `ChanceSnow`, `ChanceLightning`, `WindPower` | `INT` | **Warning:** The engine explicitly truncates these INT properties to 8-bit bytes at runtime. Values over 255 silently wrap around. All four default to `0` if missing, unconditional. |
 | `Grass_TexName` | `ResRef` | If empty or invalid, the engine forces a hard fallback to `"grass"`. |
 | `AlphaTest` | `FLOAT` | Defaults to `0.2` (older tools commonly assume `0.0`). |
+| `ModSpotCheck`, `ModListenCheck` | `INT` | Perception-check modifiers. Both default to `0` if missing, unconditional. |
+| `Grass_Density`, `Grass_QuadSize`, `Grass_Prob_LL`/`LR`/`UL`/`UR` | `FLOAT` | Grass rendering density and per-corner spawn probabilities. All six default to `0.0` if missing, unconditional, identical read shape across the set. |
 
 #### Area Lighting & Sun/Moon Tracking
 
@@ -70,15 +73,23 @@ KOTOR handles dynamic sunlight constraints separately between Sun and Moon.
 | Property Groups | Type | Engine Evaluation |
 |---|---|---|
 | Fog Ranges (`MoonFogNear/Far`, `SunFogNear/Far`) | `FLOAT` | Defaults to an immense distance of `10000.0`. The engine aggressively clamps values to be `≥0.0`. |
-| Tints (`*AmbientColor`, `*DiffuseColor`, `*FogColor`) | `DWORD` | Processed seamlessly as standard `DWORD` color masks. |
-| Environment Shadows (`ShadowOpacity`, `*Shadows`) | `BYTE` | Basic toggles and opacities orchestrating render limits. |
+| Tints (`*AmbientColor`, `*DiffuseColor`, `*FogColor`) | `DWORD` | Processed seamlessly as standard `DWORD` color masks. All nine (`MoonAmbientColor`, `MoonDiffuseColor`, `MoonFogColor`, `SunAmbientColor`, `SunDiffuseColor`, `SunFogColor`, `DynAmbientColor`, `Grass_Ambient`, `Grass_Diffuse`) default to `0` if missing, unconditional, identical read shape across the set. |
+| Environment Shadows (`ShadowOpacity`, `*Shadows`) | `BYTE` | Basic toggles and opacities orchestrating render limits. `SunFogOn`, `SunShadows`, `MoonFogOn`, `MoonShadows` default to `0`/false if missing, unconditional. `Unescapable`, `StealthXPEnabled`, and `StealthXPLoss` are the one group in this table that genuinely carries over a constructed value rather than stamping a fresh literal -- functionally identical to `0`/false in practice, since `LoadAreaHeader` only ever runs once, immediately after construction, on a single call path. |
+
+> [!NOTE]
+> **`DayNightCycle` doesn't inherit its own constructed default.** The area constructor sets `day_night_cycle = 1` (cycle on) before any GFF read happens, but the read itself uses a hardcoded literal `0` as its fallback, not the constructed value -- so an area missing `DayNightCycle` loads with the cycle forced *off*, silently overriding what the object was built with. This looks like it could be an engine oversight (the constructor's own default is never actually reachable through this load path), but intent aside, the mechanism is unambiguous: absent means `0`, not `1`. `IsNight` and `LightingScheme` share the ordinary unconditional-`0` pattern with no such mismatch.
+>
+> `NoRest`, `TransPending`, `TransPendNextID`, and `TransPendCurrID` also carry over a constructed value (all `0`/false), same practical outcome as an unconditional default given the single-call-path caveat above.
+
+> [!NOTE]
+> **`Grass_Emissive` and the entire `Dirty*` overlay set (12 fields) are confirmed dead in this K1 build, not merely unread.** None of their field-name strings -- `Grass_Emissive`, `DirtyARGBOne/Two/Three`, `DirtySizeOne/Two/Three`, `DirtyFormulaOne/Two/DirtyFormulaThre`, `DirtyFuncOne/Two/Three` -- exist anywhere in `swkotor.exe`'s string table, verified against a binary-wide search that does find every neighboring `Grass_*` field. This is stronger than "the loader doesn't consume it": no code path in this build can even look these fields up. Treat them the same as `DisableTransit`/`NoHangBack`/`PlayerOnly`/`PlayerVsPlayer` below -- toolset-only, invisible to K1's engine.
 
 #### Map Transitions & Saving states
 
 | Feature Category | Engine Evaluation & Triggers |
 |---|---|
-| **Minimap Logic** | Geographic vectors (`MapResX`, spatial coordinate structs like `WorldPt1X`) are only loaded if an actual Minimap TGA/TPC asset matching the level name exists on disk! |
-| **Parsing Type** | If read, the engine parses `MapPt` along a dual-path logic checking if it is formally a `FLOAT` or `INT` type. |
+| **Minimap Logic** | Geographic vectors (`MapResX`, spatial coordinate structs like `WorldPt1X`) are only loaded if an actual Minimap TGA/TPC asset matching the level name exists on disk! Two further gates sit behind that one: the `Map` sub-struct must itself be present in the GFF, and `MapResX`'s own resolved value must be nonzero. `MapResX` reads with an unconditional literal default of `0` -- so an absent `MapResX` isn't just "zero," it's a genuine gating sentinel, since that same `0` is then tested directly and, if it holds, skips reading `NorthAxis`/`MapPt*`/`WorldPt*` entirely and falls through to a fully disabled map initialization with `MapZoom` fixed at `1`. |
+| **Parsing Type** | If read, the engine parses `MapPt` along a dual-path logic checking if it is formally a `FLOAT` or `INT` type. An absent `MapPt1X`/`MapPt1Y`/`MapPt2X`/`MapPt2Y` resolves to `0` either way the type check goes -- the INT branch reads a literal `0` directly, and the FLOAT branch's own `0.0` default survives its floor-conversion step landing on `0` too. `NorthAxis` defaults to `0` if missing, unconditional. `WorldPt1X`/`WorldPt1Y`/`WorldPt2X`/`WorldPt2Y` are independent `FLOAT` reads, each defaulting to `0.0`, unconditional, no gating between them. |
 | **Zoom Bias** | Area maps evaluate `MapZoom` to a default scaling scalar of `1`, not `0`! |
 | **Stealth Save-States** | The stealth framework leverages the `.are` struct to snapshot `.StealthXPMax` and `.StealthXPCurrent` directly as `DWORD`s when parsing the layout. |
 
@@ -87,6 +98,18 @@ KOTOR handles dynamic sunlight constraints separately between Sun and Moon.
 Each entry in the `Rooms` list carries its own `EnvAudio` INT, read by `LoadAreaHeader` alongside that room's `AmbientScale`, defaulting to `0` when absent. It's a genuine per-room reverb/environment-audio zone selector, not inert data: `CSWRoom::SetRoomEnvAudioProps` matches each room by name and copies its `EnvAudio`/`AmbientScale` pair into the client-side audio setup that runs when an area loads. (The exact downstream reverb table or effect it selects wasn't traced past that per-room handoff.)
 
 Don't confuse this with a same-named field on the GIT's own area-level `AreaProperties` struct (see [GIT's `AreaProperties.EnvAudio`](git.md#areapropertiesenvaudio-is-toolset-only-duplication)) -- that one is a different struct entirely, and unlike this per-room field, it's never read by anything.
+
+#### `Rooms` and `PartSounds`: Remaining Field Defaults, and Two Confirmed-Dead Fields
+
+No entry-level presence-chain abort exists in either list: the room loop and the nested `PartSounds` loop both process every index regardless of whether an individual `GetListElement` call succeeds, so a partially-specified entry is always kept, with each field defaulting independently.
+
+`RoomName` defaults to an empty string if missing, unconditional -- the same name `SetRoomEnvAudioProps` matches against a live room, so an empty `RoomName` simply never matches anything. `AmbientScale` defaults to `0.0`, unconditional and independently gated from `EnvAudio`'s own default (the two are read back-to-back but neither gates the other). `ForceRating` and `DisableWeather` are confirmed dead the same decisive way as `Grass_Emissive`/`Dirty*` above: neither field-name string exists anywhere in `swkotor.exe`, confirmed by a binary-wide search. Toolset-only in this build.
+
+`PartSounds` entries: `Looping` defaults to `0`/false, unconditional. `ModelPart` defaults to an empty string, unconditional. `OmenEvent` is read as a `CExoString`, not the INT its name might suggest -- confirmed by its sole cross-reference in the binary, landing on a `ReadFieldCExoString` call inside this exact loop -- and defaults to an empty string, unconditional. `Sound` defaults to an empty resref, unconditional; the (possibly-default) result is appended to the room's sound list regardless of whether the file actually supplied one.
+
+#### `Expansion_List` Defaults
+
+`Expansion_Name` defaults to an empty localized string if missing, unconditional. `Expansion_ID` defaults to `0`, unconditional. The list itself is only processed at all if the `Expansion_List` field is present in the GFF -- that's a list-level gate, not a per-entry one -- but once inside, no entry is ever dropped for a missing field, same as `Rooms`/`PartSounds` above.
 
 #### The Minigame Struct 
 *Read via `CSWMiniGame::Load` (`0x006723d0`)*. If a minigame context triggers, the `.are` reads the nested `Type` (`DWORD` mapping `1=Swoop`, `2=Turret`). It injects highly specialized float properties modifying basic terrain speeds:

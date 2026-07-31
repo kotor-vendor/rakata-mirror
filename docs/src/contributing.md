@@ -86,25 +86,52 @@ When adding a brand new format, please make sure your PR includes:
 *   **Mutation Tests**: A quick pass to verify the parser safely rejects malformed or corrupted inputs without panicking (usually wired up via `corruption_matrix.rs`).
 *   **Module Documentation**: A clean rustdoc block showing the basic format layout.
 
-### What Did This Green Actually Verify?
+### Ask what a passing test proved
 
-A passing test is not automatically evidence. Two failure modes turn up here often enough that they're worth naming, and they answer the same question badly: *what did this green actually verify?*
+A test that passes has not necessarily checked anything. Before you trust one, ask what it compared and against what. Three failure modes come up often enough in this codebase to be worth naming, and each one produces a pass that looks exactly like a real one.
 
-**It shares the code's blind spot.** A test written from the same understanding as the implementation verifies self-consistency, not correctness. When the minigame nesting was wrong, the reader, the `are.rs` module diagram and the round-trip test all encoded the same misreading — three sources agreeing was one error with three copies, and every enemy and obstacle in the game read as absent for as long as the type existed. The corpus was the only independent source, because it was the only one nobody wrote.
+#### The test repeats the code's mistake
 
-**It never reached its subject.** The check ran, reported success, and its target was never touched. Every one of these looked identical to a real pass:
+If you write a test from the same understanding that produced the implementation, it confirms the two agree. It does not confirm either is right.
 
-*   `cargo test <filter>` matching zero tests still prints `test result: ok`. Hence `scripts/test-filter.sh`, which fails when a filter matches nothing.
-*   A value comparison that walked one side's fields skipped every label the other side lacked — so renaming a field on *both* sides passed.
-*   Schema guards descend only where a schema entry declares `children`, so levels reached through `children: None` passed by never being visited.
-*   A test for diagnostic aggregation tripped a type-mismatch rule first and returned before reaching the aggregation at all.
-*   A guard written to catch skipped levels walked a `default()` value whose lists were empty, so it stopped above every level it existed to cover.
+The minigame types read their enemy and obstacle lists off the wrong parent. The reader had it wrong, the module diagram in `are.rs` had it wrong, and the round-trip test had it wrong, because one person wrote all three from one reading of the format. Three sources agreeing was a single mistake stored three times, and every enemy and obstacle in the game parsed as absent for as long as the type existed.
 
-That last one is the shape in miniature: **a coverage guard should prove it arrived somewhere, not just that it didn't complain.** If a test's job is to reach a place and look, assert that it got there.
+Real game files were the only source that could disagree, because they are the only one nobody on this project wrote.
 
-**So falsify before trusting.** Reintroduce the defect, run the test, and watch the *right* assertion fail. Four of the five above were caught this way and not otherwise. Where a check keys on something with two halves, falsify both — when a fold keyed on `(path, reason)`, breaking the path half and breaking the reason half had to fail differently, and that's what made the key defensible rather than merely plausible.
+#### The test never reaches what it checks
 
-None of this argues for more tests. It argues for knowing what the ones you have actually looked at.
+The test runs, reports success, and never touches its subject. To catch this, make the test prove it got somewhere rather than prove it found nothing wrong. Count what it examined and assert that count is not zero.
+
+These all shipped:
+
+*   `cargo test <filter>` prints `test result: ok` when the filter matches no tests at all. Use `scripts/test-filter.sh`, which fails when a filter matches nothing.
+*   A value comparison walked one side's fields and skipped any label the other side lacked. Renaming a field on both sides passed.
+*   Schema checks recurse only where an entry declares child fields, so anything below an entry that declares none was never visited. Three separate checks did this independently, which is why `gff_schema::walk` now descends by default and stopping at the top level is what you ask for.
+*   A test for diagnostic grouping hit a type-mismatch rule first and returned before it reached the grouping.
+*   A check written to catch skipped levels built its input with `Default::default()`, whose lists are empty, so it stopped above every level it existed to cover.
+*   A coverage check on `Git` built its input from the schema, which filled `UseTemplates` with an arbitrary non-zero value. That flag selects between two forms of the file, so every run took the same branch and the seven `Saved*` types were never called.
+
+That last one deserves care, because unlike the others it leaves no trace: nothing is missing, nothing is empty, and the walk completes normally. It goes one way at a fork, and the other way is invisible.
+
+Three of these share a cause worth stating on its own. **A generated fixture exercises only what its generator produced.** Child fields it does not build, lists it leaves empty, and branches it does not select are all outside the test's reach, and none of them look like gaps from inside the test.
+
+#### The test acquires a blind spot it did not start with
+
+The first mode describes a test that was wrong from the start. This one describes a test that was independent and stopped being so, because each disagreement was settled in the code's favour.
+
+`FieldSchema::absent` records what the game engine holds for a field a file omits, and it is populated from the audit pages under `docs/src/formats/`. A check compares each reader's fallback against it. That check is worth more than a round-trip precisely because its two sides come from different places and can therefore disagree.
+
+`Utd`'s `Invulnerable` fell back to the file's `Plot` value. The schema entry was changed to match, on the reasoning that the reader looked right. It was not: the engine reads `Invulnerable` before it reads `Plot`, so its fallback sees the constructor's zero and never the file's value, which is what the page says. Every disagreement settled that way turns one more entry into a copy of the reader, and the check quietly becomes a comparison between the code and itself.
+
+When a check built on documentation disagrees with the code, the documentation decides, unless you can say from the documentation why it is wrong.
+
+#### Break it on purpose before you rely on it
+
+Reintroduce the defect, run the test, and confirm the assertion you expected is the one that fails. Four of the six cases above were caught this way and by nothing else. A test you have never seen fail has not yet earned anything.
+
+When a check depends on two things, break each one separately. A grouping keyed on both a field's path and its reason had to fail differently for each half; that is what made the key defensible rather than merely plausible.
+
+None of this argues for writing more tests. It argues for knowing what the ones you have looked at.
 
 ### The Reserved Field Rule
 

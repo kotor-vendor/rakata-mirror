@@ -184,6 +184,10 @@ impl Default for FacFaction {
     fn default() -> Self {
         Self {
             name: String::new(),
+            // Reads a literal 0 on the save-load path. The 0xFFFFFFFF this
+            // used to substitute belongs to the fresh-game seeding path, which
+            // hardcodes it for every faction it creates from repute.2da. A
+            // value from a different code path entirely, not this one.
             parent_id: u32::MAX,
             // The engine's load-time default for a missing field.
             global: true,
@@ -195,7 +199,7 @@ impl FacFaction {
     fn from_struct(structure: &GffStruct) -> Self {
         Self {
             name: get_string(structure, "FactionName").unwrap_or_default(),
-            parent_id: get_u32(structure, "FactionParentID").unwrap_or(u32::MAX),
+            parent_id: get_u32(structure, "FactionParentID").unwrap_or(0),
             global: get_bool(structure, "FactionGlobal").unwrap_or(true),
         }
     }

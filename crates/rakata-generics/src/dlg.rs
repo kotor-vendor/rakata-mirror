@@ -312,7 +312,10 @@ impl DlgNode {
             // downstream was masking the difference.
             plot_index: get_i32(s, "PlotIndex").unwrap_or(0),
             plot_xp_percentage: get_f32(s, "PlotXPPercentage").unwrap_or(0.0),
-            delay: get_u32(s, "Delay").unwrap_or(u32::MAX),
+            // Reads a literal 0. The 0xFFFFFFFF this used to substitute is the
+            // sentinel that redirects a PRESENT Delay to the root
+            // DelayEntry/DelayReply, not what an absent one resolves to.
+            delay: get_u32(s, "Delay").unwrap_or(0),
             fade_type: get_u8(s, "FadeType").unwrap_or(0),
             fade_color,
             fade_delay: get_f32(s, "FadeDelay").unwrap_or(0.0),
@@ -323,7 +326,10 @@ impl DlgNode {
             animations,
             listener: get_string(s, "Listener").unwrap_or_default(),
             camera_angle: get_u32(s, "CameraAngle").unwrap_or(0),
-            camera_id: get_i32(s, "CameraID").unwrap_or(-1),
+            // Reads a literal 0. The -1 this used to substitute is what the
+            // engine forces downstream when CameraAngle != 6, a post-read
+            // correction rather than the read's own default.
+            camera_id: get_i32(s, "CameraID").unwrap_or(0),
             cam_height_offset: get_f32(s, "CamHeightOffset").unwrap_or(0.0),
             tar_height_offset: get_f32(s, "TarHeightOffset").unwrap_or(0.0),
             camera_animation: get_u16(s, "CameraAnimation").unwrap_or(0),

@@ -477,8 +477,15 @@ impl Utc {
             // utc.md: `MovementRate` falls back to the `WalkRate` label, the
             // same legacy-label shape as `Plot`/`Invulnerable`. Reading `0`
             // for an absent field claimed a real `creaturespeed.2da` row.
-            // What the pair resolves to when NEITHER label is present is not
-            // documented, so that fallback stays unaudited.
+            // `WalkRate` is attempted only when `MovementRate` was absent; if
+            // it was present the `WalkRate` read is skipped outright rather
+            // than defaulted, so the two are not symmetric.
+            //
+            // A resolved value of exactly `7` is a sentinel: it sends the
+            // engine to an `appearance.2da` name lookup instead of a direct
+            // row index. Unreachable from the both-absent path, which lands on
+            // `0`, but it makes an edit to this field able to change which
+            // table the engine consults rather than only which row.
             movement_rate: get_u8(root, "MovementRate")
                 .or_else(|| get_i32(root, "WalkRate").and_then(|v| u8::try_from(v).ok()))
                 .unwrap_or(0),
@@ -2509,6 +2516,38 @@ mod tests {
             vec![7, 9],
             "the sentinel entry and the one with no Spell should both be gone"
         );
+    }
+
+    /// `MovementRate` and `WalkRate` in all three presence combinations.
+    ///
+    /// `utc.md` gives a two-label fallback with an asymmetry that is easy to
+    /// get half right: `WalkRate` is attempted only when `MovementRate` was
+    /// absent, and skipped outright rather than defaulted when it was present.
+    /// A check that only exercised the both-absent case would pass on a reader
+    /// that ignored `WalkRate` entirely.
+    #[test]
+    fn movement_rate_resolves_across_every_presence_combination() {
+        let build = |movement: Option<u8>, walk: Option<i32>| {
+            let mut gff = Gff::new(*b"UTC ", GffStruct::new(0));
+            if let Some(v) = movement {
+                upsert_field(&mut gff.root, "MovementRate", GffValue::UInt8(v));
+            }
+            if let Some(v) = walk {
+                upsert_field(&mut gff.root, "WalkRate", GffValue::Int32(v));
+            }
+            Utc::from_gff(&gff).expect("a UTC with no required fields parses")
+        };
+
+        // Present wins, and the WalkRate value must not leak into it.
+        assert_eq!(build(Some(3), Some(9)).movement_rate, 3);
+        // Absent falls back to the WalkRate label.
+        assert_eq!(build(None, Some(9)).movement_rate, 9);
+        // Neither present resolves to the constructed zero.
+        assert_eq!(build(None, None).movement_rate, 0);
+        // The file's own WalkRate is still projected faithfully, because the
+        // typed view models the labels the file carries; the engine collapsing
+        // them into one member is resolution and happens elsewhere.
+        assert_eq!(build(Some(3), Some(9)).walkrate_id, 9);
     }
 
     #[test]

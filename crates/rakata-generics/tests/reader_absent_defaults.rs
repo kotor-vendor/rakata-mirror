@@ -88,7 +88,7 @@ use support::populated_gff;
 /// zero into coverage.
 const POPULATED: &[(&str, usize)] = &[
     ("Are", 68),
-    ("Dlg", 0),
+    ("Dlg", 60),
     ("Fac", 0),
     ("Git", 0),
     ("Ifo", 0),

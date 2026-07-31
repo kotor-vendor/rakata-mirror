@@ -62,7 +62,7 @@ The engine strictly validates parameters when loading a `.utc` file. Improper fo
 | **Perception Faults** | A non-PC `PerceptionRange` initiates a read against `appearance.2da` for `PERCEPTIONDIST`. Failing to resolve this distance fails the entire creature load (Engine Error `0x5f5`). |
 | **Movement Fallbacks** | If a unique `MovementRate` isn't declared, the engine logic falls back directly to default `WalkRate` parameters. |
 | **Hard Clamping** | The engine strictly limits specific numeric bounds upon load: `Gender` is clamped structurally at a maximum of `4`, and `GoodEvil` is fiercely clamped so that it cannot exceed `100`. |
-| **Appearance Shifting** | If `Appearance_Head` is `0`, the engine overrides it to `1` to prevent rendering bugs. |
+| **Appearance Shifting** | If `Appearance_Head` is `0`, the engine overrides it to `1` to prevent rendering bugs. This correction checks the *resolved* value only, never whether the field was actually present -- so it fires identically whether the `0` came from an explicit GFF byte or from an absent field's carried-over default. That matters in practice: `Appearance_Head` is present in only 1 of 1958 vanilla `.utc` files. The other 1957 carry over the constructor's own default of `0`, which the correction then bumps to `1` every time -- there is no way for a creature to end up stored at `0`, whether the omission is universal (as it is in practice) or the field is explicitly zeroed. |
 
 #### Save-Game Snapshot Fields
 
@@ -83,7 +83,7 @@ The remaining snapshot fields weren't individually re-verified for blueprint-pat
 |---|---|
 | `RefSaveThrow`, `WillSaveThrow`, `FortSaveThrow` | Computed saving-throw totals (base + ability modifier + active effects). Distinct from the template's ignored `SaveWill` / `SaveFortitude` dead fields. |
 | `ArmorClass` | Computed AC snapshot. |
-| `Experience`, `Gold` | Runtime progression. |
+| `Experience`, `Gold` | Runtime progression. `Experience` is present in 0 of 1958 vanilla `.utc` files -- every creature in the game omits it, and every one of them carries over the constructor's default of `0`. That carried-over `0` is then passed through `SetExperience`, which refuses to *lower* a creature's XP (it compares the incoming value against the member's current value and only stores it if the incoming value isn't smaller); since both sides of that comparison are `0` at this point, the call is a harmless no-op and `Experience` settles at `0` for every vanilla creature. No sentinel range exists for this field -- it's a plain, uncapped counter. |
 | `AIState`, `NotReorienting` | Runtime behaviour and orientation state. Both are confirmed genuinely read on the blueprint path too (see "Identity, Appearance, and State Fields" below), unconditional carry-over for each. |
 | `MClassLevUpIn` | Multiclass level-up bookkeeping (`class_count - 1`). |
 

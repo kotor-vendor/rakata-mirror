@@ -106,8 +106,8 @@ struct Coverage {
 const POPULATED: &[Coverage] = &[
     Coverage {
         view: "Are",
-        comparable: 68,
-        examined: 68,
+        comparable: 119,
+        examined: 151,
     },
     Coverage {
         view: "Dlg",

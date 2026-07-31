@@ -1,0 +1,62 @@
+# Testing
+
+How this workspace tests its parsers, and what to check before you trust a result.
+
+## Strategy
+
+We use a gray-box approach: white-box knowledge of the game engine, gathered from the audits under [`formats/`](formats/index.md), is used to build strictly-validated black-box tests. Tests target how the engine actually behaves, not a mock of it.
+
+When you add a new format, include:
+
+*   **Fixture-backed tests.** Full round-trip coverage over synthetic files in `fixtures/`. Never commit real game assets; run `cargo test --test gen_fixtures -- --ignored` to generate them. Byte-exact round-trip assertions are the bar for any format the engine reads byte for byte.
+*   **Mutation tests.** A pass confirming the parser rejects malformed and truncated input without panicking, usually through `corruption_matrix.rs`.
+*   **Module documentation.** A rustdoc block showing the format layout.
+
+Reference a fixture with `concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/name.ext")` rather than a path relative to the source file, so moving the file does not break it.
+
+## Ask what a passing test proved
+
+A test that passes has not necessarily checked anything. Before you trust one, ask what it compared and against what. Three failure modes come up often enough in this codebase to be worth naming, and each one produces a pass that looks exactly like a real one.
+
+### The test repeats the code's mistake
+
+If you write a test from the same understanding that produced the implementation, it confirms the two agree. It does not confirm either is right.
+
+The minigame types read their enemy and obstacle lists off the wrong parent. The reader had it wrong, the module diagram in `are.rs` had it wrong, and the round-trip test had it wrong, because one person wrote all three from one reading of the format. Three sources agreeing was a single mistake stored three times, and every enemy and obstacle in the game parsed as absent for as long as the type existed.
+
+Real game files were the only source that could disagree, because they are the only one nobody on this project wrote.
+
+### The test never reaches what it checks
+
+The test runs, reports success, and never touches its subject. To catch this, make the test prove it got somewhere rather than prove it found nothing wrong. Count what it examined and assert that count is not zero.
+
+These all shipped:
+
+*   `cargo test <filter>` prints `test result: ok` when the filter matches no tests at all. Use `scripts/test-filter.sh`, which fails when a filter matches nothing.
+*   A value comparison walked one side's fields and skipped any label the other side lacked. Renaming a field on both sides passed.
+*   Schema checks recurse only where an entry declares child fields, so anything below an entry that declares none was never visited. Three separate checks did this independently, which is why `gff_schema::walk` now descends by default and stopping at the top level is what you ask for.
+*   A test for diagnostic grouping hit a type-mismatch rule first and returned before it reached the grouping.
+*   A check written to catch skipped levels built its input with `Default::default()`, whose lists are empty, so it stopped above every level it existed to cover.
+*   A coverage check on `Git` built its input from the schema, which filled `UseTemplates` with an arbitrary non-zero value. That flag selects between two forms of the file, so every run took the same branch and the seven `Saved*` types were never called.
+
+That last one deserves care, because unlike the others it leaves no trace: nothing is missing, nothing is empty, and the walk completes normally. It goes one way at a fork, and the other way is invisible.
+
+Three of these share a cause worth stating on its own. **A generated fixture exercises only what its generator produced.** Child fields it does not build, lists it leaves empty, and branches it does not select are all outside the test's reach, and none of them look like gaps from inside the test.
+
+### The test acquires a blind spot it did not start with
+
+The first mode describes a test that was wrong from the start. This one describes a test that was independent and stopped being so, because each disagreement was settled in the code's favour.
+
+`FieldSchema::absent` records what the game engine holds for a field a file omits, and it is populated from the audit pages under `docs/src/formats/`. A check compares each reader's fallback against it. That check is worth more than a round-trip precisely because its two sides come from different places and can therefore disagree.
+
+`Utd`'s `Invulnerable` fell back to the file's `Plot` value. The schema entry was changed to match, on the reasoning that the reader looked right. It was not: the engine reads `Invulnerable` before it reads `Plot`, so its fallback sees the constructor's zero and never the file's value, which is what the page says. Every disagreement settled that way turns one more entry into a copy of the reader, and the check quietly becomes a comparison between the code and itself.
+
+When a check built on documentation disagrees with the code, the documentation decides, unless you can say from the documentation why it is wrong.
+
+### Break it on purpose before you rely on it
+
+Reintroduce the defect, run the test, and confirm the assertion you expected is the one that fails. Four of the six cases above were caught this way and by nothing else. A test you have never seen fail has not yet earned anything.
+
+When a check depends on two things, break each one separately. A grouping keyed on both a field's path and its reason had to fail differently for each half; that is what made the key defensible rather than merely plausible.
+
+None of this argues for writing more tests. It argues for knowing what the ones you have looked at.

@@ -4,6 +4,7 @@
   - [Goals & Roadmap](roadmap.md)
   - [Architecture](architecture.md)
   - [Contributing](contributing.md)
+  - [Testing](testing.md)
   - [Legal & Licenses](legal.md)
 
 - [Format Specifications](formats/index.md)

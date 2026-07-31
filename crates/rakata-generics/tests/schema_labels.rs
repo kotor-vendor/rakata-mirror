@@ -9,26 +9,21 @@
 //! (21). Both are truncations the engine performs and the schema did not.
 
 use rakata_formats::gff::GffLabel;
-use rakata_formats::gff_schema::{FieldSchema, GffSchema};
+use rakata_formats::gff_schema::{walk, GffSchema};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
-/// Walks a schema and its nested children, reporting labels no GFF can hold.
-fn oversized(schema: &'static [FieldSchema], out: &mut Vec<&'static str>) {
-    for field in schema {
-        if GffLabel::new(field.label).is_err() {
-            out.push(field.label);
-        }
-        if let Some(children) = field.children {
-            oversized(children, out);
-        }
-    }
-}
-
-/// Collects the offending labels for one typed view.
+/// Collects the offending labels for one typed view, at every depth.
+///
+/// Uses [`walk`] rather than its own recursion. It had one, which descended
+/// correctly, but a second implementation of the canonical descent is the
+/// parallel-definition shape that lets two walkers disagree about what
+/// "every entry" means. One walker, one answer.
 fn offenders<T: GffSchema>() -> Vec<&'static str> {
-    let mut out = Vec::new();
-    oversized(T::schema(), &mut out);
-    out
+    walk(T::schema())
+        .into_iter()
+        .filter(|entry| GffLabel::new(entry.field.label).is_err())
+        .map(|entry| entry.field.label)
+        .collect()
 }
 
 #[test]

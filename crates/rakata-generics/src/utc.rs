@@ -1025,11 +1025,25 @@ impl UtcSpecialAbility {
     }
 }
 
+/// The `Spell` value that means "no power here".
+///
+/// `ReadSpellsFromGff` skips a `KnownList0` entry whose `Spell` resolves to
+/// this, appending nothing, so it is a drop marker rather than a value to
+/// load. An absent `Spell` resolves to it too, which is why both cases take
+/// the same branch.
+const SPELL_ABSENT: u16 = 0xFFFF;
+
 fn parse_known_list(structure: &GffStruct, label: &'static str) -> Result<Vec<u16>, UtcError> {
     match structure.field(label) {
+        // A power whose `Spell` is absent, or explicitly the `0xFFFF`
+        // sentinel, is dropped by the engine rather than loaded at some
+        // default: `ReadSpellsFromGff` never appends the entry. Defaulting to
+        // `0` and pushing it invented a power the creature does not have, and
+        // `0` is a real `spells.2da` row rather than a harmless placeholder.
         Some(GffValue::List(power_structs)) => Ok(power_structs
             .iter()
-            .map(|power_struct| get_u16(power_struct, "Spell").unwrap_or(0))
+            .filter_map(|power_struct| get_u16(power_struct, "Spell"))
+            .filter(|spell| *spell != SPELL_ABSENT)
             .collect::<Vec<_>>()),
         Some(_) => Err(UtcError::TypeMismatch {
             field: label,
@@ -1297,7 +1311,7 @@ static FEAT_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
     label: "Feat",
     expected_type: GffType::UInt16,
     life: FieldLife::Live,
-    required: false,
+    required: true,
     absent: AbsentDefault::Unverified,
     children: None,
     constraint: None,
@@ -1308,7 +1322,7 @@ static SKILL_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
     label: "Rank",
     expected_type: GffType::UInt8,
     life: FieldLife::Live,
-    required: false,
+    required: true,
     absent: AbsentDefault::Unverified,
     children: None,
     constraint: None,
@@ -1320,7 +1334,7 @@ static SPEC_ABILITY_LIST_CHILDREN: &[FieldSchema] = &[
         label: "Spell",
         expected_type: GffType::UInt16,
         life: FieldLife::Live,
-        required: false,
+        required: true,
         absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
@@ -1351,7 +1365,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         label: "InventoryRes",
         expected_type: GffType::ResRef,
         life: FieldLife::Live,
-        required: false,
+        required: true,
         absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
@@ -1418,7 +1432,7 @@ static EQUIP_ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         label: "EquippedRes",
         expected_type: GffType::ResRef,
         life: FieldLife::Live,
-        required: false,
+        required: true,
         absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
@@ -2461,6 +2475,41 @@ mod tests {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/test.utc"
     ));
+
+    /// A power entry the engine would drop must not survive the read.
+    ///
+    /// `ReadSpellsFromGff` appends nothing for an entry whose `Spell` is absent
+    /// or holds the `0xFFFF` sentinel. Defaulting it to `0` and pushing anyway
+    /// invented a power the creature does not have, and `0` names a real
+    /// `spells.2da` row rather than an obviously-empty one.
+    #[test]
+    fn known_list_drops_the_entries_the_engine_never_appends() {
+        let entry = |spell: Option<u16>| {
+            let mut s = GffStruct::new(3);
+            if let Some(value) = spell {
+                upsert_field(&mut s, "Spell", GffValue::UInt16(value));
+            }
+            s
+        };
+        let mut list = GffStruct::new(0);
+        upsert_field(
+            &mut list,
+            "KnownList0",
+            GffValue::List(vec![
+                entry(Some(7)),
+                entry(Some(SPELL_ABSENT)),
+                entry(Some(9)),
+                entry(None),
+            ]),
+        );
+
+        let powers = parse_known_list(&list, "KnownList0").expect("a well-typed list parses");
+        assert_eq!(
+            powers,
+            vec![7, 9],
+            "the sentinel entry and the one with no Spell should both be gone"
+        );
+    }
 
     #[test]
     fn reads_core_utc_fields_from_fixture() {

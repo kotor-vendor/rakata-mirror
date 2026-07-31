@@ -330,7 +330,7 @@ mod tests {
 
     use super::*;
     use rakata_formats::gff::{GffField, GffLocalizedString};
-    use rakata_formats::gff_schema::GffType;
+    use rakata_formats::gff_schema::{AbsentDefault, GffType};
 
     fn make_struct(fields: Vec<(&str, GffValue)>) -> GffStruct {
         GffStruct {
@@ -354,6 +354,7 @@ mod tests {
             expected_type: GffType::String,
             life: FieldLife::Live,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -374,6 +375,7 @@ mod tests {
             expected_type: GffType::String,
             life: FieldLife::Live,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -390,6 +392,7 @@ mod tests {
             expected_type: GffType::String,
             life: FieldLife::Live,
             required: true,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -408,6 +411,7 @@ mod tests {
             expected_type: GffType::String,
             life: FieldLife::Live,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -429,6 +433,7 @@ mod tests {
                 expected_type: GffType::String,
                 life: FieldLife::ReadOnlyDead("test reason"),
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: None,
             },
@@ -437,6 +442,7 @@ mod tests {
                 expected_type: GffType::UInt32,
                 life: FieldLife::WriteOnlyDead("the engine assigns it at load"),
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: None,
             },
@@ -473,6 +479,7 @@ mod tests {
             expected_type: GffType::String,
             life,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         };
@@ -481,6 +488,7 @@ mod tests {
             expected_type: GffType::String,
             life: FieldLife::ReadOnlyDead(SHARED),
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -489,6 +497,7 @@ mod tests {
             expected_type: GffType::String,
             life: FieldLife::ReadOnlyDead(OTHER),
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -497,6 +506,7 @@ mod tests {
             expected_type: GffType::String,
             life: FieldLife::ReadOnlyDead(SHARED),
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -507,6 +517,7 @@ mod tests {
             expected_type: GffType::List,
             life: FieldLife::Live,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: Some(children),
             constraint: None,
         };
@@ -570,6 +581,7 @@ mod tests {
             expected_type: GffType::String,
             life: FieldLife::ReadOnlyDead("test reason"),
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -587,6 +599,7 @@ mod tests {
             expected_type: GffType::String,
             life: FieldLife::Live,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -601,6 +614,7 @@ mod tests {
             expected_type: GffType::String,
             life: FieldLife::Live,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -623,6 +637,7 @@ mod tests {
             expected_type: GffType::LocalizedString,
             life: FieldLife::Live,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -646,6 +661,7 @@ mod tests {
                 expected_type: GffType::String,
                 life: FieldLife::Live,
                 required: true,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: None,
             },
@@ -654,6 +670,7 @@ mod tests {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: None,
             },
@@ -679,6 +696,7 @@ mod tests {
             expected_type: GffType::ResRef,
             life: FieldLife::Live,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -687,6 +705,7 @@ mod tests {
             expected_type: GffType::List,
             life: FieldLife::Live,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: Some(child_schema),
             constraint: None,
         }];
@@ -725,6 +744,7 @@ mod tests {
             expected_type: GffType::Int32,
             life: FieldLife::Live,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -733,6 +753,7 @@ mod tests {
             expected_type: GffType::Struct,
             life: FieldLife::Live,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: Some(child_schema),
             constraint: None,
         }];
@@ -761,6 +782,7 @@ mod tests {
             expected_type: GffType::Single,
             life: FieldLife::Live,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: None,
             constraint: None,
         }];
@@ -769,6 +791,7 @@ mod tests {
             expected_type: GffType::List,
             life: FieldLife::Live,
             required: false,
+            absent: AbsentDefault::Unverified,
             children: Some(child_schema),
             constraint: None,
         }];
@@ -803,6 +826,7 @@ mod tests {
                 expected_type: GffType::Int32,
                 life: FieldLife::Live,
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 100)),
             },
@@ -811,6 +835,7 @@ mod tests {
                 expected_type: GffType::Int32,
                 life: FieldLife::Live,
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 100)),
             },
@@ -819,6 +844,7 @@ mod tests {
                 expected_type: GffType::Single,
                 life: FieldLife::Live,
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: Some(FieldConstraint::RangeFloat(-1.0, 1.0)),
             },
@@ -827,6 +853,7 @@ mod tests {
                 expected_type: GffType::Single,
                 life: FieldLife::Live,
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: Some(FieldConstraint::RangeFloat(-1.0, 1.0)),
             },

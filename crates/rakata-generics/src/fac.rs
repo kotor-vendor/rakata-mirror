@@ -30,7 +30,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{get_bool, get_string, get_u32, upsert_field};
 use rakata_formats::{
-    gff_schema::{FieldLife, FieldSchema, GffSchema, GffType},
+    gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue,
 };
 use thiserror::Error;
@@ -381,6 +381,7 @@ impl GffSchema for Fac {
                 expected_type: GffType::String,
                 life: FieldLife::Live,
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: None,
             },
@@ -389,6 +390,7 @@ impl GffSchema for Fac {
                 expected_type: GffType::UInt32,
                 life: FieldLife::Live,
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: None,
             },
@@ -397,6 +399,7 @@ impl GffSchema for Fac {
                 expected_type: GffType::UInt16,
                 life: FieldLife::Live,
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: None,
             },
@@ -407,6 +410,7 @@ impl GffSchema for Fac {
                 expected_type: GffType::UInt32,
                 life: FieldLife::Live,
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: None,
             },
@@ -415,6 +419,7 @@ impl GffSchema for Fac {
                 expected_type: GffType::UInt32,
                 life: FieldLife::Live,
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: None,
             },
@@ -423,6 +428,7 @@ impl GffSchema for Fac {
                 expected_type: GffType::UInt32,
                 life: FieldLife::Live,
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: None,
             },
@@ -433,6 +439,7 @@ impl GffSchema for Fac {
                 expected_type: GffType::List,
                 life: FieldLife::Live,
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: Some(FACTION_CHILDREN),
                 constraint: None,
             },
@@ -441,6 +448,7 @@ impl GffSchema for Fac {
                 expected_type: GffType::List,
                 life: FieldLife::Live,
                 required: false,
+                absent: AbsentDefault::Unverified,
                 children: Some(REP_CHILDREN),
                 constraint: None,
             },

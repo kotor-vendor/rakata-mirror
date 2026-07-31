@@ -2,7 +2,7 @@
 
 use rakata_core::ResRef;
 use rakata_formats::{
-    gff_schema::{FieldLife, FieldSchema, GffType},
+    gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffType},
     GffLocalizedString, GffStruct, GffValue,
 };
 
@@ -74,6 +74,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt32,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },
@@ -82,6 +83,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::ResRef,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },
@@ -90,6 +92,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },
@@ -98,6 +101,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },
@@ -106,6 +110,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },
@@ -114,6 +119,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },
@@ -122,6 +128,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },
@@ -130,6 +137,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },

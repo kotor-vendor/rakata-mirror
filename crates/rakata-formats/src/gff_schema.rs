@@ -118,6 +118,136 @@ pub enum FieldLife {
     WriteOnlyDead(&'static str),
 }
 
+/// A constant the engine resolves an absent field to.
+///
+/// Const-constructible so it can sit in the `static` schema tables, which is
+/// why it does not reuse [`GffValue`] (whose string variants own a `String`).
+///
+/// Deliberately narrower than [`GffType`]: there is no `UInt64`, `Int64`,
+/// `Double` or `Binary` variant because no audited page reports a default for
+/// one. Add the variant when a page does, rather than picking an encoding for
+/// a case nobody has traced.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DefaultValue {
+    /// `BYTE`, and the usual home for a documented boolean default.
+    UInt8(u8),
+    /// `CHAR`.
+    Int8(i8),
+    /// `WORD`.
+    UInt16(u16),
+    /// `SHORT`.
+    Int16(i16),
+    /// `DWORD`. Also carries sentinels such as `OBJECT_INVALID`.
+    UInt32(u32),
+    /// `INT`.
+    Int32(i32),
+    /// `FLOAT`.
+    Single(f32),
+    /// The text a `CExoString` or `CResRef` resolves to.
+    ///
+    /// Usually `""`, but not always: a door's fifteen script slots are seeded
+    /// with the literal `"default"` before any read runs, which is the
+    /// mechanism behind the `traps.2da` hook fallback.
+    Text(&'static str),
+    /// A `CExoLocString` with no strref and no substrings.
+    EmptyLocalizedString,
+    /// A list with no elements.
+    EmptyList,
+    /// `Vector`.
+    Vector3([f32; 3]),
+    /// `Quaternion`.
+    Vector4([f32; 4]),
+}
+
+impl DefaultValue {
+    /// Returns whether `value` is what this default describes.
+    ///
+    /// Text compares against strings and resrefs alike, since the engine's
+    /// seeded value is the same literal either way. Floats compare bitwise
+    /// rather than by tolerance: both sides originate as a literal from an
+    /// audited page, so a mismatch is a wrong constant rather than drift.
+    pub fn matches(&self, value: &GffValue) -> bool {
+        match (self, value) {
+            (DefaultValue::UInt8(a), GffValue::UInt8(b)) => a == b,
+            (DefaultValue::Int8(a), GffValue::Int8(b)) => a == b,
+            (DefaultValue::UInt16(a), GffValue::UInt16(b)) => a == b,
+            (DefaultValue::Int16(a), GffValue::Int16(b)) => a == b,
+            (DefaultValue::UInt32(a), GffValue::UInt32(b)) => a == b,
+            (DefaultValue::Int32(a), GffValue::Int32(b)) => a == b,
+            (DefaultValue::Int32(a), GffValue::StrRef(b)) => *a == b.raw(),
+            (DefaultValue::Single(a), GffValue::Single(b)) => a.to_bits() == b.to_bits(),
+            (DefaultValue::Text(a), GffValue::String(b)) => a == b,
+            (DefaultValue::Text(a), GffValue::ResRef(b)) => b == a,
+            (DefaultValue::EmptyLocalizedString, GffValue::LocalizedString(b)) => {
+                b.string_ref.is_invalid() && b.substrings.is_empty()
+            }
+            (DefaultValue::EmptyList, GffValue::List(b)) => b.is_empty(),
+            (DefaultValue::Vector3(a), GffValue::Vector3(b)) => {
+                a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits())
+            }
+            (DefaultValue::Vector4(a), GffValue::Vector4(b)) => {
+                a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits())
+            }
+            _ => false,
+        }
+    }
+}
+
+/// What the engine holds for a label the file does not carry.
+///
+/// The two audited variants describe different engine mechanisms and read
+/// differently in a diagnostic, so they stay apart. They behave identically
+/// for everything this codebase does with them, because a typed view is always
+/// built from bytes and never loaded onto an object that already holds state:
+/// there is no prior value for a carry-over to carry. Both therefore reduce to
+/// "compare against this constant" for the omit rule and the reader guard,
+/// which is why those share one code path over [`Self::value`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AbsentDefault {
+    /// The loader stamps this constant whether or not the field was present.
+    ///
+    /// Overwrites whatever the object already held, which is what makes it
+    /// distinct from [`Self::Constructed`] rather than a rewording of it. A
+    /// placeable's trap flags are the clear case: the constructor arms all
+    /// three, and the read stamps `0` over them regardless.
+    Stamped(DefaultValue),
+    /// The loader leaves the object's own value alone; this is what a freshly
+    /// constructed one holds.
+    ///
+    /// Reporting the mechanism without the value would leave the question
+    /// open, so the constructed value is part of the answer rather than a
+    /// footnote to it.
+    Constructed(DefaultValue),
+    /// Audited, and the value is a function of a sibling field.
+    ///
+    /// No payload on purpose. Encoding the derivation would mean a small
+    /// expression language in a static table to serve two fields, when the
+    /// readers already do it in a line or two with the siblings in scope
+    /// (`MaxCharges` reuses whatever `Charges` resolved to; `MovementRate`
+    /// falls back to `WalkRate`). What the schema needs to say is that the
+    /// value is known, is not a constant, and must never be omitted on write.
+    Derived,
+    /// Nobody has traced what the engine does without this field.
+    ///
+    /// A terminal state, not a gap to be embarrassed about: it is what lets
+    /// the audited entries be trusted. A writer must emit an unverified field,
+    /// since omitting it would bet on a substitution nobody has checked.
+    Unverified,
+}
+
+impl AbsentDefault {
+    /// The constant the engine ends up holding, when it is one.
+    ///
+    /// `None` for [`Self::Derived`] and [`Self::Unverified`], which is what
+    /// keeps both out of the omit rule and out of the reader guard.
+    pub fn value(&self) -> Option<DefaultValue> {
+        match self {
+            AbsentDefault::Stamped(v) | AbsentDefault::Constructed(v) => Some(*v),
+            AbsentDefault::Derived | AbsentDefault::Unverified => None,
+        }
+    }
+}
+
 /// Schema definition for a single GFF field.
 ///
 /// Describes a field that can legitimately appear in a particular GFF
@@ -155,6 +285,19 @@ pub struct FieldSchema {
     /// stays a `bool`: one audited failure mode is not two, and until there
     /// are more the type costs nothing to widen later.
     pub required: bool,
+    /// What the engine holds when a file omits this label.
+    ///
+    /// Populated from the audited format pages only. The point of sourcing it
+    /// from documentation rather than from the reader is that it can then
+    /// disagree with the reader, which is the whole value of the guard built
+    /// on it: a round-trip check compares a reader against a writer that
+    /// shares its constants, so both being wrong together looks green.
+    ///
+    /// Per view, so the same label can resolve differently for different
+    /// consumers. It does: an absent `TrapDetectable` is `1` on a door and `0`
+    /// on a trigger, because a door carries its constructed value over while
+    /// a trigger's read stamps a literal.
+    pub absent: AbsentDefault,
     /// Sub-schema for List elements or Struct children. `None` for leaf fields.
     ///
     /// When present, validation recurses into each list element or the inner
@@ -184,7 +327,7 @@ pub enum FieldConstraint {
 /// # Example
 ///
 /// ```
-/// use rakata_formats::gff_schema::{FieldLife, FieldSchema, GffSchema, GffType};
+/// use rakata_formats::gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffSchema, GffType};
 ///
 /// struct MyType;
 ///
@@ -196,6 +339,7 @@ pub enum FieldConstraint {
 ///                 expected_type: GffType::String,
 ///                 life: FieldLife::Live,
 ///                 required: false,
+///                 absent: AbsentDefault::Unverified,
 ///                 children: None,
 ///                 constraint: None,
 ///             },
@@ -292,6 +436,63 @@ mod tests {
     }
 
     #[test]
+    fn text_default_matches_strings_and_resrefs_alike() {
+        // A door's script slots are seeded with this literal, and the same
+        // seeded value reaches us as a CExoString on one field and a CResRef
+        // on another, so one default has to answer for both spellings.
+        let seeded = DefaultValue::Text("default");
+        assert!(seeded.matches(&GffValue::String("default".into())));
+        assert!(seeded.matches(&GffValue::resref_lit("default")));
+        assert!(!seeded.matches(&GffValue::String(String::new())));
+        assert!(!DefaultValue::Text("").matches(&GffValue::resref_lit("default")));
+    }
+
+    #[test]
+    fn a_default_does_not_match_across_types() {
+        // `0` as a BYTE and `0` as an INT are different answers about what the
+        // loader holds, so the guard built on this must not accept either for
+        // the other.
+        assert!(DefaultValue::UInt8(0).matches(&GffValue::UInt8(0)));
+        assert!(!DefaultValue::UInt8(0).matches(&GffValue::Int32(0)));
+        assert!(!DefaultValue::Int32(0).matches(&GffValue::UInt8(0)));
+    }
+
+    #[test]
+    fn sentinel_defaults_are_distinguishable_from_zero() {
+        // The two that would silently pass a comparison written against zero.
+        assert!(DefaultValue::UInt8(0xFF).matches(&GffValue::UInt8(0xFF)));
+        assert!(!DefaultValue::UInt8(0xFF).matches(&GffValue::UInt8(0)));
+        assert!(DefaultValue::Single(-1.0).matches(&GffValue::Single(-1.0)));
+        assert!(!DefaultValue::Single(-1.0).matches(&GffValue::Single(0.0)));
+    }
+
+    #[test]
+    fn empty_localized_string_needs_both_halves_empty() {
+        let mut carries_a_strref = GffLocalizedString::new(StrRef::from_raw(42));
+        assert!(!DefaultValue::EmptyLocalizedString
+            .matches(&GffValue::LocalizedString(carries_a_strref.clone())));
+        carries_a_strref.string_ref = StrRef::invalid();
+        assert!(DefaultValue::EmptyLocalizedString
+            .matches(&GffValue::LocalizedString(carries_a_strref)));
+    }
+
+    #[test]
+    fn only_the_audited_variants_yield_a_value_to_compare() {
+        // What keeps Derived and Unverified out of both the omit rule and the
+        // reader guard: neither can produce a constant to compare against.
+        assert_eq!(
+            AbsentDefault::Stamped(DefaultValue::UInt8(0)).value(),
+            Some(DefaultValue::UInt8(0))
+        );
+        assert_eq!(
+            AbsentDefault::Constructed(DefaultValue::UInt8(1)).value(),
+            Some(DefaultValue::UInt8(1))
+        );
+        assert_eq!(AbsentDefault::Derived.value(), None);
+        assert_eq!(AbsentDefault::Unverified.value(), None);
+    }
+
+    #[test]
     fn gff_schema_trait_is_implementable() {
         struct TestType;
         impl GffSchema for TestType {
@@ -301,6 +502,7 @@ mod tests {
                     expected_type: GffType::String,
                     life: FieldLife::Live,
                     required: false,
+                    absent: AbsentDefault::Unverified,
                     children: None,
                     constraint: None,
                 }]

@@ -1,7 +1,7 @@
 //! Static camera entries in a GIT.
 
 use rakata_formats::{
-    gff_schema::{FieldLife, FieldSchema, GffType},
+    gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffType},
     GffStruct, GffValue,
 };
 
@@ -70,6 +70,7 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Int32,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },
@@ -78,6 +79,7 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Vector3,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },
@@ -86,6 +88,7 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Vector4,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },
@@ -94,6 +97,7 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },
@@ -102,6 +106,7 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },
@@ -110,6 +115,7 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },
@@ -118,6 +124,7 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
+        absent: AbsentDefault::Unverified,
         children: None,
         constraint: None,
     },

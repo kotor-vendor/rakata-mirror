@@ -43,13 +43,29 @@ The `LoadGIT` subroutine is a massive dispatcher. It evaluates 3 immediate root 
 
 *(The engine validates weather fields against the `.are` properties immediately during load).*
 
-Notably, `UseTemplates` itself has no save-writer path at all: `SaveGIT` never emits this field, confirmed by inspecting a real save file's `GIT` struct directly (no `UseTemplates` field present). Every save relies entirely on the loader's own hardcoded default of `0`.
+Notably, `UseTemplates` itself has no save-writer path at all: `SaveGIT` never emits this field, confirmed by inspecting a real save file's `GIT` struct directly (no `UseTemplates` field present) -- present in all 117 static `.git` files from a retail install, absent from all 940 saved GIT structs across a corpus of real saves. Every save relies entirely on the loader's own hardcoded default of `0`.
+
+> [!IMPORTANT]
+> **This is the highest-stakes absent-field question on this page, and it's now traced directly rather than inferred.** `LoadGIT` passes a literal `0` as the default argument at the `UseTemplates` read call site itself -- not a value carried over from a constructed field, and not a local seeded earlier in the function. `CResGFF::ReadFieldBYTE` confirms the general contract this implies: on an absent, wrongly-typed, or otherwise unresolvable field, it returns the caller's default argument verbatim, unmodified. That resolved `0` is then widened and forwarded into each of the ten list loaders that take it (creatures, items, doors, triggers, encounters, waypoints, sounds, placeables, stores, area effects; properties, maps, and placeable cameras don't take it -- they're always inline). Every dispatch site checked branches on an `== 0` test selecting the inline/full-snapshot path, with the `else` -- any nonzero byte, not specifically `1` -- selecting the template path. So the natural inference (saved GITs carry inline data and load successfully, therefore an absent flag must resolve to the inline branch) is **confirmed**, and confirmed by mechanism: the literal is `0`, the inline branch's own test is `== 0`, and the two line up exactly, not merely well enough to work by coincidence. Worth flagging precisely because the dispatch is `== 0` rather than `!= 1`: any nonzero absent-default would also have landed on the template branch, so this isn't a case where the exact value was interchangeable with other choices -- it happens to be the one value that also matches the general "absent BYTE defaults to 0" convention this loader uses elsewhere in the same function (`CurrentWeather`, `WeatherStarted`).
 
 > [!NOTE]
 > **The same schema serves two roles, and `UseTemplates` is the discriminator.**
 > A module's static `.git` sets `UseTemplates = 1`: each object element is a *sparse* placement that carries a `TemplateResRef`, and the engine loads the matching blueprint (`.utc`/`.utd`/`.utp`/`.utt`/...) and overlays the few instance fields the element holds. A **savegame** GIT (bundled inside `SAVEGAME.sav`) instead sets `UseTemplates = 0`: each element is a *full self-contained snapshot* read field by field, with no `TemplateResRef` and no blueprint load. A field missing from a `UseTemplates = 0` element resolves to the engine's hardcoded default, not to a blueprint. See the [Save Game Deep Dive](../../internals/save_deep_dive.md) for how savegames bundle and read these GITs.
 >
 > One object type is effectively savegame-only: area-of-effect objects (`AreaEffectList`) are runtime spell/ability effects with no template (note their absence from the GIT-006 `TemplateResRef` set below), so they appear in savegame GITs rather than static module layouts.
+
+#### Saved-Form Absent-Field Fallbacks: The Complete Set
+
+Across a corpus of 940 saved GIT structs from real save games, every reader fallback fires uniformly except for eight fields -- the only saved-form paths where a corpus scan actually caught the absent case in the wild. `UseTemplates` above is the highest-stakes of the eight. The rest were already traced and settled on their own format pages, not overlooked -- listed here so the full set is visible from one place:
+
+- `WaypointList.MapNote` / `MapNoteEnabled` -- both fall under the same two-gate mechanism: an absent `MapNote` silently discards the whole `HasMapNote`/`MapNoteEnabled`/`MapNote` trio, leaving the waypoint at its constructed defaults. See [UTW's "Map Note Two-Gate Pattern"](utw.md#core-structural-findings).
+- `Creature List.ClassList.KnownList0` -- an absent or empty list simply leaves that class with zero known powers, no abort; within a present list, a power that itself resolves to the `0xFFFF` sentinel is dropped entirely rather than stored as a zero power. See [UTC's per-class powers finding](utc.md#core-structural-findings).
+- `Creature List.ClassList.SpellsPerDayList` -- an absent list is a soft no-op, and only the first entry of a present list is ever applied. Same section as `KnownList0` above.
+- `Creature List.FeatList` -- an absent `Feat` on a present entry contributes nothing at all; a presence-chain abort scoped to that single list position, not a defaulted `0` feat. Same section as `KnownList0` above.
+- `TriggerList.PortraitId` -- an unconditional literal `0xFFFF`, routing to the string-`Portrait` branch. See [UTT's `PortraitId` finding](utt.md#core-structural-findings).
+- `Encounter List.SpawnPointList` -- only reloaded if present and non-empty; an absent list leaves the encounter's spawn points exactly as already built (empty, on a fresh encounter). See [UTE's "Structural List Omission"](ute.md#core-structural-findings).
+
+`Placeable List.PortraitId` was the one true gap among the eight (UTP's page never stated the field's own absent default, unlike its UTC/UTT siblings) -- now traced and closed, see [UTP's `PortraitId` finding](utp.md#core-structural-findings): the identical `0xFFFF` literal, same branch, same conclusion as Trigger.
 
 #### How Rakata Models the Two Forms
 

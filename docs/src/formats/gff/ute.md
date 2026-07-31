@@ -51,6 +51,26 @@ The actual blueprint-versus-instance fork lives two calls up, in `CSWSArea::Load
 
 Practically: the corpus-observed absence of these fields from every vanilla `.ute` is an authoring-tool habit, not an engine restriction. A hand-authored `.ute` carrying them would have every one read and applied on the ordinary template-load path. One authoring hazard worth flagging: `AreaList`'s read allocates its buffer using `AreaListMaxSize`, itself one of the fields read from the same struct just above it -- a file that supplies `AreaList` entries without a large enough `AreaListMaxSize` would size the destination buffer too small, with nothing in the loader stopping the read.
 
+#### Absent-Field Defaults
+
+Every scalar field `ReadEncounterFromGff`/`ReadEncounterScriptsFromGff` reads shares one idiom: the read call's own "default if absent" argument is the field's already-constructed value on the object, and the result is stored back with no visible branch on presence. Functionally this is a carry-over, not a fresh literal stamp, even though the assignment itself always executes -- an absent field always resolves to whatever a freshly constructed `CSWSEncounter` already held for that member:
+
+| Field | Constructed default carried over on absence |
+|---|---|
+| `LocalizedName` | Empty localized string |
+| `Active` | `true` -- the one boolean on this struct that constructs to nonzero; `Reset`/`PlayerOnly`/`Started`/`Exhausted` all construct to `false` |
+| `Reset` | `false` |
+| `ResetTime` | `60` |
+| `Respawns` | `0` |
+| `SpawnOption` | `0` |
+| `MaxCreatures` | `8` |
+| `RecCreatures` | `2` |
+| `PlayerOnly` | `false` |
+| `Faction` | `1` |
+| `OnEntered`, `OnExit`, `OnHeartbeat`, `OnExhausted`, `OnUserDefined` | Empty resref/script, all five read in that order with the identical mechanism |
+
+`XPosition`/`YPosition`/`ZPosition` follow the same self-default read, but with an extra step: the constructor sets the encounter's position to the origin via `SetPosition`, each coordinate is individually read against its own current value, and the assembled vector is then unconditionally passed through `SetPosition` again. So an absent position doesn't just leave the origin untouched in isolation -- it's carried over and then re-stamped, landing on the same origin either way. (This is the read `LoadEncounters`' own instance-level position override, mentioned above, layers on top of.)
+
 #### Core Structural Findings
 
 The engine rigorously evaluates geometric and spatial boundaries. Improper definitions break the spawn mapping algorithm. 

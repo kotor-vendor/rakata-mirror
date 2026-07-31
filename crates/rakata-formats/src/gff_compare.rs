@@ -466,6 +466,123 @@ impl LabelCensus {
     }
 }
 
+/// How often each path was absent, counted per occurrence rather than per
+/// file.
+///
+/// [`LabelCensus`] counts a label once per file, which answers "does the
+/// corpus carry this at all". It cannot answer how often a reader's absent
+/// fallback runs, because a label inside a list is present on some elements
+/// and absent on others and a file-level count collapses that to one bit. A
+/// corpus of two hundred creatures where one omits `ScriptHeartbeat` and a
+/// corpus where all two hundred omit it are the same file either way.
+///
+/// So the denominator here is the number of structs visited at the path's
+/// parent: the number of times the reader ran at all. A field on a list
+/// element gets one occasion per element.
+///
+/// Paths are label sequences with no list marker, matching
+/// [`SchemaEntry::path`](crate::gff_schema::SchemaEntry::path), so a schema
+/// entry looks up directly. A list and a struct both become the parent path of
+/// whatever hangs beneath them, which is the same nesting the schema's
+/// `children` tables use.
+#[derive(Debug, Clone, Default)]
+pub struct AbsenceCensus {
+    containers: BTreeMap<String, usize>,
+    present: BTreeMap<String, usize>,
+}
+
+/// How often one path's reader fallback would fire across a corpus.
+///
+/// Produced by [`AbsenceCensus::rate`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AbsenceRate {
+    /// Structs visited at the path's parent: how many times a reader at this
+    /// path would have run.
+    pub occasions: usize,
+    /// How many of those carried the label.
+    pub present: usize,
+}
+
+impl AbsenceRate {
+    /// Occasions where the label was missing and the fallback would fire.
+    #[must_use]
+    pub fn absent(&self) -> usize {
+        self.occasions.saturating_sub(self.present)
+    }
+
+    /// Absent occasions as a fraction of all occasions, `0.0` when the path
+    /// was never reached.
+    #[must_use]
+    #[allow(clippy::as_conversions)]
+    // CLIPPY: usize -> f64 for a reporting ratio. A corpus large enough to
+    // lose precision here would be several petabytes of GFF.
+    pub fn fraction(&self) -> f64 {
+        if self.occasions == 0 {
+            return 0.0;
+        }
+        self.absent() as f64 / self.occasions as f64
+    }
+}
+
+impl AbsenceCensus {
+    /// An empty census.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Folds one file's tree into the running counts.
+    pub fn observe(&mut self, root: &GffStruct) {
+        self.visit(root, String::new());
+    }
+
+    fn visit(&mut self, structure: &GffStruct, path: String) {
+        *self.containers.entry(path.clone()).or_default() += 1;
+        for field in &structure.fields {
+            let child = child_path(&path, field.label.as_str());
+            *self.present.entry(child.clone()).or_default() += 1;
+            match &field.value {
+                GffValue::Struct(inner) => self.visit(inner, child),
+                GffValue::List(elements) => {
+                    for element in elements {
+                        self.visit(element, child.clone());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// How often `path` was absent, or `None` when the corpus never reached
+    /// its parent.
+    ///
+    /// `None` is not the same as "always present" and not the same as "always
+    /// absent". It means no file in the corpus held a struct this field could
+    /// have appeared on, so the corpus says nothing about the field either
+    /// way. Ranking that as a 0% firing rate would read as evidence the
+    /// fallback never runs, which is exactly backwards.
+    #[must_use]
+    pub fn rate(&self, path: &[&str]) -> Option<AbsenceRate> {
+        let (leaf, parents) = path.split_last()?;
+        let parent_path = parents.join(".");
+        let occasions = *self.containers.get(&parent_path)?;
+        let full = child_path(&parent_path, leaf);
+        Some(AbsenceRate {
+            occasions,
+            present: self.present.get(&full).copied().unwrap_or(0),
+        })
+    }
+
+    /// How many structs the corpus held at `path`.
+    ///
+    /// The element count of a list, when `path` names one. Zero for a path the
+    /// corpus never held.
+    #[must_use]
+    pub fn occurrences(&self, path: &[&str]) -> usize {
+        self.containers.get(&path.join(".")).copied().unwrap_or(0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -740,5 +857,89 @@ mod wiring_tests {
 
         let paths: Vec<&str> = census.unmodelled().into_iter().map(|(p, _)| p).collect();
         assert!(paths.contains(&"Game.Thing"), "got {paths:?}");
+    }
+}
+
+#[cfg(test)]
+mod absence_tests {
+    use super::*;
+
+    /// One list of creatures, two of which carry `Tag` and one of which does
+    /// not, inside a root that also carries a top-level `Flag`.
+    fn creature_list() -> GffStruct {
+        let mut tagged = GffStruct::new(0);
+        tagged.push_field("Tag", GffValue::UInt8(1));
+        let untagged = GffStruct::new(0);
+
+        let mut root = GffStruct::new(0);
+        root.push_field("Flag", GffValue::UInt8(1));
+        root.push_field(
+            "Creature List",
+            GffValue::List(vec![tagged.clone(), tagged, untagged]),
+        );
+        root
+    }
+
+    #[test]
+    fn a_list_field_gets_one_occasion_per_element() {
+        let mut census = AbsenceCensus::new();
+        census.observe(&creature_list());
+
+        let rate = census
+            .rate(&["Creature List", "Tag"])
+            .expect("the list was observed");
+        assert_eq!(rate.occasions, 3);
+        assert_eq!(rate.present, 2);
+        assert_eq!(rate.absent(), 1);
+    }
+
+    #[test]
+    fn a_top_level_field_gets_one_occasion_per_file() {
+        let mut census = AbsenceCensus::new();
+        census.observe(&creature_list());
+        census.observe(&GffStruct::new(0));
+
+        let rate = census.rate(&["Flag"]).expect("the root was observed");
+        assert_eq!(rate.occasions, 2);
+        assert_eq!(rate.absent(), 1);
+    }
+
+    #[test]
+    fn a_path_the_corpus_never_reached_is_none_rather_than_zero() {
+        // The distinction the whole type exists for: reporting this as a 0%
+        // firing rate would read as "the fallback never runs" when the truth
+        // is that nothing was ever checked.
+        let mut census = AbsenceCensus::new();
+        census.observe(&GffStruct::new(0));
+
+        assert!(census.rate(&["Creature List", "Tag"]).is_none());
+        assert_eq!(census.rate(&["Flag"]).expect("root observed").absent(), 1);
+    }
+
+    #[test]
+    fn occurrences_counts_list_elements() {
+        let mut census = AbsenceCensus::new();
+        census.observe(&creature_list());
+        census.observe(&creature_list());
+
+        assert_eq!(census.occurrences(&["Creature List"]), 6);
+        assert_eq!(census.occurrences(&["Encounter List"]), 0);
+    }
+
+    #[test]
+    fn a_struct_field_is_the_parent_of_what_hangs_under_it() {
+        let mut inner = GffStruct::new(0);
+        inner.push_field("Deep", GffValue::UInt8(1));
+        let mut root = GffStruct::new(0);
+        root.push_field("Inner", GffValue::Struct(Box::new(inner)));
+
+        let mut census = AbsenceCensus::new();
+        census.observe(&root);
+
+        let rate = census
+            .rate(&["Inner", "Deep"])
+            .expect("the struct was observed");
+        assert_eq!(rate.occasions, 1);
+        assert_eq!(rate.present, 1);
     }
 }

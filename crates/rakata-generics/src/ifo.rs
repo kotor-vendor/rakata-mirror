@@ -146,11 +146,11 @@ pub struct Ifo {
     pub entry_dir_y: f32,
 
     // --- Time / day-night ---
-    /// Minutes per game hour (`Mod_MinPerHour`). If missing, defaults to 2.
+    /// Minutes per game hour (`Mod_MinPerHour`). Reads `0` when absent.
     pub min_per_hour: u8,
-    /// Dawn hour (`Mod_DawnHour`). If equal to dusk hour, module is locked into perpetual daylight. If missing, defaults to 6.
+    /// Dawn hour (`Mod_DawnHour`). If equal to dusk hour, module is locked into perpetual daylight. Reads `0` when absent.
     pub dawn_hour: u8,
-    /// Dusk hour (`Mod_DuskHour`). If equal to dawn hour, module is locked into perpetual daylight. If missing, defaults to 18. Engine derives a continuous day/night state flag from `dawn_hour`, `dusk_hour`, and the current hour: `1` = Day, `2` = Night, `3` = Dawn, `4` = Dusk.
+    /// Dusk hour (`Mod_DuskHour`). If equal to dawn hour, module is locked into perpetual daylight. Reads `0` when absent. Engine derives a continuous day/night state flag from `dawn_hour`, `dusk_hour`, and the current hour: `1` = Day, `2` = Night, `3` = Dawn, `4` = Dusk.
     pub dusk_hour: u8,
     /// XP scale multiplier (`Mod_XPScale`). Setting to 0 completely halts localized XP acquisition. If missing, defaults to 10.
     pub xp_scale: u8,

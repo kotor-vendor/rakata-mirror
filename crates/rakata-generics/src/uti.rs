@@ -370,8 +370,9 @@ impl UtiProperty {
         // written behind its own presence flag into an array the engine
         // allocates without zeroing, so an absent field on an otherwise
         // populated entry leaves whatever the heap was holding. The zeroes
-        // here are this reader's own arbitrary deterministic choice, picked so
-        // the same file always parses the same way. They are not a claim about
+        // and hundred below are this reader's own arbitrary deterministic
+        // choices, picked so the same file always parses the same way, and they
+        // differ between fields for no better reason than history. Not a claim about
         // what the game would hold, and a consumer that treats one as a real
         // value is reading a number the engine never promised. The schema
         // marks all seven `required` so a partially-specified entry is

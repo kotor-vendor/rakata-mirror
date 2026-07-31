@@ -306,8 +306,12 @@ impl DlgNode {
             wait_flags: get_u32(s, "WaitFlags").unwrap_or(0),
             quest: get_string(s, "Quest").unwrap_or_default(),
             quest_entry: get_u32(s, "QuestEntry").unwrap_or(0),
-            plot_index: get_i32(s, "PlotIndex").unwrap_or(-1),
-            plot_xp_percentage: get_f32(s, "PlotXPPercentage").unwrap_or(1.0),
+            // Both read a literal 0 when absent. The -1 and 1.0 these used to
+            // substitute were plausible-looking sentinels nobody had checked,
+            // and neither field is referenced again after its read, so nothing
+            // downstream was masking the difference.
+            plot_index: get_i32(s, "PlotIndex").unwrap_or(0),
+            plot_xp_percentage: get_f32(s, "PlotXPPercentage").unwrap_or(0.0),
             delay: get_u32(s, "Delay").unwrap_or(u32::MAX),
             fade_type: get_u8(s, "FadeType").unwrap_or(0),
             fade_color,

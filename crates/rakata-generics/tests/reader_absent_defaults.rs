@@ -65,7 +65,7 @@
 //! there to arrive at; what it can do is name that view as a zero rather than
 //! let it hide among the passes.
 
-use rakata_formats::gff_schema::{DefaultValue, FieldSchema, GffSchema, GffType};
+use rakata_formats::gff_schema::{AbsentDefault, DefaultValue, FieldSchema, GffSchema, GffType};
 use rakata_formats::{Gff, GffStruct, GffValue};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
@@ -257,6 +257,73 @@ fn assert_declared_types_agree(view: &str, schema: &[FieldSchema]) {
 fn omits_at_default(_entry: &FieldSchema) -> bool {
     false
 }
+
+/// A view's `Default` must agree with the constructed values its schema records.
+///
+/// `Uts::default()` built an inactive, silent, non-positional sound at zero
+/// distance: the same wrong values the reader was substituting, arrived at
+/// independently. Fixing the reader alone would have left `Uts::new()`
+/// producing a sound the engine would never construct.
+///
+/// Only the [`AbsentDefault::Constructed`] subset applies.
+/// [`AbsentDefault::Stamped`] records the literal a loader writes over the
+/// object, which says nothing about what a freshly constructed one holds, and
+/// asserting it here would demand `Default` match a value the constructor
+/// never had.
+///
+/// No floor of its own: the sibling guard's `POPULATED` table already fails
+/// when audited entries are lost, and a second copy of that assertion would
+/// only mean two places to update.
+fn assert_default_matches_constructed(view: &str, schema: &[FieldSchema], written: &GffStruct) {
+    let mut wrong = Vec::new();
+    for entry in schema {
+        let AbsentDefault::Constructed(declared) = entry.absent else {
+            continue;
+        };
+        let Some(field) = written.fields.iter().find(|f| f.label == entry.label) else {
+            continue;
+        };
+        if !declared.matches(&field.value) {
+            wrong.push(format!(
+                "  {view}.{}\n     constructor holds {declared:?}\n     Default gives {:?}",
+                entry.label, field.value
+            ));
+        }
+    }
+
+    assert!(
+        wrong.is_empty(),
+        "{view}: {} field(s) where Default disagrees with the value the engine's \
+         own constructor holds:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+macro_rules! constructed {
+    ($name:ident, $view:ty) => {
+        #[test]
+        fn $name() {
+            let written = <$view>::default().to_gff();
+            assert_default_matches_constructed(stringify!($view), <$view>::schema(), &written.root);
+        }
+    };
+}
+
+constructed!(are_default_matches_the_constructor, Are);
+constructed!(dlg_default_matches_the_constructor, Dlg);
+constructed!(fac_default_matches_the_constructor, Fac);
+constructed!(git_default_matches_the_constructor, Git);
+constructed!(ifo_default_matches_the_constructor, Ifo);
+constructed!(utc_default_matches_the_constructor, Utc);
+constructed!(utd_default_matches_the_constructor, Utd);
+constructed!(ute_default_matches_the_constructor, Ute);
+constructed!(uti_default_matches_the_constructor, Uti);
+constructed!(utm_default_matches_the_constructor, Utm);
+constructed!(utp_default_matches_the_constructor, Utp);
+constructed!(uts_default_matches_the_constructor, Uts);
+constructed!(utt_default_matches_the_constructor, Utt);
+constructed!(utw_default_matches_the_constructor, Utw);
 
 macro_rules! defaults {
     ($name:ident, $view:ty) => {

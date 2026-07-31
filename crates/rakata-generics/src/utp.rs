@@ -22,7 +22,9 @@ use crate::gff_helpers::{
     get_bool, get_i16, get_i32, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
-use crate::shared::{CommonTrapScripts, InventoryGridPosition, TrapDefaults, TrapSettings};
+use crate::shared::{
+    CommonTrapScripts, InventoryGridPosition, TrapDefaults, TrapSettings, TRAP_TYPE_ABSENT,
+};
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{
@@ -230,7 +232,7 @@ impl Default for Utp {
             trap_disarm_dc: 0,
             trap_flag: false.into(),
             trap_one_shot: false,
-            trap_type: 0,
+            trap_type: TRAP_TYPE_ABSENT,
             on_closed: ResRef::blank(),
             on_damaged: ResRef::blank(),
             on_death: ResRef::blank(),

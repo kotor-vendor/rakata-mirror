@@ -62,7 +62,25 @@ fn referenced_resources_exist(utt: &Utt, ctx: &LintContext<'_>) -> Vec<LintDiagn
 mod tests {
     use super::*;
 
-    use rakata_core::{ResourceType, ResourceTypeCode};
+    /// A trigger with every script slot cleared.
+    ///
+    /// Same reason as the door helper: `Utt::default()` mirrors the engine
+    /// constructor, which seeds all seven slots with `"default"`, and these
+    /// fixtures are about portraits and 2DA ranges rather than scripts.
+    fn trigger_with_no_scripts() -> Utt {
+        Utt {
+            on_disarm: ResRef::blank(),
+            on_trap_triggered: ResRef::blank(),
+            on_click: ResRef::blank(),
+            on_heartbeat: ResRef::blank(),
+            on_enter: ResRef::blank(),
+            on_exit: ResRef::blank(),
+            on_user_defined: ResRef::blank(),
+            ..Utt::default()
+        }
+    }
+
+    use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
     use rakata_extract::{GameVfs, OverrideSource};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
 
@@ -97,7 +115,7 @@ mod tests {
     fn utt_with_portrait(portrait_id: u16) -> Utt {
         Utt {
             portrait_id,
-            ..Utt::default()
+            ..trigger_with_no_scripts()
         }
     }
 
@@ -145,7 +163,7 @@ mod tests {
         let utt = Utt {
             on_enter: ResRef::new("k_missing").expect("valid"),
             portrait_id: 0xFFFE,
-            ..Utt::default()
+            ..trigger_with_no_scripts()
         };
         let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
@@ -162,7 +180,7 @@ mod tests {
         let utt = Utt {
             portrait: ResRef::new("po_x").expect("valid"),
             portrait_id: 0xFFFE,
-            ..Utt::default()
+            ..trigger_with_no_scripts()
         };
         let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);

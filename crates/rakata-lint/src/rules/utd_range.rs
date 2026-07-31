@@ -112,7 +112,36 @@ fn generic_type_in_genericdoors(utd: &Utd, ctx: &mut LintContext<'_>) -> Vec<Lin
 mod tests {
     use super::*;
 
-    use rakata_core::{ResourceType, ResourceTypeCode};
+    /// A door with every script slot cleared.
+    ///
+    /// `Utd::default()` mirrors the engine's constructor, which pre-arms all
+    /// fifteen script slots with the literal resref `"default"`. That is the
+    /// right value for a door nobody has configured, but it makes UTD-006
+    /// report fifteen unresolvable scripts in fixtures that are about
+    /// `GenericType` or `Portrait`. These tests want a door with nothing set,
+    /// which is a different thing from a freshly constructed one.
+    fn door_with_no_scripts() -> Utd {
+        Utd {
+            on_closed: ResRef::blank(),
+            on_damaged: ResRef::blank(),
+            on_death: ResRef::blank(),
+            on_disarm: ResRef::blank(),
+            on_heartbeat: ResRef::blank(),
+            on_lock: ResRef::blank(),
+            on_melee_attacked: ResRef::blank(),
+            on_open: ResRef::blank(),
+            on_spell_cast_at: ResRef::blank(),
+            on_trap_triggered: ResRef::blank(),
+            on_unlock: ResRef::blank(),
+            on_user_defined: ResRef::blank(),
+            on_click: ResRef::blank(),
+            on_fail_to_open: ResRef::blank(),
+            on_dialog: ResRef::blank(),
+            ..Utd::default()
+        }
+    }
+
+    use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
     use rakata_extract::{GameVfs, OverrideSource};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
 
@@ -147,7 +176,7 @@ mod tests {
     fn utd_with_generic_type(appearance_id: u8) -> Utd {
         Utd {
             appearance_id,
-            ..Utd::default()
+            ..door_with_no_scripts()
         }
     }
 
@@ -206,7 +235,7 @@ mod tests {
     fn portrait_out_of_range_emits_utd_005() {
         let utd = Utd {
             portrait_id: 9000,
-            ..Utd::default()
+            ..door_with_no_scripts()
         };
         let mut overrides = OverrideSource::new();
         overrides
@@ -241,7 +270,7 @@ mod tests {
         let utd = Utd {
             conversation: ResRef::new("convo_x").expect("valid"),
             portrait_id: 0xFFFE, // suppress UTD-005
-            ..Utd::default()
+            ..door_with_no_scripts()
         };
         let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
@@ -258,7 +287,7 @@ mod tests {
         let utd = Utd {
             on_open: ResRef::new("k_open").expect("valid"),
             portrait_id: 0xFFFE,
-            ..Utd::default()
+            ..door_with_no_scripts()
         };
         let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);

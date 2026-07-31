@@ -258,18 +258,35 @@ pub enum AbsentDefault {
     Constructed(DefaultValue, DocCitation),
     /// Audited, and the answer is known, but it is not one constant.
     ///
-    /// Two shapes land here. The value can be a function of a sibling field:
-    /// `Uti::MaxCharges` reuses whatever `Charges` resolved to, and `Utc`'s
-    /// `MovementRate` and `WalkRate` each fall back to the other's label. Or it
-    /// can be structured rather than scalar: an absent `Utc::SkillList` leaves
-    /// eight skill ranks at eight zeroes, which no [`DefaultValue`] can hold.
+    /// Three shapes land here, and the third differs in kind from the other two
+    /// in a way that matters for how they get checked.
+    ///
+    /// The value can be a function of a sibling field: `Uti::MaxCharges` reuses
+    /// whatever `Charges` resolved to, and `Utc`'s `MovementRate` and
+    /// `WalkRate` each fall back to the other's label. Or it can be structured
+    /// rather than scalar: an absent `Utc::SkillList` leaves eight skill ranks
+    /// at eight zeroes, which no [`DefaultValue`] can hold. Both of those are
+    /// computable from the file alone, so a per-field test can set the siblings
+    /// and verify the reader.
+    ///
+    /// The third needs game data the view does not have. `Utp::LightState`
+    /// defaults to a `placeables.2da` `LightColor` lookup keyed by the
+    /// already-resolved `Appearance`, and `Utp::Static` to whether the
+    /// placeable is usable. A per-field test cannot reach the first of those
+    /// without a table, and resolving it belongs at a layer that has one. So a
+    /// green across this group does not mean every member was exercised; check
+    /// which ones the tests actually construct.
+    ///
+    /// Filed together anyway, because what the schema needs to say is the same
+    /// for all three: the value is known, it is not a constant, and it must
+    /// never be omitted on write.
     ///
     /// Carries a citation but no encoding of the answer. Encoding a derivation
     /// would mean a small expression language in a static table to serve a
     /// handful of fields, when the readers already do it in a line or two with
     /// the siblings in scope; encoding a structured value would mean a variant
-    /// per shape. What the schema needs to say is that the value is known, is
-    /// not a constant, and must never be omitted on write.
+    /// per shape; and encoding a 2DA lookup would mean the schema reaching for
+    /// game data it has no business holding.
     ///
     /// **Not a synonym for [`Self::Unverified`].** Folding these together would
     /// throw away an audit, and it would do real damage downstream: the danger

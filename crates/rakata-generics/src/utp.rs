@@ -350,12 +350,14 @@ impl Utp {
             None => !useable,
         };
 
-        // K1 loader fallback: if `Invulnerable` is missing, it falls back to
-        // the plot-state byte path.
-        let invulnerable = match root.field("Invulnerable") {
-            Some(_) => get_bool(root, "Invulnerable").unwrap_or(plot),
-            None => plot,
-        };
+        // `LoadPlaceable` tries `Invulnerable` before it reads `Plot`, and its
+        // fallback is the object's own plot member, which at that point still
+        // holds the constructor's `0`. So an absent `Invulnerable` is false
+        // rather than whatever the file's `Plot` says; the engine has not
+        // looked at `Plot` yet. Both labels feed one member there, and which
+        // wins is a presence check, but that collapse is resolution and the
+        // typed view keeps the two fields the file actually carries.
+        let invulnerable = get_bool(root, "Invulnerable").unwrap_or(false);
 
         // TODO(rakata-generics/utp): extend typed parity for remaining runtime
         // state derivations (`PostProcess` side effects and inventory acquire
@@ -827,7 +829,7 @@ impl GffSchema for Utp {
                 expected_type: GffType::Int32,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "utp.md: Open, Animation and AnimationState are each ordinary unconditional literal reads; the gating between them is a chain, not a default"),
                 children: None,
                 constraint: None,
             },
@@ -904,7 +906,7 @@ impl GffSchema for Utp {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: Open, Animation and AnimationState are each ordinary unconditional literal reads; the gating between them is a chain, not a default"),
                 children: None,
                 constraint: None,
             },
@@ -913,7 +915,7 @@ impl GffSchema for Utp {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: Open, Animation and AnimationState are each ordinary unconditional literal reads; the gating between them is a chain, not a default"),
                 children: None,
                 constraint: None,
             },
@@ -978,7 +980,7 @@ impl GffSchema for Utp {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utp.md: Invulnerable and Plot feed one member and the loader tries Invulnerable first, both carrying over the constructed 0"),
                 children: None,
                 constraint: None,
             },
@@ -996,7 +998,7 @@ impl GffSchema for Utp {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::NotAConstant("utp.md: an absent Static is derived from the placeable being usable rather than from a constant"),
                 children: None,
                 constraint: None,
             },
@@ -1005,7 +1007,7 @@ impl GffSchema for Utp {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utp.md: Invulnerable and Plot feed one member and the loader tries Invulnerable first, both carrying over the constructed 0"),
                 children: None,
                 constraint: None,
             },
@@ -1032,7 +1034,7 @@ impl GffSchema for Utp {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: HasInventory and DieWhenEmpty are both ordinary unconditional byte reads with a literal 0 default; the surprise is the label-to-member wiring, not the default"),
                 children: None,
                 constraint: None,
             },
@@ -1041,7 +1043,7 @@ impl GffSchema for Utp {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: HasInventory and DieWhenEmpty are both ordinary unconditional byte reads with a literal 0 default; the surprise is the label-to-member wiring, not the default"),
                 children: None,
                 constraint: None,
             },
@@ -1068,7 +1070,7 @@ impl GffSchema for Utp {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::NotAConstant("utp.md: LightState defaults to a placeables.2da LightColor lookup keyed by the already-resolved Appearance, so the value comes from a sibling through table data"),
                 children: None,
                 constraint: None,
             },
@@ -1325,7 +1327,7 @@ impl GffSchema for Utp {
                 expected_type: GffType::ResRef,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
                 constraint: None,
             },

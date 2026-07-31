@@ -95,7 +95,7 @@ const POPULATED: &[(&str, usize)] = &[
     ("Ute", 0),
     ("Uti", 0),
     ("Utm", 0),
-    ("Utp", 46),
+    ("Utp", 54),
     ("Uts", 19),
     ("Utt", 29),
     ("Utw", 0),

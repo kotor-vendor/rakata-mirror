@@ -330,8 +330,13 @@ impl Utd {
         }
 
         let plot = get_bool(root, "Plot").unwrap_or(false);
-        // K1 loader reads `Invulnerable` first with a plot-byte fallback path.
-        let invulnerable = get_bool(root, "Invulnerable").unwrap_or(plot);
+        // `LoadDoor` reads `Invulnerable` before it reads `Plot`, and its
+        // fallback is the object's own plot member, which at that point still
+        // holds the constructor's `0`. So an absent `Invulnerable` resolves to
+        // false rather than to whatever the file's `Plot` says: the engine has
+        // not looked at `Plot` yet. Falling back to the parsed `plot` here read
+        // a value that does not exist at that point in the load sequence.
+        let invulnerable = get_bool(root, "Invulnerable").unwrap_or(false);
 
         let trap = TrapSettings::read(
             TrapDefaults::DOOR,
@@ -797,7 +802,7 @@ impl GffSchema for Utd {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Derived,
+                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0)),
                 children: None,
                 constraint: None,
             },

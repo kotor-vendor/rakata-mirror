@@ -152,10 +152,49 @@ fn value_for(field: &FieldSchema, values: &mut Distinct) -> GffValue {
     }
 }
 
+/// Labels of the fields that select between two readings of one schema.
+///
+/// A view whose schema declares one of these is read two different ways
+/// depending on its value, so a single populated file exercises half of it.
+/// `UseTemplates` is the only one so far; `Mod_IsSaveGame` is the next
+/// candidate if `Ifo` grows a saved form.
+const DISPATCH_FLAGS: &[&str] = &["UseTemplates"];
+
+/// Every reading of a fully-populated file, labelled by the branch it selects.
+///
+/// One entry for a view with no fork. `Git` yields two, one per side of
+/// `UseTemplates`.
+///
+/// The branching lives here rather than in each caller because leaving it to
+/// callers does not work. `populate` fills each field with a distinct value,
+/// so a `BYTE` dispatch flag arrives as an arbitrary non-zero and the whole
+/// file reads as one branch, with the other never constructed and nothing
+/// about the run looking wrong. Three guards were written against the
+/// single-file helper and all three inherited that, including one written
+/// after the first two were found and fixed. A remedy each caller has to
+/// remember is a remedy that gets forgotten, so the type no longer offers a
+/// single file to forget it with.
+///
 /// Every view accepts the generic `GFF ` magic alongside its own.
-pub fn populated_gff<T: GffSchema>() -> Gff {
+pub fn populated_variants<T: GffSchema>() -> Vec<(String, Gff)> {
     let mut values = Distinct(0);
     let mut root = populate(T::schema(), &mut values);
     root.struct_id = -1;
-    Gff::new(*b"GFF ", root)
+
+    let Some(flag) = DISPATCH_FLAGS
+        .iter()
+        .find(|label| T::schema().iter().any(|field| field.label == **label))
+    else {
+        return vec![(String::new(), Gff::new(*b"GFF ", root))];
+    };
+
+    [0u8, 1]
+        .into_iter()
+        .map(|value| {
+            let mut branch = root.clone();
+            branch.fields.retain(|field| field.label != *flag);
+            branch.push_field(*flag, GffValue::UInt8(value));
+            (format!("{flag}={value}"), Gff::new(*b"GFF ", branch))
+        })
+        .collect()
 }

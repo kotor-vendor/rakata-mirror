@@ -63,7 +63,7 @@ use rakata_formats::{GffStruct, GffValue};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
 mod support;
-use support::populated_gff;
+use support::populated_variants;
 
 /// Collects every written label the schema does not declare at its level.
 ///
@@ -117,11 +117,16 @@ macro_rules! covers {
     ($name:ident, $view:ty) => {
         #[test]
         fn $name() {
-            let gff = populated_gff::<$view>();
-            let written = <$view>::from_gff(&gff)
-                .expect("a file populated from the schema must parse")
-                .to_gff();
-            assert_covered(&written.root, <$view>::schema(), stringify!($view));
+            for (branch, gff) in populated_variants::<$view>() {
+                let written = <$view>::from_gff(&gff)
+                    .expect("a file populated from the schema must parse")
+                    .to_gff();
+                assert_covered(
+                    &written.root,
+                    <$view>::schema(),
+                    &format!("{} {branch}", stringify!($view)),
+                );
+            }
         }
     };
 }
@@ -140,21 +145,19 @@ covers!(uts_writes_only_declared_labels, Uts);
 covers!(utt_writes_only_declared_labels, Utt);
 covers!(utw_writes_only_declared_labels, Utw);
 
-/// `Git` twice, once down each side of its `UseTemplates` dispatch.
+/// `Git`'s portrait fork, and an arrival assertion on the dispatch.
 ///
-/// The generic case cannot cover this view, and the way it failed is worth
-/// keeping. `populated_gff` fills each field with a distinct value, and
-/// `UseTemplates` is a `BYTE`, so it arrived as an arbitrary non-zero and the
-/// whole file parsed as static placements. The seven `Saved*` types were not
-/// under-checked on that path; their readers and writers were never called,
-/// and nothing about the run looked wrong.
+/// The `UseTemplates` half is no longer pinned here. `populated_variants`
+/// produces both sides, so the generic case above already covers them and
+/// this one gets them for free. The arrival assertion stays: the helper
+/// guarantees two different *inputs*, which is not the same as the reader
+/// producing two different forms, and a dispatch that stopped dispatching
+/// would still be handed both files.
 ///
-/// So the flag is pinned explicitly, both ways, and the run asserts both forms
-/// were actually produced. The assertion is against the two `GitObjects`
-/// variants rather than against `UseTemplates`, because the next mode switch
-/// will not be that field: `Mod_IsSaveGame`, `MapResX`'s gating sentinel and
-/// `Static`'s plot forcing are all the same shape, and a generated fixture
-/// picks one side of each of them arbitrarily.
+/// The portrait fork does need pinning, and for a different reason than the
+/// dispatch had. It is selected by a label rather than a flag value, so a
+/// helper generating input from the schema cannot reach the branch a missing
+/// declaration hides.
 #[test]
 fn git_writes_only_declared_labels_down_both_branches() {
     let mut saw_static = false;
@@ -162,13 +165,10 @@ fn git_writes_only_declared_labels_down_both_branches() {
     let mut saw_portrait_resref = false;
     let mut saw_portrait_id = false;
 
-    for use_templates in [0u8, 1] {
+    for (branch, gff) in populated_variants::<Git>() {
         for carries_portrait in [false, true] {
-            let mut gff = populated_gff::<Git>();
-            gff.root.fields.retain(|f| f.label != "UseTemplates");
-            gff.root
-                .push_field("UseTemplates", GffValue::UInt8(use_templates));
-            // Injected rather than left to `populated_gff`, which fills from
+            let mut gff = gff.clone();
+            // Injected rather than left to the generator, which fills from
             // the schema under test. Relying on generation makes the input
             // circular: a type that fails to declare `Portrait` never has one
             // generated, so it never takes the resref branch, so the missing
@@ -190,7 +190,7 @@ fn git_writes_only_declared_labels_down_both_branches() {
             let written = git.to_gff().root;
             saw_portrait_resref |= writes_label(&written, "Portrait");
             saw_portrait_id |= writes_label(&written, "PortraitId");
-            assert_covered(&written, Git::schema(), "Git");
+            assert_covered(&written, Git::schema(), &format!("Git {branch}"));
         }
     }
 
@@ -310,11 +310,7 @@ fn git_declarations_match_what_the_writer_emits() {
     }
 
     let (mut as_leaf, mut mistyped) = (Vec::new(), Vec::new());
-    for use_templates in [0u8, 1] {
-        let mut gff = populated_gff::<Git>();
-        gff.root.fields.retain(|f| f.label != "UseTemplates");
-        gff.root
-            .push_field("UseTemplates", GffValue::UInt8(use_templates));
+    for (_branch, gff) in populated_variants::<Git>() {
         let git = Git::from_gff(&gff).expect("a file populated from the schema must parse");
         walk(
             &git.to_gff().root,

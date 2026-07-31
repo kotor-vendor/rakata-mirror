@@ -27,7 +27,7 @@
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
 mod support;
-use support::populated_gff;
+use support::populated_variants;
 
 /// Parses a fully-populated file, writes it back, and parses again. The two
 /// typed values must agree.
@@ -35,19 +35,18 @@ macro_rules! symmetry {
     ($name:ident, $view:ty) => {
         #[test]
         fn $name() {
-            let gff = populated_gff::<$view>();
+            for (branch, gff) in populated_variants::<$view>() {
+                let parsed = <$view>::from_gff(&gff).expect("populated schema must parse");
+                let reparsed = <$view>::from_gff(&parsed.to_gff())
+                    .expect("what the view writes must parse back");
 
-            let parsed = <$view>::from_gff(&gff).expect("populated schema must parse");
-            let reparsed =
-                <$view>::from_gff(&parsed.to_gff()).expect("what the view writes must parse back");
-
-            assert_eq!(
-                reparsed, parsed,
-                concat!(
-                    stringify!($view),
-                    " changed across a write: a field it reads is not written back"
-                )
-            );
+                assert_eq!(
+                    reparsed,
+                    parsed,
+                    "{} {branch}: changed across a write, a field it reads is not written back",
+                    stringify!($view)
+                );
+            }
         }
     };
 }

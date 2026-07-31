@@ -75,7 +75,7 @@ use rakata_formats::{Gff, GffStruct, GffValue};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
 mod support;
-use support::populated_gff;
+use support::populated_variants;
 
 /// What each view's absent-default audit covers today, at every depth.
 ///
@@ -271,6 +271,7 @@ fn check(
     schema: &'static [FieldSchema],
     baseline: &Gff,
     read: &dyn Fn(&Gff) -> Option<Gff>,
+    branch: &str,
 ) {
     assert_valued_entries_cite_a_page(view, schema);
     assert_declared_types_agree(view, schema);
@@ -312,7 +313,7 @@ fn check(
         .expect("every view under test has a row in POPULATED");
     assert!(
         entries.len() >= coverage.comparable,
-        "{view}: {} comparable absent-defaults, down from {}. An entry \
+        "{view} {branch}: {} comparable absent-defaults, down from {}. An entry \
          reverting to an unaudited state silently shrinks what this guard covers.",
         entries.len(),
         coverage.comparable
@@ -326,7 +327,7 @@ fn check(
         .count();
     assert!(
         examined >= coverage.examined,
-        "{view}: {examined} examined absent-defaults, down from {}. Somebody \
+        "{view} {branch}: {examined} examined absent-defaults, down from {}. Somebody \
          read a page to establish each of these.",
         coverage.examined
     );
@@ -533,9 +534,18 @@ macro_rules! defaults {
     ($name:ident, $view:ty) => {
         #[test]
         fn $name() {
-            let baseline = populated_gff::<$view>();
-            let read = |gff: &Gff| <$view>::from_gff(gff).ok().map(|v| v.to_gff());
-            check(stringify!($view), <$view>::schema(), &baseline, &read);
+            // Every branch, because a saved-form fallback is unreachable
+            // from a baseline that read as static placements.
+            for (branch, baseline) in populated_variants::<$view>() {
+                let read = |gff: &Gff| <$view>::from_gff(gff).ok().map(|v| v.to_gff());
+                check(
+                    stringify!($view),
+                    <$view>::schema(),
+                    &baseline,
+                    &read,
+                    &branch,
+                );
+            }
         }
     };
 }

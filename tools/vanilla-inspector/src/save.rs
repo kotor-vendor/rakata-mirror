@@ -8,10 +8,19 @@
 use clap::Subcommand;
 
 pub mod inspect;
+pub mod survey;
 
 /// `vanilla-inspector save ...` subcommands.
 #[derive(Subcommand)]
 pub enum SaveCommand {
+    /// Rank every GIT reader fallback by how often it fires, measured
+    /// against a directory of saves and the install's static GITs in
+    /// one pass.
+    Survey {
+        /// Directory holding save folders, each with a `SAVEGAME.sav`.
+        #[arg(long)]
+        saves: std::path::PathBuf,
+    },
     /// Mount a save and report where each of its resources resolves
     /// from, showing what the save shadows and what falls through to
     /// the install.

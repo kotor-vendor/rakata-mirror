@@ -125,6 +125,7 @@ fn main() {
                 save: save_path,
                 module,
             } => save::inspect::run(game_dir, &save_path, module.as_deref()),
+            save::SaveCommand::Survey { saves } => save::survey::run(game_dir, &saves, threads),
         },
     }
 }

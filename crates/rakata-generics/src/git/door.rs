@@ -2,7 +2,7 @@
 
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffType},
     GffLocalizedString, GffStruct, GffValue,
 };
 
@@ -11,7 +11,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i16, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
-use crate::shared::{ObjectId, SavedPortrait, TrapDefaults, TrapSettings};
+use crate::shared::{ObjectId, SavedPortrait, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF};
 
 /// A door instance placed in the area (struct type 8).
 ///
@@ -588,7 +588,11 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt16,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF),
+            "utd.md: an absent PortraitId defaults to the literal sentinel 0xFFFF, the same as \
+UTC/UTT/UTP; there is a single read site for doors, so this is the one and only default",
+        ),
         children: None,
         constraint: None,
     },
@@ -1117,9 +1121,6 @@ mod tests {
         // resref branch instead of its fallback.
         let parsed = SavedDoor::from_struct(&GffStruct::new(0));
 
-        assert_eq!(
-            parsed.portrait,
-            SavedPortrait::Id(crate::shared::PORTRAIT_ID_USE_RESREF)
-        );
+        assert_eq!(parsed.portrait, SavedPortrait::Id(PORTRAIT_ID_USE_RESREF));
     }
 }

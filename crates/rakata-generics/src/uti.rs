@@ -494,7 +494,7 @@ pub fn write_uti_to_vec(uti: &Uti) -> Result<Vec<u8>, UtiError> {
 }
 
 /// UTI `PropertiesList` entry child schema.
-static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
+pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PropertyName",
         expected_type: GffType::UInt16,

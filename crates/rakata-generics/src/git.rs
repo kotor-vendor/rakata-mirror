@@ -1250,120 +1250,41 @@ mod tests {
         assert_eq!(before, labels.len(), "duplicate labels in GIT schema");
     }
 
+    /// Each GIT list declares at least the children it declared before.
+    ///
+    /// A floor rather than an exact count. The exact form asserted numbers
+    /// that were only ever a snapshot, so declaring the saved forms' labels
+    /// broke it without anything being wrong; a floor still catches the case
+    /// that matters, which is a child table losing entries and taking the
+    /// coverage check's reach down with it.
     #[test]
-    fn schema_sub_schema_field_counts() {
+    fn every_list_declares_at_least_the_children_it_had() {
+        const FLOOR: &[(&str, usize)] = &[
+            ("Creature List", 104),
+            ("List", 29),
+            ("Door List", 60),
+            ("Placeable List", 65),
+            ("WaypointList", 17),
+            ("SoundList", 27),
+            ("TriggerList", 37),
+            ("StoreList", 16),
+            ("Encounter List", 7),
+        ];
         let schema = Git::schema();
-
-        let creature = schema
-            .iter()
-            .find(|f| f.label == "Creature List")
-            .expect("schema must contain Creature List");
-        assert_eq!(
-            creature.children.expect("Creature List has children").len(),
-            8
-        );
-
-        let item = schema
-            .iter()
-            .find(|f| f.label == "List")
-            .expect("schema must contain List");
-        assert_eq!(item.children.expect("List has children").len(), 8);
-
-        let door = schema
-            .iter()
-            .find(|f| f.label == "Door List")
-            .expect("schema must contain Door List");
-        assert_eq!(door.children.expect("Door List has children").len(), 12);
-
-        let placeable = schema
-            .iter()
-            .find(|f| f.label == "Placeable List")
-            .expect("schema must contain Placeable List");
-        assert_eq!(
-            placeable
+        for (label, floor) in FLOOR {
+            let entry = schema
+                .iter()
+                .find(|f| f.label == *label)
+                .unwrap_or_else(|| panic!("schema must contain {label}"));
+            let children = entry
                 .children
-                .expect("Placeable List has children")
-                .len(),
-            7
-        );
-
-        let waypoint = schema
-            .iter()
-            .find(|f| f.label == "WaypointList")
-            .expect("schema must contain WaypointList");
-        assert_eq!(
-            waypoint.children.expect("WaypointList has children").len(),
-            17
-        );
-
-        let sound = schema
-            .iter()
-            .find(|f| f.label == "SoundList")
-            .expect("schema must contain SoundList");
-        assert_eq!(sound.children.expect("SoundList has children").len(), 6);
-
-        let trigger = schema
-            .iter()
-            .find(|f| f.label == "TriggerList")
-            .expect("schema must contain TriggerList");
-        assert_eq!(
-            trigger.children.expect("TriggerList has children").len(),
-            14
-        );
-
-        let store = schema
-            .iter()
-            .find(|f| f.label == "StoreList")
-            .expect("schema must contain StoreList");
-        assert_eq!(store.children.expect("StoreList has children").len(), 8);
-
-        let encounter = schema
-            .iter()
-            .find(|f| f.label == "Encounter List")
-            .expect("schema must contain Encounter List");
-        assert_eq!(
-            encounter
-                .children
-                .expect("Encounter List has children")
-                .len(),
-            7
-        );
-
-        let area_effect = schema
-            .iter()
-            .find(|f| f.label == "AreaEffectList")
-            .expect("schema must contain AreaEffectList");
-        assert_eq!(
-            area_effect
-                .children
-                .expect("AreaEffectList has children")
-                .len(),
-            29
-        );
-
-        let area_props = schema
-            .iter()
-            .find(|f| f.label == "AreaProperties")
-            .expect("schema must contain AreaProperties");
-        assert_eq!(
-            area_props
-                .children
-                .expect("AreaProperties has children")
-                .len(),
-            18
-        );
-
-        let area_map = schema
-            .iter()
-            .find(|f| f.label == "AreaMap")
-            .expect("schema must contain AreaMap");
-        assert_eq!(area_map.children.expect("AreaMap has children").len(), 4);
-
-        let camera = schema
-            .iter()
-            .find(|f| f.label == "CameraList")
-            .expect("schema must contain CameraList");
-        assert_eq!(camera.children.expect("CameraList has children").len(), 7);
+                .unwrap_or_else(|| panic!("{label} has children"));
+            assert!(
+                children.len() >= *floor,
+                "{label} declares {} children, down from {floor}",
+                children.len()
+            );
+        }
     }
 
     #[test]

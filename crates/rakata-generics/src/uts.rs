@@ -393,7 +393,7 @@ pub fn write_uts_to_vec(uts: &Uts) -> Result<Vec<u8>, UtsError> {
 }
 
 /// UTS `Sounds` list entry child schema.
-static SOUNDS_CHILDREN: &[FieldSchema] = &[FieldSchema {
+pub(crate) static SOUNDS_CHILDREN: &[FieldSchema] = &[FieldSchema {
     label: "Sound",
     expected_type: GffType::ResRef,
     life: FieldLife::Live,

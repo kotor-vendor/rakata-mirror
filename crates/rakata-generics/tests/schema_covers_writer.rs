@@ -128,7 +128,6 @@ macro_rules! covers {
 covers!(are_writes_only_declared_labels, Are);
 covers!(dlg_writes_only_declared_labels, Dlg);
 covers!(fac_writes_only_declared_labels, Fac);
-covers!(git_writes_only_declared_labels, Git);
 covers!(ifo_writes_only_declared_labels, Ifo);
 covers!(utc_writes_only_declared_labels, Utc);
 covers!(utd_writes_only_declared_labels, Utd);
@@ -139,3 +138,132 @@ covers!(utp_writes_only_declared_labels, Utp);
 covers!(uts_writes_only_declared_labels, Uts);
 covers!(utt_writes_only_declared_labels, Utt);
 covers!(utw_writes_only_declared_labels, Utw);
+
+/// `Git` twice, once down each side of its `UseTemplates` dispatch.
+///
+/// The generic case cannot cover this view, and the way it failed is worth
+/// keeping. `populated_gff` fills each field with a distinct value, and
+/// `UseTemplates` is a `BYTE`, so it arrived as an arbitrary non-zero and the
+/// whole file parsed as static placements. The seven `Saved*` types were not
+/// under-checked on that path; their readers and writers were never called,
+/// and nothing about the run looked wrong.
+///
+/// So the flag is pinned explicitly, both ways, and the run asserts both forms
+/// were actually produced. The assertion is against the two `GitObjects`
+/// variants rather than against `UseTemplates`, because the next mode switch
+/// will not be that field: `Mod_IsSaveGame`, `MapResX`'s gating sentinel and
+/// `Static`'s plot forcing are all the same shape, and a generated fixture
+/// picks one side of each of them arbitrarily.
+#[test]
+fn git_writes_only_declared_labels_down_both_branches() {
+    let mut saw_static = false;
+    let mut saw_saved = false;
+
+    for use_templates in [0u8, 1] {
+        let mut gff = populated_gff::<Git>();
+        gff.root.fields.retain(|f| f.label != "UseTemplates");
+        gff.root
+            .push_field("UseTemplates", GffValue::UInt8(use_templates));
+
+        let git = Git::from_gff(&gff).expect("a file populated from the schema must parse");
+        if git.creatures.uses_templates() {
+            saw_static = true;
+        } else {
+            saw_saved = true;
+        }
+        assert_covered(&git.to_gff().root, Git::schema(), "Git");
+    }
+
+    assert!(
+        saw_static && saw_saved,
+        "the dispatch produced only one form: static seen {saw_static}, saved seen {saw_saved}. \
+         Without this the run passes when the dispatch stops dispatching, which is how the \
+         single-case version reported success across every saved-form label in the view."
+    );
+}
+
+/// Two things about a declaration that `assert_covered` cannot see.
+///
+/// It answers "is this label declared", and a label can be declared wrongly in
+/// two ways it accepts. A container declared with no children stops the walk
+/// there, which is the silent halt `gff_schema::walk` exists to prevent and
+/// which nothing downstream reports. And a declared `expected_type` is checked
+/// against real files by the corpus tooling, so for the saved forms, whose
+/// content no vanilla file carries, nothing checks it at all.
+///
+/// Both matter most immediately after a bulk declaration, since the
+/// absent-default pass populates against whatever these say.
+#[test]
+fn git_declarations_match_what_the_writer_emits() {
+    use rakata_formats::gff_schema::gff_value_type;
+
+    fn walk(
+        structure: &GffStruct,
+        schema: &[FieldSchema],
+        path: &str,
+        as_leaf: &mut Vec<String>,
+        mistyped: &mut Vec<String>,
+    ) {
+        for field in &structure.fields {
+            let here = format!("{path}.{}", field.label);
+            let Some(entry) = schema.iter().find(|e| e.label == field.label.as_str()) else {
+                continue;
+            };
+            let written = gff_value_type(&field.value);
+            if written != entry.expected_type {
+                mistyped.push(format!(
+                    "  {here}: declared {}, writer emits {}",
+                    entry.expected_type.name(),
+                    written.name()
+                ));
+            }
+            match (&field.value, entry.children) {
+                (GffValue::Struct(inner), Some(children)) => {
+                    walk(inner, children, &here, as_leaf, mistyped)
+                }
+                (GffValue::List(items), Some(children)) => {
+                    if let Some(first) = items.first() {
+                        walk(first, children, &here, as_leaf, mistyped)
+                    }
+                }
+                (GffValue::Struct(_) | GffValue::List(_), None) => {
+                    as_leaf.push(format!("  {here} is a {}", written.name()))
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let (mut as_leaf, mut mistyped) = (Vec::new(), Vec::new());
+    for use_templates in [0u8, 1] {
+        let mut gff = populated_gff::<Git>();
+        gff.root.fields.retain(|f| f.label != "UseTemplates");
+        gff.root
+            .push_field("UseTemplates", GffValue::UInt8(use_templates));
+        let git = Git::from_gff(&gff).expect("a file populated from the schema must parse");
+        walk(
+            &git.to_gff().root,
+            Git::schema(),
+            "Git",
+            &mut as_leaf,
+            &mut mistyped,
+        );
+    }
+    as_leaf.sort();
+    as_leaf.dedup();
+    mistyped.sort();
+    mistyped.dedup();
+
+    assert!(
+        as_leaf.is_empty(),
+        "{} container(s) declared without children, so the walk stops there:\n{}",
+        as_leaf.len(),
+        as_leaf.join("\n")
+    );
+    assert!(
+        mistyped.is_empty(),
+        "{} declaration(s) disagree with the type the writer emits:\n{}",
+        mistyped.len(),
+        mistyped.join("\n")
+    );
+}

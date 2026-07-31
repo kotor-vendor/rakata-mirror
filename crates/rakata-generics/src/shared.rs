@@ -284,10 +284,21 @@ pub enum SavedPortrait {
 }
 
 impl Default for SavedPortrait {
-    /// Row 0 of `portraits.2da`, which is what an object with no portrait
-    /// field at all resolves to.
+    /// The `PortraitId` sentinel the engine stamps when the field is absent.
+    ///
+    /// This was `Id(0)`, which is row 0 of `portraits.2da` and a real
+    /// portrait. `utp.md` and `utt.md` both state the absent value outright:
+    /// an unconditional literal `0xFFFF`, matching what `Utc` and `Utt`
+    /// already read for the same label. `0xFFFF` fails the `< 0xFFFE` check,
+    /// so the engine goes on to the `Portrait` resref instead of looking up a
+    /// row, which is the opposite branch from the one row 0 takes.
+    ///
+    /// The sentinel is kept rather than resolved to the empty resref it
+    /// eventually reaches. What the engine's member holds is `0xFFFF`; which
+    /// branch that then selects is resolution, and a typed view projects the
+    /// file rather than running the resolution.
     fn default() -> Self {
-        Self::Id(0)
+        Self::Id(PORTRAIT_ID_USE_RESREF)
     }
 }
 
@@ -359,5 +370,30 @@ impl GitTriggerPoint {
         upsert_field(&mut s, "PointY", GffValue::Single(self.point_y));
         upsert_field(&mut s, "PointZ", GffValue::Single(self.point_z));
         s
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The absent-both state, which the reader-defaults guard cannot reach.
+    ///
+    /// That guard drops one label per probe, so dropping `PortraitId` leaves
+    /// `Portrait` in the file and the read takes the resref branch rather
+    /// than its own fallback. A fallback that only fires when two labels are
+    /// missing together needs a test that omits both.
+    #[test]
+    fn neither_portrait_field_present_gives_the_engine_sentinel() {
+        let portrait = SavedPortrait::read(|_| None, |_| None);
+
+        assert_eq!(portrait, SavedPortrait::Id(PORTRAIT_ID_USE_RESREF));
+    }
+
+    #[test]
+    fn an_explicit_portrait_id_is_kept() {
+        let portrait = SavedPortrait::read(|_| None, |_| Some(42));
+
+        assert_eq!(portrait, SavedPortrait::Id(42));
     }
 }

@@ -2,7 +2,7 @@
 
 use rakata_core::ResRef;
 use rakata_formats::{
-    gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffType},
     GffLocalizedString, GffStruct, GffValue,
 };
 
@@ -12,7 +12,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i16, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
-use crate::shared::{ObjectId, SavedPortrait, TrapDefaults, TrapSettings};
+use crate::shared::{ObjectId, SavedPortrait, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF};
 
 /// A placeable instance placed in the area (struct type 9).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -563,7 +563,11 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt16,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unverified,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF),
+            "utp.md: an absent PortraitId defaults to the literal sentinel 0xFFFF, the same \
+unconditional literal UTC and UTT use for the same field",
+        ),
         children: None,
         constraint: None,
     },

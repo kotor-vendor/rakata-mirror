@@ -1111,9 +1111,15 @@ mod tests {
 
     #[test]
     fn an_absent_portrait_reads_as_the_engine_default() {
-        // A door with neither field is row 0, not a missing portrait.
+        // Both fields absent, which is the one state the absent-defaults
+        // guard cannot reach: it drops a single label per probe, so dropping
+        // `PortraitId` leaves `Portrait` behind and the reader takes the
+        // resref branch instead of its fallback.
         let parsed = SavedDoor::from_struct(&GffStruct::new(0));
 
-        assert_eq!(parsed.portrait, SavedPortrait::Id(0));
+        assert_eq!(
+            parsed.portrait,
+            SavedPortrait::Id(crate::shared::PORTRAIT_ID_USE_RESREF)
+        );
     }
 }

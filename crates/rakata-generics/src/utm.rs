@@ -20,7 +20,7 @@ use crate::gff_helpers::{
 use crate::shared::InventoryGridPosition;
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -66,8 +66,9 @@ impl Default for Utm {
             on_open_store: ResRef::blank(),
             comment: String::new(),
             id: 0,
-            can_buy: false,
-            can_sell: false,
+            // A fresh store constructs to BuySellFlag 3: both bits set.
+            can_buy: true,
+            can_sell: true,
             buy_sell_unknown_bits: 0,
             inventory: Vec::new(),
         }
@@ -104,7 +105,9 @@ impl Utm {
 
         // K1 `LoadStore` reads `BuySellFlag` as raw bits and runtime behavior
         // is controlled by bit 0 (buy) + bit 1 (sell).
-        let buy_sell_flag = get_u8(root, "BuySellFlag").unwrap_or(0);
+        // A fresh store constructs to 3, buy and sell both allowed, and the
+        // read carries that over rather than resetting to a literal.
+        let buy_sell_flag = get_u8(root, "BuySellFlag").unwrap_or(3);
 
         Ok(Self {
             resref: get_resref(root, "ResRef").unwrap_or_default(),
@@ -312,7 +315,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt8,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utm.md: Infinite is read directly off each ItemList entry with an unconditional literal 0 default, setting a bit the store loader owns exclusively"),
         children: None,
         constraint: None,
     },
@@ -330,7 +333,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt8,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant("utm.md: LoadStore's ItemList loop never reads Dropable; it is inherited from the item load chain, and on the pure template-store path the entry is never asked for it at all"),
         children: None,
         constraint: None,
     },
@@ -372,7 +375,7 @@ impl GffSchema for Utm {
                 expected_type: GffType::String,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"),
                 children: None,
                 constraint: None,
             },
@@ -381,7 +384,7 @@ impl GffSchema for Utm {
                 expected_type: GffType::LocalizedString,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"),
                 children: None,
                 constraint: None,
             },
@@ -390,7 +393,7 @@ impl GffSchema for Utm {
                 expected_type: GffType::Int32,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"),
                 children: None,
                 constraint: None,
             },
@@ -399,7 +402,7 @@ impl GffSchema for Utm {
                 expected_type: GffType::Int32,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"),
                 children: None,
                 constraint: None,
             },
@@ -408,7 +411,7 @@ impl GffSchema for Utm {
                 expected_type: GffType::ResRef,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"),
                 children: None,
                 constraint: None,
             },
@@ -417,7 +420,7 @@ impl GffSchema for Utm {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Constructed(DefaultValue::UInt8(3), "utm.md: BuySellFlag falls back to whatever the store already holds rather than resetting to a literal, and a freshly constructed store starts at 3, buy and sell both allowed"),
                 children: None,
                 constraint: None,
             },
@@ -427,7 +430,7 @@ impl GffSchema for Utm {
                 expected_type: GffType::List,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant("utm.md: an omitted ItemList leaves the store's inventory as already built"),
                 children: Some(ITEM_LIST_CHILDREN),
                 constraint: None,
             },

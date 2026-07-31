@@ -1050,8 +1050,15 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "GroundPile",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "the loader reads this and throws the result away, then forces the \
+                     placeable to a ground pile regardless",
+                ),
                 required: false,
+                // No absent-value to record. The read happens and its result is
+                // discarded, so what the loader ends up holding is the same
+                // whether or not the file carried the field, and the read's own
+                // fallback is both undocumented and unobservable.
                 absent: AbsentDefault::Unverified,
                 children: None,
                 constraint: None,

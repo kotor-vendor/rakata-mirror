@@ -2,3 +2,4 @@
 **/target/
 local_notes/
 docs/book/
+__pycache__/

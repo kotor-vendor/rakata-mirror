@@ -58,8 +58,8 @@ These fields apply to both entries (NPC spoken) and replies (Player spoken), and
 | `Delay` | `DWord` | **Delay Special Case:** If value is `0xFFFFFFFF`, the engine explicitly reads from the root `DelayEntry`/`DelayReply` field instead and modulates `WaitFlags`! The field's own read-time default, confirmed directly against the read call, is a literal `0`, not `0xFFFFFFFF` -- an absent `Delay` does not by itself trigger the substitution; the file would need to explicitly write `0xFFFFFFFF` to reach that path. |
 | `FadeType` | `Byte` | Determines the `FadeDelay` and `FadeLength`. If set to `0` or missing, all fade configurations are zeroed inherently. |
 
-> [!WARNING]
-> **Three field defaults in rakata's code don't match the binary.** `PlotIndex` reads with a fallback of `0`, not the `-1` rakata's typed view currently defaults to. `PlotXPPercentage` reads with a fallback of `0.0`, not `1.0`. `Delay` reads with a fallback of `0`, not the `0xFFFFFFFF` currently hardcoded -- the confusion is understandable, since `0xFFFFFFFF` is a real, meaningful sentinel for this field, just not the one the read call itself falls back to on absence. None of the three are referenced again in a way that masks the discrepancy -- all three are plain misses that should be corrected in code.
+> [!IMPORTANT]
+> **`PlotIndex` and `PlotXPPercentage` each fall back to a plain, unconditional literal.** `PlotIndex` reads with a fallback of `0`, not `-1` -- a value that would look like a deliberate "no plot" sentinel but isn't what the read call itself falls back to. `PlotXPPercentage` reads with a fallback of `0.0`, not `1.0`. `Delay`'s own fallback is documented above: a literal `0`, not `0xFFFFFFFF` -- the confusion there is understandable, since `0xFFFFFFFF` is a real, meaningful sentinel for that field, just not the one the read call itself falls back to on absence.
 
 > [!NOTE]
 > **`SoundExists`'s own absent default is a genuine oddity: `0x80` (128), not `0` or `1`.** That's what the field resolves to when absent and neither the runtime-downgrade condition (`Sound` and `VO_ResRef` both invalid, which forces it to `0`) nor an explicit file value overrides it. `FadeColor`, `FadeDelay`, and `FadeLength` each default to zero (black, `0.0`, `0.0` respectively) at their own read site -- distinct from the later `FadeType == 0` pass that zeroes them again regardless of what was just read.
@@ -74,7 +74,7 @@ These fields apply to both entries (NPC spoken) and replies (Player spoken), and
 | `Listener` | `CExoString` | Defaults to an empty string if missing. |
 | `CameraAngle` | `DWord` | Defaults to `0` if missing -- a plain, ungated default; it's the value the engine later checks against `6` to gate `CameraID`, but the default itself carries no special meaning. |
 | `CameraAnimation` | `WORD` | Defaults to `0` if missing. |
-| `CamVidEffect` | `INT` | Defaults to `-1` if missing, confirmed against the binary and matching rakata's current code. Never read again after the store. |
+| `CamVidEffect` | `INT` | Defaults to `-1` if missing, confirmed against the binary. Never read again after the store. |
 
 #### Link Fields: `Active` and `Index`
 
@@ -101,7 +101,7 @@ All three link-list variants read only `Active` (a CResRef condition script) and
 
 `DisplayInactive` defaults to `0` when absent from a `RepliesList` entry. At runtime, `SendDialogReplies` (`0x005a3820`) evaluates each reply link's `Active` condition script; when that condition is false, `DisplayInactive` decides what happens next: a nonzero value still builds and sends the reply to the client (shown as a disabled option), while a zero value drops the reply from the outgoing list entirely, so the client never sees it at all. `EntriesList` and `StartingList` links have no equivalent field and are always dropped outright when their condition fails.
 
-No vanilla `.dlg` file contains `DisplayInactive` at all, which means every vanilla dialogue takes the drop-entirely branch for every conditionally-failing reply -- the shipped game never exercises the "show as disabled" behavior. Writing an explicit `DisplayInactive = 0` is behaviorally identical to omitting the field outright (both resolve to the same default), so rakata's writer emitting it costs nothing functionally, but it does diverge from vanilla's own convention of never writing the field at all.
+No vanilla `.dlg` file contains `DisplayInactive` at all, which means every vanilla dialogue takes the drop-entirely branch for every conditionally-failing reply -- the shipped game never exercises the "show as disabled" behavior. Writing an explicit `DisplayInactive = 0` is behaviorally identical to omitting the field outright (both resolve to the same default), though it diverges from vanilla's own convention of never writing the field at all.
 
 #### Fields the Loader Never Reads: `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`
 

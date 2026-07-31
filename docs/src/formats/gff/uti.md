@@ -67,7 +67,7 @@ Most of the remaining top-level fields default to a carried-over constructed val
 
 `PropertyName`, `Subtype`, `CostTable`, `CostValue`, `Param1`, `Param1Value`, and `ChanceAppear` each get read with a literal default of `0` passed to the read call -- but that `0` is never actually committed if the field is absent. Each of the seven writes is individually gated on its own presence flag, checked field-by-field right before the property struct member is set. Because the property array itself comes from a raw, unzeroed allocator, an absent field on an otherwise-populated `PropertiesList` entry doesn't resolve to `0` at all -- it leaves that struct member holding whatever was already sitting in that heap memory. This is a real correctness hazard, not just a documentation nuance: a linter (or a decoder) that assumes "absent property field reads as 0" is wrong for all seven of these, and should instead flag partially-specified property entries as producing undefined values.
 
-(Note also: rakata models `PropertyName` as an INT-typed field, but the engine actually reads it with a 16-bit `WORD` read, same as `Subtype` and `CostValue`.)
+(Note also: `PropertyName` is read with a 16-bit `WORD` read, same as `Subtype` and `CostValue`, not a 32-bit INT.)
 
 `Useable`, `UsesPerDay`, and `UpgradeType` (already documented above) are the exception: those three are stamped unconditionally with no presence gate on the write, so they're the only fields in a `PropertiesList` entry that are genuinely deterministic when absent.
 

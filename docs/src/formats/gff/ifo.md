@@ -82,8 +82,8 @@ Nothing else in the engine ever reads `Mod_ID` back out. There is no comparison 
 > **Day/Night Cycle Computations**
 > The engine continuously computes localized day/night phases explicitly against `Mod_DawnHour`, `Mod_DuskHour`, and the `current_hour`. This dynamically updates an internal state flag denoting: `1`=Day, `2`=Night, `3`=Dawn, `4`=Dusk.
 
-> [!WARNING]
-> **`Mod_MinPerHour`/`Mod_DawnHour`/`Mod_DuskHour` doc comments in rakata's own code are wrong.** `crates/rakata-generics/src/ifo.rs` currently claims these three default to `2`, `6`, and `18` respectively. None of that is true against the binary -- all three read with a literal default of `0`, confirmed directly. The code's actual behavior (`.unwrap_or(0)` and the `Default` impl) already matches the engine; only the doc-comment prose is stale and should be corrected to stop asserting values the implementation doesn't use.
+> [!NOTE]
+> **`Mod_MinPerHour`, `Mod_DawnHour`, and `Mod_DuskHour` each default to a literal `0` when absent**, confirmed directly against the read call for all three -- not `2`, `6`, and `18`, values that would look plausible as a real-world minute count and typical dawn/dusk hours but aren't what the engine actually falls back to.
 
 #### Global Event Scripts
 

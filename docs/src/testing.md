@@ -26,6 +26,8 @@ The minigame types read their enemy and obstacle lists off the wrong parent. The
 
 Real game files were the only source that could disagree, because they are the only one nobody on this project wrote.
 
+They still have to be numerous enough to tell two explanations apart. A waypoint reader keyed its map note off the note text and derived the `HasMapNote` flag back from it, defended by a comment observing that the two never disagree across the fixture saves. They do not, and that is not what the fixtures showed: across a hundred saves the flag is present on all 43140 waypoints while the text is present on 8.9% of them. What looked like two fields tracking each other was one field always being written. **A corpus too small to contain a counter-example cannot distinguish a relationship from a constant**, and the reading that assumes a relationship is the one that then justifies ignoring a field.
+
 ### The test never reaches what it checks
 
 The test runs, reports success, and never touches its subject. To catch this, make the test prove it got somewhere rather than prove it found nothing wrong. Count what it examined and assert that count is not zero.
@@ -42,6 +44,14 @@ These all shipped:
 That last one deserves care, because unlike the others it leaves no trace: nothing is missing, nothing is empty, and the walk completes normally. It goes one way at a fork, and the other way is invisible.
 
 Three of these share a cause worth stating on its own. **A generated fixture exercises only what its generator produced.** Child fields it does not build, lists it leaves empty, and branches it does not select are all outside the test's reach, and none of them look like gaps from inside the test.
+
+Two more cases go further than that, and each needed its own fix.
+
+**The input is generated from the thing under test.** A check that a view writes no label its schema fails to declare built its input from that same schema. A saved object writes either a `Portrait` resref or a `PortraitId` row index, and `Portrait` was declared nowhere. Because the input came from the schema, no `Portrait` was ever generated, so the read always took the id branch, so the missing declaration was never written, so the check never saw it. This is not a gap in coverage. It is a closed loop: whatever is missing from the artifact is also missing from the input that would reveal it missing, and adding more cases cannot break it. The input has to come from somewhere the artifact does not control.
+
+The first fix for that one kept the loop and still passed. It declared the label on four types and asserted both branches were produced, but the assertion was satisfied by any one type, so reverting a single declaration left three siblings covering for it. When a check runs over several subjects, breaking one subject has to fail it; breaking the set is a weaker test than it looks.
+
+**The probe changes one thing, and the behaviour needs two.** The same reader-defaults check drops one label at a time, which is the right unit for a fallback that fires on its own. A portrait falls back only when `Portrait` and `PortraitId` are both missing, so dropping either one left the other in the file and the read took a branch rather than its fallback. The declaration sat there being compared against nothing. A fallback with more than one precondition needs a test that removes all of them, and the reachable states are worth listing before trusting a probe that varies one input.
 
 ### The test acquires a blind spot it did not start with
 

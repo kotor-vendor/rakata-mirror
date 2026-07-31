@@ -55,11 +55,11 @@ These fields apply to both entries (NPC spoken) and replies (Player spoken), and
 | `Script`, `Speaker`, `Quest` | Strings/ResRefs | Standard execution scripts and entity mapping. `Speaker` and `Quest` both default to an empty string if missing. |
 | `WaitFlags`, `QuestEntry` | `DWord` | Defaults to `0` if missing; `WaitFlags` is separately mutated by the `Delay` special case below, a later write, not its own absent-value. |
 | `Sound`, `VO_ResRef` | `ResRef` | **Sound Fallback:** If `Sound` fails to execute, the engine will attempt to play `VO_ResRef`. If both fail, the bitmask `SoundExists` is forcibly downgraded to `0`. |
-| `Delay` | `DWord` | **Delay Special Case:** If value is `0xFFFFFFFF`, the engine explicitly reads from the root `DelayEntry`/`DelayReply` field instead and modulates `WaitFlags`! |
+| `Delay` | `DWord` | **Delay Special Case:** If value is `0xFFFFFFFF`, the engine explicitly reads from the root `DelayEntry`/`DelayReply` field instead and modulates `WaitFlags`! The field's own read-time default, confirmed directly against the read call, is a literal `0`, not `0xFFFFFFFF` -- an absent `Delay` does not by itself trigger the substitution; the file would need to explicitly write `0xFFFFFFFF` to reach that path. |
 | `FadeType` | `Byte` | Determines the `FadeDelay` and `FadeLength`. If set to `0` or missing, all fade configurations are zeroed inherently. |
 
 > [!WARNING]
-> **Two field defaults in rakata's code don't match the binary.** `PlotIndex` reads with a fallback of `0`, not the `-1` rakata's typed view currently defaults to. `PlotXPPercentage` reads with a fallback of `0.0`, not `1.0`. Neither field is referenced again after its read, so there's no downstream consumption masking the discrepancy -- both are plain misses that should be corrected in code.
+> **Three field defaults in rakata's code don't match the binary.** `PlotIndex` reads with a fallback of `0`, not the `-1` rakata's typed view currently defaults to. `PlotXPPercentage` reads with a fallback of `0.0`, not `1.0`. `Delay` reads with a fallback of `0`, not the `0xFFFFFFFF` currently hardcoded -- the confusion is understandable, since `0xFFFFFFFF` is a real, meaningful sentinel for this field, just not the one the read call itself falls back to on absence. None of the three are referenced again in a way that masks the discrepancy -- all three are plain misses that should be corrected in code.
 
 > [!NOTE]
 > **`SoundExists`'s own absent default is a genuine oddity: `0x80` (128), not `0` or `1`.** That's what the field resolves to when absent and neither the runtime-downgrade condition (`Sound` and `VO_ResRef` both invalid, which forces it to `0`) nor an explicit file value overrides it. `FadeColor`, `FadeDelay`, and `FadeLength` each default to zero (black, `0.0`, `0.0` respectively) at their own read site -- distinct from the later `FadeType == 0` pass that zeroes them again regardless of what was just read.
@@ -68,7 +68,7 @@ These fields apply to both entries (NPC spoken) and replies (Player spoken), and
 
 | Field | Type | Engine Evaluation |
 |---|---|---|
-| `CameraID` | `INT` | **Dependent Field:** Only permitted when `CameraAngle = 6` (Placeable Camera). Otherwise, the engine forces the ID to `-1` regardless of the static binary value. |
+| `CameraID` | `INT` | **Dependent Field:** Only permitted when `CameraAngle = 6` (Placeable Camera). Otherwise, the engine forces the ID to `-1` regardless of the static binary value. The field's own read-time default, confirmed against the read call, is a literal `0`, not `-1` -- the `-1` is purely the `CameraAngle != 6` post-processing result, which runs identically whether `CameraID` was present or fell back to that `0`. |
 | `CamFieldOfView` | `FLOAT` | Aggressively validated. If the property is entirely missing or is explicitly negative, the engine forces the perspective to `-1.0`. |
 | `CamHeightOffset`, `TarHeightOffset` | `FLOAT` | Standard float deltas. Both default to `0.0` if missing. |
 | `Listener` | `CExoString` | Defaults to an empty string if missing. |

@@ -1,8 +1,14 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
+use rakata_formats::GffStruct;
 use rakata_generics::Utp;
 
 /// Phase 1 lint rules for `.utp` (placeable) files.
-pub fn lint(utp: &Utp) -> Vec<LintDiagnostic> {
+///
+/// Takes the raw struct alongside the typed view because one rule is about a
+/// label the view deliberately does not model. `Utp` dropped `OnFailToOpen`
+/// once the audit confirmed the placeable loader never reads it, and a field
+/// the type does not carry cannot be reported from the type.
+pub fn lint(utp: &Utp, root: &GffStruct) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 
     // UTP-001: Static=1 forces Plot=1.
@@ -27,8 +33,13 @@ pub fn lint(utp: &Utp) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTP-003: OnFailToOpen is door-specific (UTD); the placeable engine never reads it.
-    if !utp.on_fail_to_open.is_blank() {
+    // UTP-003: OnFailToOpen is door-specific (UTD); the placeable engine never
+    // reads it. Read off the raw tree, since the typed view drops dead labels.
+    let on_fail_to_open_is_set = matches!(
+        root.field("OnFailToOpen"),
+        Some(rakata_formats::GffValue::ResRef(value)) if !value.is_blank()
+    );
+    if on_fail_to_open_is_set {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-003",
             fields: vec!["OnFailToOpen".to_string()],

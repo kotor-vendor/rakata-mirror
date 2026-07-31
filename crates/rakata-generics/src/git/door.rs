@@ -11,7 +11,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i16, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
-use crate::shared::{ObjectId, SavedPortrait, TrapSettings};
+use crate::shared::{ObjectId, SavedPortrait, TrapDefaults, TrapSettings};
 
 /// A door instance placed in the area (struct type 8).
 ///
@@ -444,6 +444,7 @@ impl SavedDoor {
             auto_remove_key: get_bool(structure, "AutoRemoveKey").unwrap_or(false),
 
             trap: TrapSettings::read(
+                TrapDefaults::DOOR,
                 |label| get_bool(structure, label),
                 |label| get_u8(structure, label),
             ),

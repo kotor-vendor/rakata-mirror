@@ -79,21 +79,86 @@ pub struct TrapSettings {
     pub trap_type: u8,
 }
 
+/// The `PortraitId` value that hands control back to the `Portrait` resref.
+///
+/// A trigger's read stamps this when the file carries no `PortraitId`, which
+/// lands inside the documented `>= 0xFFFE` range where the engine consults
+/// the string field instead of the id. Defaulting to `0` would name portrait
+/// row zero and shadow the resref, which is the opposite behaviour.
+pub const PORTRAIT_ID_USE_RESREF: u16 = 0xFFFF;
+
+/// `TrapType`'s value when a file does not carry one.
+///
+/// Not a `traps.2da` row. Row `255` does not exist in vanilla data, so a file
+/// missing both this and `OnTrapTriggered` sends the engine to an
+/// out-of-range lookup rather than to a clean "no trap" state. Reading an
+/// absent `TrapType` as `0` instead would name a row that does exist, turning
+/// "no trap configured" into "trap type 0".
+pub const TRAP_TYPE_ABSENT: u8 = 0xFF;
+
+/// What one loader holds for the trap fields a file leaves out.
+///
+/// Three consumers share `TrapSettings` and none of them agree. A door
+/// carries its constructor's armed flags over, a placeable's read stamps `0`
+/// across all three, and a trigger stamps `0` over two of them while
+/// `TrapOneShot` carries `1` over like a door's. So the defaults cannot live
+/// in the shared reader; they belong to whoever is calling it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct TrapDefaults {
+    detectable: bool,
+    disarmable: bool,
+    one_shot: bool,
+}
+
+impl TrapDefaults {
+    /// `CSWSDoor`: the constructor arms all three and every read carries over.
+    pub(crate) const DOOR: Self = Self {
+        detectable: true,
+        disarmable: true,
+        one_shot: true,
+    };
+
+    /// `CSWSTrigger`: `TrapDetectable` and `TrapDisarmable` are constructed
+    /// armed and then stamped `0` by their own reads, so a trigger that omits
+    /// them loads undetectable and undisarmable. `TrapOneShot` is the one that
+    /// genuinely carries its constructed `1`.
+    pub(crate) const TRIGGER: Self = Self {
+        detectable: false,
+        disarmable: false,
+        one_shot: true,
+    };
+
+    /// `CSWSPlaceable`: all three constructed armed and all three stamped `0`,
+    /// so an absent trap flag set loads as a non-functional trap.
+    pub(crate) const PLACEABLE: Self = Self {
+        detectable: false,
+        disarmable: false,
+        one_shot: false,
+    };
+}
+
 impl TrapSettings {
     /// Builds trap settings from caller-provided field readers.
-    pub(crate) fn read<FBool, FU8>(mut get_bool: FBool, mut get_u8: FU8) -> Self
+    ///
+    /// `defaults` is the calling loader's own absent-field behaviour; see
+    /// [`TrapDefaults`] for why it cannot be one shared set.
+    pub(crate) fn read<FBool, FU8>(
+        defaults: TrapDefaults,
+        mut get_bool: FBool,
+        mut get_u8: FU8,
+    ) -> Self
     where
         FBool: FnMut(&str) -> Option<bool>,
         FU8: FnMut(&str) -> Option<u8>,
     {
         Self {
-            detectable: get_bool("TrapDetectable").unwrap_or(false),
+            detectable: get_bool("TrapDetectable").unwrap_or(defaults.detectable),
             detect_dc: get_u8("TrapDetectDC").unwrap_or(0),
-            disarmable: get_bool("TrapDisarmable").unwrap_or(false),
+            disarmable: get_bool("TrapDisarmable").unwrap_or(defaults.disarmable),
             disarm_dc: get_u8("DisarmDC").unwrap_or(0),
             flag: get_u8("TrapFlag").unwrap_or(0),
-            one_shot: get_bool("TrapOneShot").unwrap_or(false),
-            trap_type: get_u8("TrapType").unwrap_or(0),
+            one_shot: get_bool("TrapOneShot").unwrap_or(defaults.one_shot),
+            trap_type: get_u8("TrapType").unwrap_or(TRAP_TYPE_ABSENT),
         }
     }
 
@@ -139,30 +204,46 @@ pub struct CommonTrapScripts {
     pub on_unlock: ResRef,
     /// On-user-defined script (`OnUserDefined`).
     pub on_user_defined: ResRef,
-    /// On-fail-to-open script (`OnFailToOpen`).
-    pub on_fail_to_open: ResRef,
 }
+
+/// The resref a script slot holds when a file does not name one.
+///
+/// A door's constructor pre-arms all fifteen slots with the literal string
+/// `"default"`, and a trigger's does the same for its seven, so an absent hook
+/// on either resolves to that name rather than to nothing. This is the
+/// mechanism behind the documented `traps.2da` fallback: `OnTrapTriggered`
+/// becomes `"default"` on its own, which is one of the three spellings that
+/// routes to the table. A placeable's constructor arms nothing, so its hooks
+/// really are empty when absent.
+pub const SCRIPT_SLOT_SEED: ResRef = match ResRef::const_new("default") {
+    Ok(seed) => seed,
+    // Unreachable: a seven-character ASCII literal is inside every ResRef
+    // limit. `expect` is not const, so the match spells out the same thing.
+    Err(_) => panic!("\"default\" is a valid resref"),
+};
 
 impl CommonTrapScripts {
     /// Builds the shared script bundle from caller-provided field readers.
-    pub(crate) fn read<FResRef>(mut get_resref: FResRef) -> Self
+    ///
+    /// `seed` is what the calling loader's constructor left in each slot:
+    /// [`SCRIPT_SLOT_SEED`] for a door, empty for a placeable.
+    pub(crate) fn read<FResRef>(seed: ResRef, mut get_resref: FResRef) -> Self
     where
         FResRef: FnMut(&str) -> Option<ResRef>,
     {
         Self {
-            on_closed: get_resref("OnClosed").unwrap_or_default(),
-            on_damaged: get_resref("OnDamaged").unwrap_or_default(),
-            on_death: get_resref("OnDeath").unwrap_or_default(),
-            on_disarm: get_resref("OnDisarm").unwrap_or_default(),
-            on_heartbeat: get_resref("OnHeartbeat").unwrap_or_default(),
-            on_lock: get_resref("OnLock").unwrap_or_default(),
-            on_melee_attacked: get_resref("OnMeleeAttacked").unwrap_or_default(),
-            on_open: get_resref("OnOpen").unwrap_or_default(),
-            on_spell_cast_at: get_resref("OnSpellCastAt").unwrap_or_default(),
-            on_trap_triggered: get_resref("OnTrapTriggered").unwrap_or_default(),
-            on_unlock: get_resref("OnUnlock").unwrap_or_default(),
-            on_user_defined: get_resref("OnUserDefined").unwrap_or_default(),
-            on_fail_to_open: get_resref("OnFailToOpen").unwrap_or_default(),
+            on_closed: get_resref("OnClosed").unwrap_or(seed),
+            on_damaged: get_resref("OnDamaged").unwrap_or(seed),
+            on_death: get_resref("OnDeath").unwrap_or(seed),
+            on_disarm: get_resref("OnDisarm").unwrap_or(seed),
+            on_heartbeat: get_resref("OnHeartbeat").unwrap_or(seed),
+            on_lock: get_resref("OnLock").unwrap_or(seed),
+            on_melee_attacked: get_resref("OnMeleeAttacked").unwrap_or(seed),
+            on_open: get_resref("OnOpen").unwrap_or(seed),
+            on_spell_cast_at: get_resref("OnSpellCastAt").unwrap_or(seed),
+            on_trap_triggered: get_resref("OnTrapTriggered").unwrap_or(seed),
+            on_unlock: get_resref("OnUnlock").unwrap_or(seed),
+            on_user_defined: get_resref("OnUserDefined").unwrap_or(seed),
         }
     }
 
@@ -183,7 +264,6 @@ impl CommonTrapScripts {
         upsert("OnTrapTriggered", GffValue::ResRef(self.on_trap_triggered));
         upsert("OnUnlock", GffValue::ResRef(self.on_unlock));
         upsert("OnUserDefined", GffValue::ResRef(self.on_user_defined));
-        upsert("OnFailToOpen", GffValue::ResRef(self.on_fail_to_open));
     }
 }
 

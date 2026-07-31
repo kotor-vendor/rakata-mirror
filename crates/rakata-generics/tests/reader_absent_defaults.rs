@@ -1,0 +1,285 @@
+//! Every reader fallback must match the engine default its schema declares.
+//!
+//! A typed view's `from_gff` substitutes a value wherever a field is absent,
+//! written as `unwrap_or(...)` at the read site. Nothing checked those against
+//! what the engine actually does, and the first nine that were checked by hand
+//! turned up two wrong.
+//!
+//! ## Why the round-trip guard cannot find these
+//!
+//! `round_trip_symmetry` reads a file, writes it back, and reads again. When
+//! the reader substitutes `0.0` the writer emits `0.0` and the second read
+//! returns `0.0`, so it passes. It is comparing a reader against a writer that
+//! shares its constants, and both being wrong together looks identical to both
+//! being right.
+//!
+//! This guard compares against
+//! [`AbsentDefault`](rakata_formats::gff_schema::AbsentDefault), which is
+//! populated from the audited format pages rather than from the reader. That
+//! is the whole mechanism: an independent source is one that can disagree.
+//!
+//! ## How it builds the case
+//!
+//! Start from a file carrying every label the schema declares, drop exactly
+//! one, and round-trip it. Whatever the writer emits under that label is what
+//! the reader resolved for an absent field, so it can be compared to the
+//! declared constant without needing to reach into the view's Rust fields.
+//!
+//! Reading the answer back out of the output rather than off the struct keeps
+//! this working after the omit-at-default rule lands: a field missing from the
+//! output means the writer omitted it because it equalled the default, which
+//! is the passing case anyway.
+//!
+//! ## What it deliberately does not check
+//!
+//! [`AbsentDefault::Derived`](rakata_formats::gff_schema::AbsentDefault::Derived)
+//! and `Unverified` yield no constant, so entries carrying them are skipped
+//! rather than failed. `Derived` needs the sibling set to a known value, which
+//! is a per-field test rather than a sweep; `Uti::MaxCharges` reusing whatever
+//! `Charges` resolved to and `Utc::MovementRate` falling back to `WalkRate`
+//! are the two that exist today. `Unverified` is the honest state for a label
+//! no page has traced, and skipping it is what lets the audited entries mean
+//! something.
+//!
+//! `required` entries are skipped too. Absence there aborts the containing
+//! structure rather than producing a default, which is a different outcome and
+//! already has its own rule.
+//!
+//! ## The floor, and why one assertion was not enough
+//!
+//! Skipping is how this guard would silently become useless: with nothing
+//! populated it iterates zero fields and reports success, which is the failure
+//! mode already recorded five times over in `contributing.md`.
+//!
+//! The obvious guard against that is "everything found was reached", and it is
+//! asserted here, but on its own it is vacuous. A view with no audited entries
+//! satisfies `0 == 0` and passes as loudly as one that checked forty. Ten of
+//! the fourteen views are in exactly that state right now, so the assertion
+//! that looks like a floor would have been reporting success for ten views it
+//! had never examined.
+//!
+//! So the real floor is [`POPULATED`], a per-view record of how many audited
+//! entries exist today. It fails when a count drops, which is what catches an
+//! entry quietly reverting to `Unverified` or a schema edit dropping one. It
+//! cannot catch a view that has never been populated, because there is nothing
+//! there to arrive at; what it can do is name that view as a zero rather than
+//! let it hide among the passes.
+
+use rakata_formats::gff_schema::{DefaultValue, FieldSchema, GffSchema, GffType};
+use rakata_formats::{Gff, GffStruct, GffValue};
+use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
+
+mod support;
+use support::populated_gff;
+
+/// How many audited absent-defaults each view carries today.
+///
+/// The guard's real floor. A view is allowed to gain entries without touching
+/// this table, since the point is catching loss rather than policing growth,
+/// but it may not lose them silently.
+///
+/// The zeros are the honest state of the audit rather than a coverage claim:
+/// those views are still entirely `Unverified`, so the guard passes on them by
+/// having nothing to check. Populating from the audited pages is what turns a
+/// zero into coverage.
+const POPULATED: &[(&str, usize)] = &[
+    ("Are", 0),
+    ("Dlg", 0),
+    ("Fac", 0),
+    ("Git", 0),
+    ("Ifo", 0),
+    ("Utc", 0),
+    ("Utd", 45),
+    ("Ute", 0),
+    ("Uti", 0),
+    ("Utm", 0),
+    ("Utp", 46),
+    ("Uts", 19),
+    ("Utt", 29),
+    ("Utw", 0),
+];
+
+/// One reader fallback that disagreed with its schema.
+struct Mismatch {
+    path: String,
+    declared: String,
+    produced: String,
+}
+
+/// Every top-level schema entry whose absent-value is a known constant.
+fn audited(schema: &[FieldSchema]) -> Vec<&FieldSchema> {
+    schema
+        .iter()
+        .filter(|f| !f.required && f.absent.value().is_some())
+        .collect()
+}
+
+/// Removes `label` from a copy of `root`.
+fn without(root: &GffStruct, label: &str) -> GffStruct {
+    let mut stripped = root.clone();
+    stripped.fields.retain(|f| f.label != label);
+    stripped
+}
+
+/// Drops one label, round-trips, and reports what the reader resolved.
+///
+/// `None` when the writer does not emit the label at all. That is a gap in the
+/// view rather than a wrong constant, and `schema_covers_writer` owns the
+/// converse direction, so it is counted as unchecked rather than failed.
+fn resolved_without(
+    baseline: &Gff,
+    view_read: &dyn Fn(&Gff) -> Option<Gff>,
+    label: &str,
+) -> Option<GffValue> {
+    let mut probe = baseline.clone();
+    probe.root = without(&baseline.root, label);
+    let written = view_read(&probe)?;
+    written
+        .root
+        .fields
+        .iter()
+        .find(|f| f.label == label)
+        .map(|f| f.value.clone())
+}
+
+/// Checks every audited entry on one view.
+fn check(view: &str, schema: &[FieldSchema], baseline: &Gff, read: &dyn Fn(&Gff) -> Option<Gff>) {
+    assert_declared_types_agree(view, schema);
+    let entries = audited(schema);
+    let mut mismatches = Vec::new();
+    let mut compared = 0usize;
+    let mut unwritten = Vec::new();
+
+    for entry in &entries {
+        let declared = entry
+            .absent
+            .value()
+            .expect("audited() kept only entries whose absent-value is a constant");
+        match resolved_without(baseline, read, entry.label) {
+            // Absent from the output: the writer omitted it, which under the
+            // omit-at-default rule means the reader produced the default.
+            None if omits_at_default(entry) => compared += 1,
+            None => unwritten.push(entry.label),
+            Some(produced) => {
+                compared += 1;
+                if !declared.matches(&produced) {
+                    mismatches.push(Mismatch {
+                        path: format!("{view}.{}", entry.label),
+                        declared: format!("{declared:?}"),
+                        produced: format!("{produced:?}"),
+                    });
+                }
+            }
+        }
+    }
+
+    // Both halves of the floor, before the mismatch report, so a guard that
+    // stopped reaching its subject fails as a coverage problem rather than
+    // passing as a clean run.
+    let floor = POPULATED
+        .iter()
+        .find(|(name, _)| *name == view)
+        .map(|(_, n)| *n)
+        .expect("every view under test has a row in POPULATED");
+    assert!(
+        entries.len() >= floor,
+        "{view}: {} audited absent-defaults, down from {floor}. An entry \
+         reverting to Unverified silently shrinks what this guard covers.",
+        entries.len()
+    );
+    assert_eq!(
+        compared + unwritten.len(),
+        entries.len(),
+        "{view}: {} audited entries, only {} reached. A guard that stops \
+         arriving reports success for the wrong reason.",
+        entries.len(),
+        compared + unwritten.len()
+    );
+
+    assert!(
+        mismatches.is_empty(),
+        "{view}: {} reader fallback(s) disagree with the engine default the \
+         schema declares:\n{}",
+        mismatches.len(),
+        mismatches
+            .iter()
+            .map(|m| format!(
+                "  {}\n     docs say {}\n     reader gives {}",
+                m.path, m.declared, m.produced
+            ))
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+}
+
+/// A declared default has to be a value of the type the entry declares.
+///
+/// Its own check because a width mismatch is not a finding about the reader.
+/// A `UInt16(0)` default on an `Int16` field never matches anything, so it
+/// reports as a fallback disagreement on every run and reads exactly like a
+/// real one. Three went in that way while populating and cost a triage pass
+/// each.
+fn assert_declared_types_agree(view: &str, schema: &[FieldSchema]) {
+    let wrong: Vec<String> = schema
+        .iter()
+        .filter_map(|entry| {
+            let declared = entry.absent.value()?;
+            // A resref default carries the same literal a string one does, and
+            // `matches` accepts either, so `Text` answers for both.
+            let compatible = declared.gff_type() == entry.expected_type
+                || (matches!(declared, DefaultValue::Text(_))
+                    && entry.expected_type == GffType::ResRef);
+            (!compatible).then(|| {
+                format!(
+                    "  {view}.{}: field is {}, default is {}",
+                    entry.label,
+                    entry.expected_type.name(),
+                    declared.gff_type().name()
+                )
+            })
+        })
+        .collect();
+
+    assert!(
+        wrong.is_empty(),
+        "{view}: {} declared default(s) are the wrong type for their field, \
+         which would report as a reader mismatch forever:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// Whether a missing label in the output is the omit rule working.
+///
+/// Nothing omits yet, so this is `false` everywhere today and every absent
+/// label counts as unwritten. It exists so that landing the omit rule does not
+/// silently turn passing entries into unchecked ones.
+fn omits_at_default(_entry: &FieldSchema) -> bool {
+    false
+}
+
+macro_rules! defaults {
+    ($name:ident, $view:ty) => {
+        #[test]
+        fn $name() {
+            let baseline = populated_gff::<$view>();
+            let read = |gff: &Gff| <$view>::from_gff(gff).ok().map(|v| v.to_gff());
+            check(stringify!($view), <$view>::schema(), &baseline, &read);
+        }
+    };
+}
+
+defaults!(are_reader_matches_documented_defaults, Are);
+defaults!(dlg_reader_matches_documented_defaults, Dlg);
+defaults!(fac_reader_matches_documented_defaults, Fac);
+defaults!(git_reader_matches_documented_defaults, Git);
+defaults!(ifo_reader_matches_documented_defaults, Ifo);
+defaults!(utc_reader_matches_documented_defaults, Utc);
+defaults!(utd_reader_matches_documented_defaults, Utd);
+defaults!(ute_reader_matches_documented_defaults, Ute);
+defaults!(uti_reader_matches_documented_defaults, Uti);
+defaults!(utm_reader_matches_documented_defaults, Utm);
+defaults!(utp_reader_matches_documented_defaults, Utp);
+defaults!(uts_reader_matches_documented_defaults, Uts);
+defaults!(utt_reader_matches_documented_defaults, Utt);
+defaults!(utw_reader_matches_documented_defaults, Utw);

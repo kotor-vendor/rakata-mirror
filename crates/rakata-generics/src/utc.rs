@@ -471,7 +471,14 @@ impl Utc {
                 .or_else(|| get_i32(root, "AIState").and_then(|v| u16::try_from(v).ok()))
                 .unwrap_or(0),
             skill_points: get_u16(root, "SkillPoints").unwrap_or(0),
-            movement_rate: get_u8(root, "MovementRate").unwrap_or(0),
+            // utc.md: `MovementRate` falls back to the `WalkRate` label, the
+            // same legacy-label shape as `Plot`/`Invulnerable`. Reading `0`
+            // for an absent field claimed a real `creaturespeed.2da` row.
+            // What the pair resolves to when NEITHER label is present is not
+            // documented, so that fallback stays unaudited.
+            movement_rate: get_u8(root, "MovementRate")
+                .or_else(|| get_i32(root, "WalkRate").and_then(|v| u8::try_from(v).ok()))
+                .unwrap_or(0),
             soundset_id: get_u16(root, "SoundSetFile").unwrap_or(0),
             portrait_id: get_u16(root, "PortraitId").unwrap_or(0),
             portrait_resref: get_resref(root, "Portrait").unwrap_or_default(),

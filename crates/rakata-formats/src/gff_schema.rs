@@ -160,6 +160,32 @@ pub enum DefaultValue {
 }
 
 impl DefaultValue {
+    /// The GFF type this default is a value of.
+    ///
+    /// Lets a guard check a declared default against its entry's
+    /// `expected_type`. A default written at the wrong width never matches
+    /// anything, so without this check it reports as a reader mismatch
+    /// forever and looks exactly like a real finding.
+    ///
+    /// [`Self::Text`] answers `String`; a resref default carries the same
+    /// literal and is accepted against either by [`Self::matches`].
+    pub fn gff_type(&self) -> GffType {
+        match self {
+            DefaultValue::UInt8(_) => GffType::UInt8,
+            DefaultValue::Int8(_) => GffType::Int8,
+            DefaultValue::UInt16(_) => GffType::UInt16,
+            DefaultValue::Int16(_) => GffType::Int16,
+            DefaultValue::UInt32(_) => GffType::UInt32,
+            DefaultValue::Int32(_) => GffType::Int32,
+            DefaultValue::Single(_) => GffType::Single,
+            DefaultValue::Text(_) => GffType::String,
+            DefaultValue::EmptyLocalizedString => GffType::LocalizedString,
+            DefaultValue::EmptyList => GffType::List,
+            DefaultValue::Vector3(_) => GffType::Vector3,
+            DefaultValue::Vector4(_) => GffType::Vector4,
+        }
+    }
+
     /// Returns whether `value` is what this default describes.
     ///
     /// Text compares against strings and resrefs alike, since the engine's

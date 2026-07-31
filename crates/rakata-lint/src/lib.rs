@@ -95,7 +95,7 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
         }
     } else if &gff.file_type == b"UTP " {
         if let Ok(utp) = Utp::from_gff(gff) {
-            diagnostics.extend(rules::utp::lint(&utp));
+            diagnostics.extend(rules::utp::lint(&utp, &gff.root));
         }
     } else if &gff.file_type == b"UTD " {
         if let Ok(utd) = Utd::from_gff(gff) {

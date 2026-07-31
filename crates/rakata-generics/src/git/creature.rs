@@ -547,7 +547,10 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::List,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant(
+            "utc.md: a genuinely absent FeatList and a present-but-empty one hit the exact \
+same skip and are behaviourally identical, both leaving the object's existing feats untouched",
+        ),
         children: Some(SAVED_FEAT_CHILDREN),
         constraint: None,
     },

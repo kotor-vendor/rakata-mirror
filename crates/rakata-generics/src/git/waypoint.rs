@@ -257,7 +257,11 @@ MapNote empty)",
         expected_type: GffType::UInt8,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::UInt8(0),
+            "utw.md: MapNoteEnabled's own default is an unconditional literal 0, not a \
+carry-over, and unlike MapNote its own presence is never separately checked",
+        ),
         children: None,
         constraint: None,
     },

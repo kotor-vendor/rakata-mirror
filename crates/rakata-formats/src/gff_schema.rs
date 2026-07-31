@@ -219,6 +219,18 @@ impl DefaultValue {
     }
 }
 
+/// Where an audited absent-value came from.
+///
+/// A short quotation of the finding rather than a page name, because one
+/// sentence routinely answers a whole family: a single line of `utd.md` settles
+/// all fifteen door script slots, and one of `uts.md` settles seven playback
+/// scalars. Naming the finding is what lets a reader check the entry without
+/// reading the page top to bottom, and it is what makes a stale entry visible
+/// when the page changes under it.
+///
+/// No line numbers. They rot faster than the prose does.
+pub type DocCitation = &'static str;
+
 /// What the engine holds for a label the file does not carry.
 ///
 /// The two audited variants describe different engine mechanisms and read
@@ -228,6 +240,10 @@ impl DefaultValue {
 /// there is no prior value for a carry-over to carry. Both therefore reduce to
 /// "compare against this constant" for the omit rule and the reader guard,
 /// which is why those share one code path over [`Self::value`].
+///
+/// Every variant that claims to know something carries a [`DocCitation`],
+/// which is what keeps the axis a record of audited findings rather than a
+/// second copy of the reader.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AbsentDefault {
     /// The loader stamps this constant whether or not the field was present.
@@ -236,28 +252,30 @@ pub enum AbsentDefault {
     /// distinct from [`Self::Constructed`] rather than a rewording of it. A
     /// placeable's trap flags are the clear case: the constructor arms all
     /// three, and the read stamps `0` over them regardless.
-    Stamped(DefaultValue),
+    Stamped(DefaultValue, DocCitation),
     /// The loader leaves the object's own value alone; this is what a freshly
     /// constructed one holds.
     ///
     /// Reporting the mechanism without the value would leave the question
     /// open, so the constructed value is part of the answer rather than a
     /// footnote to it.
-    Constructed(DefaultValue),
+    Constructed(DefaultValue, DocCitation),
     /// Audited, and the value is a function of a sibling field.
     ///
-    /// No payload on purpose. Encoding the derivation would mean a small
-    /// expression language in a static table to serve two fields, when the
-    /// readers already do it in a line or two with the siblings in scope
+    /// Carries a citation but no derivation. Encoding the latter would mean a
+    /// small expression language in a static table to serve two fields, when
+    /// the readers already do it in a line or two with the siblings in scope
     /// (`MaxCharges` reuses whatever `Charges` resolved to; `MovementRate`
     /// falls back to `WalkRate`). What the schema needs to say is that the
     /// value is known, is not a constant, and must never be omitted on write.
-    Derived,
+    Derived(DocCitation),
     /// Nobody has traced what the engine does without this field.
     ///
     /// A terminal state, not a gap to be embarrassed about: it is what lets
     /// the audited entries be trusted. A writer must emit an unverified field,
     /// since omitting it would bet on a substitution nobody has checked.
+    ///
+    /// The one variant with no citation, because there is nothing to cite.
     Unverified,
 }
 
@@ -268,8 +286,21 @@ impl AbsentDefault {
     /// keeps both out of the omit rule and out of the reader guard.
     pub fn value(&self) -> Option<DefaultValue> {
         match self {
-            AbsentDefault::Stamped(v) | AbsentDefault::Constructed(v) => Some(*v),
-            AbsentDefault::Derived | AbsentDefault::Unverified => None,
+            AbsentDefault::Stamped(v, _) | AbsentDefault::Constructed(v, _) => Some(*v),
+            AbsentDefault::Derived(_) | AbsentDefault::Unverified => None,
+        }
+    }
+
+    /// The audited finding this entry rests on.
+    ///
+    /// `None` only for [`Self::Unverified`]. Every entry that claims to know
+    /// something says where it learned it.
+    pub fn citation(&self) -> Option<DocCitation> {
+        match self {
+            AbsentDefault::Stamped(_, doc)
+            | AbsentDefault::Constructed(_, doc)
+            | AbsentDefault::Derived(doc) => Some(*doc),
+            AbsentDefault::Unverified => None,
         }
     }
 }
@@ -507,14 +538,17 @@ mod tests {
         // What keeps Derived and Unverified out of both the omit rule and the
         // reader guard: neither can produce a constant to compare against.
         assert_eq!(
-            AbsentDefault::Stamped(DefaultValue::UInt8(0)).value(),
+            AbsentDefault::Stamped(DefaultValue::UInt8(0), "a page").value(),
             Some(DefaultValue::UInt8(0))
         );
         assert_eq!(
-            AbsentDefault::Constructed(DefaultValue::UInt8(1)).value(),
+            AbsentDefault::Constructed(DefaultValue::UInt8(1), "a page").value(),
             Some(DefaultValue::UInt8(1))
         );
-        assert_eq!(AbsentDefault::Derived.value(), None);
+        assert_eq!(AbsentDefault::Derived("a page").value(), None);
+        // Everything that claims to know something says where it learned it.
+        assert_eq!(AbsentDefault::Derived("a page").citation(), Some("a page"));
+        assert_eq!(AbsentDefault::Unverified.citation(), None);
         assert_eq!(AbsentDefault::Unverified.value(), None);
     }
 

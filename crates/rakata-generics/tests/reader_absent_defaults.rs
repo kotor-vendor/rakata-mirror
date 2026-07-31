@@ -88,7 +88,7 @@ const POPULATED: &[(&str, usize)] = &[
     ("Fac", 0),
     ("Git", 0),
     ("Ifo", 0),
-    ("Utc", 0),
+    ("Utc", 2),
     ("Utd", 45),
     ("Ute", 0),
     ("Uti", 0),
@@ -144,6 +144,7 @@ fn resolved_without(
 
 /// Checks every audited entry on one view.
 fn check(view: &str, schema: &[FieldSchema], baseline: &Gff, read: &dyn Fn(&Gff) -> Option<Gff>) {
+    assert_valued_entries_cite_a_page(view, schema);
     assert_declared_types_agree(view, schema);
     let entries = audited(schema);
     let mut mismatches = Vec::new();
@@ -212,6 +213,37 @@ fn check(view: &str, schema: &[FieldSchema], baseline: &Gff, read: &dyn Fn(&Gff)
     );
 }
 
+/// Every entry that claims to know something has to say where it learned it.
+///
+/// The axis is only worth more than the reader because it comes from an
+/// independent source. An uncited entry is indistinguishable from someone
+/// having copied the `unwrap_or` into the schema, and once one of those lands
+/// the guard is checking the reader against itself for that field.
+///
+/// `Unverified` is exempt, having nothing to cite. That is the whole content
+/// of the variant.
+fn assert_valued_entries_cite_a_page(view: &str, schema: &[FieldSchema]) {
+    let uncited: Vec<String> = schema
+        .iter()
+        .filter(|entry| !matches!(entry.absent, AbsentDefault::Unverified))
+        .filter(|entry| {
+            entry
+                .absent
+                .citation()
+                .is_none_or(|doc| !doc.contains(".md"))
+        })
+        .map(|entry| format!("  {view}.{}", entry.label))
+        .collect();
+
+    assert!(
+        uncited.is_empty(),
+        "{view}: {} audited entr(y/ies) with no page cited, which makes them \
+         indistinguishable from a copy of the reader:\n{}",
+        uncited.len(),
+        uncited.join("\n")
+    );
+}
+
 /// A declared default has to be a value of the type the entry declares.
 ///
 /// Its own check because a width mismatch is not a finding about the reader.
@@ -277,7 +309,7 @@ fn omits_at_default(_entry: &FieldSchema) -> bool {
 fn assert_default_matches_constructed(view: &str, schema: &[FieldSchema], written: &GffStruct) {
     let mut wrong = Vec::new();
     for entry in schema {
-        let AbsentDefault::Constructed(declared) = entry.absent else {
+        let AbsentDefault::Constructed(declared, _) = entry.absent else {
             continue;
         };
         let Some(field) = written.fields.iter().find(|f| f.label == entry.label) else {

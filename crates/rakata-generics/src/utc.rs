@@ -39,7 +39,9 @@ use crate::gff_helpers::{
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{AbsentDefault, FieldConstraint, FieldLife, FieldSchema, GffSchema, GffType},
+    gff_schema::{
+        AbsentDefault, DefaultValue, FieldConstraint, FieldLife, FieldSchema, GffSchema, GffType,
+    },
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
 };
@@ -1725,7 +1727,7 @@ impl GffSchema for Utc {
                 expected_type: GffType::UInt32,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), "utc.md: Experience is absent from every vanilla file; the constructor holds 0 and SetExperience refuses to lower XP, so both sides agree"),
                 children: None,
                 constraint: None,
             },
@@ -1818,7 +1820,7 @@ impl GffSchema for Utc {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the head constructor default is 0; the engine override of 0 to 1 checks the resolved value rather than presence, so it is resolution and not a read fallback"),
                 children: None,
                 constraint: None,
             },

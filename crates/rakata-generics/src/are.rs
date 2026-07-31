@@ -867,7 +867,10 @@ impl AreMap {
     fn from_struct(structure: &GffStruct) -> Self {
         Self {
             north_axis: get_i32(structure, "NorthAxis").unwrap_or(0),
-            map_zoom: get_i32(structure, "MapZoom").unwrap_or(0),
+            // are.md: the map evaluates a default scaling scalar of 1, not 0.
+            // Never checked until the defaults guard learned to descend, since
+            // this field exists only inside the Map struct.
+            map_zoom: get_i32(structure, "MapZoom").unwrap_or(1),
             map_res_x: get_i32(structure, "MapResX").unwrap_or(0),
             map_point_1: [
                 get_map_point_f32(structure, "MapPt1X").unwrap_or(0.0),

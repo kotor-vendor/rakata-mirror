@@ -424,6 +424,64 @@ pub enum FieldConstraint {
     RangeFloat(f64, f64),
 }
 
+/// One schema entry, paired with where in the resource it sits.
+#[derive(Debug, Clone)]
+pub struct SchemaEntry {
+    /// The chain of labels leading here, outermost first. `[]` list levels and
+    /// struct levels look the same, because the distinction matters to a
+    /// consumer reading a file and not to one reading the schema.
+    pub path: Vec<&'static str>,
+    /// The entry itself.
+    pub field: &'static FieldSchema,
+}
+
+impl SchemaEntry {
+    /// How deep this entry sits. `1` is the resource's own top level.
+    pub fn depth(&self) -> usize {
+        self.path.len()
+    }
+
+    /// The path as a dotted string, for a diagnostic or a test failure.
+    pub fn path_string(&self) -> String {
+        self.path.join(".")
+    }
+}
+
+/// Every entry in `schema`, including every child table, depth first.
+///
+/// **The default walk descends.** Reaching only the top level is the thing a
+/// caller has to ask for, by filtering on [`SchemaEntry::depth`], because
+/// opting in to descent is how three separate guards ended up checking a
+/// fraction of what they claimed to cover. `children` is an `Option`, so every
+/// walker written against it independently chose not to recurse: the
+/// schema-label sweep passed on `children: None`, the writer-coverage guard
+/// skipped any level reached through one, and the reader-defaults guard's floor
+/// assertion proved it had arrived at the top and nowhere else. Three failures
+/// of one shape are the shape's fault, not three oversights.
+pub fn walk(schema: &'static [FieldSchema]) -> Vec<SchemaEntry> {
+    let mut out = Vec::new();
+    descend(schema, &mut Vec::new(), &mut out);
+    out
+}
+
+fn descend(
+    schema: &'static [FieldSchema],
+    trail: &mut Vec<&'static str>,
+    out: &mut Vec<SchemaEntry>,
+) {
+    for field in schema {
+        trail.push(field.label);
+        out.push(SchemaEntry {
+            path: trail.clone(),
+            field,
+        });
+        if let Some(children) = field.children {
+            descend(children, trail, out);
+        }
+        trail.pop();
+    }
+}
+
 /// Trait providing the engine-derived field schema for a GFF resource type.
 ///
 /// Implemented by typed generics (e.g., `Utw`, `Utc`) to expose the full

@@ -67,14 +67,16 @@
 //! there to arrive at; what it can do is name that view as a zero rather than
 //! let it hide among the passes.
 
-use rakata_formats::gff_schema::{AbsentDefault, DefaultValue, FieldSchema, GffSchema, GffType};
+use rakata_formats::gff_schema::{
+    walk, AbsentDefault, DefaultValue, FieldSchema, GffSchema, GffType, SchemaEntry,
+};
 use rakata_formats::{Gff, GffStruct, GffValue};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
 mod support;
 use support::populated_gff;
 
-/// How many audited absent-defaults each view carries today.
+/// How many audited absent-defaults each view carries today, at every depth.
 ///
 /// The guard's real floor. A view is allowed to gain entries without touching
 /// this table, since the point is catching loss rather than policing growth,
@@ -85,13 +87,13 @@ use support::populated_gff;
 /// having nothing to check. Populating from the audited pages is what turns a
 /// zero into coverage.
 const POPULATED: &[(&str, usize)] = &[
-    ("Are", 52),
+    ("Are", 68),
     ("Dlg", 0),
     ("Fac", 0),
     ("Git", 0),
     ("Ifo", 0),
-    ("Utc", 55),
-    ("Utd", 45),
+    ("Utc", 56),
+    ("Utd", 46),
     ("Ute", 0),
     ("Uti", 0),
     ("Utm", 0),
@@ -109,18 +111,65 @@ struct Mismatch {
 }
 
 /// Every top-level schema entry whose absent-value is a known constant.
-fn audited(schema: &[FieldSchema]) -> Vec<&FieldSchema> {
-    schema
-        .iter()
-        .filter(|f| !f.required && f.absent.value().is_some())
+fn audited(schema: &'static [FieldSchema]) -> Vec<SchemaEntry> {
+    walk(schema)
+        .into_iter()
+        .filter(|e| !e.field.required && e.field.absent.value().is_some())
         .collect()
 }
 
-/// Removes `label` from a copy of `root`.
-fn without(root: &GffStruct, label: &str) -> GffStruct {
+/// Removes the leaf named by `path` everywhere it occurs.
+///
+/// Descends struct fields and every element of a list, so a nested leaf is
+/// gone from all siblings rather than just the first. Leaving one behind would
+/// let the reader pick that element up and report a value for an entry the
+/// probe believed it had emptied.
+fn without(root: &GffStruct, path: &[&str]) -> GffStruct {
     let mut stripped = root.clone();
-    stripped.fields.retain(|f| f.label != label);
+    strip(&mut stripped, path);
     stripped
+}
+
+fn strip(structure: &mut GffStruct, path: &[&str]) {
+    let Some((leaf, containers)) = path.split_last() else {
+        return;
+    };
+    if containers.is_empty() {
+        structure.fields.retain(|f| f.label != *leaf);
+        return;
+    }
+    for field in &mut structure.fields {
+        if field.label != containers[0] {
+            continue;
+        }
+        match &mut field.value {
+            GffValue::Struct(inner) => strip(inner, &path[1..]),
+            GffValue::List(items) => {
+                for item in items {
+                    strip(item, &path[1..]);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Reads the leaf named by `path`, taking a list's first element.
+fn value_at(structure: &GffStruct, path: &[&str]) -> Option<GffValue> {
+    let (leaf, containers) = path.split_last()?;
+    if containers.is_empty() {
+        return structure
+            .fields
+            .iter()
+            .find(|f| f.label == *leaf)
+            .map(|f| f.value.clone());
+    }
+    let field = structure.fields.iter().find(|f| f.label == containers[0])?;
+    match &field.value {
+        GffValue::Struct(inner) => value_at(inner, &path[1..]),
+        GffValue::List(items) => value_at(items.first()?, &path[1..]),
+        _ => None,
+    }
 }
 
 /// Drops one label, round-trips, and reports what the reader resolved.
@@ -131,43 +180,44 @@ fn without(root: &GffStruct, label: &str) -> GffStruct {
 fn resolved_without(
     baseline: &Gff,
     view_read: &dyn Fn(&Gff) -> Option<Gff>,
-    label: &str,
+    path: &[&str],
 ) -> Option<GffValue> {
     let mut probe = baseline.clone();
-    probe.root = without(&baseline.root, label);
+    probe.root = without(&baseline.root, path);
     let written = view_read(&probe)?;
-    written
-        .root
-        .fields
-        .iter()
-        .find(|f| f.label == label)
-        .map(|f| f.value.clone())
+    value_at(&written.root, path)
 }
 
 /// Checks every audited entry on one view.
-fn check(view: &str, schema: &[FieldSchema], baseline: &Gff, read: &dyn Fn(&Gff) -> Option<Gff>) {
+fn check(
+    view: &str,
+    schema: &'static [FieldSchema],
+    baseline: &Gff,
+    read: &dyn Fn(&Gff) -> Option<Gff>,
+) {
     assert_valued_entries_cite_a_page(view, schema);
     assert_declared_types_agree(view, schema);
     let entries = audited(schema);
     let mut mismatches = Vec::new();
     let mut compared = 0usize;
-    let mut unwritten = Vec::new();
+    let mut unwritten: Vec<String> = Vec::new();
 
     for entry in &entries {
         let declared = entry
+            .field
             .absent
             .value()
             .expect("audited() kept only entries whose absent-value is a constant");
-        match resolved_without(baseline, read, entry.label) {
+        match resolved_without(baseline, read, &entry.path) {
             // Absent from the output: the writer omitted it, which under the
             // omit-at-default rule means the reader produced the default.
-            None if omits_at_default(entry) => compared += 1,
-            None => unwritten.push(entry.label),
+            None if omits_at_default(entry.field) => compared += 1,
+            None => unwritten.push(entry.path_string()),
             Some(produced) => {
                 compared += 1;
                 if !declared.matches(&produced) {
                     mismatches.push(Mismatch {
-                        path: format!("{view}.{}", entry.label),
+                        path: format!("{view}.{}", entry.path_string()),
                         declared: format!("{declared:?}"),
                         produced: format!("{produced:?}"),
                     });
@@ -224,17 +274,17 @@ fn check(view: &str, schema: &[FieldSchema], baseline: &Gff, read: &dyn Fn(&Gff)
 ///
 /// `Unverified` is exempt, having nothing to cite. That is the whole content
 /// of the variant.
-fn assert_valued_entries_cite_a_page(view: &str, schema: &[FieldSchema]) {
-    let uncited: Vec<String> = schema
-        .iter()
-        .filter(|entry| !matches!(entry.absent, AbsentDefault::Unverified))
-        .filter(|entry| {
-            entry
+fn assert_valued_entries_cite_a_page(view: &str, schema: &'static [FieldSchema]) {
+    let uncited: Vec<String> = walk(schema)
+        .into_iter()
+        .filter(|e| !matches!(e.field.absent, AbsentDefault::Unverified))
+        .filter(|e| {
+            e.field
                 .absent
                 .citation()
                 .is_none_or(|doc| !doc.contains(".md"))
         })
-        .map(|entry| format!("  {view}.{}", entry.label))
+        .map(|e| format!("  {view}.{}", e.path_string()))
         .collect();
 
     assert!(
@@ -253,10 +303,11 @@ fn assert_valued_entries_cite_a_page(view: &str, schema: &[FieldSchema]) {
 /// reports as a fallback disagreement on every run and reads exactly like a
 /// real one. Three went in that way while populating and cost a triage pass
 /// each.
-fn assert_declared_types_agree(view: &str, schema: &[FieldSchema]) {
-    let wrong: Vec<String> = schema
-        .iter()
-        .filter_map(|entry| {
+fn assert_declared_types_agree(view: &str, schema: &'static [FieldSchema]) {
+    let wrong: Vec<String> = walk(schema)
+        .into_iter()
+        .filter_map(|e| {
+            let entry = e.field;
             let declared = entry.absent.value()?;
             // A resref default carries the same literal a string one does, and
             // `matches` accepts either, so `Text` answers for both.
@@ -266,7 +317,7 @@ fn assert_declared_types_agree(view: &str, schema: &[FieldSchema]) {
             (!compatible).then(|| {
                 format!(
                     "  {view}.{}: field is {}, default is {}",
-                    entry.label,
+                    e.path_string(),
                     entry.expected_type.name(),
                     declared.gff_type().name()
                 )

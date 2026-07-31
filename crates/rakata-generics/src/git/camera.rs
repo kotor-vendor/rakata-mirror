@@ -36,7 +36,11 @@ impl GitCamera {
         };
         let orientation = match s.field("Orientation") {
             Some(GffValue::Vector4(v)) => *v,
-            _ => [0.0, 0.0, 0.0, 1.0],
+            // Slot 0 is w. This fallback was [0, 0, 0, 1], which under that
+            // order is a half-turn about z rather than the identity the
+            // engine substitutes. Nothing read the components positionally,
+            // so it round-tripped invisibly and stayed wrong.
+            _ => [1.0, 0.0, 0.0, 0.0],
         };
 
         Self {
@@ -94,11 +98,10 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Vector4,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unanswered(
-            "git.md: Orientation defaults to the literal identity quaternion, named by \
-component as w=1, x=0, y=0, z=0. Which array slot w occupies is the on-disk component order \
-of a GFF Vector4, which no page states, so the constant cannot be written down without \
-guessing whether the reader's [0, 0, 0, 1] is that quaternion or a half-turn",
+        absent: AbsentDefault::Stamped(
+            DefaultValue::Vector4([1.0, 0.0, 0.0, 0.0]),
+            "git.md: Orientation defaults to the literal identity quaternion (w=1, x=0, y=0, \
+z=0), unconditional, with w in slot 0 of a GFF Vector4",
         ),
         children: None,
         constraint: None,

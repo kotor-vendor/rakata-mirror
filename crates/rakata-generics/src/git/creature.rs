@@ -2,7 +2,7 @@
 
 use rakata_core::ResRef;
 use rakata_formats::{
-    gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffType},
     GffLocalizedString, GffStruct, GffValue,
 };
 
@@ -12,7 +12,7 @@ use crate::gff_helpers::{
     get_f32, get_i16, get_i32, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
-use crate::shared::ObjectId;
+use crate::shared::{ObjectId, PORTRAIT_ID_USE_RESREF};
 use crate::utc::UtcSkills;
 
 /// A creature instance placed in the area (struct type 4).
@@ -129,7 +129,10 @@ pub(crate) static SAVED_CLASS_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::List,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unverified,
+        absent: AbsentDefault::NotAConstant(
+            "utc.md: an absent or empty KnownList0 simply leaves that class with zero known \
+powers, no abort",
+        ),
         children: Some(SAVED_KNOWN_POWER_CHILDREN),
         constraint: None,
     },
@@ -138,7 +141,10 @@ pub(crate) static SAVED_CLASS_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::List,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unverified,
+        absent: AbsentDefault::NotAConstant(
+            "utc.md: a Jedi-only SpellsPerDayList/NumSpellsLeft block; an absent list is a \
+soft no-op",
+        ),
         children: Some(SAVED_SPELLS_PER_DAY_CHILDREN),
         constraint: None,
     },
@@ -793,7 +799,10 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt16,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unverified,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF),
+            "utc.md: PortraitId uses a literal sentinel default of 0xFFFF, not a carry-over",
+        ),
         children: None,
         constraint: None,
     },
@@ -1440,7 +1449,7 @@ impl SavedCreature {
 
             appearance_type: get_u16(structure, "Appearance_Type").unwrap_or(0),
             appearance_head: get_u8(structure, "Appearance_Head").unwrap_or(0),
-            portrait_id: get_u16(structure, "PortraitId").unwrap_or(0),
+            portrait_id: get_u16(structure, "PortraitId").unwrap_or(PORTRAIT_ID_USE_RESREF),
             phenotype: get_i32(structure, "Phenotype").unwrap_or(0),
             color_skin: get_u8(structure, "Color_Skin").unwrap_or(0),
             color_hair: get_u8(structure, "Color_Hair").unwrap_or(0),

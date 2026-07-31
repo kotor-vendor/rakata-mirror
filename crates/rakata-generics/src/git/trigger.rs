@@ -2,7 +2,7 @@
 
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
-    gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffType},
     GffLocalizedString, GffStruct, GffValue,
 };
 
@@ -11,7 +11,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
-use crate::shared::{GitTriggerPoint, ObjectId, SavedPortrait};
+use crate::shared::{GitTriggerPoint, ObjectId, SavedPortrait, PORTRAIT_ID_USE_RESREF};
 
 /// A trigger instance placed in the area (struct type 1).
 ///
@@ -434,7 +434,10 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt16,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unverified,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF),
+            "utt.md: PortraitId is an unconditional literal 0xFFFF on absence, which lands squarely in the already-documented >= 0xFFFE use string Portrait range",
+        ),
         children: None,
         constraint: None,
     },

@@ -90,7 +90,7 @@ const POPULATED: &[(&str, usize)] = &[
     ("Are", 68),
     ("Dlg", 60),
     ("Fac", 0),
-    ("Git", 0),
+    ("Git", 5),
     ("Ifo", 0),
     ("Utc", 56),
     ("Utd", 46),
@@ -110,7 +110,11 @@ struct Mismatch {
     produced: String,
 }
 
-/// Every top-level schema entry whose absent-value is a known constant.
+/// Every schema entry, at any depth, whose absent-value is a known constant.
+///
+/// `NotAConstant` and `Undefined` are audited but excluded: there is no
+/// literal to compare a reader against, so counting them would inflate the
+/// floor with entries this guard cannot check.
 fn audited(schema: &'static [FieldSchema]) -> Vec<SchemaEntry> {
     walk(schema)
         .into_iter()

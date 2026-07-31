@@ -276,7 +276,10 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::List,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unverified,
+        absent: AbsentDefault::NotAConstant(
+            "ute.md: only reloaded if present and non-empty; omitting it leaves that list \
+exactly as it already was, empty on a freshly built encounter",
+        ),
         children: Some(ENCOUNTER_SPAWN_POINT_CHILDREN),
         constraint: None,
     },

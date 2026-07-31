@@ -1,7 +1,7 @@
 //! Waypoint placements in a GIT, and the map note one can carry.
 
 use rakata_formats::{
-    gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffType},
     GffLocalizedString, GffStruct, GffValue,
 };
 
@@ -42,10 +42,17 @@ use crate::shared::ObjectId;
 /// no blueprint behind it, so unlike [`GitDoor`](super::GitDoor) there is no second copy for
 /// the placement's to lose to.
 ///
-/// A map note is one value rather than a flag plus two optionals: across
-/// every waypoint in the fixture saves, `HasMapNote` is set exactly when
-/// `MapNote` is present, so the states where they disagree cannot occur and
-/// are not worth being able to build.
+/// A map note is one value rather than a flag plus two optionals, because the
+/// engine gates the note behind `HasMapNote` and then discards the whole trio
+/// unless `MapNote` itself was there. Neither half alone produces a note, so
+/// there is no state to model between them.
+///
+/// An earlier version keyed the note off `MapNote` alone, on the grounds that
+/// the two never disagree in the fixture saves. That reasoning does not
+/// survive a larger corpus: `HasMapNote` is present on all 43140 waypoints
+/// across 104 saves while `MapNote` is present on 8.9% of them, so what the
+/// fixtures showed was the flag always being written, not the two tracking
+/// each other. Reading the flag is what the engine does regardless.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitWaypoint {
     /// Object tag (`Tag`).
@@ -92,12 +99,19 @@ impl GitWaypoint {
                 .cloned()
                 .unwrap_or_default(),
             commandable: get_bool(s, "Commandable").unwrap_or(false),
-            // Keyed off the text, not the flag: a waypoint with no MapNote
-            // has nothing to show whatever HasMapNote claims.
-            map_note: get_locstring(s, "MapNote").cloned().map(|text| GitMapNote {
-                text,
-                enabled: get_bool(s, "MapNoteEnabled").unwrap_or(false),
-            }),
+            // Both gates, in the engine's order. An unset or absent
+            // HasMapNote means the engine never issues the MapNote read at
+            // all, so a note in the file has no effect; a set flag with no
+            // MapNote discards the trio just the same.
+            map_note: get_bool(s, "HasMapNote")
+                .unwrap_or(false)
+                .then(|| {
+                    get_locstring(s, "MapNote").cloned().map(|text| GitMapNote {
+                        text,
+                        enabled: get_bool(s, "MapNoteEnabled").unwrap_or(false),
+                    })
+                })
+                .flatten(),
 
             x_position: get_f32(s, "XPosition").unwrap_or(0.0),
             y_position: get_f32(s, "YPosition").unwrap_or(0.0),
@@ -215,7 +229,12 @@ pub(crate) static WAYPOINT_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt8,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unverified,
+        absent: AbsentDefault::Constructed(
+            DefaultValue::UInt8(0),
+            "utw.md: absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio \
+silently, leaving the waypoint at its constructed defaults (HasMapNote=0, MapNoteEnabled=0, \
+MapNote empty)",
+        ),
         children: None,
         constraint: None,
     },
@@ -224,7 +243,12 @@ pub(crate) static WAYPOINT_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::LocalizedString,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unverified,
+        absent: AbsentDefault::Constructed(
+            DefaultValue::EmptyLocalizedString,
+            "utw.md: absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio \
+silently, leaving the waypoint at its constructed defaults (HasMapNote=0, MapNoteEnabled=0, \
+MapNote empty)",
+        ),
         children: None,
         constraint: None,
     },

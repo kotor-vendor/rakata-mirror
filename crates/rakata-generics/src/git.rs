@@ -24,7 +24,7 @@ use crate::git::store::SavedStore;
 use crate::git::trigger::SavedTrigger;
 use crate::shared::ObjectId;
 use rakata_formats::{
-    gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue,
 };
 use thiserror::Error;
@@ -567,7 +567,12 @@ impl GffSchema for Git {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unverified,
+                absent: AbsentDefault::Stamped(
+                    DefaultValue::UInt8(0),
+                    "git.md: SaveGIT never emits this field, confirmed by inspecting a real \
+save file's GIT struct directly; every save relies entirely on the loader's own hardcoded \
+default of 0",
+                ),
                 children: None,
                 constraint: None,
             },

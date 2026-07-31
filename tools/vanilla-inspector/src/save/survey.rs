@@ -305,7 +305,8 @@ fn format_rate(rate: Option<AbsenceRate>) -> String {
 /// Where this path sits on the absent-default axis.
 fn audit_label(entry: &SchemaEntry) -> &'static str {
     match entry.field.absent {
-        AbsentDefault::Unverified => "unverified",
+        AbsentDefault::Unexamined => "unexamined",
+        AbsentDefault::Unanswered(..) => "unanswered",
         AbsentDefault::Stamped(..) => "stamped",
         AbsentDefault::Constructed(..) => "constructed",
         AbsentDefault::NotAConstant(..) => "not-a-const",

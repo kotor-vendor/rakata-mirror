@@ -33,15 +33,16 @@
 //! ## What it deliberately does not check
 //!
 //! [`AbsentDefault::NotAConstant`](rakata_formats::gff_schema::AbsentDefault::NotAConstant)
-//! and `Unverified` yield no constant, so entries carrying them are skipped
+//! and the two unaudited variants yield no constant, so entries carrying them
+//! are skipped
 //! rather than failed. They mean opposite things and are skipped for different
 //! reasons. `NotAConstant` is an audited answer this comparison cannot express:
 //! `Uti::MaxCharges` reuses whatever `Charges` resolved to, `Utc`'s
 //! `MovementRate` and `WalkRate` fall back to each other's label, and an absent
 //! `Utc::SkillList` leaves eight ranks at eight zeroes. Those want per-field
-//! tests with the siblings set, not a sweep. `Unverified` is the honest state
-//! for a label no page has traced, and skipping it is what lets the audited
-//! entries mean something.
+//! tests with the siblings set, not a sweep. `Unanswered` records a page read
+//! and found silent, and `Unexamined` a page not yet read; skipping both is
+//! what lets the audited entries mean something.
 //!
 //! `required` entries are skipped too. Absence there aborts the containing
 //! structure rather than producing a default, which is a different outcome and
@@ -76,31 +77,103 @@ use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts
 mod support;
 use support::populated_gff;
 
-/// How many audited absent-defaults each view carries today, at every depth.
+/// What each view's absent-default audit covers today, at every depth.
 ///
 /// The guard's real floor. A view is allowed to gain entries without touching
 /// this table, since the point is catching loss rather than policing growth,
 /// but it may not lose them silently.
 ///
+/// Two numbers because they catch different regressions. `comparable` is what
+/// this guard can actually compare a reader against, so it falls when a valued
+/// entry is downgraded. `examined` counts everything that is not
+/// `Unexamined`, so it also falls when an `Unanswered` or `NotAConstant` entry
+/// reverts. Without the second, a page pass that concluded "no answer here"
+/// could be silently undone and nothing would notice, because it never
+/// contributed a value in the first place.
+///
 /// The zeros are the honest state of the audit rather than a coverage claim:
-/// those views are still entirely `Unverified`, so the guard passes on them by
-/// having nothing to check. Populating from the audited pages is what turns a
-/// zero into coverage.
-const POPULATED: &[(&str, usize)] = &[
-    ("Are", 68),
-    ("Dlg", 60),
-    ("Fac", 0),
-    ("Git", 5),
-    ("Ifo", 0),
-    ("Utc", 56),
-    ("Utd", 46),
-    ("Ute", 0),
-    ("Uti", 0),
-    ("Utm", 0),
-    ("Utp", 54),
-    ("Uts", 19),
-    ("Utt", 29),
-    ("Utw", 0),
+/// those views are still entirely `Unexamined`, so the guard passes on them by
+/// having nothing to check. Reading the pages is what turns a zero into
+/// coverage.
+struct Coverage {
+    view: &'static str,
+    /// Entries whose absent-value is a literal this guard can compare.
+    comparable: usize,
+    /// Entries somebody has looked at: everything but `Unexamined`.
+    examined: usize,
+}
+
+const POPULATED: &[Coverage] = &[
+    Coverage {
+        view: "Are",
+        comparable: 68,
+        examined: 68,
+    },
+    Coverage {
+        view: "Dlg",
+        comparable: 60,
+        examined: 60,
+    },
+    Coverage {
+        view: "Fac",
+        comparable: 0,
+        examined: 1,
+    },
+    Coverage {
+        view: "Git",
+        comparable: 5,
+        examined: 37,
+    },
+    Coverage {
+        view: "Ifo",
+        comparable: 0,
+        examined: 0,
+    },
+    Coverage {
+        view: "Utc",
+        comparable: 56,
+        examined: 59,
+    },
+    Coverage {
+        view: "Utd",
+        comparable: 46,
+        examined: 46,
+    },
+    Coverage {
+        view: "Ute",
+        comparable: 0,
+        examined: 0,
+    },
+    Coverage {
+        view: "Uti",
+        comparable: 0,
+        examined: 7,
+    },
+    Coverage {
+        view: "Utm",
+        comparable: 0,
+        examined: 0,
+    },
+    Coverage {
+        view: "Utp",
+        comparable: 54,
+        examined: 56,
+    },
+    Coverage {
+        view: "Uts",
+        comparable: 19,
+        examined: 19,
+    },
+    Coverage {
+        view: "Utt",
+        comparable: 29,
+        examined: 29,
+    },
+    Coverage {
+        view: "Utw",
+        comparable: 0,
+        examined: 0,
+    },
 ];
 
 /// One reader fallback that disagreed with its schema.
@@ -233,16 +306,29 @@ fn check(
     // Both halves of the floor, before the mismatch report, so a guard that
     // stopped reaching its subject fails as a coverage problem rather than
     // passing as a clean run.
-    let floor = POPULATED
+    let coverage = POPULATED
         .iter()
-        .find(|(name, _)| *name == view)
-        .map(|(_, n)| *n)
+        .find(|row| row.view == view)
         .expect("every view under test has a row in POPULATED");
     assert!(
-        entries.len() >= floor,
-        "{view}: {} audited absent-defaults, down from {floor}. An entry \
-         reverting to Unverified silently shrinks what this guard covers.",
-        entries.len()
+        entries.len() >= coverage.comparable,
+        "{view}: {} comparable absent-defaults, down from {}. An entry \
+         reverting to an unaudited state silently shrinks what this guard covers.",
+        entries.len(),
+        coverage.comparable
+    );
+    // The second half catches what the first cannot: an `Unanswered` or
+    // `NotAConstant` entry reverting to `Unexamined` costs a page pass and
+    // never showed up as a value, so nothing above would notice.
+    let examined = walk(schema)
+        .into_iter()
+        .filter(|e| !matches!(e.field.absent, AbsentDefault::Unexamined))
+        .count();
+    assert!(
+        examined >= coverage.examined,
+        "{view}: {examined} examined absent-defaults, down from {}. Somebody \
+         read a page to establish each of these.",
+        coverage.examined
     );
     assert_eq!(
         compared + unwritten.len(),
@@ -276,12 +362,12 @@ fn check(
 /// having copied the `unwrap_or` into the schema, and once one of those lands
 /// the guard is checking the reader against itself for that field.
 ///
-/// `Unverified` is exempt, having nothing to cite. That is the whole content
+/// `Unexamined` is exempt, having nothing to cite. That is the whole content
 /// of the variant.
 fn assert_valued_entries_cite_a_page(view: &str, schema: &'static [FieldSchema]) {
     let uncited: Vec<String> = walk(schema)
         .into_iter()
-        .filter(|e| !matches!(e.field.absent, AbsentDefault::Unverified))
+        .filter(|e| !matches!(e.field.absent, AbsentDefault::Unexamined))
         .filter(|e| {
             e.field
                 .absent

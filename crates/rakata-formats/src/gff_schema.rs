@@ -288,7 +288,7 @@ pub enum AbsentDefault {
     /// per shape; and encoding a 2DA lookup would mean the schema reaching for
     /// game data it has no business holding.
     ///
-    /// **Not a synonym for [`Self::Unverified`].** Folding these together would
+    /// **Not a synonym for [`Self::Unexamined`].** Folding these together would
     /// throw away an audit, and it would do real damage downstream: the danger
     /// list a consumer builds is unverified fields weighted by how often their
     /// fallback fires, so filing a known answer as unknown plants a permanent
@@ -304,7 +304,7 @@ pub enum AbsentDefault {
     /// is empty outright leaves the same garbage a slot wide, because the array
     /// was already sized expecting it to be filled.
     ///
-    /// The distance from [`Self::Unverified`] is the same one
+    /// The distance from [`Self::Unexamined`] is the same one
     /// [`Self::NotAConstant`] draws and matters for the same reason: this is a
     /// traced answer, so filing it as untraced would put it on a danger list
     /// built from what nobody has looked at.
@@ -314,42 +314,63 @@ pub enum AbsentDefault {
     /// makes no such promise and a consumer that treats the value as real is
     /// reading a number the game never guaranteed.
     Undefined(DocCitation),
-    /// Nobody has traced what the engine does without this field.
+    /// The page was read, and it does not say what the engine holds here.
     ///
-    /// A terminal state, not a gap to be embarrassed about: it is what lets
-    /// the audited entries be trusted. A writer must emit an unverified field,
-    /// since omitting it would bet on a substitution nobody has checked.
+    /// A terminal state, and the reason this is separate from
+    /// [`Self::Unexamined`]: those two were one variant, which made the
+    /// initial state and the finished state the same token. A count of them
+    /// could not distinguish "nobody has looked at this" from "somebody
+    /// looked and the answer is not written down", so it could not say how
+    /// much work was left.
     ///
-    /// The one variant with no citation, because there is nothing to cite.
-    Unverified,
+    /// Carries a citation like every other traced variant. What it cites is
+    /// what was read and found silent, which is what makes the claim
+    /// checkable: a later page revision either answers the question or does
+    /// not, and the citation says where to look.
+    ///
+    /// The distinction survives only if this is used. An entry left
+    /// [`Self::Unexamined`] after a page pass is a false alarm on the danger
+    /// list; an entry marked here without the page having been read is worse,
+    /// because it claims an audit that did not happen.
+    Unanswered(DocCitation),
+    /// Nobody has looked yet.
+    ///
+    /// The initial state, and the only variant that is not an answer. A
+    /// writer must emit a field in this state, since omitting it would bet on
+    /// a substitution nobody has checked.
+    ///
+    /// The one variant with no citation, because nothing has been read.
+    Unexamined,
 }
 
 impl AbsentDefault {
     /// The constant the engine ends up holding, when it is one.
     ///
-    /// `None` for [`Self::NotAConstant`], [`Self::Undefined`] and
-    /// [`Self::Unverified`], which is what keeps all three out of the omit rule
-    /// and out of the reader guard.
+    /// `None` for the three variants that record something other than a
+    /// literal and for [`Self::Unexamined`], which is what keeps all four out
+    /// of the omit rule and out of the reader guard.
     pub fn value(&self) -> Option<DefaultValue> {
         match self {
             AbsentDefault::Stamped(v, _) | AbsentDefault::Constructed(v, _) => Some(*v),
             AbsentDefault::NotAConstant(_)
             | AbsentDefault::Undefined(_)
-            | AbsentDefault::Unverified => None,
+            | AbsentDefault::Unanswered(_)
+            | AbsentDefault::Unexamined => None,
         }
     }
 
     /// The audited finding this entry rests on.
     ///
-    /// `None` only for [`Self::Unverified`]. Every entry that claims to know
-    /// something says where it learned it.
+    /// `None` only for [`Self::Unexamined`]. Every entry that claims to know
+    /// something, including that the page is silent, says where it looked.
     pub fn citation(&self) -> Option<DocCitation> {
         match self {
             AbsentDefault::Stamped(_, doc)
             | AbsentDefault::Constructed(_, doc)
             | AbsentDefault::NotAConstant(doc)
-            | AbsentDefault::Undefined(doc) => Some(*doc),
-            AbsentDefault::Unverified => None,
+            | AbsentDefault::Undefined(doc)
+            | AbsentDefault::Unanswered(doc) => Some(*doc),
+            AbsentDefault::Unexamined => None,
         }
     }
 }
@@ -503,7 +524,7 @@ fn descend(
 ///                 expected_type: GffType::String,
 ///                 life: FieldLife::Live,
 ///                 required: false,
-///                 absent: AbsentDefault::Unverified,
+///                 absent: AbsentDefault::Unexamined,
 ///                 children: None,
 ///                 constraint: None,
 ///             },
@@ -642,7 +663,7 @@ mod tests {
 
     #[test]
     fn only_the_audited_variants_yield_a_value_to_compare() {
-        // What keeps NotAConstant and Unverified out of both the omit rule and the
+        // What keeps NotAConstant and Unexamined out of both the omit rule and the
         // reader guard: neither can produce a constant to compare against.
         assert_eq!(
             AbsentDefault::Stamped(DefaultValue::UInt8(0), "a page").value(),
@@ -663,8 +684,8 @@ mod tests {
             AbsentDefault::Undefined("a page").citation(),
             Some("a page")
         );
-        assert_eq!(AbsentDefault::Unverified.citation(), None);
-        assert_eq!(AbsentDefault::Unverified.value(), None);
+        assert_eq!(AbsentDefault::Unexamined.citation(), None);
+        assert_eq!(AbsentDefault::Unexamined.value(), None);
     }
 
     #[test]
@@ -677,7 +698,7 @@ mod tests {
                     expected_type: GffType::String,
                     life: FieldLife::Live,
                     required: false,
-                    absent: AbsentDefault::Unverified,
+                    absent: AbsentDefault::Unexamined,
                     children: None,
                     constraint: None,
                 }]

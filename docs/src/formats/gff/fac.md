@@ -46,6 +46,8 @@ A faction's own id is its position in `FactionList`; it is not stored on the ele
 
 **Global versus personal factions.** `FactionGlobal` flags whether a faction is one of the standard, shared factions (the set seeded from `repute.2da`) or a non-global one; when the field is absent on load it defaults to `1` (global). At the script layer, `ChangeToStandardFaction` moves a creature into a standard faction (the engine validates the target id with `CFactionManager::GetIsNPCFaction` and refuses otherwise), while `ChangeFaction` moves it into another creature's faction; neither can change a player character's faction. When no faction table loads at all, the engine falls back to a small hardcoded default set (`CFactionManager::CreateDefaultFactions`) rather than reading `repute.2da`.
 
+`FactionName` defaults to a literal empty string when absent, unconditionally. An empty name still leaves the faction in the general roster -- it's just never wired up as one of the manager's special named roles (`player`, `hostile_1`, `friendly_1`, `hostile_2`, `friendly_2`, `neutral`, `insane`), since an empty string can't match any of those six comparisons.
+
 #### `FactionParentID` is a dead sentinel
 
 Every faction in a real save carries `0xFFFFFFFF` in this field, which looks like a "no parent" sentinel -- and it is one, but not a live one. `LoadFactionsFromSaveGame` reads `FactionParentID` unconditionally and copies it straight onto the in-memory faction record with no comparison, no branch, and no special case for `0xFFFFFFFF`. `SaveFactions` writes that same stored value straight back out: a pure round-trip, not a use. Nothing in the faction subsystem -- reputation lookups, faction-membership changes, the script-layer faction commands, anything with a `CFactionManager*` or `CSWSFaction*` in its signature -- ever reads the stored value back out for a lookup or a decision. There is no parent-child traversal anywhere in this engine build.
@@ -64,6 +66,14 @@ Reputation is conceptually an N x N matrix (every faction's standing toward ever
 
 > [!IMPORTANT]
 > **A missing pair means `100`, not zero.** On load the engine first rebuilds the full reputation matrix at its default baseline (every pair starts at `100`), then applies the `RepList` entries as overrides. `FactionRep` is clamped to `0`-`100` on load (values at or above `101` snap to `100`, negatives snap to `0`). A reader that treats absent pairs as `0` will make the whole galaxy hostile.
+
+#### `FactionID1` and `FactionID2` Share a Default, Not a Consequence
+
+Both fields default to a literal `0` when absent from a present `RepList` entry -- but that shared `0` behaves completely differently on each side, because of an asymmetric bounds check the write is gated on (`FactionID2` must be strictly greater than `0`; `FactionID1` only needs to be a valid index, and `0` qualifies). An absent `FactionID2` defaults to `0`, fails that strict check, and the whole entry's write is silently skipped -- functionally the same as if the entry weren't there at all. An absent `FactionID1`, on the other hand, also defaults to `0`, but `0` *passes* as a legitimate faction index -- so a `RepList` entry with a present, valid `FactionID2` but a missing `FactionID1` doesn't get dropped. It gets written using faction index `0` as the row, silently overwriting whatever reputation pair happens to sit at `(faction 0, FactionID2)` instead of doing nothing. Same field type, same literal default, opposite outcomes.
+
+`FactionRep` itself also defaults to a literal `0` when absent from a present, otherwise-valid entry -- not the `100` sparse-matrix baseline documented above, which only applies when the whole pair is missing from `RepList`. A present entry with valid ids but no `FactionRep` writes a standing of `0` (hostile) into the matrix, clamped as a no-op since `0` is already in range, overwriting whatever baseline was sitting there.
+
+There's a second-order hazard worth knowing if you're hand-editing a `RepList`: the loader reuses one found-flag variable across all three fields in an entry, and only checks it after `FactionRep` -- the last of the three reads. A present `FactionID1`/`FactionID2` with an absent `FactionRep` clears that shared flag, and the loader reads it as "this entry failed," silently truncating every `RepList` entry that follows, not just the one with the missing field.
 
 #### What the numbers mean
 

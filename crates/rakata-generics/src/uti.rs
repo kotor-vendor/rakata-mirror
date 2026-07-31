@@ -366,6 +366,16 @@ pub struct UtiProperty {
 
 impl UtiProperty {
     pub(crate) fn from_struct(structure: &GffStruct) -> Self {
+        // The seven scalars below have no absent-value to reproduce. Each is
+        // written behind its own presence flag into an array the engine
+        // allocates without zeroing, so an absent field on an otherwise
+        // populated entry leaves whatever the heap was holding. The zeroes
+        // here are this reader's own arbitrary deterministic choice, picked so
+        // the same file always parses the same way. They are not a claim about
+        // what the game would hold, and a consumer that treats one as a real
+        // value is reading a number the engine never promised. The schema
+        // marks all seven `required` so a partially-specified entry is
+        // reported rather than silently normalized.
         Self {
             cost_table: get_u8(structure, "CostTable").unwrap_or(0),
             cost_value: get_u16(structure, "CostValue").unwrap_or(0),
@@ -488,8 +498,8 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         label: "PropertyName",
         expected_type: GffType::UInt16,
         life: FieldLife::Live,
-        required: false,
-        absent: AbsentDefault::Unverified,
+        required: true,
+        absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
         constraint: None,
     },
@@ -497,8 +507,8 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         label: "Subtype",
         expected_type: GffType::UInt16,
         life: FieldLife::Live,
-        required: false,
-        absent: AbsentDefault::Unverified,
+        required: true,
+        absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
         constraint: None,
     },
@@ -506,8 +516,8 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         label: "CostTable",
         expected_type: GffType::UInt8,
         life: FieldLife::Live,
-        required: false,
-        absent: AbsentDefault::Unverified,
+        required: true,
+        absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
         constraint: None,
     },
@@ -515,8 +525,8 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         label: "CostValue",
         expected_type: GffType::UInt16,
         life: FieldLife::Live,
-        required: false,
-        absent: AbsentDefault::Unverified,
+        required: true,
+        absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
         constraint: None,
     },
@@ -524,8 +534,8 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         label: "Param1",
         expected_type: GffType::UInt8,
         life: FieldLife::Live,
-        required: false,
-        absent: AbsentDefault::Unverified,
+        required: true,
+        absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
         constraint: None,
     },
@@ -533,8 +543,8 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         label: "Param1Value",
         expected_type: GffType::UInt8,
         life: FieldLife::Live,
-        required: false,
-        absent: AbsentDefault::Unverified,
+        required: true,
+        absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
         constraint: None,
     },
@@ -542,8 +552,8 @@ static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         label: "ChanceAppear",
         expected_type: GffType::UInt8,
         life: FieldLife::Live,
-        required: false,
-        absent: AbsentDefault::Unverified,
+        required: true,
+        absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
         constraint: None,
     },

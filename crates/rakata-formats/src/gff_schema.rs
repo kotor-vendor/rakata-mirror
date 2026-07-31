@@ -294,6 +294,26 @@ pub enum AbsentDefault {
     /// fallback fires, so filing a known answer as unknown plants a permanent
     /// false alarm in the one output that ranking exists to produce.
     NotAConstant(DocCitation),
+    /// Audited, and the engine ends up holding whatever was already in memory.
+    ///
+    /// Not an absent-value at all, which is the point. `Uti`'s seven
+    /// `PropertiesList` scalars are each written behind their own presence
+    /// flag, and the property array comes from an allocator that does not zero
+    /// what it hands out, so an absent field on an otherwise-populated entry
+    /// leaves that member holding whatever the heap had. An entry whose struct
+    /// is empty outright leaves the same garbage a slot wide, because the array
+    /// was already sized expecting it to be filled.
+    ///
+    /// The distance from [`Self::Unverified`] is the same one
+    /// [`Self::NotAConstant`] draws and matters for the same reason: this is a
+    /// traced answer, so filing it as untraced would put it on a danger list
+    /// built from what nobody has looked at.
+    ///
+    /// A reader has to substitute something. Whatever it picks is its own
+    /// arbitrary deterministic choice and should say so, because the engine
+    /// makes no such promise and a consumer that treats the value as real is
+    /// reading a number the game never guaranteed.
+    Undefined(DocCitation),
     /// Nobody has traced what the engine does without this field.
     ///
     /// A terminal state, not a gap to be embarrassed about: it is what lets
@@ -307,12 +327,15 @@ pub enum AbsentDefault {
 impl AbsentDefault {
     /// The constant the engine ends up holding, when it is one.
     ///
-    /// `None` for [`Self::NotAConstant`] and [`Self::Unverified`], which is what
-    /// keeps both out of the omit rule and out of the reader guard.
+    /// `None` for [`Self::NotAConstant`], [`Self::Undefined`] and
+    /// [`Self::Unverified`], which is what keeps all three out of the omit rule
+    /// and out of the reader guard.
     pub fn value(&self) -> Option<DefaultValue> {
         match self {
             AbsentDefault::Stamped(v, _) | AbsentDefault::Constructed(v, _) => Some(*v),
-            AbsentDefault::NotAConstant(_) | AbsentDefault::Unverified => None,
+            AbsentDefault::NotAConstant(_)
+            | AbsentDefault::Undefined(_)
+            | AbsentDefault::Unverified => None,
         }
     }
 
@@ -324,7 +347,8 @@ impl AbsentDefault {
         match self {
             AbsentDefault::Stamped(_, doc)
             | AbsentDefault::Constructed(_, doc)
-            | AbsentDefault::NotAConstant(doc) => Some(*doc),
+            | AbsentDefault::NotAConstant(doc)
+            | AbsentDefault::Undefined(doc) => Some(*doc),
             AbsentDefault::Unverified => None,
         }
     }
@@ -571,9 +595,14 @@ mod tests {
             Some(DefaultValue::UInt8(1))
         );
         assert_eq!(AbsentDefault::NotAConstant("a page").value(), None);
+        assert_eq!(AbsentDefault::Undefined("a page").value(), None);
         // Everything that claims to know something says where it learned it.
         assert_eq!(
             AbsentDefault::NotAConstant("a page").citation(),
+            Some("a page")
+        );
+        assert_eq!(
+            AbsentDefault::Undefined("a page").citation(),
             Some("a page")
         );
         assert_eq!(AbsentDefault::Unverified.citation(), None);

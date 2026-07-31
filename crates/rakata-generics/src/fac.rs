@@ -30,7 +30,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{get_bool, get_string, get_u32, upsert_field};
 use rakata_formats::{
-    gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffSchema, GffType},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue,
 };
 use thiserror::Error;
@@ -427,8 +427,8 @@ impl GffSchema for Fac {
                 label: "FactionRep",
                 expected_type: GffType::UInt32,
                 life: FieldLife::Live,
-                required: false,
-                absent: AbsentDefault::Unverified,
+                required: true,
+                absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "fac.md: an absent FactionRep on a present entry writes a standing of 0, hostile, into the matrix; separately the loader reuses one found-flag per entry and checks it only after this read, so the absence also truncates every RepList entry that follows"),
                 children: None,
                 constraint: None,
             },

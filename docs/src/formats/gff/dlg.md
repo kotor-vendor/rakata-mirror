@@ -39,12 +39,12 @@ Additionally, `StartingList` provides the dialogue entry points, while the `Stun
 
 | Field Category | Engine Property & Type | Notable Default or Behavioral Quirk |
 |---|---|---|
-| **Identity & Rules** | `CameraModel` (ResRef), `DelayEntry/Reply` (DWord) | `DelayEntry` and `DelayReply` safely default to `0` if missing. |
+| **Identity & Rules** | `CameraModel` (ResRef), `DelayEntry/Reply` (DWord) | `CameraModel` defaults to an empty resref. `DelayEntry` and `DelayReply` safely default to `0` if missing. |
 | **Identity & Rules** | `Skippable` (Byte) | Explicitly defaults to `1` (**True**) if missing. |
 | **Logic Hooks** | `EndConversation`, `EndConverAbort` (ResRefs), `AmbientTrack` | Fire when the dialogue terminates abruptly or via conclusion. Fallback to empty strings `""` if missing. |
-| **Hardware Interfacing** | `ConversationType` (Int) | `0` = Cinematic, `1` = Computer, `2` = Special. Cinematic explicitly unstealths the party. |
+| **Hardware Interfacing** | `ConversationType` (Int) | `0` = Cinematic, `1` = Computer, `2` = Special. Cinematic explicitly unstealths the party. Defaults to `0` if missing, and that default is itself the sentinel that decides the branch: an absent field takes the identical Cinematic path as an explicit `0`, indistinguishable at runtime. |
 | **Hardware Interfacing** | `ComputerType` (Byte) | Only evaluated if `ConversationType` is `1`. Otherwise, standard camera positioning and animations are bypassed. |
-| **Equipment & Actions** | `UnequipItems`, `UnequipHItem`, `AnimatedCut`, `OldHitCheck` | `AnimatedCut` forces a global unpauseable state if non-zero. `AnimatedCut` and `OldHitCheck` default to `0`. |
+| **Equipment & Actions** | `UnequipItems`, `UnequipHItem`, `AnimatedCut`, `OldHitCheck` | `AnimatedCut` forces a global unpauseable state if non-zero. All four default to `0` if missing. |
 
 #### Shared Dialogue Node Properties (`LoadDialogBase`)
 These fields apply to both entries (NPC spoken) and replies (Player spoken), and are parsed via `LoadDialogBase`.
@@ -52,10 +52,17 @@ These fields apply to both entries (NPC spoken) and replies (Player spoken), and
 | Field | Type | Engine Evaluation |
 |---|---|---|
 | `Text` | `LocString` | The spoken localized string. |
-| `Script`, `Speaker`, `Quest` | Strings/ResRefs | Standard execution scripts and entity mapping. |
+| `Script`, `Speaker`, `Quest` | Strings/ResRefs | Standard execution scripts and entity mapping. `Speaker` and `Quest` both default to an empty string if missing. |
+| `WaitFlags`, `QuestEntry` | `DWord` | Defaults to `0` if missing; `WaitFlags` is separately mutated by the `Delay` special case below, a later write, not its own absent-value. |
 | `Sound`, `VO_ResRef` | `ResRef` | **Sound Fallback:** If `Sound` fails to execute, the engine will attempt to play `VO_ResRef`. If both fail, the bitmask `SoundExists` is forcibly downgraded to `0`. |
 | `Delay` | `DWord` | **Delay Special Case:** If value is `0xFFFFFFFF`, the engine explicitly reads from the root `DelayEntry`/`DelayReply` field instead and modulates `WaitFlags`! |
 | `FadeType` | `Byte` | Determines the `FadeDelay` and `FadeLength`. If set to `0` or missing, all fade configurations are zeroed inherently. |
+
+> [!WARNING]
+> **Two field defaults in rakata's code don't match the binary.** `PlotIndex` reads with a fallback of `0`, not the `-1` rakata's typed view currently defaults to. `PlotXPPercentage` reads with a fallback of `0.0`, not `1.0`. Neither field is referenced again after its read, so there's no downstream consumption masking the discrepancy -- both are plain misses that should be corrected in code.
+
+> [!NOTE]
+> **`SoundExists`'s own absent default is a genuine oddity: `0x80` (128), not `0` or `1`.** That's what the field resolves to when absent and neither the runtime-downgrade condition (`Sound` and `VO_ResRef` both invalid, which forces it to `0`) nor an explicit file value overrides it. `FadeColor`, `FadeDelay`, and `FadeLength` each default to zero (black, `0.0`, `0.0` respectively) at their own read site -- distinct from the later `FadeType == 0` pass that zeroes them again regardless of what was just read.
 
 #### Viewport Framing (`LoadDialogCamera`)
 
@@ -63,7 +70,18 @@ These fields apply to both entries (NPC spoken) and replies (Player spoken), and
 |---|---|---|
 | `CameraID` | `INT` | **Dependent Field:** Only permitted when `CameraAngle = 6` (Placeable Camera). Otherwise, the engine forces the ID to `-1` regardless of the static binary value. |
 | `CamFieldOfView` | `FLOAT` | Aggressively validated. If the property is entirely missing or is explicitly negative, the engine forces the perspective to `-1.0`. |
-| `CamHeightOffset`, `TarHeightOffset` | `FLOAT` | Standard float deltas. |
+| `CamHeightOffset`, `TarHeightOffset` | `FLOAT` | Standard float deltas. Both default to `0.0` if missing. |
+| `Listener` | `CExoString` | Defaults to an empty string if missing. |
+| `CameraAngle` | `DWord` | Defaults to `0` if missing -- a plain, ungated default; it's the value the engine later checks against `6` to gate `CameraID`, but the default itself carries no special meaning. |
+| `CameraAnimation` | `WORD` | Defaults to `0` if missing. |
+| `CamVidEffect` | `INT` | Defaults to `-1` if missing, confirmed against the binary and matching rakata's current code. Never read again after the store. |
+
+#### Link Fields: `Active` and `Index`
+
+`Active` and `Index` (on `RepliesList`/`EntriesList`/`StartingList` entries alike) both default unconditionally when absent: `Active` to an empty resref, `Index` to `0`. Neither default is a placeholder that gets special-cased later -- both feed directly into real behaviour:
+
+- An absent (empty) `Active` genuinely means "always active," not just "no condition configured that happens to evaluate true." `CSWSDialog::CheckScript`, the function that evaluates a link's condition at runtime, opens with an explicit check for an empty resref and returns true immediately without ever touching the script virtual machine. Only a non-empty resref gets compiled and run for real. Absence and "always true" are the same code path by construction.
+- An absent `Index` resolves to `0` and is bounds-checked exactly like an explicit `0` -- the already-documented fatal-bounds-check behaviour runs against whatever value ends up stored, absent or not. Since `0` is a valid index into every target list, an absent `Index` doesn't trigger the fatal path; it silently links to the first element of the target list instead.
 
 #### Relational Data Trees
 

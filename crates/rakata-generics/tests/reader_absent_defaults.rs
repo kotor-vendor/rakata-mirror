@@ -449,19 +449,48 @@ fn omits_at_default(_entry: &FieldSchema) -> bool {
 /// No floor of its own: the sibling guard's `POPULATED` table already fails
 /// when audited entries are lost, and a second copy of that assertion would
 /// only mean two places to update.
-fn assert_default_matches_constructed(view: &str, schema: &[FieldSchema], written: &GffStruct) {
+/// The value at a dotted schema path in a written tree, descending structs and
+/// taking a list's first element.
+///
+/// `None` where the path is not written, which a projection is entitled to do.
+fn find_at_path<'a>(structure: &'a GffStruct, path: &[&str]) -> Option<&'a GffValue> {
+    let (label, rest) = path.split_first()?;
+    let value = &structure.fields.iter().find(|f| f.label == *label)?.value;
+    if rest.is_empty() {
+        return Some(value);
+    }
+    match value {
+        GffValue::Struct(inner) => find_at_path(inner, rest),
+        GffValue::List(elements) => find_at_path(elements.first()?, rest),
+        _ => None,
+    }
+}
+
+fn assert_default_matches_constructed(
+    view: &str,
+    schema: &'static [FieldSchema],
+    written: &GffStruct,
+) {
     let mut wrong = Vec::new();
-    for entry in schema {
-        let AbsentDefault::Constructed(declared, _) = entry.absent else {
+    // Walked rather than iterated. Reading the slice directly reaches the top
+    // level only, the same opt-out-of-descent shape that defeated three
+    // earlier guards.
+    //
+    // Descending is necessary and not sufficient: a path under an `Option`
+    // container that defaults to `None` is never written, so it is skipped
+    // here however deep the walk goes. `GitAreaProperties` is that case and
+    // carries its own test beside its `Default`.
+    for entry in walk(schema) {
+        let AbsentDefault::Constructed(declared, _) = entry.field.absent else {
             continue;
         };
-        let Some(field) = written.fields.iter().find(|f| f.label == entry.label) else {
+        let Some(field) = find_at_path(written, &entry.path) else {
             continue;
         };
-        if !declared.matches(&field.value) {
+        if !declared.matches(field) {
             wrong.push(format!(
-                "  {view}.{}\n     constructor holds {declared:?}\n     Default gives {:?}",
-                entry.label, field.value
+                "  {view}.{}\n     constructor holds {declared:?}\n     Default gives {field:?}",
+                entry.path_string()
             ));
         }
     }

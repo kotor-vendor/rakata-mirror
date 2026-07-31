@@ -143,7 +143,10 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt32,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::UInt32(0x7F00_0000),
+            "git.md: every one of the nine area-level list dispatchers uses the identical ObjectId default of 0x7F000000, read once ahead of the static/saved branch, so one default covers every list in both forms",
+        ),
         children: None,
         constraint: None,
     },

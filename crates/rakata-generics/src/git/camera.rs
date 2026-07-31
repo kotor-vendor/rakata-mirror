@@ -1,7 +1,7 @@
 //! Static camera entries in a GIT.
 
 use rakata_formats::{
-    gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffType},
     GffStruct, GffValue,
 };
 
@@ -70,7 +70,10 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Int32,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::Int32(-1),
+            "git.md: CameraID defaults to -1, confirmed directly against the read call; an entry left there is unreachable by the script-side camera-id lookup rather than treated as a sentinel",
+        ),
         children: None,
         constraint: None,
     },
@@ -79,7 +82,10 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Vector3,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::Vector3([0.0, 0.0, 0.0]),
+            "git.md: Position defaults to the literal zero vector, unconditional",
+        ),
         children: None,
         constraint: None,
     },
@@ -88,7 +94,12 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Vector4,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Unanswered(
+            "git.md: Orientation defaults to the literal identity quaternion, named by \
+component as w=1, x=0, y=0, z=0. Which array slot w occupies is the on-disk component order \
+of a GFF Vector4, which no page states, so the constant cannot be written down without \
+guessing whether the reader's [0, 0, 0, 1] is that quaternion or a half-turn",
+        ),
         children: None,
         constraint: None,
     },
@@ -97,7 +108,10 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::Single(0.0),
+            "git.md: Pitch, Height and MicRange each default to 0.0, each independently defaulted at its own read site with no carry-over",
+        ),
         children: None,
         constraint: None,
     },
@@ -106,7 +120,10 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::Single(0.0),
+            "git.md: Pitch, Height and MicRange each default to 0.0, each independently defaulted at its own read site with no carry-over",
+        ),
         children: None,
         constraint: None,
     },
@@ -115,7 +132,10 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::Single(55.0),
+            "git.md: FieldOfView defaults to 55.0, confirmed directly against the binary",
+        ),
         children: None,
         constraint: None,
     },
@@ -124,7 +144,10 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::Single(0.0),
+            "git.md: Pitch, Height and MicRange each default to 0.0, each independently defaulted at its own read site with no carry-over",
+        ),
         children: None,
         constraint: None,
     },

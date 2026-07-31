@@ -1,7 +1,7 @@
 //! Area-level properties and the map block, both single structs on the GIT root.
 
 use rakata_formats::{
-    gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffType},
     GffStruct, GffValue,
 };
 
@@ -10,7 +10,7 @@ use crate::gff_helpers::{get_bool, get_i32, get_u32, get_u8, upsert_field};
 /// Area-level properties (music, ambient sound, stealth XP, fog).
 ///
 /// This is a single `Struct` in the GIT root (field label `AreaProperties`).
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GitAreaProperties {
     /// Unescapable flag (`Unescapable`).
     pub unescapable: bool,
@@ -48,6 +48,37 @@ pub struct GitAreaProperties {
     pub ambient_snd_nit_vol: i32,
 }
 
+impl Default for GitAreaProperties {
+    /// The values the engine's own constructor pre-arms.
+    ///
+    /// Not a derived zero. The ambient-sound block carries over its
+    /// constructed values when a field is absent, so a `GitAreaProperties`
+    /// full of zeroes is an area the engine would never build: no music delay,
+    /// and every track and ambient slot pointing at row 0 instead of the
+    /// tracks the constructor selects.
+    fn default() -> Self {
+        Self {
+            unescapable: false,
+            stealth_xp_max: 0,
+            stealth_xp_current: 0,
+            stealth_xp_loss: 0,
+            stealth_xp_enabled: false,
+            trans_pending: false,
+            trans_pend_next_id: 0,
+            trans_pend_curr_id: 0,
+            sun_fog_color: 0,
+            music_delay: 5000,
+            music_day: 2,
+            music_night: 3,
+            music_battle: 1,
+            ambient_snd_day: 1,
+            ambient_snd_night: 2,
+            ambient_snd_day_vol: 0,
+            ambient_snd_nit_vol: 0,
+        }
+    }
+}
+
 impl GitAreaProperties {
     pub(crate) fn from_gff_struct(s: &GffStruct) -> Self {
         Self {
@@ -60,12 +91,12 @@ impl GitAreaProperties {
             trans_pend_next_id: get_u8(s, "TransPendNextID").unwrap_or(0),
             trans_pend_curr_id: get_u8(s, "TransPendCurrID").unwrap_or(0),
             sun_fog_color: get_u32(s, "SunFogColor").unwrap_or(0),
-            music_delay: get_i32(s, "MusicDelay").unwrap_or(0),
-            music_day: get_i32(s, "MusicDay").unwrap_or(0),
-            music_night: get_i32(s, "MusicNight").unwrap_or(0),
-            music_battle: get_i32(s, "MusicBattle").unwrap_or(0),
-            ambient_snd_day: get_i32(s, "AmbientSndDay").unwrap_or(0),
-            ambient_snd_night: get_i32(s, "AmbientSndNight").unwrap_or(0),
+            music_delay: get_i32(s, "MusicDelay").unwrap_or(5000),
+            music_day: get_i32(s, "MusicDay").unwrap_or(2),
+            music_night: get_i32(s, "MusicNight").unwrap_or(3),
+            music_battle: get_i32(s, "MusicBattle").unwrap_or(1),
+            ambient_snd_day: get_i32(s, "AmbientSndDay").unwrap_or(1),
+            ambient_snd_night: get_i32(s, "AmbientSndNight").unwrap_or(2),
             ambient_snd_day_vol: get_i32(s, "AmbientSndDayVol").unwrap_or(0),
             ambient_snd_nit_vol: get_i32(s, "AmbientSndNitVol").unwrap_or(0),
         }
@@ -172,72 +203,104 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "StealthXPMax",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+        ),
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant(
+            "git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+        ),
         children: None,
         constraint: None,
     },
     FieldSchema {
         label: "StealthXPCurrent",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+        ),
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant(
+            "git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+        ),
         children: None,
         constraint: None,
     },
     FieldSchema {
         label: "StealthXPLoss",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+        ),
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant(
+            "git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+        ),
         children: None,
         constraint: None,
     },
     FieldSchema {
         label: "StealthXPEnabled",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+        ),
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant(
+            "git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+        ),
         children: None,
         constraint: None,
     },
     FieldSchema {
         label: "TransPending",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "written both here and at the GIT's top level, and only the top-level copy is ever consulted",
+        ),
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant(
+            "git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted",
+        ),
         children: None,
         constraint: None,
     },
     FieldSchema {
         label: "TransPendNextID",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "written both here and at the GIT's top level, and only the top-level copy is ever consulted",
+        ),
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant(
+            "git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted",
+        ),
         children: None,
         constraint: None,
     },
     FieldSchema {
         label: "TransPendCurrID",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "written both here and at the GIT's top level, and only the top-level copy is ever consulted",
+        ),
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant(
+            "git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted",
+        ),
         children: None,
         constraint: None,
     },
     FieldSchema {
         label: "SunFogColor",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+        ),
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant(
+            "git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+        ),
         children: None,
         constraint: None,
     },
@@ -247,7 +310,10 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Int32,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(
+            DefaultValue::Int32(5000),
+            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+        ),
         children: None,
         constraint: None,
     },
@@ -256,7 +322,10 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Int32,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(
+            DefaultValue::Int32(2),
+            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+        ),
         children: None,
         constraint: None,
     },
@@ -265,7 +334,10 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Int32,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(
+            DefaultValue::Int32(3),
+            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+        ),
         children: None,
         constraint: None,
     },
@@ -274,7 +346,10 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Int32,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(
+            DefaultValue::Int32(1),
+            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+        ),
         children: None,
         constraint: None,
     },
@@ -283,7 +358,10 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Int32,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(
+            DefaultValue::Int32(1),
+            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+        ),
         children: None,
         constraint: None,
     },
@@ -292,7 +370,10 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Int32,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(
+            DefaultValue::Int32(2),
+            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+        ),
         children: None,
         constraint: None,
     },
@@ -301,7 +382,10 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Int32,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(
+            DefaultValue::Int32(0),
+            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+        ),
         children: None,
         constraint: None,
     },
@@ -310,7 +394,10 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Int32,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(
+            DefaultValue::Int32(0),
+            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+        ),
         children: None,
         constraint: None,
     },
@@ -355,3 +442,38 @@ pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
         constraint: None,
     },
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rakata_formats::gff_schema::AbsentDefault;
+
+    /// `Default` against the constructor values the schema records.
+    ///
+    /// This table lives under `Git`'s `area_properties`, which is an `Option`
+    /// defaulting to `None`, so the shared guard walking `Git::default()`
+    /// finds nothing written at any of these paths and skips them all. Six
+    /// `Constructed` entries sat here against a derived `Default` of zeroes
+    /// and every run stayed green.
+    #[test]
+    fn default_matches_the_constructed_values_the_schema_records() {
+        let written = GitAreaProperties::default().to_gff_struct();
+
+        let mut checked = 0;
+        for entry in AREA_PROPERTIES_CHILDREN {
+            let AbsentDefault::Constructed(declared, _) = entry.absent else {
+                continue;
+            };
+            let field = written
+                .field(entry.label)
+                .unwrap_or_else(|| panic!("{} is declared and must be written", entry.label));
+            assert!(
+                declared.matches(field),
+                "{}: constructor holds {declared:?}, Default gives {field:?}",
+                entry.label
+            );
+            checked += 1;
+        }
+        assert!(checked > 0, "no Constructed entries reached");
+    }
+}

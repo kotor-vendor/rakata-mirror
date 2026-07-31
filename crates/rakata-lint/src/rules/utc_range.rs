@@ -196,7 +196,37 @@ fn referenced_resources_exist(utc: &Utc, ctx: &LintContext<'_>) -> Vec<LintDiagn
 mod tests {
     use super::*;
 
-    use rakata_core::{ResourceType, ResourceTypeCode};
+    /// A creature with every script slot cleared and no portrait sentinel.
+    ///
+    /// `Utc::default()` mirrors the engine's constructor, which pre-arms all
+    /// fourteen script slots with the literal resref `"default"` and sets
+    /// `PortraitId` to `0xFFFF`. Those are the right values for a creature
+    /// nobody has configured, but they make the resref-existence and portrait
+    /// rules fire in fixtures that are about race and appearance ranges. These
+    /// tests want a creature with nothing set, which is a different thing from
+    /// a freshly constructed one.
+    fn creature_with_no_scripts() -> Utc {
+        Utc {
+            on_heartbeat: ResRef::blank(),
+            on_notice: ResRef::blank(),
+            on_spell: ResRef::blank(),
+            on_attacked: ResRef::blank(),
+            on_damaged: ResRef::blank(),
+            on_disturbed: ResRef::blank(),
+            on_end_round: ResRef::blank(),
+            on_dialog: ResRef::blank(),
+            on_spawn: ResRef::blank(),
+            on_rested: ResRef::blank(),
+            on_death: ResRef::blank(),
+            on_user_defined: ResRef::blank(),
+            on_blocked: ResRef::blank(),
+            on_end_dialog: ResRef::blank(),
+            portrait_id: 0,
+            ..Utc::default()
+        }
+    }
+
+    use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
     use rakata_extract::{GameVfs, OverrideSource};
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDa, TwoDaRow};
     use rakata_generics::utc::UtcClass;
@@ -233,7 +263,7 @@ mod tests {
     fn utc_with_race(race_id: u8) -> Utc {
         Utc {
             race_id,
-            ..Utc::default()
+            ..creature_with_no_scripts()
         }
     }
 
@@ -276,7 +306,7 @@ mod tests {
 
     #[test]
     fn missing_racialtypes_2da_silently_skips_rule() {
-        let utc = Utc::default();
+        let utc = creature_with_no_scripts();
         let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(
@@ -301,7 +331,7 @@ mod tests {
 
     #[test]
     fn corrupted_racialtypes_2da_emits_lint_ctx_001_warning() {
-        let utc = Utc::default();
+        let utc = creature_with_no_scripts();
         let mut overrides = OverrideSource::new();
         overrides
             .add_entry(
@@ -360,7 +390,7 @@ mod tests {
                     powers: Vec::new(),
                 })
                 .collect(),
-            ..Utc::default()
+            ..creature_with_no_scripts()
         }
     }
 
@@ -416,7 +446,7 @@ mod tests {
     fn empty_class_list_does_not_load_classes_2da() {
         // Default Utc has no classes, so the rule should early-return
         // without triggering a TwoDaMissing path even with no resolver.
-        let utc = Utc::default();
+        let utc = creature_with_no_scripts();
         let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
         assert!(lint(&utc, &mut ctx).is_empty());
@@ -488,7 +518,7 @@ mod tests {
     fn utc_with_appearance(appearance_id: u16) -> Utc {
         Utc {
             appearance_id,
-            ..Utc::default()
+            ..creature_with_no_scripts()
         }
     }
 
@@ -527,7 +557,7 @@ mod tests {
     fn missing_conversation_emits_utc_012_targeting_dlg() {
         let utc = Utc {
             conversation: rakata_core::ResRef::new("convo_x").expect("valid"),
-            ..Utc::default()
+            ..creature_with_no_scripts()
         };
         let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
@@ -548,7 +578,7 @@ mod tests {
                 repos_pos_x: None,
                 repos_pos_y: None,
             }],
-            ..Utc::default()
+            ..creature_with_no_scripts()
         };
         let resolver = GameVfs::new();
         let mut ctx = LintContext::new(&resolver);
@@ -566,7 +596,7 @@ mod tests {
     fn portrait_out_of_range_emits_utc_011() {
         let utc = Utc {
             portrait_id: 9000,
-            ..Utc::default()
+            ..creature_with_no_scripts()
         };
         let mut overrides = OverrideSource::new();
         overrides

@@ -88,7 +88,7 @@ const POPULATED: &[(&str, usize)] = &[
     ("Fac", 0),
     ("Git", 0),
     ("Ifo", 0),
-    ("Utc", 2),
+    ("Utc", 55),
     ("Utd", 45),
     ("Ute", 0),
     ("Uti", 0),

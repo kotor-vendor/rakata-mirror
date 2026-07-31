@@ -421,6 +421,15 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         constraint: None,
     },
     FieldSchema {
+        label: "Portrait",
+        expected_type: GffType::ResRef,
+        life: FieldLife::Live,
+        required: false,
+        absent: AbsentDefault::Unverified,
+        children: None,
+        constraint: None,
+    },
+    FieldSchema {
         label: "PortraitId",
         expected_type: GffType::UInt16,
         life: FieldLife::Live,

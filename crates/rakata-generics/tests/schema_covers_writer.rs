@@ -57,6 +57,7 @@
 //! spread, since every label moved into a block is a label a static scan stops
 //! seeing at its use site. Both checks stay.
 
+use rakata_core::ResRef;
 use rakata_formats::gff_schema::{FieldSchema, GffSchema};
 use rakata_formats::{GffStruct, GffValue};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
@@ -158,20 +159,39 @@ covers!(utw_writes_only_declared_labels, Utw);
 fn git_writes_only_declared_labels_down_both_branches() {
     let mut saw_static = false;
     let mut saw_saved = false;
+    let mut saw_portrait_resref = false;
+    let mut saw_portrait_id = false;
 
     for use_templates in [0u8, 1] {
-        let mut gff = populated_gff::<Git>();
-        gff.root.fields.retain(|f| f.label != "UseTemplates");
-        gff.root
-            .push_field("UseTemplates", GffValue::UInt8(use_templates));
+        for carries_portrait in [false, true] {
+            let mut gff = populated_gff::<Git>();
+            gff.root.fields.retain(|f| f.label != "UseTemplates");
+            gff.root
+                .push_field("UseTemplates", GffValue::UInt8(use_templates));
+            // Injected rather than left to `populated_gff`, which fills from
+            // the schema under test. Relying on generation makes the input
+            // circular: a type that fails to declare `Portrait` never has one
+            // generated, so it never takes the resref branch, so the missing
+            // declaration stays invisible to the check meant to find it. That
+            // is how this gap survived in all four saved types at once.
+            strip_label(&mut gff.root, "Portrait");
+            if carries_portrait {
+                let portrait = ResRef::new("po_probe").expect("a valid resref literal");
+                inject_label(&mut gff.root, "Portrait", &GffValue::ResRef(portrait));
+            }
 
-        let git = Git::from_gff(&gff).expect("a file populated from the schema must parse");
-        if git.creatures.uses_templates() {
-            saw_static = true;
-        } else {
-            saw_saved = true;
+            let git = Git::from_gff(&gff).expect("a file populated from the schema must parse");
+            if git.creatures.uses_templates() {
+                saw_static = true;
+            } else {
+                saw_saved = true;
+            }
+
+            let written = git.to_gff().root;
+            saw_portrait_resref |= writes_label(&written, "Portrait");
+            saw_portrait_id |= writes_label(&written, "PortraitId");
+            assert_covered(&written, Git::schema(), "Git");
         }
-        assert_covered(&git.to_gff().root, Git::schema(), "Git");
     }
 
     assert!(
@@ -180,6 +200,61 @@ fn git_writes_only_declared_labels_down_both_branches() {
          Without this the run passes when the dispatch stops dispatching, which is how the \
          single-case version reported success across every saved-form label in the view."
     );
+    assert!(
+        saw_portrait_resref && saw_portrait_id,
+        "the portrait fork produced only one form: resref seen {saw_portrait_resref}, \
+         id seen {saw_portrait_id}"
+    );
+}
+
+/// Drops every field named `label`, at every depth.
+fn strip_label(structure: &mut GffStruct, label: &str) {
+    structure.fields.retain(|field| field.label != label);
+    for field in &mut structure.fields {
+        match &mut field.value {
+            GffValue::Struct(inner) => strip_label(inner, label),
+            GffValue::List(elements) => {
+                for element in elements {
+                    strip_label(element, label);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Adds `label` to every struct at every depth.
+///
+/// Blanket rather than targeted: a struct whose reader ignores the label is
+/// unaffected, and naming the paths that do read it would put the schema back
+/// in charge of the input.
+fn inject_label(structure: &mut GffStruct, label: &str, value: &GffValue) {
+    for field in &mut structure.fields {
+        match &mut field.value {
+            GffValue::Struct(inner) => inject_label(inner, label, value),
+            GffValue::List(elements) => {
+                for element in elements {
+                    inject_label(element, label, value);
+                }
+            }
+            _ => {}
+        }
+    }
+    structure.push_field(label, value.clone());
+}
+
+/// Whether `label` appears anywhere in the written tree.
+fn writes_label(structure: &GffStruct, label: &str) -> bool {
+    structure.fields.iter().any(|field| {
+        field.label == label
+            || match &field.value {
+                GffValue::Struct(inner) => writes_label(inner, label),
+                GffValue::List(elements) => {
+                    elements.iter().any(|element| writes_label(element, label))
+                }
+                _ => false,
+            }
+    })
 }
 
 /// Two things about a declaration that `assert_covered` cannot see.

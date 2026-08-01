@@ -394,7 +394,7 @@ impl GffSchema for Utw {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unanswered("utw.md: a placed waypoint has no rendered model to select, and the page records Appearance as following UTE's dead pattern rather than giving an absent value"),
                 children: None,
                 constraint: None,
             },

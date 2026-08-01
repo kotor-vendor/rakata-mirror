@@ -2066,7 +2066,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Struct,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: the MiniGame struct configures an optional subsystem gated on its own Type field, so an omitted struct builds no minigame rather than resolving a value"),
         children: Some(MOUSE_CHILDREN),
         constraint: None,
     },

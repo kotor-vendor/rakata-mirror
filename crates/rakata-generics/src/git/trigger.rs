@@ -311,7 +311,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::List,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant("utt.md: the Geometry read is gated only on whether the struct it was handed contains a Geometry list at all, unlike the found-flag family beside it"),
         children: Some(TRIGGER_GEOMETRY_CHILDREN),
         constraint: None,
     },

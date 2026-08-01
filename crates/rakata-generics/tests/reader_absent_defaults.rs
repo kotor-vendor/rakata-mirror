@@ -107,12 +107,12 @@ const POPULATED: &[Coverage] = &[
     Coverage {
         view: "Are",
         comparable: 119,
-        examined: 167,
+        examined: 174,
     },
     Coverage {
         view: "Dlg",
         comparable: 60,
-        examined: 60,
+        examined: 62,
     },
     Coverage {
         view: "Fac",
@@ -121,13 +121,13 @@ const POPULATED: &[Coverage] = &[
     },
     Coverage {
         view: "Git",
-        comparable: 147,
-        examined: 220,
+        comparable: 148,
+        examined: 237,
     },
     Coverage {
         view: "Ifo",
         comparable: 50,
-        examined: 52,
+        examined: 59,
     },
     Coverage {
         view: "Utc",
@@ -147,17 +147,17 @@ const POPULATED: &[Coverage] = &[
     Coverage {
         view: "Uti",
         comparable: 20,
-        examined: 33,
+        examined: 36,
     },
     Coverage {
         view: "Utm",
         comparable: 7,
-        examined: 9,
+        examined: 11,
     },
     Coverage {
         view: "Utp",
         comparable: 56,
-        examined: 62,
+        examined: 69,
     },
     Coverage {
         view: "Uts",
@@ -167,12 +167,12 @@ const POPULATED: &[Coverage] = &[
     Coverage {
         view: "Utt",
         comparable: 29,
-        examined: 29,
+        examined: 38,
     },
     Coverage {
         view: "Utw",
         comparable: 8,
-        examined: 11,
+        examined: 12,
     },
 ];
 

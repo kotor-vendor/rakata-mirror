@@ -557,7 +557,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::ResRef,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: an absent PortraitId defaults to the literal sentinel 0xFFFF which routes to the string Portrait branch, and Portrait itself defaults to an empty resref when also absent"),
         children: None,
         constraint: None,
     },

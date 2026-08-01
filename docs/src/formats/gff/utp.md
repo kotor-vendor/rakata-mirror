@@ -94,6 +94,8 @@ The rest of `LoadPlaceable`'s fields are unremarkable unconditional literals, no
 
 Each contained item's own data, `Dropable` included, goes through `CSWSItem::LoadItem` -- the identical function (same address, not a lookalike) that [UTM's own `ItemList`](utm.md#core-structural-findings) entries call, confirmed by cross-checking both call sites. That means `Dropable`'s already-documented resolution transfers exactly, not by analogy: if the contained item's struct carries neither `EquippedRes` nor `InventoryRes`, `LoadItem` falls straight through to `LoadDataFromGff`'s unconditional hardcoded-`0` read; if either is present, `LoadItem` resolves the template (running `LoadDataFromGff` first, which zeroes the bit) and then does its own presence-gated re-read that can only push the bit to `true` when the field is explicitly there. Every reachable branch lands on the same result: a container-nested item with `Dropable` absent ends up `false`.
 
+An entirely absent `ItemList` is a pure skip in both places that read one, not a clear. `LoadPlaceable`'s own loop and `ReadContainerItemsFromGff`'s own read (the latter gated on the item's repository pointer being non-null *and* the list resolving) both simply do nothing when the field is missing -- neither contains a separate call that clears or deallocates the existing inventory/repository first. A placeable or a container item that already holds inventory keeps it exactly as-is if a load happens to omit `ItemList`.
+
 #### Legacy & Ignored Data
 
 | Finding Type | Explanation |

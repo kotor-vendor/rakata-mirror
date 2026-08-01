@@ -1909,7 +1909,7 @@ impl GffSchema for Are {
                 expected_type: GffType::UInt32,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unanswered("are.md: listed among the area's stealth-XP fields with no absent-field default given"),
+                absent: AbsentDefault::NotAConstant("are.md: StealthXPCurrent's own read chains off StealthXPMax rather than its own prior value, so no literal describes the absent case"),
                 children: None,
                 constraint: None,
             },

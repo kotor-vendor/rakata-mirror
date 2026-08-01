@@ -830,9 +830,13 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "PartyRequired",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "utt.md: read by nothing on the trigger path",
+                ),
                 required: false,
-                absent: AbsentDefault::Unanswered("utt.md: the page documents this field's role and does not state the read's absent default"),
+                absent: AbsentDefault::NotAConstant(
+                    "utt.md: nothing reads this, so there is no absent-value for a reader to hold",
+                ),
                 children: None,
                 constraint: None,
             },

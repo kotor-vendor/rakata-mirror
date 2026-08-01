@@ -829,9 +829,13 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "BodyVariation",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "uti.md: read by nothing on the item path",
+                ),
                 required: false,
-                absent: AbsentDefault::Unanswered("uti.md: ModelPart1 is the legacy label an absent ModelVariation falls back to, and the page states that chain rather than this label's own absent default"),
+                absent: AbsentDefault::NotAConstant(
+                    "uti.md: nothing reads this, so there is no absent-value for a reader to hold",
+                ),
                 children: None,
                 constraint: None,
             },

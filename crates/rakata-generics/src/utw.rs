@@ -392,9 +392,13 @@ impl GffSchema for Utw {
             FieldSchema {
                 label: "Appearance",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "utw.md: a placed waypoint has no rendered model to select, and LoadWaypoint's fully-decompiled field list has no room for it",
+                ),
                 required: false,
-                absent: AbsentDefault::Unanswered("utw.md: a placed waypoint has no rendered model to select, and the page records Appearance as following UTE's dead pattern rather than giving an absent value"),
+                absent: AbsentDefault::NotAConstant(
+                    "utw.md: nothing reads this, so there is no absent-value for a reader to hold",
+                ),
                 children: None,
                 constraint: None,
             },

@@ -50,19 +50,40 @@ import re
 
 _BLOCK = re.compile(r"FieldSchema \{\n(?:.*?\n)*?\s*\},\n", re.M)
 _LABEL = re.compile(r'label: "([^"]+)"')
-_UNEXAMINED = "AbsentDefault::Unexamined,"
+# Anchored on the `children:` line that always follows, because an
+# `AbsentDefault` payload is prose and prose contains anything: the first
+# version stopped at a semicolon and silently skipped fourteen entries whose
+# citations happened to have one.
+_ABSENT = re.compile(r"absent: AbsentDefault::(\w+).*?,\n(?=\s*children:)", re.S)
+
+#: Which existing states an edit is allowed to overwrite.
+#:
+#: `Unexamined` alone is the safe default: a first pass fills in blanks. A
+#: later pass answering a question RE has since traced must also target
+#: `Unanswered`, which is what `states` is for. Nothing overwrites a valued
+#: entry without being asked, because that is how a correct answer gets
+#: replaced by a worse one.
+DEFAULT_STATES = ("Unexamined",)
 
 
-def apply(path, mapping):
+def apply(path, mapping, states=DEFAULT_STATES):
     """Replace `absent:` in each block whose label appears in `mapping`.
 
     `mapping` maps a GFF label to the full `AbsentDefault::...` expression to
     put there, without the trailing comma.
 
+    `states` names the existing `AbsentDefault` variants an edit may replace,
+    defaulting to `Unexamined` alone. Pass `("Unexamined", "Unanswered")` when
+    landing answers to questions that were previously terminal.
+
     Returns `(edits, missing)`, where `missing` is the sorted labels that
-    matched no unpopulated block. Only blocks still carrying
-    `AbsentDefault::Unexamined` are touched, so a rerun is a no-op rather than
-    a second layer of edits.
+    matched no eligible block. A rerun is a no-op rather than a second layer
+    of edits, since the state no longer matches.
+
+    **Read `missing` against what you asked for.** Eighteen answers once failed
+    to land because they were `Unanswered` while this only targeted
+    `Unexamined`; the residual said so and the run reporting it was the one
+    that caught it.
     """
     source = open(path).read()
     out, cursor, edits, seen = [], 0, 0, set()
@@ -73,11 +94,14 @@ def apply(path, mapping):
         if label is None:
             continue
         replacement = mapping.get(label.group(1))
-        if replacement is None or _UNEXAMINED not in block:
+        if replacement is None:
+            continue
+        current = _ABSENT.search(block)
+        if current is None or current.group(1) not in states:
             continue
 
         out.append(source[cursor : match.start()])
-        out.append(block.replace(_UNEXAMINED, replacement + ",", 1))
+        out.append(block[: current.start()] + "absent: " + replacement + ",\n" + block[current.end() :])
         cursor = match.end()
         edits += 1
         seen.add(label.group(1))

@@ -131,7 +131,7 @@ const POPULATED: &[Coverage] = &[
     },
     Coverage {
         view: "Utc",
-        comparable: 60,
+        comparable: 81,
         examined: 115,
     },
     Coverage {

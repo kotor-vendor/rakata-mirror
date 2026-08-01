@@ -2001,18 +2001,26 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DisableTransit",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: ARE-005 records DisableTransit, NoHangBack and PlayerVsPlayer as toolset fields the K1 engine never reads",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "NoHangBack",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: ARE-005 records DisableTransit, NoHangBack and PlayerVsPlayer as toolset fields the K1 engine never reads",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
@@ -2028,18 +2036,26 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "PlayerVsPlayer",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: ARE-005 records DisableTransit, NoHangBack and PlayerVsPlayer as toolset fields the K1 engine never reads",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "Grass_Emissive",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: Grass_Emissive and the entire Dirty* overlay set are confirmed dead in this K1 build rather than merely unread; none of their field-name strings exist",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
@@ -2047,108 +2063,156 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DirtyARGBOne",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: Grass_Emissive and the entire Dirty* overlay set are confirmed dead in this K1 build rather than merely unread; none of their field-name strings exist",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "DirtySizeOne",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: Grass_Emissive and the entire Dirty* overlay set are confirmed dead in this K1 build rather than merely unread; none of their field-name strings exist",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "DirtyFormulaOne",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: Grass_Emissive and the entire Dirty* overlay set are confirmed dead in this K1 build rather than merely unread; none of their field-name strings exist",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "DirtyFuncOne",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: Grass_Emissive and the entire Dirty* overlay set are confirmed dead in this K1 build rather than merely unread; none of their field-name strings exist",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "DirtyARGBTwo",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: Grass_Emissive and the entire Dirty* overlay set are confirmed dead in this K1 build rather than merely unread; none of their field-name strings exist",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "DirtySizeTwo",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: Grass_Emissive and the entire Dirty* overlay set are confirmed dead in this K1 build rather than merely unread; none of their field-name strings exist",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "DirtyFormulaTwo",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: Grass_Emissive and the entire Dirty* overlay set are confirmed dead in this K1 build rather than merely unread; none of their field-name strings exist",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "DirtyFuncTwo",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: Grass_Emissive and the entire Dirty* overlay set are confirmed dead in this K1 build rather than merely unread; none of their field-name strings exist",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "DirtyARGBThree",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: Grass_Emissive and the entire Dirty* overlay set are confirmed dead in this K1 build rather than merely unread; none of their field-name strings exist",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "DirtySizeThree",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: Grass_Emissive and the entire Dirty* overlay set are confirmed dead in this K1 build rather than merely unread; none of their field-name strings exist",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "DirtyFormulaThre",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: Grass_Emissive and the entire Dirty* overlay set are confirmed dead in this K1 build rather than merely unread; none of their field-name strings exist",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "DirtyFuncThree",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "are.md: Grass_Emissive and the entire Dirty* overlay set are confirmed dead in this K1 build rather than merely unread; none of their field-name strings exist",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "are.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },

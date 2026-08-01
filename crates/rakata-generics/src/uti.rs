@@ -794,18 +794,26 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Comment",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "uti.md: UTI-004 records this as a toolset-only field bypassed on load entirely and never read by the K1 engine",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "uti.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "PaletteID",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "uti.md: UTI-004 records this as a toolset-only field bypassed on load entirely and never read by the K1 engine",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "uti.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
@@ -830,9 +838,13 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "UpgradeLevel",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "uti.md: UTI-004 records this as a toolset-only field bypassed on load entirely and never read by the K1 engine",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "uti.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },

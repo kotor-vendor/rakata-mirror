@@ -1205,27 +1205,39 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "OpenLockDiff",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "utd.md: a full-text search of LoadDoor's decompiled body lists exactly seven fields never read anywhere in the function, and this is one of them",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "utd.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "OpenLockDiffMod",
                 expected_type: GffType::Int8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "utd.md: a full-text search of LoadDoor's decompiled body lists exactly seven fields never read anywhere in the function, and this is one of them",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "utd.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "NotBlastable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "utd.md: a full-text search of LoadDoor's decompiled body lists exactly seven fields never read anywhere in the function, and this is one of them",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "utd.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },

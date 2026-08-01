@@ -1406,36 +1406,52 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Comment",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "utp.md: legacy metrics from older tools or other Odyssey games, listed among the placeable fields the engine never reads",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "utp.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "PaletteID",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "utp.md: legacy metrics from older tools or other Odyssey games, listed among the placeable fields the engine never reads",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "utp.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "OpenLockDiff",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "utp.md: legacy metrics from older tools or other Odyssey games, listed among the placeable fields the engine never reads",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "utp.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "OpenLockDiffMod",
                 expected_type: GffType::Int8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+            "utp.md: legacy metrics from older tools or other Odyssey games, listed among the placeable fields the engine never reads",
+        ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+            "utp.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
                 children: None,
                 constraint: None,
             },

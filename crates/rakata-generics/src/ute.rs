@@ -643,6 +643,14 @@ impl Ute {
         );
         upsert_field(
             &mut root,
+            // Written unconditionally, and this one is protective rather
+            // than merely redundant. `ute.md` records the member as never
+            // assigned by the constructor and the object allocated unzeroed,
+            // so an absent field leaves whatever was in that memory, and
+            // `GetUserDefinedEventNumber()` reads it directly. A script can
+            // call that before any event has fired and get heap garbage. The
+            // page calls it a live correctness hazard, so writing a
+            // deterministic value is better than matching vanilla here.
             "CustomScriptId",
             GffValue::Int32(self.custom_script_id),
         );
@@ -661,6 +669,14 @@ impl Ute {
             "SpawnPoolActive",
             GffValue::Single(self.spawn_pool_active),
         );
+        // Written unconditionally, for the same unzeroed-memory reason as
+        // `CustomScriptId` above, though the consequence differs. `ute.md`
+        // has the spawn-pool maths overwriting this fully before reading it
+        // back on every path traced, so garbage is inert there. It stops
+        // short of settling whether `CalculateSpawnPool` can run before the
+        // encounter has an assigned area, which is the path that would make
+        // it bite, so "inert on every path traced" is the claim rather than
+        // "inert".
         upsert_field(&mut root, "AreaPoints", GffValue::Single(self.area_points));
 
         let creature_structs: Vec<GffStruct> =

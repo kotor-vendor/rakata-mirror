@@ -213,6 +213,10 @@ impl UtmInventoryItem {
         );
         upsert_field(
             &mut structure,
+            // Written unconditionally. `LoadStore`'s own `ItemList` loop
+            // never reads this label at all; it is inherited from the item
+            // load chain, which makes it a question about liveness at this
+            // path rather than about defaults, and it is tracked as one.
             "Dropable",
             GffValue::UInt8(u8::from(self.droppable)),
         );

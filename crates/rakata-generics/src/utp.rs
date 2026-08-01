@@ -594,6 +594,12 @@ impl Utp {
         );
         upsert_field(
             &mut root,
+            // Written unconditionally, unlike the placeable's other invented
+            // labels. Its absent-value is a `placeables.2da` LightColor lookup
+            // keyed by the already-resolved `Appearance`, so deciding whether
+            // to omit it would mean handing the writer a resource context to
+            // evaluate against. That is not a trade worth making for one
+            // field, and the answer will not change on its own.
             "LightState",
             GffValue::UInt8(u8::from(self.light_state)),
         );

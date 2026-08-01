@@ -2,11 +2,14 @@
 
 This launchpad tracks the implementation status of KotOR file formats across our parsing libraries (`rakata-formats`) and our strongly-typed wrappers (`rakata-generics`). 
 
+Most individual format pages follow the same four-part shape, in the same order: **At a Glance** (extension, magic signature, type, Rust reference), **Data Model Structure** (how the format maps into rakata's types), **Engine Audits & Decompilation** (what the engine actually does, sourced from Ghidra decompilation), and **Implemented Linter Rules** (which `rakata-lint` rules the page's findings back). Knowing the shape in advance is the fastest way to find a specific fact on an unfamiliar page.
+
 **Status Legend**:
 *   `Full`: Binary reader/writer implemented with roundtrip tests.
 *   `Generics`: Strongly-typed wrappers and linting schemas implemented.
-*   `Partial`: Basic parsing support, advanced features deferred.
-*   `Canonical`: Validated against vanilla KotOR (K1) runtime behavior.
+*   `Documented`: Engine-audited spec page exists; not yet wrapped in `rakata-generics` or given a standalone reader/writer.
+*   `Reference`: Structurally covered by another format's page; not separately modelled.
+*   `Deferred`: Currently unimplemented, with no strongly-typed wrapper yet.
 
 ## Archive Formats
 | Format | Status | Notes |

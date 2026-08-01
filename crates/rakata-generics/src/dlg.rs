@@ -102,10 +102,13 @@ impl DlgLink {
         // writes, which is nothing. Anything else has to be written, since
         // an absent field would read back as the constant and lose it.
         //
-        // This is the general write policy, not a rule for this field: omit
-        // only where the absent-value is an audited constant *and* the value
-        // equals it. A default that is unverified, or one the engine carries
-        // over from prior state, must always be written.
+        // Omitted because no vanilla dialogue and no save carries this
+        // label, not because its value equals a constant. Those coincide here
+        // and are different rules: the second would also drop the label out of
+        // a file that set it explicitly at its default. The forty-six labels
+        // omitted for the same reason are listed in `coverage`, keyed by
+        // root-level label; this one is nested, so it stays a hand-written
+        // conditional until that list can express a path.
         if include_display_inactive && self.display_inactive {
             upsert_field(
                 &mut s,

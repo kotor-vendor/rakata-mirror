@@ -20,7 +20,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_i16, get_i32, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
-    get_u8, upsert_field,
+    get_u8, upsert_field, upsert_unless_default,
 };
 use crate::shared::{
     CommonTrapScripts, InventoryGridPosition, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF,
@@ -486,8 +486,20 @@ impl Utp {
             "AnimationState",
             GffValue::UInt8(self.animation_state),
         );
-        upsert_field(&mut root, "Animation", GffValue::Int32(self.animation));
-        upsert_field(&mut root, "Open", GffValue::UInt8(u8::from(self.open)));
+        upsert_unless_default(
+            &mut root,
+            "Utp",
+            Self::schema(),
+            "Animation",
+            GffValue::Int32(self.animation),
+        );
+        upsert_unless_default(
+            &mut root,
+            "Utp",
+            Self::schema(),
+            "Open",
+            GffValue::UInt8(u8::from(self.open)),
+        );
 
         upsert_field(
             &mut root,
@@ -535,8 +547,10 @@ impl Utp {
         upsert_field(&mut root, "Will", GffValue::UInt8(self.will));
 
         upsert_field(&mut root, "Plot", GffValue::UInt8(u8::from(self.plot)));
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Utp",
+            Self::schema(),
             "Invulnerable",
             GffValue::UInt8(u8::from(self.invulnerable)),
         );
@@ -566,8 +580,10 @@ impl Utp {
             "HasInventory",
             GffValue::UInt8(u8::from(self.has_inventory)),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Utp",
+            Self::schema(),
             "DieWhenEmpty",
             GffValue::UInt8(u8::from(self.die_when_empty)),
         );
@@ -592,13 +608,17 @@ impl Utp {
         upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
         upsert_field(&mut root, "BodyBag", GffValue::UInt8(self.bodybag_id));
         upsert_field(&mut root, "Type", GffValue::UInt8(self.type_id));
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Utp",
+            Self::schema(),
             "IsBodyBag",
             GffValue::UInt8(u8::from(self.is_body_bag)),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Utp",
+            Self::schema(),
             "IsCorpse",
             GffValue::UInt8(u8::from(self.is_corpse)),
         );
@@ -613,7 +633,13 @@ impl Utp {
             GffValue::ResRef(self.on_inventory),
         );
         upsert_field(&mut root, "OnUsed", GffValue::ResRef(self.on_used));
-        upsert_field(&mut root, "OnDialog", GffValue::ResRef(self.on_dialog));
+        upsert_unless_default(
+            &mut root,
+            "Utp",
+            Self::schema(),
+            "OnDialog",
+            GffValue::ResRef(self.on_dialog),
+        );
         upsert_field(
             &mut root,
             "OnEndDialogue",

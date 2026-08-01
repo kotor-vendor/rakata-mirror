@@ -12,10 +12,13 @@
 //! files whose value no page states is the danger list: we do not know what
 //! we are producing and it happens often.
 //!
-//! Three outcomes per entry, and the third is why this cannot be a single
+//! Four outcomes per entry, and the last two are why this cannot be a single
 //! number. A path the corpus never reached says nothing either way, and
 //! reporting it as a zero firing rate would read as evidence the fallback is
-//! safe.
+//! safe. A path no typed view carries is unanswerable for a different reason
+//! again: the corpus may hit it constantly, but nothing downstream can observe
+//! what the engine substituted, because there is no field to observe it
+//! through.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -25,6 +28,7 @@ use rakata_extract::SaveSource;
 use rakata_formats::gff_compare::{AbsenceCensus, SchemaShape};
 use rakata_formats::gff_schema::{walk, AbsentDefault, FieldLife, GffSchema};
 use rakata_formats::{read_gff_from_bytes, GffStruct};
+use rakata_generics::coverage;
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
 use crate::common::{make_corpus, open_game};
@@ -44,6 +48,7 @@ struct Tally {
     live: usize,
     latent: usize,
     unreached: usize,
+    unmodelled: usize,
 }
 
 /// Sweep both corpora and report which unaudited fallbacks run.
@@ -98,6 +103,15 @@ pub fn run(game_dir: &Path, saves_dir: Option<&Path>, threads: Option<usize>) {
 /// Dead entries are dropped: a value nothing reads cannot matter however often
 /// the fallback executes, so counting them would put permanent false alarms at
 /// the head of the list.
+///
+/// So are the paths no typed view carries, per
+/// [`coverage::NOT_CARRIED`](rakata_generics::coverage::NOT_CARRIED). What the
+/// engine substitutes for an absent field cannot reach a caller through a
+/// field the view has no slot for, so an entry there is unanswerable and
+/// harmless in the same breath. That list is a declaration kept honest by the
+/// reader-defaults guard rather than something recomputed here, because two
+/// definitions of "the view models this" would eventually disagree and the
+/// disagreement would look like a change in the audit.
 fn classify<T: GffSchema>(
     view: &'static str,
     installed: &AbsenceCensus,
@@ -125,6 +139,13 @@ fn classify<T: GffSchema>(
             AbsentDefault::Unanswered(_) => (&mut *unanswered, &mut ua),
             _ => continue,
         };
+        // Counted rather than skipped. A filter that removes rows without
+        // saying so turns into a coverage claim the moment somebody reads the
+        // live figure as "everything that matters".
+        if !coverage::carries(view, &entry.path) {
+            tally.unmodelled += 1;
+            continue;
+        }
 
         let path = entry.path.as_slice();
         let install_rate = installed.firing_rate(path, shape);
@@ -252,15 +273,19 @@ fn report(
     pick: impl for<'a> Fn(&'a (&'static str, Tally, Tally)) -> &'a Tally,
     firing: &[Firing],
 ) {
-    let (mut live, mut latent, mut unreached) = (0, 0, 0);
+    let (mut live, mut latent, mut unreached, mut unmodelled) = (0, 0, 0, 0);
     for row in tallies {
         let t = pick(row);
         live += t.live;
         latent += t.latent;
         unreached += t.unreached;
+        unmodelled += t.unmodelled;
     }
 
-    println!("\n{label}: {live} live, {latent} latent, {unreached} unreached by either corpus");
+    println!(
+        "\n{label}: {live} live, {latent} latent, {unreached} unreached by either corpus, \
+         {unmodelled} on paths no view carries"
+    );
     if live == 0 {
         return;
     }

@@ -19,6 +19,8 @@ mod gff_helpers;
 
 /// Typed ARE (`.are`) model and conversion helpers.
 pub mod are;
+/// Schema paths the typed views do not carry.
+pub mod coverage;
 /// Table-backed decoded views over typed generic models.
 pub mod decoded;
 /// Typed DLG (`.dlg`) model and conversion helpers.

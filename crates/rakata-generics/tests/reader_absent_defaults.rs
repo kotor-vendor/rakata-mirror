@@ -61,6 +61,21 @@
 //! that looks like a floor would have been reporting success for ten views it
 //! had never examined.
 //!
+//! ## The other thing this measures
+//!
+//! Round-tripping a fully populated file also answers a question no other
+//! guard asks: which schema paths does the view have nowhere to put? That
+//! belongs here because this is already the only place holding a file with
+//! every declared label in it, and because the absent-field audit needs the
+//! answer. An engine default on a path the view drops is unreachable rather
+//! than wrong, and counting it among the fallbacks that matter overstates what
+//! is left to trace.
+//!
+//! The answer is declared in
+//! [`coverage::NOT_CARRIED`](rakata_generics::coverage::NOT_CARRIED) and
+//! checked here in both directions, so the corpus survey can read one list
+//! rather than grow a second opinion.
+//!
 //! So the real floor is [`POPULATED`], a per-view record of how many audited
 //! entries exist today. It fails when a count drops, which is what catches an
 //! entry quietly reverting to `Unverified` or a schema edit dropping one. It
@@ -72,6 +87,7 @@ use rakata_formats::gff_schema::{
     walk, AbsentDefault, DefaultValue, FieldSchema, GffSchema, GffType, SchemaEntry,
 };
 use rakata_formats::{Gff, GffStruct, GffValue};
+use rakata_generics::coverage;
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
 mod support;
@@ -263,6 +279,76 @@ fn resolved_without(
     probe.root = without(&baseline.root, path);
     let written = view_read(&probe)?;
     value_at(&written.root, path)
+}
+
+/// Schema paths this branch's round trip carried through.
+///
+/// Measured on the populated file as handed over, no label removed. Removing
+/// one first answers a different question: an absent optional container makes
+/// the reader yield nothing and the writer emit nothing, which is the `Option`
+/// working rather than a path the view has no slot for.
+fn carried_paths(
+    schema: &'static [FieldSchema],
+    baseline: &Gff,
+    read: &dyn Fn(&Gff) -> Option<Gff>,
+) -> Vec<Vec<&'static str>> {
+    let Some(written) = read(baseline) else {
+        return Vec::new();
+    };
+    walk(schema)
+        .into_iter()
+        .map(|entry| entry.path)
+        .filter(|path| find_at_path(&written.root, path).is_some())
+        .collect()
+}
+
+/// Fails when the views' modelling gap has moved in either direction.
+///
+/// `carried` is the union across a view's dispatch branches, so a blueprint
+/// field that only the non-template reading of `Git` carries still counts.
+fn assert_not_carried_table_is_current(
+    view: &str,
+    schema: &'static [FieldSchema],
+    carried: &[Vec<&str>],
+) {
+    let listed: Vec<String> = coverage::NOT_CARRIED
+        .iter()
+        .filter(|row| row.view == view)
+        .map(|row| row.path.join("."))
+        .collect();
+    let missing: Vec<String> = walk(schema)
+        .into_iter()
+        .filter(|entry| !carried.iter().any(|path| path == &entry.path))
+        .map(|entry| entry.path_string())
+        .collect();
+
+    let unlisted: Vec<&String> = missing.iter().filter(|p| !listed.contains(p)).collect();
+    let stale: Vec<&String> = listed.iter().filter(|p| !missing.contains(p)).collect();
+
+    assert!(
+        unlisted.is_empty(),
+        "{view}: {} schema path(s) the view no longer carries and coverage::NOT_CARRIED \
+         does not list. A field dropped from a typed view is invisible from either \
+         side on its own:\n  {}",
+        unlisted.len(),
+        unlisted
+            .iter()
+            .map(|p| p.as_str())
+            .collect::<Vec<_>>()
+            .join("\n  ")
+    );
+    assert!(
+        stale.is_empty(),
+        "{view}: {} path(s) listed in coverage::NOT_CARRIED that the view now carries. \
+         Leaving the row behind after closing a gap shrinks what the absent-field audit \
+         believes it reaches:\n  {}",
+        stale.len(),
+        stale
+            .iter()
+            .map(|p| p.as_str())
+            .collect::<Vec<_>>()
+            .join("\n  ")
+    );
 }
 
 /// Checks every audited entry on one view.
@@ -536,6 +622,7 @@ macro_rules! defaults {
         fn $name() {
             // Every branch, because a saved-form fallback is unreachable
             // from a baseline that read as static placements.
+            let mut carried: Vec<Vec<&str>> = Vec::new();
             for (branch, baseline) in populated_variants::<$view>() {
                 let read = |gff: &Gff| <$view>::from_gff(gff).ok().map(|v| v.to_gff());
                 check(
@@ -545,7 +632,12 @@ macro_rules! defaults {
                     &read,
                     &branch,
                 );
+                carried.extend(carried_paths(<$view>::schema(), &baseline, &read));
             }
+            // Unioned over the branches rather than checked inside `check`,
+            // since a path only one reading carries is still one the view
+            // models.
+            assert_not_carried_table_is_current(stringify!($view), <$view>::schema(), &carried);
         }
     };
 }

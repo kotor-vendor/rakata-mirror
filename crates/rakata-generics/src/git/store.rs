@@ -164,7 +164,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::List,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::NotAConstant("utm.md: the page documents the ItemList read and each entry's own fields, and says nothing about what an omitted list itself leaves behind"),
+        absent: AbsentDefault::NotAConstant("utm.md: LoadStore gates its whole ItemList block on the list being found and is purely additive either way, so an absent list leaves the store's existing stock untouched rather than cleared"),
         children: Some(crate::git::item::ITEM_LIST_CHILDREN),
         constraint: None,
     },

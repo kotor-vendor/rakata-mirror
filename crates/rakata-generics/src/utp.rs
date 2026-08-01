@@ -1410,7 +1410,7 @@ impl GffSchema for Utp {
                 expected_type: GffType::List,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unanswered("utp.md: the placeable's ItemList is documented by structure and contents, with no absent-value given for the list itself"),
+                absent: AbsentDefault::NotAConstant("utp.md: an entirely absent ItemList is a pure skip in both readers, LoadPlaceable's own loop and ReadContainerItemsFromGff, neither of which clears the existing inventory first"),
                 children: Some(ITEM_LIST_CHILDREN),
                 constraint: None,
             },

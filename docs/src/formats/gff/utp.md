@@ -92,6 +92,8 @@ The rest of `LoadPlaceable`'s fields are unremarkable unconditional literals, no
 
 `Repos_PosX`/`Repos_Posy` (both BYTE, both defaulting to the sentinel `0xFF`) are real, live fields -- but they don't belong to a placeable's own `ItemList` at all. They're read by `CSWSItem::ReadContainerItemsFromGff`, which has exactly one caller in the whole binary (`CSWSItem::LoadDataFromGff`) and only fires when the item currently being loaded is itself a container-type item (a bag, per `baseitems.2da`). So these two fields govern grid position for items nested *inside* a container item that happens to be sitting in a placeable's inventory -- reachable from a `.utp` corpus, but not a top-level placeable property, and not read by `LoadPlaceable` itself under any circumstance.
 
+Each contained item's own data, `Dropable` included, goes through `CSWSItem::LoadItem` -- the identical function (same address, not a lookalike) that [UTM's own `ItemList`](utm.md#core-structural-findings) entries call, confirmed by cross-checking both call sites. That means `Dropable`'s already-documented resolution transfers exactly, not by analogy: if the contained item's struct carries neither `EquippedRes` nor `InventoryRes`, `LoadItem` falls straight through to `LoadDataFromGff`'s unconditional hardcoded-`0` read; if either is present, `LoadItem` resolves the template (running `LoadDataFromGff` first, which zeroes the bit) and then does its own presence-gated re-read that can only push the bit to `true` when the field is explicitly there. Every reachable branch lands on the same result: a container-nested item with `Dropable` absent ends up `false`.
+
 #### Legacy & Ignored Data
 
 | Finding Type | Explanation |

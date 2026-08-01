@@ -35,7 +35,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_f32, get_i16, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32,
-    get_u8, upsert_field,
+    get_u8, upsert_field, upsert_unless_default,
 };
 use crate::shared::{PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED, SOUNDSET_UNASSIGNED};
 use rakata_core::{ResRef, StrRef};
@@ -600,8 +600,10 @@ impl Utc {
             GffValue::UInt8(self.starting_package),
         );
         upsert_field(&mut root, "Gold", GffValue::UInt32(self.gold));
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Utc",
+            Self::schema(),
             "Invulnerable",
             GffValue::UInt8(u8::from(self.invulnerable)),
         );

@@ -17,6 +17,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_f32, get_locstring, get_resref, get_string, get_u8, upsert_field,
+    upsert_unless_default,
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -195,9 +196,27 @@ impl Utw {
             "Description",
             GffValue::LocalizedString(self.description.clone()),
         );
-        upsert_field(&mut root, "XPosition", GffValue::Single(self.x_position));
-        upsert_field(&mut root, "YPosition", GffValue::Single(self.y_position));
-        upsert_field(&mut root, "ZPosition", GffValue::Single(self.z_position));
+        upsert_unless_default(
+            &mut root,
+            "Utw",
+            Self::schema(),
+            "XPosition",
+            GffValue::Single(self.x_position),
+        );
+        upsert_unless_default(
+            &mut root,
+            "Utw",
+            Self::schema(),
+            "YPosition",
+            GffValue::Single(self.y_position),
+        );
+        upsert_unless_default(
+            &mut root,
+            "Utw",
+            Self::schema(),
+            "ZPosition",
+            GffValue::Single(self.z_position),
+        );
         upsert_field(
             &mut root,
             "XOrientation",

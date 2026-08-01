@@ -19,7 +19,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
-    upsert_field,
+    upsert_field, upsert_unless_default,
 };
 use crate::shared::{
     GitTriggerPoint, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED,
@@ -334,8 +334,10 @@ impl Utt {
             "PartyRequired",
             GffValue::UInt8(u8::from(self.party_required)),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Utt",
+            Self::schema(),
             "SetByPlayerParty",
             GffValue::UInt8(u8::from(self.set_by_player_party)),
         );

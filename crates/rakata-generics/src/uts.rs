@@ -24,7 +24,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_f32, get_locstring, get_resref, get_string, get_u32_extended_signed as get_u32,
-    get_u8, upsert_field,
+    get_u8, upsert_field, upsert_unless_default,
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -277,13 +277,17 @@ impl Uts {
             "PitchVariation",
             GffValue::Single(self.pitch_variation),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Uts",
+            Self::schema(),
             "FixedVariance",
             GffValue::Single(self.fixed_variance),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Uts",
+            Self::schema(),
             "GeneratedType",
             GffValue::UInt32(self.generated_type),
         );

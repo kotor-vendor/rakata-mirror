@@ -31,7 +31,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u64,
-    get_u8, upsert_field,
+    get_u8, upsert_field, upsert_unless_default,
 };
 use crate::shared::ObjectId;
 use rakata_core::{ResRef, StrRef};
@@ -682,8 +682,10 @@ impl Ifo {
             "Mod_OnPlrLvlUp",
             GffValue::ResRef(self.on_player_level_up),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Ifo",
+            Self::schema(),
             "Mod_OnEquipItem",
             GffValue::ResRef(self.on_equip_item),
         );

@@ -466,6 +466,29 @@ impl LabelCensus {
     }
 }
 
+/// Whether one schema serves one reading of a file or two.
+///
+/// Decides how a corpus's silence about a label should be read, which is not
+/// something the census can work out for itself and has now been gotten wrong
+/// twice by callers deciding it inline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SchemaShape {
+    /// One reader, so a label absent from every file is a fallback that runs
+    /// on every file.
+    ///
+    /// UTE's runtime-tracking block is the case that pins this: twelve fields
+    /// absent from all 133 vanilla `.ute` files, and live on all 133.
+    SingleForm,
+    /// Two readings picked at read time, with the corpora separating them.
+    ///
+    /// A label the corpus never carries belongs to the other reading, so its
+    /// fallback is not one this corpus runs. GIT is the case: a static
+    /// placement carries `TemplateResRef` and a saved snapshot does not, and
+    /// scoring the label against saved objects rates it 100% absent over tens
+    /// of thousands of objects that never ask for it.
+    Union,
+}
+
 /// How often each path was absent, counted per occurrence rather than per
 /// file.
 ///
@@ -571,6 +594,35 @@ impl AbsenceCensus {
             occasions,
             present: self.present.get(&full).copied().unwrap_or(0),
         })
+    }
+
+    /// How often `path`'s fallback fires in this corpus, or `None` when this
+    /// corpus cannot speak to it.
+    ///
+    /// `rate` answers "how often was the label missing here", which is not the
+    /// same question. A missing label only means a fallback ran if this
+    /// corpus's reader was the one looking for it, and under
+    /// [`SchemaShape::Union`] it may not have been. Callers deciding that
+    /// inline have gotten it wrong in both directions:
+    ///
+    /// - Treating a union schema as single-form counts every static-form label
+    ///   as firing across the entire saved corpus, which put six
+    ///   `TemplateResRef` rows at the head of a ranking on numbers describing
+    ///   a reader that never ran.
+    /// - Treating a single-form schema as a union drops every field the corpus
+    ///   universally omits, which is exactly the set whose fallback runs every
+    ///   time and therefore matters most.
+    ///
+    /// So the shape is a parameter rather than a heuristic, and this is the
+    /// only place the rule is written down.
+    #[must_use]
+    pub fn firing_rate(&self, path: &[&str], shape: SchemaShape) -> Option<AbsenceRate> {
+        let rate = self.rate(path)?;
+        match shape {
+            SchemaShape::SingleForm => Some(rate),
+            SchemaShape::Union if rate.present > 0 => Some(rate),
+            SchemaShape::Union => None,
+        }
     }
 
     /// How many structs the corpus held at `path`.
@@ -924,6 +976,44 @@ mod absence_tests {
 
         assert_eq!(census.occurrences(&["Creature List"]), 6);
         assert_eq!(census.occurrences(&["Encounter List"]), 0);
+    }
+
+    #[test]
+    fn a_union_corpus_that_never_carries_a_label_is_not_asked_about_it() {
+        // The saved side of a GIT: the parent is reached on every element and
+        // the label belongs to the other reading.
+        let mut census = AbsenceCensus::new();
+        census.observe(&creature_list());
+
+        let path = &["Creature List", "TemplateResRef"];
+        assert_eq!(census.rate(path).expect("parent reached").absent(), 3);
+        assert!(census.firing_rate(path, SchemaShape::Union).is_none());
+    }
+
+    #[test]
+    fn a_single_form_corpus_that_never_carries_a_label_fires_on_all_of_it() {
+        // The opposite reading of the same measurement, and the one that
+        // matters most: a field absent from every file is a fallback running
+        // every time.
+        let mut census = AbsenceCensus::new();
+        census.observe(&creature_list());
+
+        let path = &["Creature List", "TemplateResRef"];
+        let rate = census
+            .firing_rate(path, SchemaShape::SingleForm)
+            .expect("a single-form schema reads absence as firing");
+        assert_eq!(rate.absent(), 3);
+    }
+
+    #[test]
+    fn a_label_the_union_corpus_does_carry_is_still_ranked() {
+        let mut census = AbsenceCensus::new();
+        census.observe(&creature_list());
+
+        let rate = census
+            .firing_rate(&["Creature List", "Tag"], SchemaShape::Union)
+            .expect("the corpus carries Tag on two of three elements");
+        assert_eq!(rate.absent(), 1);
     }
 
     #[test]

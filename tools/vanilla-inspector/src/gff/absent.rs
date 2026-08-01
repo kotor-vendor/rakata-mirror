@@ -22,7 +22,7 @@ use std::path::Path;
 
 use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
 use rakata_extract::SaveSource;
-use rakata_formats::gff_compare::AbsenceCensus;
+use rakata_formats::gff_compare::{AbsenceCensus, SchemaShape};
 use rakata_formats::gff_schema::{walk, AbsentDefault, FieldLife, GffSchema};
 use rakata_formats::{read_gff_from_bytes, GffStruct};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
@@ -92,8 +92,14 @@ fn classify<T: GffSchema>(
     unanswered: &mut Vec<Firing>,
 ) -> (Tally, Tally) {
     let (mut ux, mut ua) = (Tally::default(), Tally::default());
-    // Whether one schema serves two readings picked at read time.
-    let forked = T::schema().iter().any(|f| f.label == "UseTemplates");
+    // `UseTemplates` is the only field that picks between two readings of a
+    // whole file. `Mod_IsSaveGame` is the next candidate if `Ifo` grows a
+    // saved form.
+    let shape = if T::schema().iter().any(|f| f.label == "UseTemplates") {
+        SchemaShape::Union
+    } else {
+        SchemaShape::SingleForm
+    };
 
     for entry in walk(T::schema()) {
         if !matches!(entry.field.life, FieldLife::Live) {
@@ -106,32 +112,14 @@ fn classify<T: GffSchema>(
         };
 
         let path = entry.path.as_slice();
-        let install_rate = installed.rate(path);
-        let save_rate = saved.and_then(|census| census.rate(path));
+        let install_rate = installed.firing_rate(path, shape);
+        let save_rate = saved.and_then(|census| census.firing_rate(path, shape));
 
-        // A union schema declares both readings of one file and the corpora
-        // separate them: a static GIT is the install's, a saved one the
-        // save's. So a label a corpus never carries belongs to the other
-        // form, and its fallback is not the one that corpus runs. Counting on
-        // the parent alone instead scores every `TemplateResRef` at 100% over
-        // tens of thousands of saved objects, none of which ever asked for it.
-        //
-        // The rule is wrong for a single-form view, where a label absent from
-        // every file means the fallback genuinely runs every time. UTE's
-        // runtime block is exactly that: absent from all 133 vanilla files and
-        // live on all 133.
-        let attributable = |rate: Option<rakata_formats::gff_compare::AbsenceRate>| {
-            rate.filter(|r| !forked || r.present > 0)
-        };
-
-        let firing = [
-            ("install", attributable(install_rate)),
-            ("save", attributable(save_rate)),
-        ]
-        .into_iter()
-        .filter_map(|(corpus, rate)| rate.map(|r| (corpus, r)))
-        .filter(|(_, rate)| rate.absent() > 0)
-        .max_by_key(|(_, rate)| rate.absent());
+        let firing = [("install", install_rate), ("save", save_rate)]
+            .into_iter()
+            .filter_map(|(corpus, rate)| rate.map(|r| (corpus, r)))
+            .filter(|(_, rate)| rate.absent() > 0)
+            .max_by_key(|(_, rate)| rate.absent());
 
         match firing {
             Some((corpus, rate)) => {
@@ -144,7 +132,11 @@ fn classify<T: GffSchema>(
                     corpus,
                 });
             }
-            None if install_rate.is_some() || save_rate.is_some() => tally.latent += 1,
+            None if installed.rate(path).is_some()
+                || saved.and_then(|c| c.rate(path)).is_some() =>
+            {
+                tally.latent += 1;
+            }
             None => tally.unreached += 1,
         }
     }

@@ -20,7 +20,7 @@ use std::path::Path;
 
 use rakata_core::{ResRef, ResourceType};
 use rakata_extract::SaveSource;
-use rakata_formats::gff_compare::{AbsenceCensus, AbsenceRate};
+use rakata_formats::gff_compare::{AbsenceCensus, AbsenceRate, SchemaShape};
 use rakata_formats::gff_schema::{walk, AbsentDefault, FieldLife, GffSchema, SchemaEntry};
 use rakata_formats::{read_gff_from_bytes, GffStruct};
 use rakata_generics::Git;
@@ -197,8 +197,11 @@ fn report_element_counts(statics: &CorpusSweep, saved: &CorpusSweep) {
 /// between them at read time, and a `FieldLife` cannot say "live under this
 /// condition".
 fn form_marker(statics: Option<AbsenceRate>, saved: Option<AbsenceRate>) -> &'static str {
-    let in_saves = saved.is_some_and(|rate| rate.present > 0);
-    let in_static = statics.is_some_and(|rate| rate.present > 0);
+    // Presence is what `AbsenceCensus::firing_rate` filters a union on, and
+    // this reads it for the same reason through the same predicate rather
+    // than restating it.
+    let in_saves = saved.is_some();
+    let in_static = statics.is_some();
     match (in_saves, in_static) {
         (true, true) => "both",
         (true, false) => "saved",
@@ -228,8 +231,10 @@ fn report_ranked(statics: &CorpusSweep, saved: &CorpusSweep) {
             continue;
         }
         let path = entry.path.as_slice();
-        let static_rate = statics.census.rate(path);
-        let saved_rate = saved.census.rate(path);
+        // GIT is the union case by construction: one child table declares
+        // both the static placement's labels and the saved snapshot's.
+        let static_rate = statics.census.firing_rate(path, SchemaShape::Union);
+        let saved_rate = saved.census.firing_rate(path, SchemaShape::Union);
         let form = form_marker(static_rate, saved_rate);
         if form == "-" {
             uncarried.push(entry);

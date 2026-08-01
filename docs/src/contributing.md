@@ -92,4 +92,4 @@ If a writer zeroes out or silently drops a reserved field you parsed, we conside
 
 ## Release process
 
-*(**TODO**: We haven't cut an official production release yet! Right now we are aggressively building out the [`rakata-lint`](../../crates/rakata-lint/) engine rules and expanding our format coverage. Once we officially stabilize `v0.3.0` to crates.io, we'll formalize our exact release checklist, dependency license refreshes, and CI pipelines here.)*
+*(**TODO**: We haven't cut an official production release yet! Right now we are aggressively building out the [`rakata-lint`](lint.md) engine rules and expanding our format coverage. Once we officially stabilize `v0.3.0` to crates.io, we'll formalize our exact release checklist, dependency license refreshes, and CI pipelines here.)*

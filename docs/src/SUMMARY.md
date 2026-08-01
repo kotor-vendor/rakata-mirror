@@ -5,6 +5,7 @@
   - [Architecture](architecture.md)
   - [Contributing](contributing.md)
   - [Testing](testing.md)
+  - [Linting](lint.md)
   - [Legal & Licenses](legal.md)
 
 - [Format Specifications](formats/index.md)

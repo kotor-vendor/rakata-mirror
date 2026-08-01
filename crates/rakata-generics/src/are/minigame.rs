@@ -1636,7 +1636,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unanswered("minigame_deep_dive.md: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"),
+        absent: AbsentDefault::Unanswered("minigame_deep_dive.md: the movement table gives Minimum_Speed a default sentinel of -1.0 applied only if >= 0.0, so the gate fails and the constructed value stands; the page does not name it"),
         children: None,
         constraint: None,
     },

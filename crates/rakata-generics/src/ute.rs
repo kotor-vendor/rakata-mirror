@@ -850,7 +850,7 @@ impl GffSchema for Ute {
                 expected_type: GffType::String,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unanswered("ute.md: shares the reader's carry-over idiom, so the value is whatever the constructor left; the page names the constructed value for the fields it tabulates and not for this one"),
+                absent: AbsentDefault::Unanswered("ute.md: Tag is not among the fields the constructor table names, and the page's carry-over statement covers the scalars it tabulates rather than this one"),
                 children: None,
                 constraint: None,
             },

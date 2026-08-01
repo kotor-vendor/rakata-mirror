@@ -108,6 +108,23 @@ pub enum FieldLife {
     /// Two entries sharing a leaf label can carry different reasons, which is
     /// why the reason takes part in how diagnostics are grouped rather than
     /// only in how they read.
+    ///
+    /// # "The blueprint wins" is not the rule
+    ///
+    /// The canonical case above runs one way and there is a family running the
+    /// other, so a reader who generalises from either gets the other backwards.
+    ///
+    /// A door's `Tag` is read only on the blueprint, so the copy on a placement
+    /// is dead. A door's `TransitionDestin` and its `LinkedTo` siblings are read
+    /// on the blueprint too, and then overlaid from the placement immediately
+    /// afterward, so it is the *blueprint's* copy that is dead. Triggers repeat
+    /// both halves. Same engine, same load, adjacent fields, opposite winner.
+    ///
+    /// What decides it is whether an overlay step exists for that field, not
+    /// which struct the read happened to be handed. So the question to ask of a
+    /// new field is "does anything write over this after the read", and a
+    /// finding that reports which struct a value came from has not yet answered
+    /// it.
     ReadOnlyDead(&'static str),
     /// The engine writes this label and never reads it back, with why.
     ///

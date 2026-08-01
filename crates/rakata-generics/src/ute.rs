@@ -667,9 +667,21 @@ impl Ute {
             self.creatures.iter().map(|c| c.to_gff_struct()).collect();
         upsert_field(&mut root, "CreatureList", GffValue::List(creature_structs));
 
-        let geometry_structs: Vec<GffStruct> =
-            self.geometry.iter().map(|v| v.to_gff_struct()).collect();
-        upsert_field(&mut root, "Geometry", GffValue::List(geometry_structs));
+        // The one list here whose empty form is not the same as its absence.
+        // A present `Geometry` holding zero vertices makes the engine log
+        // "has geometry, but no vertices" and abort the encounter's load
+        // outright; omitting the field skips the read instead. Writing the
+        // empty list turned a loadable encounter into an unloadable one, and
+        // no vanilla `.ute` carries the field at all.
+        //
+        // Deliberately not on the omit list, whose rows mean "no real file
+        // carries this and the value is redundant". This one is a crash to
+        // avoid, and filing it under redundancy would lose that.
+        if !self.geometry.is_empty() {
+            let geometry_structs: Vec<GffStruct> =
+                self.geometry.iter().map(|v| v.to_gff_struct()).collect();
+            upsert_field(&mut root, "Geometry", GffValue::List(geometry_structs));
+        }
 
         let spawn_point_structs: Vec<GffStruct> = self
             .spawn_points
@@ -1218,7 +1230,7 @@ impl GffSchema for Ute {
                 expected_type: GffType::List,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::NotAConstant("ute.md: each list is only reloaded if present and non-empty, so omitting it leaves that list exactly as already built, empty on a fresh encounter"),
+                absent: AbsentDefault::NotAConstant("ute.md: the geometry fallback that synthesises a four-vertex box only fires under a spawn-position-override mode the encounter loader's sole caller never enables, so no real load path reaches it and an omitted list stays as already built"),
                 children: Some(GEOMETRY_CHILDREN),
                 constraint: None,
             },

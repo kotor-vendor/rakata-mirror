@@ -771,9 +771,13 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Infinite",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "utp.md: the Infinite label has exactly two cross-references in the binary, both inside CSWSStore::LoadStore and SaveStore, so no function in this type's item-loading call graph reads it",
+        ),
         required: false,
-        absent: AbsentDefault::Unanswered("utp.md: the page does not name this field, so it establishes nothing about what the read substitutes when it is absent"),
+        absent: AbsentDefault::NotAConstant(
+            "utp.md: nothing reads this on this path, so there is no absent-value for a reader to hold",
+        ),
         children: None,
         constraint: None,
     },
@@ -782,7 +786,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt32,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unanswered("utp.md: ObjectId is named on the page without an absent-field default; the engine-wide sentinel is documented on git.md for the area-level dispatchers rather than here"),
+        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), "utp.md: LoadPlaceable's own ItemList loop reads exactly one field per entry, ObjectId, defaulting to the object-reference sentinel rather than a plain zero"),
         children: None,
         constraint: None,
     },

@@ -1385,9 +1385,13 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Infinite",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "utc.md: the Infinite label has exactly two cross-references in the binary, both inside CSWSStore::LoadStore and SaveStore, so no function in this type's item-loading call graph reads it",
+        ),
         required: false,
-        absent: AbsentDefault::Unanswered("utc.md: the item-list section documents the resref presence-chain and Dropable's unconditional zero, and says nothing about this field's own absent value"),
+        absent: AbsentDefault::NotAConstant(
+            "utc.md: nothing reads this on this path, so there is no absent-value for a reader to hold",
+        ),
         children: None,
         constraint: None,
     },

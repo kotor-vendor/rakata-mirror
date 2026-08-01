@@ -23,7 +23,8 @@ use crate::gff_helpers::{
     get_u8, upsert_field,
 };
 use crate::shared::{
-    CommonTrapScripts, InventoryGridPosition, TrapDefaults, TrapSettings, TRAP_TYPE_ABSENT,
+    CommonTrapScripts, InventoryGridPosition, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF,
+    TRAP_TYPE_ABSENT,
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -413,7 +414,7 @@ impl Utp {
             ground_pile: get_bool(root, "GroundPile").unwrap_or(true),
             light_state: get_bool(root, "LightState").unwrap_or(false),
             interruptable: get_bool(root, "Interruptable").unwrap_or(false),
-            portrait_id: get_u16(root, "PortraitId").unwrap_or(0xffff),
+            portrait_id: get_u16(root, "PortraitId").unwrap_or(PORTRAIT_ID_USE_RESREF),
             portrait: get_resref(root, "Portrait").unwrap_or_default(),
             palette_id: get_u8(root, "PaletteID").unwrap_or(0),
             bodybag_id: get_u8(root, "BodyBag").unwrap_or(0),
@@ -1151,7 +1152,7 @@ impl GffSchema for Utp {
                 expected_type: GffType::UInt16,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Stamped(DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF), "utp.md: an absent PortraitId defaults to the literal sentinel 0xFFFF, which fails the < 0xFFFE check and routes to the string Portrait branch"),
                 children: None,
                 constraint: None,
             },
@@ -1160,7 +1161,7 @@ impl GffSchema for Utp {
                 expected_type: GffType::ResRef,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: Portrait itself defaults to an empty resref when absent"),
                 children: None,
                 constraint: None,
             },

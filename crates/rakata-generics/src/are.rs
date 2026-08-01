@@ -1549,7 +1549,7 @@ impl GffSchema for Are {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unanswered("are.md: the page records what changing RestrictMode does at runtime, forcing UnstealthParty on a non-zero value, and does not state the read's absent default"),
+                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "are.md: RestrictMode follows the carry-over mechanism and the constructor zero-initializes it before LoadAreaHeader's single pass runs"),
                 children: None,
                 constraint: None,
             },

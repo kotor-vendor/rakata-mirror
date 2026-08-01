@@ -340,27 +340,39 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Repos_PosX",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these",
+        ),
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant(
+            "utm.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
         children: None,
         constraint: None,
     },
     FieldSchema {
         label: "Repos_PosY",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these",
+        ),
         required: false,
-        absent: AbsentDefault::Unanswered("utm.md: the page does not name this field, so it establishes nothing about what the read substitutes when it is absent"),
+        absent: AbsentDefault::NotAConstant(
+            "utm.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
         children: None,
         constraint: None,
     },
     FieldSchema {
         label: "Repos_Posy",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these",
+        ),
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::NotAConstant(
+            "utm.md: nothing reads this, so there is no absent-value for a reader to hold",
+        ),
         children: None,
         constraint: None,
     },

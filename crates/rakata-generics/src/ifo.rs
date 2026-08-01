@@ -1253,7 +1253,7 @@ impl GffSchema for Ifo {
                 expected_type: GffType::UInt64,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unanswered("ifo.md: the id counters read a literal 0 when absent, gated behind the save-game check, and this one writes a genuine global symbol rather than a per-module field"),
+                absent: AbsentDefault::Stamped(DefaultValue::UInt64(0), "ifo.md: all five id counters read with a literal 0 default when absent, not carried over; this one writes a genuine global symbol rather than a per-module field"),
                 children: None,
                 constraint: None,
             },

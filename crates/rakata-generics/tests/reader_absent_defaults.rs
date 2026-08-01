@@ -106,12 +106,12 @@ struct Coverage {
 const POPULATED: &[Coverage] = &[
     Coverage {
         view: "Are",
-        comparable: 119,
+        comparable: 120,
         examined: 174,
     },
     Coverage {
         view: "Dlg",
-        comparable: 60,
+        comparable: 62,
         examined: 62,
     },
     Coverage {
@@ -126,7 +126,7 @@ const POPULATED: &[Coverage] = &[
     },
     Coverage {
         view: "Ifo",
-        comparable: 50,
+        comparable: 51,
         examined: 59,
     },
     Coverage {
@@ -152,7 +152,7 @@ const POPULATED: &[Coverage] = &[
     Coverage {
         view: "Utm",
         comparable: 7,
-        examined: 11,
+        examined: 13,
     },
     Coverage {
         view: "Utp",

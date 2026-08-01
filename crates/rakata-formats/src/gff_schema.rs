@@ -141,6 +141,9 @@ pub enum DefaultValue {
     UInt32(u32),
     /// `INT`.
     Int32(i32),
+    /// `DWORD64`. The engine's id allocators are the only fields this wide
+    /// that carry a documented default.
+    UInt64(u64),
     /// `FLOAT`.
     Single(f32),
     /// The text a `CExoString` or `CResRef` resolves to.
@@ -174,6 +177,7 @@ impl DefaultValue {
             DefaultValue::UInt16(_) => GffType::UInt16,
             DefaultValue::Int16(_) => GffType::Int16,
             DefaultValue::UInt32(_) => GffType::UInt32,
+            DefaultValue::UInt64(_) => GffType::UInt64,
             DefaultValue::Int32(_) => GffType::Int32,
             DefaultValue::Single(_) => GffType::Single,
             DefaultValue::Text(_) => GffType::String,
@@ -196,6 +200,7 @@ impl DefaultValue {
             (DefaultValue::UInt16(a), GffValue::UInt16(b)) => a == b,
             (DefaultValue::Int16(a), GffValue::Int16(b)) => a == b,
             (DefaultValue::UInt32(a), GffValue::UInt32(b)) => a == b,
+            (DefaultValue::UInt64(a), GffValue::UInt64(b)) => a == b,
             (DefaultValue::Int32(a), GffValue::Int32(b)) => a == b,
             (DefaultValue::Int32(a), GffValue::StrRef(b)) => *a == b.raw(),
             (DefaultValue::Single(a), GffValue::Single(b)) => a.to_bits() == b.to_bits(),

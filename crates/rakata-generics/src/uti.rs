@@ -861,7 +861,7 @@ impl GffSchema for Uti {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unanswered("uti.md: ModelPart1 is the legacy label an absent ModelVariation falls back to, and the page states that chain rather than this label's own absent default"),
+                absent: AbsentDefault::NotAConstant("uti.md: ModelPart1's read takes as its fallback whatever the preceding failed ModelVariation read produced, itself the item's own prior model_variation, so it is a chain of two carry-overs rather than a constant"),
                 children: None,
                 constraint: None,
             },

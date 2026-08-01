@@ -120,6 +120,20 @@ pub enum FieldLife {
 
 /// A constant the engine resolves an absent field to.
 ///
+/// # What this cannot express, and why that is deliberate
+///
+/// Not every [`GffType`] has a variant here. `Struct` and `List` never will,
+/// since a container's absence is structural and belongs on
+/// [`AbsentDefault::NotAConstant`]. The scalar gaps are `Int64`, `Double` and
+/// `Binary`, and `LocalizedString` is covered only in its empty form.
+///
+/// Those are gaps rather than decisions, and the reason they are listed is
+/// that a missing variant is invisible until a field wide enough to need it
+/// turns up. `UInt64` was absent behind four `UInt32` id counters until the
+/// fifth needed it; nothing was wrong with the four, and nothing reported the
+/// gap until a compile error did. Naming the remaining six means the next one
+/// is a known addition rather than a surprise.
+///
 /// Const-constructible so it can sit in the `static` schema tables, which is
 /// why it does not reuse [`GffValue`] (whose string variants own a `String`).
 ///

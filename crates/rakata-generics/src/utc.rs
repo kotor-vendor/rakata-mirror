@@ -1923,7 +1923,7 @@ impl GffSchema for Utc {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unanswered("utc.md: owned by CSWSCreature::LoadCreature rather than CSWSCreatureStats and read inline there; the page establishes the class boundary for this field and does not state what the constructor leaves in the member"),
+                absent: AbsentDefault::Unanswered("utc.md: a non-PC PerceptionRange drives an appearance.2da lookup for PERCEPTIONDIST and a failure to resolve fails the whole creature load, which is what the page establishes; the read's own default is not stated"),
                 children: None,
                 constraint: None,
             },

@@ -37,7 +37,7 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i16, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
-use crate::shared::{PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED};
+use crate::shared::{PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED, SOUNDSET_UNASSIGNED};
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
     gff_schema::{
@@ -274,7 +274,9 @@ impl Default for Utc {
             ai_state: 0,
             skill_points: 0,
             movement_rate: 0,
-            soundset_id: 0,
+            // A soundset.2da row index, not a resref, and it constructs to
+            // -1 rather than 0. Row 0 is a real soundset.
+            soundset_id: SOUNDSET_UNASSIGNED,
             portrait_id: PORTRAIT_ID_USE_RESREF,
             portrait_resref: ResRef::blank(),
             save_will: 0,
@@ -489,7 +491,7 @@ impl Utc {
             movement_rate: get_u8(root, "MovementRate")
                 .or_else(|| get_i32(root, "WalkRate").and_then(|v| u8::try_from(v).ok()))
                 .unwrap_or(0),
-            soundset_id: get_u16(root, "SoundSetFile").unwrap_or(0),
+            soundset_id: get_u16(root, "SoundSetFile").unwrap_or(SOUNDSET_UNASSIGNED),
             portrait_id: get_u16(root, "PortraitId").unwrap_or(PORTRAIT_ID_USE_RESREF),
             portrait_resref: get_resref(root, "Portrait").unwrap_or_default(),
             save_will: get_u8(root, "SaveWill").unwrap_or(0),
@@ -1691,7 +1693,10 @@ impl GffSchema for Utc {
                 expected_type: GffType::UInt16,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unanswered("utc.md: stored on the owning CSWSCreature rather than CSWSCreatureStats; the page gives the storage location and not the absent value"),
+                absent: AbsentDefault::Stamped(
+                    DefaultValue::UInt16(SOUNDSET_UNASSIGNED),
+                    "utc.md: a soundset.2da row index read as a WORD despite the resref-shaped name, constructing to -1, the same nothing-assigned sentinel PortraitId and FactionID use",
+                ),
                 children: None,
                 constraint: None,
             },
@@ -1998,7 +2003,10 @@ impl GffSchema for Utc {
                 expected_type: GffType::UInt16,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unanswered("utc.md: read twice at two struct scopes, flat on the top-level struct and once per LvlStatList entry; the page establishes both reads and not their default"),
+                absent: AbsentDefault::Constructed(
+                    DefaultValue::UInt16(0),
+                    "utc.md: the flat top-level read is the ordinary idiom, its default being the top-level member's own constructed value; the separate per-entry read inside LvlStatList borrows from this same member and is not modelled here",
+                ),
                 children: None,
                 constraint: None,
             },

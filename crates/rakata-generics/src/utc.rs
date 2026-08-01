@@ -1470,9 +1470,13 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "MaxHitPoints",
                 expected_type: GffType::Int16,
-                life: FieldLife::Live,
+                life: FieldLife::WriteOnlyDead(
+                    "the field-name string has exactly two cross-references in the binary, both writers, and zero readers anywhere on any path",
+                ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+                    "utc.md: nothing reads this back, so there is no absent-value for a reader to hold",
+                ),
                 children: None,
                 constraint: None,
             },
@@ -1954,7 +1958,7 @@ impl GffSchema for Utc {
                 expected_type: GffType::Int16,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Constructed(DefaultValue::Int16(0), "utc.md: the save-snapshot table gives this field's blueprint-path answer directly: unconditional, carrying over the object's own constructed value of 0"),
                 children: None,
                 constraint: None,
             },
@@ -1963,7 +1967,7 @@ impl GffSchema for Utc {
                 expected_type: GffType::Int16,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant("utc.md: sibling-derived rather than carried over independently, so no literal describes the absent case; CurrentHitPoints derives from HitPoints"),
                 children: None,
                 constraint: None,
             },
@@ -1972,7 +1976,7 @@ impl GffSchema for Utc {
                 expected_type: GffType::Int16,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant("utc.md: sibling-derived rather than carried over independently, so no literal describes the absent case; CurrentForce derives from ForcePoints"),
                 children: None,
                 constraint: None,
             },
@@ -2346,18 +2350,26 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "SaveWill",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "the template's own save-throw fields are ignored; the engine computes saving throws from base plus ability modifier plus active effects and reads these never",
+                ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+                    "utc.md: nothing reads this back, so there is no absent-value for a reader to hold",
+                ),
                 children: None,
                 constraint: None,
             },
             FieldSchema {
                 label: "SaveFortitude",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "the template's own save-throw fields are ignored; the engine computes saving throws from base plus ability modifier plus active effects and reads these never",
+                ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::NotAConstant(
+                    "utc.md: nothing reads this back, so there is no absent-value for a reader to hold",
+                ),
                 children: None,
                 constraint: None,
             },

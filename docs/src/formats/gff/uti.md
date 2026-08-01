@@ -105,7 +105,7 @@ A `UtiProperty` carries three indices that point through three separate registry
 **Engine constraints:**
 
 - Both `iprp_costtable.2da` and `iprp_paramtable.2da` row counts are stored as `byte` (`u8`) in `CTwoDimArrays`. Rows past index 255 are silently truncated by the loader and the affected per-property tables never get loaded into memory.
-- Column-name lookups in 2DAs are **case-sensitive** at the engine API (`C2DA::GetINTEntry` / `GetCExoStringEntry` compare verbatim). The exact spellings the engine uses are `Name`, `SubTypeResRef`, `TableResRef`, `Label`, and `ClientLoad`.
+- Column-name lookups in 2DAs are **case-insensitive** at the engine API, unlike [GFF's own case-sensitive field-label lookup](index.md). `C2DA::GetINTEntry`/`GetCExoStringEntry` both resolve through a shared `GetColumnIndex` function that compares case-insensitively regardless of whether the table loaded from the binary (`V2.b`) or text (`V2.0`) path -- which is also why the [text loader's `_strlwr` pass over column headers](../text/2da.md) never causes a mismatch: a mixed-case lookup key still matches a lowercased stored header, or a verbatim-cased one, either way. The conventional spellings the engine's own callers use are `Name`, `SubTypeResRef`, `TableResRef`, `Label`, and `ClientLoad`, but any casing of these would resolve identically.
 - The subtype 2DA listed in `SubTypeResRef` is loaded **lazily on display** via `GetPropertyStrings`, not eagerly at startup. A missing subtype 2DA fails only the call that needs it, not the whole game load.
 - The `Name` column on every level of the dispatch is a TLK strref. The `Label` column on the same row holds a developer-readable identifier (e.g. `Damage_Bonus`) that does not require talktable resolution.
 

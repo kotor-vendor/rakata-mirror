@@ -44,7 +44,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
-    upsert_field,
+    upsert_field, upsert_unless_default,
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -501,8 +501,10 @@ impl Are {
             "DefaultEnvMap",
             GffValue::ResRef(self.default_envmap),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Are",
+            Self::schema(),
             "RestrictMode",
             GffValue::UInt8(self.restrict_mode),
         );
@@ -614,7 +616,13 @@ impl Are {
             "ChanceLightning",
             GffValue::Int32(self.chance_lightning),
         );
-        upsert_field(&mut root, "ChanceFog", GffValue::Int32(self.chance_fog));
+        upsert_unless_default(
+            &mut root,
+            "Are",
+            Self::schema(),
+            "ChanceFog",
+            GffValue::Int32(self.chance_fog),
+        );
         upsert_field(
             &mut root,
             "ModSpotCheck",
@@ -782,18 +790,24 @@ impl Are {
             "PlayerVsPlayer",
             GffValue::UInt8(self.player_vs_player),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Are",
+            Self::schema(),
             "TransPending",
             GffValue::UInt8(self.trans_pending),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Are",
+            Self::schema(),
             "TransPendNextID",
             GffValue::UInt8(self.trans_pend_next_id),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Are",
+            Self::schema(),
             "TransPendCurrID",
             GffValue::UInt8(self.trans_pend_curr_id),
         );

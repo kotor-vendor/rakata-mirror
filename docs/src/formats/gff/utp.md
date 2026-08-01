@@ -86,6 +86,12 @@ The rest of `LoadPlaceable`'s fields are unremarkable unconditional literals, no
 
 **The 15 remaining script hooks (`OnClosed`, `OnDamaged`, `OnDeath`, `OnDisarm`, `OnHeartbeat`, `OnInvDisturbed`, `OnLock`, `OnMeleeAttacked`, `OnOpen`, `OnSpellCastAt`, `OnUnlock`, `OnUsed`, `OnUserDefined`, `OnDialog`, `OnEndDialogue`) default to an empty resref, unconditional, no exceptions across all 15.** This is worth contrasting directly with doors and triggers: `UTD`'s and `UTT`'s script hooks all carry over a constructor-seeded literal string `"default"` on absence, but placeables have no such seeding -- their constructor never pre-arms the script slots to anything but empty, so an absent placeable script hook is genuinely empty, not the string `"default"`. (`OnTrapTriggered` and `OnFailToOpen` are documented separately above.)
 
+#### `ItemList` Entries: A Direct `ObjectId` Read, and a Nested Container Path
+
+`LoadPlaceable`'s own `ItemList` loop reads exactly one field per entry, `ObjectId` (DWORD), defaulting to the `0x7F000000` object-reference sentinel already established elsewhere in this codebase -- not a plain `0`. Everything else about a placeable's inventory items is resolved through the shared item-load chain, not read inline here.
+
+`Repos_PosX`/`Repos_Posy` (both BYTE, both defaulting to the sentinel `0xFF`) are real, live fields -- but they don't belong to a placeable's own `ItemList` at all. They're read by `CSWSItem::ReadContainerItemsFromGff`, which has exactly one caller in the whole binary (`CSWSItem::LoadDataFromGff`) and only fires when the item currently being loaded is itself a container-type item (a bag, per `baseitems.2da`). So these two fields govern grid position for items nested *inside* a container item that happens to be sitting in a placeable's inventory -- reachable from a `.utp` corpus, but not a top-level placeable property, and not read by `LoadPlaceable` itself under any circumstance.
+
 #### Legacy & Ignored Data
 
 | Finding Type | Explanation |

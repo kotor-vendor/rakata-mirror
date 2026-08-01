@@ -356,6 +356,30 @@ pub fn carries(view: &str, path: &[&str]) -> bool {
         .any(|row| row.view == view && row.path == path)
 }
 
+/// What makes a label's held value the same as its absence.
+///
+/// The list started as "the value equals the schema's audited constant",
+/// which is the only form a scalar with a literal default can take. Two more
+/// forms turned up among the labels that qualify, and both are the same
+/// decision reached by a different equality test rather than a looser rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OmitWhen {
+    /// The held value equals the schema's audited absent-value.
+    AuditedConstant,
+    /// The container holds nothing, which is what its absence leaves behind.
+    ///
+    /// A container has no [`DefaultValue`](rakata_formats::gff_schema::DefaultValue)
+    /// by construction, so these can never be `AuditedConstant` however
+    /// settled their behaviour is.
+    Empty,
+    /// The held value equals the sibling label its absent-value chains off.
+    ///
+    /// The payload names that sibling so the row states which chain it rests
+    /// on, and so a test can check the label exists rather than trusting the
+    /// call site to have picked the right one.
+    Matches(&'static str),
+}
+
 /// One label a view stops emitting when it holds the engine's own default.
 ///
 /// `files` is the number of files the label was looked for in when the row
@@ -373,6 +397,8 @@ pub struct OmittedAtDefault {
     pub label: &'static str,
     /// Files examined when this row was measured. The label was in none.
     pub files: usize,
+    /// The equality test that decides whether to omit.
+    pub when: OmitWhen,
 }
 
 /// Every label a view omits rather than writing at its engine default.
@@ -413,245 +439,337 @@ pub const OMITTED_AT_DEFAULT: &[OmittedAtDefault] = &[
         view: "Are",
         label: "ChanceFog",
         files: 1057,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Are",
         label: "RestrictMode",
         files: 1057,
+        when: OmitWhen::AuditedConstant,
+    },
+    OmittedAtDefault {
+        view: "Are",
+        label: "StealthXPCurrent",
+        files: 1057,
+        when: OmitWhen::Matches("StealthXPMax"),
     },
     OmittedAtDefault {
         view: "Are",
         label: "TransPendCurrID",
         files: 1057,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Are",
         label: "TransPendNextID",
         files: 1057,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Are",
         label: "TransPending",
         files: 1057,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ifo",
         label: "Mod_OnEquipItem",
         files: 1057,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utc",
         label: "Invulnerable",
         files: 2361,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utd",
         label: "Bearing",
         files: 575,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utd",
         label: "Invulnerable",
         files: 575,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utd",
         label: "OnDialog",
         files: 575,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utd",
         label: "OpenState",
         files: 575,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utd",
         label: "SecretDoorDC",
         files: 575,
+        when: OmitWhen::AuditedConstant,
+    },
+    OmittedAtDefault {
+        view: "Ute",
+        label: "AreaList",
+        files: 133,
+        when: OmitWhen::Empty,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "AreaListMaxSize",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "CurrentSpawns",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "Exhausted",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "HeartbeatDay",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "HeartbeatTime",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "LastEntered",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "LastLeft",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "LastSpawnDay",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "LastSpawnTime",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "NumberSpawned",
         files: 133,
+        when: OmitWhen::AuditedConstant,
+    },
+    OmittedAtDefault {
+        view: "Ute",
+        label: "SpawnList",
+        files: 133,
+        when: OmitWhen::Empty,
+    },
+    OmittedAtDefault {
+        view: "Ute",
+        label: "SpawnPointList",
+        files: 133,
+        when: OmitWhen::Empty,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "SpawnPoolActive",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "Started",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "XPosition",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "YPosition",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Ute",
         label: "ZPosition",
         files: 133,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Uti",
         label: "DELETING",
         files: 993,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Uti",
         label: "Dropable",
         files: 993,
+        when: OmitWhen::AuditedConstant,
+    },
+    OmittedAtDefault {
+        view: "Uti",
+        label: "MaxCharges",
+        files: 993,
+        when: OmitWhen::Matches("Charges"),
     },
     OmittedAtDefault {
         view: "Uti",
         label: "NewItem",
         files: 993,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Uti",
         label: "NonEquippable",
         files: 993,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Uti",
         label: "Pickpocketable",
         files: 993,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Uti",
         label: "Upgrades",
         files: 993,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utp",
         label: "Animation",
         files: 1784,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utp",
         label: "DieWhenEmpty",
         files: 1784,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utp",
         label: "Invulnerable",
         files: 1784,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utp",
         label: "IsBodyBag",
         files: 1784,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utp",
         label: "IsCorpse",
         files: 1784,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utp",
         label: "OnDialog",
         files: 1784,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utp",
         label: "Open",
         files: 1784,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Uts",
         label: "FixedVariance",
         files: 635,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Uts",
         label: "GeneratedType",
         files: 635,
+        when: OmitWhen::AuditedConstant,
+    },
+    OmittedAtDefault {
+        view: "Utt",
+        label: "Geometry",
+        files: 1121,
+        when: OmitWhen::Empty,
     },
     OmittedAtDefault {
         view: "Utt",
         label: "SetByPlayerParty",
         files: 1121,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utw",
         label: "XPosition",
         files: 2058,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utw",
         label: "YPosition",
         files: 2058,
+        when: OmitWhen::AuditedConstant,
     },
     OmittedAtDefault {
         view: "Utw",
         label: "ZPosition",
         files: 2058,
+        when: OmitWhen::AuditedConstant,
     },
 ];
 
 /// Whether a view omits this root-level label when it equals its default.
 #[must_use]
 pub fn omits_at_default(view: &str, label: &str) -> bool {
+    omit_rule(view, label).is_some()
+}
+
+/// The equality test a view omits this root-level label under, if any.
+///
+/// `None` for every label not listed, which is what makes forgetting a row
+/// cost a redundant field rather than somebody's value.
+#[must_use]
+pub fn omit_rule(view: &str, label: &str) -> Option<OmitWhen> {
     OMITTED_AT_DEFAULT
         .iter()
-        .any(|row| row.view == view && row.label == label)
+        .find(|row| row.view == view && row.label == label)
+        .map(|row| row.when)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{carries, omits_at_default, NOT_CARRIED, OMITTED_AT_DEFAULT};
+    use super::{carries, omits_at_default, OmitWhen, NOT_CARRIED, OMITTED_AT_DEFAULT};
 
     #[test]
     fn a_listed_path_does_not_survive_and_its_neighbours_do() {
@@ -664,12 +782,13 @@ mod tests {
     }
 
     #[test]
-    fn every_omitted_label_is_live_and_has_a_constant_to_omit_against() {
-        // Both halves matter and fail for different reasons. A dead entry has
-        // no observable absent-value, so there is nothing the held value could
-        // equal; an unaudited one has no constant, so the comparison would
-        // never fire and the row would be inert rather than wrong.
-        use rakata_formats::gff_schema::{FieldLife, GffSchema};
+    fn every_omitted_label_can_satisfy_the_rule_it_claims() {
+        // Each rule fails differently, so each is checked against what it
+        // needs. A constant row with no constant would never fire and the row
+        // would be inert; an empty row on a scalar has no emptiness to test;
+        // a matching row naming a sibling that does not exist rests on a
+        // chain nobody can find. All three read as "listed and working".
+        use rakata_formats::gff_schema::{FieldLife, GffSchema, GffType};
         let schema_for = |view: &str| -> &'static [rakata_formats::gff_schema::FieldSchema] {
             match view {
                 "Are" => crate::Are::schema(),
@@ -688,10 +807,8 @@ mod tests {
         };
         let mut wrong = Vec::new();
         for row in OMITTED_AT_DEFAULT {
-            let Some(entry) = schema_for(row.view)
-                .iter()
-                .find(|field| field.label == row.label)
-            else {
+            let schema = schema_for(row.view);
+            let Some(entry) = schema.iter().find(|field| field.label == row.label) else {
                 wrong.push(format!(
                     "  {}.{}: no root-level schema entry",
                     row.view, row.label
@@ -700,8 +817,24 @@ mod tests {
             };
             if !matches!(entry.life, FieldLife::Live) {
                 wrong.push(format!("  {}.{}: dead", row.view, row.label));
-            } else if entry.absent.value().is_none() {
-                wrong.push(format!("  {}.{}: no audited constant", row.view, row.label));
+                continue;
+            }
+            match row.when {
+                OmitWhen::AuditedConstant if entry.absent.value().is_none() => {
+                    wrong.push(format!("  {}.{}: no audited constant", row.view, row.label));
+                }
+                OmitWhen::Empty if entry.expected_type != GffType::List => {
+                    wrong.push(format!("  {}.{}: not a list", row.view, row.label));
+                }
+                OmitWhen::Matches(sibling)
+                    if !schema.iter().any(|field| field.label == sibling) =>
+                {
+                    wrong.push(format!(
+                        "  {}.{}: chains off {sibling}, which the schema does not declare",
+                        row.view, row.label
+                    ));
+                }
+                _ => {}
             }
             assert!(
                 row.files > 0,

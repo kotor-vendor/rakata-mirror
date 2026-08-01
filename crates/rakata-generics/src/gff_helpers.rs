@@ -41,12 +41,53 @@ pub(crate) fn upsert_unless_default(
     label: &'static str,
     value: GffValue,
 ) {
-    let omit = coverage::omits_at_default(view, label)
+    let omit = coverage::omit_rule(view, label) == Some(coverage::OmitWhen::AuditedConstant)
         && schema
             .iter()
             .find(|field| field.label == label)
             .and_then(|field| field.absent.value())
             .is_some_and(|default| default.matches(&value));
+    if !omit {
+        upsert_field(structure, label, value);
+    }
+}
+
+/// Upserts a list unless the view omits it when empty.
+///
+/// A container has no audited constant by construction, so this is the same
+/// decision as [`upsert_unless_default`] reached by the only equality test a
+/// list has. The membership check is the same list and the same fail-safe: a
+/// label nobody listed is written whatever it holds.
+pub(crate) fn upsert_unless_empty(
+    structure: &mut GffStruct,
+    view: &'static str,
+    label: &'static str,
+    items: Vec<GffStruct>,
+) {
+    if items.is_empty() && coverage::omit_rule(view, label) == Some(coverage::OmitWhen::Empty) {
+        return;
+    }
+    upsert_field(structure, label, GffValue::List(items));
+}
+
+/// Upserts a field unless it equals the sibling its absent-value chains off.
+///
+/// For a field whose engine default is another field's resolved value rather
+/// than a literal. Omitting it reproduces exactly what the engine would have
+/// done with it missing, which is to take the sibling. The row names the
+/// sibling so the table records which chain the decision rests on, and the
+/// name is checked against the schema rather than trusted.
+pub(crate) fn upsert_unless_matching(
+    structure: &mut GffStruct,
+    view: &'static str,
+    label: &'static str,
+    value: GffValue,
+    sibling: &GffValue,
+) {
+    let omit = matches!(
+        coverage::omit_rule(view, label),
+        Some(coverage::OmitWhen::Matches(_))
+    ) && value == *sibling;
     if !omit {
         upsert_field(structure, label, value);
     }

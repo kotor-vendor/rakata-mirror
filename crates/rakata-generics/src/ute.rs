@@ -39,7 +39,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u32, get_u8,
-    upsert_field, upsert_unless_default,
+    upsert_field, upsert_unless_default, upsert_unless_empty,
 };
 use crate::shared::ObjectId;
 use rakata_core::{ResRef, StrRef};
@@ -688,19 +688,15 @@ impl Ute {
             .iter()
             .map(|p| p.to_gff_struct())
             .collect();
-        upsert_field(
-            &mut root,
-            "SpawnPointList",
-            GffValue::List(spawn_point_structs),
-        );
+        upsert_unless_empty(&mut root, "Ute", "SpawnPointList", spawn_point_structs);
 
         let area_list_structs: Vec<GffStruct> =
             self.area_list.iter().map(|a| a.to_gff_struct()).collect();
-        upsert_field(&mut root, "AreaList", GffValue::List(area_list_structs));
+        upsert_unless_empty(&mut root, "Ute", "AreaList", area_list_structs);
 
         let spawn_list_structs: Vec<GffStruct> =
             self.spawn_list.iter().map(|e| e.to_gff_struct()).collect();
-        upsert_field(&mut root, "SpawnList", GffValue::List(spawn_list_structs));
+        upsert_unless_empty(&mut root, "Ute", "SpawnList", spawn_list_structs);
 
         Gff::new(*b"UTE ", root)
     }

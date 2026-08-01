@@ -19,7 +19,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
-    upsert_field, upsert_unless_default,
+    upsert_field, upsert_unless_default, upsert_unless_empty,
 };
 use crate::shared::{
     GitTriggerPoint, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED,
@@ -352,7 +352,7 @@ impl Utt {
 
         let geometry_list: Vec<rakata_formats::GffStruct> =
             self.geometry.iter().map(|p| p.to_gff_struct()).collect();
-        upsert_field(&mut root, "Geometry", GffValue::List(geometry_list));
+        upsert_unless_empty(&mut root, "Utt", "Geometry", geometry_list);
 
         Gff::new(*b"UTT ", root)
     }

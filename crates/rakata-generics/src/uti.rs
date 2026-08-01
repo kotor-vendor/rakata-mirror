@@ -29,7 +29,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
-    upsert_field, upsert_unless_default,
+    upsert_field, upsert_unless_default, upsert_unless_matching,
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -264,7 +264,13 @@ impl Uti {
         );
         upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(&mut root, "Charges", GffValue::UInt8(self.charges));
-        upsert_field(&mut root, "MaxCharges", GffValue::UInt8(self.max_charges));
+        upsert_unless_matching(
+            &mut root,
+            "Uti",
+            "MaxCharges",
+            GffValue::UInt8(self.max_charges),
+            &GffValue::UInt8(self.charges),
+        );
         upsert_field(&mut root, "Cost", GffValue::UInt32(self.cost));
         upsert_field(&mut root, "StackSize", GffValue::UInt16(self.stack_size));
         upsert_field(&mut root, "Plot", GffValue::UInt8(u8::from(self.plot)));

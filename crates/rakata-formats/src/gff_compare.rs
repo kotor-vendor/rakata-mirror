@@ -318,6 +318,18 @@ impl LabelCensus {
         self.files
     }
 
+    /// Whether any file in the corpus carried this path.
+    ///
+    /// Separate from [`Self::invented`] because the two answer questions that
+    /// diverge the moment a view stops writing something. `invented` is a
+    /// property of the view and the corpus together, so a label the view no
+    /// longer writes drops out of it, and reading that as "the corpus does not
+    /// carry it" is backwards. This asks the corpus alone, which is the fact a
+    /// decision to stop writing a label has to rest on and keep resting on.
+    pub fn corpus_carries(&self, path: &str) -> bool {
+        self.seen.contains_key(path)
+    }
+
     /// Labels written that the corpus never contained, or
     /// [`InventedLabels::Undecidable`] when there was nothing to compare
     /// against.

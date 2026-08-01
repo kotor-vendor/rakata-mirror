@@ -39,7 +39,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u32, get_u8,
-    upsert_field,
+    upsert_field, upsert_unless_default,
 };
 use crate::shared::ObjectId;
 use rakata_core::{ResRef, StrRef};
@@ -531,9 +531,27 @@ impl Ute {
         );
         upsert_field(&mut root, "Difficulty", GffValue::Int32(self.difficulty));
 
-        upsert_field(&mut root, "XPosition", GffValue::Single(self.x_position));
-        upsert_field(&mut root, "YPosition", GffValue::Single(self.y_position));
-        upsert_field(&mut root, "ZPosition", GffValue::Single(self.z_position));
+        upsert_unless_default(
+            &mut root,
+            "Ute",
+            Self::schema(),
+            "XPosition",
+            GffValue::Single(self.x_position),
+        );
+        upsert_unless_default(
+            &mut root,
+            "Ute",
+            Self::schema(),
+            "YPosition",
+            GffValue::Single(self.y_position),
+        );
+        upsert_unless_default(
+            &mut root,
+            "Ute",
+            Self::schema(),
+            "ZPosition",
+            GffValue::Single(self.z_position),
+        );
 
         upsert_field(&mut root, "OnEntered", GffValue::ResRef(self.on_entered));
         upsert_field(&mut root, "OnExit", GffValue::ResRef(self.on_exit));
@@ -553,49 +571,73 @@ impl Ute {
             GffValue::ResRef(self.on_user_defined),
         );
 
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Ute",
+            Self::schema(),
             "NumberSpawned",
             GffValue::Int32(self.number_spawned),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Ute",
+            Self::schema(),
             "HeartbeatDay",
             GffValue::UInt32(self.heartbeat_day),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Ute",
+            Self::schema(),
             "HeartbeatTime",
             GffValue::UInt32(self.heartbeat_time),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Ute",
+            Self::schema(),
             "LastSpawnDay",
             GffValue::UInt32(self.last_spawn_day),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Ute",
+            Self::schema(),
             "LastSpawnTime",
             GffValue::UInt32(self.last_spawn_time),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Ute",
+            Self::schema(),
             "LastEntered",
             GffValue::UInt32(self.last_entered),
         );
-        upsert_field(&mut root, "LastLeft", GffValue::UInt32(self.last_left));
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Ute",
+            Self::schema(),
+            "LastLeft",
+            GffValue::UInt32(self.last_left),
+        );
+        upsert_unless_default(
+            &mut root,
+            "Ute",
+            Self::schema(),
             "Started",
             GffValue::UInt8(u8::from(self.started)),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Ute",
+            Self::schema(),
             "Exhausted",
             GffValue::UInt8(u8::from(self.exhausted)),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Ute",
+            Self::schema(),
             "CurrentSpawns",
             GffValue::Int32(self.current_spawns),
         );
@@ -605,13 +647,17 @@ impl Ute {
             GffValue::Int32(self.custom_script_id),
         );
 
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Ute",
+            Self::schema(),
             "AreaListMaxSize",
             GffValue::Int32(self.area_list_max_size),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Ute",
+            Self::schema(),
             "SpawnPoolActive",
             GffValue::Single(self.spawn_pool_active),
         );

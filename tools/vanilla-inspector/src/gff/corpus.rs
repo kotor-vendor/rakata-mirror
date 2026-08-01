@@ -77,6 +77,7 @@ use rakata_formats::gff_compare::{
     value_differences, CaseVariantGroup, InventedLabels, LabelCensus, LabelObservation,
 };
 use rakata_formats::{read_gff_from_bytes, Gff, GffStruct};
+use rakata_generics::coverage;
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
 use crate::common::{make_corpus, open_game};
@@ -88,6 +89,7 @@ struct ViewReport {
     unparsed: usize,
     changed: BTreeSet<String>,
     invented: InventedLabels,
+    omit_rows_the_corpus_carries: Vec<String>,
     unmodelled: Vec<(String, LabelObservation)>,
     case_variants: Vec<CaseVariantGroup>,
     misplaced: Vec<(String, String, String)>,
@@ -201,6 +203,15 @@ where
         files,
         unparsed,
         changed,
+        // Asked of the census while it is still alive, and asked of the
+        // corpus rather than of the invented set. A label we have stopped
+        // writing leaves the invented set, so checking membership there would
+        // report every successful omission as a failure.
+        omit_rows_the_corpus_carries: coverage::OMITTED_AT_DEFAULT
+            .iter()
+            .filter(|row| row.view == view && census.corpus_carries(row.label))
+            .map(|row| format!("{}.{}", row.view, row.label))
+            .collect(),
         invented: census.invented(),
         case_variants: census.case_variants(),
         misplaced: census
@@ -434,4 +445,48 @@ pub fn run(game_dir: &Path, saves: Option<&Path>, threads: Option<usize>) {
     );
     println!("  changed labels in total:   {changed}");
     println!("  unmodelled labels in total:{unmodelled}");
+
+    check_omit_table(&reports);
+}
+
+/// Fails when a label the views omit turns out to be one real files carry.
+///
+/// The omit list is a corpus claim and no unit test can reach a corpus, so
+/// this is the only thing standing between a mistyped row and a label being
+/// silently dropped from files that carry it. It runs here because this
+/// command already computes the set the claim is about.
+///
+/// The converse is reported rather than failed. A label that qualifies and is
+/// not yet omitted is work outstanding, not a defect, and the count is how
+/// far the omit pass has got.
+fn check_omit_table(reports: &[ViewReport]) {
+    let carried: Vec<&String> = reports
+        .iter()
+        .flat_map(|report| report.omit_rows_the_corpus_carries.iter())
+        .collect();
+    let still_emitted: usize = reports
+        .iter()
+        .map(|report| match &report.invented {
+            InventedLabels::Labels(labels) => {
+                labels.iter().filter(|label| !label.contains('.')).count()
+            }
+            InventedLabels::Undecidable => 0,
+        })
+        .sum();
+
+    println!("\n=== omit-at-default ===");
+    println!(
+        "  labels on the omit list:           {}",
+        coverage::OMITTED_AT_DEFAULT.len()
+    );
+    println!("  root-level invented still emitted: {still_emitted}");
+    if carried.is_empty() {
+        println!("  every listed label is absent from every file");
+        return;
+    }
+    println!("  LISTED BUT CARRIED BY REAL FILES ({}):", carried.len());
+    for label in carried {
+        println!("    {label}");
+    }
+    std::process::exit(1);
 }

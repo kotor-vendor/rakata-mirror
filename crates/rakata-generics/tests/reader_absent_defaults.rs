@@ -383,7 +383,7 @@ fn check(
         match resolved_without(baseline, read, &entry.path) {
             // Absent from the output: the writer omitted it, which under the
             // omit-at-default rule means the reader produced the default.
-            None if omits_at_default(entry.field) => compared += 1,
+            None if omits_at_default(view, &entry.path) => compared += 1,
             None => unwritten.push(entry.path_string()),
             Some(produced) => {
                 compared += 1;
@@ -556,11 +556,17 @@ fn assert_declared_types_agree(view: &str, schema: &'static [FieldSchema]) {
 
 /// Whether a missing label in the output is the omit rule working.
 ///
-/// Nothing omits yet, so this is `false` everywhere today and every absent
-/// label counts as unwritten. It exists so that landing the omit rule does not
-/// silently turn passing entries into unchecked ones.
-fn omits_at_default(_entry: &FieldSchema) -> bool {
-    false
+/// This was a hardcoded `false` with a note saying it existed so that landing
+/// the omit rule would not silently turn passing entries into unchecked ones.
+/// The omit rule has landed, and pointing it at the same list the writers use
+/// is what that note was waiting for: without it, forty-six entries would drop
+/// out of the compared set the moment omission started working, and the guard
+/// would report a smaller success.
+///
+/// Root-level only, matching the list. A nested path is never omitted, so an
+/// absent one is still a gap in the view.
+fn omits_at_default(view: &str, path: &[&str]) -> bool {
+    matches!(path, [label] if coverage::omits_at_default(view, label))
 }
 
 /// A view's `Default` must agree with the constructed values its schema records.

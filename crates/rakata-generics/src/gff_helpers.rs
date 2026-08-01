@@ -4,7 +4,10 @@
 //! wrappers to reduce duplication and drift.
 
 use rakata_core::ResRef;
+use rakata_formats::gff_schema::FieldSchema;
 use rakata_formats::{GffLocalizedString, GffStruct, GffValue};
+
+use crate::coverage;
 
 /// Updates an existing field value or inserts a new field when missing.
 pub(crate) fn upsert_field(structure: &mut GffStruct, label: &str, value: GffValue) {
@@ -16,6 +19,36 @@ pub(crate) fn upsert_field(structure: &mut GffStruct, label: &str, value: GffVal
         field.value = value;
     } else {
         structure.push_field(label, value);
+    }
+}
+
+/// Upserts a field unless the view omits it at the engine's own default.
+///
+/// Omission needs two facts and takes each from where it is kept. Whether the
+/// label is one we stop emitting comes from
+/// [`OMITTED_AT_DEFAULT`](crate::coverage::OMITTED_AT_DEFAULT), and the value
+/// that counts as the default comes from the schema's audited absent-value.
+/// Neither is retyped here, so a corrected constant reaches the writer without
+/// anybody remembering to change a second copy. That is not hypothetical:
+/// `SoundSetFile` sat at `0` and audited to `-1`.
+///
+/// Writes unconditionally for any label the list does not name, so a missing
+/// row costs a redundant field rather than somebody's value.
+pub(crate) fn upsert_unless_default(
+    structure: &mut GffStruct,
+    view: &'static str,
+    schema: &'static [FieldSchema],
+    label: &'static str,
+    value: GffValue,
+) {
+    let omit = coverage::omits_at_default(view, label)
+        && schema
+            .iter()
+            .find(|field| field.label == label)
+            .and_then(|field| field.absent.value())
+            .is_some_and(|default| default.matches(&value));
+    if !omit {
+        upsert_field(structure, label, value);
     }
 }
 

@@ -29,7 +29,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
-    upsert_field,
+    upsert_field, upsert_unless_default,
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -297,32 +297,48 @@ impl Uti {
             "Identified",
             GffValue::UInt8(u8::from(self.identified)),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Uti",
+            Self::schema(),
             "Dropable",
             GffValue::UInt8(u8::from(self.droppable)),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Uti",
+            Self::schema(),
             "Pickpocketable",
             GffValue::UInt8(u8::from(self.pickpocketable)),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Uti",
+            Self::schema(),
             "NonEquippable",
             GffValue::UInt8(u8::from(self.non_equippable)),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Uti",
+            Self::schema(),
             "NewItem",
             GffValue::UInt8(u8::from(self.new_item)),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Uti",
+            Self::schema(),
             "DELETING",
             GffValue::UInt8(u8::from(self.deleting)),
         );
-        upsert_field(&mut root, "Upgrades", GffValue::UInt32(self.upgrades));
+        upsert_unless_default(
+            &mut root,
+            "Uti",
+            Self::schema(),
+            "Upgrades",
+            GffValue::UInt32(self.upgrades),
+        );
 
         let property_structs = self
             .properties

@@ -84,7 +84,7 @@
 //! let it hide among the passes.
 
 use rakata_formats::gff_schema::{
-    walk, AbsentDefault, DefaultValue, FieldSchema, GffSchema, GffType, SchemaEntry,
+    walk, AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffSchema, GffType, SchemaEntry,
 };
 use rakata_formats::{Gff, GffStruct, GffValue};
 use rakata_generics::coverage;
@@ -368,6 +368,7 @@ fn check(
 ) {
     assert_valued_entries_cite_a_page(view, schema);
     assert_declared_types_agree(view, schema);
+    assert_dead_fields_carry_no_value(view, schema);
     let entries = audited(schema);
     let mut mismatches = Vec::new();
     let mut compared = 0usize;
@@ -477,6 +478,41 @@ fn assert_valued_entries_cite_a_page(view: &str, schema: &'static [FieldSchema])
          indistinguishable from a copy of the reader:\n{}",
         uncited.len(),
         uncited.join("\n")
+    );
+}
+
+/// A dead field carries no absent-value.
+///
+/// The axis answers what a consumer sees when a field is missing, and for a
+/// field the engine reads and then discards there is nothing to see: the
+/// read's own result is an intermediate the projection never exposes. So the
+/// two questions are ordered rather than independent, and `life` decides
+/// whether the second one is asked at all.
+///
+/// It is also what keeps the omit rule honest. Omission keys on an audited
+/// constant, so a dead field carrying one looks omittable, and omitting a
+/// dead label would drop it from files that legitimately carry it. Barring
+/// the combination outright is cheaper than remembering the interaction at
+/// every call site.
+///
+/// This held at zero by accident before it held by rule. Eight fields were
+/// reclassified dead while their values stayed, which is exactly the state
+/// this now rejects.
+fn assert_dead_fields_carry_no_value(view: &str, schema: &'static [FieldSchema]) {
+    let valued: Vec<String> = walk(schema)
+        .into_iter()
+        .filter(|e| !matches!(e.field.life, FieldLife::Live))
+        .filter(|e| e.field.absent.value().is_some())
+        .map(|e| format!("  {view}.{}", e.path_string()))
+        .collect();
+
+    assert!(
+        valued.is_empty(),
+        "{view}: {} dead field(s) carrying an audited absent-value. A field the \
+         engine discards has no observable absent-value, and one that declares a \
+         constant reads as omittable:\n{}",
+        valued.len(),
+        valued.join("\n")
     );
 }
 

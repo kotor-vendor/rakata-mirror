@@ -104,7 +104,7 @@ pub fn run(game_dir: &Path, saves_dir: Option<&Path>, threads: Option<usize>) {
 /// the head of the list.
 ///
 /// So are the paths no typed view carries, per
-/// [`coverage::NOT_CARRIED`](rakata_generics::coverage::NOT_CARRIED). What the
+/// [`coverage::NOT_CARRIED`]. What the
 /// engine substitutes for an absent field cannot reach a caller through a
 /// field the view has no slot for, so an entry there is unanswerable and
 /// harmless in the same breath. That list is a declaration kept honest by the

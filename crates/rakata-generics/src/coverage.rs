@@ -5,10 +5,10 @@
 //! side on its own: a `from_gff` that never looks at a label and a `to_gff`
 //! that never emits one look exactly like a field the file did not have.
 //!
-//! [`NOT_CARRIED`] is that gap, written down. It exists because the
-//! absent-field audit read pages faster than the views grew fields, so a
-//! documented engine default can sit on a path no view has a slot for, which
-//! makes the audit entry unreachable rather than wrong.
+//! [`NOT_CARRIED`](crate::coverage::NOT_CARRIED) is that gap, written down. It
+//! exists because the absent-field audit read pages faster than the views grew
+//! fields, so a documented engine default can sit on a path no view has a slot
+//! for, which makes the audit entry unreachable rather than wrong.
 //!
 //! ## What a row means, and what it does not
 //!

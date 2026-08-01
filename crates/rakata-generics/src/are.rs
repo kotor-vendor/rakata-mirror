@@ -389,6 +389,10 @@ impl Are {
             None => None,
         };
 
+        // Resolved ahead of the struct literal because `StealthXPCurrent`
+        // falls back to it rather than to its own prior value.
+        let stealth_xp_max = get_u32(root, "StealthXPMax").unwrap_or(0);
+
         Ok(Self {
             unused_id: get_i32(root, "ID").unwrap_or(0),
             creator_id: get_i32(root, "Creator_ID").unwrap_or(0),
@@ -419,8 +423,16 @@ impl Are {
             disable_transit: get_bool(root, "DisableTransit").unwrap_or(false),
             stealth_xp: get_bool(root, "StealthXPEnabled").unwrap_or(false),
             stealth_xp_loss: get_u32(root, "StealthXPLoss").unwrap_or(0),
-            stealth_xp_max: get_u32(root, "StealthXPMax").unwrap_or(0),
-            stealth_xp_current: get_u32(root, "StealthXPCurrent").unwrap_or(0),
+            stealth_xp_max,
+            // A chained default, not an independent one: the engine's read
+            // falls back to whatever `StealthXPMax` just resolved to. A plain
+            // zero here starts an area with no stealth budget where the engine
+            // would start it with the full one.
+            //
+            // Not clamped to the max afterward, though the engine does clamp.
+            // That happens after the read and is resolution rather than the
+            // file's own content, and this view projects the file.
+            stealth_xp_current: get_u32(root, "StealthXPCurrent").unwrap_or(stealth_xp_max),
             on_enter: get_resref(root, "OnEnter").unwrap_or_default(),
             on_exit: get_resref(root, "OnExit").unwrap_or_default(),
             on_heartbeat: get_resref(root, "OnHeartbeat").unwrap_or_default(),
@@ -2246,6 +2258,37 @@ impl GffSchema for Are {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stealth_xp_current_resolves_across_every_presence_combination() {
+        // A chained default needs every combination, not just the absent one.
+        // The absent case is the whole defect and the present case is what
+        // proves the chain does not overwrite a real value.
+        let build = |current: Option<u32>, max: Option<u32>| {
+            let mut gff = Gff::new(*b"ARE ", GffStruct::new(0));
+            if let Some(v) = current {
+                upsert_field(&mut gff.root, "StealthXPCurrent", GffValue::UInt32(v));
+            }
+            if let Some(v) = max {
+                upsert_field(&mut gff.root, "StealthXPMax", GffValue::UInt32(v));
+            }
+            Are::from_gff(&gff).expect("an ARE with no required fields parses")
+        };
+
+        // Present wins, and the max must not leak into it.
+        assert_eq!(build(Some(120), Some(500)).stealth_xp_current, 120);
+        // Absent chains off whatever the max resolved to. This is the case
+        // 16 of the 117 vanilla areas are in.
+        assert_eq!(build(None, Some(500)).stealth_xp_current, 500);
+        // Neither present lands on the constructed zero, which is where the
+        // old plain-zero fallback happened to be right.
+        assert_eq!(build(None, None).stealth_xp_current, 0);
+        // Above the max is projected as the file holds it. The engine clamps
+        // after the read; that is resolution, not the file's content.
+        assert_eq!(build(Some(900), Some(500)).stealth_xp_current, 900);
+        // The max itself is unaffected by any of it.
+        assert_eq!(build(None, Some(500)).stealth_xp_max, 500);
+    }
 
     const TEST_ARE: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),

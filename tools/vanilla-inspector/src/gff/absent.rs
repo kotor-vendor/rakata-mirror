@@ -55,6 +55,10 @@ pub fn run(game_dir: &Path, saves_dir: Option<&Path>, threads: Option<usize>) {
     let mut unexamined: Vec<Firing> = Vec::new();
     let mut unanswered: Vec<Firing> = Vec::new();
     let mut tallies: Vec<(&'static str, Tally, Tally)> = Vec::new();
+    // Named rather than counted. A path no corpus reaches is a different
+    // residual from one audited off a page that no corpus can verify, and a
+    // bare count invites the two being read as one.
+    let mut unreached: Vec<String> = Vec::new();
 
     macro_rules! sweep {
         ($($view:ty => $kind:ident),+ $(,)?) => {
@@ -63,7 +67,8 @@ pub fn run(game_dir: &Path, saves_dir: Option<&Path>, threads: Option<usize>) {
                 let installed = sweep_install(&corpus, ResourceType::$kind);
                 let from_save = saved.get(&ResourceType::$kind);
                 let (a, b) = classify::<$view>(
-                    name, &installed, from_save, &mut unexamined, &mut unanswered);
+                    name, &installed, from_save, &mut unexamined, &mut unanswered,
+                    &mut unreached);
                 tallies.push((name, a, b));
             })+
         };
@@ -77,6 +82,15 @@ pub fn run(game_dir: &Path, saves_dir: Option<&Path>, threads: Option<usize>) {
 
     report("Unexamined", &tallies, |t| &t.1, &unexamined);
     report("Unanswered", &tallies, |t| &t.2, &unanswered);
+
+    println!(
+        "\nUnaudited and reached by neither corpus: {}",
+        unreached.len()
+    );
+    unreached.sort();
+    for path in &unreached {
+        println!("  {path}");
+    }
 }
 
 /// Splits a view's unaudited entries by whether their fallback runs.
@@ -90,6 +104,7 @@ fn classify<T: GffSchema>(
     saved: Option<&AbsenceCensus>,
     unexamined: &mut Vec<Firing>,
     unanswered: &mut Vec<Firing>,
+    unreached: &mut Vec<String>,
 ) -> (Tally, Tally) {
     let (mut ux, mut ua) = (Tally::default(), Tally::default());
     // `UseTemplates` is the only field that picks between two readings of a
@@ -137,7 +152,10 @@ fn classify<T: GffSchema>(
             {
                 tally.latent += 1;
             }
-            None => tally.unreached += 1,
+            None => {
+                tally.unreached += 1;
+                unreached.push(format!("{view}.{}", entry.path_string()));
+            }
         }
     }
 

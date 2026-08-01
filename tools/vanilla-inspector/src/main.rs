@@ -96,6 +96,9 @@ fn main() {
                     }
                 }
             }
+            survey::SurveyCommand::Absent { saves } => {
+                gff::absent::run(game_dir, saves.as_deref(), threads);
+            }
             survey::SurveyCommand::Uti { field } => match field {
                 survey::UtiField::Properties => uti::property_stats::run(game_dir, threads),
             },

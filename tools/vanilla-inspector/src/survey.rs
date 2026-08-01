@@ -30,6 +30,13 @@ pub enum SurveyCommand {
         #[arg(long)]
         detail: bool,
     },
+    /// Report which unaudited absent-field defaults actually fire, split
+    /// into live, latent and never-reached by either corpus.
+    Absent {
+        /// Directory of save folders to sweep alongside the install.
+        #[arg(long)]
+        saves: Option<std::path::PathBuf>,
+    },
     /// Tally which 2DA rows a UTI list field references.
     Uti {
         /// Which list field to walk.

@@ -33,9 +33,18 @@
 //! Anyone reading the output should know them before triaging:
 //!
 //! - A view that reads tolerantly and writes canonically shows up in both
-//!   directions at once. `Utp` and `Utm` accept `Repos_Posy` and write
-//!   `Repos_PosY`, per the ratified rule, so the old spelling looks
-//!   unmodelled and the new one looks invented. That is policy working.
+//!   directions at once, one spelling unmodelled and the other invented. That
+//!   pairing is only a false positive if the spelling being written is the one
+//!   the engine reads, and this entry used to name `Utp`/`Utm`'s
+//!   `Repos_Posy` to `Repos_PosY` rewrite as an example of policy working. It
+//!   was not: no `Repos_PosY` string exists in the executable, so the rewrite
+//!   put the value where nothing looks and round-tripping a vanilla file
+//!   destroyed the grid position. The tool reported it in both directions,
+//!   correctly, for as long as the note explained it away.
+//!
+//!   So a matched invented/unmodelled pair earns the same question every
+//!   time: which spelling does the engine read? Nothing here can answer that,
+//!   which is exactly why the pair is worth reporting rather than filtering.
 //! - A view that writes a field unconditionally shows up as inventing it
 //!   whenever vanilla omits the field at its default.
 //! - A view that *conditionally* omits a field at an audited default shows up

@@ -87,6 +87,22 @@ pub struct TrapSettings {
 /// row zero and shadow the resref, which is the opposite behaviour.
 pub const PORTRAIT_ID_USE_RESREF: u16 = 0xFFFF;
 
+/// The inventory-grid position an item that has never been placed holds.
+///
+/// `Repos_PosX` and `Repos_Posy` are BYTEs read only by the nested container
+/// path, and both default to `0xFF` rather than to a plain zero. Grid slot 0
+/// is a real slot, so a zero fallback places every unplaced item in the
+/// top-left corner.
+pub const REPOS_UNPLACED: u8 = 0xFF;
+
+/// [`REPOS_UNPLACED`] at the width the file declares.
+///
+/// Vanilla files carry these fields as WORD while the engine's read call takes
+/// a BYTE, so the sentinel needs both widths. Written as a literal rather than
+/// widened from its sibling because `Into` is not const here, and the two are
+/// held together by the assertion below instead.
+pub const REPOS_UNPLACED_WORD: u16 = 0xFF;
+
 /// `SoundSetFile`'s "nothing assigned" sentinel.
 ///
 /// The label reads like a resref and is not one: it is a `soundset.2da` row
@@ -409,5 +425,19 @@ mod tests {
         let portrait = SavedPortrait::read(|_| None, |_| Some(42));
 
         assert_eq!(portrait, SavedPortrait::Id(42));
+    }
+}
+
+#[cfg(test)]
+mod sentinel_tests {
+    use super::{REPOS_UNPLACED, REPOS_UNPLACED_WORD};
+
+    /// The two widths of the grid sentinel must name the same value.
+    ///
+    /// They are separate literals because `Into` is not const, so nothing but
+    /// this keeps them from drifting apart.
+    #[test]
+    fn the_grid_sentinel_agrees_across_its_two_widths() {
+        assert_eq!(u16::from(REPOS_UNPLACED), REPOS_UNPLACED_WORD);
     }
 }

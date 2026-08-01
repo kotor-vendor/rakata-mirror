@@ -9,7 +9,7 @@
 //! +-- MarkUp / MarkDown / OnOpenStore / BuySellFlag / ID
 //! +-- ItemList                         (List<Struct>)
 //!     +-- InventoryRes / Infinite / Dropable
-//!     +-- Repos_PosX / Repos_PosY
+//!     +-- Repos_PosX / Repos_Posy
 //! ```
 
 use std::io::{Cursor, Read, Write};
@@ -186,9 +186,8 @@ impl UtmInventoryItem {
             infinite: get_bool(structure, "Infinite").unwrap_or(false),
             droppable: get_bool(structure, "Dropable").unwrap_or(false),
             repos_pos_x: get_u16(structure, "Repos_PosX").unwrap_or(0),
-            // Normalize legacy `Repos_Posy` (lowercase y) to canonical `Repos_PosY`.
-            repos_pos_y: get_u16(structure, "Repos_PosY")
-                .or_else(|| get_u16(structure, "Repos_Posy"))
+            repos_pos_y: get_u16(structure, "Repos_Posy")
+                .or_else(|| get_u16(structure, "Repos_PosY"))
                 .unwrap_or(0),
         }
     }
@@ -209,7 +208,7 @@ impl UtmInventoryItem {
         );
         upsert_field(
             &mut structure,
-            "Repos_PosY",
+            "Repos_Posy",
             GffValue::UInt16(self.repos_pos_y),
         );
         upsert_field(

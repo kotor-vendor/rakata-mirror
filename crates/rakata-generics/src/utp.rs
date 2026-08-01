@@ -24,7 +24,7 @@ use crate::gff_helpers::{
 };
 use crate::shared::{
     CommonTrapScripts, InventoryGridPosition, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF,
-    TRAP_TYPE_ABSENT,
+    REPOS_UNPLACED, REPOS_UNPLACED_WORD, TRAP_TYPE_ABSENT,
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -648,10 +648,12 @@ impl UtpInventoryItem {
         Self {
             inventory_res: get_resref(structure, "InventoryRes").unwrap_or_default(),
             droppable: get_bool(structure, "Dropable").unwrap_or(false),
-            repos_pos_x: get_u16(structure, "Repos_PosX").unwrap_or(0),
-            repos_pos_y: get_u16(structure, "Repos_PosY")
-                .or_else(|| get_u16(structure, "Repos_Posy"))
-                .unwrap_or(0),
+            repos_pos_x: get_u16(structure, "Repos_PosX").unwrap_or(REPOS_UNPLACED.into()),
+            // Only the lowercase spelling: `Repos_PosY` exists as no string
+            // in the executable, so consulting it would surface a value the
+            // engine cannot see. Tolerance is for spellings the engine
+            // accepts.
+            repos_pos_y: get_u16(structure, "Repos_Posy").unwrap_or(REPOS_UNPLACED.into()),
         }
     }
 
@@ -675,7 +677,7 @@ impl UtpInventoryItem {
         );
         upsert_field(
             &mut structure,
-            "Repos_PosY",
+            "Repos_Posy",
             GffValue::UInt16(self.repos_pos_y),
         );
 
@@ -798,16 +800,23 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt16,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::UInt16(REPOS_UNPLACED_WORD),
+            "utp.md: the engine's read takes a BYTE defaulting to the sentinel 0xFF rather than a plain zero; every vanilla file declares the field as WORD, so the width the file carries and the width the read asks for disagree",
+        ),
         children: None,
         constraint: None,
     },
     FieldSchema {
         label: "Repos_PosY",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::ReadOnlyDead(
+            "utp.md: no Repos_PosY string exists in swkotor.exe on any object type; the engine reads Repos_PosX and lowercase Repos_Posy only",
+        ),
         required: false,
-        absent: AbsentDefault::Unanswered("utp.md: the page does not name this field, so it establishes nothing about what the read substitutes when it is absent"),
+        absent: AbsentDefault::NotAConstant(
+            "utp.md: no such label exists in the binary, so nothing reads it",
+        ),
         children: None,
         constraint: None,
     },
@@ -816,7 +825,10 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt16,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(
+            DefaultValue::UInt16(REPOS_UNPLACED_WORD),
+            "utp.md: the engine's read takes a BYTE defaulting to the sentinel 0xFF rather than a plain zero; every vanilla file declares the field as WORD, so the width the file carries and the width the read asks for disagree",
+        ),
         children: None,
         constraint: None,
     },

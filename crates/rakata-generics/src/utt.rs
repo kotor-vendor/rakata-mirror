@@ -617,7 +617,12 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "LinkedTo",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "utt.md: LoadTriggers re-reads this straight off the .git instance \
+                     struct after the template load, with no found-flag check at the \
+                     overlay site unlike Geometry beside it, and a .utt blueprint only \
+                     ever reaches LoadTrigger through that branch",
+                ),
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), "utt.md: a found-flag leaves the prior value in place when the label is absent"),
                 children: None,
@@ -626,7 +631,12 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "LinkedToFlags",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "utt.md: LoadTriggers re-reads this straight off the .git instance \
+                     struct after the template load, with no found-flag check at the \
+                     overlay site unlike Geometry beside it, and a .utt blueprint only \
+                     ever reaches LoadTrigger through that branch",
+                ),
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utt.md: the remaining fields are unconditional literals"),
                 children: None,
@@ -635,7 +645,12 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "LinkedToModule",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "utt.md: LoadTriggers re-reads this straight off the .git instance \
+                     struct after the template load, with no found-flag check at the \
+                     overlay site unlike Geometry beside it, and a .utt blueprint only \
+                     ever reaches LoadTrigger through that branch",
+                ),
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), "utt.md: a found-flag leaves the prior value in place when the label is absent"),
                 children: None,
@@ -653,7 +668,12 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "TransitionDestin",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "utt.md: LoadTriggers re-reads this straight off the .git instance \
+                     struct after the template load, with no found-flag check at the \
+                     overlay site unlike Geometry beside it, and a .utt blueprint only \
+                     ever reaches LoadTrigger through that branch",
+                ),
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, "utt.md: TransitionDestin carries over the object's own empty localized string"),
                 children: None,

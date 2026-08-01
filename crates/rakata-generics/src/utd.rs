@@ -924,7 +924,12 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "LinkedToFlags",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "utd.md: LoadDoorExternal overlays this from the save instance \
+                     immediately after LoadDoor returns, unconditionally whenever the \
+                     template branch is taken, and a .utd blueprint only ever reaches \
+                     LoadDoor through that branch",
+                ),
                 required: false,
                 absent: AbsentDefault::NotAConstant("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"),
                 children: None,
@@ -933,7 +938,12 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "LinkedTo",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "utd.md: LoadDoorExternal overlays this from the save instance \
+                     immediately after LoadDoor returns, unconditionally whenever the \
+                     template branch is taken, and a .utd blueprint only ever reaches \
+                     LoadDoor through that branch",
+                ),
                 required: false,
                 absent: AbsentDefault::NotAConstant("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"),
                 children: None,
@@ -942,7 +952,12 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "LinkedToModule",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "utd.md: LoadDoorExternal overlays this from the save instance \
+                     immediately after LoadDoor returns, unconditionally whenever the \
+                     template branch is taken, and a .utd blueprint only ever reaches \
+                     LoadDoor through that branch",
+                ),
                 required: false,
                 absent: AbsentDefault::NotAConstant("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"),
                 children: None,
@@ -951,7 +966,12 @@ impl GffSchema for Utd {
             FieldSchema {
                 label: "TransitionDestin",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "utd.md: LoadDoorExternal overlays this from the save instance \
+                     immediately after LoadDoor returns, unconditionally whenever the \
+                     template branch is taken, and a .utd blueprint only ever reaches \
+                     LoadDoor through that branch",
+                ),
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, "utd.md: TransitionDestin is one of four instance-only fields overlaid back onto the door from the save instance, and UTT records the shared mechanism as an unconditional carry-over of the constructed empty localized string"),
                 children: None,

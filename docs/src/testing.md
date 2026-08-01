@@ -16,7 +16,7 @@ Reference a fixture with `concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/n
 
 ## Ask what a passing test proved
 
-A test that passes has not necessarily checked anything. Before you trust one, ask what it compared and against what. Four failure modes come up often enough in this codebase to be worth naming. The first three produce a pass that looks exactly like a real one; the fourth produces a real finding that looks like noise.
+A test that passes has not necessarily checked anything. Before you trust one, ask what it compared and against what. Five failure modes come up often enough in this codebase to be worth naming. The first three produce a pass that looks exactly like a real one, the fourth produces a real finding that looks like noise, and the fifth produces a failure where nothing is wrong.
 
 ### The test repeats the code's mistake
 
@@ -80,6 +80,18 @@ The note was not lazy, it was written from the same reading of the format that p
 Write down what you checked, not just what you concluded. "Known false positive" is unfalsifiable; "these 4215 files carry the label and none carry the other spelling" is something a later reader can re-run and disagree with.
 
 Treat a matched pair as a question. A label the corpus has and the view lacks, alongside a label the view has and the corpus lacks, is not two independent oddities that happen to look alike. It is the shape a rename leaves behind, and it earns a check rather than an explanation.
+
+### The check is derived from something the change moves
+
+The four above all end with a real problem going unreported. This one is the opposite: a change worked, and the check said it had failed.
+
+A list of labels the typed views deliberately stop writing needs a guard, because a wrong entry silently drops a field from files that carry it. The obvious guard asks whether each listed label is still in the corpus validator's "written but in no file" set, and it passes today. Then the omission lands, the views stop writing those labels, and a label nobody writes is no longer in that set. Every successfully omitted label reported as a violation.
+
+**A check derived from a set the change mutates cannot stay true after the change it guards.** The tell is a guard asking whether X is still in S, when the change is precisely what removes X from S. It reads as a solid check right up to the moment it matters, because before the change it is correct.
+
+The remedy is to derive the guard from the invariant that should hold afterwards, not from the state that holds now. Here the invariant is "no real file carries this label", which is a fact about the corpus alone and unaffected by what we write, so the guard asks the corpus directly and keeps meaning the same thing on both sides of the change.
+
+This one was caught immediately because it was total: all fifteen labels in the first batch failed at once, which is obviously a broken check rather than fifteen broken fields. **The dangerous version is partial.** Had the list covered a mix of labels, some already omitted and some not, a handful of reds would have looked like findings, and findings get explained.
 
 ### Break it on purpose before you rely on it
 

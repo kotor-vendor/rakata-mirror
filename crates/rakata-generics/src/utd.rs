@@ -931,7 +931,10 @@ impl GffSchema for Utd {
                      LoadDoor through that branch",
                 ),
                 required: false,
-                absent: AbsentDefault::NotAConstant("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"),
+                // No absent-value to record. The overlay above replaces whatever
+                // this read produced, so a consumer never sees the read's own
+                // answer and the axis has nothing to say about it.
+                absent: AbsentDefault::Unexamined,
                 children: None,
                 constraint: None,
             },
@@ -945,7 +948,10 @@ impl GffSchema for Utd {
                      LoadDoor through that branch",
                 ),
                 required: false,
-                absent: AbsentDefault::NotAConstant("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"),
+                // No absent-value to record. The overlay above replaces whatever
+                // this read produced, so a consumer never sees the read's own
+                // answer and the axis has nothing to say about it.
+                absent: AbsentDefault::Unexamined,
                 children: None,
                 constraint: None,
             },
@@ -959,7 +965,10 @@ impl GffSchema for Utd {
                      LoadDoor through that branch",
                 ),
                 required: false,
-                absent: AbsentDefault::NotAConstant("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"),
+                // No absent-value to record. The overlay above replaces whatever
+                // this read produced, so a consumer never sees the read's own
+                // answer and the axis has nothing to say about it.
+                absent: AbsentDefault::Unexamined,
                 children: None,
                 constraint: None,
             },
@@ -973,7 +982,10 @@ impl GffSchema for Utd {
                      LoadDoor through that branch",
                 ),
                 required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, "utd.md: TransitionDestin is one of four instance-only fields overlaid back onto the door from the save instance, and UTT records the shared mechanism as an unconditional carry-over of the constructed empty localized string"),
+                // No absent-value to record. The overlay above replaces whatever
+                // this read produced, so a consumer never sees the read's own
+                // answer and the axis has nothing to say about it.
+                absent: AbsentDefault::Unexamined,
                 children: None,
                 constraint: None,
             },

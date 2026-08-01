@@ -624,7 +624,10 @@ impl GffSchema for Utt {
                      ever reaches LoadTrigger through that branch",
                 ),
                 required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text(""), "utt.md: a found-flag leaves the prior value in place when the label is absent"),
+                // No absent-value to record. The overlay above replaces whatever
+                // this read produced, so a consumer never sees the read's own
+                // answer and the axis has nothing to say about it.
+                absent: AbsentDefault::Unexamined,
                 children: None,
                 constraint: None,
             },
@@ -638,7 +641,10 @@ impl GffSchema for Utt {
                      ever reaches LoadTrigger through that branch",
                 ),
                 required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utt.md: the remaining fields are unconditional literals"),
+                // No absent-value to record. The overlay above replaces whatever
+                // this read produced, so a consumer never sees the read's own
+                // answer and the axis has nothing to say about it.
+                absent: AbsentDefault::Unexamined,
                 children: None,
                 constraint: None,
             },
@@ -652,7 +658,10 @@ impl GffSchema for Utt {
                      ever reaches LoadTrigger through that branch",
                 ),
                 required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text(""), "utt.md: a found-flag leaves the prior value in place when the label is absent"),
+                // No absent-value to record. The overlay above replaces whatever
+                // this read produced, so a consumer never sees the read's own
+                // answer and the axis has nothing to say about it.
+                absent: AbsentDefault::Unexamined,
                 children: None,
                 constraint: None,
             },
@@ -675,7 +684,10 @@ impl GffSchema for Utt {
                      ever reaches LoadTrigger through that branch",
                 ),
                 required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, "utt.md: TransitionDestin carries over the object's own empty localized string"),
+                // No absent-value to record. The overlay above replaces whatever
+                // this read produced, so a consumer never sees the read's own
+                // answer and the axis has nothing to say about it.
+                absent: AbsentDefault::Unexamined,
                 children: None,
                 constraint: None,
             },

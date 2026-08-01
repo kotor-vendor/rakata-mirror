@@ -107,6 +107,13 @@ use support::populated_variants;
 /// could be silently undone and nothing would notice, because it never
 /// contributed a value in the first place.
 ///
+/// A number here only ever goes down deliberately, and so far only once: the
+/// four transition fields on each of `Utd` and `Utt` were reclassified dead,
+/// and a dead field carries no absent-value because nothing downstream can
+/// observe one. That is the ruling being applied rather than coverage being
+/// lost, which is the distinction this table exists to force somebody to make
+/// out loud.
+///
 /// The zeros are the honest state of the audit rather than a coverage claim:
 /// those views are still entirely `Unexamined`, so the guard passes on them by
 /// having nothing to check. Reading the pages is what turns a zero into
@@ -152,8 +159,8 @@ const POPULATED: &[Coverage] = &[
     },
     Coverage {
         view: "Utd",
-        comparable: 49,
-        examined: 55,
+        comparable: 48,
+        examined: 51,
     },
     Coverage {
         view: "Ute",
@@ -182,8 +189,8 @@ const POPULATED: &[Coverage] = &[
     },
     Coverage {
         view: "Utt",
-        comparable: 30,
-        examined: 38,
+        comparable: 26,
+        examined: 34,
     },
     Coverage {
         view: "Utw",

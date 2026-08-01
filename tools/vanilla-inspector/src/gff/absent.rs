@@ -23,8 +23,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
-use rakata_extract::SaveSource;
+use rakata_core::{ResRef, ResourceType};
 use rakata_formats::gff_compare::{AbsenceCensus, SchemaShape};
 use rakata_formats::gff_schema::{walk, AbsentDefault, FieldLife, GffSchema};
 use rakata_formats::{read_gff_from_bytes, GffStruct};
@@ -201,68 +200,13 @@ fn sweep_install(corpus: &crate::common::Corpus<'_>, kind: ResourceType) -> Abse
 }
 
 /// Folds every GFF a save carries, keyed by resource type.
-///
-/// Both the flat session resources and every nested module archive, since a
-/// save's `FAC` sits at the top level while its `GIT` and `IFO` are one
-/// archive down.
 fn sweep_saves(saves_dir: &Path) -> HashMap<ResourceType, AbsenceCensus> {
     let mut out: HashMap<ResourceType, AbsenceCensus> = HashMap::new();
-    let Ok(entries) = std::fs::read_dir(saves_dir) else {
-        eprintln!("Cannot read save directory: {}", saves_dir.display());
-        std::process::exit(1);
-    };
-    let mut folders: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
-    folders.sort();
-
-    for folder in folders {
-        let archive = folder.join("SAVEGAME.sav");
-        if !archive.is_file() {
-            continue;
+    crate::save::gffs::for_each(saves_dir, None, |kind, bytes| {
+        if let Ok(gff) = read_gff_from_bytes(bytes) {
+            out.entry(kind).or_default().observe(&gff.root);
         }
-        let Ok(save) = SaveSource::open(&archive) else {
-            continue;
-        };
-
-        let absorb = |code: ResourceTypeCode,
-                      bytes: &[u8],
-                      out: &mut HashMap<ResourceType, AbsenceCensus>| {
-            let Some(kind) = code.known_type() else {
-                return;
-            };
-            if let Ok(gff) = read_gff_from_bytes(bytes) {
-                out.entry(kind).or_default().observe(&gff.root);
-            }
-        };
-
-        let flat: Vec<_> = save
-            .archive()
-            .entries()
-            .iter()
-            .map(|e| (e.resref, e.resource_type))
-            .collect();
-        for (resref, code) in flat {
-            if let Ok(Some(bytes)) = save.resolve(&resref, code) {
-                absorb(code, &bytes, &mut out);
-            }
-        }
-
-        let modules: Vec<ResRef> = save.modules().copied().collect();
-        for module in modules {
-            let Some(nested) = save.module(&module) else {
-                continue;
-            };
-            let inner: Vec<_> = nested
-                .entries()
-                .iter()
-                .map(|e| (e.resref, e.resource_type))
-                .collect();
-            for (resref, code) in inner {
-                if let Ok(Some(bytes)) = nested.resolve(&resref, code) {
-                    absorb(code, &bytes, &mut out);
-                }
-            }
-        }
-    }
+    });
     out
 }
 

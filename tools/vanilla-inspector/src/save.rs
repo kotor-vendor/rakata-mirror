@@ -7,6 +7,7 @@
 
 use clap::Subcommand;
 
+pub mod gffs;
 pub mod inspect;
 pub mod survey;
 

@@ -2,6 +2,8 @@
 
 **Description**: The Creature (`.utc`) blueprint format defines the attributes, stats, and behavior of all in-scene NPCs and monsters. It covers a creature's identity, class/level, appearance, equipment, and event scripts. Because they hold so much state, Creatures are one of the most dynamic and memory-heavy templates processed by the Odyssey Engine.
 
+> This page documents UTC's field defaults, the class-boundary split between `CSWSCreature` and `CSWSCreatureStats`, and the save-versus-template load paths. Evidence is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against a full K1 install's vanilla `.utc` corpus and real save files. The tables below are lookup surfaces, meant to be searched rather than read start to end.
+
 ### At a Glance
 | Property | Value |
 |---|---|

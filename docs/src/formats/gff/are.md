@@ -2,6 +2,8 @@
 
 The Area (`.are`) blueprint format operates as the static environmental foundation of any game module. It establishes the rigid, overarching properties of a level, orchestrating the terrain's grass rendering definitions, dynamic sunlight and fog constraints, ambient audio scale, and the primary interior/exterior state configurations. It effectively constructs the structural 'stage' that dynamic entities (like creatures and doors) populate later on.
 
+> This page documents ARE's field defaults, the confirmed-dead legacy fields still written by older tools, and the 52-field swoop-racing minigame subsystem. Evidence is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against a full K1 install's vanilla `.are` corpus. The tables below are lookup surfaces, meant to be searched rather than read start to end.
+
 ### At a Glance
 | Property | Value |
 |---|---|

@@ -2,6 +2,8 @@
 
 This document catalogs derived or computable fields specifically impacting TriMesh generation for MDL/MDX structures.
 
+> This page documents which TriMesh fields the engine actually recomputes at load time versus which ones a writer must supply correctly, so a hand-built mesh doesn't silently mismatch what the engine reconstructs. Evidence is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against vanilla `.mdl`/`.mdx` assets. The tables below are lookup surfaces, meant to be searched rather than read start to end.
+
 ### At a Glance
 | Property | Value |
 |---|---|

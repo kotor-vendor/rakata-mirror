@@ -2,6 +2,8 @@
 
 **Description**: The Module Info (`.ifo`) is the absolute root metadata file for any environment. It dictates global module behavior, handling everything from the starting spawn location, to the local calendar and time-of-day progression, to script execution for global module events.
 
+> This page documents IFO's field defaults, the save-game-only blocks gated behind `Mod_IsSaveGame`, and the confirmed-dead NWN-era residue the toolset still writes. Evidence is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against a full K1 install's vanilla `.ifo` corpus and real save files. The tables below are lookup surfaces, meant to be searched rather than read start to end.
+
 ### At a Glance
 | Property | Value |
 |---|---|

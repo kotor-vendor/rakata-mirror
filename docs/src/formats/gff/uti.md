@@ -2,6 +2,8 @@
 
 The Item (`.uti`) blueprint serves as the central data model for all tangible loot, weapons, armor, and usable gear in the game. It defines how an item physically appears on characters, what custom properties or stat bonuses it applies through specific upgrade hierarchies, its intrinsic monetary cost, and exactly what its runtime state behaves like when dropped into the world map.
 
+> This page documents UTI's field defaults, load-order quirks, and the item-property dispatch chain into `iprp_*.2da`. Evidence is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against a full K1 install's vanilla `.uti` corpus. The tables below are lookup surfaces, meant to be searched rather than read start to end.
+
 ### At a Glance
 | Property | Value |
 |---|---|

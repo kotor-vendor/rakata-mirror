@@ -2,6 +2,8 @@
 
 **Description**: The Game Instance Template (`.git`) orchestrates the exact placement of every single entity within an environment. If the `.are` file is the underlying "stage", the `.git` file acts as the blueprint for its "actors"--defining exactly where creatures initially spawn, where placeables sit, the physical rotation of doors, and the bounds of any active sound emitters.
 
+> This page documents GIT's dual role -- the same schema serving a static module's sparse, template-referencing placements and a savegame's full inline snapshots -- and each dispatcher's absent-field defaults. Evidence is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against a full K1 install's vanilla `.git` corpus and a corpus of real save games. The tables below are lookup surfaces, meant to be searched rather than read start to end.
+
 ### At a Glance
 | Property | Value |
 |---|---|

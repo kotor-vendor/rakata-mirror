@@ -16,7 +16,7 @@ Reference a fixture with `concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/n
 
 ## Ask what a passing test proved
 
-A test that passes has not necessarily checked anything. Before you trust one, ask what it compared and against what. Three failure modes come up often enough in this codebase to be worth naming, and each one produces a pass that looks exactly like a real one.
+A test that passes has not necessarily checked anything. Before you trust one, ask what it compared and against what. Four failure modes come up often enough in this codebase to be worth naming. The first three produce a pass that looks exactly like a real one; the fourth produces a real finding that looks like noise.
 
 ### The test repeats the code's mistake
 
@@ -66,6 +66,20 @@ The first mode describes a test that was wrong from the start. This one describe
 `Utd`'s `Invulnerable` fell back to the file's `Plot` value. The schema entry was changed to match, on the reasoning that the reader looked right. It was not: the engine reads `Invulnerable` before it reads `Plot`, so its fallback sees the constructor's zero and never the file's value, which is what the page says. Every disagreement settled that way turns one more entry into a copy of the reader, and the check quietly becomes a comparison between the code and itself.
 
 When a check built on documentation disagrees with the code, the documentation decides, unless you can say from the documentation why it is wrong.
+
+### The check reports the defect and a note says to ignore it
+
+The three modes above describe a check that could not have found the problem. This one describes a check that did find it, said so on every run for months, and was overruled by a comment.
+
+`validate gff` compares the typed views against the vanilla corpus in both directions: labels real files carry that no view models, and labels a view writes that appear in no file. `Repos_Posy` sat in the first list and `Repos_PosY` in the second. That is one field being read under one spelling and written under another, reported twice from two angles. The tool's own module documentation named the pair and explained it as the label-normalization policy working as intended, so the entry read as expected output rather than as a finding. Every container item this library wrote lost its grid position for as long as that note stood.
+
+The note was not lazy, it was written from the same reading of the format that produced the writer, which is the first failure mode wearing different clothes. What makes this one worth separating is where it lands: not in a test that agrees with the code, but in prose that removes a disagreeing result from consideration. Running the tests cannot falsify a sentence.
+
+**A comment explaining why an output can be ignored is a claim, and it needs the same evidence as the output it dismisses.** Two habits follow.
+
+Write down what you checked, not just what you concluded. "Known false positive" is unfalsifiable; "these 4215 files carry the label and none carry the other spelling" is something a later reader can re-run and disagree with.
+
+Treat a matched pair as a question. A label the corpus has and the view lacks, alongside a label the view has and the corpus lacks, is not two independent oddities that happen to look alike. It is the shape a rename leaves behind, and it earns a check rather than an explanation.
 
 ### Break it on purpose before you rely on it
 

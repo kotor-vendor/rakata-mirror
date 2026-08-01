@@ -217,21 +217,42 @@ impl Utw {
             "ZPosition",
             GffValue::Single(self.z_position),
         );
-        upsert_field(
-            &mut root,
-            "XOrientation",
-            GffValue::Single(self.x_orientation),
-        );
-        upsert_field(
-            &mut root,
-            "YOrientation",
-            GffValue::Single(self.y_orientation),
-        );
-        upsert_field(
-            &mut root,
-            "ZOrientation",
-            GffValue::Single(self.z_orientation),
-        );
+        // Omitted as a group or not at all. No vanilla waypoint carries any
+        // of the three, and `utw.md` records the fallback as a property of
+        // the vector rather than of any component: with all three absent the
+        // engine reads a zero vector, and `Vector::Normalize` refuses to
+        // divide below a magnitude of 1e-9 and snaps to a sentinel facing of
+        // (1, 0, 0). Dropping one component of a real orientation would
+        // change the magnitude and normalize somewhere else, so the condition
+        // has to be the whole vector.
+        //
+        // The condition is the zero vector rather than the (1, 0, 0) sentinel
+        // the engine ends up with. That sentinel is what normalization
+        // produces after the read, and this view projects the file: an
+        // omitted component reads back as 0.0, so omitting at zero
+        // round-trips and omitting at the sentinel would not.
+        //
+        // Not on the omit list, which is keyed one label at a time and cannot
+        // say "these three together".
+        let facing_unset =
+            self.x_orientation == 0.0 && self.y_orientation == 0.0 && self.z_orientation == 0.0;
+        if !facing_unset {
+            upsert_field(
+                &mut root,
+                "XOrientation",
+                GffValue::Single(self.x_orientation),
+            );
+            upsert_field(
+                &mut root,
+                "YOrientation",
+                GffValue::Single(self.y_orientation),
+            );
+            upsert_field(
+                &mut root,
+                "ZOrientation",
+                GffValue::Single(self.z_orientation),
+            );
+        }
 
         Gff::new(*b"UTW ", root)
     }
@@ -465,6 +486,55 @@ impl GffSchema for Utw {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn orientation_is_omitted_as_a_group_or_written_as_a_group() {
+        // Both directions, because a joint condition that half-fires is the
+        // failure worth catching: dropping one component of a real facing
+        // changes the vector's magnitude and normalizes it somewhere else.
+        let labels = ["XOrientation", "YOrientation", "ZOrientation"];
+
+        let unset = Utw::default();
+        assert_eq!(
+            (
+                unset.x_orientation,
+                unset.y_orientation,
+                unset.z_orientation
+            ),
+            (0.0, 0.0, 0.0)
+        );
+        let written = unset.to_gff();
+        for label in labels {
+            assert!(
+                written.root.field(label).is_none(),
+                "{label} must be omitted when the whole vector is unset"
+            );
+        }
+
+        // One component set is enough to write all three. The zeroes are
+        // meaningful here: they are two thirds of a real facing.
+        let facing = Utw {
+            x_orientation: 1.0,
+            ..Utw::default()
+        };
+        let written = facing.to_gff();
+        for label in labels {
+            assert!(
+                written.root.field(label).is_some(),
+                "{label} must be written when any component is set"
+            );
+        }
+
+        // And the round trip holds in both states, which is what makes
+        // omitting at the zero vector rather than at the (1, 0, 0) sentinel
+        // the correct condition for a projection.
+        for view in [Utw::default(), facing] {
+            let back = Utw::from_gff(&view.to_gff()).expect("a UTW round-trips");
+            assert_eq!(back.x_orientation, view.x_orientation);
+            assert_eq!(back.y_orientation, view.y_orientation);
+            assert_eq!(back.z_orientation, view.z_orientation);
+        }
+    }
 
     const TEST_UTW: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),

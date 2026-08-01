@@ -21,7 +21,7 @@ use std::io::{Cursor, Read, Write};
 
 use crate::gff_helpers::{
     get_bool, get_f32, get_i16, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
-    get_u8, upsert_field,
+    get_u8, upsert_field, upsert_unless_default,
 };
 use crate::shared::{
     CommonTrapScripts, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED,
@@ -465,7 +465,13 @@ impl Utd {
             "Appearance",
             GffValue::UInt32(self.unused_appearance_id),
         );
-        upsert_field(&mut root, "OpenState", GffValue::UInt8(self.open_state));
+        upsert_unless_default(
+            &mut root,
+            "Utd",
+            Self::schema(),
+            "OpenState",
+            GffValue::UInt8(self.open_state),
+        );
         upsert_field(
             &mut root,
             "AnimationState",
@@ -476,7 +482,13 @@ impl Utd {
             "AutoRemoveKey",
             GffValue::UInt8(u8::from(self.auto_remove_key)),
         );
-        upsert_field(&mut root, "Bearing", GffValue::Single(self.bearing));
+        upsert_unless_default(
+            &mut root,
+            "Utd",
+            Self::schema(),
+            "Bearing",
+            GffValue::Single(self.bearing),
+        );
 
         upsert_field(
             &mut root,
@@ -500,8 +512,10 @@ impl Utd {
             "CloseLockDC",
             GffValue::UInt8(self.close_lock_dc),
         );
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Utd",
+            Self::schema(),
             "SecretDoorDC",
             GffValue::UInt8(self.secret_door_dc),
         );
@@ -524,8 +538,10 @@ impl Utd {
         upsert_field(&mut root, "Will", GffValue::UInt8(self.will));
 
         upsert_field(&mut root, "Plot", GffValue::UInt8(u8::from(self.plot)));
-        upsert_field(
+        upsert_unless_default(
             &mut root,
+            "Utd",
+            Self::schema(),
             "Invulnerable",
             GffValue::UInt8(u8::from(self.invulnerable)),
         );
@@ -559,7 +575,13 @@ impl Utd {
             "OnFailToOpen",
             GffValue::ResRef(self.on_fail_to_open),
         );
-        upsert_field(&mut root, "OnDialog", GffValue::ResRef(self.on_dialog));
+        upsert_unless_default(
+            &mut root,
+            "Utd",
+            Self::schema(),
+            "OnDialog",
+            GffValue::ResRef(self.on_dialog),
+        );
 
         upsert_field(
             &mut root,

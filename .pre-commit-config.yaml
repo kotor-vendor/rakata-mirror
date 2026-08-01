@@ -22,3 +22,16 @@ repos:
         types: [rust]
         pass_filenames: false
         stages: [pre-push]
+
+      # The same invocation CI runs, with the same RUSTDOCFLAGS, because a
+      # broken intra-doc link is a warning locally and an error there. It sits
+      # at pre-push rather than pre-commit for the reason cargo test does: it
+      # costs about half a minute, and push is the point where a failure would
+      # otherwise be discovered by CI instead of here.
+      - id: cargo-doc
+        name: cargo doc
+        entry: env RUSTDOCFLAGS=-Dwarnings cargo doc --no-deps --workspace
+        language: system
+        types: [rust]
+        pass_filenames: false
+        stages: [pre-push]

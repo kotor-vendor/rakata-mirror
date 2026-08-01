@@ -441,7 +441,7 @@ impl GffSchema for Utm {
                 expected_type: GffType::List,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::NotAConstant("utm.md: an omitted ItemList leaves the store's inventory as already built"),
+                absent: AbsentDefault::NotAConstant("utm.md: the page documents the ItemList read and each entry's own fields, and says nothing about what an omitted list itself leaves behind"),
                 children: Some(ITEM_LIST_CHILDREN),
                 constraint: None,
             },

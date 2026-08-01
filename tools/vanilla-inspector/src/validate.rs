@@ -18,7 +18,16 @@ pub enum ValidateCommand {
     /// Reports changed values, labels written that no file contains, and
     /// labels files contain that no view writes. All three are observations;
     /// see the module docs for the false positives to expect.
-    Gff,
+    Gff {
+        /// Also fold a directory of saves into the comparison.
+        ///
+        /// Saves carry object forms the install never ships, so a label
+        /// written only into a saved form reads as invented until they are
+        /// included. Without this the install is the whole corpus and the
+        /// "written but in no file" column is an overcount.
+        #[arg(long)]
+        saves: Option<std::path::PathBuf>,
+    },
     /// Round-trip every model in the install.
     Mdl {
         /// Parse only: skip the write, re-read and diff.

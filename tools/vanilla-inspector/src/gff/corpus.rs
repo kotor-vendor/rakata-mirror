@@ -115,6 +115,7 @@ fn check<T, R, W>(
     kind: ResourceType,
     read: R,
     write: W,
+    saves: Option<&Path>,
 ) -> ViewReport
 where
     R: Fn(&Gff) -> Option<T> + Send + Sync,
@@ -173,6 +174,27 @@ where
             (LabelCensus::new(), BTreeSet::new(), 0, 0)
         }
     };
+
+    // Saves fold into the same census rather than a second one. The
+    // invented question is "does any real file carry this label", and a save
+    // is a real file: keeping them apart would make a label carried only by
+    // saves read as invented, which is how the previous figure for `Git`
+    // reported twenty-seven labels that saves in fact carry.
+    let (mut census, mut files, mut unparsed) = (census, files, unparsed);
+    if let Some(dir) = saves {
+        crate::save::gffs::for_each(dir, Some(kind), |_, bytes| {
+            match read_gff_from_bytes(bytes).ok().and_then(|gff| {
+                let rewritten = read(&gff).map(|value| write(&value))?;
+                Some((gff.root, rewritten.root))
+            }) {
+                Some((original, rewritten)) => {
+                    census.observe(&original, &rewritten);
+                    files += 1;
+                }
+                None => unparsed += 1,
+            }
+        });
+    }
 
     ViewReport {
         view,
@@ -364,7 +386,7 @@ fn report(reports: &[ViewReport]) {
 }
 
 /// Runs every view against the install.
-pub fn run(game_dir: &Path, threads: Option<usize>) {
+pub fn run(game_dir: &Path, saves: Option<&Path>, threads: Option<usize>) {
     let game = open_game(game_dir);
     let corpus = make_corpus(&game, threads);
 
@@ -379,6 +401,7 @@ pub fn run(game_dir: &Path, threads: Option<usize>) {
                 $kind,
                 |gff| <$t>::from_gff(gff).ok(),
                 <$t>::to_gff,
+                saves,
             )
         };
     }

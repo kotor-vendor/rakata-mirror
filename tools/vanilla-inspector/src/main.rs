@@ -71,7 +71,9 @@ fn main() {
     let threads = cli.threads;
     match cli.command {
         Command::Validate(cmd) => match cmd {
-            validate::ValidateCommand::Gff => gff::corpus::run(game_dir, threads),
+            validate::ValidateCommand::Gff { saves } => {
+                gff::corpus::run(game_dir, saves.as_deref(), threads);
+            }
             validate::ValidateCommand::Mdl { quick, ascii } => {
                 if ascii {
                     mdl::ascii_corpus::run(game_dir, threads);

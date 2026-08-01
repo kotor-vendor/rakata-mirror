@@ -24,6 +24,19 @@ pub struct ObjectId(u32);
 impl ObjectId {
     /// The engine-wide `OBJECT_INVALID` placeholder, carried by anything that
     /// has not been assigned a runtime id.
+    ///
+    /// **It never lands live.** `CSWSObject`'s base constructor checks for this
+    /// value and, on a match, discards it for a freshly allocated unique id.
+    /// Every object type inherits that constructor, so this holds for every
+    /// `ObjectId` on the axis: the ten GIT object lists, `Ifo`'s
+    /// `Mod_Area_list`, and the item entries on creatures, placeables and
+    /// stores alike.
+    ///
+    /// The audited absent-value is still this sentinel, because the
+    /// replacement is resolution and a typed view projects the file. What
+    /// changes is what the value means to whoever reads it back: an
+    /// `ObjectId` of `0x7F000000` says "allocate me one", not "this is my id".
+    /// A save editor displaying it as an identifier is displaying a request.
     pub const INVALID: Self = Self(0x7F00_0000);
 
     /// Wraps a raw handle.

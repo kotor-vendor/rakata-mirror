@@ -323,7 +323,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt32,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unanswered("utm.md: the page does not name this field, so it establishes nothing about what the read substitutes when it is absent"),
+        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), "utm.md: the read's fallback is the 0x7F000000 sentinel; CSWSObject's base constructor then discards a matching value for a freshly allocated unique id, which is resolution rather than the read's own answer"),
         children: None,
         constraint: None,
     },

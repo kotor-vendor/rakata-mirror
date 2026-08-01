@@ -795,7 +795,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt8,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unanswered("utp.md: the page does not name this field, so it establishes nothing about what the read substitutes when it is absent"),
+        absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: a container-nested item resolves Dropable through the shared LoadItem path, where every reachable branch lands on false"),
         children: None,
         constraint: None,
     },

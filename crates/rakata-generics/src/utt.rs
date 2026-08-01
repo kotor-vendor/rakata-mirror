@@ -701,7 +701,7 @@ impl GffSchema for Utt {
                 expected_type: GffType::UInt32,
                 life: FieldLife::Live,
                 required: false,
-                absent: AbsentDefault::Unanswered("utt.md: the page documents this field's role and does not state the read's absent default"),
+                absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), "utt.md: CSWSTrigger's constructor sets 0x7F000000 independently of the read, so the value is the same however a trigger comes into existence"),
                 children: None,
                 constraint: None,
             },

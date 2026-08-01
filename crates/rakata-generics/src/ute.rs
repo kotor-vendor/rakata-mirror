@@ -1307,6 +1307,35 @@ impl GffSchema for Ute {
 mod tests {
     use super::*;
 
+    #[test]
+    fn empty_geometry_is_omitted_and_a_real_boundary_is_written() {
+        // The only guard on this. A write-site conditional has nothing
+        // covering it the way a row on the omit list has `omits_at_default`,
+        // and the corpus measurement that would catch a regression only runs
+        // by hand against a real install.
+        //
+        // Both directions, because each failure is different. Writing the
+        // empty list puts a field on the file that aborts the encounter's
+        // load; dropping a real boundary loses the encounter's shape.
+        let empty = Ute::default();
+        assert!(empty.geometry.is_empty());
+        assert!(empty.to_gff().root.field("Geometry").is_none());
+
+        let bounded = Ute {
+            geometry: vec![UteGeometryVertex {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            }],
+            ..Ute::default()
+        };
+        let written = bounded.to_gff();
+        let Some(GffValue::List(vertices)) = written.root.field("Geometry") else {
+            panic!("a non-empty boundary must be written");
+        };
+        assert_eq!(vertices.len(), 1);
+    }
+
     /// Build a minimal UTE GFF for testing.
     fn make_test_ute_gff() -> Gff {
         let mut root = GffStruct::new(-1);

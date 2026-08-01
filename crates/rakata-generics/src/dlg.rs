@@ -96,12 +96,6 @@ impl DlgLink {
         let mut s = GffStruct::new(0);
         upsert_field(&mut s, "Active", GffValue::ResRef(self.active));
         upsert_field(&mut s, "Index", GffValue::UInt32(self.index));
-        // Omitted at its default rather than always written. The engine's
-        // absent-value here is an audited constant of 0 and our default
-        // matches it, so leaving the field out reproduces what vanilla
-        // writes, which is nothing. Anything else has to be written, since
-        // an absent field would read back as the constant and lose it.
-        //
         // Omitted because no vanilla dialogue and no save carries this
         // label, not because its value equals a constant. Those coincide here
         // and are different rules: the second would also drop the label out of
@@ -1561,11 +1555,11 @@ mod tests {
 
     #[test]
     fn display_inactive_is_omitted_at_its_default_and_written_otherwise() {
-        // The write policy in one test. Vanilla never writes this field, and
-        // its absent-value is an audited constant matching our default, so
-        // writing a zero would put a field on every link the engine leaves
-        // out. Writing it when set is the other half: an omitted field reads
-        // back as the constant, which would silently drop the flag.
+        // Both directions, and each failure is different. Vanilla never
+        // writes this field, so writing a zero would put one on every link
+        // the engine leaves out. Writing it when set is the other half: an
+        // omitted field reads back as the constant, which would drop the
+        // flag silently.
         let cleared = DlgLink::default();
         assert!(!cleared.display_inactive);
         assert!(cleared

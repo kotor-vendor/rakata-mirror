@@ -44,6 +44,17 @@
 //! without the blueprint fields, so judging it on one branch would report most
 //! of its object lists as missing.
 
+//! ## Not everything omitted is listed here
+//!
+//! Two labels are omitted by a conditional at their write site instead, and
+//! this module is the wrong place to learn that. `Dlg`'s `DisplayInactive`
+//! sits at a nested path [`OMITTED_AT_DEFAULT`](crate::coverage::OMITTED_AT_DEFAULT)
+//! cannot key, and `Ute`'s
+//! `Geometry` is omitted to avoid a load abort rather than because the value
+//! is redundant. Each carries its reason and its test at the site, where the
+//! context is; this is a pointer, so the count here is not mistaken for the
+//! whole of what we leave out.
+
 /// One schema path a view's round trip does not preserve.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotCarried {

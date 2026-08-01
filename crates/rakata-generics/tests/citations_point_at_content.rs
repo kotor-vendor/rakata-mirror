@@ -5,10 +5,14 @@
 //! can report the difference: a citation is prose, it has no idea which field
 //! it was attached to.
 //!
-//! `Utc`'s `PerceptionRange` went in citing the section that lists which
-//! engine class owns each creature field. That section does not name it. The
-//! entry looked exactly like the twelve correct ones beside it, and the count
-//! was identical either way.
+//! Two modes, and the second is worse. `Utc`'s `PerceptionRange` cited the
+//! section listing which engine class owns each creature field; that section
+//! does not name it, so the citation pointed *away* from real content. Seven
+//! `Utp` entries then cited a passage about the placeable's inventory grid,
+//! and four of those fields are not named anywhere on `utp.md` at all: the
+//! citation implied content that was never there. A citation can be wrong by
+//! aiming at the wrong finding or by describing one that does not exist, and
+//! both look identical from inside the entry.
 //!
 //! ## What this can check, and what it cannot
 //!

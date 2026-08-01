@@ -1169,9 +1169,13 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "LoadScreenID",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::ReadOnlyDead(
+                    "utp.md never names the field, and the engine reads it on doors, triggers and areas rather than placeables",
+                ),
                 required: false,
-                absent: AbsentDefault::Unanswered("utp.md: the page does not name this field, so it establishes nothing about what the read substitutes when it is absent"),
+                absent: AbsentDefault::NotAConstant(
+                    "utp.md: nothing reads this on the placeable path, so there is no absent-value for a reader to hold",
+                ),
                 children: None,
                 constraint: None,
             },

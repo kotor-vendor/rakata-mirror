@@ -37,6 +37,8 @@ Because Placeables act as physical junctions for event hooking, they expose a ma
 |---|---|---|
 | `LoadPlaceable` | 5092 B | The primary physical parser evaluating 46 core metrics including health, conversation dialogues, basic trap bindings, and physical alignment states. All 16 script hooks are read directly inside this same function too, as hand-unrolled, byte-for-byte identical boilerplate -- there's no separate script-reading function for placeables. `ReadScriptsFromGff` (documented on other pages) is not it: its only callers are creature-related loaders, never `LoadPlaceable`. |
 
+`CSWSArea::LoadPlaceables` allocates every placed entry and runs it through `CSWSPlaceable`'s real constructor unconditionally, before it looks at whether a template applies -- the identical shape already confirmed for doors and triggers. So a save-restored placeable's fields come off the same freshly-constructed object a templated one does, with no separate, lighter-weight path for the save-instance case. Confirmed directly: an absent script hook on a save-restored placeable resolves to an empty resref (unlike doors and triggers, `CSWSPlaceable`'s constructor never seeds its script slots to `"default"` -- see below), and the trap-settings fields resolve to the same constructed defaults already documented for the blueprint path, identically on both load paths.
+
 #### Core Structural Findings
 
 | Engine Rule | Runtime Behavior |

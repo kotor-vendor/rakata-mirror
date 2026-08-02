@@ -14,13 +14,27 @@ LIP files provide keyframed facial morph data directly bound to audio streams, i
 
 The `rakata-formats` crate maps LIP binaries into the `Lip` structure. It extracts the raw 5-byte sequential keyframe array and cleanly projects it into a format that pairs each chronological float timestamp directly with its localized mouth shape.
 
-### Structural Layout
-| Offset | Type | Description |
-|---|---|---|
-| `0x00` | CHAR[8] | Signature (`LIP V1.0`) |
-| `0x08` | FLOAT | Animation Length |
-| `0x0C` | DWORD | Entry Count |
-| `0x10` | Struct[] | Keyframe Array (5 bytes per entry) |
+### File Layout
+
+Two blocks and no offsets to follow: a 16-byte header, then the keyframe array immediately after it. Nothing in the file points anywhere, because nothing needs to.
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `0x00` | signature | `char[8]` | `LIP V1.0`, checked as one eight-byte run rather than as a magic and version pair. |
+| `0x08` | animation length | `f32` | Total duration in seconds. |
+| `0x0C` | `entry_count` | `u32` | |
+| `0x10` | keyframes | array | 5 bytes each, packed with no padding. |
+
+#### Keyframe Entry (5 bytes each)
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `0x00` | `time` | `f32` | Timestamp in seconds, from the start of the animation. |
+| `0x04` | `shape` | `u8` | Viseme index, the mouth shape to hold at that moment. |
+
+> [!WARNING]
+> **The on-disk layout is the in-memory layout**
+> As the audit below records, the engine does not parse the keyframe array at all. It points an internal pointer at file offset `0x10` and animates directly off the raw buffer. That makes the five-byte stride load-bearing in a way most formats' are not: there is no padding to the natural four-byte alignment a `f32` would normally want, and adding any would not produce a slightly different file, it would produce one the engine reads as garbage from the second keyframe onward.
 
 ### Engine Audits & Decompilation
 

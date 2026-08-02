@@ -3,29 +3,18 @@
 //! LIP files store lip-sync animation keyframes for voiced dialogue. Each
 //! keyframe maps a timestamp to a viseme (mouth shape) index.
 //!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (16 bytes)            |
-//! +------------------------------+ 0x0010
-//! | Keyframe table               |
-//! | 5 bytes * entry_count        |
-//! +------------------------------+
-//! ```
+//! ## Shape of the container
 //!
-//! ## Header (16 bytes)
-//! ```text
-//! 0x00..0x04  magic        "LIP "
-//! 0x04..0x08  version      "V1.0"
-//! 0x08..0x0C  length       (f32)
-//! 0x0C..0x10  entry_count  (u32)
-//! ```
+//! A 16-byte header and a keyframe array directly after it. No offsets, because
+//! nothing here needs to point anywhere.
 //!
-//! ## Keyframe Entry (5 bytes)
-//! ```text
-//! 0x00..0x04  time         (f32)
-//! 0x04..0x05  shape        (u8)
-//! ```
+//! The five-byte keyframe stride is load-bearing rather than incidental: the
+//! engine animates straight off the raw file buffer instead of parsing the
+//! array, so the entries are packed with no alignment padding and adding any
+//! would be read as garbage rather than as a variant.
+//!
+//! Byte-level field maps live in `docs/src/formats/audio/lip.md`, with the
+//! engine's own load sequence.
 
 mod reader;
 mod writer;

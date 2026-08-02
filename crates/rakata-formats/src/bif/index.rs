@@ -12,14 +12,12 @@
 //!
 //! ## Compressed archives
 //!
-//! The mobile ports ship the same archives LZMA-compressed, one stream per
-//! resource, under a `.bzf` extension. Nothing inside the file says so: the
-//! signature is `BIFF` either way and the KEY still names the file `.bif`.
-//! The extension is the only discriminator shipping data provides, so
-//! compression is stated by the caller rather than guessed — path
-//! constructors read it off the filename, and windowed constructors take it
-//! explicitly. Guessing structurally would be worse than useless now that an
-//! out-of-bounds entry is a tolerated state rather than a contradiction.
+//! Compression is stated by the caller rather than guessed: path constructors
+//! read it off the filename, windowed constructors take it explicitly. That is
+//! forced by the format, which offers no internal discriminator at all -- see
+//! `docs/src/formats/archives/bif.md` for why. Guessing structurally would be
+//! worse than useless here anyway, now that an out-of-bounds entry is a
+//! tolerated state rather than a contradiction.
 
 use std::collections::HashMap;
 use std::fs::File;

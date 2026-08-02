@@ -4,71 +4,28 @@
 //! Each entry stores only `(resource_id, type_id, payload)`; names/resrefs are
 //! resolved through KEY metadata.
 //!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (20 bytes)            |
-//! +------------------------------+ variable_table_offset
-//! | Variable resource table      |
-//! | 16 bytes * resource_count    |
-//! +------------------------------+ (optional)
-//! | Fixed resource table         |
-//! | 20 bytes * fixed_count       |
-//! +------------------------------+ offsets from table
-//! | Resource payload blob        |
-//! | (aligned to 4-byte boundary) |
-//! +------------------------------+
-//! ```
+//! ## Shape of the container
 //!
-//! ## Variable Resource Entry (16 bytes)
-//! ```text
-//! 0x00..0x04  resource_id  (u32)
-//! 0x04..0x08  data_offset  (u32)
-//! 0x08..0x0C  data_size    (u32)
-//! 0x0C..0x10  type_id      (u32; validated to u16 range)
-//! ```
+//! A fixed 20-byte header, a variable resource table located by
+//! `variable_table_offset`, an optional fixed resource table directly after it,
+//! and the payload addressed per entry.
 //!
-//! ## Fixed Resource Entry (20 bytes)
-//! ```text
-//! 0x00..0x04  resource_id  (u32)
-//! 0x04..0x08  data_offset  (u32)
-//! 0x08..0x0C  part_count   (u32)
-//! 0x0C..0x10  data_size    (u32)
-//! 0x10..0x14  type_id      (u32; validated to u16 range)
-//! ```
+//! Nothing here carries a name. An entry knows its id, type, offset and size;
+//! the resref lives in the [`KEY`](crate::key), which reaches in by position.
+//! That is why a BIF cannot be read on its own.
 //!
-//! ## Compressed Variant (`.bzf`)
+//! The fixed table is a format feature nothing uses: `fixed_count` is zero in
+//! all 26 archives of a vanilla install, and the engine ignores the scalar
+//! anyway. We parse the table when it is present so such a file round-trips.
 //!
-//! The mobile ports ship the same archives with each payload individually
-//! LZMA-compressed. The container is otherwise identical, which is the
-//! awkward part: the signature is still `BIFF`, the header and tables are
-//! byte-for-byte the same shape, and the KEY still names the file `.bif`.
-//! Only the on-disk extension distinguishes them.
+//! Compressed `.bzf` archives are gated behind the crate feature `bzf` and read
+//! through [`BifIndex`](crate::bif::BifIndex), which takes the container kind
+//! from the caller rather than guessing it from content -- nothing inside a
+//! compressed file distinguishes it.
 //!
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (20 bytes)            |  identical, signature still `BIFF`
-//! +------------------------------+ variable_table_offset
-//! | Variable resource table      |  data_size = UNCOMPRESSED length
-//! +------------------------------+ offsets from table
-//! | Payload: LZMA-alone stream   |  5-byte header, no length field
-//! |   0x00      properties byte  |    packs (pb * 5 + lp) * 9 + lc
-//! |   0x01..05  dictionary size  |    u32
-//! |   0x05..    compressed data  |    ends with an end-of-stream marker
-//! +------------------------------+
-//! ```
-//!
-//! An entry's *packed* extent is not stored anywhere. It runs from the
-//! entry's offset to wherever the next entry begins, with the last running
-//! to the end of the file. The uncompressed length in the table is what the
-//! decoder is told to produce.
-//!
-//! Notes:
-//! - Vanilla KotOR BIFs typically use only variable-resource entries
-//!   (`fixed_count == 0`), but files with fixed-table entries are accepted.
-//! - Compressed archives are gated behind the crate feature `bzf` and read
-//!   through [`BifIndex`](crate::bif::BifIndex), which takes the container kind from the caller
-//!   rather than guessing it from content.
+//! Byte-level field maps for the header and both entry records, the compressed
+//! variant and its LZMA payload framing, and the engine's own load sequence
+//! live in `docs/src/formats/archives/bif.md`.
 
 mod index;
 mod layout;

@@ -10,6 +10,52 @@ BIFs are essentially giant, uncompressed data silos. Because they act as the raw
 | **Type** | Archive Blob Payload |
 | **Rust Reference** | [View `rakata_formats::Bif` in Rustdocs](/rakata/api/rakata_formats/bif/) |
 
+## File Layout
+
+A fixed 20-byte header, one or two resource tables, and the payload. The variable table is found by `variable_table_offset`; the fixed table, when a file has one, follows it directly. Payload bytes are addressed per entry.
+
+| Block | Size | Located by |
+|---|---|---|
+| **Header** | 20 bytes | Always at `0x00` |
+| **Variable resource table** | 16 bytes per entry | `variable_table_offset` |
+| **Fixed resource table** | 20 bytes per entry | Follows the variable table |
+| **Resource payload** | remainder of the file | Each entry's own `data_offset` |
+
+There are no names anywhere in here. A BIF entry knows its own id, type, offset and size, and nothing else -- the resref lives in the [KEY](key.md), which reaches in by position. That is what makes a BIF unreadable on its own and why the two formats are always discussed together.
+
+### Header (20 bytes)
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `0x00` | `magic` | fourcc | `BIFF`. No trailing space on this one. |
+| `0x04` | `version` | fourcc | `V1  `, two trailing spaces. |
+| `0x08` | `variable_count` | `u32` | |
+| `0x0C` | `fixed_count` | `u32` | Zero in every shipped archive. See below. |
+| `0x10` | `variable_table_offset` | `u32` | |
+
+### Variable Resource Entry (16 bytes each)
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `0x00` | `resource_id` | `u32` | |
+| `0x04` | `data_offset` | `u32` | Absolute, from the start of the file. |
+| `0x08` | `data_size` | `u32` | For a `.bzf`, the **uncompressed** length. |
+| `0x0C` | `type_id` | `u32` | Four bytes holding a two-byte value, as in [RIM](rim.md). Rakata rejects anything that will not fit in a `u16`; that is our strictness, not traced engine behaviour. |
+
+### Fixed Resource Entry (20 bytes each)
+
+| Offset | Field | Type |
+|---|---|---|
+| `0x00` | `resource_id` | `u32` |
+| `0x04` | `data_offset` | `u32` |
+| `0x08` | `part_count` | `u32` |
+| `0x0C` | `data_size` | `u32` |
+| `0x10` | `type_id` | `u32` |
+
+> [!NOTE]
+> **The fixed table is a format feature nothing uses**
+> `fixed_count` is `0` in all 26 archives of a full vanilla install, without exception. The engine reads the scalar and then ignores it entirely, as the audit below records: files declaring fixed entries are accepted and those entries are never mapped. Rakata parses the table when one is present, so a file carrying it round-trips, but nothing in the game will ever look at what it holds.
+
 ## Data Model Structure
 
 The `rakata-formats` crate handles raw `Bif` parsing for you by reading the internal offset tables. However, developers very rarely interact with a raw `Bif` file on its own.

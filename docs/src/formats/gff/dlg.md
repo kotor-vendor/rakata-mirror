@@ -105,16 +105,9 @@ No vanilla `.dlg` file contains `DisplayInactive` at all, which means every vani
 
 #### Fields the Loader Never Reads: `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`
 
-A corpus scan of vanilla `.dlg` files turns up five fields present and carrying real values that no loader function ever reads. This isn't inferred from tracing every call site -- it's confirmed directly: `CResGFF::ReadField*` always takes the field's name as a literal string argument, and none of these five label strings, `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`, exist anywhere in the compiled binary at all (verified against a working string search that does find neighboring labels like `VO_ResRef` and `DisplayInactive`). A field whose name string doesn't exist in the binary cannot be read by any code path, so this is a stronger result than "untraced" -- these fields are structurally inert at runtime, full stop.
+Five fields appear in vanilla `.dlg` files carrying real values that no loader ever reads, and the evidence is stronger than "untraced": none of the five label strings exists anywhere in the executable, so no reader can reach them on any code path. They are unmodelled, so a Rakata round trip drops them.
 
-Because none of the five is ever handed to a reader, the usual "what happens when the field is absent" question doesn't apply to them the way it does to fields the engine actually reads: there's no default-substitution logic and no carried-over-value behavior to describe, because there's no reader code path to hit in the first place. Presence or absence in the file makes no difference to engine state.
-
-What each field appears to be, going by name and by the patterns already documented for other formats in this codebase:
-
-- **`NumWords`**: reads like toolset-computed word-count metadata (translation/VO-scheduling bookkeeping), never read back by the engine. No word-counting logic over `Text` exists anywhere in the binary either, so it isn't silently recomputed and re-verified on load -- it's pure dead round-trip data.
-- **`VO_ID`**: reads like an authoring-side lookup key into an external voice-over production database, distinct from the engine's own `VO_ResRef` playback resref. Never consumed by the runtime.
-- **`Comment`**: the same dead-authoring-metadata pattern already documented for UTC and UTD's `Comment` fields, just more absolute here -- those formats at least read the field into an unused struct member; DLG's loader doesn't reference the string at all.
-- **`IsChild`** and **`LinkComment`**: the corpus counts line up exactly (`LinkComment` present in exactly the 542 files where `IsChild` carries a value), suggesting the two are one editor-side subsystem rather than independent fields. This can't be confirmed or refuted from the compiled engine, though, because the runtime loader never parses either field on any struct -- not the node, not the link-entry struct, nowhere. Whatever relationship they have is entirely a property of the original toolset's `.dlg` authoring format, invisible to and unenforced by the shipped game.
+The full write-up lives in [Fields Vanilla Writes That the Engine Never Reads](../../internals/unread_fields.md), alongside the same finding on other formats.
 
 #### Ancillary Configuration Lists
 - **AnimList**: Defines custom `Participant` models and their accompanying `Animation` (`WORD`) action index to loop.

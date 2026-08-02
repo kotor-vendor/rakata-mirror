@@ -56,6 +56,7 @@
     - [globalvars (GVT)](formats/save/globalvars.md)
 
 - [Engine Internals](internals/index.md)
+  - [Fields the Engine Never Reads](internals/unread_fields.md)
   - [GFF List Corruption](internals/gff_list_corruption.md)
   - [MDL & MDX Deep Dive](internals/mdl_deep_dive.md)
   - [Save Game Deep Dive](internals/save_deep_dive.md)

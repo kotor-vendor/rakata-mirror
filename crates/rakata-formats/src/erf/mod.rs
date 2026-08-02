@@ -4,58 +4,21 @@
 //! ERF family container format. Compatibility mode can also parse legacy
 //! non-canonical variants (for example `SAV ` headers).
 //!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (160 bytes)           |
-//! +------------------------------+ localized_strings_offset
-//! | Localized string block       |
-//! | (variable size)              |
-//! +------------------------------+ keys_offset
-//! | Key table                    |
-//! | 24 bytes * entry_count       |
-//! +------------------------------+ resources_offset
-//! | Resource table               |
-//! | 8 bytes * entry_count        |
-//! +------------------------------+ data offsets from resource table
-//! | Resource payload blob        |
-//! | (concatenated file data)     |
-//! +------------------------------+
-//! ```
+//! ## Shape of the container
 //!
-//! MOD archives may include an optional legacy blank block between key and
-//! resource tables. This implementation supports both tight and blank-block
-//! variants for compatibility.
+//! A fixed 160-byte header, a localized string block, then two parallel tables
+//! -- keys and resources, both sized by `entry_count` -- and finally the
+//! payload. Key `n` says what resource `n` is; resource `n` says where its
+//! bytes live.
 //!
-//! ## Header (160 bytes)
-//! ```text
-//! 0x00..0x04  file_type                (fourcc: "ERF ", "MOD ", "HAK ", "SAV ")
-//! 0x04..0x08  version                  (fourcc: "V1.0" or "V1.1")
-//! 0x08..0x0C  localized_string_count   (u32)
-//! 0x0C..0x10  localized_string_size    (u32, total byte length of string block)
-//! 0x10..0x14  entry_count              (u32)
-//! 0x14..0x18  localized_strings_offset (u32)
-//! 0x18..0x1C  keys_offset              (u32)
-//! 0x1C..0x20  resources_offset         (u32)
-//! 0x20..0x24  build_year               (u32, years since 1900)
-//! 0x24..0x28  build_day                (u32, day of year)
-//! 0x28..0x2C  description_strref       (i32)
-//! 0x2C..0xA0  reserved                 (116 bytes, preserved verbatim)
-//! ```
+//! Every block after the header is found by an offset read out of the header
+//! rather than by following on from the block before it. That is why the blank
+//! block some `.mod` files carry between the two tables costs a reader nothing:
+//! trusting the offsets absorbs it, while assuming the tables are adjacent
+//! reads garbage.
 //!
-//! ## Key Entry (24 bytes)
-//! ```text
-//! 0x00..0x10  resref[16]  (null padded)
-//! 0x10..0x14  resource_id (u32)
-//! 0x14..0x16  type_id     (u16)
-//! 0x16..0x18  unused      (u16)
-//! ```
-//!
-//! ## Resource Entry (8 bytes)
-//! ```text
-//! 0x00..0x04  data_offset (u32)
-//! 0x04..0x08  data_size   (u32)
-//! ```
+//! Byte-level field maps for the header and both entry records live in
+//! `docs/src/formats/archives/erf.md`, with the engine's own load sequence.
 
 mod index;
 mod layout;

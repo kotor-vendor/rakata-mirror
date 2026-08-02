@@ -61,7 +61,13 @@ This is the whole point of the format, and it is what the engine's payload mappi
 | `31..20` | Index into the BIF file table |
 | `19..0` | Index of the resource *within* that BIF |
 
-So resolving a resource is: find the key entry by resref and type, split its `resource_id`, use the high twelve bits to pick a BIF from the file table, and the low twenty bits to pick an entry inside it. That split also sets the format's ceilings, 4,096 BIFs and roughly a million resources in any one of them, neither of which a real install comes close to.
+So resolving a resource is: find the key entry by resref and type, split its `resource_id`, use the high twelve bits to pick a BIF from the file table, and the low twenty bits to pick an entry inside it.
+
+> [!WARNING]
+> **The engine masks fewer bits than the format allocates, and the reconciliation is open.**
+> The twenty-bit split above is what the field allocates and what Rakata implements. The [BIF audit](bif.md#archive-initialization-cexoresfileloadheader) records the engine deriving its entry index with `(resource_id & 0x3fff)`, which is **fourteen** bits, capping it at 16,384 entries per BIF rather than the roughly one million twenty bits would allow. Both can be true at once -- a format may reserve more room than the loader uses -- but it has not been confirmed which reading governs, and the two disagree for any resource index above 16,383.
+>
+> Nothing shipped comes near it. Counted across a full install, the largest vanilla archive is `models.bif` at 6,444 entries, so no vanilla lookup can reach the divergence. A hand-built BIF carrying more than 16,384 resources would, and Rakata and the engine would then resolve the same `resource_id` to different entries. Do not treat the higher ceiling as usable until this is settled.
 
 > [!NOTE]
 > **The version field has two trailing spaces**

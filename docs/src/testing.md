@@ -16,7 +16,7 @@ Reference a fixture with `concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/n
 
 ## Ask what a passing test proved
 
-A test that passes has not necessarily checked anything. Before you trust one, ask what it compared and against what. Five failure modes come up often enough in this codebase to be worth naming. The first three produce a pass that looks exactly like a real one, the fourth produces a real finding that looks like noise, and the fifth produces a failure where nothing is wrong.
+A test that passes has not necessarily checked anything. Before you trust one, ask what it compared and against what. Six failure modes come up often enough in this codebase to be worth naming. The first three produce a pass that looks exactly like a real one, the fourth produces a real finding that looks like noise, the fifth produces a failure where nothing is wrong, and the sixth reaches its subject and is waved through by it.
 
 ### The test repeats the code's mistake
 
@@ -92,6 +92,20 @@ A list of labels the typed views deliberately stop writing needs a guard, becaus
 The remedy is to derive the guard from the invariant that should hold afterwards, not from the state that holds now. Here the invariant is "no real file carries this label", which is a fact about the corpus alone and unaffected by what we write, so the guard asks the corpus directly and keeps meaning the same thing on both sides of the change.
 
 This one was caught immediately because it was total: all fifteen labels in the first batch failed at once, which is obviously a broken check rather than fifteen broken fields. **The dangerous version is partial.** Had the list covered a mix of labels, some already omitted and some not, a handful of reds would have looked like findings, and findings get explained.
+
+### The subject is reached and exempts itself
+
+The second mode is about a check that never arrives. This one arrives, counts the arrival, and then compares nothing, because the entry it reached opts out.
+
+`FieldSchema::absent` records what the engine holds for a missing field, and the reader guard compares each reader's fallback against it. Entries carrying `Unexamined` are skipped, deliberately: nobody has read the page, so there is no constant to compare and failing them would report unread pages as reader defects.
+
+The effect is not "unknown". It is **exempt from every guard**. An unpopulated declaration and a verified-correct one are indistinguishable at the point where it matters, and the entry is still walked, still counted as reached, and still passes the coverage assertion that exists to catch checks which stop short. The arrival counter cannot tell the difference between comparing something and being waved through.
+
+Thirteen saved-form script hooks and two trap fields read empty where the engine holds `"default"` and an armed flag. The guard covering them had a test named after that exact type, a comment about saved-form fallbacks, and green results throughout. Populating the declarations from the audit pages made all nine remaining defects fail on the next run, without touching the guard.
+
+**A skip condition on the data is a coverage hole that reports as coverage.** Count what a check actually compared, not what it visited, and treat any per-entry opt-out as a bucket to be reported rather than a state to be skipped past.
+
+The inversion is worth stating with it. Ranking this work by how often a fallback fires in the corpus put the saved forms last, because their fallbacks never fire: the engine's saver writes saved objects exhaustively, and all 22 fields are present on all 7,148 saved door entries. So the population with no corpus evidence is the one where documentation is the only oracle that will ever exist, and a firing-rate ranking sends it to the back of the queue. **A fallback no corpus can reach is not low priority, it is un-falsifiable by measurement**, and it needs the reading rather than less of it.
 
 ### Break it on purpose before you rely on it
 

@@ -436,7 +436,7 @@ const DIVERGENT: &[Divergence] = &[
 ///
 /// Not pinned, because nothing has contradicted the single opinion and
 /// asserting it would record an unverified claim as a checked one.
-const UNOPPOSED: usize = 117;
+const UNOPPOSED: usize = 111;
 
 /// Labels with several copies and no opinion on any of them.
 const NONE_EXAMINED: usize = 44;

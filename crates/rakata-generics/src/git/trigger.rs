@@ -11,7 +11,10 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
-use crate::shared::{GitTriggerPoint, ObjectId, SavedPortrait, PORTRAIT_ID_USE_RESREF};
+use crate::shared::{
+    GitTriggerPoint, ObjectId, SavedPortrait, PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED,
+    TRAP_TYPE_ABSENT,
+};
 
 /// A trigger instance placed in the area (struct type 1).
 ///
@@ -401,7 +404,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::ResRef,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
         constraint: None,
     },
@@ -410,7 +413,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::ResRef,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
         constraint: None,
     },
@@ -419,7 +422,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::ResRef,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
         constraint: None,
     },
@@ -449,7 +452,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::ResRef,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
         constraint: None,
     },
@@ -458,7 +461,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::ResRef,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
         constraint: None,
     },
@@ -467,7 +470,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::ResRef,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
         constraint: None,
     },
@@ -476,7 +479,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::ResRef,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
         constraint: None,
     },
@@ -494,7 +497,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt8,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
         constraint: None,
     },
@@ -503,7 +506,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt8,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
         constraint: None,
     },
@@ -512,7 +515,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt8,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
         constraint: None,
     },
@@ -521,7 +524,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt8,
         life: FieldLife::Live,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Constructed(DefaultValue::UInt8(255), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
         constraint: None,
     },
@@ -698,16 +701,24 @@ impl SavedTrigger {
 
             trap_detectable: get_bool(structure, "TrapDetectable").unwrap_or(false),
             trap_disarmable: get_bool(structure, "TrapDisarmable").unwrap_or(false),
-            trap_one_shot: get_bool(structure, "TrapOneShot").unwrap_or(false),
-            trap_type: get_u8(structure, "TrapType").unwrap_or(0),
+            trap_one_shot: get_bool(structure, "TrapOneShot").unwrap_or(true),
+            trap_type: get_u8(structure, "TrapType").unwrap_or(TRAP_TYPE_ABSENT),
 
-            on_click: get_resref(structure, "OnClick").unwrap_or_default(),
-            on_disarm: get_resref(structure, "OnDisarm").unwrap_or_default(),
-            on_trap_triggered: get_resref(structure, "OnTrapTriggered").unwrap_or_default(),
-            script_heartbeat: get_resref(structure, "ScriptHeartbeat").unwrap_or_default(),
-            script_on_enter: get_resref(structure, "ScriptOnEnter").unwrap_or_default(),
-            script_on_exit: get_resref(structure, "ScriptOnExit").unwrap_or_default(),
-            script_user_define: get_resref(structure, "ScriptUserDefine").unwrap_or_default(),
+            // Seeded, not empty, and armed, not zero. `CSWSArea::LoadTriggers`
+            // constructs every placed trigger before it looks at whether a
+            // template applies, and `LoadTrigger` takes no caller-context
+            // parameter, so the save-instance path resolves these to the same
+            // constructed values the blueprint path does. `TrapDetectable` and
+            // `TrapDisarmable` stay `false`: the constructor arms them and each
+            // read stamps `0` over it, on both paths alike.
+            on_click: get_resref(structure, "OnClick").unwrap_or(SCRIPT_SLOT_SEED),
+            on_disarm: get_resref(structure, "OnDisarm").unwrap_or(SCRIPT_SLOT_SEED),
+            on_trap_triggered: get_resref(structure, "OnTrapTriggered").unwrap_or(SCRIPT_SLOT_SEED),
+            script_heartbeat: get_resref(structure, "ScriptHeartbeat").unwrap_or(SCRIPT_SLOT_SEED),
+            script_on_enter: get_resref(structure, "ScriptOnEnter").unwrap_or(SCRIPT_SLOT_SEED),
+            script_on_exit: get_resref(structure, "ScriptOnExit").unwrap_or(SCRIPT_SLOT_SEED),
+            script_user_define: get_resref(structure, "ScriptUserDefine")
+                .unwrap_or(SCRIPT_SLOT_SEED),
         }
     }
 

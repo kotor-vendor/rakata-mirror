@@ -3,28 +3,21 @@
 //! LTR resources store third-order Markov probability tables used by KotOR
 //! name generation.
 //!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (9 bytes)             |
-//! +------------------------------+ 0x0009
-//! | Singles block                |
-//! | 3 * 28 * f32                 |
-//! +------------------------------+
-//! | Doubles blocks               |
-//! | 28 * (3 * 28 * f32)          |
-//! +------------------------------+
-//! | Triples blocks               |
-//! | 28 * 28 * (3 * 28 * f32)     |
-//! +------------------------------+
-//! ```
+//! ## Shape of the container
 //!
-//! ## Header (9 bytes)
-//! ```text
-//! 0x00..0x04  magic         "LTR "
-//! 0x04..0x08  version       "V1.0"
-//! 0x08..0x09  letter_count  (u8, KotOR expects 28)
-//! ```
+//! A 9-byte header, then three probability blocks of first, second and third
+//! Markov order. Nothing points anywhere: every size falls out of the header's
+//! `letter_count`, so the whole file is positional.
+//!
+//! The recurring factor of three is position within a name -- start, middle and
+//! end each carry their own distribution. At KotOR's 28 letters the blocks are
+//! `3 x 28`, `28 x (3 x 28)` and `28 x 28 x (3 x 28)` floats, which makes every
+//! file exactly 273,177 bytes. The engine closes its read by asserting the final
+//! offset equals the buffer length, so there is no slack: a file a byte off is
+//! rejected rather than partially accepted.
+//!
+//! Byte-level field maps live in `docs/src/formats/text/ltr.md`, with the
+//! engine's own load sequence.
 
 mod reader;
 mod writer;

@@ -153,7 +153,7 @@ fn saved_doors_carry_state_worth_reading() {
         if door.locked {
             locked += 1;
         }
-        if door.trap.trap_type != 0 {
+        if door.trap.core.trap_type != 0 {
             trapped += 1;
         }
         if !door.linked_to.is_empty() {

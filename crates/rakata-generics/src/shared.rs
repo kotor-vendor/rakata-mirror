@@ -73,23 +73,39 @@ impl From<ObjectId> for u32 {
     }
 }
 
-/// Shared trap configuration block used by door/placeable/trap-like templates.
+/// The four trap fields every trap-bearing type writes.
+///
+/// Split out of [`TrapSettings`] because a saved trigger writes exactly these
+/// and none of `TrapDetectDC`, `DisarmDC` or `TrapFlag`. Before the split it
+/// could not use the shared block at all, since writing the block back would
+/// have put three fields on a trigger the engine never puts there, so it
+/// carried the four as loose fields with hand-written fallbacks instead. One
+/// of those fallbacks read `TrapType` as `0`, a real `traps.2da` row, where
+/// the sentinel is `0xFF`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct TrapSettings {
+pub struct TrapCore {
     /// Trap-detectable flag (`TrapDetectable`).
     pub detectable: bool,
-    /// Trap detect DC (`TrapDetectDC`).
-    pub detect_dc: u8,
     /// Trap-disarmable flag (`TrapDisarmable`).
     pub disarmable: bool,
-    /// Trap disarm DC (`DisarmDC`).
-    pub disarm_dc: u8,
-    /// Trap flag (`TrapFlag`).
-    pub flag: u8,
     /// Trap one-shot flag (`TrapOneShot`).
     pub one_shot: bool,
     /// Trap type (`TrapType`).
     pub trap_type: u8,
+}
+
+/// The full trap block: the shared core plus the three fields only doors and
+/// placeables write.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TrapSettings {
+    /// The four fields every trap-bearing type writes.
+    pub core: TrapCore,
+    /// Trap detect DC (`TrapDetectDC`).
+    pub detect_dc: u8,
+    /// Trap disarm DC (`DisarmDC`).
+    pub disarm_dc: u8,
+    /// Trap flag (`TrapFlag`).
+    pub flag: u8,
 }
 
 /// The `PortraitId` value that hands control back to the `Portrait` resref.
@@ -180,11 +196,13 @@ impl TrapDefaults {
     };
 }
 
-impl TrapSettings {
-    /// Builds trap settings from caller-provided field readers.
+impl TrapCore {
+    /// Builds the shared trap core from caller-provided field readers.
     ///
     /// `defaults` is the calling loader's own absent-field behaviour; see
-    /// [`TrapDefaults`] for why it cannot be one shared set.
+    /// [`TrapDefaults`] for why it cannot be one shared set. `TrapType` needs
+    /// no per-consumer default because every loader resolves an absent one to
+    /// the same sentinel.
     pub(crate) fn read<FBool, FU8>(
         defaults: TrapDefaults,
         mut get_bool: FBool,
@@ -196,27 +214,52 @@ impl TrapSettings {
     {
         Self {
             detectable: get_bool("TrapDetectable").unwrap_or(defaults.detectable),
-            detect_dc: get_u8("TrapDetectDC").unwrap_or(0),
             disarmable: get_bool("TrapDisarmable").unwrap_or(defaults.disarmable),
-            disarm_dc: get_u8("DisarmDC").unwrap_or(0),
-            flag: get_u8("TrapFlag").unwrap_or(0),
             one_shot: get_bool("TrapOneShot").unwrap_or(defaults.one_shot),
             trap_type: get_u8("TrapType").unwrap_or(TRAP_TYPE_ABSENT),
         }
     }
 
-    /// Writes trap settings via caller-provided upsert callback.
+    /// Writes the shared trap core via caller-provided upsert callback.
     pub(crate) fn write<FUpsert>(&self, mut upsert: FUpsert)
     where
         FUpsert: FnMut(&str, GffValue),
     {
         upsert("TrapDetectable", GffValue::UInt8(u8::from(self.detectable)));
-        upsert("TrapDetectDC", GffValue::UInt8(self.detect_dc));
         upsert("TrapDisarmable", GffValue::UInt8(u8::from(self.disarmable)));
-        upsert("DisarmDC", GffValue::UInt8(self.disarm_dc));
-        upsert("TrapFlag", GffValue::UInt8(self.flag));
         upsert("TrapOneShot", GffValue::UInt8(u8::from(self.one_shot)));
         upsert("TrapType", GffValue::UInt8(self.trap_type));
+    }
+}
+
+impl TrapSettings {
+    /// Builds the full trap block from caller-provided field readers.
+    pub(crate) fn read<FBool, FU8>(
+        defaults: TrapDefaults,
+        mut get_bool: FBool,
+        mut get_u8: FU8,
+    ) -> Self
+    where
+        FBool: FnMut(&str) -> Option<bool>,
+        FU8: FnMut(&str) -> Option<u8>,
+    {
+        Self {
+            core: TrapCore::read(defaults, &mut get_bool, &mut get_u8),
+            detect_dc: get_u8("TrapDetectDC").unwrap_or(0),
+            disarm_dc: get_u8("DisarmDC").unwrap_or(0),
+            flag: get_u8("TrapFlag").unwrap_or(0),
+        }
+    }
+
+    /// Writes the full trap block via caller-provided upsert callback.
+    pub(crate) fn write<FUpsert>(&self, mut upsert: FUpsert)
+    where
+        FUpsert: FnMut(&str, GffValue),
+    {
+        self.core.write(&mut upsert);
+        upsert("TrapDetectDC", GffValue::UInt8(self.detect_dc));
+        upsert("DisarmDC", GffValue::UInt8(self.disarm_dc));
+        upsert("TrapFlag", GffValue::UInt8(self.flag));
     }
 }
 

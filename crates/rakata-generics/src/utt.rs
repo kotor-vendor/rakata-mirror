@@ -22,8 +22,8 @@ use crate::gff_helpers::{
     upsert_field, upsert_unless_default, upsert_unless_empty,
 };
 use crate::shared::{
-    GitTriggerPoint, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED,
-    TRAP_TYPE_ABSENT,
+    GitTriggerPoint, TrapCore, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF,
+    SCRIPT_SLOT_SEED, TRAP_TYPE_ABSENT,
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -159,25 +159,27 @@ impl Utt {
     /// Returns trap-related settings as a shared typed block.
     pub fn trap_settings(&self) -> TrapSettings {
         TrapSettings {
-            detectable: self.trap_detectable,
+            core: TrapCore {
+                detectable: self.trap_detectable,
+                disarmable: self.trap_disarmable,
+                one_shot: self.trap_one_shot,
+                trap_type: self.trap_type,
+            },
             detect_dc: self.trap_detect_dc,
-            disarmable: self.trap_disarmable,
             disarm_dc: self.trap_disarm_dc,
             flag: u8::from(self.is_trap),
-            one_shot: self.trap_one_shot,
-            trap_type: self.trap_type,
         }
     }
 
     /// Applies trap-related settings from a shared typed block.
     pub fn set_trap_settings(&mut self, trap: TrapSettings) {
-        self.trap_detectable = trap.detectable;
+        self.trap_detectable = trap.core.detectable;
         self.trap_detect_dc = trap.detect_dc;
-        self.trap_disarmable = trap.disarmable;
+        self.trap_disarmable = trap.core.disarmable;
         self.trap_disarm_dc = trap.disarm_dc;
         self.is_trap = trap.flag != 0;
-        self.trap_one_shot = trap.one_shot;
-        self.trap_type = trap.trap_type;
+        self.trap_one_shot = trap.core.one_shot;
+        self.trap_type = trap.core.trap_type;
     }
 
     /// Builds typed UTT data from a parsed GFF container.
@@ -222,13 +224,13 @@ impl Utt {
             highlight_height: get_f32(root, "HighlightHeight").unwrap_or(0.0),
             key_name: get_string(root, "KeyName").unwrap_or_default(),
             type_id: get_i32(root, "Type").unwrap_or(0),
-            trap_detectable: trap.detectable,
+            trap_detectable: trap.core.detectable,
             trap_detect_dc: trap.detect_dc,
-            trap_disarmable: trap.disarmable,
+            trap_disarmable: trap.core.disarmable,
             trap_disarm_dc: trap.disarm_dc,
             is_trap: trap.flag != 0,
-            trap_one_shot: trap.one_shot,
-            trap_type: trap.trap_type,
+            trap_one_shot: trap.core.one_shot,
+            trap_type: trap.core.trap_type,
             on_disarm: get_resref(root, "OnDisarm").unwrap_or(SCRIPT_SLOT_SEED),
             on_trap_triggered: get_resref(root, "OnTrapTriggered").unwrap_or(SCRIPT_SLOT_SEED),
             on_click: get_resref(root, "OnClick").unwrap_or(SCRIPT_SLOT_SEED),

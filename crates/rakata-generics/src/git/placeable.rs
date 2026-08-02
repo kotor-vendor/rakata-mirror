@@ -1091,6 +1091,7 @@ impl SavedPlaceable {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::TrapCore;
 
     fn sample() -> SavedPlaceable {
         SavedPlaceable {
@@ -1107,8 +1108,11 @@ mod tests {
             locked: true,
             open_lock_dc: 20,
             trap: TrapSettings {
-                detectable: true,
-                trap_type: 2,
+                core: TrapCore {
+                    detectable: true,
+                    trap_type: 2,
+                    ..TrapCore::default()
+                },
                 ..TrapSettings::default()
             },
             on_open: ResRef::new("k_plc_open").expect("valid resref"),

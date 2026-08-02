@@ -1063,6 +1063,7 @@ impl SavedDoor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::TrapCore;
 
     fn sample() -> SavedDoor {
         SavedDoor {
@@ -1080,9 +1081,12 @@ mod tests {
             open_lock_dc: 25,
             key_name: "sec_key".to_string(),
             trap: TrapSettings {
-                detectable: true,
+                core: TrapCore {
+                    detectable: true,
+                    trap_type: 4,
+                    ..TrapCore::default()
+                },
                 detect_dc: 15,
-                trap_type: 4,
                 ..TrapSettings::default()
             },
             linked_to: "wp_exit".to_string(),

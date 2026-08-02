@@ -12,8 +12,8 @@ use crate::gff_helpers::{
     upsert_field,
 };
 use crate::shared::{
-    GitTriggerPoint, ObjectId, SavedPortrait, PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED,
-    TRAP_TYPE_ABSENT,
+    GitTriggerPoint, ObjectId, SavedPortrait, TrapCore, TrapDefaults, PORTRAIT_ID_USE_RESREF,
+    SCRIPT_SLOT_SEED,
 };
 
 /// A trigger instance placed in the area (struct type 1).
@@ -622,14 +622,12 @@ pub struct SavedTrigger {
     /// Consume the key on use (`AutoRemoveKey`).
     pub auto_remove_key: bool,
 
-    /// Trap can be spotted (`TrapDetectable`).
-    pub trap_detectable: bool,
-    /// Trap can be disarmed (`TrapDisarmable`).
-    pub trap_disarmable: bool,
-    /// Trap fires once and is spent (`TrapOneShot`).
-    pub trap_one_shot: bool,
-    /// Trap row (`TrapType`).
-    pub trap_type: u8,
+    /// The four trap fields a trigger writes.
+    ///
+    /// [`TrapCore`] rather than [`TrapSettings`](crate::shared::TrapSettings)
+    /// because a trigger writes none of `TrapDetectDC`, `DisarmDC` or
+    /// `TrapFlag`, which is what the core was split out for.
+    pub trap: TrapCore,
 
     /// `OnClick`.
     pub on_click: ResRef,
@@ -699,10 +697,11 @@ impl SavedTrigger {
             key_name: get_string(structure, "KeyName").unwrap_or_default(),
             auto_remove_key: get_bool(structure, "AutoRemoveKey").unwrap_or(false),
 
-            trap_detectable: get_bool(structure, "TrapDetectable").unwrap_or(false),
-            trap_disarmable: get_bool(structure, "TrapDisarmable").unwrap_or(false),
-            trap_one_shot: get_bool(structure, "TrapOneShot").unwrap_or(true),
-            trap_type: get_u8(structure, "TrapType").unwrap_or(TRAP_TYPE_ABSENT),
+            trap: TrapCore::read(
+                TrapDefaults::TRIGGER,
+                |label| get_bool(structure, label),
+                |label| get_u8(structure, label),
+            ),
 
             // Seeded, not empty, and armed, not zero. `CSWSArea::LoadTriggers`
             // constructs every placed trigger before it looks at whether a
@@ -802,22 +801,8 @@ impl SavedTrigger {
             GffValue::UInt8(self.auto_remove_key.into()),
         );
 
-        upsert_field(
-            &mut s,
-            "TrapDetectable",
-            GffValue::UInt8(self.trap_detectable.into()),
-        );
-        upsert_field(
-            &mut s,
-            "TrapDisarmable",
-            GffValue::UInt8(self.trap_disarmable.into()),
-        );
-        upsert_field(
-            &mut s,
-            "TrapOneShot",
-            GffValue::UInt8(self.trap_one_shot.into()),
-        );
-        upsert_field(&mut s, "TrapType", GffValue::UInt8(self.trap_type));
+        self.trap
+            .write(|label, value| upsert_field(&mut s, label, value));
 
         upsert_field(&mut s, "OnClick", GffValue::ResRef(self.on_click));
         upsert_field(&mut s, "OnDisarm", GffValue::ResRef(self.on_disarm));
@@ -875,8 +860,11 @@ mod tests {
             ],
             linked_to: "wp_arrive".to_string(),
             load_screen_id: 3,
-            trap_detectable: true,
-            trap_type: 9,
+            trap: TrapCore {
+                detectable: true,
+                trap_type: 9,
+                ..TrapCore::default()
+            },
             script_on_enter: ResRef::new("k_trg_enter").expect("valid resref"),
             ..SavedTrigger::default()
         }

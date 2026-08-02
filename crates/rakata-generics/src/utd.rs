@@ -24,8 +24,8 @@ use crate::gff_helpers::{
     get_u8, upsert_field, upsert_unless_default,
 };
 use crate::shared::{
-    CommonTrapScripts, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED,
-    TRAP_TYPE_ABSENT,
+    CommonTrapScripts, TrapCore, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF,
+    SCRIPT_SLOT_SEED, TRAP_TYPE_ABSENT,
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -254,25 +254,27 @@ impl Utd {
     /// Returns trap-related settings as a shared typed block.
     pub fn trap_settings(&self) -> TrapSettings {
         TrapSettings {
-            detectable: self.trap_detectable,
+            core: TrapCore {
+                detectable: self.trap_detectable,
+                disarmable: self.trap_disarmable,
+                one_shot: self.trap_one_shot,
+                trap_type: self.trap_type,
+            },
             detect_dc: self.trap_detect_dc,
-            disarmable: self.trap_disarmable,
             disarm_dc: self.trap_disarm_dc,
             flag: self.trap_flag,
-            one_shot: self.trap_one_shot,
-            trap_type: self.trap_type,
         }
     }
 
     /// Applies trap-related settings from a shared typed block.
     pub fn set_trap_settings(&mut self, trap: TrapSettings) {
-        self.trap_detectable = trap.detectable;
+        self.trap_detectable = trap.core.detectable;
         self.trap_detect_dc = trap.detect_dc;
-        self.trap_disarmable = trap.disarmable;
+        self.trap_disarmable = trap.core.disarmable;
         self.trap_disarm_dc = trap.disarm_dc;
         self.trap_flag = trap.flag;
-        self.trap_one_shot = trap.one_shot;
-        self.trap_type = trap.trap_type;
+        self.trap_one_shot = trap.core.one_shot;
+        self.trap_type = trap.core.trap_type;
     }
 
     /// Returns the common trap-script hooks as a shared typed bundle.
@@ -391,13 +393,13 @@ impl Utd {
             portrait_id: get_u16(root, "PortraitId").unwrap_or(PORTRAIT_ID_USE_RESREF),
             portrait: get_resref(root, "Portrait").unwrap_or_default(),
             palette_id: get_u8(root, "PaletteID").unwrap_or(0),
-            trap_detectable: trap.detectable,
+            trap_detectable: trap.core.detectable,
             trap_detect_dc: trap.detect_dc,
-            trap_disarmable: trap.disarmable,
+            trap_disarmable: trap.core.disarmable,
             trap_disarm_dc: trap.disarm_dc,
             trap_flag: trap.flag,
-            trap_one_shot: trap.one_shot,
-            trap_type: trap.trap_type,
+            trap_one_shot: trap.core.one_shot,
+            trap_type: trap.core.trap_type,
             on_closed: common_scripts.on_closed,
             on_damaged: common_scripts.on_damaged,
             on_death: common_scripts.on_death,

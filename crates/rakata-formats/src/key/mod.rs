@@ -5,53 +5,28 @@
 //! - which BIF file contains the resource, and
 //! - which entry inside that BIF file to load.
 //!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (64 bytes)            |
-//! +------------------------------+ file_table_offset
-//! | BIF file table               |
-//! | 12 bytes * bif_count         |
-//! +------------------------------+ filename table (from file entries)
-//! | BIF filenames                |
-//! | variable-size strings        |
-//! +------------------------------+ key_table_offset
-//! | Resource key table           |
-//! | 22 bytes * key_count         |
-//! +------------------------------+
-//! ```
+//! ## Shape of the container
 //!
-//! ## BIF File Entry (12 bytes)
-//! ```text
-//! 0x00..0x04  file_size       (u32)
-//! 0x04..0x08  filename_offset (u32)
-//! 0x08..0x0A  filename_size   (u16)
-//! 0x0A..0x0C  drives          (u16)
-//! ```
+//! A fixed 64-byte header, a BIF file table and a key table each located by
+//! their own header offset, and a region of BIF filenames that is not a located
+//! block at all: every file entry carries its own offset and length into it, so
+//! the strings are addressed one at a time.
 //!
-//! ## Key Entry (22 bytes)
-//! ```text
-//! 0x00..0x10  resref[16]      (null padded)
-//! 0x10..0x12  type_id         (u16)
-//! 0x12..0x16  resource_id     (u32)
-//! ```
+//! ## Resolving a resource
 //!
-//! ## Header (64 bytes)
-//! ```text
-//! 0x00..0x04  magic             ("KEY ")
-//! 0x04..0x08  version           ("V1  " or "V1.1")
-//! 0x08..0x0C  bif_count         (u32)
-//! 0x0C..0x10  key_count         (u32)
-//! 0x10..0x14  file_table_offset (u32)
-//! 0x14..0x18  key_table_offset  (u32)
-//! 0x18..0x1C  build_year        (u32, years since 1900)
-//! 0x1C..0x20  build_day         (u32, day of year)
-//! 0x20..0x40  reserved          (32 bytes, preserved verbatim)
-//! ```
+//! The `resource_id` on a key entry is two numbers packed into one word, and
+//! unpacking it is the whole job of this format:
 //!
-//! `resource_id` bit layout:
-//! - bits 31..20: BIF index
-//! - bits 19..0: resource index within that BIF
+//! - bits `31..20` index the BIF file table
+//! - bits `19..0` index the resource within that BIF
+//!
+//! So a lookup is: match the resref and type in the key table, split the
+//! `resource_id`, pick the BIF with the high bits and the entry inside it with
+//! the low bits. That split is also where the format's ceilings come from,
+//! 4,096 BIFs and about a million resources in each.
+//!
+//! Byte-level field maps for the header, the file entry and the key entry live
+//! in `docs/src/formats/archives/key.md`, with the engine's own load sequence.
 
 mod reader;
 mod writer;

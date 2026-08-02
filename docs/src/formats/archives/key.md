@@ -10,6 +10,63 @@ Think of the KEY file as the absolute master table of contents governing the ent
 | **Type** | Archive Global Index |
 | **Rust Reference** | [View `rakata_formats::Key` in Rustdocs](/rakata/api/rakata_formats/key/) |
 
+## File Layout
+
+Four blocks, and only three of them are found the usual way. The header sits at `0x00`, the BIF file table and the key table are each located by their own header offset, and the BIF filenames are not a located block at all -- every file entry carries its own offset and length pointing into the filename region, so the strings are addressed individually rather than as a table.
+
+| Block | Size | Located by |
+|---|---|---|
+| **Header** | 64 bytes | Always at `0x00` |
+| **BIF file table** | 12 bytes per BIF | `file_table_offset` |
+| **BIF filenames** | variable | Each file entry's own `filename_offset` and `filename_size` |
+| **Key table** | 22 bytes per key | `key_table_offset` |
+
+### Header (64 bytes)
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `0x00` | `magic` | fourcc | `KEY `, trailing space included. |
+| `0x04` | `version` | fourcc | `V1  ` -- two trailing spaces. See the version note below. |
+| `0x08` | `bif_count` | `u32` | |
+| `0x0C` | `key_count` | `u32` | |
+| `0x10` | `file_table_offset` | `u32` | |
+| `0x14` | `key_table_offset` | `u32` | |
+| `0x18` | `build_year` | `u32` | Years since 1900. |
+| `0x1C` | `build_day` | `u32` | Day of the year. |
+| `0x20` | reserved | 32 bytes | Preserved verbatim on round-trip. |
+
+### BIF File Entry (12 bytes each)
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `0x00` | `file_size` | `u32` | Size of the BIF this entry names. |
+| `0x04` | `filename_offset` | `u32` | Absolute, from the start of the KEY. |
+| `0x08` | `filename_size` | `u16` | |
+| `0x0A` | `drives` | `u16` | A bitfield naming which install medium holds the BIF. Nothing in the audits below traces what `swkotor.exe` does with it, so treat it as unexamined rather than inert. |
+
+### Key Entry (22 bytes each)
+
+| Offset | Field | Type |
+|---|---|---|
+| `0x00` | `resref` | `char[16]`, null-padded |
+| `0x10` | `type_id` | `u16` |
+| `0x12` | `resource_id` | `u32` |
+
+### The `resource_id` bitmask
+
+This is the whole point of the format, and it is what the engine's payload mapping below is tearing apart. A `resource_id` is not an index into anything on its own -- it is two numbers packed into one word:
+
+| Bits | Meaning |
+|---|---|
+| `31..20` | Index into the BIF file table |
+| `19..0` | Index of the resource *within* that BIF |
+
+So resolving a resource is: find the key entry by resref and type, split its `resource_id`, use the high twelve bits to pick a BIF from the file table, and the low twenty bits to pick an entry inside it. That split also sets the format's ceilings, 4,096 BIFs and roughly a million resources in any one of them, neither of which a real install comes close to.
+
+> [!NOTE]
+> **The version field has two trailing spaces**
+> It is `V1  `, not `V1.0`. A `V1.1` constant exists in our reader and is accepted only in compatibility mode; the canonical K1 mode takes `V1  ` alone, matching the engine. As the audit below records, there is no `V1.1` branch anywhere in vanilla K1 and it is not established that such a file exists at all.
+
 ## Data Model Structure
 
 The `rakata-formats` crate evaluates the `.key` file as the holy grail mapping for global engine initialization.

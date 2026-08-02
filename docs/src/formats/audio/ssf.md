@@ -6,9 +6,33 @@ Sound sets map specific generic triggers (e.g. "Battle Cry", "Agony", "Selected"
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.ssf` |
-| **Magic Signature** | None |
+| **Magic Signature** | `SSF ` / `V1.1` |
 | **Type** | Enum-String Mapping |
 | **Rust Reference** | [View `rakata_formats::Ssf` in Rustdocs](/rakata/api/rakata_formats/ssf/) |
+
+### File Layout
+
+The smallest container in the set: a 12-byte header and a table of 32-bit `StrRef` values, with the table located by an offset rather than assumed to follow the header.
+
+| Block | Size | Located by |
+|---|---|---|
+| **Header** | 12 bytes | Always at `0x00` |
+| **Sound table** | 4 bytes per slot, 28 slots | `sound_table_offset`, in practice always `12` |
+| **Trailing reserved entries** | 4 bytes each | Whatever follows the 28 slots |
+
+#### Header (12 bytes)
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `0x00` | `magic` | fourcc | `SSF `, trailing space included. |
+| `0x04` | `version` | fourcc | `V1.1`. |
+| `0x08` | `sound_table_offset` | `u32` | Distance to the table. Always `12` in practice, meaning the table abuts the header. |
+
+Each slot is a single `i32` holding a [TLK](../text/tlk.md) string reference, and the slot's *position* is its meaning: slot 1 is always Battle Cry, slot 2 always Agony, and so on down a fixed list of 28 hardcoded character actions. An unset slot carries `-1` (`0xFFFFFFFF`) rather than `0`, which matters because `0` is a perfectly valid `StrRef`.
+
+> [!NOTE]
+> **The trailing entries are matched to a community tool, not to the engine**
+> Real files carry extra `-1` values after the 28 slots. Rakata emits twelve of them, a count taken from what the PyKotor writer produces rather than from the engine or from a survey of vanilla files. Nobody has counted what shipped data actually carries, and nothing establishes what the engine does with the region. Treat the twelve as a compatibility convention rather than as a property of the format.
 
 ### Data Model Structure
 

@@ -3,32 +3,16 @@
 //! SSF (sound set file) resources map predefined sound-event slots to TLK
 //! string references (`StrRef`).
 //!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (12 bytes)            |
-//! +------------------------------+ sound_table_offset (typically 12)
-//! | Sound table                  |
-//! | 28 * int32 strrefs           |
-//! +------------------------------+ optional trailing entries
-//! | Reserved/extra table values  |
-//! | (usually 12 * -1)            |
-//! +------------------------------+
-//! ```
+//! ## Shape of the container
 //!
-//! ## Header (12 bytes)
-//! ```text
-//! 0x00..0x04  magic              "SSF "
-//! 0x04..0x08  version            "V1.1"
-//! 0x08..0x0C  sound_table_offset (u32)
-//! ```
+//! A 12-byte header, then 28 `i32` slots located by `sound_table_offset`, then
+//! trailing reserved values. A slot's position is its meaning -- the list of 28
+//! character actions is fixed and hardcoded -- and an unset slot holds `-1`
+//! rather than `0`, since `0` is a valid `StrRef`.
 //!
-//! ## Sound Table Entry (4 bytes)
-//! ```text
-//! 0x00..0x04  strref (int32)
-//! ```
-//!
-//! A value of `-1` indicates an unset/absent sound for that slot.
+//! Byte-level field maps live in `docs/src/formats/audio/ssf.md`, with the
+//! engine's own load sequence and a note on the trailing entries, whose count
+//! we match to a community tool rather than to anything measured.
 
 mod reader;
 mod writer;

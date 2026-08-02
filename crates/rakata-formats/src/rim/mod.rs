@@ -3,38 +3,21 @@
 //! RIM is a compact resource archive format used by KotOR module assets.
 //! This module implements strict parsing plus deterministic serialization.
 //!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (120 bytes)           |
-//! +------------------------------+ keys_offset
-//! | Key table                    |
-//! | 32 bytes * entry_count       |
-//! +------------------------------+ offsets from key entries
-//! | Resource payload blob        |
-//! | (concatenated file data)     |
-//! +------------------------------+
-//! ```
+//! ## Shape of the container
 //!
-//! ## Header (120 bytes)
-//! ```text
-//! 0x00..0x04  magic          ("RIM ")
-//! 0x04..0x08  version        ("V1.0")
-//! 0x08..0x0C  reserved_0x08  (u32, preserved verbatim)
-//! 0x0C..0x10  entry_count    (u32)
-//! 0x10..0x14  keys_offset    (u32)
-//! 0x14..0x18  reserved_0x14  (u32, preserved verbatim)
-//! 0x18..0x78  reserved_0x18  (96 bytes, preserved verbatim)
-//! ```
+//! A fixed 120-byte header, one key table located by `keys_offset`, and the
+//! payload. Each key entry carries its own `data_offset` and `data_size`, so
+//! the payload is addressed per entry rather than as a block.
 //!
-//! ## Key Entry (32 bytes)
-//! ```text
-//! 0x00..0x10  resref[16]   (null padded)
-//! 0x10..0x14  type_id      (u32; validated to u16 range)
-//! 0x14..0x18  resource_id  (u32)
-//! 0x18..0x1C  data_offset  (u32)
-//! 0x1C..0x20  data_size    (u32)
-//! ```
+//! The single table is what makes a RIM leaner than an [`ERF`](crate::erf): an
+//! ERF splits the same bookkeeping across two parallel tables, one naming each
+//! resource and one locating it, while a RIM entry does both at once. There is
+//! no localized string block and no description either.
+//!
+//! Three reserved regions round-trip verbatim, the largest being 96 bytes at
+//! the tail of the header. Byte-level field maps for the header and the key
+//! entry live in `docs/src/formats/archives/rim.md`, with the engine's own
+//! load sequence.
 
 mod index;
 mod layout;

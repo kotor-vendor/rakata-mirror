@@ -11,7 +11,9 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i16, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
-use crate::shared::{ObjectId, SavedPortrait, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF};
+use crate::shared::{
+    ObjectId, SavedPortrait, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED,
+};
 
 /// A door instance placed in the area (struct type 8).
 ///
@@ -907,21 +909,26 @@ impl SavedDoor {
 
             conversation: get_resref(structure, "Conversation").unwrap_or_default(),
 
-            on_click: get_resref(structure, "OnClick").unwrap_or_default(),
-            on_closed: get_resref(structure, "OnClosed").unwrap_or_default(),
-            on_damaged: get_resref(structure, "OnDamaged").unwrap_or_default(),
-            on_death: get_resref(structure, "OnDeath").unwrap_or_default(),
-            on_dialog: get_resref(structure, "OnDialog").unwrap_or_default(),
-            on_disarm: get_resref(structure, "OnDisarm").unwrap_or_default(),
-            on_fail_to_open: get_resref(structure, "OnFailToOpen").unwrap_or_default(),
-            on_heartbeat: get_resref(structure, "OnHeartbeat").unwrap_or_default(),
-            on_lock: get_resref(structure, "OnLock").unwrap_or_default(),
-            on_melee_attacked: get_resref(structure, "OnMeleeAttacked").unwrap_or_default(),
-            on_open: get_resref(structure, "OnOpen").unwrap_or_default(),
-            on_spell_cast_at: get_resref(structure, "OnSpellCastAt").unwrap_or_default(),
-            on_trap_triggered: get_resref(structure, "OnTrapTriggered").unwrap_or_default(),
-            on_unlock: get_resref(structure, "OnUnlock").unwrap_or_default(),
-            on_user_defined: get_resref(structure, "OnUserDefined").unwrap_or_default(),
+            // Seeded, not empty. `CSWSArea::LoadDoors` runs every placed
+            // door through the real constructor before it looks at
+            // `UseTemplates`, so a save-restored door starts from the same
+            // object a templated one does, with all fifteen script slots
+            // already holding the literal `default`.
+            on_click: get_resref(structure, "OnClick").unwrap_or(SCRIPT_SLOT_SEED),
+            on_closed: get_resref(structure, "OnClosed").unwrap_or(SCRIPT_SLOT_SEED),
+            on_damaged: get_resref(structure, "OnDamaged").unwrap_or(SCRIPT_SLOT_SEED),
+            on_death: get_resref(structure, "OnDeath").unwrap_or(SCRIPT_SLOT_SEED),
+            on_dialog: get_resref(structure, "OnDialog").unwrap_or(SCRIPT_SLOT_SEED),
+            on_disarm: get_resref(structure, "OnDisarm").unwrap_or(SCRIPT_SLOT_SEED),
+            on_fail_to_open: get_resref(structure, "OnFailToOpen").unwrap_or(SCRIPT_SLOT_SEED),
+            on_heartbeat: get_resref(structure, "OnHeartbeat").unwrap_or(SCRIPT_SLOT_SEED),
+            on_lock: get_resref(structure, "OnLock").unwrap_or(SCRIPT_SLOT_SEED),
+            on_melee_attacked: get_resref(structure, "OnMeleeAttacked").unwrap_or(SCRIPT_SLOT_SEED),
+            on_open: get_resref(structure, "OnOpen").unwrap_or(SCRIPT_SLOT_SEED),
+            on_spell_cast_at: get_resref(structure, "OnSpellCastAt").unwrap_or(SCRIPT_SLOT_SEED),
+            on_trap_triggered: get_resref(structure, "OnTrapTriggered").unwrap_or(SCRIPT_SLOT_SEED),
+            on_unlock: get_resref(structure, "OnUnlock").unwrap_or(SCRIPT_SLOT_SEED),
+            on_user_defined: get_resref(structure, "OnUserDefined").unwrap_or(SCRIPT_SLOT_SEED),
         }
     }
 

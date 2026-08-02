@@ -12,8 +12,8 @@ use crate::gff_helpers::{
     upsert_field,
 };
 use crate::shared::{
-    CommonTrapScripts, ObjectId, SavedPortrait, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF,
-    SCRIPT_SLOT_SEED,
+    CommonTrapScripts, ObjectId, Placement, SavedPortrait, TrapDefaults, TrapSettings,
+    PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED,
 };
 
 /// A door instance placed in the area (struct type 8).
@@ -49,14 +49,8 @@ use crate::shared::{
 pub struct GitDoor {
     /// Template resref (`TemplateResRef`), resolved against a `.utd`.
     pub template_resref: ResRef,
-    /// Facing angle in radians (`Bearing`).
-    pub bearing: f32,
-    /// X position (`X`).
-    pub x: f32,
-    /// Y position (`Y`).
-    pub y: f32,
-    /// Z position (`Z`).
-    pub z: f32,
+    /// Position and facing (`X`, `Y`, `Z`, `Bearing`).
+    pub placement: Placement,
     /// Destination module for a transition door (`LinkedToModule`).
     pub linked_to_module: ResRef,
     /// Destination object tag within that module (`LinkedTo`).
@@ -82,10 +76,7 @@ impl GitDoor {
     pub(crate) fn from_gff_struct(s: &GffStruct) -> Self {
         Self {
             template_resref: get_resref(s, "TemplateResRef").unwrap_or_default(),
-            bearing: get_f32(s, "Bearing").unwrap_or(0.0),
-            x: get_f32(s, "X").unwrap_or(0.0),
-            y: get_f32(s, "Y").unwrap_or(0.0),
-            z: get_f32(s, "Z").unwrap_or(0.0),
+            placement: Placement::read(|label| get_f32(s, label)),
             linked_to_module: get_resref(s, "LinkedToModule").unwrap_or_default(),
             linked_to: get_string(s, "LinkedTo").unwrap_or_default(),
             linked_to_flags: get_u8(s, "LinkedToFlags").unwrap_or(0),
@@ -104,10 +95,8 @@ impl GitDoor {
             "TemplateResRef",
             GffValue::ResRef(self.template_resref),
         );
-        upsert_field(&mut s, "Bearing", GffValue::Single(self.bearing));
-        upsert_field(&mut s, "X", GffValue::Single(self.x));
-        upsert_field(&mut s, "Y", GffValue::Single(self.y));
-        upsert_field(&mut s, "Z", GffValue::Single(self.z));
+        self.placement
+            .write(|label, value| upsert_field(&mut s, label, value));
         upsert_field(
             &mut s,
             "LinkedToModule",
@@ -742,14 +731,8 @@ pub struct SavedDoor {
     /// Portrait, in whichever of its two forms the object uses.
     pub portrait: SavedPortrait,
 
-    /// World X position (`X`).
-    pub x: f32,
-    /// World Y position (`Y`).
-    pub y: f32,
-    /// World Z position (`Z`).
-    pub z: f32,
-    /// Facing, in radians (`Bearing`).
-    pub bearing: f32,
+    /// Position and facing (`X`, `Y`, `Z`, `Bearing`).
+    pub placement: Placement,
 
     /// Current hit points (`CurrentHP`).
     pub current_hp: i16,
@@ -847,10 +830,7 @@ impl SavedDoor {
                 |label| get_u16(structure, label),
             ),
 
-            x: get_f32(structure, "X").unwrap_or(0.0),
-            y: get_f32(structure, "Y").unwrap_or(0.0),
-            z: get_f32(structure, "Z").unwrap_or(0.0),
-            bearing: get_f32(structure, "Bearing").unwrap_or(0.0),
+            placement: Placement::read(|label| get_f32(structure, label)),
 
             current_hp: get_i16(structure, "CurrentHP").unwrap_or(0),
             hp: get_i16(structure, "HP").unwrap_or(0),
@@ -926,10 +906,8 @@ impl SavedDoor {
         self.portrait
             .write(|label, value| upsert_field(&mut s, label, value));
 
-        upsert_field(&mut s, "X", GffValue::Single(self.x));
-        upsert_field(&mut s, "Y", GffValue::Single(self.y));
-        upsert_field(&mut s, "Z", GffValue::Single(self.z));
-        upsert_field(&mut s, "Bearing", GffValue::Single(self.bearing));
+        self.placement
+            .write(|label, value| upsert_field(&mut s, label, value));
 
         upsert_field(&mut s, "CurrentHP", GffValue::Int16(self.current_hp));
         upsert_field(&mut s, "HP", GffValue::Int16(self.hp));
@@ -1018,9 +996,12 @@ mod tests {
             appearance: 12,
             generic_type: 3,
             portrait: SavedPortrait::Id(42),
-            x: 12.5,
-            y: -3.0,
-            bearing: 1.57,
+            placement: Placement {
+                x: 12.5,
+                y: -3.0,
+                bearing: 1.57,
+                ..Placement::default()
+            },
             current_hp: 40,
             hp: 60,
             locked: true,

@@ -73,6 +73,60 @@ impl From<ObjectId> for u32 {
     }
 }
 
+/// Where a door or placeable sits in the area and which way it faces.
+///
+/// The consumer set is the four door and placeable types, blueprint-side
+/// placements and saved forms alike. Every one of them reads all four labels
+/// with the same zero fallback and writes all four unconditionally, so the
+/// block takes no per-consumer parameter.
+///
+/// Encounter and geometry points are deliberately not consumers even though
+/// they carry `X`, `Y` and `Z` identically. A spawn point orients itself
+/// through `Orientation`, not `Bearing`, so what looks like three of four
+/// shared labels is a position triple plus a differently-named facing field.
+/// That is the same shape that keeps triggers off [`CommonTrapScripts`]:
+/// shared concept, different label. Merging on the triple alone is a real
+/// option and a wider one than this block, but it reaches the encounter
+/// geometry whose positions are restamped rather than stored, so it wants
+/// deciding on its own evidence rather than inheriting this boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Placement {
+    /// X position (`X`).
+    pub x: f32,
+    /// Y position (`Y`).
+    pub y: f32,
+    /// Z position (`Z`).
+    pub z: f32,
+    /// Facing angle in radians (`Bearing`).
+    pub bearing: f32,
+}
+
+impl Placement {
+    /// Builds the placement block from a caller-provided field reader.
+    pub(crate) fn read<FSingle>(mut get_f32: FSingle) -> Self
+    where
+        FSingle: FnMut(&str) -> Option<f32>,
+    {
+        Self {
+            x: get_f32("X").unwrap_or(0.0),
+            y: get_f32("Y").unwrap_or(0.0),
+            z: get_f32("Z").unwrap_or(0.0),
+            bearing: get_f32("Bearing").unwrap_or(0.0),
+        }
+    }
+
+    /// Writes the placement block via caller-provided upsert callback.
+    pub(crate) fn write<FUpsert>(&self, mut upsert: FUpsert)
+    where
+        FUpsert: FnMut(&str, GffValue),
+    {
+        upsert("X", GffValue::Single(self.x));
+        upsert("Y", GffValue::Single(self.y));
+        upsert("Z", GffValue::Single(self.z));
+        upsert("Bearing", GffValue::Single(self.bearing));
+    }
+}
+
 /// The four trap fields every trap-bearing type writes.
 ///
 /// Split out of [`TrapSettings`] because a saved trigger writes exactly these

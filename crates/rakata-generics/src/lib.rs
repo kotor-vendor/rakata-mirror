@@ -263,6 +263,8 @@ pub use shared::InventoryGridPosition;
 /// Typed nested map model for ARE resources.
 /// A runtime object handle, defaulting to the engine's invalid placeholder.
 pub use shared::ObjectId;
+/// Shared position and facing block for door and placeable placements.
+pub use shared::Placement;
 /// How a saved object names its portrait.
 pub use shared::SavedPortrait;
 /// Shared trap settings block used by multiple generic wrappers.

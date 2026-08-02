@@ -1049,8 +1049,8 @@ mod tests {
             .expect("the fixture sets UseTemplates = 1");
         let p = &statics[0];
         assert_eq!(p.template_resref, "plc_footlkr");
-        assert!((p.bearing - 1.57).abs() < 0.01);
-        assert!((p.x - 15.0).abs() < f32::EPSILON);
+        assert!((p.placement.bearing - 1.57).abs() < 0.01);
+        assert!((p.placement.x - 15.0).abs() < f32::EPSILON);
     }
 
     #[test]

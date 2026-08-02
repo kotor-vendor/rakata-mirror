@@ -13,7 +13,8 @@ use crate::gff_helpers::{
     get_u8, upsert_field,
 };
 use crate::shared::{
-    CommonTrapScripts, ObjectId, SavedPortrait, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF,
+    CommonTrapScripts, ObjectId, Placement, SavedPortrait, TrapDefaults, TrapSettings,
+    PORTRAIT_ID_USE_RESREF,
 };
 
 /// A placeable instance placed in the area (struct type 9).
@@ -21,14 +22,8 @@ use crate::shared::{
 pub struct GitPlaceable {
     /// Template resref (`TemplateResRef`).
     pub template_resref: ResRef,
-    /// Facing angle in radians (`Bearing`).
-    pub bearing: f32,
-    /// X position (`X`).
-    pub x: f32,
-    /// Y position (`Y`).
-    pub y: f32,
-    /// Z position (`Z`).
-    pub z: f32,
+    /// Position and facing (`X`, `Y`, `Z`, `Bearing`).
+    pub placement: Placement,
     /// Visual model override (`Appearance`).
     ///
     /// Read on a sparse placement as well as a saved one: `LoadDoor` and
@@ -46,10 +41,7 @@ impl GitPlaceable {
     pub(crate) fn from_gff_struct(s: &GffStruct) -> Self {
         Self {
             template_resref: get_resref(s, "TemplateResRef").unwrap_or_default(),
-            bearing: get_f32(s, "Bearing").unwrap_or(0.0),
-            x: get_f32(s, "X").unwrap_or(0.0),
-            y: get_f32(s, "Y").unwrap_or(0.0),
-            z: get_f32(s, "Z").unwrap_or(0.0),
+            placement: Placement::read(|label| get_f32(s, label)),
             appearance: get_u32(s, "Appearance").unwrap_or(0),
             object_id: object_id_or_invalid(s),
         }
@@ -62,10 +54,8 @@ impl GitPlaceable {
             "TemplateResRef",
             GffValue::ResRef(self.template_resref),
         );
-        upsert_field(&mut s, "Bearing", GffValue::Single(self.bearing));
-        upsert_field(&mut s, "X", GffValue::Single(self.x));
-        upsert_field(&mut s, "Y", GffValue::Single(self.y));
-        upsert_field(&mut s, "Z", GffValue::Single(self.z));
+        self.placement
+            .write(|label, value| upsert_field(&mut s, label, value));
         upsert_field(&mut s, "Appearance", GffValue::UInt32(self.appearance));
         upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         s
@@ -721,14 +711,8 @@ pub struct SavedPlaceable {
     /// Portrait, in whichever of its two forms the object uses.
     pub portrait: SavedPortrait,
 
-    /// World X position (`X`).
-    pub x: f32,
-    /// World Y position (`Y`).
-    pub y: f32,
-    /// World Z position (`Z`).
-    pub z: f32,
-    /// Facing, in radians (`Bearing`).
-    pub bearing: f32,
+    /// Position and facing (`X`, `Y`, `Z`, `Bearing`).
+    pub placement: Placement,
 
     /// Current hit points (`CurrentHP`).
     pub current_hp: i16,
@@ -839,10 +823,7 @@ impl SavedPlaceable {
                 |label| get_u16(structure, label),
             ),
 
-            x: get_f32(structure, "X").unwrap_or(0.0),
-            y: get_f32(structure, "Y").unwrap_or(0.0),
-            z: get_f32(structure, "Z").unwrap_or(0.0),
-            bearing: get_f32(structure, "Bearing").unwrap_or(0.0),
+            placement: Placement::read(|label| get_f32(structure, label)),
 
             current_hp: get_i16(structure, "CurrentHP").unwrap_or(0),
             hp: get_i16(structure, "HP").unwrap_or(0),
@@ -921,10 +902,8 @@ impl SavedPlaceable {
         self.portrait
             .write(|label, value| upsert_field(&mut s, label, value));
 
-        upsert_field(&mut s, "X", GffValue::Single(self.x));
-        upsert_field(&mut s, "Y", GffValue::Single(self.y));
-        upsert_field(&mut s, "Z", GffValue::Single(self.z));
-        upsert_field(&mut s, "Bearing", GffValue::Single(self.bearing));
+        self.placement
+            .write(|label, value| upsert_field(&mut s, label, value));
 
         upsert_field(&mut s, "CurrentHP", GffValue::Int16(self.current_hp));
         upsert_field(&mut s, "HP", GffValue::Int16(self.hp));
@@ -1044,8 +1023,11 @@ mod tests {
             object_id: ObjectId::new(0x8000_0077),
             appearance: 68,
             portrait: SavedPortrait::Id(0),
-            x: 4.25,
-            bearing: 2.5,
+            placement: Placement {
+                x: 4.25,
+                bearing: 2.5,
+                ..Placement::default()
+            },
             current_hp: 15,
             hp: 15,
             useable: true,

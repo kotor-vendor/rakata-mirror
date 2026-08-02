@@ -10,6 +10,26 @@ While standard RIFF WAV files are supported, KOTOR utilizes a multi-tiered routi
 | **Type** | Streamed / Buffered Audio |
 | **Rust Reference** | [View `rakata_formats::Wav` in Rustdocs](/rakata/api/rakata_formats/wav/) |
 
+### File Layout
+
+There is no single layout here. A `.wav` in KotOR is one of three different things wearing the same extension, and which one you have is decided entirely by what the first few bytes look like.
+
+| Variant | Discriminator | Payload starts at |
+|---|---|---|
+| **Standard RIFF/WAVE** | Begins with `RIFF`, and the declared RIFF size accounts for the whole file | `0x00` -- the file *is* the payload |
+| **SFX wrapper** | Begins with the fixed prefix `FF F3 60 C4`, no `RIFF` at `0x00` | `0x1D6` (470), where a normal RIFF/WAVE begins |
+| **MP3-in-WAV wrapper** | Begins with `RIFF`, but the declared size is `50`, leaving `riff_size + 8` short of the file length | `0x3A` (58), where raw MP3 data begins |
+
+The two wrapped forms are discriminated differently and it is worth being precise about which is which. The SFX form is caught by its magic, since there is no `RIFF` at the start at all. The MP3 form *does* start with `RIFF` and passes a naive check -- what gives it away is arithmetic, not a signature: its RIFF header declares a size of 50, so `riff_size + 8` lands at byte 58 with the rest of the file beyond it. A reader that trusts the `RIFF` tag and stops there will hand 58 bytes of wrapper to a decoder and call the rest padding.
+
+> [!NOTE]
+> **The 470-byte SFX prefix is opaque to us**
+> We match `FF F3 60 C4` as a fixed signature and skip 470 bytes to reach the RIFF payload. What the intervening bytes hold has not been traced, and nothing here should be read as a claim that they are inert -- only that the engine's own path skips them the same way.
+
+> [!NOTE]
+> **Scope of the Rust implementation**
+> `rakata-formats` handles the container tier only: identifying which of the three wrappers a file uses, and getting to the payload inside it. Sample decoding is not its job, which mirrors the engine, where the executable routes to Miles Sound System and performs almost no chunk parsing of its own.
+
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for audio formats mapped from `swkotor.exe`.

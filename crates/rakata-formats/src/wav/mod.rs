@@ -8,31 +8,21 @@
 //! This module implements container-level parsing/serialization only. It does
 //! not decode PCM/ADPCM sample streams.
 //!
-//! ## Format Layout
-//! ```text
-//! Standard WAVE:
-//! +------------------------------+ 0x0000
-//! | "RIFF" + size + "WAVE"       |
-//! +------------------------------+
-//! | Chunks ("fmt ", "data", ...) |
-//! +------------------------------+
+//! ## Telling the three apart
 //!
-//! KotOR SFX wrapper:
-//! +------------------------------+ 0x0000
-//! | 470-byte SFX header          |
-//! | starts with FF F3 60 C4      |
-//! +------------------------------+ 0x01DA
-//! | Standard RIFF/WAVE payload   |
-//! +------------------------------+
+//! A `.wav` here is one of three things wearing the same extension, and the
+//! discriminators are not alike. An SFX file is caught by magic: it has no
+//! `RIFF` at the start, just the fixed prefix `FF F3 60 C4`, with the real
+//! payload 470 bytes in.
 //!
-//! MP3-in-WAV wrapper:
-//! +------------------------------+ 0x0000
-//! | 58-byte wrapper              |
-//! | starts with "RIFF", size=50  |
-//! +------------------------------+ 0x003A
-//! | Raw MP3 payload              |
-//! +------------------------------+
-//! ```
+//! The MP3 wrapper is the one to be careful with, because it *does* start with
+//! `RIFF` and passes a naive signature check. What exposes it is arithmetic:
+//! its header declares a RIFF size of 50, so `riff_size + 8` lands at byte 58
+//! with the rest of the file beyond it. Trusting the tag and stopping there
+//! yields 58 bytes of wrapper and treats the actual audio as padding.
+//!
+//! Byte-level offsets for all three live in `docs/src/formats/audio/wav.md`,
+//! with the engine's own dispatch sequence.
 
 pub mod adpcm;
 pub mod pcm;

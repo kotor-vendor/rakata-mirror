@@ -4,42 +4,22 @@
 //! Entries store flags, optional voice-over resrefs, and text offsets into a
 //! shared string blob.
 //!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (20 bytes)            |
-//! | magic/version/language/count |
-//! +------------------------------+ 0x0014
-//! | Entry table                  |
-//! | 40 bytes * entry_count       |
-//! +------------------------------+ entries_offset
-//! | Text blob                    |
-//! | concatenated string bytes    |
-//! +------------------------------+
-//! ```
+//! ## Shape of the container
 //!
-//! ## Header (20 bytes)
-//! ```text
-//! 0x00..0x04  magic          ("TLK ")
-//! 0x04..0x08  version        ("V3.0")
-//! 0x08..0x0C  language_id    (u32)
-//! 0x0C..0x10  entry_count    (u32)
-//! 0x10..0x14  entries_offset (u32, text blob start)
-//! ```
+//! A fixed 20-byte header, an entry table starting immediately after it, and a
+//! text blob at `entries_offset`. Each entry's `text_offset` is measured from
+//! the blob rather than from the start of the file, so the two offsets compose
+//! rather than one superseding the other.
 //!
-//! ## Entry Record (40 bytes)
-//! ```text
-//! 0x00..0x04  flags        (u32)
-//! 0x04..0x14  sound_resref (16-byte field)
-//! 0x14..0x18  volume var   (u32, reserved)
-//! 0x18..0x1C  pitch var    (u32, reserved)
-//! 0x1C..0x20  text_offset  (u32, relative to text blob start)
-//! 0x20..0x24  text_length  (u32)
-//! 0x24..0x28  sound_length (f32)
-//! ```
+//! Two things to know before touching a reader here. The engine does not
+//! validate the version tag but does use it to pick the entry stride, so a
+//! mistyped version parses at the wrong width instead of failing. And there is
+//! no encoding declaration in the file at all: `language_id` selects it, and we
+//! enforce that mapping strictly rather than guessing, so a mislabelled table
+//! fails loudly instead of producing mojibake.
 //!
-//! Text encoding is selected from `language_id` and enforced strictly for
-//! lossless behavior.
+//! Byte-level field maps for the header and the entry record live in
+//! `docs/src/formats/text/tlk.md`, with the engine's own load sequence.
 
 mod reader;
 mod writer;

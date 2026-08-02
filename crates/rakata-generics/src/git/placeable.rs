@@ -12,7 +12,9 @@ use crate::gff_helpers::{
     get_bool, get_f32, get_i16, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
-use crate::shared::{ObjectId, SavedPortrait, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF};
+use crate::shared::{
+    CommonTrapScripts, ObjectId, SavedPortrait, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF,
+};
 
 /// A placeable instance placed in the area (struct type 9).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -798,38 +800,18 @@ pub struct SavedPlaceable {
     /// Attached conversation (`Conversation`).
     pub conversation: ResRef,
 
-    /// `OnClosed`.
-    pub on_closed: ResRef,
-    /// `OnDamaged`.
-    pub on_damaged: ResRef,
-    /// `OnDeath`.
-    pub on_death: ResRef,
+    /// The twelve script hooks shared with doors, placeables and their
+    /// blueprints (`OnClosed`, `OnDamaged`, ...).
+    pub scripts: CommonTrapScripts,
+
     /// `OnDialog`.
     pub on_dialog: ResRef,
-    /// `OnDisarm`.
-    pub on_disarm: ResRef,
     /// `OnEndDialogue`.
     pub on_end_dialogue: ResRef,
-    /// `OnHeartbeat`.
-    pub on_heartbeat: ResRef,
     /// `OnInvDisturbed`.
     pub on_inv_disturbed: ResRef,
-    /// `OnLock`.
-    pub on_lock: ResRef,
-    /// `OnMeleeAttacked`.
-    pub on_melee_attacked: ResRef,
-    /// `OnOpen`.
-    pub on_open: ResRef,
-    /// `OnSpellCastAt`.
-    pub on_spell_cast_at: ResRef,
-    /// `OnTrapTriggered`.
-    pub on_trap_triggered: ResRef,
-    /// `OnUnlock`.
-    pub on_unlock: ResRef,
     /// `OnUsed`.
     pub on_used: ResRef,
-    /// `OnUserDefined`.
-    pub on_user_defined: ResRef,
 }
 
 impl SavedPlaceable {
@@ -909,22 +891,11 @@ impl SavedPlaceable {
 
             conversation: get_resref(structure, "Conversation").unwrap_or_default(),
 
-            on_closed: get_resref(structure, "OnClosed").unwrap_or_default(),
-            on_damaged: get_resref(structure, "OnDamaged").unwrap_or_default(),
-            on_death: get_resref(structure, "OnDeath").unwrap_or_default(),
+            scripts: CommonTrapScripts::read(ResRef::blank(), |label| get_resref(structure, label)),
             on_dialog: get_resref(structure, "OnDialog").unwrap_or_default(),
-            on_disarm: get_resref(structure, "OnDisarm").unwrap_or_default(),
             on_end_dialogue: get_resref(structure, "OnEndDialogue").unwrap_or_default(),
-            on_heartbeat: get_resref(structure, "OnHeartbeat").unwrap_or_default(),
             on_inv_disturbed: get_resref(structure, "OnInvDisturbed").unwrap_or_default(),
-            on_lock: get_resref(structure, "OnLock").unwrap_or_default(),
-            on_melee_attacked: get_resref(structure, "OnMeleeAttacked").unwrap_or_default(),
-            on_open: get_resref(structure, "OnOpen").unwrap_or_default(),
-            on_spell_cast_at: get_resref(structure, "OnSpellCastAt").unwrap_or_default(),
-            on_trap_triggered: get_resref(structure, "OnTrapTriggered").unwrap_or_default(),
-            on_unlock: get_resref(structure, "OnUnlock").unwrap_or_default(),
             on_used: get_resref(structure, "OnUsed").unwrap_or_default(),
-            on_user_defined: get_resref(structure, "OnUserDefined").unwrap_or_default(),
         }
     }
 
@@ -1043,46 +1014,20 @@ impl SavedPlaceable {
 
         upsert_field(&mut s, "Conversation", GffValue::ResRef(self.conversation));
 
-        upsert_field(&mut s, "OnClosed", GffValue::ResRef(self.on_closed));
-        upsert_field(&mut s, "OnDamaged", GffValue::ResRef(self.on_damaged));
-        upsert_field(&mut s, "OnDeath", GffValue::ResRef(self.on_death));
+        self.scripts
+            .write(|label, value| upsert_field(&mut s, label, value));
         upsert_field(&mut s, "OnDialog", GffValue::ResRef(self.on_dialog));
-        upsert_field(&mut s, "OnDisarm", GffValue::ResRef(self.on_disarm));
         upsert_field(
             &mut s,
             "OnEndDialogue",
             GffValue::ResRef(self.on_end_dialogue),
         );
-        upsert_field(&mut s, "OnHeartbeat", GffValue::ResRef(self.on_heartbeat));
         upsert_field(
             &mut s,
             "OnInvDisturbed",
             GffValue::ResRef(self.on_inv_disturbed),
         );
-        upsert_field(&mut s, "OnLock", GffValue::ResRef(self.on_lock));
-        upsert_field(
-            &mut s,
-            "OnMeleeAttacked",
-            GffValue::ResRef(self.on_melee_attacked),
-        );
-        upsert_field(&mut s, "OnOpen", GffValue::ResRef(self.on_open));
-        upsert_field(
-            &mut s,
-            "OnSpellCastAt",
-            GffValue::ResRef(self.on_spell_cast_at),
-        );
-        upsert_field(
-            &mut s,
-            "OnTrapTriggered",
-            GffValue::ResRef(self.on_trap_triggered),
-        );
-        upsert_field(&mut s, "OnUnlock", GffValue::ResRef(self.on_unlock));
         upsert_field(&mut s, "OnUsed", GffValue::ResRef(self.on_used));
-        upsert_field(
-            &mut s,
-            "OnUserDefined",
-            GffValue::ResRef(self.on_user_defined),
-        );
 
         s
     }
@@ -1115,7 +1060,10 @@ mod tests {
                 },
                 ..TrapSettings::default()
             },
-            on_open: ResRef::new("k_plc_open").expect("valid resref"),
+            scripts: CommonTrapScripts {
+                on_open: ResRef::new("k_plc_open").expect("valid resref"),
+                ..CommonTrapScripts::default()
+            },
             ..SavedPlaceable::default()
         }
     }

@@ -12,7 +12,8 @@ use crate::gff_helpers::{
     upsert_field,
 };
 use crate::shared::{
-    ObjectId, SavedPortrait, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED,
+    CommonTrapScripts, ObjectId, SavedPortrait, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF,
+    SCRIPT_SLOT_SEED,
 };
 
 /// A door instance placed in the area (struct type 8).
@@ -809,36 +810,16 @@ pub struct SavedDoor {
     /// Attached conversation (`Conversation`).
     pub conversation: ResRef,
 
+    /// The twelve script hooks shared with doors, placeables and their
+    /// blueprints (`OnClosed`, `OnDamaged`, ...).
+    pub scripts: CommonTrapScripts,
+
     /// `OnClick`.
     pub on_click: ResRef,
-    /// `OnClosed`.
-    pub on_closed: ResRef,
-    /// `OnDamaged`.
-    pub on_damaged: ResRef,
-    /// `OnDeath`.
-    pub on_death: ResRef,
     /// `OnDialog`.
     pub on_dialog: ResRef,
-    /// `OnDisarm`.
-    pub on_disarm: ResRef,
     /// `OnFailToOpen`.
     pub on_fail_to_open: ResRef,
-    /// `OnHeartbeat`.
-    pub on_heartbeat: ResRef,
-    /// `OnLock`.
-    pub on_lock: ResRef,
-    /// `OnMeleeAttacked`.
-    pub on_melee_attacked: ResRef,
-    /// `OnOpen`.
-    pub on_open: ResRef,
-    /// `OnSpellCastAt`.
-    pub on_spell_cast_at: ResRef,
-    /// `OnTrapTriggered`.
-    pub on_trap_triggered: ResRef,
-    /// `OnUnlock`.
-    pub on_unlock: ResRef,
-    /// `OnUserDefined`.
-    pub on_user_defined: ResRef,
 }
 
 impl SavedDoor {
@@ -914,21 +895,12 @@ impl SavedDoor {
             // `UseTemplates`, so a save-restored door starts from the same
             // object a templated one does, with all fifteen script slots
             // already holding the literal `default`.
+            scripts: CommonTrapScripts::read(SCRIPT_SLOT_SEED, |label| {
+                get_resref(structure, label)
+            }),
             on_click: get_resref(structure, "OnClick").unwrap_or(SCRIPT_SLOT_SEED),
-            on_closed: get_resref(structure, "OnClosed").unwrap_or(SCRIPT_SLOT_SEED),
-            on_damaged: get_resref(structure, "OnDamaged").unwrap_or(SCRIPT_SLOT_SEED),
-            on_death: get_resref(structure, "OnDeath").unwrap_or(SCRIPT_SLOT_SEED),
             on_dialog: get_resref(structure, "OnDialog").unwrap_or(SCRIPT_SLOT_SEED),
-            on_disarm: get_resref(structure, "OnDisarm").unwrap_or(SCRIPT_SLOT_SEED),
             on_fail_to_open: get_resref(structure, "OnFailToOpen").unwrap_or(SCRIPT_SLOT_SEED),
-            on_heartbeat: get_resref(structure, "OnHeartbeat").unwrap_or(SCRIPT_SLOT_SEED),
-            on_lock: get_resref(structure, "OnLock").unwrap_or(SCRIPT_SLOT_SEED),
-            on_melee_attacked: get_resref(structure, "OnMeleeAttacked").unwrap_or(SCRIPT_SLOT_SEED),
-            on_open: get_resref(structure, "OnOpen").unwrap_or(SCRIPT_SLOT_SEED),
-            on_spell_cast_at: get_resref(structure, "OnSpellCastAt").unwrap_or(SCRIPT_SLOT_SEED),
-            on_trap_triggered: get_resref(structure, "OnTrapTriggered").unwrap_or(SCRIPT_SLOT_SEED),
-            on_unlock: get_resref(structure, "OnUnlock").unwrap_or(SCRIPT_SLOT_SEED),
-            on_user_defined: get_resref(structure, "OnUserDefined").unwrap_or(SCRIPT_SLOT_SEED),
         }
     }
 
@@ -1020,40 +992,14 @@ impl SavedDoor {
 
         upsert_field(&mut s, "Conversation", GffValue::ResRef(self.conversation));
 
+        self.scripts
+            .write(|label, value| upsert_field(&mut s, label, value));
         upsert_field(&mut s, "OnClick", GffValue::ResRef(self.on_click));
-        upsert_field(&mut s, "OnClosed", GffValue::ResRef(self.on_closed));
-        upsert_field(&mut s, "OnDamaged", GffValue::ResRef(self.on_damaged));
-        upsert_field(&mut s, "OnDeath", GffValue::ResRef(self.on_death));
         upsert_field(&mut s, "OnDialog", GffValue::ResRef(self.on_dialog));
-        upsert_field(&mut s, "OnDisarm", GffValue::ResRef(self.on_disarm));
         upsert_field(
             &mut s,
             "OnFailToOpen",
             GffValue::ResRef(self.on_fail_to_open),
-        );
-        upsert_field(&mut s, "OnHeartbeat", GffValue::ResRef(self.on_heartbeat));
-        upsert_field(&mut s, "OnLock", GffValue::ResRef(self.on_lock));
-        upsert_field(
-            &mut s,
-            "OnMeleeAttacked",
-            GffValue::ResRef(self.on_melee_attacked),
-        );
-        upsert_field(&mut s, "OnOpen", GffValue::ResRef(self.on_open));
-        upsert_field(
-            &mut s,
-            "OnSpellCastAt",
-            GffValue::ResRef(self.on_spell_cast_at),
-        );
-        upsert_field(
-            &mut s,
-            "OnTrapTriggered",
-            GffValue::ResRef(self.on_trap_triggered),
-        );
-        upsert_field(&mut s, "OnUnlock", GffValue::ResRef(self.on_unlock));
-        upsert_field(
-            &mut s,
-            "OnUserDefined",
-            GffValue::ResRef(self.on_user_defined),
         );
 
         s
@@ -1091,7 +1037,10 @@ mod tests {
             },
             linked_to: "wp_exit".to_string(),
             load_screen_id: 7,
-            on_open: ResRef::new("k_door_open").expect("valid resref"),
+            scripts: CommonTrapScripts {
+                on_open: ResRef::new("k_door_open").expect("valid resref"),
+                ..CommonTrapScripts::default()
+            },
             ..SavedDoor::default()
         }
     }

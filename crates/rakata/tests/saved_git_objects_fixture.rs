@@ -150,7 +150,7 @@ fn saved_doors_carry_state_worth_reading() {
             !door.tag.is_empty() || door.object_id.is_valid(),
             "{label} parsed to an empty door"
         );
-        if door.locked {
+        if door.lock.locked {
             locked += 1;
         }
         if door.trap.core.trap_type != 0 {

@@ -23,7 +23,7 @@ use crate::gff_helpers::{
     get_u8, upsert_field, upsert_unless_default,
 };
 use crate::shared::{
-    CommonTrapScripts, InventoryGridPosition, TrapCore, TrapDefaults, TrapSettings,
+    CommonTrapScripts, InventoryGridPosition, LockState, TrapCore, TrapDefaults, TrapSettings,
     PORTRAIT_ID_USE_RESREF, REPOS_UNPLACED, REPOS_UNPLACED_WORD, TRAP_TYPE_ABSENT,
 };
 use rakata_core::{ResRef, StrRef};
@@ -61,20 +61,8 @@ pub struct Utp {
     pub animation: i32,
     /// Open-state flag (`Open`).
     pub open: bool,
-    /// Auto-remove-key flag (`AutoRemoveKey`).
-    pub auto_remove_key: bool,
-    /// Key name (`KeyName`).
-    pub key_name: String,
-    /// Key-required flag (`KeyRequired`).
-    pub key_required: bool,
-    /// Lockable flag (`Lockable`).
-    pub lockable: bool,
-    /// Locked flag (`Locked`).
-    pub locked: bool,
-    /// Open lock DC (`OpenLockDC`).
-    pub open_lock_dc: u8,
-    /// Close lock DC (`CloseLockDC`).
-    pub close_lock_dc: u8,
+    /// Lock state (`Lockable`, `Locked`, `KeyName`, ...).
+    pub lock: LockState,
     /// Open-lock diff (`OpenLockDiff`, K2-oriented field).
     pub open_lock_diff: u8,
     /// Open-lock diff modifier (`OpenLockDiffMod`, K2-oriented field).
@@ -193,13 +181,7 @@ impl Default for Utp {
             animation_state: 0,
             animation: 0,
             open: false,
-            auto_remove_key: false,
-            key_name: String::new(),
-            key_required: false,
-            lockable: false,
-            locked: false,
-            open_lock_dc: 0,
-            close_lock_dc: 0,
+            lock: LockState::default(),
             open_lock_diff: 0,
             open_lock_diff_mod: 0,
             current_hp: 0,
@@ -389,13 +371,11 @@ impl Utp {
             animation_state: get_u8(root, "AnimationState").unwrap_or(0),
             animation: get_i32(root, "Animation").unwrap_or(0),
             open: get_bool(root, "Open").unwrap_or(false),
-            auto_remove_key: get_bool(root, "AutoRemoveKey").unwrap_or(false),
-            key_name: get_string(root, "KeyName").unwrap_or_default(),
-            key_required: get_bool(root, "KeyRequired").unwrap_or(false),
-            lockable: get_bool(root, "Lockable").unwrap_or(false),
-            locked: get_bool(root, "Locked").unwrap_or(false),
-            open_lock_dc: get_u8(root, "OpenLockDC").unwrap_or(0),
-            close_lock_dc: get_u8(root, "CloseLockDC").unwrap_or(0),
+            lock: LockState::read(
+                |label| get_bool(root, label),
+                |label| get_string(root, label),
+                |label| get_u8(root, label),
+            ),
             open_lock_diff: get_u8(root, "OpenLockDiff").unwrap_or(0),
             open_lock_diff_mod: get_i8(root, "OpenLockDiffMod").unwrap_or(0),
             current_hp: get_i16(root, "CurrentHP").unwrap_or(0),
@@ -503,33 +483,8 @@ impl Utp {
             GffValue::UInt8(u8::from(self.open)),
         );
 
-        upsert_field(
-            &mut root,
-            "AutoRemoveKey",
-            GffValue::UInt8(u8::from(self.auto_remove_key)),
-        );
-        upsert_field(
-            &mut root,
-            "KeyName",
-            GffValue::String(self.key_name.clone()),
-        );
-        upsert_field(
-            &mut root,
-            "KeyRequired",
-            GffValue::UInt8(u8::from(self.key_required)),
-        );
-        upsert_field(
-            &mut root,
-            "Lockable",
-            GffValue::UInt8(u8::from(self.lockable)),
-        );
-        upsert_field(&mut root, "Locked", GffValue::UInt8(u8::from(self.locked)));
-        upsert_field(&mut root, "OpenLockDC", GffValue::UInt8(self.open_lock_dc));
-        upsert_field(
-            &mut root,
-            "CloseLockDC",
-            GffValue::UInt8(self.close_lock_dc),
-        );
+        self.lock
+            .write(|label, value| upsert_field(&mut root, label, value));
         upsert_field(
             &mut root,
             "OpenLockDiff",
@@ -1581,20 +1536,20 @@ mod tests {
         assert_eq!(utp.template_resref, "lockerlg002");
         assert_eq!(utp.name.string_ref.raw(), 74_450);
         assert_eq!(utp.description.string_ref.raw(), -1);
-        assert!(utp.auto_remove_key);
-        assert_eq!(utp.close_lock_dc, 13);
+        assert!(utp.lock.auto_remove_key);
+        assert_eq!(utp.lock.close_lock_dc, 13);
         assert_eq!(utp.conversation, "conversation");
         assert_eq!(utp.faction_id, 1);
         assert!(utp.plot);
         assert!(utp.not_blastable);
         assert!(utp.min1_hp);
-        assert!(utp.key_required);
-        assert!(!utp.lockable);
-        assert!(utp.locked);
-        assert_eq!(utp.open_lock_dc, 28);
+        assert!(utp.lock.key_required);
+        assert!(!utp.lock.lockable);
+        assert!(utp.lock.locked);
+        assert_eq!(utp.lock.open_lock_dc, 28);
         assert_eq!(utp.open_lock_diff, 1);
         assert_eq!(utp.open_lock_diff_mod, 1);
-        assert_eq!(utp.key_name, "somekey");
+        assert_eq!(utp.lock.key_name, "somekey");
         assert_eq!(utp.animation_state, 2);
         assert_eq!(utp.appearance_id, 67);
         assert_eq!(utp.maximum_hp, 15);
@@ -1654,8 +1609,8 @@ mod tests {
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut utp = read_utp_from_bytes(TEST_UTP).expect("fixture must parse");
         utp.tag = "SecLocRust".into();
-        utp.open_lock_dc = 33;
-        utp.locked = false;
+        utp.lock.open_lock_dc = 33;
+        utp.lock.locked = false;
         utp.inventory[0].droppable = true;
         utp.comment = "Rust comment".into();
         utp.on_open = ResRef::new("k_on_open_new").expect("valid test resref");
@@ -1664,8 +1619,8 @@ mod tests {
         let reparsed = read_utp_from_bytes(&encoded).expect("decode");
 
         assert_eq!(reparsed.tag, "SecLocRust");
-        assert_eq!(reparsed.open_lock_dc, 33);
-        assert!(!reparsed.locked);
+        assert_eq!(reparsed.lock.open_lock_dc, 33);
+        assert!(!reparsed.lock.locked);
         assert!(reparsed.inventory[0].droppable);
         assert_eq!(reparsed.comment, "Rust comment");
         assert_eq!(reparsed.on_open, "k_on_open_new");

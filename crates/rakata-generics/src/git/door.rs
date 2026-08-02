@@ -12,7 +12,7 @@ use crate::gff_helpers::{
     upsert_field,
 };
 use crate::shared::{
-    CommonTrapScripts, ObjectId, Placement, SavedPortrait, TrapDefaults, TrapSettings,
+    CommonTrapScripts, LockState, ObjectId, Placement, SavedPortrait, TrapDefaults, TrapSettings,
     PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED,
 };
 
@@ -759,22 +759,10 @@ pub struct SavedDoor {
 
     /// Open / closed / destroyed state (`OpenState`).
     pub open_state: u8,
-    /// Can be locked at all (`Lockable`).
-    pub lockable: bool,
-    /// Currently locked (`Locked`).
-    pub locked: bool,
-    /// DC to pick the lock (`OpenLockDC`).
-    pub open_lock_dc: u8,
-    /// DC to re-lock (`CloseLockDC`).
-    pub close_lock_dc: u8,
-    /// DC to spot a secret door (`SecretDoorDC`).
+    /// Lock state (`Lockable`, `Locked`, `KeyName`, ...).
+    pub lock: LockState,
+    /// DC to spot a secret door (`SecretDoorDC`). Doors only.
     pub secret_door_dc: u8,
-    /// Key tag that opens this door (`KeyName`).
-    pub key_name: String,
-    /// A key is required regardless of lock DC (`KeyRequired`).
-    pub key_required: bool,
-    /// Consume the key on use (`AutoRemoveKey`).
-    pub auto_remove_key: bool,
 
     /// Trap configuration (`TrapDetectable`, `TrapDetectDC`, ...).
     pub trap: TrapSettings,
@@ -845,14 +833,12 @@ impl SavedDoor {
             faction: get_u32(structure, "Faction").unwrap_or(0),
 
             open_state: get_u8(structure, "OpenState").unwrap_or(0),
-            lockable: get_bool(structure, "Lockable").unwrap_or(false),
-            locked: get_bool(structure, "Locked").unwrap_or(false),
-            open_lock_dc: get_u8(structure, "OpenLockDC").unwrap_or(0),
-            close_lock_dc: get_u8(structure, "CloseLockDC").unwrap_or(0),
+            lock: LockState::read(
+                |label| get_bool(structure, label),
+                |label| get_string(structure, label),
+                |label| get_u8(structure, label),
+            ),
             secret_door_dc: get_u8(structure, "SecretDoorDC").unwrap_or(0),
-            key_name: get_string(structure, "KeyName").unwrap_or_default(),
-            key_required: get_bool(structure, "KeyRequired").unwrap_or(false),
-            auto_remove_key: get_bool(structure, "AutoRemoveKey").unwrap_or(false),
 
             trap: TrapSettings::read(
                 TrapDefaults::DOOR,
@@ -926,22 +912,9 @@ impl SavedDoor {
         upsert_field(&mut s, "Faction", GffValue::UInt32(self.faction));
 
         upsert_field(&mut s, "OpenState", GffValue::UInt8(self.open_state));
-        upsert_field(&mut s, "Lockable", GffValue::UInt8(self.lockable.into()));
-        upsert_field(&mut s, "Locked", GffValue::UInt8(self.locked.into()));
-        upsert_field(&mut s, "OpenLockDC", GffValue::UInt8(self.open_lock_dc));
-        upsert_field(&mut s, "CloseLockDC", GffValue::UInt8(self.close_lock_dc));
+        self.lock
+            .write(|label, value| upsert_field(&mut s, label, value));
         upsert_field(&mut s, "SecretDoorDC", GffValue::UInt8(self.secret_door_dc));
-        upsert_field(&mut s, "KeyName", GffValue::String(self.key_name.clone()));
-        upsert_field(
-            &mut s,
-            "KeyRequired",
-            GffValue::UInt8(self.key_required.into()),
-        );
-        upsert_field(
-            &mut s,
-            "AutoRemoveKey",
-            GffValue::UInt8(self.auto_remove_key.into()),
-        );
 
         self.trap
             .write(|label, value| upsert_field(&mut s, label, value));
@@ -1004,9 +977,12 @@ mod tests {
             },
             current_hp: 40,
             hp: 60,
-            locked: true,
-            open_lock_dc: 25,
-            key_name: "sec_key".to_string(),
+            lock: LockState {
+                locked: true,
+                open_lock_dc: 25,
+                key_name: "sec_key".to_string(),
+                ..LockState::default()
+            },
             trap: TrapSettings {
                 core: TrapCore {
                     detectable: true,

@@ -137,6 +137,85 @@ impl Placement {
     }
 }
 
+/// Lock state shared by doors and placeables, blueprint and saved forms alike.
+///
+/// `SecretDoorDC` is not here. Only the two door types read it, so it stays a
+/// loose door field rather than a placeable's eighth label that never applies.
+///
+/// The block takes no per-consumer defaults, and that is a measured claim
+/// rather than an assumption. Five of the seven are recorded divergences on
+/// the absent axis: a door constructs its lock group and carries it over
+/// where a placeable stamps an unconditional literal. Both sides land on the
+/// same value every time, so what differs is how the default arises, not what
+/// it is, and a shared read fallback is the value all four consumers were
+/// already reading. Contrast `TrapDefaults`, which exists because the trap
+/// fields resolve to genuinely different values per consumer. Same test,
+/// opposite answer.
+///
+/// Two labels are weaker than that. `Lockable` and `KeyName` are `Unexamined`
+/// on the door side against a populated placeable declaration, so those two
+/// pairs are one opinion and one blank rather than a measured agreement. The
+/// block does not assert them: it shares the fallback the door reader already
+/// used, and an audit giving the door path a different value would land here.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct LockState {
+    /// Whether the object can be locked at all (`Lockable`).
+    pub lockable: bool,
+    /// Whether the object is currently locked (`Locked`).
+    pub locked: bool,
+    /// Whether opening requires the named key (`KeyRequired`).
+    pub key_required: bool,
+    /// Tag of the key that opens it (`KeyName`).
+    pub key_name: String,
+    /// Whether the key is consumed on use (`AutoRemoveKey`).
+    pub auto_remove_key: bool,
+    /// Security DC to pick the lock (`OpenLockDC`).
+    pub open_lock_dc: u8,
+    /// Security DC to relock it (`CloseLockDC`).
+    pub close_lock_dc: u8,
+}
+
+impl LockState {
+    /// Builds the lock block from caller-provided field readers.
+    pub(crate) fn read<FBool, FString, FU8>(
+        mut get_bool: FBool,
+        mut get_string: FString,
+        mut get_u8: FU8,
+    ) -> Self
+    where
+        FBool: FnMut(&str) -> Option<bool>,
+        FString: FnMut(&str) -> Option<String>,
+        FU8: FnMut(&str) -> Option<u8>,
+    {
+        Self {
+            lockable: get_bool("Lockable").unwrap_or(false),
+            locked: get_bool("Locked").unwrap_or(false),
+            key_required: get_bool("KeyRequired").unwrap_or(false),
+            key_name: get_string("KeyName").unwrap_or_default(),
+            auto_remove_key: get_bool("AutoRemoveKey").unwrap_or(false),
+            open_lock_dc: get_u8("OpenLockDC").unwrap_or(0),
+            close_lock_dc: get_u8("CloseLockDC").unwrap_or(0),
+        }
+    }
+
+    /// Writes the lock block via caller-provided upsert callback.
+    pub(crate) fn write<FUpsert>(&self, mut upsert: FUpsert)
+    where
+        FUpsert: FnMut(&str, GffValue),
+    {
+        upsert("Lockable", GffValue::UInt8(u8::from(self.lockable)));
+        upsert("Locked", GffValue::UInt8(u8::from(self.locked)));
+        upsert("KeyRequired", GffValue::UInt8(u8::from(self.key_required)));
+        upsert("KeyName", GffValue::String(self.key_name.clone()));
+        upsert(
+            "AutoRemoveKey",
+            GffValue::UInt8(u8::from(self.auto_remove_key)),
+        );
+        upsert("OpenLockDC", GffValue::UInt8(self.open_lock_dc));
+        upsert("CloseLockDC", GffValue::UInt8(self.close_lock_dc));
+    }
+}
+
 /// The four trap fields every trap-bearing type writes.
 ///
 /// Split out of [`TrapSettings`] because a saved trigger writes exactly these

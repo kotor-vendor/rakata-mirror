@@ -261,6 +261,8 @@ pub use shared::GitTriggerPoint;
 /// Shared inventory grid/repository position.
 pub use shared::InventoryGridPosition;
 /// Typed nested map model for ARE resources.
+/// Shared lock state for doors and placeables.
+pub use shared::LockState;
 /// A runtime object handle, defaulting to the engine's invalid placeholder.
 pub use shared::ObjectId;
 /// Shared position and facing block for door and placeable placements.

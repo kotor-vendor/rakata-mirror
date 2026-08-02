@@ -13,7 +13,7 @@ use crate::gff_helpers::{
     get_u8, upsert_field,
 };
 use crate::shared::{
-    CommonTrapScripts, ObjectId, Placement, SavedPortrait, TrapDefaults, TrapSettings,
+    CommonTrapScripts, LockState, ObjectId, Placement, SavedPortrait, TrapDefaults, TrapSettings,
     PORTRAIT_ID_USE_RESREF,
 };
 
@@ -763,20 +763,8 @@ pub struct SavedPlaceable {
     /// Container contents (`ItemList`). Empty writes no field at all.
     pub items: Vec<SavedItem>,
 
-    /// Can be locked at all (`Lockable`).
-    pub lockable: bool,
-    /// Currently locked (`Locked`).
-    pub locked: bool,
-    /// DC to pick the lock (`OpenLockDC`).
-    pub open_lock_dc: u8,
-    /// DC to re-lock (`CloseLockDC`).
-    pub close_lock_dc: u8,
-    /// Key tag that opens this placeable (`KeyName`).
-    pub key_name: String,
-    /// A key is required regardless of lock DC (`KeyRequired`).
-    pub key_required: bool,
-    /// Consume the key on use (`AutoRemoveKey`).
-    pub auto_remove_key: bool,
+    /// Lock state (`Lockable`, `Locked`, `KeyName`, ...).
+    pub lock: LockState,
 
     /// Trap configuration (`TrapDetectable`, `TrapDetectDC`, ...).
     pub trap: TrapSettings,
@@ -856,13 +844,11 @@ impl SavedPlaceable {
                 _ => Vec::new(),
             },
 
-            lockable: get_bool(structure, "Lockable").unwrap_or(false),
-            locked: get_bool(structure, "Locked").unwrap_or(false),
-            open_lock_dc: get_u8(structure, "OpenLockDC").unwrap_or(0),
-            close_lock_dc: get_u8(structure, "CloseLockDC").unwrap_or(0),
-            key_name: get_string(structure, "KeyName").unwrap_or_default(),
-            key_required: get_bool(structure, "KeyRequired").unwrap_or(false),
-            auto_remove_key: get_bool(structure, "AutoRemoveKey").unwrap_or(false),
+            lock: LockState::read(
+                |label| get_bool(structure, label),
+                |label| get_string(structure, label),
+                |label| get_u8(structure, label),
+            ),
 
             trap: TrapSettings::read(
                 TrapDefaults::PLACEABLE,
@@ -972,21 +958,8 @@ impl SavedPlaceable {
             );
         }
 
-        upsert_field(&mut s, "Lockable", GffValue::UInt8(self.lockable.into()));
-        upsert_field(&mut s, "Locked", GffValue::UInt8(self.locked.into()));
-        upsert_field(&mut s, "OpenLockDC", GffValue::UInt8(self.open_lock_dc));
-        upsert_field(&mut s, "CloseLockDC", GffValue::UInt8(self.close_lock_dc));
-        upsert_field(&mut s, "KeyName", GffValue::String(self.key_name.clone()));
-        upsert_field(
-            &mut s,
-            "KeyRequired",
-            GffValue::UInt8(self.key_required.into()),
-        );
-        upsert_field(
-            &mut s,
-            "AutoRemoveKey",
-            GffValue::UInt8(self.auto_remove_key.into()),
-        );
+        self.lock
+            .write(|label, value| upsert_field(&mut s, label, value));
 
         self.trap
             .write(|label, value| upsert_field(&mut s, label, value));
@@ -1032,8 +1005,11 @@ mod tests {
             hp: 15,
             useable: true,
             has_inventory: true,
-            locked: true,
-            open_lock_dc: 20,
+            lock: LockState {
+                locked: true,
+                open_lock_dc: 20,
+                ..LockState::default()
+            },
             trap: TrapSettings {
                 core: TrapCore {
                     detectable: true,

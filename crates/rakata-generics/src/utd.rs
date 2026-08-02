@@ -24,7 +24,7 @@ use crate::gff_helpers::{
     get_u8, upsert_field, upsert_unless_default,
 };
 use crate::shared::{
-    CommonTrapScripts, TrapCore, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF,
+    CommonTrapScripts, LockState, TrapCore, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF,
     SCRIPT_SLOT_SEED, TRAP_TYPE_ABSENT,
 };
 use rakata_core::{ResRef, StrRef};
@@ -62,22 +62,10 @@ pub struct Utd {
     pub open_state: u8,
     /// Animation state (`AnimationState`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     pub animation_state: u8,
-    /// Auto-remove-key flag (`AutoRemoveKey`).
-    pub auto_remove_key: bool,
     /// Door bearing in radians (`Bearing`).
     pub bearing: f32,
-    /// Key name (`KeyName`).
-    pub key_name: String,
-    /// Key-required flag (`KeyRequired`).
-    pub key_required: bool,
-    /// Lockable flag (`Lockable`).
-    pub lockable: bool,
-    /// Locked flag (`Locked`).
-    pub locked: bool,
-    /// Open lock DC (`OpenLockDC`).
-    pub open_lock_dc: u8,
-    /// Close lock DC (`CloseLockDC`).
-    pub close_lock_dc: u8,
+    /// Lock state (`Lockable`, `Locked`, `KeyName`, ...).
+    pub lock: LockState,
     /// Secret door detect DC (`SecretDoorDC`).
     pub secret_door_dc: u8,
     /// Open lock difficulty (`OpenLockDiff`, K2-oriented field).
@@ -188,14 +176,8 @@ impl Default for Utd {
             unused_appearance_id: 0,
             open_state: 0,
             animation_state: 0,
-            auto_remove_key: false,
             bearing: 0.0,
-            key_name: String::new(),
-            key_required: false,
-            lockable: false,
-            locked: false,
-            open_lock_dc: 0,
-            close_lock_dc: 0,
+            lock: LockState::default(),
             secret_door_dc: 0,
             open_lock_diff: 0,
             open_lock_diff_mod: 0,
@@ -367,14 +349,12 @@ impl Utd {
             unused_appearance_id: get_u32(root, "Appearance").unwrap_or(0),
             open_state: get_u8(root, "OpenState").unwrap_or(0),
             animation_state: get_u8(root, "AnimationState").unwrap_or(0),
-            auto_remove_key: get_bool(root, "AutoRemoveKey").unwrap_or(false),
             bearing: get_f32(root, "Bearing").unwrap_or(0.0),
-            key_name: get_string(root, "KeyName").unwrap_or_default(),
-            key_required: get_bool(root, "KeyRequired").unwrap_or(false),
-            lockable: get_bool(root, "Lockable").unwrap_or(false),
-            locked: get_bool(root, "Locked").unwrap_or(false),
-            open_lock_dc: get_u8(root, "OpenLockDC").unwrap_or(0),
-            close_lock_dc: get_u8(root, "CloseLockDC").unwrap_or(0),
+            lock: LockState::read(
+                |label| get_bool(root, label),
+                |label| get_string(root, label),
+                |label| get_u8(root, label),
+            ),
             secret_door_dc: get_u8(root, "SecretDoorDC").unwrap_or(0),
             open_lock_diff: get_u8(root, "OpenLockDiff").unwrap_or(0),
             open_lock_diff_mod: get_i8(root, "OpenLockDiffMod").unwrap_or(0),
@@ -479,11 +459,6 @@ impl Utd {
             "AnimationState",
             GffValue::UInt8(self.animation_state),
         );
-        upsert_field(
-            &mut root,
-            "AutoRemoveKey",
-            GffValue::UInt8(u8::from(self.auto_remove_key)),
-        );
         upsert_unless_default(
             &mut root,
             "Utd",
@@ -492,28 +467,8 @@ impl Utd {
             GffValue::Single(self.bearing),
         );
 
-        upsert_field(
-            &mut root,
-            "KeyName",
-            GffValue::String(self.key_name.clone()),
-        );
-        upsert_field(
-            &mut root,
-            "KeyRequired",
-            GffValue::UInt8(u8::from(self.key_required)),
-        );
-        upsert_field(
-            &mut root,
-            "Lockable",
-            GffValue::UInt8(u8::from(self.lockable)),
-        );
-        upsert_field(&mut root, "Locked", GffValue::UInt8(u8::from(self.locked)));
-        upsert_field(&mut root, "OpenLockDC", GffValue::UInt8(self.open_lock_dc));
-        upsert_field(
-            &mut root,
-            "CloseLockDC",
-            GffValue::UInt8(self.close_lock_dc),
-        );
+        self.lock
+            .write(|label, value| upsert_field(&mut root, label, value));
         upsert_unless_default(
             &mut root,
             "Utd",
@@ -1355,18 +1310,18 @@ mod tests {
         assert_eq!(utd.template_resref, "door_tel014");
         assert_eq!(utd.name.string_ref.raw(), 123_731);
         assert_eq!(utd.description.string_ref.raw(), -1);
-        assert!(utd.auto_remove_key);
-        assert_eq!(utd.close_lock_dc, 0);
+        assert!(utd.lock.auto_remove_key);
+        assert_eq!(utd.lock.close_lock_dc, 0);
         assert_eq!(utd.conversation, "convoresref");
         assert!(utd.interruptable);
         assert_eq!(utd.faction_id, 1);
         assert!(utd.plot);
         assert!(utd.not_blastable);
         assert!(utd.min1_hp);
-        assert!(utd.key_required);
-        assert!(utd.lockable);
-        assert!(utd.locked);
-        assert_eq!(utd.open_lock_dc, 28);
+        assert!(utd.lock.key_required);
+        assert!(utd.lock.lockable);
+        assert!(utd.lock.locked);
+        assert_eq!(utd.lock.open_lock_dc, 28);
         assert_eq!(utd.open_lock_diff, 1);
         assert_eq!(utd.open_lock_diff_mod, 1);
         assert_eq!(utd.portrait_id, 0);
@@ -1377,7 +1332,7 @@ mod tests {
         assert_eq!(utd.trap_flag, 0);
         assert!(utd.trap_one_shot);
         assert_eq!(utd.trap_type, 2);
-        assert_eq!(utd.key_name, "keyname");
+        assert_eq!(utd.lock.key_name, "keyname");
         assert_eq!(utd.animation_state, 1);
         assert_eq!(utd.unused_appearance_id, 1);
         assert_eq!(utd.maximum_hp, 20);

@@ -14,6 +14,40 @@ When you add a new format, include:
 
 Reference a fixture with `concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/name.ext")` rather than a path relative to the source file, so moving the file does not break it.
 
+## Ask what a count counted
+
+The section above is about a check that reports nothing useful. This one is about a number that is wrong in a way nobody notices, because the arithmetic is right and the population is not.
+
+Three counts in one audit needed a whole category subtracted after the fact.
+
+*   **275 agreeing labels became 114.** A label with copies in several schemas was counted as agreeing when its copies matched. But 117 labels had exactly one copy anybody had examined, and 44 had none. Nothing contradicted them because nothing had an opinion, and "agrees" is not a property a single voice can have.
+*   **93 unconditionally-written fields became 83.** Ten had been given a write-site condition earlier in the same session.
+*   **58 divergent labels became 42.** A divergence between a path that writes a field and a path that only declares it is not a constraint on sharing anything, because the second path never emits the field for a shared writer to get wrong.
+
+The shared cause: **the inflating members were structurally unable to exhibit the property being counted.** You cannot agree without an opinion, cannot be unconditional if you are conditional, cannot constrain a merge if you never write. In each case the measure looked at the label and the property lived at the label *and its context*.
+
+The third was predicted from the first two and then confirmed, which is the only reason it is stated as a pattern rather than three anecdotes. It is not a law; it is three-for-three, and the fourth is worth checking rather than assuming.
+
+### Recompute derived properties after subsetting
+
+The same error runs the other way. Having crossed those 58 divergences against the write set, the surviving 42 were reported with the axis each divergence had been classified under *before* the crossing. Two of them changed: `OnHeartbeat` and `OnUserDefined` diverged on liveness only because of a mount that declares them and never writes them, so removing non-writers left them diverging on default alone.
+
+Membership changed, so every property derived from membership changed with it. **When you subset a population, recompute its derived properties rather than carrying them across.** One version of this error is a property held by members that cannot exhibit it; this is a property computed on a population that no longer exists.
+
+### Spot-check a hand-rolled probe against a case you already know
+
+Two probes written for these counts had a predicate that did not match the property. One tested "is this path present when the view is default-constructed" as a proxy for "is this field written unconditionally", and returned 31 against a true 83, because a list child is absent at default when the list is empty rather than when the write is conditional. The other missed the multi-line form of a helper whose label is its second string argument, so it under-counted writers.
+
+Both were caught by checking a handful of cases the author already knew the answer to, and neither would have been caught by reading the code again.
+
+Note the direction as well as the size. Under-counting writers removes real constraints, so that probe failed toward "safe to share" — the direction that produces a bad merge rather than a noisy report. **A probe's error direction is worth stating alongside its result**, because a conservative probe and an optimistic one with the same error rate are not equally usable.
+
+### A finding is new only relative to what you looked at
+
+Three findings in one session were reported as fresh and turned out to be recorded already: a liveness condition sitting in an issue comment while the issue body listed three, an exclusion whose reasoning was in a comment on the issue it constrained, and a modelling gap already carrying four rows in `coverage.rs`.
+
+The records were good and none of them were reachable from where the question got asked. Before flagging an oddity, check the catalogues that would already hold it — the schema tables, `coverage.rs`, and the issue comments rather than only the issue bodies.
+
 ## Ask what a passing test proved
 
 A test that passes has not necessarily checked anything. Before you trust one, ask what it compared and against what. Six failure modes come up often enough in this codebase to be worth naming. The first three produce a pass that looks exactly like a real one, the fourth produces a real finding that looks like noise, the fifth produces a failure where nothing is wrong, and the sixth reaches its subject and is waved through by it.

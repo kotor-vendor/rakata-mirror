@@ -80,15 +80,25 @@ impl From<ObjectId> for u32 {
 /// with the same zero fallback and writes all four unconditionally, so the
 /// block takes no per-consumer parameter.
 ///
-/// Encounter and geometry points are deliberately not consumers even though
-/// they carry `X`, `Y` and `Z` identically. A spawn point orients itself
-/// through `Orientation`, not `Bearing`, so what looks like three of four
-/// shared labels is a position triple plus a differently-named facing field.
-/// That is the same shape that keeps triggers off [`CommonTrapScripts`]:
-/// shared concept, different label. Merging on the triple alone is a real
-/// option and a wider one than this block, but it reaches the encounter
-/// geometry whose positions are restamped rather than stored, so it wants
-/// deciding on its own evidence rather than inheriting this boundary.
+/// Encounter and geometry points carry `X`, `Y` and `Z` identically and are
+/// still not consumers. A spawn point faces through `Orientation` rather than
+/// `Bearing`, so what counts as three of four shared labels is a position
+/// triple beside a differently-named field. Same shape that keeps triggers
+/// off [`CommonTrapScripts`]: shared concept, different label. Sharing the
+/// triple alone across all eight is a real extraction and a wider one than
+/// this block.
+///
+/// What blocks it is that none of those paths has an audited absent value.
+/// All twenty declarations across the six schema tables are `Unexamined`, so
+/// merging would assert a sameness nobody has measured. Six of them, the
+/// coordinates under `Ute.Geometry` and `Ute.SpawnPointList`, are populated
+/// by no file in either corpus, which is why no further sweep can settle
+/// them and reading the pages is the only thing that can.
+///
+/// That condition covers the four labels this block already shares. Nothing
+/// moved when it was introduced, since all four consumers were already
+/// reading identical zeros, but an audit giving one path a different absent
+/// value now lands here rather than at four separate sites.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Placement {
     /// X position (`X`).

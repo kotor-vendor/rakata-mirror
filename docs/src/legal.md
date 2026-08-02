@@ -33,5 +33,11 @@ Under **Directive 2009/24/EC** (Legal Protection of Computer Programs), this pro
 
 Portions of the initial file format logic were originally derived from research by the awesome [PyKotor](https://github.com/PyKotor/PyKotor) project (licensed under LGPL-3.0-or-later) and verified against original game binaries using clean-room reverse engineering techniques (via Ghidra and ret-sync).
 
+The MDL ASCII controller tables have a second origin worth naming specifically. The controller name strings and their numeric type codes were initially transcribed from the **mdledit** project (by bead-v, [source](https://bitbucket.org/bead-v/mdledit/src/master/)), specifically its `MDL.h` and `ReturnControllerName` routine, rather than being observed from behaviour the way the rest of our MDL handling was. That is a different kind of borrowing than the behavioural referencing described in [Contributing](contributing.md#clean-room-implementation), so it gets said plainly rather than folded into the paragraph above.
+
+We make no claim about mdledit's licensing, because the project does not state one: its published tree carries no licence file and no licence text in any source header. We are not treating that silence as a grant, and the question cannot be settled upstream either, as the author has been out of contact for years. The values in question are facts about the KotOR MDL format rather than anything mdledit invented, but we would rather remove the dependency than reason our way to a comfortable conclusion about someone else's work. Independent re-derivation of those tables from `swkotor.exe` is therefore the only remedy available and it is the plan, flagged in the code at the point of use. This note stays until that lands.
+
+Elsewhere in the MDL writer, mdledit and kotorblender are referenced only for output compatibility -- matching what those tools emit so our ASCII round-trips through them -- which is ordinary behavioural referencing and needs no special mention.
+
 * This project is open-source and licensed under **GPL-3.0-or-later**.
 * *Star Wars: Knights of the Old Republic* is a trademark of its respective owners. This passion project is not affiliated with, endorsed by, or connected to Bioware, LucasArts, or Disney in any way.

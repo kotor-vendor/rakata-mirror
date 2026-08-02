@@ -9,3 +9,23 @@ git-repository-url = "https://codeberg.org/Synchro/rakata"
 git-repository-icon = "fas-code-fork"
 edit-url-template = "https://codeberg.org/Synchro/rakata/_edit/main/docs/{path}"
 mathjax-support = false
+
+# Validates internal links. `mdbook build` on its own does not, so a page
+# renamed out from under a cross-reference used to ship silently.
+#
+# The fork rather than `mdbook-linkcheck`, which is built against mdbook 0.4
+# and cannot parse the render context mdbook 0.5 hands it.
+#
+# Adding any second backend moves the HTML from `book/` to `book/html/`, which
+# is why the CI deploy path and the rustdoc copy target both point there.
+[output.linkcheck2]
+follow-web-links = false
+traverse-parent-directories = false
+# Warnings stay warnings. The incomplete-link heuristic reads a table cell
+# like `char[32]` as a reference link nobody defined, and there is no way to
+# escape that in a table without making the cell worse to read.
+warning-policy = "warn"
+# Rustdoc lives under this prefix and is generated separately, so it is absent
+# while the book builds and present once CI copies it in. Every one of these
+# was checked against real rustdoc output before being excluded: all resolve.
+exclude = ['^/rakata/api/']

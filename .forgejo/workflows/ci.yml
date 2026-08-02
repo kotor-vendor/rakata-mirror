@@ -61,8 +61,10 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-
       - name: Install mdbook
-        run: cargo install mdbook
+        run: cargo install mdbook mdbook-linkcheck2
 
+      # Also validates internal links; the linkcheck2 backend fails the build
+      # on a reference that does not resolve.
       - name: Build mdbook Documentation
         run: |
           cd docs
@@ -71,14 +73,16 @@ jobs:
       - name: Build Rustdocs
         run: cargo doc --no-deps --workspace
 
+      # book/html rather than book: the linkcheck2 backend moves the HTML
+      # output down a level.
       - name: Combine Documentation Artifacts
         run: |
-          mkdir -p docs/book/api
-          cp -r target/doc/* docs/book/api/
+          mkdir -p docs/book/html/api
+          cp -r target/doc/* docs/book/html/api/
 
       - name: Deploy to Codeberg Pages
         uses: https://codeberg.org/git-pages/action@v2
         with:
           site: "https://${{ forge.repository_owner }}.codeberg.page/rakata/"
           token: ${{ forge.token }}
-          source: docs/book/
+          source: docs/book/html/

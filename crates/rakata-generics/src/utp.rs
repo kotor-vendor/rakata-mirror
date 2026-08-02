@@ -23,8 +23,8 @@ use crate::gff_helpers::{
     get_u8, upsert_field, upsert_unless_default,
 };
 use crate::shared::{
-    CommonTrapScripts, InventoryGridPosition, LockState, TrapCore, TrapDefaults, TrapSettings,
-    PORTRAIT_ID_USE_RESREF, REPOS_UNPLACED, REPOS_UNPLACED_WORD, TRAP_TYPE_ABSENT,
+    CommonTrapScripts, InventoryGridPosition, LockState, SavingThrows, TrapCore, TrapDefaults,
+    TrapSettings, PORTRAIT_ID_USE_RESREF, REPOS_UNPLACED, REPOS_UNPLACED_WORD, TRAP_TYPE_ABSENT,
 };
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::{
@@ -73,12 +73,8 @@ pub struct Utp {
     pub maximum_hp: i16,
     /// Hardness (`Hardness`).
     pub hardness: u8,
-    /// Fortitude save (`Fort`).
-    pub fortitude: u8,
-    /// Reflex save (`Ref`).
-    pub reflex: u8,
-    /// Will save (`Will`).
-    pub will: u8,
+    /// Saving throws (`Fort`, `Ref`, `Will`).
+    pub saves: SavingThrows,
     /// Plot flag (`Plot`). Forced to `true` at runtime if `is_static` is true.
     pub plot: bool,
     /// Invulnerable flag (`Invulnerable`).
@@ -187,9 +183,7 @@ impl Default for Utp {
             current_hp: 0,
             maximum_hp: 0,
             hardness: 0,
-            fortitude: 0,
-            reflex: 0,
-            will: 0,
+            saves: SavingThrows::default(),
             plot: false,
             invulnerable: false,
             min1_hp: false,
@@ -381,9 +375,7 @@ impl Utp {
             current_hp: get_i16(root, "CurrentHP").unwrap_or(0),
             maximum_hp: get_i16(root, "HP").unwrap_or(0),
             hardness: get_u8(root, "Hardness").unwrap_or(0),
-            fortitude: get_u8(root, "Fort").unwrap_or(0),
-            reflex: get_u8(root, "Ref").unwrap_or(0),
-            will: get_u8(root, "Will").unwrap_or(0),
+            saves: SavingThrows::read(|label| get_u8(root, label)),
             plot,
             invulnerable,
             min1_hp: get_bool(root, "Min1HP").unwrap_or(false),
@@ -499,9 +491,8 @@ impl Utp {
         upsert_field(&mut root, "CurrentHP", GffValue::Int16(self.current_hp));
         upsert_field(&mut root, "HP", GffValue::Int16(self.maximum_hp));
         upsert_field(&mut root, "Hardness", GffValue::UInt8(self.hardness));
-        upsert_field(&mut root, "Fort", GffValue::UInt8(self.fortitude));
-        upsert_field(&mut root, "Ref", GffValue::UInt8(self.reflex));
-        upsert_field(&mut root, "Will", GffValue::UInt8(self.will));
+        self.saves
+            .write(|label, value| upsert_field(&mut root, label, value));
 
         upsert_field(&mut root, "Plot", GffValue::UInt8(u8::from(self.plot)));
         upsert_unless_default(
@@ -1555,9 +1546,9 @@ mod tests {
         assert_eq!(utp.maximum_hp, 15);
         assert_eq!(utp.current_hp, 15);
         assert_eq!(utp.hardness, 5);
-        assert_eq!(utp.fortitude, 16);
-        assert_eq!(utp.reflex, 0);
-        assert_eq!(utp.will, 0);
+        assert_eq!(utp.saves.fortitude, 16);
+        assert_eq!(utp.saves.reflex, 0);
+        assert_eq!(utp.saves.will, 0);
         assert_eq!(utp.on_closed, "onclosed");
         assert_eq!(utp.on_damaged, "ondamaged");
         assert_eq!(utp.on_death, "ondeath");

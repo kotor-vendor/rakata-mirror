@@ -137,6 +137,48 @@ impl Placement {
     }
 }
 
+/// Saving throws shared by doors and placeables, blueprint and saved alike.
+///
+/// All three are recorded divergences on the absent axis, and all three are
+/// the mechanism-only kind: a door constructs its saving throws and carries
+/// them over where a placeable stamps a literal, and both land on zero. What
+/// differs is how the default arises, not what it is, so the block needs no
+/// per-consumer parameter. See [`LockState`] for the same reading applied to
+/// a group where two of the pairs are weaker than that.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SavingThrows {
+    /// Fortitude save (`Fort`).
+    pub fortitude: u8,
+    /// Reflex save (`Ref`).
+    pub reflex: u8,
+    /// Will save (`Will`).
+    pub will: u8,
+}
+
+impl SavingThrows {
+    /// Builds the saving-throw block from a caller-provided field reader.
+    pub(crate) fn read<FU8>(mut get_u8: FU8) -> Self
+    where
+        FU8: FnMut(&str) -> Option<u8>,
+    {
+        Self {
+            fortitude: get_u8("Fort").unwrap_or(0),
+            reflex: get_u8("Ref").unwrap_or(0),
+            will: get_u8("Will").unwrap_or(0),
+        }
+    }
+
+    /// Writes the saving-throw block via caller-provided upsert callback.
+    pub(crate) fn write<FUpsert>(&self, mut upsert: FUpsert)
+    where
+        FUpsert: FnMut(&str, GffValue),
+    {
+        upsert("Fort", GffValue::UInt8(self.fortitude));
+        upsert("Ref", GffValue::UInt8(self.reflex));
+        upsert("Will", GffValue::UInt8(self.will));
+    }
+}
+
 /// Lock state shared by doors and placeables, blueprint and saved forms alike.
 ///
 /// `SecretDoorDC` is not here. Only the two door types read it, so it stays a

@@ -269,6 +269,8 @@ pub use shared::ObjectId;
 pub use shared::Placement;
 /// How a saved object names its portrait.
 pub use shared::SavedPortrait;
+/// Shared saving throws for doors and placeables.
+pub use shared::SavingThrows;
 /// Shared trap settings block used by multiple generic wrappers.
 pub use shared::TrapSettings;
 /// Reads typed UTC data from a reader.

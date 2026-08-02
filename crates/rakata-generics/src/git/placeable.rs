@@ -13,8 +13,8 @@ use crate::gff_helpers::{
     get_u8, upsert_field,
 };
 use crate::shared::{
-    CommonTrapScripts, LockState, ObjectId, Placement, SavedPortrait, TrapDefaults, TrapSettings,
-    PORTRAIT_ID_USE_RESREF,
+    CommonTrapScripts, LockState, ObjectId, Placement, SavedPortrait, SavingThrows, TrapDefaults,
+    TrapSettings, PORTRAIT_ID_USE_RESREF,
 };
 
 /// A placeable instance placed in the area (struct type 9).
@@ -720,12 +720,8 @@ pub struct SavedPlaceable {
     pub hp: i16,
     /// Damage reduction (`Hardness`).
     pub hardness: u8,
-    /// Fortitude save (`Fort`).
-    pub fortitude: u8,
-    /// Reflex save (`Ref`).
-    pub reflex: u8,
-    /// Will save (`Will`).
-    pub will: u8,
+    /// Saving throws (`Fort`, `Ref`, `Will`).
+    pub saves: SavingThrows,
     /// Cannot be reduced below 1 HP (`Min1HP`).
     pub min1_hp: bool,
     /// Plot flag (`Plot`).
@@ -816,9 +812,7 @@ impl SavedPlaceable {
             current_hp: get_i16(structure, "CurrentHP").unwrap_or(0),
             hp: get_i16(structure, "HP").unwrap_or(0),
             hardness: get_u8(structure, "Hardness").unwrap_or(0),
-            fortitude: get_u8(structure, "Fort").unwrap_or(0),
-            reflex: get_u8(structure, "Ref").unwrap_or(0),
-            will: get_u8(structure, "Will").unwrap_or(0),
+            saves: SavingThrows::read(|label| get_u8(structure, label)),
             min1_hp: get_bool(structure, "Min1HP").unwrap_or(false),
             plot: get_bool(structure, "Plot").unwrap_or(false),
             is_static: get_bool(structure, "Static").unwrap_or(false),
@@ -894,9 +888,8 @@ impl SavedPlaceable {
         upsert_field(&mut s, "CurrentHP", GffValue::Int16(self.current_hp));
         upsert_field(&mut s, "HP", GffValue::Int16(self.hp));
         upsert_field(&mut s, "Hardness", GffValue::UInt8(self.hardness));
-        upsert_field(&mut s, "Fort", GffValue::UInt8(self.fortitude));
-        upsert_field(&mut s, "Ref", GffValue::UInt8(self.reflex));
-        upsert_field(&mut s, "Will", GffValue::UInt8(self.will));
+        self.saves
+            .write(|label, value| upsert_field(&mut s, label, value));
         upsert_field(&mut s, "Min1HP", GffValue::UInt8(self.min1_hp.into()));
         upsert_field(&mut s, "Plot", GffValue::UInt8(self.plot.into()));
         upsert_field(&mut s, "Static", GffValue::UInt8(self.is_static.into()));

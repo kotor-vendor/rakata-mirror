@@ -6,7 +6,7 @@ ERFs are the heavy lifters for standard game modules (`.mod`) and save game arch
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.erf`, `.mod`, `.hak`, `.sav` |
-| **Magic Signatures** | `ERF `, `MOD `, `HAK `, `SAV ` (version `V1.0`) |
+| **Magic Signatures** | `ERF `, `MOD `, `HAK ` (version `V1.0`). **Not `SAV `** -- see below. |
 | **Type** | Self-Contained Archive |
 | **Rust Reference** | [View `rakata_formats::Erf` in Rustdocs](/rakata/api/rakata_formats/erf/) |
 
@@ -28,7 +28,7 @@ Note that `entry_count` governs both tables at once. The key table and the resou
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
-| `0x00` | `file_type` | fourcc | `ERF `, `MOD `, `HAK ` or `SAV `. The trailing space is part of the signature. |
+| `0x00` | `file_type` | fourcc | `ERF `, `MOD ` or `HAK `. The trailing space is part of the signature. |
 | `0x04` | `version` | fourcc | `V1.0` for anything KotOR reads. See below. |
 | `0x08` | `localized_string_count` | `u32` | |
 | `0x0C` | `localized_string_size` | `u32` | Byte length of the whole string block, not a count of entries. |
@@ -60,6 +60,10 @@ Note that `entry_count` governs both tables at once. The key table and the resou
 > [!NOTE]
 > **The blank block some `.mod` files carry**
 > A `.mod` archive may include an extra unused block sitting between the key table and the resource table, left behind by older tooling. Because both tables are located by their own header offsets rather than by following on from each other, a reader that trusts those offsets handles the padded and unpadded variants without noticing the difference. One that assumes the tables are adjacent will read garbage.
+
+> [!WARNING]
+> **A `.sav` file does not contain `SAV ` magic**
+> The extension and the signature come apart here, and conflating them produces a file the engine refuses. A save archive is an ERF-family container with **`MOD `** in its `file_type` field, as the [save page](../save/index.md) records independently. There is no validation branch for a `SAV ` signature anywhere in the loader, so a file carrying one is not a save the engine reads leniently -- it is a file that fails. Rakata accepts `SAV ` magic in compatibility mode only, for inspecting whatever produced such a file, and never emits it.
 
 > [!NOTE]
 > **`V1.1` exists but KotOR will not touch it**

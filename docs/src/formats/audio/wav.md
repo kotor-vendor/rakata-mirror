@@ -18,9 +18,11 @@ There is no single layout here. A `.wav` in KotOR is one of three different thin
 |---|---|---|
 | **Standard RIFF/WAVE** | Begins with `RIFF`, and the declared RIFF size accounts for the whole file | `0x00` -- the file *is* the payload |
 | **SFX wrapper** | Begins with the fixed prefix `FF F3 60 C4`, no `RIFF` at `0x00` | `0x1D6` (470), where a normal RIFF/WAVE begins |
-| **MP3-in-WAV wrapper** | Begins with `RIFF`, but the declared size is `50`, leaving `riff_size + 8` short of the file length | `0x3A` (58), where raw MP3 data begins |
+| **MP3-in-WAV wrapper** | Begins with `RIFF`, but `riff_size + 8` falls short of the file length | `riff_size + 8`, where raw MP3 data begins |
 
-The two wrapped forms are discriminated differently and it is worth being precise about which is which. The SFX form is caught by its magic, since there is no `RIFF` at the start at all. The MP3 form *does* start with `RIFF` and passes a naive check -- what gives it away is arithmetic, not a signature: its RIFF header declares a size of 50, so `riff_size + 8` lands at byte 58 with the rest of the file beyond it. A reader that trusts the `RIFF` tag and stops there will hand 58 bytes of wrapper to a decoder and call the rest padding.
+The two wrapped forms are discriminated differently and it is worth being precise about which is which. The SFX form is caught by its magic, since there is no `RIFF` at the start at all. The MP3 form *does* start with `RIFF` and passes a naive check -- what gives it away is **arithmetic, not a signature**: `riff_size + 8` lands short of the file's end, and the payload starts exactly there. A reader that trusts the `RIFF` tag and stops will hand the wrapper to a decoder and call the actual audio padding.
+
+Every shipping example declares a `riff_size` of 50, putting the payload at byte 58, and it is tempting to treat 58 as the rule. It is not: the engine computes the offset rather than assuming it, so a wrapper of any other size resolves correctly for the engine and wrongly for a reader that hardcoded the observed value.
 
 > [!NOTE]
 > **The 470-byte SFX prefix is opaque to us**

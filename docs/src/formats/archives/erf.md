@@ -57,6 +57,36 @@ Note that `entry_count` governs both tables at once. The key table and the resou
 | `0x00` | `data_offset` | `u32` |
 | `0x04` | `data_size` | `u32` |
 
+### What the two ERF populations agree on
+
+Two sets of ERF archives have been read byte by byte, and they are worth naming because one of them is far narrower than "vanilla ERFs" suggests.
+
+- **Shipped archives:** every `.mod` under `lips/`, plus `patch.erf`. Almost all of it is lip-sync data, so an invariant measured only here is really a statement about one content type.
+- **Save archives:** every `SAVEGAME.sav` in a save corpus, plus the per-module ERFs nested inside them.
+
+Four invariants hold in both, which is what makes them worth relying on rather than an artefact of the lipsync archives being uniform:
+
+| Invariant | Shipped | Saves |
+|---|:-:|:-:|
+| Localized string block empty | ● | ● |
+| 116-byte reserved zone all-zero | ● | ● |
+| Key entry `unused` `u16` at `+0x16` zero | ● | ● |
+| Blocks tile with zero gaps and no tail | ● | ● |
+
+> [!NOTE]
+> **The localized string block is a scope statement, not a hole**
+> The entry layout inside that block is undocumented here, and it stays undocumented because nothing in either population carries one: `localized_string_count` and `localized_string_size` are both zero in every shipped archive and every save archive, at both nesting levels.
+>
+> That is a stronger position than it was. The justification used to be that no vanilla instance exists, resting on the lipsync archives alone; a save carrying a populated block would have overturned it and none does. A writer emitting a description still has nothing to work from, and now that gap is known to span both producers rather than one.
+>
+> Also invariant across the save archives: `localized_strings_offset` and `keys_offset` are both `160`. With the block empty they name the same byte, so a reader deriving the key table by adding `localized_string_size` to the string offset gets the right answer for the wrong reason and will break on the first archive that populates one.
+
+> [!IMPORTANT]
+> **`build_year` and `build_day` are unread on load and actively written on save**
+> The audit below folds both into the engine's unread set, which is true of the loader and misleading about the format. Every save archive carries a real date in them: `build_year` as years since 1900, spanning several actual years across a save corpus, and `build_day` as a genuine day-of-year taking many distinct values.
+>
+> So "the engine never reads it" and "a writer may leave it zero" are different claims, and only the first is established. `description_strref` is the one field in that group that really is zero everywhere.
+
 > [!NOTE]
 > **The blank block some `.mod` files carry**
 > A `.mod` archive may include an extra unused block sitting between the key table and the resource table, left behind by older tooling. Because both tables are located by their own header offsets rather than by following on from each other, a reader that trusts those offsets handles the padded and unpadded variants without noticing the difference. One that assumes the tables are adjacent will read garbage.
@@ -64,6 +94,8 @@ Note that `entry_count` governs both tables at once. The key table and the resou
 > [!WARNING]
 > **A `.sav` file does not contain `SAV ` magic**
 > The extension and the signature come apart here, and conflating them produces a file the engine refuses. A save archive is an ERF-family container with **`MOD `** in its `file_type` field, as the [save page](../save/index.md) records independently. There is no validation branch for a `SAV ` signature anywhere in the loader, so a file carrying one is not a save the engine reads leniently -- it is a file that fails. Rakata accepts `SAV ` magic in compatibility mode only, for inspecting whatever produced such a file, and never emits it.
+>
+> This was previously recorded as untestable for want of instances. It is not: every `SAVEGAME.sav` in a save corpus and every per-module ERF nested inside them carries `MOD ` with version `V1.0`, without exception at either level. The claim is measured now rather than reasoned from the loader alone.
 
 > [!NOTE]
 > **`V1.1` exists but KotOR will not touch it**
@@ -91,6 +123,6 @@ The following information documents the KOTOR engine's exact load sequence and f
 
 > [!TIP]
 > **The dead zone is larger than the reserved block, and it is not discarded**
-> The obvious dead region is `0x2C` to `0xA0`, 116 bytes of old BioWare build metadata. The engine's actual unread set is bigger: `0x18` is skipped, and so is everything from `0x20` on, which folds `build_year`, `build_day` and `description_strref` into it. Nor is any of it discarded -- the whole 160-byte buffer lives as long as the object does and is simply never read past `0x1C`.
+> The obvious dead region is `0x2C` to `0xA0`, 116 bytes of old BioWare build metadata. The engine's actual unread set is bigger: `0x18` is skipped, and so is everything from `0x20` on, which folds `build_year`, `build_day` and `description_strref` into it. Unread is not the same as unwritten -- see the note above on the dates the save writer puts there. Nor is any of it discarded -- the whole 160-byte buffer lives as long as the object does and is simply never read past `0x1C`.
 >
 > **How `keys_offset` being unread squares with the archive working.** Resource lookups in this class index the resource-list array built from `0x1C` by raw numeric position, never by name, so nothing in it needs the key table. Whether some other class reads the key table by its own computed offset was not traced. The practical consequence for a writer is unchanged: `keys_offset` is correct in every vanilla file and should be written correctly, since something outside this class plainly resolves resrefs.

@@ -35,6 +35,19 @@ The **`n`** column counts occurrences in a full retail install's `chitin.key`, s
 
 Twenty-nine of these appear in `chitin.key`. Four were confirmed by opening a sample rather than by convention: `2026`, `2030` and `2047` announce themselves as `BTC V3.28`, `ITP V3.28` and `GUI V3.28` in their own first bytes, and `2009` is plainly NWScript source text. `2052` and `2053` were confirmed by walkmesh magic.
 
+Seven of the blanks are now attested from the other side. A census of the 246 static RIM archives in a retail install, 234 under `modules/` and 12 under `rims/`, counts them directly:
+
+| Code | Ext | In 246 RIMs | | Code | Ext | In 246 RIMs |
+|---|---|---|---|---|---|---|
+| `2012` | `are` | 117 | | `2038` | `fac` | 20 |
+| `2014` | `ifo` | 117 | | `2051` | `utm` | 38 |
+| `2023` | `git` | 117 | | `3003` | `pth` | 132 |
+| `2035` | `uts` | 635 | | | | |
+
+The matching 117 for `are`, `ifo` and `git` is the module count, so those three appearing exactly once per module is a consistency check on the census rather than a coincidence. `ncs` dominates the same population at 11,355 entries, ahead of `utw` at 2,049 and `utc` at 1,753.
+
+Five codes appear in neither population: `2033` `dds`, `3007` `tpc`, `3004` `lip`, `2037` `gff` and `3005` `bwm`. That is two separate absences rather than one, and neither covers saves.
+
 > [!NOTE]
 > **Rakata names 34 of these and carries the rest as raw numbers.** `ResourceTypeCode` is a transparent wrapper over the `u16`, so a code the crate has no name for is read, stored and written back unchanged — an unknown type is never a parse failure. What it loses is the extension: extracting a `2052` resource yields the right bytes with no `.dwk` on the end. Worth knowing if you are enumerating an archive rather than fetching a known resource.
 

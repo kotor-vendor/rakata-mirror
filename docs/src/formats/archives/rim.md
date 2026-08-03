@@ -58,7 +58,13 @@ The leanness compared to [ERF](erf.md) is structural rather than cosmetic. An ER
 
 > [!NOTE]
 > **`type_id` is four bytes wide holding a two-byte value**
-> Resource type codes are 16-bit everywhere else in the engine, including in `KEY` and `ERF`, but a RIM key entry gives the field a full four bytes. Rakata's reader rejects any value that does not fit in a `u16`, and that rejection is our own strictness rather than an observed engine behaviour -- what `swkotor.exe` does with an out-of-range value here has not been traced. Treat the upper two bytes as unexamined rather than as known padding.
+> Resource type codes are 16-bit everywhere else in the engine, including in `KEY` and `ERF`, but a RIM key entry gives the field a full four bytes.
+>
+> **The engine truncates.** `CExoKeyTable::AddResourceImageContents` (`0x0040f990`) copies all four bytes out of the entry unmasked, then passes the value to `AddKey` (`0x0040e990`) through an explicit two-byte cast. Everything after that point sees the truncated value: it is what gets hashed, what gets compared against existing entries, and what is stored into the live table's two-byte type field. There is no bounds check anywhere on either side of the cast and no rejection path at all, so an out-of-range value does not fail -- it silently aliases to whatever survives the truncation.
+>
+> **No vanilla file exercises it.** Across 22,511 key entries in 246 static RIM archives the upper half is zero every time, with 22 distinct type values and a maximum of 3008. That means the corpus is *silent* on the question rather than agreeing with the engine: it never produces a value the truncation would change. The population is a retail install's `modules/` and `rims/`; saves contain no RIMs and were not searched.
+>
+> Rakata's reader rejects any value that does not fit a `u16`. That remains our own strictness rather than a match for engine behaviour, and now in a specific direction: the engine would have accepted such a file and quietly mangled the type, where we refuse it. Keeping the rejection is the right call, but it is a choice to be stricter, not conformance.
 
 ## Data Model Structure
 

@@ -28,7 +28,7 @@ Two things make this format unlike the archive formats. The pointers are **conte
 | **Name strings** | NUL-terminated | Each entry of the name offset array |
 | **Vertex data** | `mdx_size` bytes | The separate `.mdx` file, per mesh via `mdx_data_offset` |
 
-That chain is not a guess about how the blocks are usually arranged. Followed on every model in a retail `chitin.key`, it closes on all 2,832: the content size accounts for the file exactly, both arrays land inside it, every name offset reaches a terminated string, and the node tree walks to completion without a pointer leaving the file. The deepest tree observed nests 13 levels.
+That chain is not a guess about how the blocks are usually arranged. Followed on every model in a retail `chitin.key`, it closes on all of them: the content size accounts for the file exactly, both arrays land inside it, every name offset reaches a terminated string, and the node tree walks to completion without a pointer leaving the file.
 
 > [!IMPORTANT]
 > **The file and the loaded struct are not the same map.**
@@ -137,7 +137,7 @@ No retail model combines two of them, so in practice the byte reads as a single 
 
 > [!WARNING]
 > **`node_count` counts the supermodel chain, not this file**
-> A reader that validates `node_count` against the nodes it can actually reach will reject 368 of the 2,832 retail models, all of them correct files.
+> A reader that validates `node_count` against the nodes it can actually reach will reject every retail model that names a supermodel -- hundreds of correct files.
 >
 > For a model whose `supermodel_name` is `NULL`, the field does equal the number of reachable nodes, exactly. For a model naming a real supermodel it equals its own reachable nodes plus the supermodel's `node_count` plus one, with no exceptions anywhere in retail content. Since the supermodel's own count is itself cumulative, the value describes the whole resolved inheritance chain rather than anything present in the file holding it.
 >

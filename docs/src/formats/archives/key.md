@@ -41,7 +41,7 @@ Four blocks, and only three of them are found the usual way. The header sits at 
 |---|---|---|---|
 | `0x00` | `file_size` | `u32` | Size of the BIF this entry names. |
 | `0x04` | `filename_offset` | `u32` | Absolute, from the start of the KEY. |
-| `0x08` | `filename_size` | `u16` | Includes the terminating NUL. Invariant across all 26 entries in a retail `chitin.key`: the count is always the string length plus one. |
+| `0x08` | `filename_size` | `u16` | Includes the terminating NUL: the count is the string length plus one, in every entry of a retail `chitin.key`. |
 | `0x0A` | `drives` | `u16` | A bitfield naming which install medium holds the BIF. Nothing in the audits below traces what `swkotor.exe` does with it, so treat it as unexamined rather than inert. |
 
 ### Key Entry (22 bytes each)
@@ -65,11 +65,11 @@ So resolving a resource is: find the key entry by resref and type, split its `re
 
 > [!WARNING]
 > **The format allocates twenty bits to the index and the loader reads fourteen, so a BIF holds 16,384 resources at most**
-> Both halves are confirmed and they do not conflict. The twenty-bit split above is what the field carries: across all 25,836 key entries in a full install, the low twenty bits equal the resource's index within its BIF and the high twelve equal that BIF's position in the file table, without a single exception. The loader is narrower. The [BIF audit](bif.md#archive-initialization-cexoresfileloadheader) records `CExoResFile::ReadResource` masking with `0x3fff` before scaling by the 16-byte entry stride, which is **fourteen** bits, and nothing on that path reads or tests bits 14 through 31 at all.
+> Both halves are confirmed and they do not conflict. The twenty-bit split above is what the field carries: across every key entry in a full install, the low twenty bits equal the resource's index within its BIF and the high twelve equal that BIF's position in the file table, without a single exception. The loader is narrower. The [BIF audit](bif.md#archive-initialization-cexoresfileloadheader) records `CExoResFile::ReadResource` masking with `0x3fff` before scaling by the 16-byte entry stride, which is **fourteen** bits, and nothing on that path reads or tests bits 14 through 31 at all.
 >
 > Bits 14 to 19 are therefore allocated by the format and thrown away by the reader, and the consequence lands on a writer rather than a reader. **A BIF carrying more than 16,384 resources yields a KEY the engine resolves to the wrong entry**, quietly, because index 16,384 masks down to zero. The bounds check on that path does not help: it compares the *masked* index against `variable_count`, so an aliased index is in range and reads as a legitimate hit. Rakata implements the full twenty bits and is thus more permissive than the engine. Treat 16,384 as the ceiling.
 >
-> Nothing shipped comes near it. The largest vanilla archive is `models.bif` at 6,444 entries, so no vanilla lookup can reach the divergence, and a tool that only ever reads retail data will never see it.
+> Nothing shipped comes near it. The largest vanilla archive, `models.bif`, holds well under half that many resources, so no vanilla lookup can reach the divergence and a tool that only ever reads retail data will never see it.
 
 > [!NOTE]
 > **The version field has two trailing spaces**

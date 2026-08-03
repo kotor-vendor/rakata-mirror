@@ -31,11 +31,11 @@ The prefixed variant is the one vanilla resource paths use, and it does not cont
 
 > [!IMPORTANT]
 > **This is the one page in the manual with no file behind it**
-> Every other format here has been checked against real bytes. DDS has not, because no `.dds` exists to check: none in a retail install, none in `chitin.key`, none in any of the 370 module archives, and none among the mod assets that supplied a corpus for TPC. The prefix field map and the reserved `+0x09`-`+0x0B` gap rest wholly on decompilation.
+> Every other format here has been checked against real bytes. DDS has not, because no `.dds` exists to check: none in a retail install, none in `chitin.key`, none in any module archive, and none among the mod assets that supplied a corpus for TPC. The prefix field map and the reserved `+0x09`-`+0x0B` gap rest wholly on decompilation.
 >
 > That matters because decompilation-only claims are exactly what failed elsewhere: an audit table on the walkmesh page was refuted in nearly every row once files were read. A re-audit of the read path has since confirmed the five-field prefix map exactly as written, so the layout below is on firmer ground than it was, but it is still traced rather than measured.
 >
-> The absence is a statement about **static content**: a retail install, `chitin.key`, 370 module archives, and the mod assets that supplied a corpus for TPC. Saves were not searched, and nothing here rules out a `.dds` appearing in one.
+> The absence is a statement about **static content**: a retail install, `chitin.key`, every module archive, and the mod assets that supplied a corpus for TPC. Saves were not searched, and nothing here rules out a `.dds` appearing in one.
 
 Rakata reads both and **writes only the standard form**. That is a deliberate limit rather than an oversight: emitting the prefixed variant would mean reproducing a container the engine reads but no other tool does.
 

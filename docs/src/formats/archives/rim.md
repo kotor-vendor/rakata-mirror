@@ -22,13 +22,13 @@ Three blocks: a fixed 120-byte header, a single key table, and the payload. The 
 
 > [!WARNING]
 > **Vanilla RIMs are padded, not tightly packed, and none of it is optional-looking**
-> Measured across 246 archives and 22,511 entries, a shipped RIM has structure between its payloads that a naive writer will not reproduce:
+> Measured across every static RIM in a retail install, a shipped archive has structure between its payloads that a naive writer will not reproduce:
 >
-> - Every `data_offset` is **4-byte aligned** (22,511 of 22,511).
-> - Consecutive resources follow `next_offset == round_up_4(prev_end) + 16` in 238 of 242 non-empty archives -- a **mandatory 16-byte gap** on top of the alignment padding.
-> - All 22,269 interior gaps are **zero-filled**, never left as stale bytes.
-> - An **8-byte zero gap** separates the key table from the first payload (240 archives; 72 bytes in the other two).
-> - **Every archive ends with exactly 10 zero bytes** past the last payload (242 of 242).
+> - Every `data_offset` is **4-byte aligned**, without exception.
+> - Consecutive resources follow `next_offset == round_up_4(prev_end) + 16` in all but a handful of non-empty archives -- a **mandatory 16-byte gap** on top of the alignment padding.
+> - Interior gaps are **zero-filled**, never left as stale bytes.
+> - An **8-byte zero gap** separates the key table from the first payload, widening to 72 bytes in two outliers.
+> - **Every archive ends with exactly 10 zero bytes** past the last payload.
 >
 > A writer that packs tightly produces a structurally valid file the engine will read, and one that resembles no archive BioWare shipped. Since offsets are read from the table rather than inferred, the padding is not load-bearing for a reader -- but it is what a byte-comparison against vanilla will trip on, and it is what tells you a file was generated rather than shipped.
 
@@ -62,7 +62,7 @@ The leanness compared to [ERF](erf.md) is structural rather than cosmetic. An ER
 >
 > **The engine truncates.** `CExoKeyTable::AddResourceImageContents` (`0x0040f990`) copies all four bytes out of the entry unmasked, then passes the value to `AddKey` (`0x0040e990`) through an explicit two-byte cast. Everything after that point sees the truncated value: it is what gets hashed, what gets compared against existing entries, and what is stored into the live table's two-byte type field. There is no bounds check anywhere on either side of the cast and no rejection path at all, so an out-of-range value does not fail -- it silently aliases to whatever survives the truncation.
 >
-> **No vanilla file exercises it.** Across 22,511 key entries in 246 static RIM archives the upper half is zero every time, with 22 distinct type values and a maximum of 3008. That means the corpus is *silent* on the question rather than agreeing with the engine: it never produces a value the truncation would change. The population is a retail install's `modules/` and `rims/`; saves contain no RIMs and were not searched.
+> **No vanilla file exercises it.** Across every key entry in every static RIM archive the upper half is zero, and every type value present is a real resource type code. That means the corpus is *silent* on the question rather than agreeing with the engine: it never produces a value the truncation would change. The population is a retail install's `modules/` and `rims/`; saves contain no RIMs and were not searched.
 >
 > Rakata's reader rejects any value that does not fit a `u16`. That remains our own strictness rather than a match for engine behaviour, and now in a specific direction: the engine would have accepted such a file and quietly mangled the type, where we refuse it. Keeping the rejection is the right call, but it is a choice to be stricter, not conformance.
 

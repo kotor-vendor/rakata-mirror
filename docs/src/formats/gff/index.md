@@ -101,23 +101,23 @@ Each is written at the offset `data_or_offset` gives, counted from `field_data_o
 
 `List` is the other indirection. `data_or_offset` is a byte offset into the list indices array, where a `u32` count is followed by that many struct-array indices, one per element.
 
-A `CExoLocString` in **static** content is almost always a bare StrRef pointing into the TLK, with no inline text at all: of 10,258 in `chitin.key`, 10,251 carry a substring count of zero. The seven that do carry text carry exactly one substring each, all with language-and-gender id `0`.
+A `CExoLocString` in **static** content is almost always a bare StrRef pointing into the TLK, with no inline text at all. Across `chitin.key` only a handful carry any, and each of those carries exactly one substring, with language-and-gender id `0`.
 
 That count is a fact about the base archives and nothing else. Saves were not in it, and a save is where player-authored text would have to live, so whether saved content exercises the substring loop is unchecked rather than settled. Implement the loop and test it against something other than vanilla.
 
 ##### How these were established
 
-The codes and their encodings are not inherited from another project's header file. They were derived from the bytes and then checked structurally: **decoding every field with the encodings above, the field-data blob tiles exactly in 1,362 of 1,362 vanilla GFFs**, with no gap, no overlap, and the last span ending precisely on `field_data_count`.
+The codes and their encodings are not inherited from another project's header file. They were derived from the bytes and then checked structurally: **decoding every field with the encodings above, the field-data blob tiles exactly in every GFF in a retail `chitin.key`**, with no gap, no overlap, and the last span ending precisely on `field_data_count`.
 
-That check is worth understanding because of what it rules out. A wrong length rule for any one of the variable-length types leaves a hole or an overrun somewhere in the blob, and a wrong reading of `Struct` or `List` puts an index outside its array. Getting a whole corpus to tile with no slack means the lengths are right, not merely consistent with our reader. All 1,362 files are in a retail `chitin.key`, so the check is reproducible.
+That check is worth understanding because of what it rules out. A wrong length rule for any one of the variable-length types leaves a hole or an overrun somewhere in the blob, and a wrong reading of `Struct` or `List` puts an index outside its array. Getting a whole corpus to tile with no slack means the lengths are right, not merely consistent with our reader, and the check is reproducible against any retail install.
 
-The same check run over save-side GFFs tiles 39 of 39, which matters because saves are where the six otherwise-unused type codes appear. So the encodings are confirmed on both populations rather than on static content alone.
+The same check tiles every save-side GFF too, which matters because saves are where the six otherwise-unused type codes appear. The encodings are confirmed on both populations rather than on static content alone.
 
 ##### Which codes actually appear
 
 Static content and saves differ, and a reader that only ever meets one of them will conclude the format is smaller than it is.
 
-The 1,362 GFFs shipped in `chitin.key` use **twelve** codes: `0`, `2`, `3`, `4`, `5`, `8`, `10`, `11`, `12`, `14`, `15`, `17`. Save-side GFFs add the other six, `1`, `6`, `7`, `9`, `13` and `16`.
+The GFFs shipped in `chitin.key` use **twelve** codes: `0`, `2`, `3`, `4`, `5`, `8`, `10`, `11`, `12`, `14`, `15`, `17`. Save-side GFFs add the other six, `1`, `6`, `7`, `9`, `13` and `16`.
 
 `VOID` is a save-only type in practice, carrying the packed value arrays in `GLOBALVARS.res` and a flag block in `PARTYTABLE.res`. `Vector4` is likewise absent from every static GFF and ordinary in a saved one, where it is the camera orientation in a saved module's GIT.
 
@@ -131,7 +131,7 @@ The 1,362 GFFs shipped in `chitin.key` use **twelve** codes: `0`, `2`, `3`, `4`,
 
 GFF stores text as bytes and declares no encoding anywhere in the file, so a reader cannot learn it from the container. There is no lookup in the engine either: it hands the bytes to the process's ANSI codepage, which is Windows-1252 on a western install. The [TLK page](../text/tlk.md) documents the one place the engine special-cases a language and what follows from that.
 
-In practice static GFF text is almost entirely ASCII. Across 87,181 string and resref values in `chitin.key`, six bytes fall outside the ASCII range, and all six are the same byte spelling the plus-or-minus sign in the Pazaak card names. Treating GFF text as single-byte and decoding it as Windows-1252 reproduces that content exactly, and nothing in it requires a multi-byte sequence. Player-entered text lives in saves, which this count does not cover.
+In practice static GFF text is almost entirely ASCII. The only byte outside that range anywhere in `chitin.key`'s strings and resrefs is the plus-or-minus sign, in the Pazaak card names. Treating GFF text as single-byte and decoding it as Windows-1252 reproduces that content exactly, and nothing in it requires a multi-byte sequence. Player-entered text lives in saves, which this does not cover.
 
 #### The overloaded word
 

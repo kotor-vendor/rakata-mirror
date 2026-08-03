@@ -35,16 +35,11 @@ The **`n`** column counts occurrences in a full retail install's `chitin.key`, s
 
 Twenty-nine of these appear in `chitin.key`. Four were confirmed by opening a sample rather than by convention: `2026`, `2030` and `2047` announce themselves as `BTC V3.28`, `ITP V3.28` and `GUI V3.28` in their own first bytes, and `2009` is plainly NWScript source text. `2052` and `2053` were confirmed by walkmesh magic.
 
-Seven of the blanks are now attested from the other side. A census of the 246 static RIM archives in a retail install, 234 under `modules/` and 12 under `rims/`, counts them directly:
+Seven of the blanks are now attested from the other side. A census of the static RIM archives in a retail install, under `modules/` and `rims/`, finds all seven:
 
-| Code | Ext | In 246 RIMs | | Code | Ext | In 246 RIMs |
-|---|---|---|---|---|---|---|
-| `2012` | `are` | 117 | | `2038` | `fac` | 20 |
-| `2014` | `ifo` | 117 | | `2051` | `utm` | 38 |
-| `2023` | `git` | 117 | | `3003` | `pth` | 132 |
-| `2035` | `uts` | 635 | | | | |
+`2012` `are`, `2014` `ifo`, `2023` `git`, `2035` `uts`, `2038` `fac`, `2051` `utm` and `3003` `pth`.
 
-The matching 117 for `are`, `ifo` and `git` is the module count, so those three appearing exactly once per module is a consistency check on the census rather than a coincidence. `ncs` dominates the same population at 11,355 entries, ahead of `utw` at 2,049 and `utc` at 1,753.
+`are`, `ifo` and `git` occur **exactly once per module**, which is a consistency check on the census rather than a coincidence. `ncs` dominates that population by a wide margin, ahead of `utw` and `utc`.
 
 Five codes appear in neither population: `2033` `dds`, `3007` `tpc`, `3004` `lip`, `2037` `gff` and `3005` `bwm`. That is two separate absences rather than one, and neither covers saves.
 

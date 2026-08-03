@@ -30,6 +30,17 @@ Writing `L` for `letter_count`, the three blocks follow immediately at `0x09`:
 
 The recurring `3` is the position within a name: start, middle and end each get their own distribution, which is how the generator knows that some letters are plausible openers and others only ever appear inside a word. The three blocks are the first, second and third Markov orders -- the singles say what letter comes next given nothing, the doubles given one preceding letter, the triples given two.
 
+#### The alphabet
+
+Every index in every block refers to a position in this sequence, and nothing in the file states it -- a table indexed by letter with the letters left implicit:
+
+| Index | Letter | Index | Letter |
+|---|---|---|---|
+| `0`–`25` | `a` through `z`, in order | `26` | `'` (apostrophe) |
+| | | `27` | `-` (hyphen) |
+
+The two non-alphabetic entries are what let the generator produce names like `Bel'aya` or `Jar-Kai` rather than treating them as impossible. A reader that assumes 26 letters reads the tables correctly for a-z and silently misplaces everything after.
+
 > [!NOTE]
 > **Every KotOR `.ltr` is exactly 273,177 bytes**
 > Nothing in the format is variable-length once `letter_count` is fixed, so at the 28 letters KotOR uses, the total is `9 + 336 + 9,408 + 263,424`. The engine closes its read by asserting that the final parse offset equals the buffer length, as the audit below records, which means a file even one byte off that figure is rejected outright rather than partially accepted. A generator producing these has no slack whatsoever.

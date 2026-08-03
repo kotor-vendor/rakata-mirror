@@ -28,7 +28,21 @@ The smallest container in the set: a 12-byte header and a table of 32-bit `StrRe
 | `0x04` | `version` | fourcc | `V1.1`. |
 | `0x08` | `sound_table_offset` | `u32` | Distance to the table. Always `12` in practice, meaning the table abuts the header. |
 
-Each slot is a single `i32` holding a [TLK](../text/tlk.md) string reference, and the slot's *position* is its meaning: slot 1 is always Battle Cry, slot 2 always Agony, and so on down a fixed list of 28 hardcoded character actions. An unset slot carries `-1` (`0xFFFFFFFF`) rather than `0`, which matters because `0` is a perfectly valid `StrRef`.
+Each slot is a single `i32` holding a [TLK](../text/tlk.md) string reference, and the slot's *position* is its meaning. An unset slot carries `-1` (`0xFFFFFFFF`) rather than `0`, which matters because `0` is a perfectly valid `StrRef`.
+
+#### The 28 slots
+
+Array index on the left, since that is what the file uses. Scripts address these **1-indexed**, so a script firing event `1` reads array index `0`; the engine subtracts one on the way in.
+
+| # | Trigger | # | Trigger | # | Trigger | # | Trigger |
+|---|---|---|---|---|---|---|---|
+| 0 | Battle cry 1 | 7 | Select 2 | 14 | Low health | 21 | Begin search |
+| 1 | Battle cry 2 | 8 | Select 3 | 15 | Dead | 22 | Begin unlock |
+| 2 | Battle cry 3 | 9 | Attack grunt 1 | 16 | Critical hit | 23 | Unlock failed |
+| 3 | Battle cry 4 | 10 | Attack grunt 2 | 17 | Target immune | 24 | Unlock success |
+| 4 | Battle cry 5 | 11 | Attack grunt 3 | 18 | Lay mine | 25 | Separated from party |
+| 5 | Battle cry 6 | 12 | Pain grunt 1 | 19 | Disarm mine | 26 | Rejoined party |
+| 6 | Select 1 | 13 | Pain grunt 2 | 20 | Begin stealth | 27 | Poisoned |
 
 > [!WARNING]
 > **The trailing count is not uniform, and Rakata currently normalises it**

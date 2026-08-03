@@ -30,7 +30,18 @@ Two blocks and no offsets to follow: a 16-byte header, then the keyframe array i
 | Offset | Field | Type | Notes |
 |---|---|---|---|
 | `0x00` | `time` | `f32` | Timestamp in seconds, from the start of the animation. |
-| `0x04` | `shape` | `u8` | Viseme index, the mouth shape to hold at that moment. |
+| `0x04` | `shape` | `u8` | Viseme index `0`–`15`. See below. |
+
+#### The 16 visemes
+
+Every one of these occurs across a full install's 1,073,460 keyframes, and no value outside the range appears anywhere. The names are phonetic groupings rather than individual sounds -- one mouth shape serves every consonant made the same way.
+
+| # | Shape | # | Shape | # | Shape | # | Shape |
+|---|---|---|---|---|---|---|---|
+| 0 | Neutral, mouth closed | 4 | "oh" | 8 | "f", "v" | 12 | "t", "d" |
+| 1 | "ee" | 5 | "ooh" | 9 | "ng" | 13 | "sh" |
+| 2 | "eh" | 6 | "y" | 10 | "th" | 14 | "l" |
+| 3 | "ah" | 7 | "s", "t", "s" cluster | 11 | "m", "p", "b" | 15 | "k", "g" |
 
 > [!WARNING]
 > **The on-disk layout is the in-memory layout**

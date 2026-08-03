@@ -3,22 +3,21 @@
 //! TXI (texture info) resources are line-based text sidecars for texture
 //! resources. Each directive is a command followed by optional arguments.
 //!
-//! ## Format Layout
-//! ```text
-//! <command> <args...>
-//! <command> <args...>
-//! upperleftcoords <count>
-//!   <u> <v> <w>
-//!   ...
-//! lowerrightcoords <count>
-//!   <u> <v> <w>
-//!   ...
-//! ```
+//! ## Shape of the file
 //!
-//! Empty lines are ignored. Commands are treated case-insensitively for parse
-//! decisions. Policy-normalized mode normalizes command tokens in-memory;
-//! source-preserving mode keeps original command spelling.
-//! Text is decoded/encoded as Windows-1252.
+//! One directive per line, a command token followed by its arguments. No
+//! header, no terminator, no required order. The only structure beyond a flat
+//! list is `upperleftcoords` and `lowerrightcoords`, which declare a count and
+//! are followed by that many coordinate triples.
+//!
+//! Empty lines are ignored and command matching is case-insensitive. Two write
+//! modes exist because both are legitimate: policy-normalised regularises
+//! command spelling, source-preserving keeps whatever the input used so someone
+//! else's file round-trips without being editorialised.
+//!
+//! Text is decoded and encoded as Windows-1252. The grammar and the engine's
+//! parse behaviour, including how unrecognised directives and malformed boolean
+//! arguments fail silently, are in `docs/src/formats/textures/txi.md`.
 
 mod reader;
 mod writer;

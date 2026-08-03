@@ -10,6 +10,29 @@ TXI files (or TPC appended arrays) are highly forgiving plain-text metadata bloc
 | **Type** | ASCII Configuration Strings |
 | **Rust Reference** | [View `rakata_formats::Txi` in Rustdocs](/rakata/api/rakata_formats/txi/) |
 
+### File Structure
+
+One directive per line: a command token, then whatever arguments it takes. There is no header, no terminator, and no required ordering.
+
+```text
+<command> <args...>
+<command> <args...>
+upperleftcoords <count>
+  <u> <v> <w>
+  ...
+lowerrightcoords <count>
+  <u> <v> <w>
+  ...
+```
+
+Two commands break the one-line rule. `upperleftcoords` and `lowerrightcoords` declare a count and are followed by that many coordinate triples on their own lines, which is the only place the format has structure beyond a flat list.
+
+Empty lines are ignored, and command matching is case-insensitive. Text is Windows-1252. Rakata offers two write modes: a policy-normalised one that regularises command spelling, and a source-preserving one that keeps whatever casing the input used, for round-tripping someone else's file without editorialising it.
+
+> [!TIP]
+> **An unknown directive is not an error anywhere in the chain**
+> The engine bypasses commands it does not recognise without logging or failing the texture load, as the audit below records. That makes TXI unusually safe to extend and unusually easy to get silently wrong -- a typo'd command name behaves exactly like a command that does nothing, with no diagnostic on either side. The boolean-parsing note further down is the sharpest case of this.
+
 ### Data Model Structure
 
 `rakata-formats` inherently pairs TXI payload access alongside its target texture. When querying through `GameVfs`, textures are natively returned as a combined `TextureWithTxiResult` object. This architecture guarantees that the raw graphic bytes and their exact applied TXI rule block are inextricably tracked as a coupled pair throughout the virtual environment.

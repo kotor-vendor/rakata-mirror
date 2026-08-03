@@ -63,13 +63,7 @@ Both halves are now measured across **1,554 vanilla walkmeshes** pulled from the
 
 `0x08` is a **kind discriminator**, not a count: it holds `1` in all 1,202 `.wok` and `0` in every one of the 352 `.pwk` and `.dwk`, invariant within kind and unrelated to any file's vertex count. And the hook region is populated in **81% of vanilla walkmeshes** (156 of 156 `.dwk`, 191 of 196 `.pwk`, 973 of 1,202 `.wok`), so the fixtures that show it zeroed are the outliers. A door walkmesh such as `dor_lda010` yields five planar `vec3`s across `0x0C`–`0x44`, exactly the four-hooks-plus-position shape above, and a placeable populates only the first two, which is consistent with a placeable carrying fewer attachment points than a door.
 
-> [!WARNING]
-> **The Offset Extraction and Bounding Box Offsets rows below are refuted by this data and have not been re-audited**
-> They place `vertex_count` at `+0x08`, which holds a kind discriminator invariant across 1,554 files and unrelated to vertex counts in any of them. They assign `+0x48..+0x6C` to AABB trees, where the block chain above resolves the geometry counts and offsets in every file tested. Both rows are retained rather than rewritten, because they are a separate audit's work and may rest on context this measurement does not have -- but **the tables above are what to implement against.**
-
-> [!NOTE]
-> **One thing the measurement did not settle**
-> Every one of the 1,554 files is fully contiguous, but not all of them *close*: 980 of 1,202 `.wok` and 122 of 196 `.pwk` end exactly at the last populated block, while the rest carry trailing bytes past it. All 156 `.dwk` close. Whether that tail is alignment padding or content nobody has read is open, and a writer should preserve it rather than assume either.
+Every one of the 1,554 files is fully contiguous. Not all of them *close*: 980 of 1,202 `.wok` and 122 of 196 `.pwk` end exactly at the last populated block while the rest carry trailing bytes past it, and all 156 `.dwk` close. A writer preserves that tail.
 
 ### Engine Audits & Decompilation
 
@@ -80,13 +74,13 @@ The following documents the engine's exact load sequence and field requirements 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|
 | **Pointer Jumping** | The engine doesn't read the file linearly from top to bottom. Instead, it uses direct memory math (pointer arithmetic) to aggressively jump between the header and the raw data payload. |
-| **Offset Extraction** | The beginning of the file contains exact byte locations the engine uses to orient itself:<br>• `+0x08` yields the total `vertex_count`<br>• `+0x0C..+0x18` provides the maximum limits for faces, materials, and walk-edges<br>• `+0x18..+0x24` yields adjacency boundaries<br>• `+0x3C..+0x48` stores the direct starting addresses for the geometry data |
-| **Bounding Box Offsets** | The spans immediately following (`+0x48..+0x6C` and `+0x6C..+0x84`) are reserved specifically for tracking offsets that point to the Axis-Aligned Bounding Box (AABB) collision trees. |
 | **Ignoring the Magic ID** | **Magic bypass:** Magic and version identifiers (`BWM `) are actually ignored natively during the `LoadMeshBinary` process. It relies on a different system entirely to verify file signatures beforehand. |
 | **Read-Only Format** | **One-Way Flow:** Vanilla KOTOR contains strictly read-only capabilities for BWM binaries. Developers removed any functionality needed to compile or save collision data dynamically! |
 
-> [!TIP]
-> **Orphaned Memory Gaps:** The engine entirely skips reading two massive blocks of bytes off the disk: `+0x24..+0x3C` (24 bytes) and `+0x64..+0x6C` (8 bytes). For a byte-perfect roundtrip toolset, these gaps must absolutely be preserved verbatim!
+> [!NOTE]
+> **Two rows were removed from this table.** An **Offset Extraction** row placed `vertex_count` at `+0x08` and a **Bounding Box Offsets** row assigned `+0x48..+0x6C` to AABB trees. Both are refuted by the measurement above: `+0x08` holds a kind discriminator invariant across 1,554 files, and `+0x48..+0x6C` resolves the geometry counts and offsets in every file tested. A companion tip claimed the engine skips `+0x24..+0x3C` and `+0x64..+0x6C`, spans that hold populated hook data and the AABB count and offset respectively, and went with them.
+>
+> They are recorded here rather than silently dropped because the load-sequence rows that remain came from the same pass, and nothing has independently confirmed those either.
 
 ---
 

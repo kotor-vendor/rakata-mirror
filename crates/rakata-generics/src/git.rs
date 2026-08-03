@@ -61,14 +61,10 @@ pub use waypoint::{GitMapNote, GitWaypoint};
 
 /// The two forms an object list in a `GIT` can take.
 ///
-/// `UseTemplates` decides which, for every object list at once. A module's
-/// static `.git` sets it to `1`: each element is a sparse placement carrying
-/// a `TemplateResRef`, and the engine loads the matching blueprint and
-/// overlays the instance fields the element holds. A savegame `GIT` leaves it
-/// at `0`, and each element is a full self-contained snapshot read field by
-/// field, with no template to resolve. A field missing from a saved element
-/// falls back to the engine's hardcoded default rather than to a blueprint
-/// value.
+/// `UseTemplates` decides which, for every object list at once: `1` in a
+/// module's static `.git`, `0` inside a save. What each setting changes about
+/// how an element is read, and what a missing field falls back to, is in
+/// `docs/src/formats/save/index.md`.
 ///
 /// The flag is not kept as a separate field on [`Git`], because it describes
 /// exactly this choice and storing both would let them disagree.

@@ -673,8 +673,9 @@ unconditional literal UTC and UTT use for the same field",
 
 // Placeables as stored inside a save game.
 //
-// A static `.git` placeable is a placement referencing a `.utp`. A savegame
-// placeable carries the whole object inline, container contents included.
+// A savegame placeable carries the whole object inline rather than referencing
+// a `.utp`, container contents included. See
+// `docs/src/formats/save/index.md` for the template-versus-snapshot rule.
 //
 // ## `ItemList` tracks contents, not capacity
 //

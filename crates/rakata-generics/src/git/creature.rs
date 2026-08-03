@@ -1126,12 +1126,9 @@ same skip and are behaviourally identical, both leaving the object's existing fe
 
 // Saved creature snapshots from a save game's module `GIT`.
 //
-// A module `GIT` inside a save sets `UseTemplates = 0`, which makes each
-// creature element a full self-contained snapshot rather than a placement
-// that points at a `.utc` blueprint. There is no `TemplateResRef` to follow
-// and no blueprint load: every field the engine needs is on the element, and
-// a field that is missing falls back to the engine's hardcoded default rather
-// than to a template value.
+// A module `GIT` inside a save sets `UseTemplates = 0`, so each creature
+// element is a full snapshot rather than a placement pointing at a `.utc`.
+// See `docs/src/formats/save/index.md` for what that changes.
 //
 // ## Why this is not built on [`Utc`](crate::utc::Utc)
 //

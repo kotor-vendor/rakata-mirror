@@ -689,19 +689,15 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
 
 // Doors as stored inside a save game.
 //
-// A static `.git` door is a placement: a `TemplateResRef` plus a position,
-// and the engine loads the `.utd` behind it. A savegame door carries the
-// whole object inline, so the fields here are the ones a `.utd` would have
-// supplied plus the runtime state the blueprint has no place for.
-//
-// ## Position is spelled differently here than on a creature
-//
-// Doors and placeables use bare `X` / `Y` / `Z` with a single `Bearing`
-// scalar for facing. Creatures, triggers, stores and waypoints use
-// `XPosition` and a three-component orientation. The engine is not
-// consistent about this, so each saved type carries its own spellings rather
-// than sharing a position block that would have to be told which dialect to
-// write.
+// A savegame door carries the whole object inline rather than pointing at a
+// `.utd`, so the fields here are the ones a blueprint would have supplied plus
+// the runtime state it has no place for. See
+// `docs/src/formats/save/index.md` for the template-versus-snapshot rule, and
+// its object position table for why doors spell position `X`/`Y`/`Z` with a
+// `Bearing` where creatures and triggers use `XPosition` and a three-component
+// orientation. That page lists all four naming styles; each saved type carries
+// its own rather than sharing a position block that would need telling which
+// dialect to write.
 //
 // ## What is not modelled
 //

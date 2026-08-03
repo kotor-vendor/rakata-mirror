@@ -545,9 +545,9 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
 
 // Triggers as stored inside a save game.
 //
-// A static `.git` trigger is a placement referencing a `.utt`. A savegame
-// trigger carries the whole object inline, including the polygon that
-// defines where it fires.
+// A savegame trigger carries the whole object inline rather than referencing a
+// `.utt`, including the polygon that defines where it fires. See
+// `docs/src/formats/save/index.md` for the template-versus-snapshot rule.
 //
 // ## Trap fields are a subset of a door's
 //

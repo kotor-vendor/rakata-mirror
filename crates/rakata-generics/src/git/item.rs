@@ -341,12 +341,11 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
 
 // Items as stored inside a save game.
 //
-// A saved creature's `ItemList` and `Equip_ItemList` do not reference items
-// the way a blueprint does. A `.utc` stores an `InventoryRes` or
-// `EquippedRes` resref and lets the loader fetch the `.uti`; a snapshot
-// stores the whole item inline, properties included. That is the same
-// `UseTemplates = 0` rule the containing `GIT` follows, one level further
-// down.
+// A saved creature's `ItemList` and `Equip_ItemList` store the whole item
+// inline, properties included, where a `.utc` would store an `InventoryRes` or
+// `EquippedRes` resref and let the loader fetch the `.uti`. That is the same
+// `UseTemplates = 0` rule the containing `GIT` follows, one level further down;
+// see `docs/src/formats/save/index.md`.
 //
 // ## Saved items live in more than one list
 //

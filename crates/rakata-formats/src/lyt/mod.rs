@@ -3,23 +3,21 @@
 //! LYT (layout) resources describe room placement and optional track/obstacle
 //! props for a module.
 //!
-//! ## Format Layout
-//! ```text
-//! beginlayout
-//!   roomcount <N>
-//!     <room_model> <x> <y> <z>
-//!   trackcount <N>
-//!     <track_model> <x> <y> <z>
-//!   obstaclecount <N>
-//!     <obstacle_model> <x> <y> <z>
-//!   doorhookcount <N>
-//!     <room_name> <door_name> <reserved> <x> <y> <z> <qx> <qy> <qz> <qw>
-//! donelayout
-//! ```
+//! ## Shape of the file
 //!
-//! The parser ignores non-section lines (such as comments and dependency
-//! metadata) and only consumes known count sections.
-//! Text is decoded/encoded as Windows-1252.
+//! Four count-led sections between `beginlayout` and `donelayout`: rooms,
+//! tracks, obstacles and doorhooks. Each declares its entry count and the
+//! entries follow as whitespace-separated fields. Doorhooks are the odd one,
+//! carrying a quaternion as well as a position.
+//!
+//! We read more loosely than the engine: it skips only the preamble before
+//! `beginlayout`, while this parser ignores any line it does not recognise as a
+//! known count section, wherever it sits. That tolerance is deliberate and one
+//! directional -- output is canonical.
+//!
+//! Text is decoded and encoded as Windows-1252. The grammar and the per-section
+//! field lists are in `docs/src/formats/text/lyt.md`, with the engine's own
+//! parse sequence and its ordering requirement.
 
 mod reader;
 mod writer;

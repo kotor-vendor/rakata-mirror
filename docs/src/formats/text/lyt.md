@@ -10,6 +10,36 @@ LYT files are ASCII configuration arrays that define the spatial 3D placement an
 | **Type** | Plain Text Layout |
 | **Rust Reference** | [View `rakata_formats::Lyt` in Rustdocs](/rakata/api/rakata_formats/lyt/) |
 
+### File Structure
+
+Four count-led sections between a `beginlayout` and `donelayout` pair. Each section declares how many entries follow, and the entries are whitespace-separated fields on their own lines.
+
+```text
+beginlayout
+  roomcount <N>
+    <room_model> <x> <y> <z>
+  trackcount <N>
+    <track_model> <x> <y> <z>
+  obstaclecount <N>
+    <obstacle_model> <x> <y> <z>
+  doorhookcount <N>
+    <room_name> <door_name> <reserved> <x> <y> <z> <qx> <qy> <qz> <qw>
+donelayout
+```
+
+| Section | Fields per entry | Meaning |
+|---|---|---|
+| `roomcount` | model, then `x y z` | A room model and where to place it |
+| `trackcount` | model, then `x y z` | Swoop track geometry |
+| `obstaclecount` | model, then `x y z` | Swoop obstacle geometry |
+| `doorhookcount` | room, door, reserved, `x y z`, then `qx qy qz qw` | Where a door attaches, with a quaternion orientation rather than a bare position |
+
+The section order is **not** a convention -- the engine's parser walks them sequentially and a file presenting them out of order will not load. Text is Windows-1252.
+
+> [!NOTE]
+> **Rakata reads more loosely than the engine does**
+> The engine skips everything before `beginlayout`, which is what makes the ubiquitous `#MAXLAYOUT ASCII` preamble harmless. Our parser goes further and ignores any line it does not recognise as a known count section, wherever it appears, so files carrying comments or dependency metadata between sections still parse. That is deliberate tolerance on the read side; anything written back out is canonical.
+
 ### Data Model Structure
 
 The `rakata-formats` crate parses LYT files into the strongly-typed `Lyt` container. The parser segregates the raw nested lines into distinct `rooms`, `tracks`, `obstacles`, and `doorhooks` collections, natively mapping coordinate strings into engine-standard `Vec3` and `Quaternion` structs for immediate mathematical interoperability.

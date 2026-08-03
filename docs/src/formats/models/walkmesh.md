@@ -27,12 +27,22 @@ A 136-byte header, then nine data blocks, each located by its own offset out of 
 | **Face materials** | 4 bytes | `materials_offset`, `face_count` again |
 | **Face normals** | 12 bytes | `normals_offset`, `face_count` |
 | **Planar distances** | 4 bytes | `planar_distances_offset`, `face_count` |
-| **AABB nodes** | 44 bytes | `aabb_offset`, counted by `aabb_count` |
+| **AABB nodes** | 44 bytes | `aabb_offset`, counted by `aabb_count` (see below) |
 | **Adjacency** | 12 bytes | `adjacency_offset`, counted by `adjacency_count` |
 | **Edge transitions** | 8 bytes | `edges_offset`, counted by `edge_count` |
 | **Perimeters** | 4 bytes | `perimeters_offset`, counted by `perimeter_count` |
 
 Note that one `face_count` sizes four separate blocks. Indices, materials, normals and planar distances are parallel arrays over the same faces rather than independent tables.
+
+#### AABB node (44 bytes each)
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `0x00` | bounding box | 6 × `f32` | Min and max corners. |
+| `0x18` | face index | `i32` | `-1` on an interior node, a real face index on a leaf. |
+| `0x1C` | four further indices | 4 × `i32` | Two of them are `-1` exactly on leaves and hold in-range node indices on interior nodes, which is what makes them the child links. |
+
+The tree is a binary partition over the face table: a node either names a face or names two children, never both. In `m01aa_01a`, 389 nodes resolve to exactly 195 leaves for 195 faces.
 
 #### Header, counts and offsets (`0x48`–`0x88`)
 
@@ -63,7 +73,13 @@ Both halves are now measured across **1,554 vanilla walkmeshes** pulled from the
 
 `0x08` is a **kind discriminator**, not a count: it holds `1` in all 1,202 `.wok` and `0` in every one of the 352 `.pwk` and `.dwk`, invariant within kind and unrelated to any file's vertex count. And the hook region is populated in **81% of vanilla walkmeshes** (156 of 156 `.dwk`, 191 of 196 `.pwk`, 973 of 1,202 `.wok`), so the fixtures that show it zeroed are the outliers. A door walkmesh such as `dor_lda010` yields five planar `vec3`s across `0x0C`–`0x44`, exactly the four-hooks-plus-position shape above, and a placeable populates only the first two, which is consistent with a placeable carrying fewer attachment points than a door.
 
-Every one of the 1,554 files is fully contiguous. Not all of them *close*: 980 of 1,202 `.wok` and 122 of 196 `.pwk` end exactly at the last populated block while the rest carry trailing bytes past it, and all 156 `.dwk` close. A writer preserves that tail.
+**The blocks tile the file exactly, with nothing left over.** All 1,258 walkmeshes carrying geometry are contiguous from byte 136 and every one ends precisely at the last block. There is no trailing region and no alignment padding anywhere in the format.
+
+The other 296 are **header-only**: 222 `.wok` and 74 `.pwk` where every count in the header is zero and the file is exactly 136 bytes, which confirms the header size from a direction the field map does not. All 74 empty `.pwk` belong to placeables with no collision geometry at all.
+
+> [!NOTE]
+> **A placeable's normals and plane distances are not populated**
+> Across the 122 `.pwk` that carry geometry, all 765 face normals have magnitude zero, as do their planar distances. WOK and DWK are unit-length to within `1e-4` over 190,564 normals. The layout is identical across all three kinds and this field is not, so a consumer computing lighting or slope from a placeable walkmesh gets zeroes rather than an error.
 
 ### Engine Audits & Decompilation
 

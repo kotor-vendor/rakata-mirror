@@ -41,7 +41,7 @@ Four blocks, and only three of them are found the usual way. The header sits at 
 |---|---|---|---|
 | `0x00` | `file_size` | `u32` | Size of the BIF this entry names. |
 | `0x04` | `filename_offset` | `u32` | Absolute, from the start of the KEY. |
-| `0x08` | `filename_size` | `u16` | |
+| `0x08` | `filename_size` | `u16` | Includes the terminating NUL. Invariant across all 26 entries in a retail `chitin.key`: the count is always the string length plus one. |
 | `0x0A` | `drives` | `u16` | A bitfield naming which install medium holds the BIF. Nothing in the audits below traces what `swkotor.exe` does with it, so treat it as unexamined rather than inert. |
 
 ### Key Entry (22 bytes each)

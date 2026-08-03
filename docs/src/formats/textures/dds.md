@@ -29,6 +29,14 @@ Two container variants share the extension, and which one you have is decided by
 
 The prefixed variant is the one vanilla resource paths use, and it does not contain a DDS header in any form -- the twenty bytes replace it rather than preceding it. Its field map is in the Prefix Stripping row below, since it is engine behaviour rather than a general DDS fact.
 
+> [!IMPORTANT]
+> **This is the one page in the manual with no file behind it**
+> Every other format here has been checked against real bytes. DDS has not, because no `.dds` exists to check: none in a retail install, none in `chitin.key`, none in any of the 370 module archives, and none among the mod assets that supplied a corpus for TPC. The prefix field map and the reserved `+0x09`-`+0x0B` gap rest wholly on decompilation.
+>
+> That matters because decompilation-only claims are exactly what failed elsewhere: an audit table on the walkmesh page was refuted in nearly every row once files were read. Nothing suggests this page is wrong -- but nothing has tested it either, and it is the only page of which that is true.
+>
+> One result does transfer. The block-sizing formula this page shares with [TPC](tpc.md) was confirmed there across 3,002 files: `4` gives 16-byte blocks and the alternative gives 8. Whether this format's byte code at `+0x08` uses the same encoding as TPC's `pixel_type` is untested.
+
 Rakata reads both and **writes only the standard form**. That is a deliberate limit rather than an oversight: emitting the prefixed variant would mean reproducing a container the engine reads but no other tool does.
 
 The following documents the engine's exact load sequence for DDS textures mapped from `swkotor.exe`.

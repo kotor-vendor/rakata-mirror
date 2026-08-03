@@ -29,6 +29,28 @@ Two commands break the one-line rule. `upperleftcoords` and `lowerrightcoords` d
 
 Empty lines are ignored, and command matching is case-insensitive. Text is Windows-1252. Rakata offers two write modes: a policy-normalised one that **lowercases the command token**, and a source-preserving one that keeps whatever casing the input used, for round-tripping someone else's file without editorialising it. Neither mode consults a list of known commands, because there is no such list -- the reader is deliberately a tolerant key-and-arguments parser, matching the engine, which as the audit below records bypasses anything it does not recognise without complaint.
 
+### The recognised vocabulary
+
+Three layers run for every line, in order. A directive matching none of them is silently discarded.
+
+**Texture directives**, matched directly:
+
+| Purpose | Directives |
+|---|---|
+| Sizing and sampling | `defaultwidth`, `defaultheight`, `downsamplemax`, `downsamplemin`, `mipmap`, `filter`, `maptexelstopixels`, `clamp`, `filerange` |
+| Colour and alpha | `gamma`, `alphamean`, `useglobalalpha`, `envmapalpha`, `specularcolor` (three floats) |
+| Bump mapping | `isbumpmap` (an **int**, not a bool), `isdiffusebumpmap`, `isspecularbumpmap`, `bumpmapscaling`, `bumpintensity`, `diffusebumpintensity`, `specularbumpintensity` |
+| Environment and animation | `cube`, `isenvironmentmapped`, `numx`, `numy`, `temporary` |
+| Procedural | `proceduretype` |
+
+**Font directives**, delegated on every line regardless of what already matched: `numchars`, `fontheight`, `baselineheight`, `texturewidth`, `spacingR`, `spacingB`, plus the two coordinate lists.
+
+**Procedural-controller directives**, delegated only once a `proceduretype` line has appeared earlier in the same file. `proceduretype` takes one of eight values -- `water`, `life`, `perlin`, `arturo`, `wave`, `cycle`, `random`, `ringtexdistort` -- each constructing a different controller and destroying any previous one. Which further directives are accepted depends on which controller is active.
+
+> [!IMPORTANT]
+> **The coordinate lists have a second terminator nothing documented**
+> `upperleftcoords` and `lowerrightcoords` normally take a count and then that many triples. If the token after the command **fails to parse as an integer**, the parser instead reads lines until it meets one whose first word is `endlist`. So a file can legitimately use either form, and a reader that only implements the counted one will consume the rest of the file as coordinates when it meets the other.
+
 > [!TIP]
 > **An unknown directive is not an error anywhere in the chain**
 > The engine bypasses commands it does not recognise without logging or failing the texture load, as the audit below records. That makes TXI unusually safe to extend and unusually easy to get silently wrong -- a typo'd command name behaves exactly like a command that does nothing, with no diagnostic on either side. The boolean-parsing note further down is the sharpest case of this.

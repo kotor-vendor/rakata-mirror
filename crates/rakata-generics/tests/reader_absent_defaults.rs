@@ -7,11 +7,9 @@
 //!
 //! ## Why the round-trip guard cannot find these
 //!
-//! `round_trip_symmetry` reads a file, writes it back, and reads again. When
-//! the reader substitutes `0.0` the writer emits `0.0` and the second read
-//! returns `0.0`, so it passes. It is comparing a reader against a writer that
-//! shares its constants, and both being wrong together looks identical to both
-//! being right.
+//! `round_trip_symmetry` compares a reader against a writer that shares its
+//! constants, so both being wrong together looks identical to both being right.
+//! See `docs/src/testing.md` for that shape in general.
 //!
 //! This guard compares against
 //! [`AbsentDefault`](rakata_formats::gff_schema::AbsentDefault), which is
@@ -51,15 +49,12 @@
 //! ## The floor, and why one assertion was not enough
 //!
 //! Skipping is how this guard would silently become useless: with nothing
-//! populated it iterates zero fields and reports success, which is the failure
-//! mode already recorded five times over in `contributing.md`.
+//! populated it iterates zero fields and reports success. `docs/src/testing.md`
+//! names that mode and several relatives.
 //!
-//! The obvious guard against that is "everything found was reached", and it is
+//! The obvious guard against it is "everything found was reached", and it is
 //! asserted here, but on its own it is vacuous. A view with no audited entries
-//! satisfies `0 == 0` and passes as loudly as one that checked forty. Ten of
-//! the fourteen views are in exactly that state right now, so the assertion
-//! that looks like a floor would have been reporting success for ten views it
-//! had never examined.
+//! satisfies `0 == 0` and passes as loudly as one that checked forty.
 //!
 //! ## The other thing this measures
 //!

@@ -26,6 +26,9 @@
 //!
 //! ## What it cannot catch
 //!
+//! Both limits below are instances of shapes `docs/src/testing.md` names in
+//! general; what is here is where they bite this guard specifically.
+//!
 //! Recursion only happens where a schema entry declares `children`, so a
 //! level reached through a `children: None` entry is skipped rather than
 //! failed. That keeps the guard honest while child schemas are still being

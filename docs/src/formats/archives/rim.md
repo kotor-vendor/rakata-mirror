@@ -20,6 +20,18 @@ Three blocks: a fixed 120-byte header, a single key table, and the payload. The 
 | **Key table** | 32 bytes per entry | `keys_offset` |
 | **Resource payload** | remainder of the file | Each entry's own `data_offset` |
 
+> [!WARNING]
+> **Vanilla RIMs are padded, not tightly packed, and none of it is optional-looking**
+> Measured across 246 archives and 22,511 entries, a shipped RIM has structure between its payloads that a naive writer will not reproduce:
+>
+> - Every `data_offset` is **4-byte aligned** (22,511 of 22,511).
+> - Consecutive resources follow `next_offset == round_up_4(prev_end) + 16` in 238 of 242 non-empty archives -- a **mandatory 16-byte gap** on top of the alignment padding.
+> - All 22,269 interior gaps are **zero-filled**, never left as stale bytes.
+> - An **8-byte zero gap** separates the key table from the first payload (240 archives; 72 bytes in the other two).
+> - **Every archive ends with exactly 10 zero bytes** past the last payload (242 of 242).
+>
+> A writer that packs tightly produces a structurally valid file the engine will read, and one that resembles no archive BioWare shipped. Since offsets are read from the table rather than inferred, the padding is not load-bearing for a reader -- but it is what a byte-comparison against vanilla will trip on, and it is what tells you a file was generated rather than shipped.
+
 The leanness compared to [ERF](erf.md) is structural rather than cosmetic. An ERF splits its bookkeeping across two parallel tables, one saying what each resource *is* and another saying where its bytes are. **A RIM has one table that does both jobs**, which is why its entries are 32 bytes where an ERF's are 24 plus 8. There is also no localized string block and no description, which is the metadata a RIM gives up in exchange.
 
 ### Header (120 bytes)

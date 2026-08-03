@@ -17,10 +17,10 @@ Most individual format pages follow the same four-part shape, in the same order:
 ## Archive Formats
 | Format | Status | Notes |
 |---|---|---|
-| **[BIF](archives/bif.md)** | Full | Supports variable/fixed tables. Deterministic 4-byte payload alignment. `BZF` compression feature-gated. |
+| **[BIF](archives/bif.md)** | Full | Supports variable/fixed tables. `BZF` compression feature-gated. Note our writer aligns payloads to 4 bytes where all 26 vanilla archives pack contiguously. |
 | **[KEY](archives/key.md)** | Full | First-match lookup semantics (native verified). Duplicate key insertions ignored. |
 | **[ERF](archives/erf.md)** | Full | Supports `ERF`/`MOD`/`SAV`. Optional blank-block emission for MODs is explicit opt-in. |
-| **[RIM](archives/rim.md)** | Full | Supports `V1.0`. Offset fallback handled. Tight packing. |
+| **[RIM](archives/rim.md)** | Full | Supports `V1.0`. Offset fallback handled. Note our writer packs tightly where vanilla archives pad; see the page. |
 
 ## GFF & Blueprints
 | Format | Status | Notes |

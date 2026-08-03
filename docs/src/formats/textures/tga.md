@@ -20,7 +20,7 @@ The standard Truevision structure: an 18-byte header, then up to four optional o
 | **Image ID** | `id_len` bytes | Usually absent |
 | **Colour map** | per the colour map spec | Absent for true-colour images |
 | **Pixel data** | derived from dimensions and depth | |
-| **Footer / extensions** | variable | Optional, and KotOR never emits one |
+| **Footer / extensions** | 26 or 521 bytes | Present on 127 vanilla textures. See below. |
 
 #### Header (18 bytes)
 
@@ -38,6 +38,12 @@ The standard Truevision structure: an 18-byte header, then up to four optional o
 | `0x11` | `image_descriptor` | `u8` | **No** |
 
 That last column is the point of this page. Of eighteen header bytes the engine reads dimensions and depth and disregards the rest, so a KotOR `.tga` is far less constrained than a Truevision one -- and correspondingly, a file that a general-purpose image tool considers well-formed can still be one the engine refuses, since `pixel_depth` outside `8`, `24` or `32` is a hard failure while everything else passes unexamined.
+
+> [!WARNING]
+> **Vanilla textures do carry footers, and dropping one loses real bytes**
+> Measured across all 5,601 TGA resources in a full install: **127 carry a Truevision footer**, every one ending with the literal `TRUEVISION-XFILE\0`. Twenty carry the 26-byte footer alone; **107 carry a 495-byte extension area as well**, for a 521-byte trailer.
+>
+> This matters in both directions. A reader that computes the pixel payload's extent from the header and treats whatever follows as absent mis-handles 2.3% of vanilla textures. A writer that reproduces the header and payload and stops loses 495 bytes on 107 of them. The region is not addressed by any offset in the header -- it is found by looking at the end of the file -- so it is easy to write a parser that never notices it exists.
 
 > [!WARNING]
 > **Origin is not negotiable, and nothing in the file will tell you**

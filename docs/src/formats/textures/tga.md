@@ -20,7 +20,7 @@ The standard Truevision structure: an 18-byte header, then up to four optional o
 | **Image ID** | `id_len` bytes | Usually absent |
 | **Colour map** | per the colour map spec | Absent for true-colour images |
 | **Pixel data** | derived from dimensions and depth | |
-| **Footer / extensions** | 26 or 521 bytes | Present on 127 vanilla textures. See below. |
+| **Footer / extensions** | 26 or 521 bytes | On some toolset-written textures, never on engine output. See below. |
 
 #### Header (18 bytes)
 
@@ -56,10 +56,33 @@ That last column is the point of this page. Of eighteen header bytes the engine 
 > The decisive test pairs a `.tga` against a `.tpc` of the same texture at the same dimensions, because DXT stores colour as RGB565 whose bit layout is fixed by the S3TC standard -- ground truth from outside this manual. Across every such pair the sign of the DXT red-minus-blue difference agrees with `b2 - b0`. The skin textures settle it outright, since human skin is always R > G > B: `p_joleeh01` reads `(123, 70, 47)` from DXT and `(36, 51, 87)` from the TGA. The largest DXT channel is red; the largest TGA byte is `b2`. Depth 24 was confirmed the same way.
 
 > [!WARNING]
-> **Vanilla textures do carry footers, and dropping one loses real bytes**
-> Measured across all 5,601 TGA resources in a full install: **127 carry a Truevision footer**, every one ending with the literal `TRUEVISION-XFILE\0`. Twenty carry the 26-byte footer alone; **107 carry a 495-byte extension area as well**, for a 521-byte trailer.
+> **Footers depend on which program wrote the file**
+> Two producers put `.tga` files on disk and they behave differently, so a single rule covers neither.
 >
-> This matters in both directions. A reader that computes the pixel payload's extent from the header and treats whatever follows as absent mis-handles 2.3% of vanilla textures. A writer that reproduces the header and payload and stops loses 495 bytes on 107 of them. The region is not addressed by any offset in the header -- it is found by looking at the end of the file -- so it is easy to write a parser that never notices it exists.
+> **Toolset output**, meaning the textures shipped in a full install: a small fraction carry a Truevision footer, each ending with the literal `TRUEVISION-XFILE\0`. Most of those carry a 495-byte extension area as well, for a 521-byte trailer; the rest carry the 26-byte footer alone.
+>
+> **Engine output**, meaning the `Screen.tga` the game writes into a save folder: **no footer at all**, in every screenshot measured. The header plus payload accounts for the file exactly, with nothing after it.
+>
+> This matters in both directions and only for the first producer. A reader that computes the pixel payload's extent from the header and treats whatever follows as absent mis-handles a slice of the shipped textures. A writer that reproduces header and payload and stops loses the extension area on the files that have one. The region is not addressed by any offset in the header -- it is found by looking at the end of the file -- so it is easy to write a parser that never notices it exists.
+
+#### What the engine's own writer emits
+
+Save screenshots are the only files in this project's reach that the game itself produced, which makes them the one direct check on the write path documented below. Every claim there was derived from decompilation with no files behind it. All of them hold.
+
+| Property | Engine output |
+|---|---|
+| `image_type` | `2`, uncompressed true-colour, without exception |
+| `id_len` | `0`, so no image ID block |
+| `image_descriptor` | `0`, including the origin bit |
+| Pixel depth | 24-bit, so **no alpha channel** |
+| Dimensions | 256 x 256 |
+| `color_map_type` and colour map spec | zero throughout |
+| `x_origin`, `y_origin` | zero |
+| Footer | none |
+
+The file length is exactly the header plus `width x height x 3`, with no slack, which is what confirms the header fields are being read correctly rather than merely being plausible.
+
+The vertical flip is confirmed too, and by looking rather than by parsing: decoding a screenshot both ways and rendering it, honouring the bottom-left origin puts the ceiling at the top and the figure upright, while a naive top-left read hangs the figure from the ceiling. `image_descriptor` bit 5 is clear in every one, so the file declares bottom-left as well as being written that way.
 
 > [!WARNING]
 > **Origin is not negotiable, and nothing in the file will tell you**

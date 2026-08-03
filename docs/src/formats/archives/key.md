@@ -49,7 +49,7 @@ Four blocks, and only three of them are found the usual way. The header sits at 
 | Offset | Field | Type |
 |---|---|---|
 | `0x00` | `resref` | `char[16]`, null-padded |
-| `0x10` | `type_id` | `u16` |
+| `0x10` | `type_id` | `u16` (see the [resource type codes](../index.md#resource-type-codes)) |
 | `0x12` | `resource_id` | `u32` |
 
 ### The `resource_id` bitmask

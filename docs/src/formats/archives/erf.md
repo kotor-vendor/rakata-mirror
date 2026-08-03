@@ -47,7 +47,7 @@ Note that `entry_count` governs both tables at once. The key table and the resou
 |---|---|---|---|
 | `0x00` | `resref` | `char[16]` | Null-padded, not null-terminated. |
 | `0x10` | `resource_id` | `u32` | |
-| `0x14` | `type_id` | `u16` | |
+| `0x14` | `type_id` | `u16` | See the [resource type codes](../index.md#resource-type-codes). |
 | `0x16` | unused | `u16` | |
 
 ### Resource Entry (8 bytes each)

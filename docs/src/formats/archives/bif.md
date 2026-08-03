@@ -40,7 +40,7 @@ There are no names anywhere in here. A BIF entry knows its own id, type, offset 
 | `0x00` | `resource_id` | `u32` | |
 | `0x04` | `data_offset` | `u32` | Absolute, from the start of the file. |
 | `0x08` | `data_size` | `u32` | For a `.bzf`, the **uncompressed** length. |
-| `0x0C` | `type_id` | `u32` | Four bytes holding a two-byte value, as in [RIM](rim.md). Rakata rejects anything that will not fit in a `u16`; that is our strictness, not traced engine behaviour. |
+| `0x0C` | `type_id` | `u32` | Four bytes holding one of the two-byte [resource type codes](../index.md#resource-type-codes), as in [RIM](rim.md). Rakata rejects anything that will not fit in a `u16`; that is our strictness, not traced engine behaviour. |
 
 ### Fixed Resource Entry (20 bytes each)
 

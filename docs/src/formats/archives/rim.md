@@ -51,7 +51,7 @@ The leanness compared to [ERF](erf.md) is structural rather than cosmetic. An ER
 | Offset | Field | Type | Notes |
 |---|---|---|---|
 | `0x00` | `resref` | `char[16]` | Null-padded, not null-terminated. |
-| `0x10` | `type_id` | `u32` | Four bytes on disk. See the note below. |
+| `0x10` | `type_id` | `u32` | Four bytes on disk holding one of the [resource type codes](../index.md#resource-type-codes). See the note below. |
 | `0x14` | `resource_id` | `u32` | |
 | `0x18` | `data_offset` | `u32` | Absolute, from the start of the file. |
 | `0x1C` | `data_size` | `u32` | |

@@ -7,6 +7,37 @@ Most individual format pages follow the same four-part shape, in the same order:
 > [!IMPORTANT]
 > **Every multi-byte integer and float in every format here is little-endian, and no page repeats it.** KotOR shipped on x86 and the engine reads its structures without byte-swapping anywhere, so the on-disk representation is the platform's. Take this as read for every offset table in this manual: a `u32` at `0x08` is four bytes low-order first. The only exceptions are called out where they occur, and there are currently none in the KotOR-native formats -- the notes elsewhere about endianness concern an embedded LZMA sub-header in `BZF` and the MDL float ABI, neither of which is a departure from this rule.
 
+## Resource Type Codes
+
+Every archive in the game identifies its contents by a numeric type code rather than by a filename extension. [KEY](archives/key.md) and [ERF](archives/erf.md) store it as a `u16`; [RIM](archives/rim.md) and [BIF](archives/bif.md) give the field four bytes and use the low two. **The table is the same everywhere, and nothing but this table connects a code to a format.**
+
+The **`n`** column counts occurrences in a full retail install's `chitin.key`, so a number is direct attestation and a blank means the type lives in module archives rather than the base BIFs, not that it is doubtful.
+
+| Code | Ext | `n` | Code | Ext | `n` | Code | Ext | `n` |
+|---|---|---|---|---|---|---|---|---|
+| `3` | `tga` | 5,601 | `2027` | `utc` | 205 | `2053` | `pwk` | 196 |
+| `4` | `wav` | 1,928 | `2029` | `dlg` | 32 | `2056` | `jrl` | 1 |
+| `2002` | `mdl` | 2,832 | `2030` | `itp` | 16 | `2057` | `sav` | |
+| `2009` | `nss` | 1,774 | `2032` | `utt` | 21 | `2058` | `utw` | 9 |
+| `2010` | `ncs` | 1,784 | `2033` | `dds` | | `2060` | `ssf` | 106 |
+| `2011` | `mod` | | `2035` | `uts` | | `3000` | `lyt` | 124 |
+| `2012` | `are` | | `2036` | `ltr` | 3 | `3001` | `vis` | 112 |
+| `2014` | `ifo` | | `2037` | `gff` | | `3002` | `rim` | |
+| `2015` | `bic` | 1 | `2038` | `fac` | | `3003` | `pth` | |
+| `2016` | `wok` | 1,202 | `2040` | `ute` | 65 | `3004` | `lip` | |
+| `2017` | `2da` | 209 | `2042` | `utd` | 50 | `3005` | `bwm` | |
+| `2022` | `txi` | 5,615 | `2044` | `utp` | 317 | `3007` | `tpc` | |
+| `2023` | `git` | | `2047` | `gui` | 84 | `3008` | `mdx` | 2,832 |
+| `2024` | `bti` | 1 | `2051` | `utm` | | `9997` | `erf` | |
+| `2025` | `uti` | 557 | `2052` | `dwk` | 156 | `9998` | `bif` | |
+| `2026` | `btc` | 3 | | | | `9999` | `key` | |
+| | | | | | | `26000` | `bzf` | |
+
+Twenty-nine of these appear in `chitin.key`. Four were confirmed by opening a sample rather than by convention: `2026`, `2030` and `2047` announce themselves as `BTC V3.28`, `ITP V3.28` and `GUI V3.28` in their own first bytes, and `2009` is plainly NWScript source text. `2052` and `2053` were confirmed by walkmesh magic.
+
+> [!NOTE]
+> **Rakata names 34 of these and carries the rest as raw numbers.** `ResourceTypeCode` is a transparent wrapper over the `u16`, so a code the crate has no name for is read, stored and written back unchanged — an unknown type is never a parse failure. What it loses is the extension: extracting a `2052` resource yields the right bytes with no `.dwk` on the end. Worth knowing if you are enumerating an archive rather than fetching a known resource.
+
 **Status Legend**:
 *   `Full`: Binary reader/writer implemented with roundtrip tests.
 *   `Generics`: Strongly-typed wrappers and linting schemas implemented.

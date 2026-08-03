@@ -4,29 +4,21 @@
 //! stores column headers, row labels, a cell-offset matrix, and a shared string
 //! table.
 //!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+
-//! | "2DA " + "V2.b" + '\n'       |
-//! +------------------------------+
-//! | Header row text              |
-//! | tab-separated, NUL-terminated|
-//! +------------------------------+
-//! | Row count (u32)              |
-//! +------------------------------+
-//! | Row labels                   |
-//! | each terminated by '\t'      |
-//! +------------------------------+
-//! | Cell offset table            |
-//! | u16 * (rows * columns)       |
-//! +------------------------------+
-//! | String table blob            |
-//! | NUL-terminated cell strings  |
-//! +------------------------------+
-//! ```
+//! ## Shape of the binary form
 //!
-//! Writer output is deterministic: repeated cell strings are deduplicated in
-//! the string table while preserving row and column order.
+//! Six blocks and no offsets to any of them: signature, column headers, a row
+//! count, row labels, a cell offset matrix, and a shared string table. Parsing
+//! is strictly sequential, so a malformed block does not cause one bad lookup,
+//! it invalidates everything after it.
+//!
+//! Cell offsets are `u16`, which caps the string table at 64 KiB. Deduplication
+//! is what keeps real tables inside that, since a 2DA column is typically a few
+//! distinct values repeated down thousands of rows -- which is why this writer
+//! deduplicates rather than merely producing deterministic output. Writing each
+//! cell's string separately can overflow a table the game ships happily.
+//!
+//! Block contents and the text form's differences are in
+//! `docs/src/formats/text/2da.md`, with the engine's own load sequence.
 
 mod reader;
 mod source;

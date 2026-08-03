@@ -14,6 +14,25 @@
 
 The `rakata-formats` crate parses 2DAs so that binary and text formats look identical to the rest of the application. The `TwoDa` container lets developers simply retrieve cells using `twoda.cell(row, "Label")`, completely hiding the inner offset calculations and padding differences between text and binary structures.
 
+### File Layout (binary `V2.b`)
+
+Six blocks, none of them located by an offset. Everything is found by parsing sequentially, which is why a malformed block does not produce a wrong lookup so much as a wrong everything after it.
+
+| Block | Contents |
+|---|---|
+| **Signature** | `2DA ` + `V2.b` + a newline |
+| **Column headers** | Tab-separated, the run terminated by a NUL |
+| **Row count** | A single `u32` |
+| **Row labels** | Each terminated by a tab |
+| **Cell offset table** | `u16` per cell, `rows x columns`, row-major |
+| **String table** | NUL-terminated cell strings, referenced by the offsets above |
+
+> [!WARNING]
+> **`u16` cell offsets cap the string table at 64 KiB**
+> Every cell points into the string table with a two-byte offset, so no cell's text can begin beyond byte 65,535 of that block. Deduplication is what keeps real tables comfortably inside it -- repeated strings share one entry, and a 2DA column is usually a handful of distinct values repeated down thousands of rows. A generator that writes each cell's string separately can overflow a table the game ships without trouble.
+
+The text form (`V2.0`) carries the same logical table with none of this machinery: no offset matrix and no shared string table, just whitespace-separated cells, with `****` standing in for an empty one.
+
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for 2D Arrays mapped from `swkotor.exe`.

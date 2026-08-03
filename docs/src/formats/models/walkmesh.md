@@ -16,6 +16,55 @@ The binary implementation of the Walkmesh is entirely designed to be dumped stra
 | **Type** | Memory-Mapped Collision Net |
 | **Rust Reference** | [View `rakata_formats::Bwm` in Rustdocs](/rakata/api/rakata_formats/bwm/) |
 
+### File Layout
+
+A 136-byte header, then nine data blocks, each located by its own offset out of that header. The blocks are contiguous in practice but nothing requires it, since every one is addressed independently.
+
+| Block | Entry size | Located by |
+|---|---|---|
+| **Vertices** | 12 bytes | `vertex_offset`, counted by `vertex_count` |
+| **Face indices** | 12 bytes | `face_indices_offset`, counted by `face_count` |
+| **Face materials** | 4 bytes | `materials_offset`, `face_count` again |
+| **Face normals** | 12 bytes | `normals_offset`, `face_count` |
+| **Planar distances** | 4 bytes | `planar_distances_offset`, `face_count` |
+| **AABB nodes** | 44 bytes | `aabb_offset`, counted by `aabb_count` |
+| **Adjacency** | 12 bytes | `adjacency_offset`, counted by `adjacency_count` |
+| **Edge transitions** | 8 bytes | `edges_offset`, counted by `edge_count` |
+| **Perimeters** | 4 bytes | `perimeters_offset`, counted by `perimeter_count` |
+
+Note that one `face_count` sizes four separate blocks. Indices, materials, normals and planar distances are parallel arrays over the same faces rather than independent tables.
+
+#### Header, counts and offsets (`0x48`–`0x88`)
+
+| Offset | Field | Offset | Field |
+|---|---|---|---|
+| `0x48` | `vertex_count` | `0x4C` | `vertex_offset` |
+| `0x50` | `face_count` | `0x54` | `face_indices_offset` |
+| `0x58` | `materials_offset` | `0x5C` | `normals_offset` |
+| `0x60` | `planar_distances_offset` | `0x64` | `aabb_count` |
+| `0x68` | `aabb_offset` | `0x6C` | unknown |
+| `0x70` | `adjacency_count` | `0x74` | `adjacency_offset` |
+| `0x78` | `edge_count` | `0x7C` | `edges_offset` |
+| `0x80` | `perimeter_count` | `0x84` | `perimeters_offset` |
+
+This half of the header is **verified against a real file rather than assumed**. In `test.wok`, `vertex_offset` is 136, exactly the header size, and every subsequent block begins precisely where the previous one ends: 6 vertices at 12 bytes reach 208, which is `face_indices_offset`; 4 faces reach 256, which is `materials_offset`; and the chain continues through all nine blocks to end at byte 440, exactly the file's length. A misread field map does not close like that.
+
+#### Header, leading region (`0x00`–`0x48`)
+
+| Offset | Field | Type |
+|---|---|---|
+| `0x00` | `magic` | `BWM ` |
+| `0x04` | `version` | `V1.0` |
+| `0x08` | walkmesh type | `u32` |
+| `0x0C`, `0x18`, `0x24`, `0x30` | four hook positions | `vec3` each |
+| `0x3C` | position | `vec3` |
+
+> [!WARNING]
+> **This region is unverified, and the audit below reads it differently**
+> Every word from `0x0C` to `0x44` is zero in both available fixtures, so nothing has ever confirmed the interpretation above. Both fixtures are `.wok` area meshes; a `.pwk` or `.dwk`, which attach to a placeable or a door and would plausibly populate hook positions, is not in the corpus at all.
+>
+> The Offset Extraction and Bounding Box Offsets rows below assign these bytes differently, and also disagree with the verified half: they place `vertex_count` at `+0x08`, where a real file holds `1` while demonstrably having 6 vertices, and assign `+0x48..+0x6C` to AABB trees, where the chain above shows the geometry counts and offsets. Those rows have not been re-audited and are retained rather than rewritten on one reader's word. **Trust the verified table for `0x48` onward, and treat everything before it as open.**
+
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence and field requirements for Binary Walkmeshes mapped from `swkotor.exe`.

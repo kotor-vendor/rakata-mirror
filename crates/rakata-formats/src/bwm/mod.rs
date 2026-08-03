@@ -7,41 +7,28 @@
 //! This module provides lossless table-level parsing and deterministic
 //! serialization for the binary `BWM V1.0` layout.
 //!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (136 bytes)           |
-//! | "BWM " + "V1.0" +            |
-//! | properties + counts/offsets  |
-//! +------------------------------+ vertex_offset
-//! | Vertices                     |
-//! | 12 bytes * vertex_count      |
-//! +------------------------------+ face_indices_offset
-//! | Face indices                 |
-//! | 12 bytes * face_count        |
-//! +------------------------------+ materials_offset
-//! | Face materials               |
-//! | 4 bytes * face_count         |
-//! +------------------------------+ normals_offset
-//! | Face normals                 |
-//! | 12 bytes * face_count        |
-//! +------------------------------+ planar_distances_offset
-//! | Planar distances             |
-//! | 4 bytes * face_count         |
-//! +------------------------------+ aabb_offset
-//! | AABB nodes                   |
-//! | 44 bytes * aabb_count        |
-//! +------------------------------+ adjacency_offset
-//! | Adjacency table              |
-//! | 12 bytes * adjacency_count   |
-//! +------------------------------+ edges_offset
-//! | Edge transitions             |
-//! | 8 bytes * edge_count         |
-//! +------------------------------+ perimeters_offset
-//! | Perimeter entries            |
-//! | 4 bytes * perimeter_count    |
-//! +------------------------------+
-//! ```
+//! ## Shape of the container
+//!
+//! A 136-byte header and nine data blocks, each located by its own offset out
+//! of that header rather than by following on from the block before it.
+//!
+//! One `face_count` sizes four of the nine: indices, materials, normals and
+//! planar distances are parallel arrays over the same faces, not independent
+//! tables. Vertices, AABB nodes, adjacency, edges and perimeters each carry
+//! their own count.
+//!
+//! ## What is and is not verified here
+//!
+//! The counts and offsets from `0x48` onward are confirmed against a real file:
+//! the block chain closes exactly, each block starting where the last ends and
+//! the final one reaching the file's exact length.
+//!
+//! **The header before `0x48` is not.** Every word from `0x0C` to `0x44` is zero
+//! in both fixtures, so the hook and position fields read there are an
+//! interpretation nothing has tested, and the format page's engine audit reads
+//! those bytes differently. Round-tripping the fixtures does not help: a reader
+//! and a writer sharing a misreading agree with each other perfectly. See
+//! `docs/src/formats/models/walkmesh.md` for which half to trust and why.
 
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use thiserror::Error;

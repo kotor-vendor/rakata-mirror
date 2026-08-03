@@ -15,44 +15,29 @@ use crate::shared::ObjectId;
 /// ignores `UseTemplates` and always reads inline data, so there is no
 /// static / saved split here and [`Git::waypoints`](super::Git::waypoints) is a plain [`Vec`].
 ///
-/// ## `TemplateResRef` is dead here, and deliberately unmodelled
+/// ## Dead fields this type does not model
 ///
-/// Every waypoint in a real install carries a `TemplateResRef`, and nothing
-/// reads it. No waypoint load path looks the label up under any name,
-/// including the script-spawn fallback, where the resref comes from the
-/// script's own `CreateObject` argument rather than from the file. Unlike
-/// [`GitDoor`](super::GitDoor), a waypoint placement never resolves a blueprint.
-///
-/// Present in every file is not a reason to model it. The projection rule has
-/// no prevalence threshold: a field the engine ignores is one the typed view
-/// can drop however common it is, and callers needing byte fidelity work with
-/// the raw [`Gff`](rakata_formats::Gff) tree. Modelling it would also invite a resref-existence
-/// check on a name nothing opens, which is the concrete cost of treating
-/// prevalence as significance.
-///
-/// ## `LinkedTo` is dead here too
-///
-/// The transition group belongs to doors and triggers. A waypoint cannot
-/// carry the player anywhere, so a destination tag on one names a target for
-/// a transition that will never fire. Every waypoint in a real install
-/// carries the label and every one of them leaves it empty, which is what a
-/// field the toolset writes and nothing consumes looks like.
+/// `TemplateResRef` and `LinkedTo` are present in every waypoint of a real
+/// install and read by nothing. See `docs/src/formats/gff/utw.md` for the
+/// engine side, and `docs/src/architecture.md`'s projection rule, which uses
+/// this type's `TemplateResRef` as its worked example of prevalence not being
+/// a criterion for modelling.
 ///
 /// `Tag`, in contrast, is live and modelled. A waypoint is always inline with
 /// no blueprint behind it, so unlike [`GitDoor`](super::GitDoor) there is no second copy for
 /// the placement's to lose to.
 ///
-/// A map note is one value rather than a flag plus two optionals, because the
-/// engine gates the note behind `HasMapNote` and then discards the whole trio
-/// unless `MapNote` itself was there. Neither half alone produces a note, so
-/// there is no state to model between them.
+/// ## The map note is one value, not a flag plus two optionals
 ///
-/// An earlier version keyed the note off `MapNote` alone, on the grounds that
-/// the two never disagree in the fixture saves. That reasoning does not
-/// survive a larger corpus: `HasMapNote` is present on all 43140 waypoints
-/// across 104 saves while `MapNote` is present on 8.9% of them, so what the
-/// fixtures showed was the flag always being written, not the two tracking
-/// each other. Reading the flag is what the engine does regardless.
+/// The engine gates the note behind `HasMapNote` and then discards the whole
+/// trio unless `MapNote` itself was there, so neither half alone produces a
+/// note and there is no state to model between them.
+///
+/// Read the flag, not the text. An earlier version keyed the note off
+/// `MapNote` alone because the two never disagree in the fixture saves, which
+/// a larger corpus does not support; `docs/src/testing.md` carries that
+/// correction as a worked example of a corpus too small to tell a relationship
+/// from a constant.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitWaypoint {
     /// Object tag (`Tag`).

@@ -16,15 +16,14 @@
 //!
 //! ## The sparse matrix
 //!
-//! Reputation is conceptually every faction's standing toward every other, but
-//! it is stored sparsely: the default standing is `100`, and only pairs that
-//! differ from it are written. On load the engine rebuilds the full matrix at
-//! that baseline and then applies the stored entries as overrides.
+//! Reputation is stored sparsely, and this is the one thing to get right.
+//! **An absent pair means `100`, which is friendly, not `0`, which is
+//! hostile.** Reading `RepList` directly and treating misses as zero turns the
+//! entire galaxy against the player. Use [`Fac::reputation`], which applies the
+//! baseline.
 //!
-//! This is the one thing to get right. **An absent pair means `100`, which is
-//! friendly, not `0`, which is hostile.** Reading the list directly and
-//! treating misses as zero turns the entire galaxy against the player. Use
-//! [`Fac::reputation`], which applies the baseline.
+//! `docs/src/formats/gff/fac.md` has the rule and how the engine rebuilds the
+//! full matrix from it.
 
 use std::io::{Cursor, Read, Write};
 

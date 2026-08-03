@@ -30,21 +30,15 @@ use crate::shared::{
 ///
 /// ## `Tag` is dead here, and deliberately unmodelled
 ///
-/// Every door placement in a real install carries a `Tag`, with a real value,
-/// and the engine does not read it. A templated door takes its tag from the
-/// `.utd` blueprint, and there is no overlay: the placement's copy has no way
-/// to win. Same label and same concept as the blueprint's live one, which is
-/// exactly why it needs saying. A field being read somewhere is not evidence
-/// about this copy.
+/// A templated door takes its tag from the `.utd` blueprint and the
+/// placement's copy has no overlay to win through, so setting one is a modder
+/// trap rather than a harmless leftover: nothing happens, silently.
 ///
-/// That makes it a modder trap rather than a harmless leftover. Set it on a
-/// placement expecting that door to answer to the new tag and nothing
-/// happens, silently. It belongs in a Phase 1 rule on the raw tree, which is
-/// where a dead field can be reported instead of quietly dropped.
-///
-/// A consequence worth its own rule: two placements sharing a blueprint get
-/// the same tag, so a tag-based script reference to either breaks. Vanilla
-/// gives every door its own blueprint and never trips it. Filed as #46.
+/// `docs/src/architecture.md` uses exactly this field as its worked example of
+/// the projection rule's "at that path is the whole test", and
+/// `docs/src/formats/gff/git.md` covers the consequence, that two placements
+/// sharing a blueprint end up with the same tag -- for every templated object
+/// type, not only doors. Filed as #46.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GitDoor {
     /// Template resref (`TemplateResRef`), resolved against a `.utd`.

@@ -365,11 +365,11 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
 //
 // ## What a blueprint has that a snapshot does not
 //
-// `TemplateResRef`, `PaletteID` and `Comment` are authoring metadata a
-// runtime item has no use for, and `UpgradeLevel` is not carried either.
-// Going the other way, a snapshot adds `ObjectId` and a full position and
-// orientation, because a saved item exists somewhere in the world rather than
-// in a template library.
+// The authoring metadata a `.uti` carries is absent here, which costs nothing
+// because the engine bypasses it there too -- see the legacy-artifacts row on
+// `docs/src/formats/gff/uti.md`. Going the other way, a snapshot adds
+// `ObjectId` and a full position and orientation, because a saved item exists
+// somewhere in the world rather than in a template library.
 
 /// One item as stored in a save.
 #[derive(Debug, Clone, PartialEq, Default)]

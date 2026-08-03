@@ -76,7 +76,7 @@ Eighteen codes, and the first ten are the ordinary scalars. The **Storage** colu
 | `15` | `List` | Byte offset into the list indices array |
 | `16` | `Vector4` | Offset into field data; four `f32` |
 | `17` | `Vector3` | Offset into field data; three `f32` |
-| `18` | `StrRef` | Defined, and present in neither vanilla content nor saves |
+| `18` | `StrRef` | Defined, and present in none of the four archives surveyed below |
 
 The four-byte scalars sit in `data_or_offset` directly rather than being pointed at. Anything wider than four bytes is in the field-data blob, including `DWORD64`, `INT64` and `DOUBLE`, which is easy to miss because their siblings are immediate.
 
@@ -101,9 +101,9 @@ Each is written at the offset `data_or_offset` gives, counted from `field_data_o
 
 `List` is the other indirection. `data_or_offset` is a byte offset into the list indices array, where a `u32` count is followed by that many struct-array indices, one per element.
 
-A `CExoLocString` in **static** content is almost always a bare StrRef pointing into the TLK, with no inline text at all. Across `chitin.key` only a handful carry any, and each of those carries exactly one substring, with language-and-gender id `0`.
+A `CExoLocString` in `chitin.key` is almost always a bare StrRef pointing into the TLK, with no inline text at all: only a handful carry any, and each of those carries exactly one substring, with language-and-gender id `0`.
 
-That count is a fact about the base archives and nothing else. Saves were not in it, and a save is where player-authored text would have to live, so whether saved content exercises the substring loop is unchecked rather than settled. Implement the loop and test it against something other than vanilla.
+That is a fact about `chitin.key` and nothing else. Module RIMs and saves were not in it, and a save is where player-entered text would have to live, so whether either exercises the substring loop is unchecked rather than settled. Implement the loop and test it against something other than the base archives.
 
 ##### How these were established
 
@@ -111,15 +111,25 @@ The codes and their encodings are not inherited from another project's header fi
 
 That check is worth understanding because of what it rules out. A wrong length rule for any one of the variable-length types leaves a hole or an overrun somewhere in the blob, and a wrong reading of `Struct` or `List` puts an index outside its array. Getting a whole corpus to tile with no slack means the lengths are right, not merely consistent with our reader, and the check is reproducible against any retail install.
 
-The same check tiles every save-side GFF too, which matters because saves are where the six otherwise-unused type codes appear. The encodings are confirmed on both populations rather than on static content alone.
+The same check tiles every GFF in the save corpus too, and the six sections tile from byte 56 to end of file in every GFF of both. That matters because saves carry type codes `chitin.key` does not, so the encodings are confirmed against archives that exercise more of the code space rather than against one archive alone.
 
-##### Which codes actually appear
+##### Which codes actually appear, and where
 
-Static content and saves differ, and a reader that only ever meets one of them will conclude the format is smaller than it is.
+A reader that meets only one kind of archive will conclude the format is smaller than it is, so this is reported per archive rather than per category. Four populations have been opened: the GFFs in `chitin.key`, the module RIM archives under `modules/` and `rims/`, the static ERF archives (`lips/` plus `patch.erf`), and a save corpus.
 
-The GFFs shipped in `chitin.key` use **twelve** codes: `0`, `2`, `3`, `4`, `5`, `8`, `10`, `11`, `12`, `14`, `15`, `17`. Save-side GFFs add the other six, `1`, `6`, `7`, `9`, `13` and `16`.
+| Code | `chitin.key` | Module RIMs | Static ERFs | Saves |
+|---|:-:|:-:|:-:|:-:|
+| `0` `2` `3` `4` `5` `8` `10` `11` `12` `14` `15` `17` | ● | ● | partial | ● |
+| `13` `VOID` | — | ● | — | ● |
+| `16` `Vector4` | — | ● | — | ● |
+| `1` `CHAR`, `6` `DWORD64` | — | — | — | ● |
+| `7` `INT64`, `9` `DOUBLE` | — | — | — | — |
 
-`VOID` is a save-only type in practice, carrying the packed value arrays in `GLOBALVARS.res` and a flag block in `PARTYTABLE.res`. `Vector4` is likewise absent from every static GFF and ordinary in a saved one, where it is the camera orientation in a saved module's GIT.
+`VOID` and `Vector4` are **not save-only**, which this page said until a census opened the module archives. Both are absent from `chitin.key` and present in module RIMs, so a reader working from the base BIFs alone will not meet them and a reader working from any module will.
+
+Every `Vector4` in either population is a GIT `Orientation`, which corroborates rather than complicates the audit below: GIT's camera list really is the format's only `Vector4` call site, and the field is written by the toolset into static GITs as well as by the engine into saved ones. `VOID` in a module RIM is likewise narrow; in saves it carries the packed value arrays in `GLOBALVARS.res` and a flag block in `PARTYTABLE.res`.
+
+`CHAR` and `DWORD64` are the codes that really are save-only: absent from `chitin.key`, from every module RIM and from the static ERFs, and abundant in saves. `INT64` and `DOUBLE` appear in none of the four, which is an absence with a named scope rather than a reason to think the codes are unreal -- a reader must still handle them.
 
 > [!NOTE]
 > **Why `Vector4`'s component order can be read off the files**
@@ -131,7 +141,7 @@ The GFFs shipped in `chitin.key` use **twelve** codes: `0`, `2`, `3`, `4`, `5`, 
 
 GFF stores text as bytes and declares no encoding anywhere in the file, so a reader cannot learn it from the container. There is no lookup in the engine either: it hands the bytes to the process's ANSI codepage, which is Windows-1252 on a western install. The [TLK page](../text/tlk.md) documents the one place the engine special-cases a language and what follows from that.
 
-In practice static GFF text is almost entirely ASCII. The only byte outside that range anywhere in `chitin.key`'s strings and resrefs is the plus-or-minus sign, in the Pazaak card names. Treating GFF text as single-byte and decoding it as Windows-1252 reproduces that content exactly, and nothing in it requires a multi-byte sequence. Player-entered text lives in saves, which this does not cover.
+In practice the text in `chitin.key` is almost entirely ASCII. The only byte outside that range anywhere in its strings and resrefs is the plus-or-minus sign, in the Pazaak card names. Treating GFF text as single-byte and decoding it as Windows-1252 reproduces that archive exactly, and nothing in it requires a multi-byte sequence. Module RIMs and saves were not scanned for this, and player-entered text lives in the latter.
 
 #### The overloaded word
 

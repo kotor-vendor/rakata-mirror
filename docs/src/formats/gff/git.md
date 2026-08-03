@@ -156,6 +156,8 @@ So a GIT-level `EnvAudio` value has zero engine consumers, full stop. It's plaus
 - **Trigger**: same pattern, and `Tag` sits in the identical family as the door overlay -- `CSWSArea::LoadTriggers` overlays `TransitionDestination`/`LinkedTo`/`LinkedToModule`/`LinkedToFlags` plus position/geometry back from the GIT instance after a template load, but `Tag` is conspicuously not among them.
 - **Store**: uses `ResRef` rather than `TemplateResRef` for templating (already documented elsewhere on this page), but does carry a genuine, separate `Tag` field, read unconditionally by `LoadStore` the same way. `LoadStores`' post-template overlay covers only orientation and position.
 
+Worth pairing with a corpus figure, because the dead copy is not a rarity a reader can dismiss: **every door placement in a full install carries a `Tag` holding a real, non-empty value**. It is not stale padding on a few assets, it is a field the toolset writes on every placement and the engine reads on none of them, which is exactly what makes it a trap rather than clutter.
+
 So there's no engine-side protection anywhere against two placements that share one blueprint ending up with the same `Tag` -- for any templated object type, not just doors. Vanilla avoids the collision purely by authoring convention (effectively one blueprint per placed instance), the same workaround already documented for doors. A lint rule for this should be written generically across every templating GIT object type, not scoped to doors.
 
 #### Specialized Struct Parsings

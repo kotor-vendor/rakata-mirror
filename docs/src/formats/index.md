@@ -4,6 +4,9 @@ This launchpad tracks the implementation status of KotOR file formats across our
 
 Most individual format pages follow the same four-part shape, in the same order: **At a Glance** (extension, magic signature, type, Rust reference), **Data Model Structure** (how the format maps into rakata's types), **Engine Audits & Decompilation** (what the engine actually does, sourced from Ghidra decompilation), and **Implemented Linter Rules** (which `rakata-lint` rules the page's findings back). Knowing the shape in advance is the fastest way to find a specific fact on an unfamiliar page.
 
+> [!IMPORTANT]
+> **Every multi-byte integer and float in every format here is little-endian, and no page repeats it.** KotOR shipped on x86 and the engine reads its structures without byte-swapping anywhere, so the on-disk representation is the platform's. Take this as read for every offset table in this manual: a `u32` at `0x08` is four bytes low-order first. The only exceptions are called out where they occur, and there are currently none in the KotOR-native formats -- the notes elsewhere about endianness concern an embedded LZMA sub-header in `BZF` and the MDL float ABI, neither of which is a departure from this rule.
+
 **Status Legend**:
 *   `Full`: Binary reader/writer implemented with roundtrip tests.
 *   `Generics`: Strongly-typed wrappers and linting schemas implemented.

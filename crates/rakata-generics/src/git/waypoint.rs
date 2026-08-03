@@ -17,11 +17,11 @@ use crate::shared::ObjectId;
 ///
 /// ## Dead fields this type does not model
 ///
-/// `TemplateResRef` and `LinkedTo` are present in every waypoint of a real
-/// install and read by nothing. See `docs/src/formats/gff/utw.md` for the
-/// engine side, and `docs/src/architecture.md`'s projection rule, which uses
-/// this type's `TemplateResRef` as its worked example of prevalence not being
-/// a criterion for modelling.
+/// `TemplateResRef` and `LinkedTo` are universal in a real install and read by
+/// nothing; `docs/src/formats/gff/utw.md` carries both the engine side and the
+/// corpus figures. `docs/src/architecture.md`'s projection rule uses this
+/// type's `TemplateResRef` as its worked example of prevalence not being a
+/// criterion for modelling.
 ///
 /// `Tag`, in contrast, is live and modelled. A waypoint is always inline with
 /// no blueprint behind it, so unlike [`GitDoor`](super::GitDoor) there is no second copy for

@@ -56,7 +56,7 @@ A test that passes has not necessarily checked anything. Before you trust one, a
 
 If you write a test from the same understanding that produced the implementation, it confirms the two agree. It does not confirm either is right.
 
-The minigame types read their enemy and obstacle lists off the wrong parent. The reader had it wrong, the module diagram in `are.rs` had it wrong, and the round-trip test had it wrong, because one person wrote all three from one reading of the format. Three sources agreeing was a single mistake stored three times, and every enemy and obstacle in the game parsed as absent for as long as the type existed.
+The minigame types read their enemy and obstacle lists off the wrong parent. The reader had it wrong, the module diagram in `are.rs` had it wrong, and the round-trip test had it wrong, because one person wrote all three from one reading of the format. Three sources agreeing was a single mistake stored three times, and every enemy and obstacle in the game parsed as absent for as long as the type existed: **95 enemies and 67 obstacles across the four minigame areas**, none of which any test noticed were missing.
 
 Real game files were the only source that could disagree, because they are the only one nobody on this project wrote.
 

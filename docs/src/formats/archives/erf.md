@@ -87,8 +87,10 @@ The following information documents the KOTOR engine's exact load sequence and f
 |---|---|
 | **Signature Check** | Explicitly validates the header against exactly matching `ERF `, `MOD `, or `HAK ` signatures, paired with the mandatory `V1.0` version string. |
 | **Unchecked Saves** | The engine completely lacks a validation branch for `.sav` files. If a file is loaded as a Save Game (param flag 1), the engine falls through the validation tree and explicitly mandates the file use the `MOD ` magic string natively. An ERF file with `SAV ` magic will physically crash or reject here! |
-| **Header Truncation** | The loader explicitly pulls the entire 160-byte header into scope (`CExoFile::Read(..., 0xa0)`), but only evaluates offsets `0x00` through `0x1C`. Offset `0x18` (Key List) and anything beyond `0x1C` is entirely ignored during initialization. |
+| **Header Truncation** | The loader pulls the entire 160-byte header into scope (`CExoFile::Read(..., 0xa0)`) and then reads a **set** of offsets rather than a range: `0x00`, `0x04`, `0x08`, `0x0C`, `0x10`, `0x14` and `0x1C`. **`0x18` (`keys_offset`) is skipped even though it sits inside that span** -- traced by reading every dereference of the buffer in this function, where `0x18` never appears as a load, seek or comparison. Nothing from `0x20` onward is touched either. The buffer is retained for the object's lifetime rather than discarded, it is simply never read past `0x1C`. |
 
 > [!TIP]
-> **The 116-Byte "Dead Zone"**
-> The giant block of bytes stretching from physical offsets `0x2C` down to `0xA0` inside the 160-byte header is formally loaded into the engine's active memory stack... and then completely discarded immediately. It is totally inert data containing old Bioware build metadata.
+> **The dead zone is larger than the reserved block, and it is not discarded**
+> The obvious dead region is `0x2C` to `0xA0`, 116 bytes of old BioWare build metadata. The engine's actual unread set is bigger: `0x18` is skipped, and so is everything from `0x20` on, which folds `build_year`, `build_day` and `description_strref` into it. Nor is any of it discarded -- the whole 160-byte buffer lives as long as the object does and is simply never read past `0x1C`.
+>
+> **How `keys_offset` being unread squares with the archive working.** Resource lookups in this class index the resource-list array built from `0x1C` by raw numeric position, never by name, so nothing in it needs the key table. Whether some other class reads the key table by its own computed offset was not traced. The practical consequence for a writer is unchanged: `keys_offset` is correct in every vanilla file and should be written correctly, since something outside this class plainly resolves resrefs.

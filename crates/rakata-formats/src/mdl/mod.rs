@@ -9,151 +9,48 @@
 //! content blob. All internal offsets are content-relative (byte 0 = wrapper
 //! end = on-disk byte 12).
 //!
-//! ## File Layout
-//! ```text
-//! MDL file:                             MDX file:
-//! +------------------------------+      +------------------------------+
-//! | Wrapper (12 bytes)           |      | Mesh 1 vertex data           |
-//! | - zero_marker (u32)          |      | (stride * vertex_count bytes)|
-//! | - mdl_content_size (u32)     |      | + terminator (1 stride row)  |
-//! | - mdx_file_size (u32)        |      +- - - - - - - - - - - - - - -+
-//! +------------------------------+      | padding to 16-byte boundary  |
-//! | Geometry Header (80 bytes)   |      +------------------------------+
-//! | Model Header (116 bytes)     |      | Mesh 2 vertex data           |
-//! +------------------------------+      | + terminator                 |
-//! | Name Offset Array (u32[])    |      +- - - - - - - - - - - - - - -+
-//! | Name Strings (null-term)     |      | ...                          |
-//! +------------------------------+      +------------------------------+
-//! | Animation Header Array       |      | Last mesh vertex data        |
-//! | (136 bytes * anim_count)     |      | + terminator (no final pad)  |
-//! +------------------------------+      +------------------------------+
-//! | Node Tree (recursive DFS)    |
-//! | - Node header (80 bytes)     |
-//! | - Type-specific extra data   |
-//! | - Controller keys + data     |
-//! | - Children (recurse)         |
-//! +------------------------------+
-//! | Animation Node Trees         |
-//! | (one tree per animation)     |
-//! +------------------------------+
-//! ```
+//! ## Navigating the blob
 //!
-//! ## Wrapper (12 bytes)
-//! ```text
-//! 0x00..0x04  zero_marker      (u32, always 0)
-//! 0x04..0x08  mdl_content_size (u32, bytes after wrapper)
-//! 0x08..0x0C  mdx_file_size    (u32, companion MDX total size)
-//! ```
+//! Past the two headers almost nothing sits at a fixed address. Every block
+//! is reached by reading a pointer out of an earlier one, and those pointers
+//! are content-relative, so a reader adds the 12-byte wrapper to each before
+//! seeking. Vanilla lays the blocks out as name table, then animation
+//! headers, then the node tree, but that ordering is a convention rather
+//! than something the format enforces; the pointers are what locate a block.
 //!
-//! ## Geometry Header (80 bytes, content +0x00..+0x4F)
-//! ```text
-//! 0x00..0x04  fn_ptr1          (u32, leaked toolset vtable pointer)
-//! 0x04..0x08  fn_ptr2          (u32, leaked toolset vtable pointer)
-//! 0x08..0x28  model_name       (char[32], null-terminated)
-//! 0x28..0x2C  root_node_ptr    (u32, content-relative)
-//! 0x2C..0x30  node_count       (u32)
-//! 0x30..0x3C  runtime_arr1     (12 bytes, zeros on disk)
-//! 0x3C..0x48  runtime_arr2     (12 bytes, zeros on disk)
-//! 0x48..0x4C  ref_count        (u32, zero on disk)
-//! 0x4C..0x4D  model_type       (u8, always 2 for geometry)
-//! 0x4D..0x50  padding          (3 bytes, not zeroed)
-//! ```
+//! - The **geometry header** starts the content, and the **model header**
+//!   follows it immediately. These two are the only fixed addresses.
+//! - The **node tree** hangs off a root pointer in the geometry header, and
+//!   is walked by recursing each node's own child array. Every node begins
+//!   with the same 80-byte header; the type flags in it select what data
+//!   follows.
+//! - **Animation headers** come from a counted array in the model header,
+//!   and each one roots its own node tree.
+//! - **Node names** are indirect twice over: the model header points at an
+//!   array of offsets, and each entry points at a NUL-terminated string.
+//! - **Vertex data is not in this file.** It lives in the companion MDX,
+//!   addressed per mesh by an offset relative to that file rather than this
+//!   one. Confusing the two is the bug this reader is most prone to.
 //!
-//! ## Model Header (116 bytes, content +0x50..+0xC3)
-//! ```text
-//! 0x50        classification   (u8: 0=Other, 1=Effect, 2=Tile, 4=Character, 8=Door)
-//! 0x51        subclassification (u8)
-//! 0x52        unknown_52       (u8, always 0 in vanilla)
-//! 0x53        affected_by_fog  (u8, 0 or 1)
-//! 0x54..0x58  num_child_models (u32, always 0 in vanilla K1)
-//! 0x58..0x64  animation_arr    (CExoArrayList: ptr/count/alloc)
-//! 0x64..0x68  supermodel_ref   (u32, leaked pointer; see below)
-//! 0x68..0x74  bounding_min     (3x f32)
-//! 0x74..0x80  bounding_max     (3x f32)
-//! 0x80..0x84  radius           (f32, bounding sphere)
-//! 0x84..0x88  animation_scale  (f32, default 1.0)
-//! 0x88..0xA8  supermodel_name  (char[32], null-terminated)
-//! 0xA8..0xAC  off_anim_root    (u32, content-relative; usually = root_node_ptr)
-//! 0xAC..0xB0  padding          (4 bytes)
-//! 0xB0..0xB4  mdx_size         (u32, total MDX data size)
-//! 0xB4..0xB8  mdx_offset       (u32, always 0 in vanilla K1)
-//! 0xB8..0xBC  name_offsets_ptr (u32, content-relative -> u32[] name pointers)
-//! 0xBC..0xC0  name_count       (u32)
-//! ```
-//!
-//! ## Node Header (80 bytes)
-//! ```text
-//! 0x00..0x02  type_flags       (u16, bitfield: see node_flags module)
-//! 0x02..0x04  node_number      (u16, name_index for geometry / anim mapping for anims)
-//! 0x04..0x06  name_index       (u16, index into name table)
-//! 0x06..0x08  padding          (u16)
-//! 0x08..0x0C  off_root         (u32, always 0 in vanilla)
-//! 0x0C..0x10  off_parent       (u32, content-relative pointer to parent)
-//! 0x10..0x1C  position         (3x f32: x, y, z)
-//! 0x1C..0x2C  orientation      (4x f32: w, x, y, z quaternion)
-//! 0x2C..0x38  children_arr     (CExoArrayList: ptr/count/alloc)
-//! 0x38..0x44  ctrl_key_arr     (CExoArrayList: ptr/count/alloc)
-//! 0x44..0x50  ctrl_data_arr    (CExoArrayList: ptr/count/alloc)
-//! ```
-//!
-//! ## TriMesh Extra Header (332 bytes, node +0x50..+0x19B)
-//! ```text
-//! +0x00..+0x08  fn_ptr stubs       (2x u32, leaked toolset pointers)
-//! +0x08..+0x14  face_arr           (CExoArrayList -> MaxFace[32B] array)
-//! +0x14..+0x54  bounding/color     (bbox, bsphere, diffuse, ambient, transparency)
-//! +0x58..+0x98  texture names      (texture_0[32], texture_1[32])
-//! +0x98..+0xD4  CExoArrayList[5]   (index buffer submission system)
-//! +0xD4..+0xE8  shared index data  (offset, pool, size, indices_per_face, padding)
-//! +0xE8..+0xFC  UV animation       (animate_uv, direction, jitter, speed)
-//! +0xFC..+0x100 vertex_stride      (u32, bytes per MDX vertex)
-//! +0x100..+0x130 MDX layout        (flags + 12 attribute byte offsets)
-//! +0x130..+0x140 mesh properties   (vertex_count, channel_count, flags)
-//! +0x13C..+0x144 total_surface_area (f32)
-//! +0x144..+0x148 mdx_data_offset   (u32, byte offset into MDX file)
-//! +0x148..+0x14C vert_array_offset (u32, content-relative -> position data)
-//! ```
-//!
-//! ## Animation Header (136 bytes)
-//! ```text
-//! 0x00..0x08  fn_ptrs          (2x u32, leaked toolset pointers)
-//! 0x08..0x28  name             (char[32], null-terminated)
-//! 0x28..0x2C  root_node_ptr    (u32, content-relative)
-//! 0x2C..0x30  node_count       (u32)
-//! 0x30..0x48  runtime arrays   (24 bytes, zeros on disk)
-//! 0x48..0x4C  ref_count        (u32, zero on disk)
-//! 0x4C..0x50  model_type+pad   (u8=5 + 3 bytes padding)
-//! 0x50..0x54  length           (f32, duration in seconds)
-//! 0x54..0x58  transition       (f32, blend time in seconds)
-//! 0x58..0x78  anim_root        (char[32], geometry node name)
-//! 0x78..0x84  event_arr        (CExoArrayList: ptr/count/alloc)
-//! 0x84..0x88  padding          (4 bytes)
-//! ```
-//!
-//! ## These are on-disk bytes, not the loaded struct
-//!
-//! Every offset above describes what a `.mdl` file contains. The engine's
-//! own header map is a different thing: `InputBinary::Reset` relocates the
-//! pointers and fills several fields in that are meaningless on disk, so the
-//! same offset legitimately reads differently before and after a load.
-//! `+0x4C` is the clearest case, holding a plain `2` in the file and
-//! `GetType() | 0x80` once the blob is resident. Comparing the two maps
-//! without keeping the moment straight manufactures contradictions that are
-//! not there. `docs/src/internals/mdl_deep_dive.md` documents the loaded
-//! form and says so in its own heading.
-//!
-//! Three fields are worth knowing before trusting a round trip. `+0x64` is
-//! not zero in vanilla, despite being unusable as stored: it holds what
-//! looks like a leaked heap pointer in roughly one model in eight, so it
-//! carries no file-level meaning and cannot be validated. The three bytes
-//! after `model_type` are genuinely uninitialised rather than zeroed. And
-//! `supermodel_name` is written by every model, using the literal string
-//! `NULL` to mean "none" rather than leaving the field empty.
-//!
-//! Binary format offsets verified against `swkotor.exe` via Ghidra
-//! decompilation, and the header re-checked byte by byte against every model
-//! in a retail `chitin.key`. Field maps and the audit are in
-//! `docs/src/formats/models/mdl.md` and
+//! Byte-level field maps are deliberately not repeated here, because two
+//! copies of an offset table drift and this one already had: the header
+//! disagreed with the manual about the width of `supermodel_name` until a
+//! corpus check settled it. They live in
+//! `docs/src/formats/models/mdl.md`, with the engine-side load pipeline in
 //! `docs/src/internals/mdl_deep_dive.md`.
+//!
+//! ## Two traps worth knowing before writing a reader
+//!
+//! **The file and the loaded struct are different maps.** The engine copies
+//! the blob into memory and rewrites relative offsets in place, so several
+//! fields hold one thing on disk and another once resident. Content `+0x4C`
+//! is a plain `2` in the file and `GetType() | 0x80` after load. The page
+//! documents the file; the deep dive documents the loaded form.
+//!
+//! **`node_count` is not the number of nodes in the file.** It counts the
+//! resolved supermodel chain, so validating it against the nodes actually
+//! reachable rejects hundreds of correct retail models. For a model with no
+//! supermodel the two agree exactly.
 
 /// ASCII name registry for controllers, classifications, and node types.
 pub mod ascii_names;
@@ -294,7 +191,7 @@ pub(crate) const MDL_WRAPPER_SIZE: u64 = 12;
 /// `c_dewback.mdl` (Character=4), `dor_lhr01.mdl` (Door=8),
 /// and `m01aa_01a.mdl` (Other=0).
 ///
-/// See `docs/notes/mdl_mdx.md` Binary MDL Loading Pipeline.
+/// See `docs/src/internals/mdl_deep_dive.md` "The core idea: load-and-fixup".
 pub(crate) mod header_offsets {
     // --- Geometry header (80 bytes, +0x00..+0x4F) ---
 
@@ -388,7 +285,7 @@ pub(crate) const NODE_HEADER_SIZE: usize = 0x50;
 /// Extra header size for Light nodes (92 bytes).
 ///
 /// Verified via Ghidra struct `MdlNodeLight` (172 total − 80 base = 92).
-/// See `docs/notes/mdl_mdx.md` Non-Mesh Node Type Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) const LIGHT_EXTRA_SIZE: usize = 0x5C;
 
 /// Offsets within a Light extra header (relative to light extra start,
@@ -396,7 +293,7 @@ pub(crate) const LIGHT_EXTRA_SIZE: usize = 0x5C;
 ///
 /// Verified via `InputBinary::ResetLight` (`0x004a05e0`) and
 /// `MdlNodeLight::InternalParseField` (`0x00469150`).
-/// See `docs/notes/mdl_mdx.md` §Non-Mesh Node Type Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) mod light_offsets {
     /// Flare radius (f32). Extra +0x00.
     pub const FLARE_RADIUS: usize = 0x00;
@@ -445,14 +342,14 @@ pub(crate) mod light_offsets {
 /// Extra header size for Reference nodes (36 bytes = char[32] + i32).
 ///
 /// Verified via Ghidra struct `MdlNodeReference` (116 total − 80 base = 36).
-/// See `docs/notes/mdl_mdx.md` Non-Mesh Node Type Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) const REFERENCE_EXTRA_SIZE: usize = 0x24;
 
 /// Extra header size for Emitter nodes (224 bytes).
 ///
 /// All inline fixed-size data - no pointer relocation needed.
 /// Verified via Ghidra struct `MdlNodeEmitter` (304 total − 80 base = 224).
-/// See `docs/notes/mdl_mdx.md` Non-Mesh Node Type Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) const EMITTER_EXTRA_SIZE: usize = 0xE0;
 
 /// Offsets within a Node Header (0x50 = 80 bytes).
@@ -461,7 +358,7 @@ pub(crate) const EMITTER_EXTRA_SIZE: usize = 0xE0;
 /// count mirrors used count on disk and is ignored during reading.
 ///
 /// Empirically verified against `c_dewback.mdl` (102 nodes, vanilla K1).
-/// See `docs/notes/mdl_mdx.md` ResetMdlNodeParts.
+/// See `docs/src/internals/mdl_deep_dive.md` "Type dispatch".
 pub(crate) mod node_offsets {
     /// Node type flags (u16).
     pub const FLAGS: usize = 0x00;
@@ -494,21 +391,21 @@ pub(crate) mod node_offsets {
 ///
 /// MdlNodeTriMesh is 412 bytes total; the base MdlNode is 80 bytes.
 /// Verified via Ghidra struct `MdlNodeTriMesh` (412 bytes total).
-/// See `docs/notes/mdl_mdx.md` §MdlNodeTriMesh.
+/// See `docs/src/internals/mdl_deep_dive.md` "TriMesh".
 pub(crate) const MESH_EXTRA_SIZE: usize = 0x14C;
 
 /// Extra header size for Skin nodes beyond TriMesh (100 bytes = 0x64).
 ///
 /// MdlNodeSkin is 512 bytes total (412 TriMesh + 100 extra).
 /// Verified via Ghidra struct `MdlNodeSkin` and `InputBinary::ResetSkin`
-/// (`0x004a01b0`). See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// (`0x004a01b0`). See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) const SKIN_EXTRA_SIZE: usize = 0x64;
 
 /// Extra header size for AnimMesh nodes beyond TriMesh (56 bytes = 0x38).
 ///
 /// MdlNodeAnimMesh is 468 bytes total (412 TriMesh + 56 extra).
 /// Verified via Ghidra struct `MdlNodeAnimMesh` and `InputBinary::ResetAnim`
-/// (`0x004a0060`). See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// (`0x004a0060`). See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) const ANIM_MESH_EXTRA_SIZE: usize = 0x38;
 
 /// Extra header size for AABB nodes beyond TriMesh (4 bytes).
@@ -518,7 +415,7 @@ pub(crate) const ANIM_MESH_EXTRA_SIZE: usize = 0x38;
 /// which is stored inline in the MDL content blob as a flattened binary tree.
 ///
 /// Verified via `ResetMdlNode` inline processing and `ResetAABBTree`
-/// (`0x004a0260`). See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// (`0x004a0260`). See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) const AABB_EXTRA_SIZE: usize = 0x04;
 
 /// Extra header size for Saber nodes beyond TriMesh (20 bytes = 0x14).
@@ -528,14 +425,14 @@ pub(crate) const AABB_EXTRA_SIZE: usize = 0x04;
 ///
 /// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`) and
 /// `ParseNode` allocation (`operator_new(0x1B0)`).
-/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) const SABER_EXTRA_SIZE: usize = 0x14;
 
 /// Extra header size for DanglyMesh nodes beyond TriMesh (28 bytes = 0x1C).
 ///
 /// MdlNodeDanglyMesh is 440 bytes total (412 TriMesh + 28 extra).
 /// Verified via Ghidra struct `MdlNodeDanglyMesh` and `InputBinary::ResetDangly`
-/// (`0x004a0100`). See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// (`0x004a0100`). See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) const DANGLY_EXTRA_SIZE: usize = 0x1C;
 
 /// Size of a single MaxFace entry in the face array (32 bytes).
@@ -545,7 +442,7 @@ pub(crate) const DANGLY_EXTRA_SIZE: usize = 0x1C;
 ///
 /// Verified via Ghidra struct `MaxFace` (32 bytes) and the `0x1A` vertex-index
 /// offset constant in `InternalGenVertices` functions.
-/// See `docs/notes/mdl_mdx.md` §MdlNodeTriMesh.
+/// See `docs/src/internals/mdl_deep_dive.md` "TriMesh".
 pub(crate) const MAX_FACE_SIZE: usize = 32;
 
 /// Offsets within a TriMesh extra header (relative to mesh extra start, i.e.
@@ -553,7 +450,7 @@ pub(crate) const MAX_FACE_SIZE: usize = 32;
 ///
 /// Verified against `InputBinary::ResetTriMeshParts` (`0x004a0c00`)
 /// and Ghidra struct `MdlNodeTriMesh` (412 bytes).
-/// See `docs/notes/mdl_mdx.md` §MdlNodeTriMesh.
+/// See `docs/src/internals/mdl_deep_dive.md` "TriMesh".
 pub(crate) mod mesh_offsets {
     /// `gen_vertices` function pointer stub (u32). Extra +0x00.
     ///
@@ -710,7 +607,7 @@ pub(crate) mod mesh_offsets {
     /// MDL content blob. This is the embedded vertex position array, always
     /// present in vanilla files even when MDX data exists.
     ///
-    /// See `docs/notes/mdl_mdx.md` -- MDX Data Offset Semantics.
+    /// See `docs/src/internals/mdl_deep_dive.md` "What this means for `mdx_data_offset`".
     pub const VERT_ARRAY_OFFSET: usize = 0x148;
 
     // --- MDX vertex attribute layout fields ---
@@ -718,7 +615,7 @@ pub(crate) mod mesh_offsets {
     // companion file and where each attribute sits within each vertex's stride.
     //
     // Verified via Ghidra struct `MdlNodeTriMesh` and vanilla K1 hex dumps.
-    // See `docs/notes/mdl_mdx.md` §MDX Vertex Layout.
+    // See `docs/src/internals/mdl_deep_dive.md` "MDX vertex layout".
 
     /// MDX vertex attribute flags bitfield (u32). Extra +0x100.
     ///
@@ -761,7 +658,7 @@ pub(crate) mod mesh_offsets {
 ///
 /// Verified via `InputBinary::ResetSkin` (`0x004a01b0`) and Ghidra struct
 /// `MdlNodeSkin` (512 bytes total).
-/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) mod skin_offsets {
     /// Weights CExoArrayList header start (12 bytes). Extra +0x00.
     ///
@@ -823,7 +720,7 @@ pub(crate) mod skin_offsets {
 ///
 /// Verified via `InputBinary::ResetAnim` (`0x004a0060`) and Ghidra struct
 /// `MdlNodeAnimMesh` (468 bytes total).
-/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) mod anim_mesh_offsets {
     /// Animation sampling period (f32). Extra +0x00.
     pub const SAMPLE_PERIOD: usize = 0x00;
@@ -876,7 +773,7 @@ pub(crate) mod anim_mesh_offsets {
 /// i.e. byte 0x19C from the node base, immediately after the TriMesh header).
 ///
 /// Verified via `ResetMdlNode` inline processing and `ResetAABBTree`
-/// (`0x004a0260`). See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// (`0x004a0260`). See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) mod aabb_offsets {
     /// Root AABB tree pointer (u32, relocated). Extra +0x00.
     pub const TREE_PTR: usize = 0x00;
@@ -887,7 +784,7 @@ pub(crate) mod aabb_offsets {
 ///
 /// Verified via `InputBinary::ResetDangly` (`0x004a0100`) and Ghidra struct
 /// `MdlNodeDanglyMesh` (440 bytes total).
-/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) mod dangly_offsets {
     /// Per-vertex constraint values CExoArrayList pointer (u32, relocated). Extra +0x00.
     pub const CONSTRAINTS_PTR: usize = 0x00;
@@ -912,7 +809,7 @@ pub(crate) mod dangly_offsets {
 ///
 /// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`).
 /// Semantic names from kotorblender (`reader.py` saber reading path).
-/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) mod saber_offsets {
     /// Saber vertex positions pointer (u32, relocated). Extra +0x00.
     ///
@@ -943,7 +840,7 @@ pub(crate) const NUM_SABER_VERTS: usize = 176;
 ///
 /// Node type constants verified at `0x00740a18` in `swkotor.exe`:
 /// `0x01, 0x03, 0x05, 0x09, 0x11, 0x21, 0x61, 0xA1, 0x121, 0x221, 0x401, 0x821`.
-/// See `docs/notes/mdl_mdx.md` ResetMdlNode.
+/// See `docs/src/internals/mdl_deep_dive.md` "Type dispatch".
 pub mod node_flags {
     /// Node has a header (always set).
     pub const HEADER: u32 = 0x0001;
@@ -1034,7 +931,7 @@ pub struct MdlNode {
     ///
     /// The fields at +0x08 (name pointer) and +0x0C (parent pointer) are
     /// relocated pointers handled by the writer; they are not stored here.
-    /// See `docs/notes/mdl_mdx.md` §MdlNode Binary Layout.
+    /// See `docs/src/internals/mdl_deep_dive.md` "Base node layout".
     pub header_padding_06: [u8; 2],
 }
 
@@ -1263,7 +1160,7 @@ impl EncodeBinary for Mdl {
 ///                  + (quo != 0 ? 0 : -1)
 /// ```
 ///
-/// See `docs/notes/mesh_derived_fields.md` §1.5 for full documentation.
+/// See `docs/src/formats/models/mesh_derived_fields.md` "1.5 index_buffer_pools / Inverted Counter" for full documentation.
 pub fn assign_inverted_counters(root: &mut MdlNode) {
     fn compute_inverted(counter: u32) -> u32 {
         let quo = counter / 100;

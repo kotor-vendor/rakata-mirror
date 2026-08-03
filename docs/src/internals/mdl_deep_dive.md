@@ -83,7 +83,7 @@ Once the blob is in memory, `InputBinary::Reset` at `0x004a1030` walks the model
 | +0x28  | root node offset         | Relocated. `ResetMdlNode` recurses from here.            |
 | +0x48  | resource handle          | Populated at load time.                                  |
 | +0x4C  | type byte                | `GetType() | 0x80` -- bit 7 marks "binary-loaded".         |
-| +0x50  | classification           | 0=Other, 1=Effect, 2=Tile, 4=Character, 8=Door.          |
+| +0x50  | classification           | Bit flag; all eight values are attested. See [the format page](../formats/models/mdl.md#classification). |
 | +0x54  | ref count                |                                                          |
 | +0x58  | animations array ptr     | Relocated; count at +0x5C.                               |
 | +0x64  | supermodel pointer       | Populated via `FindModel(buf+0x88)`.                     |
@@ -98,13 +98,7 @@ Once the blob is in memory, `InputBinary::Reset` at `0x004a1030` walks the model
 
 Two fields deserve special mention:
 
-- **+0x50 classification** is the model's high-level category (Character, Door, Tile, …). It's never read during the `Reset` pass -- it's carried through as part of the memory-mapped blob and consulted at runtime. Cross-validated against hex dumps:
-
-  | File             | +0x50 | Category      |
-  |------------------|-------|---------------|
-  | `c_dewback.mdl`  | 0x04  | Character ✓   |
-  | `dor_lhr01.mdl`  | 0x08  | Door ✓         |
-  | `m01aa_01a.mdl`  | 0x00  | Other ✓        |
+- **+0x50 classification** is the model's high-level category (Character, Door, Tile, …). It's never read during the `Reset` pass -- it's carried through as part of the memory-mapped blob and consulted at runtime. It is a bit flag rather than a small enumeration, which is why the values jump; a sweep of a retail install attests all eight defined bits, including the three this page used to omit. The set and its counts are on [the format page](../formats/models/mdl.md#classification).
 
 - **+0x88 supermodel name** is a 32-byte ASCII name occupying `+0x88..+0xA8`. Loading a model with a supermodel triggers a recursive `FindModel` call for that name -- think of supermodels as CSS-style inheritance, where animation data and bones defined on the parent are available to the child.
 

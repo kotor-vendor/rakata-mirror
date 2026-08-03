@@ -10,7 +10,148 @@ The `.mdl` format serves as the overarching structural spine for 3D model geomet
 | **Type** | 3D Hierarchical Mesh |
 | **Rust Reference** | [View `rakata_formats::Mdl` in Rustdocs](/rakata/api/rakata_formats/mdl/) |
 
-### Data Model Structure
+## File Layout
+
+A binary MDL is one contiguous blob behind a 12-byte wrapper, and almost nothing in it sits at a fixed address. Past the two headers, every block is found by reading a pointer back out of an earlier one, so a reader navigates rather than walks.
+
+Two things make this format unlike the archive formats. The pointers are **content-relative**, counted from the byte after the wrapper rather than from the start of the file, so a reader adds `0x0C` to every one of them. And the vertex data is not here at all -- it lives in the companion `.mdx`, addressed by byte offsets that are relative to *that* file.
+
+| Block | Size | Located by |
+|---|---|---|
+| **Wrapper** | 12 bytes | Always at `0x00` |
+| **Geometry header** | 80 bytes | Content `+0x00`, so file `0x0C` |
+| **Model header** | 116 bytes | Content `+0x50`, immediately after the geometry header |
+| **Node tree** | varies | `root_node_ptr` at content `+0x28`, then each node's own child array |
+| **Animation headers** | 136 bytes each | The animation array at content `+0x58` |
+| **Animation node trees** | varies | Each animation header's own root pointer |
+| **Name offset array** | 4 bytes per entry | `name_offsets_ptr` at content `+0xB8`, `name_count` entries |
+| **Name strings** | NUL-terminated | Each entry of the name offset array |
+| **Vertex data** | `mdx_size` bytes | The separate `.mdx` file, per mesh via `mdx_data_offset` |
+
+That chain is not a guess about how the blocks are usually arranged. Followed on every model in a retail `chitin.key`, it closes on all 2,832: the content size accounts for the file exactly, both arrays land inside it, every name offset reaches a terminated string, and the node tree walks to completion without a pointer leaving the file. The deepest tree observed nests 13 levels.
+
+> [!IMPORTANT]
+> **The file and the loaded struct are not the same map.**
+> The engine does not parse MDL field by field. It copies the blob into memory and then rewrites relative offsets into absolute pointers in place, which means several offsets hold one thing on disk and a different thing once resident. `+0x4C` is the clearest case: a plain `2` in the file, and `GetType() | 0x80` after load. `+0x00`, `+0x04` and `+0x48` carry nothing meaningful on disk at all and are filled in by the loader.
+>
+> Every offset on this page describes **the file**. The [deep dive](../../internals/mdl_deep_dive.md) documents the loaded form and says so in its own heading. Reading one map as though it were the other is not a hypothetical failure: it is how this project came to record the supermodel name as 36 bytes for a while.
+
+### Wrapper (12 bytes)
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `0x00` | `zero_marker` | `u32` | Always `0`. This is what distinguishes binary from ASCII, since an ASCII model starts with a keyword. |
+| `0x04` | `mdl_content_size` | `u32` | Bytes following the wrapper. Plus 12 it is the file length, exactly, in every retail model. |
+| `0x08` | `mdx_file_size` | `u32` | Length of the companion `.mdx`. |
+
+### Geometry header (80 bytes, content `+0x00`)
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `+0x00` | function pointers | `u32` x 2 | Toolset vtable pointers left in the file. Meaningless as stored. |
+| `+0x08` | `model_name` | `char[32]` | NUL-terminated. |
+| `+0x28` | `root_node_ptr` | `u32` | Content-relative. Entry point for the whole node tree. |
+| `+0x2C` | `node_count` | `u32` | **Not the number of nodes in this file.** See the note below. |
+| `+0x30` | runtime arrays | 24 bytes | Zero in every retail model. |
+| `+0x48` | `ref_count` | `u32` | Zero on disk; the loader puts a resource handle here. |
+| `+0x4C` | `model_type` | `u8` | `2` for geometry in every retail model. Becomes `GetType() \| 0x80` once loaded. |
+| `+0x4D` | padding | 3 bytes | Genuinely uninitialised rather than zeroed, so a writer should not assume it can validate them. |
+
+### Model header (116 bytes, content `+0x50`)
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `+0x50` | `classification` | `u8` | A bit flag. See below. |
+| `+0x51` | `subclassification` | `u8` | |
+| `+0x52` | unknown | `u8` | Zero in every retail model. |
+| `+0x53` | `affected_by_fog` | `u8` | `0` or `1`. |
+| `+0x54` | `num_child_models` | `u32` | Zero in every retail model. |
+| `+0x58` | animation array | `u32` x 3 | Pointer, count, capacity. The capacity is a runtime field. |
+| `+0x64` | `supermodel_ref` | `u32` | A leaked pointer, not a file value. See below. |
+| `+0x68` | `bounding_min` | `f32` x 3 | |
+| `+0x74` | `bounding_max` | `f32` x 3 | |
+| `+0x80` | `radius` | `f32` | Bounding sphere. |
+| `+0x84` | `animation_scale` | `f32` | |
+| `+0x88` | `supermodel_name` | `char[32]` | NUL-terminated, spanning `+0x88..+0xA8`. Uses the literal string `NULL` for "none". |
+| `+0xA8` | `off_anim_root` | `u32` | Content-relative. Equals `root_node_ptr` in the large majority of models. |
+| `+0xAC` | padding | `u32` | Zero in every retail model. |
+| `+0xB0` | `mdx_size` | `u32` | Matches the companion file's real length in every retail model. |
+| `+0xB4` | `mdx_offset` | `u32` | Zero in every retail model. |
+| `+0xB8` | `name_offsets_ptr` | `u32` | Content-relative, to an array of `u32` string offsets. |
+| `+0xBC` | `name_count` | `u32` | |
+
+### Node header (80 bytes, every node type)
+
+Every node begins with this, and type-specific data follows it.
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `+0x00` | `type_flags` | `u16` | Bit field selecting what follows. See below. |
+| `+0x02` | `node_number` | `u16` | |
+| `+0x04` | `name_index` | `u16` | Index into the name table. |
+| `+0x06` | padding | `u16` | |
+| `+0x08` | `off_root` | `u32` | Zero on disk. |
+| `+0x0C` | `off_parent` | `u32` | Content-relative. |
+| `+0x10` | `position` | `f32` x 3 | |
+| `+0x1C` | `orientation` | `f32` x 4 | Quaternion, `w` first. |
+| `+0x2C` | child array | `u32` x 3 | Pointer, count, capacity. Recursing this is how the tree is walked. |
+| `+0x38` | controller keys | `u32` x 3 | |
+| `+0x44` | controller data | `u32` x 3 | |
+
+#### Node type flags
+
+The low bit marks a node header and the rest select attached data. Retail models use nine combinations and nothing else:
+
+| Flags | Node kind |
+|---|---|
+| `0x0001` | Dummy, a bare transform |
+| `0x0003` | Light |
+| `0x0005` | Emitter |
+| `0x0011` | Reference |
+| `0x0021` | Trimesh |
+| `0x0061` | Skin |
+| `0x0121` | Dangly mesh |
+| `0x0221` | AABB walkmesh |
+| `0x0821` | Saber |
+
+Animation node trees are different in kind: every node in one is a bare `0x0001`, carrying a transform and controllers and nothing else.
+
+Two defined bits appear in no retail model at all. `0x0008` marks a camera node and `0x0080` an animated mesh; both are real engine flags with no vanilla asset using them, so a reader will not meet either in shipped content and should still handle them rather than reject them.
+
+#### Classification
+
+`classification` at `+0x50` is a bit flag rather than a small enumeration, which is why its values jump. All eight defined bits are attested in retail models:
+
+| Value | Meaning |
+|---|---|
+| `0x00` | Other |
+| `0x01` | Effect |
+| `0x02` | Tile |
+| `0x04` | Character |
+| `0x08` | Door |
+| `0x10` | Lightsaber |
+| `0x20` | Placeable |
+| `0x40` | Flyer |
+
+No retail model combines two of them, so in practice the byte reads as a single selection even though the encoding would permit more.
+
+> [!WARNING]
+> **`node_count` counts the supermodel chain, not this file**
+> A reader that validates `node_count` against the nodes it can actually reach will reject 368 of the 2,832 retail models, all of them correct files.
+>
+> For a model whose `supermodel_name` is `NULL`, the field does equal the number of reachable nodes, exactly. For a model naming a real supermodel it equals its own reachable nodes plus the supermodel's `node_count` plus one, with no exceptions anywhere in retail content. Since the supermodel's own count is itself cumulative, the value describes the whole resolved inheritance chain rather than anything present in the file holding it.
+>
+> Treat it as a hint about the assembled model, not as a checksum over the bytes in front of you.
+
+> [!NOTE]
+> **`supermodel_ref` at `+0x64` is not a file field**
+> It holds a heap pointer left behind by whatever built the model, non-zero in about one retail model in eight, and it is non-zero for exactly the models that name a real supermodel. There is nothing to validate and nothing to preserve: the loader overwrites it with the result of its own lookup. A writer should emit zero and a reader should ignore it.
+
+> [!NOTE]
+> **`NULL` is a name, not an absence**
+> Every retail model writes `supermodel_name`, and the overwhelming majority write the four characters `NULL` rather than leaving the field empty. A reader testing for an empty string to mean "no supermodel" will try to resolve a model called `NULL`.
+
+## Data Model Structure
 
 Rakata maps the `.mdl` binary tree exactly into `rakata_formats::Mdl`. 
 
@@ -24,11 +165,11 @@ The engine determines exact node allocations using a rigid bitflag header.
 | **Base** | A pure structure node (Dummy) acting strictly as an invisible visual group or spatial pivot. |
 | **Light** | Projects localized dynamic lighting, lens flares, and shading priorities. |
 | **Emitter** | Configures particle spawning systems (fountains, single-shots, lightning, explosions). |
-| **Camera** | An empty node serving as a static viewport anchor for dialogue cinematics. |
+| **Camera** | An empty node serving as a static viewport anchor for dialogue cinematics. Defined by the engine, used by no retail model. |
 | **Reference** | An anchor point explicitly linking an external 3D model asset to a point. |
 | **TriMesh** | A rigid standard triangle geometry boundary carrying static vertex arrays. |
 | **SkinMesh** | A procedural mesh utilizing skeleton bone-weights and vectors to calculate organic deformations. |
-| **AnimMesh** | A mesh carrying hardcoded, explicitly sampled vertex coordinate animation loops. |
+| **AnimMesh** | A mesh carrying hardcoded, explicitly sampled vertex coordinate animation loops. Defined by the engine, used by no retail model. |
 | **DanglyMesh** | A sub-mesh evaluated through swinging physics constraints (displacement, tightness, period). |
 | **AABB** | A strict spatial collision tree structurally defining an internal walkmesh barrier. |
 | **Saber** | Allocates dynamic 3D quad arrays utilized exclusively to generate stretching lightsaber swing trails. |

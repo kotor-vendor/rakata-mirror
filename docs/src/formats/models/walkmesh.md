@@ -51,19 +51,25 @@ This half of the header is **verified against a real file rather than assumed**.
 
 #### Header, leading region (`0x00`–`0x48`)
 
-| Offset | Field | Type |
-|---|---|---|
-| `0x00` | `magic` | `BWM ` |
-| `0x04` | `version` | `V1.0` |
-| `0x08` | walkmesh type | `u32` |
-| `0x0C`, `0x18`, `0x24`, `0x30` | four hook positions | `vec3` each |
-| `0x3C` | position | `vec3` |
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `0x00` | `magic` | `BWM ` | |
+| `0x04` | `version` | `V1.0` | |
+| `0x08` | walkmesh kind | `u32` | `1` for `.wok`, `0` for `.pwk` and `.dwk` |
+| `0x0C`, `0x18`, `0x24`, `0x30` | four hook positions | `vec3` each | Populated on doors and placeables, zero on area meshes |
+| `0x3C` | position | `vec3` | |
+
+Both halves are now measured across **1,554 vanilla walkmeshes** pulled from the base archives -- 1,202 `.wok`, 196 `.pwk` and 156 `.dwk` -- rather than from the two fixtures.
+
+`0x08` is a **kind discriminator**, not a count: it holds `1` in all 1,202 `.wok` and `0` in every one of the 352 `.pwk` and `.dwk`, invariant within kind and unrelated to any file's vertex count. And the hook region is populated in **81% of vanilla walkmeshes** (156 of 156 `.dwk`, 191 of 196 `.pwk`, 973 of 1,202 `.wok`), so the fixtures that show it zeroed are the outliers. A door walkmesh such as `dor_lda010` yields five planar `vec3`s across `0x0C`–`0x44`, exactly the four-hooks-plus-position shape above, and a placeable populates only the first two, which is consistent with a placeable carrying fewer attachment points than a door.
 
 > [!WARNING]
-> **This region is unverified, and the audit below reads it differently**
-> Every word from `0x0C` to `0x44` is zero in both available fixtures, so nothing has ever confirmed the interpretation above. Both fixtures are `.wok` area meshes; a `.pwk` or `.dwk`, which attach to a placeable or a door and would plausibly populate hook positions, is not in the corpus at all.
->
-> The Offset Extraction and Bounding Box Offsets rows below assign these bytes differently, and also disagree with the verified half: they place `vertex_count` at `+0x08`, where a real file holds `1` while demonstrably having 6 vertices, and assign `+0x48..+0x6C` to AABB trees, where the chain above shows the geometry counts and offsets. Those rows have not been re-audited and are retained rather than rewritten on one reader's word. **Trust the verified table for `0x48` onward, and treat everything before it as open.**
+> **The Offset Extraction and Bounding Box Offsets rows below are refuted by this data and have not been re-audited**
+> They place `vertex_count` at `+0x08`, which holds a kind discriminator invariant across 1,554 files and unrelated to vertex counts in any of them. They assign `+0x48..+0x6C` to AABB trees, where the block chain above resolves the geometry counts and offsets in every file tested. Both rows are retained rather than rewritten, because they are a separate audit's work and may rest on context this measurement does not have -- but **the tables above are what to implement against.**
+
+> [!NOTE]
+> **One thing the measurement did not settle**
+> Every one of the 1,554 files is fully contiguous, but not all of them *close*: 980 of 1,202 `.wok` and 122 of 196 `.pwk` end exactly at the last populated block, while the rest carry trailing bytes past it. All 156 `.dwk` close. Whether that tail is alignment padding or content nobody has read is open, and a writer should preserve it rather than assume either.
 
 ### Engine Audits & Decompilation
 

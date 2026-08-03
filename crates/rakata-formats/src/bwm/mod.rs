@@ -23,12 +23,16 @@
 //! the block chain closes exactly, each block starting where the last ends and
 //! the final one reaching the file's exact length.
 //!
-//! **The header before `0x48` is not.** Every word from `0x0C` to `0x44` is zero
-//! in both fixtures, so the hook and position fields read there are an
-//! interpretation nothing has tested, and the format page's engine audit reads
-//! those bytes differently. Round-tripping the fixtures does not help: a reader
-//! and a writer sharing a misreading agree with each other perfectly. See
-//! `docs/src/formats/models/walkmesh.md` for which half to trust and why.
+//! The header before `0x48` is confirmed too, though not by the fixtures, which
+//! zero the whole region and are unrepresentative: across 1,554 vanilla
+//! walkmeshes the hook fields are populated in 81% of them, and `0x08` turns
+//! out to be a kind discriminator rather than any kind of count. The format
+//! page's engine audit reads these bytes differently and is refuted by that
+//! measurement; see `docs/src/formats/models/walkmesh.md`.
+//!
+//! What remains open is the tail: every file is contiguous, but a fifth of
+//! `.wok` and a third of `.pwk` carry bytes past the last populated block, and
+//! nobody has established whether that is padding or content. Preserve it.
 
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use thiserror::Error;

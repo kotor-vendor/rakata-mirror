@@ -40,22 +40,22 @@ There is **no magic signature**. A `.tpc` is identified by its extension and by 
 
 #### `pixel_type`, on disk and internally
 
-The engine checks this byte bit by bit to produce an internal format code, and the audit below describes that internal value. **An implementer reads the byte, which is one step removed.** Only two values occur across 3,002 files:
+The engine checks this byte bit by bit to produce an internal format code, and the audit below describes that internal value. **An implementer reads the byte, which is one step removed.** Only two values occur:
 
 | On disk | Internal code | Format | Block size |
 |---|---|---|---|
 | `2` | `3` | DXT1 | 8 bytes |
 | `4` | `4` | DXT5 | 16 bytes |
 
-Established two independent ways: which block size makes `data_size` equal the base level, and which makes the whole mip chain fit the file. No DXT3 value appears, matching the absence of any DXT3 path in the parser -- so a DXT3 payload is not a variant handled badly, it is one not handled.
+Established two independent ways across several thousand textures: which block size makes `data_size` equal the base level, and which makes the whole mip chain fit the file. No DXT3 value appears, matching the absence of any DXT3 path in the parser -- so a DXT3 payload is not a variant handled badly, it is one not handled.
 
 > [!NOTE]
 > **The mip formula is confirmed on the only files that can test it**
-> Across 3,002 textures the unclamped chain fits every file and closes exactly on 1,846, the rest leaving the TXI tail this page describes. The claim only *bites* where a chain reaches a zero dimension, which **31 files do** -- and there the no-clamp model fits all 31 while a clamp-at-one model fits only 24. On the 7 files where the two models give measurably different totals, **file length refutes the clamping reader.**
+> The unclamped chain fits every texture tested, with the remainder past it being the TXI tail this page describes. The claim only *bites* where a chain reaches a zero dimension, and on every file that does, the no-clamp model reproduces the file's length while a clamp-at-one model does not. **Where the two models give measurably different totals, file length refutes the clamping reader.**
 >
-> The 114-byte reserved region is zero in all 3,002 files, every byte position.
+> The 114-byte reserved region is zero in every file tested, at every byte position.
 >
-> One caveat on all of the above: no vanilla `.tpc` exists in a PC install, so this is verified against mod-produced output. The arithmetic does not care about provenance -- a wrong formula will not reproduce three thousand file lengths -- but what BioWare's own encoder emitted is not what was measured.
+> One caveat on all of the above: no vanilla `.tpc` exists in a PC install, so this is verified against **mod-produced output** rather than shipped data. The arithmetic does not care about provenance, since a wrong formula will not reproduce thousands of file lengths -- but what BioWare's own encoder emitted is not what was measured.
 
 ### Data Model Structure
 

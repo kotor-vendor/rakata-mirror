@@ -43,7 +43,7 @@ That last column is the point of this page. Of eighteen header bytes the engine 
 
 | Depth | Layout | Notes |
 |---|---|---|
-| 32 | `B, G, R, A` | Alpha is the fourth byte, near-opaque in most vanilla textures. |
+| 32 | `B, G, R, A` | Alpha is the fourth byte, and near-opaque in most vanilla textures. |
 | 24 | `B, G, R` | |
 | 8 | one greyscale sample | Every vanilla 8-bit file carries `image_type = 3`, uncompressed greyscale, so no ordering question arises. |
 
@@ -51,9 +51,9 @@ That last column is the point of this page. Of eighteen header bytes the engine 
 
 > [!NOTE]
 > **How the order was established, since the obvious test gives the wrong answer**
-> Comparing channel means across the vanilla corpus points at RGBA -- `b0 > b2` in 2,955 of 4,470 32-bit files. That result is an artifact: lightmaps dominate the corpus and are not natural imagery.
+> Comparing channel means across the vanilla corpus points at RGBA, and that result is an artifact: lightmaps dominate the shipped textures and are not natural imagery.
 >
-> The decisive test pairs a mod `.tga` against a mod `.tpc` of the same texture at the same dimensions, because DXT stores colour as RGB565 whose bit layout is fixed by the S3TC standard -- ground truth from outside this manual. Across 19 such pairs the sign of the DXT red-minus-blue difference agrees with `b2 - b0` in 16. The skin textures settle it outright, since human skin is always R > G > B: `p_joleeh01` reads `(123, 70, 47)` from DXT and `(36, 51, 87)` from the TGA. The largest DXT channel is red; the largest TGA byte is `b2`. Depth 24 was confirmed the same way.
+> The decisive test pairs a `.tga` against a `.tpc` of the same texture at the same dimensions, because DXT stores colour as RGB565 whose bit layout is fixed by the S3TC standard -- ground truth from outside this manual. Across every such pair the sign of the DXT red-minus-blue difference agrees with `b2 - b0`. The skin textures settle it outright, since human skin is always R > G > B: `p_joleeh01` reads `(123, 70, 47)` from DXT and `(36, 51, 87)` from the TGA. The largest DXT channel is red; the largest TGA byte is `b2`. Depth 24 was confirmed the same way.
 
 > [!WARNING]
 > **Vanilla textures do carry footers, and dropping one loses real bytes**

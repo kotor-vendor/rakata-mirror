@@ -10,6 +10,39 @@ TGA is the standard uncompressed image format utilized by the engine, typically 
 | **Type** | Uncompressed RGB/A Raster |
 | **Rust Reference** | [View `rakata_formats::Tga` in Rustdocs](/rakata/api/rakata_formats/tga/) |
 
+### File Layout
+
+The standard Truevision structure: an 18-byte header, then up to four optional or variable-length regions.
+
+| Block | Size | Notes |
+|---|---|---|
+| **Header** | 18 bytes | Always at `0x00` |
+| **Image ID** | `id_len` bytes | Usually absent |
+| **Colour map** | per the colour map spec | Absent for true-colour images |
+| **Pixel data** | derived from dimensions and depth | |
+| **Footer / extensions** | variable | Optional, and KotOR never emits one |
+
+#### Header (18 bytes)
+
+| Offset | Field | Type | Does K1 read it? |
+|---|---|---|---|
+| `0x00` | `id_len` | `u8` | **No** |
+| `0x01` | `color_map_type` | `u8` | No |
+| `0x02` | `image_type` | `u8` | **No** |
+| `0x03` | colour map spec | 5 bytes | No |
+| `0x08` | `x_origin` | `u16` | No |
+| `0x0A` | `y_origin` | `u16` | No |
+| `0x0C` | `width` | `u16` | Yes |
+| `0x0E` | `height` | `u16` | Yes |
+| `0x10` | `pixel_depth` | `u8` | **Yes, and it is the only thing validated** |
+| `0x11` | `image_descriptor` | `u8` | **No** |
+
+That last column is the point of this page. Of eighteen header bytes the engine reads dimensions and depth and disregards the rest, so a KotOR `.tga` is far less constrained than a Truevision one -- and correspondingly, a file that a general-purpose image tool considers well-formed can still be one the engine refuses, since `pixel_depth` outside `8`, `24` or `32` is a hard failure while everything else passes unexamined.
+
+> [!WARNING]
+> **Origin is not negotiable, and nothing in the file will tell you**
+> `image_descriptor` at `0x11` is the byte that normally carries the origin bit, and the engine ignores it. Its own writer hardcodes the field to `0` and flips the image vertically on the way out, because its in-memory raster is top-left while its on-disk convention is bottom-left. So orientation is a convention the format cannot express here: a top-left file written with the descriptor set correctly will still load upside down.
+
 ### Data Model Structure
 
 `rakata-formats` natively emulates the engine's parsing logic. When evaluating a `.tga` file, Rakata ignores non-essential Truevision header flags (such as `image_type` and `id_len`) and strictly validates the payload against the engine's natively supported `pixel_depth` thresholds.

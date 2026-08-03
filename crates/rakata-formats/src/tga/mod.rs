@@ -14,22 +14,21 @@
 //!   header and raw image sections are re-emitted verbatim). For new files or
 //!   edited pixels, output is canonical uncompressed true-color (type `2`, 32-bit,
 //!   top-left origin). K1 ignores `image_type` and `image_descriptor` entirely
-//!   (confirmed Ghidra evidence -- see `docs/notes/texture_formats.md`).
+//!   (confirmed Ghidra evidence -- see
+//!   `docs/src/formats/textures/tga.md`).
 //!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (18 bytes)            |
-//! +------------------------------+
-//! | Image ID (id_len bytes)      |
-//! +------------------------------+
-//! | Optional color map           |
-//! +------------------------------+
-//! | Pixel data                   |
-//! +------------------------------+
-//! | Optional footer/extensions   |
-//! +------------------------------+
-//! ```
+//! ## Shape of the file
+//!
+//! The standard Truevision structure: an 18-byte header, then optional image ID
+//! and colour map regions, the pixel data, and an optional footer KotOR never
+//! emits.
+//!
+//! What matters here is how little of the header the engine reads. It takes the
+//! dimensions and `pixel_depth`, validates only that the depth is 8, 24 or 32,
+//! and disregards every other field including `image_type` and the origin bit in
+//! `image_descriptor`. Orientation therefore cannot be expressed in the file:
+//! the engine's own writer hardcodes the descriptor to zero and flips the raster
+//! on the way out. Field map in `docs/src/formats/textures/tga.md`.
 
 mod reader;
 mod writer;

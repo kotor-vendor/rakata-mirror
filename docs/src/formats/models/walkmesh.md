@@ -34,6 +34,23 @@ A 136-byte header, then nine data blocks, each located by its own offset out of 
 
 Note that one `face_count` sizes four separate blocks. Indices, materials, normals and planar distances are parallel arrays over the same faces rather than independent tables.
 
+#### Adjacency (12 bytes each) and edge transitions (8 bytes each)
+
+| Record | Layout | Sentinel |
+|---|---|---|
+| **Adjacency** | 3 × `i32`, one slot per edge of a face | `-1` for "no neighbour" |
+| **Edge transition** | 2 × `i32`: an edge index, then a transition target | `-1` in field 1 for "no transition" |
+
+> [!WARNING]
+> **`adjacency_count` counts *walkable* faces, not all faces, and the index space follows**
+> Adjacency values do not index the face array. They index **edge slots of the walkable faces**, so the valid range is `[0, 3 × adjacency_count)`. Bounds-checking them against `face_count` accepts out-of-range data on every mesh that has non-walkable geometry, and every area mesh does.
+>
+> Measured across 1,258 walkmeshes, `adjacency_count` equals the walkable-face count in 1,242. In 12 of the rest every face is walkable so the two readings coincide. Across 969 meshes carrying adjacency data, all 286,836 entries are in range, with `-1` the only negative value that occurs anywhere.
+>
+> An edge transition's first field indexes the same space and is **unique within a file** in all 969, so it names one specific perimeter edge rather than repeating. Its second field is `-1` in 35,440 entries and a small integer in `[0, 11]` in 3,926.
+
+**Which materials are walkable** comes from `surfacemat.2da`'s `walk` column, which this page previously cited without giving. Read from a retail install, the walkable ids are `1, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 18` and `30`, out of 31 rows.
+
 #### AABB node (44 bytes each)
 
 | Offset | Field | Type | Notes |
@@ -66,8 +83,17 @@ This half of the header is **verified against a real file rather than assumed**.
 | `0x00` | `magic` | `BWM ` | |
 | `0x04` | `version` | `V1.0` | |
 | `0x08` | walkmesh kind | `u32` | `1` for `.wok`, `0` for `.pwk` and `.dwk` |
-| `0x0C`, `0x18`, `0x24`, `0x30` | four hook positions | `vec3` each | Populated on doors and placeables, zero on area meshes |
+| `0x0C`, `0x18` | relative use positions 1 and 2 | `vec3` each | Read by every walkmesh kind. |
+| `0x24`, `0x30` | absolute use positions 1 and 2 | `vec3` each | **Doors only.** See below. |
 | `0x3C` | position | `vec3` | |
+
+> [!IMPORTANT]
+> **These are two runtime slots, not four independent hooks**
+> `0x0C` and `0x18` load unconditionally into the object's two use-position slots. `0x24` and `0x30` are a **door-only override**: the door loader runs after the shared one and overwrites those same two slots from the absolute pair, but only where the absolute value is nonzero. No placeable-specific override exists at all.
+>
+> That is exactly why the corpus splits the way it does. Placeables populate only the first pair because nothing ever consumes the second for them; doors populate all four because the door loader actively prefers the absolute values when present. A reader treating all four as one array of hooks gets four positions where the engine has two.
+>
+> They are use positions in the gameplay sense -- where a creature stands to interact. A placeable transforms both slots into world space and picks whichever is nearer the querying creature, falling back to its own object position when slot 1 is zero.
 
 Both halves are now measured across **1,554 vanilla walkmeshes** pulled from the base archives -- 1,202 `.wok`, 196 `.pwk` and 156 `.dwk` -- rather than from the two fixtures.
 

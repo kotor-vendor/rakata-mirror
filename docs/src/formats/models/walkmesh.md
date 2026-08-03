@@ -69,7 +69,7 @@ The tree is a binary partition over the face table: a node either names a face o
 | `0x50` | `face_count` | `0x54` | `face_indices_offset` |
 | `0x58` | `materials_offset` | `0x5C` | `normals_offset` |
 | `0x60` | `planar_distances_offset` | `0x64` | `aabb_count` |
-| `0x68` | `aabb_offset` | `0x6C` | unknown |
+| `0x68` | `aabb_offset` | `0x6C` | `aabb_root` |
 | `0x70` | `adjacency_count` | `0x74` | `adjacency_offset` |
 | `0x78` | `edge_count` | `0x7C` | `edges_offset` |
 | `0x80` | `perimeter_count` | `0x84` | `perimeters_offset` |
@@ -104,6 +104,24 @@ Both halves are now measured across **1,554 vanilla walkmeshes** pulled from the
 The other 296 are **header-only**: 222 `.wok` and 74 `.pwk` where every count in the header is zero and the file is exactly 136 bytes, which confirms the header size from a direction the field map does not. All 74 empty `.pwk` belong to placeables with no collision geometry at all.
 
 > [!NOTE]
+> **An empty walkmesh has two vanilla shapes, and they differ by kind**
+> The counts are zero in all 296, but the offsets are not written the same way. `0x4C`, `0x54`, `0x58`, `0x5C` and `0x60` hold `136` in all 296 regardless of kind. The other four, `0x68`, `0x74`, `0x7C` and `0x84`, hold `136` in the 222 empty `.wok` and `0` in the 74 empty `.pwk`.
+>
+> Both shapes ship, so neither is wrong, but a writer emitting an empty walkmesh has a choice to make and vanilla does not make it consistently. Writing `136` throughout matches the `.wok` convention and keeps every offset pointing at the end of the header, which is the reading a consumer is most likely to survive.
+
+#### `0x6C` is `aabb_root`
+
+Two instruments answer this field and they say different things, both correct, so the page carries both.
+
+**Traced:** `0x6C` holds the root node index for the AABB tree at `0x64`/`0x68`. The base loader `CSWCollisionMesh::LoadMeshBinary` (`0x00597120`) reads only through `0x48`–`0x70`; the room-specific override `CSWRoomSurfaceMesh::LoadMeshBinary` (`0x005807c0`) reads the rest and stores this word as a plain `int`. Its consumer is `CSWRoomSurfaceMesh::CheckAABBAll` (`0x00581610`), which passes it to `CheckAABBNode` (`0x00580920`) as the node to begin descending from. The node array is unordered, so a consumer genuinely needs to be told where the tree starts.
+
+**Measured:** it is `0` in **1,258 of 1,258 static walkmeshes carrying geometry**, and in all 352 `.pwk` and `.dwk`. Vanilla writers emit the root node first and therefore always index zero. The population here is a retail install's base archives; saves were not searched, and a saved walkmesh is not something this measurement speaks to.
+
+Its 29 non-zero instances are all header-only `.wok` and are **uninitialised writer memory**, not values. They are not one value or one kind of value: seven are `0xFFFFFFFF`, some are small integers, some read as plausible world coordinates as floats, and two are heap-address shaped. Values recur across unrelated modules, which is what a deterministic build-time allocator leaves behind. The same files prove the field is neither a count nor an offset, since every count around it is `0` and every offset is `136`, and it is neither.
+
+A reader should follow the traced meaning rather than the measurement: **start the tree walk at `aabb_root`**, which will be zero in every shipped file but is not defined to be. A reader that hardcodes zero happens to work on vanilla and has no reason to.
+
+> [!NOTE]
 > **A placeable's normals and plane distances are not populated**
 > Across the 122 `.pwk` that carry geometry, all 765 face normals have magnitude zero, as do their planar distances. WOK and DWK are unit-length to within `1e-4` over 190,564 normals. The layout is identical across all three kinds and this field is not, so a consumer computing lighting or slope from a placeable walkmesh gets zeroes rather than an error.
 
@@ -120,7 +138,7 @@ The following documents the engine's exact load sequence and field requirements 
 | **Read-Only Format** | **One-Way Flow:** Vanilla KOTOR contains strictly read-only capabilities for BWM binaries. Developers removed any functionality needed to compile or save collision data dynamically! |
 
 > [!NOTE]
-> **Two rows were removed from this table.** An **Offset Extraction** row placed `vertex_count` at `+0x08` and a **Bounding Box Offsets** row assigned `+0x48..+0x6C` to AABB trees. Both are refuted by the measurement above: `+0x08` holds a kind discriminator invariant across 1,554 files, and `+0x48..+0x6C` resolves the geometry counts and offsets in every file tested. A companion tip claimed the engine skips `+0x24..+0x3C` and `+0x64..+0x6C`, spans that hold populated hook data and the AABB count and offset respectively, and went with them.
+> **Two rows were removed from this table.** An **Offset Extraction** row placed `vertex_count` at `+0x08` and a **Bounding Box Offsets** row assigned `+0x48..+0x6C` to AABB trees. Both are refuted by the measurement above: `+0x08` holds a kind discriminator invariant across 1,554 files, and `+0x48..+0x6C` resolves the geometry counts and offsets in every file tested. A companion tip claimed the engine skips `+0x24..+0x3C` and `+0x64..+0x6C`, spans that hold populated hook data and the AABB count, offset and root index respectively, and went with them.
 >
 > They are recorded here rather than silently dropped because the load-sequence rows that remain came from the same pass, and nothing has independently confirmed those either.
 

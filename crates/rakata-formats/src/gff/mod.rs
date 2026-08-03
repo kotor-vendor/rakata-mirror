@@ -3,29 +3,27 @@
 //! GFF is a typed, table-backed binary graph format used for most KotOR game
 //! data objects (`UTC`, `UTI`, `ARE`, `DLG`, and others).
 //!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (56 bytes)            |
-//! | file_type + version +        |
-//! | offsets/counts for tables    |
-//! +------------------------------+ struct_offset
-//! | Struct table                 |
-//! | 12 bytes * struct_count      |
-//! +------------------------------+ field_offset
-//! | Field table                  |
-//! | 12 bytes * field_count       |
-//! +------------------------------+ label_offset
-//! | Label table                  |
-//! | 16 bytes * label_count       |
-//! +------------------------------+ field_data_offset
-//! | Field data blob              |
-//! +------------------------------+ field_indices_offset
-//! | Field indices array (u32)    |
-//! +------------------------------+ list_indices_offset
-//! | List indices array (u32)     |
-//! +------------------------------+
-//! ```
+//! ## Shape of the container
+//!
+//! A 56-byte header carrying an offset-and-count pair for each of six sections:
+//! structs, fields, labels, the field data blob, and two index arrays. Every
+//! section is located by its own header entry.
+//!
+//! One trap worth knowing before reading the header: the last three counts are
+//! byte lengths while the first three are element counts.
+//!
+//! ## The overloaded word
+//!
+//! Both struct and field records carry a `data_or_offset` that means different
+//! things by context, with no discriminator stored beside it. On a field it is
+//! the value itself when the type fits in four bytes and an offset into the data
+//! blob or an index array otherwise. On a struct it is a field index directly
+//! when `field_count` is exactly one, and a byte offset into the field indices
+//! array for any other count.
+//!
+//! Getting that wrong does not fail loudly, it reads a plausible number out of
+//! the wrong region, which is why this module validates every range before
+//! decoding rather than trusting the arithmetic.
 //!
 //! ## Logical Data Model
 //! ```text

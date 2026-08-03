@@ -16,6 +16,49 @@ The `rakata-formats` crate maps the GFF struct/field/list indexing graph into an
 - **Typed values:** GFF fields carry discrete types (`BYTE`, `SHORT`, `VOID`, `STRUCT`, `LIST`, ...). `rakata_formats::GffValue` mirrors them one-to-one, so callers never touch raw byte layouts or indirect index arrays.
 - **Label deduplication:** GFF caps field labels at 16 characters and deduplicates them in a contiguous `LabelTable`. The writer reproduces this layout exactly, so serialized binaries are deterministic and byte-compatible with what the engine emits.
 
+### File Layout
+
+A 56-byte header holding an offset-and-count pair for each of six sections, and the sections themselves. The write order below is fixed and every section is located by its own header entry, so a reader never has to assume adjacency.
+
+#### Header (56 bytes)
+
+| Offset | Field | Offset | Field |
+|---|---|---|---|
+| `0x00` | `file_type` (fourcc) | `0x04` | `version` (fourcc, always `V3.2`) |
+| `0x08` | `struct_offset` | `0x0C` | `struct_count` |
+| `0x10` | `field_offset` | `0x14` | `field_count` |
+| `0x18` | `label_offset` | `0x1C` | `label_count` |
+| `0x20` | `field_data_offset` | `0x24` | `field_data_count` |
+| `0x28` | `field_indices_offset` | `0x2C` | `field_indices_count` |
+| `0x30` | `list_indices_offset` | `0x34` | `list_indices_count` |
+
+The last three counts are **byte lengths, not element counts**, unlike the first three. Field data is a heterogeneous blob and both index arrays are `u32` runs whose element boundaries only make sense once you know which struct or field is pointing into them.
+
+#### Struct record (12 bytes)
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `0x00` | `struct_id` | `i32` | Caller-assigned tag. `-1` is common and carries no meaning to the loader. |
+| `0x04` | `data_or_offset` | `u32` | Overloaded. See below. |
+| `0x08` | `field_count` | `u32` | How many fields this struct has. |
+
+#### Field record (12 bytes)
+
+| Offset | Field | Type |
+|---|---|---|
+| `0x00` | `field_type` | `u32` |
+| `0x04` | `label_index` | `u32` |
+| `0x08` | `data_or_offset` | `u32` |
+
+#### The overloaded word
+
+`data_or_offset` is the mechanic the whole format turns on, and it means different things depending on context rather than carrying a discriminator of its own:
+
+- **On a field** whose type fits in four bytes, it *is* the value. For anything larger -- strings, resrefs, doubles, structs, lists -- it is an offset into the field data blob or into the index arrays.
+- **On a struct** with exactly one field, it is that field's index directly. With any other count it is a byte offset into the field indices array, where `field_count` consecutive indices live.
+
+So the same `u32` is variously an immediate value, an offset into one of three different regions, or an index. What it is at any point follows from the field's type and the struct's field count, never from anything stored beside it. A reader that guesses wrong here does not fail loudly; it reads a plausible number out of the wrong region.
+
 ### Engine Audits & Decompilation
 **Binary:** `swkotor.exe`
 

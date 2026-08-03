@@ -109,22 +109,12 @@ pub enum FieldLife {
     /// why the reason takes part in how diagnostics are grouped rather than
     /// only in how they read.
     ///
-    /// # "The blueprint wins" is not the rule
+    /// # Before marking a field dead
     ///
-    /// The canonical case above runs one way and there is a family running the
-    /// other, so a reader who generalises from either gets the other backwards.
-    ///
-    /// A door's `Tag` is read only on the blueprint, so the copy on a placement
-    /// is dead. A door's `TransitionDestin` and its `LinkedTo` siblings are read
-    /// on the blueprint too, and then overlaid from the placement immediately
-    /// afterward, so it is the *blueprint's* copy that is dead. Triggers repeat
-    /// both halves. Same engine, same load, adjacent fields, opposite winner.
-    ///
-    /// What decides it is whether an overlay step exists for that field, not
-    /// which struct the read happened to be handed. So the question to ask of a
-    /// new field is "does anything write over this after the read", and a
-    /// finding that reports which struct a value came from has not yet answered
-    /// it.
+    /// Ask whether anything writes over it after the read, not which struct the
+    /// read was handed. "The blueprint wins" is not the rule and gets half the
+    /// cases backwards; `docs/src/architecture.md` works through the pair of
+    /// door fields that resolve in opposite directions.
     ReadOnlyDead(&'static str),
     /// The engine writes this label and never reads it back, with why.
     ///
@@ -297,21 +287,19 @@ pub enum AbsentDefault {
     /// Three shapes land here, and the third differs in kind from the other two
     /// in a way that matters for how they get checked.
     ///
-    /// The value can be a function of a sibling field: `Uti::MaxCharges` reuses
-    /// whatever `Charges` resolved to, and `Utc`'s `MovementRate` and
-    /// `WalkRate` each fall back to the other's label. Or it can be structured
-    /// rather than scalar: an absent `Utc::SkillList` leaves eight skill ranks
-    /// at eight zeroes, which no [`DefaultValue`] can hold. Both of those are
-    /// computable from the file alone, so a per-field test can set the siblings
-    /// and verify the reader.
+    /// The value can be a function of a sibling field (`Uti::MaxCharges`,
+    /// `Utc::MovementRate`) or structured rather than scalar (`Utc::SkillList`,
+    /// eight ranks no [`DefaultValue`] can hold). Both are computable from the
+    /// file alone, so a per-field test can set the siblings and verify the
+    /// reader.
     ///
-    /// The third needs game data the view does not have. `Utp::LightState`
-    /// defaults to a `placeables.2da` `LightColor` lookup keyed by the
-    /// already-resolved `Appearance`, and `Utp::Static` to whether the
-    /// placeable is usable. A per-field test cannot reach the first of those
-    /// without a table, and resolving it belongs at a layer that has one. So a
-    /// green across this group does not mean every member was exercised; check
-    /// which ones the tests actually construct.
+    /// The third needs game data the view does not have: `Utp::LightState`
+    /// resolves through a `placeables.2da` lookup. A per-field test cannot
+    /// reach that without a table, and resolving it belongs at a layer that has
+    /// one. **So a green across this group does not mean every member was
+    /// exercised** -- check which ones the tests actually construct. The
+    /// engine's behaviour for each is on the type's own page under
+    /// `docs/src/formats/gff/`.
     ///
     /// Filed together anyway, because what the schema needs to say is the same
     /// for all three: the value is known, it is not a constant, and it must

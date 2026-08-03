@@ -28,7 +28,13 @@ Two things make this format unlike the archive formats. The pointers are **conte
 | **Name strings** | NUL-terminated | Each entry of the name offset array |
 | **Vertex data** | `mdx_size` bytes | The separate `.mdx` file, per mesh via `mdx_data_offset` |
 
-That chain is not a guess about how the blocks are usually arranged. Followed on every model in a retail `chitin.key`, it closes on all of them: the content size accounts for the file exactly, both arrays land inside it, every name offset reaches a terminated string, and the node tree walks to completion without a pointer leaving the file.
+That chain is not a guess about how the blocks are usually arranged. Followed on every model indexed by a retail `chitin.key`, it closes on all of them: the content size accounts for the file exactly, both arrays land inside it, every name offset reaches a terminated string, and the node tree walks to completion without a pointer leaving the file.
+
+> [!NOTE]
+> **What "retail model" means on this page**
+> Every measurement here was taken over the models indexed by `chitin.key`. The module RIM archives also carry MDL resources, and those were checked separately: each one is a same-named copy of a model already in the base archives, and **every one is byte-identical to it**. So the module archives contribute no distinct model bytes and the claims below cover the shipped set rather than one archive of it.
+>
+> Saves contain no models at all, so nothing here speaks to them and nothing needs to.
 
 > [!IMPORTANT]
 > **The file and the loaded struct are not the same map.**

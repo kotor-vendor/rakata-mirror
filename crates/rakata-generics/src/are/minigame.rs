@@ -20,14 +20,15 @@
 //! ```
 //!
 //! `Mouse`, `Enemies` and `Obstacles` are siblings of `Player`, not children.
-//! This diagram and the reader both nested them under `Player` until a corpus
-//! extraction showed otherwise, which meant every enemy and obstacle in the
-//! game was silently read as absent: 95 enemies and 67 obstacles across the
-//! four minigame areas. `CSWMiniGame::Load` reads the `Enemies` and
-//! `Obstacles` lists off the `MiniGame` struct, so those two are
-//! engine-attested. `Mouse` sits alongside them in the one vanilla file that
-//! carries it, but its loader path is untraced, so that level rests on the
-//! data alone.
+//! `Enemies` and `Obstacles` are engine-attested; `Mouse` sits alongside them
+//! in the one vanilla file carrying it, but its loader path is untraced, so
+//! that level rests on the data alone.
+//!
+//! The nesting was wrong here for a while, which read every enemy and obstacle
+//! in the game as absent. `docs/src/internals/minigame_deep_dive.md` has the
+//! structure and what the engine does with each, and
+//! `docs/src/testing.md` uses the mistake as its worked example of a test that
+//! repeats the code's own misreading.
 
 use rakata_core::ResRef;
 use rakata_formats::{

@@ -11,28 +11,20 @@
 //!   without clamping), so extra mip levels after dimensions collapse to zero
 //!   contribute zero additional bytes.
 //!
-//! ## Format Layout
-//! ```text
-//! +------------------------------+ 0x0000
-//! | Header (128 bytes)           |
-//! +------------------------------+ 0x0080
-//! | Texture payload              |
-//! | (mip/layer data)             |
-//! +------------------------------+
-//! | Optional TXI footer bytes    |
-//! +------------------------------+
-//! ```
+//! ## Shape of the container
 //!
-//! ## Header (128 bytes)
-//! ```text
-//! 0x00..0x04  data_size      (u32 LE)
-//! 0x04..0x08  alpha_test     (f32 LE)
-//! 0x08..0x0A  width          (u16 LE)
-//! 0x0A..0x0C  height         (u16 LE)
-//! 0x0C..0x0D  pixel_type     (u8)
-//! 0x0D..0x0E  mipmap_count   (u8)
-//! 0x0E..0x80  reserved       (114 bytes)
-//! ```
+//! A fixed 128-byte header, the payload immediately after it at `0x80`, and
+//! optionally TXI text on the end. Nothing points anywhere. There is also no
+//! magic signature, so a `.tpc` is recognised by extension and by its header
+//! parsing plausibly.
+//!
+//! The mip shift semantics noted above are the part worth being careful with:
+//! reproducing the engine's unclamped `>> 1` is not pedantry, since a writer
+//! that clamps at one produces a payload the engine reads at the wrong offsets
+//! from the first collapsed level onward.
+//!
+//! Byte-level field map in `docs/src/formats/textures/tpc.md`, with the engine's
+//! own header read and the reason only DXT1 and DXT5 exist here.
 
 mod reader;
 mod writer;

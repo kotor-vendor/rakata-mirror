@@ -30,9 +30,9 @@ The smallest container in the set: a 12-byte header and a table of 32-bit `StrRe
 
 Each slot is a single `i32` holding a [TLK](../text/tlk.md) string reference, and the slot's *position* is its meaning: slot 1 is always Battle Cry, slot 2 always Agony, and so on down a fixed list of 28 hardcoded character actions. An unset slot carries `-1` (`0xFFFFFFFF`) rather than `0`, which matters because `0` is a perfectly valid `StrRef`.
 
-> [!NOTE]
-> **The trailing entries are matched to a community tool, not to the engine**
-> Real files carry extra `-1` values after the 28 slots. Rakata emits twelve of them, a count taken from what the PyKotor writer produces rather than from the engine or from a survey of vanilla files. Nobody has counted what shipped data actually carries, and nothing establishes what the engine does with the region. Treat the twelve as a compatibility convention rather than as a property of the format.
+> [!WARNING]
+> **The trailing count is not uniform, and Rakata currently normalises it**
+> Real files carry extra `-1` values after the 28 slots, and the count varies: across 106 vanilla `.ssf`, **98 carry 12 trailing entries and 8 carry 21**, giving 172-byte and 208-byte files respectively. Rakata emits twelve regardless, a figure inherited from the PyKotor writer rather than measured, so round-tripping one of those eight rewrites it into a shape it does not have. A writer should preserve the count it read.
 
 ### Data Model Structure
 

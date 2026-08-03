@@ -17,16 +17,28 @@ There is no single layout here. A `.wav` in KotOR is one of three different thin
 | Variant | Discriminator | Payload starts at |
 |---|---|---|
 | **Standard RIFF/WAVE** | Begins with `RIFF`, and the declared RIFF size accounts for the whole file | `0x00` -- the file *is* the payload |
-| **SFX wrapper** | Begins with the fixed prefix `FF F3 60 C4`, no `RIFF` at `0x00` | `0x1D6` (470), where a normal RIFF/WAVE begins |
+| **SFX wrapper** | No `RIFF` at `0x00`, and `RIFF` present at `0x1D6` | `0x1D6` (470), where a normal RIFF/WAVE begins |
 | **MP3-in-WAV wrapper** | Begins with `RIFF`, but `riff_size + 8` falls short of the file length | `riff_size + 8`, where raw MP3 data begins |
 
-The two wrapped forms are discriminated differently and it is worth being precise about which is which. The SFX form is caught by its magic, since there is no `RIFF` at the start at all. The MP3 form *does* start with `RIFF` and passes a naive check -- what gives it away is **arithmetic, not a signature**: `riff_size + 8` lands short of the file's end, and the payload starts exactly there. A reader that trusts the `RIFF` tag and stops will hand the wrapper to a decoder and call the actual audio padding.
+The two wrapped forms are discriminated differently and it is worth being precise about which is which. The SFX form is caught by the *absence* of `RIFF` at the start, not by any magic of its own. The MP3 form *does* start with `RIFF` and passes a naive check -- what gives it away is **arithmetic, not a signature**: `riff_size + 8` lands short of the file's end, and the payload starts exactly there. A reader that trusts the `RIFF` tag and stops will hand the wrapper to a decoder and call the actual audio padding.
 
 Every shipping example declares a `riff_size` of 50, putting the payload at byte 58, and it is tempting to treat 58 as the rule. It is not: the engine computes the offset rather than assuming it, so a wrapper of any other size resolves correctly for the engine and wrongly for a reader that hardcoded the observed value.
 
+> [!IMPORTANT]
+> **The engine never checks `FF F3 60 C4`, and its test is negative**
+> A program-wide search for that constant, in both byte orders, returns zero hits anywhere in `swkotor.exe`. It is a prefix observed in shipped files, not a magic value the engine validates.
+>
+> What both load paths actually do is test for the absence of something. `CExoStreamingSoundSourceInternal::InitializeSource` (`0x005dbd30`), the streaming path, reads four bytes and compares them against `RIFF`; if that fails it seeks straight to `0x1D6` and requires `RIFF` *there*, rejecting the file if that also fails. `CResWave::OnResourceService` (`0x005df230`), the resident path, does the same after first checking the first eight bytes against a separate `BMU V1.0` sub-format signature, then sets a flag that `CResWave::GetData` (`0x005df370`) consumes as a plain `data + 0x1D6`.
+>
+> So the discriminator is "not RIFF at the start, and RIFF at 470". Any file meeting that shape is treated as wrapped regardless of what its first four bytes hold.
+>
+> The intervening bytes are genuinely untouched. Across both paths the only bytes read inside the 470-byte span are `0`–`3`, plus `0`–`7` on the resident path for the unrelated `BMU` check. Bytes `8` through `0x1D5` are never dereferenced, compared, or used as a length or checksum by either function: the skip is a real `fseek` or pointer add, not a disguised read.
+>
+> Rakata currently keys on the four-byte prefix instead. That is functionally equivalent for real files, since nothing else produces it, but it is stricter than the engine and would reject a wrapped file the engine accepts.
+
 > [!NOTE]
-> **The 470-byte SFX prefix is opaque to us**
-> We match `FF F3 60 C4` as a fixed signature and skip 470 bytes to reach the RIFF payload. What the intervening bytes hold has not been traced, and nothing here should be read as a claim that they are inert -- only that the engine's own path skips them the same way.
+> **`BMU V1.0` is a third sub-format, and this manual does not document it**
+> The resident load path checks the first eight bytes against a `BMU V1.0` signature before it tests for `RIFF` at all. Nothing else in these pages mentions it and Rakata does not handle it. It is recorded here because a reader tracing the engine's audio dispatch will meet the branch and find nothing about it anywhere else.
 
 > [!NOTE]
 > **Scope of the Rust implementation**
@@ -41,7 +53,7 @@ The following documents the engine's exact load sequence for audio formats mappe
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|
 | **Standard Audio (`WAV`)** | If the payload begins with the exact `"RIFF"` 4-byte signature and evaluates dynamically as a non-MP3 track, the parser initiates at offset `0` and transmits the contiguous buffer to the Miles Sound System without execution modification. |
-| **Ambient Audio (`SFX`)** | When evaluated as an SFX structure, the `"RIFF"` signature is deliberately absent from offset `0`. The engine interprets a custom proprietary configuration prefix that displaces the standard `"RIFF"` block exactly 470 bytes into the payload buffer (`+0x01d6`). The execution structure calculates `size = file_size - 0x1d6` and strictly extracts the resulting sub-segment. |
+| **Ambient Audio (`SFX`)** | Reached by failing the `"RIFF"` test at offset `0`, not by matching anything. The engine then requires `"RIFF"` at `+0x01d6` and rejects the file if it is absent. It does not interpret the 470-byte prefix in any way: it seeks or pointer-adds past it, reading none of bytes `8`–`0x1d5`. The payload is the remainder, `size = file_size - 0x1d6`. |
 | **Voice Audio (`VO`)** | For streaming voice-over tracks, the `.wav` wrapper successfully begins with a `"RIFF"` tag. However, structural logic asserting `riff_size + 8 < file_size` effectively succeeds. The memory engine immediately seeks to byte offset `riff_size + 8` and subsequently pipes the remaining data exclusively as a literal `.mp3` stream. |
 | **Delegation Hand-off** | The main executable natively acts as a dispatch router, executing almost zero internal chunk structural parsing routines. Total specialization for deep RIFF chunk deserialization is deferred unconditionally to the external Miles Sound System layer. |
 

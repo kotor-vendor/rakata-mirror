@@ -50,6 +50,85 @@ The last three counts are **byte lengths, not element counts**, unlike the first
 | `0x04` | `label_index` | `u32` |
 | `0x08` | `data_or_offset` | `u32` |
 
+`label_index` indexes the label section, which is a flat array of 16-byte NUL-padded names. Labels are shared, so two fields with the same name in different structs point at one entry.
+
+#### Field type codes
+
+Eighteen codes, and the first ten are the ordinary scalars. The **Storage** column is the part a reader has to get right: it says whether `data_or_offset` holds the value itself or points somewhere, and where.
+
+| Code | Type | Storage |
+|---|---|---|
+| `0` | `BYTE` | Value, in the low byte |
+| `1` | `CHAR` | Value, signed, in the low byte |
+| `2` | `WORD` | Value, in the low two bytes |
+| `3` | `SHORT` | Value, signed, in the low two bytes |
+| `4` | `DWORD` | Value |
+| `5` | `INT` | Value, signed |
+| `6` | `DWORD64` | Offset into field data; 8 bytes |
+| `7` | `INT64` | Offset into field data; 8 bytes, signed |
+| `8` | `FLOAT` | Value, reinterpreted as `f32` |
+| `9` | `DOUBLE` | Offset into field data; 8 bytes |
+| `10` | `CExoString` | Offset into field data |
+| `11` | `CResRef` | Offset into field data |
+| `12` | `CExoLocString` | Offset into field data |
+| `13` | `VOID` | Offset into field data |
+| `14` | `Struct` | **A struct-array index, not an offset** |
+| `15` | `List` | Byte offset into the list indices array |
+| `16` | `Vector4` | Offset into field data; four `f32` |
+| `17` | `Vector3` | Offset into field data; three `f32` |
+| `18` | `StrRef` | Defined, and present in neither vanilla content nor saves |
+
+The four-byte scalars sit in `data_or_offset` directly rather than being pointed at. Anything wider than four bytes is in the field-data blob, including `DWORD64`, `INT64` and `DOUBLE`, which is easy to miss because their siblings are immediate.
+
+##### The complex encodings
+
+Each is written at the offset `data_or_offset` gives, counted from `field_data_offset`.
+
+| Type | Layout at that offset |
+|---|---|
+| `CExoString` | `u32` byte length, then exactly that many bytes. Not NUL-terminated. |
+| `CResRef` | **`u8`** byte length, then that many bytes. The length is one byte, not four, and the value is capped at 16. |
+| `CExoLocString` | `u32` total size of everything after this word, then `u32` StrRef, then `u32` substring count, then that many substrings. Each substring is a `u32` language-and-gender id, a `u32` length, and that many bytes. |
+| `VOID` | `u32` byte length, then that many raw bytes. |
+| `Vector3` | Three `f32`: `x`, `y`, `z`. |
+| `Vector4` | Four `f32`: `w`, `x`, `y`, `z`. Scalar first. |
+
+> [!IMPORTANT]
+> **A `Struct` field holds an index, not an offset**
+> Code `14` puts a direct index into the struct array in `data_or_offset`. Every other pointer-like field in the format holds a byte offset, so this one reads as an inconsistency and is easy to implement as an offset by analogy with its neighbours.
+>
+> The two readings do not fail loudly against each other. Struct records are 12 bytes, so index `n` and byte offset `12n` are both plausible numbers landing inside the same section, and a reader using the wrong one produces a file that parses into the wrong tree rather than one that errors.
+
+`List` is the other indirection. `data_or_offset` is a byte offset into the list indices array, where a `u32` count is followed by that many struct-array indices, one per element.
+
+A `CExoLocString` in vanilla content is almost always a bare StrRef pointing into the TLK, with no inline text at all: of 10,258 in `chitin.key`, 10,251 carry a substring count of zero. The seven that do carry text carry exactly one substring each, all with language-and-gender id `0`. A reader still has to implement the substring loop, but it will not be exercised by shipped content, so it is worth testing against something other than vanilla.
+
+##### How these were established
+
+The codes and their encodings are not inherited from another project's header file. They were derived from the bytes and then checked structurally: **decoding every field with the encodings above, the field-data blob tiles exactly in 1,362 of 1,362 vanilla GFFs**, with no gap, no overlap, and the last span ending precisely on `field_data_count`.
+
+That check is worth understanding because of what it rules out. A wrong length rule for any one of the variable-length types leaves a hole or an overrun somewhere in the blob, and a wrong reading of `Struct` or `List` puts an index outside its array. Getting a whole corpus to tile with no slack means the lengths are right, not merely consistent with our reader. All 1,362 files are in a retail `chitin.key`, so the check is reproducible.
+
+##### Which codes actually appear
+
+Static content and saves differ, and a reader that only ever meets one of them will conclude the format is smaller than it is.
+
+The 1,362 GFFs shipped in `chitin.key` use **twelve** codes: `0`, `2`, `3`, `4`, `5`, `8`, `10`, `11`, `12`, `14`, `15`, `17`. Save-side GFFs add the other six, `1`, `6`, `7`, `9`, `13` and `16`.
+
+`VOID` is a save-only type in practice, carrying the packed value arrays in `GLOBALVARS.res` and a flag block in `PARTYTABLE.res`. `Vector4` is likewise absent from every static GFF and ordinary in a saved one, where it is the camera orientation in a saved module's GIT.
+
+> [!NOTE]
+> **Why `Vector4`'s component order can be read off the files**
+> The `w, x, y, z` order is documented from the engine below, and saved GITs confirm it independently. Across every `Vector4` in the save fixtures the second and third slots are zero and the first and fourth vary, and all of them are unit-length. A camera that only turns on the spot has a non-zero scalar and one non-zero axis term, which under `w, x, y, z` is exactly the first and fourth slots. Under an `x, y, z, w` reading the non-zero pair would have to be the third and fourth instead.
+>
+> The identity value settles it from the other side. One camera carries `(1, 0, 0, 0)`, the identity under `w, x, y, z`; under the alternative that same value is a half-turn about `x`, which is not an orientation a resting camera holds.
+
+##### Text encoding
+
+GFF stores text as bytes and declares no encoding anywhere in the file, so a reader cannot learn it from the container. There is no lookup in the engine either: it hands the bytes to the process's ANSI codepage, which is Windows-1252 on a western install. The [TLK page](../text/tlk.md) documents the one place the engine special-cases a language and what follows from that.
+
+In practice vanilla GFF text is almost entirely ASCII. Across 87,181 string and resref values in `chitin.key`, six bytes fall outside the ASCII range, and all six are the same byte spelling the plus-or-minus sign in the Pazaak card names. Treating GFF text as single-byte and decoding it as Windows-1252 reproduces vanilla exactly; nothing in shipped content requires a multi-byte sequence.
+
 #### The overloaded word
 
 `data_or_offset` is the mechanic the whole format turns on, and it means different things depending on context rather than carrying a discriminator of its own:

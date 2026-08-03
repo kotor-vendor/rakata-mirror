@@ -33,9 +33,9 @@ The prefixed variant is the one vanilla resource paths use, and it does not cont
 > **This is the one page in the manual with no file behind it**
 > Every other format here has been checked against real bytes. DDS has not, because no `.dds` exists to check: none in a retail install, none in `chitin.key`, none in any of the 370 module archives, and none among the mod assets that supplied a corpus for TPC. The prefix field map and the reserved `+0x09`-`+0x0B` gap rest wholly on decompilation.
 >
-> That matters because decompilation-only claims are exactly what failed elsewhere: an audit table on the walkmesh page was refuted in nearly every row once files were read. Nothing suggests this page is wrong -- but nothing has tested it either, and it is the only page of which that is true.
+> That matters because decompilation-only claims are exactly what failed elsewhere: an audit table on the walkmesh page was refuted in nearly every row once files were read. A re-audit of the read path has since confirmed the five-field prefix map exactly as written, so the layout below is on firmer ground than it was, but it is still traced rather than measured.
 >
-> One result does transfer. The block-sizing formula this page shares with [TPC](tpc.md) was confirmed there across 3,002 files: `4` gives 16-byte blocks and the alternative gives 8. Whether this format's byte code at `+0x08` uses the same encoding as TPC's `pixel_type` is untested.
+> The absence is a statement about **static content**: a retail install, `chitin.key`, 370 module archives, and the mod assets that supplied a corpus for TPC. Saves were not searched, and nothing here rules out a `.dds` appearing in one.
 
 Rakata reads both and **writes only the standard form**. That is a deliberate limit rather than an oversight: emitting the prefixed variant would mean reproducing a container the engine reads but no other tool does.
 
@@ -45,10 +45,36 @@ The following documents the engine's exact load sequence for DDS textures mapped
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|
-| **Prefix Stripping** | The engine's parser explicitly expects and strips a proprietary 20-byte magic header wrapper prepended to the DDS buffer: `width` (+0x00), `height` (+0x04), `byte code` (+0x08), `base-size` (+0x0C), and an `alpha_mean` `FLOAT` (+0x10). |
-| **Block Calculation** | The runtime completely mimics the TPC logic for memory block sizing. Fundamentally, the algorithm determines the 3D dimensions via the formula: `(pixel_type == 4) * 8 + 8`. Code `3` explicitly evaluates into 8-byte texture blocks, while Code `4` evaluates to 16-byte blocks. |
+| **Prefix Stripping** | The engine's parser explicitly expects and strips a proprietary 20-byte magic header wrapper prepended to the DDS buffer: `width` (+0x00), `height` (+0x04), `byte code` (+0x08), `base-size` (+0x0C), and an `alpha_mean` `FLOAT` (+0x10). Each width was confirmed by reading the load instruction: the byte code is a genuine single-byte read, the other four are plain 4-byte copies. |
+| **No intermediate struct** | `CResDDS::OnResourceServiced` (`0x00710f30`) assigns the raw loaded-resource buffer directly, copying nothing, and derives the payload pointer as that same address plus 20. The twenty-byte prefix is the start of the resource bytes rather than a header parsed into anything. |
+| **Null data pointer** | `GetDDSAttrib` is linear apart from one test: if the object's stored data pointer is null, because the resource has not been serviced yet, it returns `0` and **writes none of the five outputs**. A caller that ignores the return value reads whatever its output variables already held. |
+
+#### The format byte at `+0x08`
+
+DDS's on-disk convention is **`3` for DXT1 and `4` for DXT5**. `GetDDSAttrib` copies the byte out completely unmodified: no mask, no comparison, no branch anywhere in the function, so whatever is on disk is exactly what downstream code receives.
+
+> [!IMPORTANT]
+> **This is not TPC's encoding, despite the shared dispatch**
+> This page previously left open whether the byte shares TPC's `pixel_type` encoding. It does not, and the two are easy to conflate because they converge.
+>
+> TPC's on-disk bytes are `2` and `4`, and `CAuroraProcessedTexture::ReadProcessedTextureHeader` (`0x0070f590`) remaps them to an internal code before anything downstream sees them: on-disk `2` becomes internal `3`, on-disk `4` stays `4`. DDS does no remapping at all. The two formats therefore carry **different on-disk conventions** that arrive at the same internal values by different routes.
+>
+> Where they genuinely do meet is one branch further down, in `AurGetImageWrapper` (`0x0041eb27`): a single `code == 3` gives the DXT1 GL enum, `code == 4` gives DXT5. That is the same instructions for both formats rather than parallel logic, which is a stronger claim than "mimics TPC" and a narrower one than "same encoding".
+
+> [!NOTE]
+> **The 8-byte and 16-byte block sizes are general DXT facts, not something traced here**
+> DXT1 blocks are 8 bytes and DXT5 blocks are 16, and that is true of the compression formats generally. It is **not** an arithmetic operation this engine performs: no byte-count computation for block size exists anywhere in the DDS or TPC raster call chain. The engine reads the total compressed size out of the header field at `+0x0C` and trusts it, and `AurGetImageWrapper` only ever selects a GL enum, leaving the driver to interpret block geometry from that.
+>
+> An earlier version of this page gave a formula, `(pixel_type == 4) * 8 + 8`, and attributed it to `GetDDSAttrib`. Both halves were wrong: that function contains no arithmetic or branching of any kind beyond the null check, and the formula appears nowhere in the binary. It is retained above as a description of DXT, which is what it is.
 
 > [!TIP]
-> **Reserved Gaps:** The bytes spanning `+0x09` to `+0x0B` in the header prefix are entirely ignored by the `GetDDSAttrib` read path. We preserve them strictly for round-trip fidelity.
+> **Reserved gaps, and the scope of "ignored"**
+> The bytes spanning `+0x09` to `+0x0B` are untouched by `GetDDSAttrib`: the instruction stream goes straight from the single-byte read at `+0x08` to the dword at `+0x0C`, referencing none of the three.
+>
+> That claim holds for **that function only**. A second, independently coded reader of the same twenty bytes, `CAuroraCompressedTexture::ReadTextureHeader` (`0x00710430`), reached through `CAuroraInterface::ReadCompressedRasterHeader` (`0x0070cdd0`), declares the field at `+0x08` as a full four-byte value and passes all four bytes through to its caller as one word. That caller is reached only through a function-pointer slot in a global interface table with no static caller in the binary, so what becomes of the upper three bytes on that path is untraced.
+>
+> We preserve them for round-trip fidelity, which is the right choice either way.
+
+`alpha_mean` at `+0x10` is a genuine `float` on two independent routes: `GetDDSAttrib` moves it through a general-purpose register, and the sibling reader above loads and stores the same offset with x87 `FLD`/`FSTP`, which a compiler emits only for a source-level float.
 
 ---

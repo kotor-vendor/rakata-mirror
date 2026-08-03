@@ -147,12 +147,28 @@ define_resource_types! {
     Bwm => { ext: "bwm", type_id: 3005 },
     /// WOK walkmesh extension.
     Wok => { ext: "wok", type_id: 2016 },
+    /// DWK door walkmesh: the same BWM binary layout as WOK.
+    Dwk => { ext: "dwk", type_id: 2052 },
+    /// PWK placeable walkmesh: the same BWM binary layout as WOK.
+    Pwk => { ext: "pwk", type_id: 2053 },
     /// MDL model.
     Mdl => { ext: "mdl", type_id: 2002 },
     /// MDX vertex data (companion to MDL).
     Mdx => { ext: "mdx", type_id: 3008 },
     /// NCS compiled script.
     Ncs => { ext: "ncs", type_id: 2010 },
+    /// NSS script source.
+    Nss => { ext: "nss", type_id: 2009 },
+    /// GUI layout blueprint.
+    Gui => { ext: "gui", type_id: 2047 },
+    /// ITP palette definition.
+    Itp => { ext: "itp", type_id: 2030 },
+    /// BIC player-character record.
+    Bic => { ext: "bic", type_id: 2015 },
+    /// BTI item blueprint template.
+    Bti => { ext: "bti", type_id: 2024 },
+    /// BTC creature blueprint template.
+    Btc => { ext: "btc", type_id: 2026 },
 }
 
 /// Lossless resource type code wrapper for binary table entries.

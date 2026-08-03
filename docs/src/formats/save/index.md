@@ -31,7 +31,7 @@ The three loose sidecars are **save-only** GFFs: they exist inside a save folder
 The bundle archive (ERF, version tag `MOD V1.0`). Inside, every visited module is bundled as its *own* nested ERF (also `MOD V1.0`), keyed by the module resref and stored under resource type `2057` (`sav`). Each per-module ERF holds:
 
 - the module info (`IFO `, under the resref `Module`) carrying the saved module clock, runtime id counters, and the party/limbo creature lists (see [IFO](../gff/ifo.md));
-- the area static (`ARE `, type `2012` / `0x7dc`), skipped for modules flagged `Mod_IsNWMFile`;
+- the area static (`ARE `, type `2012` / `0x7dc`), skipped for modules flagged `Mod_IsNWMFile`. That skip is traced but **unexercised**: every per-module archive in the save corpus carries an `ARE`, so no shipped save demonstrates the branch being taken;
 - the dynamic game-instance state (`GIT `, type `2023` / `0x7e7`): the live creatures, doors, placeables, triggers, and so on.
 
 Reading a module's saved objects is a two-level walk: open `SAVEGAME.sav`, find the resource named after the module, parse *that* as an ERF, and read its `GIT`.

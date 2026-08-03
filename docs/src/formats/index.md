@@ -7,41 +7,55 @@ Most individual format pages follow the same four-part shape, in the same order:
 > [!IMPORTANT]
 > **Every multi-byte integer and float in every format here is little-endian, and no page repeats it.** KotOR shipped on x86 and the engine reads its structures without byte-swapping anywhere, so the on-disk representation is the platform's. Take this as read for every offset table in this manual: a `u32` at `0x08` is four bytes low-order first. The only exceptions are called out where they occur, and there are currently none in the KotOR-native formats -- the notes elsewhere about endianness concern an embedded LZMA sub-header in `BZF` and the MDL float ABI, neither of which is a departure from this rule.
 
+> [!IMPORTANT]
+> **When a page says a field is always something, or never anything, it names the archives that were opened.**
+> A great deal of this manual rests on having read real files, and a claim of that kind is only as wide as the set behind it. So the convention is to name a population by **what was enumerated and where it came from** -- "every GFF in `chitin.key`", "the module RIM archives", "the ERFs inside a save" -- and never by the category it belongs to.
+>
+> Words like *vanilla*, *static*, *shipped* and *the corpus* look like scope and are not. They name a category, and a category includes archives nobody opened. This is not hypothetical: a claim on the [GFF page](gff/index.md) about a type code occurring nowhere was measured on `chitin.key`, restated as being true of "static content", and refuted by module archives that the second wording had silently claimed to cover. The correction repeated the mistake it was correcting.
+>
+> Two consequences follow. An absence is reported **with its scope attached**, because "not present in the archives we read" and "does not occur" are different claims and only the first is ever established this way. And a count is not the way to say it: how many files matched depends on how they were sieved, so exact figures live in the project's out-of-tree measurement notes while the pages state the population in words.
+
 ## Resource Type Codes
 
 Every archive in the game identifies its contents by a numeric type code rather than by a filename extension. [KEY](archives/key.md) and [ERF](archives/erf.md) store it as a `u16`; [RIM](archives/rim.md) and [BIF](archives/bif.md) give the field four bytes and use the low two. **The table is the same everywhere, and nothing but this table connects a code to a format.**
 
-The **`n`** column counts occurrences in a full retail install's `chitin.key`, so a number is direct attestation and a blank means the type lives in module archives rather than the base BIFs, not that it is doubtful.
+Each code below is marked against the three archive families that have been read end to end: the BIFs indexed by `chitin.key`, the module RIM archives under `modules/` and `rims/`, and a corpus of save folders including the per-module ERFs nested inside them. **●** means the type was found there and **—** means it was not.
 
-| Code | Ext | `n` | Code | Ext | `n` | Code | Ext | `n` |
-|---|---|---|---|---|---|---|---|---|
-| `3` | `tga` | 5,601 | `2027` | `utc` | 205 | `2053` | `pwk` | 196 |
-| `4` | `wav` | 1,928 | `2029` | `dlg` | 32 | `2056` | `jrl` | 1 |
-| `2002` | `mdl` | 2,832 | `2030` | `itp` | 16 | `2057` | `sav` | |
-| `2009` | `nss` | 1,774 | `2032` | `utt` | 21 | `2058` | `utw` | 9 |
-| `2010` | `ncs` | 1,784 | `2033` | `dds` | | `2060` | `ssf` | 106 |
-| `2011` | `mod` | | `2035` | `uts` | | `3000` | `lyt` | 124 |
-| `2012` | `are` | | `2036` | `ltr` | 3 | `3001` | `vis` | 112 |
-| `2014` | `ifo` | | `2037` | `gff` | | `3002` | `rim` | |
-| `2015` | `bic` | 1 | `2038` | `fac` | | `3003` | `pth` | |
-| `2016` | `wok` | 1,202 | `2040` | `ute` | 65 | `3004` | `lip` | |
-| `2017` | `2da` | 209 | `2042` | `utd` | 50 | `3005` | `bwm` | |
-| `2022` | `txi` | 5,615 | `2044` | `utp` | 317 | `3007` | `tpc` | |
-| `2023` | `git` | | `2047` | `gui` | 84 | `3008` | `mdx` | 2,832 |
-| `2024` | `bti` | 1 | `2051` | `utm` | | `9997` | `erf` | |
-| `2025` | `uti` | 557 | `2052` | `dwk` | 156 | `9998` | `bif` | |
-| `2026` | `btc` | 3 | | | | `9999` | `key` | |
-| | | | | | | `26000` | `bzf` | |
+Attestation rather than a count, deliberately. A count answers "how many in one directory", which depends on how the files were sieved and says nothing about the other two. What a reader needs is whether the type occurs at all and where to go looking for an example.
 
-Twenty-nine of these appear in `chitin.key`. Four were confirmed by opening a sample rather than by convention: `2026`, `2030` and `2047` announce themselves as `BTC V3.28`, `ITP V3.28` and `GUI V3.28` in their own first bytes, and `2009` is plainly NWScript source text. `2052` and `2053` were confirmed by walkmesh magic.
+| Code | Ext | KEY | RIM | Save | | Code | Ext | KEY | RIM | Save |
+|---|---|:-:|:-:|:-:|---|---|---|:-:|:-:|:-:|
+| `0` | `(generic)` | — | — | ● | | `2038` | `fac` | — | ● | ● |
+| `3` | `tga` | ● | — | ● | | `2040` | `ute` | ● | ● | — |
+| `4` | `wav` | ● | ● | — | | `2042` | `utd` | ● | ● | — |
+| `2002` | `mdl` | ● | ● | — | | `2044` | `utp` | ● | ● | — |
+| `2009` | `nss` | ● | — | — | | `2047` | `gui` | ● | — | — |
+| `2010` | `ncs` | ● | ● | — | | `2051` | `utm` | — | ● | — |
+| `2011` | `mod` | — | — | — | | `2052` | `dwk` | ● | — | — |
+| `2012` | `are` | — | ● | ● | | `2053` | `pwk` | ● | — | — |
+| `2014` | `ifo` | — | ● | ● | | `2056` | `jrl` | ● | ● | — |
+| `2015` | `bic` | ● | — | — | | `2057` | `sav` | — | — | ● |
+| `2016` | `wok` | ● | — | — | | `2058` | `utw` | ● | ● | — |
+| `2017` | `2da` | ● | ● | — | | `2060` | `ssf` | ● | ● | — |
+| `2022` | `txi` | ● | — | — | | `3000` | `lyt` | ● | — | — |
+| `2023` | `git` | — | ● | ● | | `3001` | `vis` | ● | — | — |
+| `2024` | `bti` | ● | — | — | | `3002` | `rim` | — | — | — |
+| `2025` | `uti` | ● | ● | — | | `3003` | `pth` | — | ● | — |
+| `2026` | `btc` | ● | — | — | | `3004` | `lip` | — | — | — |
+| `2027` | `utc` | ● | ● | ● | | `3005` | `bwm` | — | — | — |
+| `2029` | `dlg` | ● | ● | — | | `3007` | `tpc` | — | — | — |
+| `2030` | `itp` | ● | — | — | | `3008` | `mdx` | ● | ● | — |
+| `2032` | `utt` | ● | ● | — | | `9997` | `erf` | — | — | — |
+| `2033` | `dds` | — | — | — | | `9998` | `bif` | — | — | — |
+| `2035` | `uts` | — | ● | — | | `9999` | `key` | — | — | — |
+| `2036` | `ltr` | ● | — | — | | `26000` | `bzf` | — | — | — |
+| `2037` | `gff` | — | — | — | | | | | | |
 
-Seven of the blanks are now attested from the other side. A census of the static RIM archives in a retail install, under `modules/` and `rims/`, finds all seven:
+A dash is not a claim that the type never occurs. It means these three families were opened and it was not in them, which for `mod`, `erf`, `bif`, `key`, `rim` and `bzf` is unsurprising, since those name containers rather than things stored inside one.
 
-`2012` `are`, `2014` `ifo`, `2023` `git`, `2035` `uts`, `2038` `fac`, `2051` `utm` and `3003` `pth`.
+Four codes were confirmed by opening a sample rather than by convention: `2026`, `2030` and `2047` announce themselves as `BTC V3.28`, `ITP V3.28` and `GUI V3.28` in their own first bytes, and `2009` is plainly NWScript source text. `2052` and `2053` were confirmed by walkmesh magic.
 
-`are`, `ifo` and `git` occur **exactly once per module**, which is a consistency check on the census rather than a coincidence. `ncs` dominates that population by a wide margin, ahead of `utw` and `utc`.
-
-Five codes appear in neither population: `2033` `dds`, `3007` `tpc`, `3004` `lip`, `2037` `gff` and `3005` `bwm`. That is two separate absences rather than one, and neither covers saves.
+`are`, `ifo` and `git` occur exactly once per module in the RIM archives, which is a consistency check on that census rather than a coincidence. `ncs` dominates it by a wide margin.
 
 > [!NOTE]
 > **Rakata names 34 of these and carries the rest as raw numbers.** `ResourceTypeCode` is a transparent wrapper over the `u16`, so a code the crate has no name for is read, stored and written back unchanged — an unknown type is never a parse failure. What it loses is the extension: extracting a `2052` resource yields the right bytes with no `.dwk` on the end. Worth knowing if you are enumerating an archive rather than fetching a known resource.

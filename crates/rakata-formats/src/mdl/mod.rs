@@ -56,7 +56,7 @@
 //! 0x3C..0x48  runtime_arr2     (12 bytes, zeros on disk)
 //! 0x48..0x4C  ref_count        (u32, zero on disk)
 //! 0x4C..0x4D  model_type       (u8, always 2 for geometry)
-//! 0x4D..0x50  padding          (3 bytes)
+//! 0x4D..0x50  padding          (3 bytes, not zeroed)
 //! ```
 //!
 //! ## Model Header (116 bytes, content +0x50..+0xC3)
@@ -67,7 +67,7 @@
 //! 0x53        affected_by_fog  (u8, 0 or 1)
 //! 0x54..0x58  num_child_models (u32, always 0 in vanilla K1)
 //! 0x58..0x64  animation_arr    (CExoArrayList: ptr/count/alloc)
-//! 0x64..0x68  supermodel_ref   (u32, always 0 in vanilla K1)
+//! 0x64..0x68  supermodel_ref   (u32, leaked pointer; see below)
 //! 0x68..0x74  bounding_min     (3x f32)
 //! 0x74..0x80  bounding_max     (3x f32)
 //! 0x80..0x84  radius           (f32, bounding sphere)
@@ -129,8 +129,31 @@
 //! 0x84..0x88  padding          (4 bytes)
 //! ```
 //!
+//! ## These are on-disk bytes, not the loaded struct
+//!
+//! Every offset above describes what a `.mdl` file contains. The engine's
+//! own header map is a different thing: `InputBinary::Reset` relocates the
+//! pointers and fills several fields in that are meaningless on disk, so the
+//! same offset legitimately reads differently before and after a load.
+//! `+0x4C` is the clearest case, holding a plain `2` in the file and
+//! `GetType() | 0x80` once the blob is resident. Comparing the two maps
+//! without keeping the moment straight manufactures contradictions that are
+//! not there. `docs/src/internals/mdl_deep_dive.md` documents the loaded
+//! form and says so in its own heading.
+//!
+//! Three fields are worth knowing before trusting a round trip. `+0x64` is
+//! not zero in vanilla, despite being unusable as stored: it holds what
+//! looks like a leaked heap pointer in roughly one model in eight, so it
+//! carries no file-level meaning and cannot be validated. The three bytes
+//! after `model_type` are genuinely uninitialised rather than zeroed. And
+//! `supermodel_name` is written by every model, using the literal string
+//! `NULL` to mean "none" rather than leaving the field empty.
+//!
 //! Binary format offsets verified against `swkotor.exe` via Ghidra
-//! decompilation. See `docs/notes/mdl_mdx.md` for full details.
+//! decompilation, and the header re-checked byte by byte against every model
+//! in a retail `chitin.key`. Field maps and the audit are in
+//! `docs/src/formats/models/mdl.md` and
+//! `docs/src/internals/mdl_deep_dive.md`.
 
 /// ASCII name registry for controllers, classifications, and node types.
 pub mod ascii_names;

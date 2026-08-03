@@ -90,7 +90,7 @@ Once the blob is in memory, `InputBinary::Reset` at `0x004a1030` walks the model
 | +0x68..+0x80 | bbox min/max       | `Vector bmin, bmax`.                                     |
 | +0x80  | radius                   | f32, default 7.0.                                        |
 | +0x84  | animation scale          | f32, default 1.0. ASCII: `setanimationscale`.            |
-| +0x88  | supermodel name          | `char[36]`, null-terminated. Drives recursive model load. |
+| +0x88  | supermodel name          | `char[32]`, null-terminated. Drives recursive model load. |
 | +0xA8  | node array (secondary)   | Relocated if non-zero.                                    |
 | +0xAC  | MDX vertex pool offset   | Source offset into MDX data (consumed into a GL pool).    |
 | +0xB0  | MDX data size            | Size of the vertex-pool copy.                             |
@@ -106,7 +106,16 @@ Two fields deserve special mention:
   | `dor_lhr01.mdl`  | 0x08  | Door ✓         |
   | `m01aa_01a.mdl`  | 0x00  | Other ✓        |
 
-- **+0x88 supermodel name** is a 32-byte (plus 4 padding) ASCII name. Loading a model with a supermodel triggers a recursive `FindModel` call for that name -- think of supermodels as CSS-style inheritance, where animation data and bones defined on the parent are available to the child.
+- **+0x88 supermodel name** is a 32-byte ASCII name occupying `+0x88..+0xA8`. Loading a model with a supermodel triggers a recursive `FindModel` call for that name -- think of supermodels as CSS-style inheritance, where animation data and bones defined on the parent are available to the child.
+
+  This row read `char[36]` until a corpus check settled it, and it is worth recording how, because no decompilation was needed. The longest supermodel name in a retail install is 15 characters, so under a 36-byte reading the four bytes at `+0xA8` would fall inside the string and have to be NUL in every model. They are non-zero in every model, and they hold a valid content offset that matches the geometry root pointer in the large majority of files. A 32-byte name followed by a separate pointer field is the only reading that survives.
+
+  Every vanilla model writes this field, using the literal string `NULL` for "no supermodel" rather than leaving it empty, so an empty name is not the sentinel a reader should test for.
+
+> [!NOTE]
+> **The table above is the loaded struct, not the file.** `Reset` relocates pointers and populates fields that carry nothing on disk, so several offsets legitimately read differently in the two forms -- `+0x4C` holds a plain `2` in the file and `GetType() | 0x80` in memory, and `+0x00`, `+0x04` and `+0x48` are meaningless until load. The on-disk map lives in `crates/rakata-formats/src/mdl/mod.rs`. Comparing the two without tracking which moment each describes invents contradictions; the `char[36]` error above was a real one precisely because a string's length does not change between disk and memory.
+>
+> Two rows here cannot be checked against files. `+0xAC` is zero in every vanilla model, which is consistent with a runtime-populated field but means no file can confirm what it holds. And the radius "default 7.0" is a distribution rather than an observed default: retail models carry 7.0 in about four fifths of cases, 40.0 in the rest, and one model carries 13000.0.
 
 ## The node tree
 

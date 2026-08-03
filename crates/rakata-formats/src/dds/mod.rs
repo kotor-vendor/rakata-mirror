@@ -11,32 +11,18 @@
 //! - Canonical KotOR compressed paths currently target DXT1 and DXT5.
 //! - Writer support currently emits standard `DDS ` containers only.
 //!
-//! ## Format Layout
-//! ```text
-//! Standard DDS:
-//! +------------------------------+ 0x0000
-//! | Magic "DDS " (4 bytes)      |
-//! +------------------------------+
-//! | Header (124 bytes)           |
-//! +------------------------------+
-//! | Surface payload bytes        |
-//! +------------------------------+
+//! ## Two variants, told apart by the first four bytes
 //!
-//! CResDDS prefix-header variant:
-//! +------------------------------+ 0x0000
-//! | Prefix metadata (20 bytes)   |
-//! +------------------------------+
-//! | Surface payload bytes        |
-//! +------------------------------+
+//! A standard DDS opens with the `DDS ` magic and a 124-byte D3D9-era header.
+//! The `CResDDS` variant vanilla resource paths use has no magic at all: twenty
+//! bytes of proprietary prefix metadata sit where the header would be, and the
+//! surface payload follows directly. The prefix replaces the DDS header rather
+//! than preceding it.
 //!
-//! Prefix metadata layout (`0x14` bytes):
-//! - `+0x00` `u32`: width
-//! - `+0x04` `u32`: height
-//! - `+0x08` `u8`: bytes-per-pixel code
-//! - `+0x09..+0x0B`: reserved gap bytes
-//! - `+0x0C` `u32`: base-level payload size
-//! - `+0x10` `f32`: alpha-mean metadata float
-//! ```
+//! We read both and write only the standard form, deliberately -- emitting the
+//! prefixed variant would reproduce a container the engine reads and nothing
+//! else does. Prefix field map and the engine's own read are in
+//! `docs/src/formats/textures/dds.md`.
 
 mod reader;
 mod writer;

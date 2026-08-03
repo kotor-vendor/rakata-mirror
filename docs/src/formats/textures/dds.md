@@ -18,6 +18,19 @@ The `.dds` extension in KOTOR does not represent a standard Microsoft DirectDraw
 
 ### Engine Audits & Decompilation
 
+### File Layout
+
+Two container variants share the extension, and which one you have is decided by the first four bytes.
+
+| Variant | Discriminator | Structure |
+|---|---|---|
+| **Standard DDS** | Begins with the `DDS ` magic | 4-byte magic, then a 124-byte D3D9-era header, then the surface payload |
+| **`CResDDS` prefixed** | No magic at all | A 20-byte proprietary prefix, then the surface payload directly |
+
+The prefixed variant is the one vanilla resource paths use, and it does not contain a DDS header in any form -- the twenty bytes replace it rather than preceding it. Its field map is in the Prefix Stripping row below, since it is engine behaviour rather than a general DDS fact.
+
+Rakata reads both and **writes only the standard form**. That is a deliberate limit rather than an oversight: emitting the prefixed variant would mean reproducing a container the engine reads but no other tool does.
+
 The following documents the engine's exact load sequence for DDS textures mapped from `swkotor.exe`.
 
 *(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CResDDS::GetDDSAttrib` at `0x00710ee0`.)*

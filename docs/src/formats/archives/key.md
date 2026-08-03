@@ -64,10 +64,12 @@ This is the whole point of the format, and it is what the engine's payload mappi
 So resolving a resource is: find the key entry by resref and type, split its `resource_id`, use the high twelve bits to pick a BIF from the file table, and the low twenty bits to pick an entry inside it.
 
 > [!WARNING]
-> **The engine masks fewer bits than the format allocates, and the reconciliation is open.**
-> The twenty-bit split above is what the field allocates and what Rakata implements. The [BIF audit](bif.md#archive-initialization-cexoresfileloadheader) records the engine deriving its entry index with `(resource_id & 0x3fff)`, which is **fourteen** bits, capping it at 16,384 entries per BIF rather than the roughly one million twenty bits would allow. Both can be true at once -- a format may reserve more room than the loader uses -- but it has not been confirmed which reading governs, and the two disagree for any resource index above 16,383.
+> **The format allocates twenty bits to the index and the loader reads fourteen, so a BIF holds 16,384 resources at most**
+> Both halves are confirmed and they do not conflict. The twenty-bit split above is what the field carries: across all 25,836 key entries in a full install, the low twenty bits equal the resource's index within its BIF and the high twelve equal that BIF's position in the file table, without a single exception. The loader is narrower. The [BIF audit](bif.md#archive-initialization-cexoresfileloadheader) records `CExoResFile::ReadResource` masking with `0x3fff` before scaling by the 16-byte entry stride, which is **fourteen** bits, and nothing on that path reads or tests bits 14 through 31 at all.
 >
-> Nothing shipped comes near it. Counted across a full install, the largest vanilla archive is `models.bif` at 6,444 entries, so no vanilla lookup can reach the divergence. A hand-built BIF carrying more than 16,384 resources would, and Rakata and the engine would then resolve the same `resource_id` to different entries. Do not treat the higher ceiling as usable until this is settled.
+> Bits 14 to 19 are therefore allocated by the format and thrown away by the reader, and the consequence lands on a writer rather than a reader. **A BIF carrying more than 16,384 resources yields a KEY the engine resolves to the wrong entry**, quietly, because index 16,384 masks down to zero. The bounds check on that path does not help: it compares the *masked* index against `variable_count`, so an aliased index is in range and reads as a legitimate hit. Rakata implements the full twenty bits and is thus more permissive than the engine. Treat 16,384 as the ceiling.
+>
+> Nothing shipped comes near it. The largest vanilla archive is `models.bif` at 6,444 entries, so no vanilla lookup can reach the divergence, and a tool that only ever reads retail data will never see it.
 
 > [!NOTE]
 > **The version field has two trailing spaces**

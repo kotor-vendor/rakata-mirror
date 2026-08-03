@@ -34,7 +34,7 @@ Three blocks, and the middle one is the only table in the file. The entry table 
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
-| `0x00` | `flags` | `u32` | Says which of the optional parts this entry actually has. |
+| `0x00` | `flags` | `u32` | Three presence bits and a reject sentinel. See below. |
 | `0x04` | `sound_resref` | `char[16]` | Voice-over resource, when the entry has one. |
 | `0x14` | volume variance | `u32` | Reserved. |
 | `0x18` | pitch variance | `u32` | Reserved. |
@@ -42,13 +42,28 @@ Three blocks, and the middle one is the only table in the file. The entry table 
 | `0x20` | `text_length` | `u32` | |
 | `0x24` | `sound_length` | `f32` | |
 
+#### `flags`
+
+| Bit | Value | Meaning |
+|---|---|---|
+| 0 | `0x1` | Entry text is present. Clear means the text is left empty rather than read from the blob. |
+| 1 | `0x2` | `sound_resref` is populated. Clear means the consumer receives an empty resref. |
+| 2 | `0x4` | `sound_length` is populated. Clear means the duration is zeroed. |
+| 15 | `0x8000` | **Reject sentinel, not a presence flag.** |
+
+Only three values occur across a full `dialog.tlk`'s 49,265 entries: `7` (48,560), `6` (398) and `0x8000` (307). So `7` is a normal line with text, voice-over and duration, and `6` is an audio-only line carrying no text.
+
+`0x8000` is different in kind. The engine tests the high byte early and, if set, drops straight into the path it uses for a **missing or unreadable file** -- the caller gets the same empty "invalid StrRef" result it would get for a broken table. Nothing else in the binary tests that bit. This is why the 307 entries carrying it have neither text nor sound: the reader never reaches the point of populating either.
+
 > [!WARNING]
 > **The version field is unvalidated but load-bearing**
-> As the audit below records, the engine accepts any version tag without complaint -- and then uses it to pick the entry stride, taking 40 bytes for `V3.0` and 36 for anything else. So a file with a mistyped version does not fail; it parses at the wrong stride and every entry after the first is garbage. Rakata implements the `V3.0` form documented above; the 36-byte shape has not been mapped, so which field the shorter record drops is unknown.
+> The engine accepts any version tag without complaint and then uses it to pick the entry stride, taking 40 bytes for `V3.0` and 36 for anything else. So a mistyped version does not fail; it parses at the wrong stride and every entry after the first is garbage. Every shipped table is `V3.0` at 40 bytes -- confirmed arithmetically, since `20 + 49,265 × 40` lands exactly on `entries_offset` where 36 falls 197,060 bytes short -- so the shorter record is a path no KotOR file takes.
 
-> [!NOTE]
-> **Text encoding follows `language_id`**
-> There is no encoding declaration anywhere in the file. The language identifier in the header is what selects it, and Rakata enforces the mapping strictly rather than guessing, so a mislabelled table fails loudly rather than producing mojibake.
+> [!IMPORTANT]
+> **The engine has no encoding table, and ours is a deliberate divergence**
+> There is no encoding declaration in the file, and there is no lookup in the executable either. The engine special-cases exactly one value: `language_id == 5` sets a Polish locale explicitly, selecting Windows-1250. Ids at 1000 and above toggle IME support and set no codepage. **Everything else, including all five official releases, inherits the process's default ANSI codepage** -- Windows-1252 on a western install, something else elsewhere. So the engine's own decoding is not a property of the file at all; it depends on the machine.
+>
+> Rakata maps `language_id` to a codepage explicitly instead. For the ids KotOR shipped this agrees with the engine on a western install, and past them it imposes determinism the engine does not have. That is a deliberate choice rather than an implementation of the format's rule: a table that decodes differently depending on the reader's OS is not something a specification can round-trip.
 
 ### Data Model Structure
 

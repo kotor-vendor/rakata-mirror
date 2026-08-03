@@ -668,7 +668,7 @@ For anyone continuing this archaeology, the foundation set of function addresses
 | `InputBinary::ResetAnimation`               | `0x004a0fb0`  |
 | `MdlNodeTriMesh::InternalPostProcess`       | `0x0043cf00`  |
 | `MdlNodeTriMesh::InternalGenVertices`       | `0x00439df0`  |
-| `MdlNodeTriMesh::InternalParseField`        | `0x004658b0`  |
+| `MdlNodeTriMesh::InternalParseField`        | `0x00469700`  |
 | `MdlNodeEmitter::InternalParseField`        | `0x004658b0`  |
 | `MdlNodeEmitter::InternalCreateInstance`    | `0x0049d5c0`  |
 | `PartTriMesh::GetMinimumSphere`             | `0x00443330`  |

@@ -28,7 +28,7 @@ impl MdlControllerType {
     pub const SCALE: Self = Self(36);
 
     // --- Mesh node controllers (trimesh, skin, dangly, aabb, saber, animmesh) ---
-    // Verified via `MdlNodeTriMesh::InternalParseField` (`0x004658b0`).
+    // Verified via `MdlNodeTriMesh::InternalParseField` (`0x00469700`).
 
     /// Self-illumination color (3 floats: r, g, b). Code 100. Mesh context.
     pub const SELFILLUMCOLOR: Self = Self(100);
@@ -52,8 +52,7 @@ impl MdlControllerType {
     pub const MULTIPLIER: Self = Self(140);
 
     // --- Emitter node controllers ---
-    // Codes from mdledit MDL.h; to be independently verified via Ghidra
-    // `MdlNodeEmitter::InternalParseField` (`0x00469700`).
+    // Verified via `MdlNodeEmitter::InternalParseField` (`0x004658b0`).
 
     /// Emitter alpha end (1 float). Code 80.
     pub const ALPHA_END: Self = Self(80);

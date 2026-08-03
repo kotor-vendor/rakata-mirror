@@ -6,10 +6,14 @@
 //! ASCII names on different node types (e.g., code 100 is `selfillumcolor`
 //! on mesh, `verticaldisplacement` on light, and `drag` on emitter).
 //!
-//! Controller name strings sourced from mdledit `ReturnControllerName`
-//! (MDL.cpp:1333) and cross-referenced with the engine's
-//! `InternalParseField` dispatch table. All 48 emitter codes verified
-//! against `MdlNodeEmitter::InternalParseField` at `0x004658b0` via Ghidra.
+//! All 58 controller codes are independently traced against `swkotor.exe`:
+//! 3 base (`MdlNode::InternalParseField`, `0x00465560`), 48 emitter
+//! (`MdlNodeEmitter`, `0x004658b0`), 5 light (`MdlNodeLight`, `0x00469150`)
+//! and 2 mesh (`MdlNodeTriMesh`, `0x00469700`). The set is closed rather
+//! than sampled: every call site of the three controller-registration sinks
+//! in the whole binary falls inside those four functions, so no other node
+//! type has a controller vocabulary of its own. `MdlNodeSkin` tail-calls the
+//! mesh parser, which is why the mesh pair covers the whole mesh family.
 
 use super::controllers::MdlControllerType;
 use super::types::{
@@ -36,12 +40,21 @@ pub enum NodeTypeContext {
 }
 
 /// Base controller entries shared across all node types.
+///
+/// Traced from `MdlNode::InternalParseField` (`0x00465560`). Node types with
+/// no parser of their own, such as saber and camera, get only these three.
 const BASE_CONTROLLERS: &[(u32, &str)] = &[(8, "position"), (20, "orientation"), (36, "scale")];
 
 /// Mesh-specific controller entries.
+///
+/// Traced from `MdlNodeTriMesh::InternalParseField` (`0x00469700`). Applies
+/// to every mesh-family node: `MdlNodeSkin` tail-calls this parser rather
+/// than registering its own.
 const MESH_CONTROLLERS: &[(u32, &str)] = &[(100, "selfillumcolor"), (132, "alpha")];
 
 /// Light-specific controller entries.
+///
+/// Traced from `MdlNodeLight::InternalParseField` (`0x00469150`).
 const LIGHT_CONTROLLERS: &[(u32, &str)] = &[
     (76, "color"),
     (88, "radius"),
@@ -52,9 +65,8 @@ const LIGHT_CONTROLLERS: &[(u32, &str)] = &[
 
 /// Emitter-specific controller entries.
 ///
-/// Codes from mdledit MDL.h (lines 203-261) and `ReturnControllerName`
-/// (MDL.cpp:1333-1399). All 48 codes verified against
-/// `MdlNodeEmitter::InternalParseField` at `0x004658b0` via Ghidra.
+/// All 48 codes and their name strings traced from
+/// `MdlNodeEmitter::InternalParseField` at `0x004658b0`.
 const EMITTER_CONTROLLERS: &[(u32, &str)] = &[
     (80, "alphaEnd"),
     (84, "alphaStart"),

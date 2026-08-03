@@ -1231,7 +1231,7 @@ impl MdlWriter {
         // Packed u16 face indices are written after all CExoArrayList payloads,
         // then the mdx_offsets placeholder is backpatched to point to them.
         //
-        // See `docs/notes/mesh_derived_fields.md` for full documentation.
+        // See `docs/src/formats/models/mesh_derived_fields.md` for full documentation.
 
         // +0x98: vertex_indices - dead field, always zeros (already zeroed from init).
 
@@ -1408,7 +1408,7 @@ impl MdlWriter {
     /// content-relative offset (NOT an MDX file offset). The engine relocates
     /// this pointer against the MDL content base during Reset.
     ///
-    /// See `docs/notes/mdl_mdx.md` -- MDX Data Offset Semantics.
+    /// See `docs/src/internals/mdl_deep_dive.md` "What this means for `mdx_data_offset`".
     fn write_mesh_content_positions(
         &mut self,
         mesh: &super::MdlMesh,
@@ -1788,7 +1788,7 @@ impl MdlWriter {
     /// boundary. Non-skin meshes use 10,000,000.0 as the sentinel; skin meshes
     /// use 1,000,000.0.
     ///
-    /// See `docs/notes/mdl_mdx.md` §MDX Per-Mesh Terminator Rows.
+    /// See `docs/src/internals/mdl_deep_dive.md` "Per-mesh terminators and alignment".
     fn write_mdx_terminator(&mut self, stride: u32, is_skin: bool) -> Result<(), MdlError> {
         if stride == 0 {
             return Ok(());

@@ -35,7 +35,7 @@
 //! ```
 //!
 //! See [`super`] module docs for the binary format layout and
-//! `docs/notes/mdl_mdx.md` for Ghidra-verified allocation sizes.
+//! `docs/src/internals/mdl_deep_dive.md` for Ghidra-verified allocation sizes.
 
 /// Type-specific payload for an MDL node.
 ///
@@ -131,7 +131,7 @@ impl MdlNodeData {
 /// Layout verified via Ghidra struct `MaxFace` (32 bytes, `/KotOR Types/Rendering`)
 /// and cross-checked with the `0x1A` vertex-index offset constant used in both
 /// `MdlNodeDanglyMesh::InternalGenVertices` and `MdlNodeAnimMesh::InternalGenVertices`.
-/// See `docs/notes/mdl_mdx.md` §MdlNodeTriMesh.
+/// See `docs/src/internals/mdl_deep_dive.md` "TriMesh".
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct MdlFace {
     /// Face plane normal vector (3 × f32). MaxFace offset +0x00.
@@ -153,7 +153,7 @@ pub struct MdlFace {
 /// controlled by the `mdx_vertex_flags` bitfield and per-attribute byte offsets
 /// in the TriMesh header (+0x100..+0x120).
 ///
-/// See `docs/notes/mdl_mdx.md` §MDX Vertex Layout for the full specification.
+/// See `docs/src/internals/mdl_deep_dive.md` "MDX vertex layout" for the full specification.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MdlMesh {
     // --- Toolset function pointer stubs (extra +0x00, +0x04) ---
@@ -163,14 +163,14 @@ pub struct MdlMesh {
     // runtime meaning, but serve as a toolset version fingerprint:
     // all vanilla K1 files share the same pair per mesh subtype.
     //
-    // See `docs/notes/mdl_mdx.md` §MdlNodeTriMesh Binary Layout.
+    // See `docs/src/internals/mdl_deep_dive.md` "TriMesh".
     /// `gen_vertices` function pointer stub (u32). Extra +0x00.
     pub fn_ptr_gen_vertices: u32,
     /// `remove_temporary_array` function pointer stub (u32). Extra +0x04.
     pub fn_ptr_remove_temp_array: u32,
 
     // --- Inline scalar/fixed-size fields (Ghidra-verified) ---
-    // See `docs/notes/mdl_mdx.md` §MdlNodeTriMesh Binary Layout.
+    // See `docs/src/internals/mdl_deep_dive.md` "TriMesh".
     /// Bounding box minimum corner (3×f32). Extra +0x14.
     pub bounding_min: [f32; 3],
     /// Bounding box maximum corner (3×f32). Extra +0x20.
@@ -244,7 +244,7 @@ pub struct MdlMesh {
     // pointer); one is a dead field (always zeros in KotOR); one stores the
     // "inverted counter" mesh sequence value.
     //
-    // See `docs/notes/mesh_derived_fields.md` for full documentation.
+    // See `docs/src/formats/models/mesh_derived_fields.md` for full documentation.
     /// Mesh sequence "inverted counter" value from `index_buffer_pools` (+0xC8).
     ///
     /// Preserved from binary on roundtrip. For newly constructed models, compute
@@ -547,7 +547,7 @@ impl MdlMesh {
 /// Verified via `MdlNodeLight::MdlNodeLight` constructor (`0x0044a3f0`),
 /// `InputBinary::ResetLight` (`0x004a05e0`), and Ghidra struct
 /// `MdlNodeLight` (172 bytes total = 80 base + 92 extra).
-/// See `docs/notes/mdl_mdx.md` §Non-Mesh Node Type Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 #[derive(Debug, Clone, PartialEq)]
 pub struct MdlLight {
     /// Flare radius (f32, default 0.0). Extra offset +0x00.
@@ -626,7 +626,7 @@ impl Default for MdlLight {
 /// Verified via `MdlNodeEmitter` constructor (`0x0044a300`, 304 bytes total),
 /// `MdlNodeEmitter::InternalParseField` (`0x00469700`, 2,632 bytes),
 /// and `MdlNodeEmitter::InternalCreateInstance` (`0x0049d5c0`).
-/// See `docs/notes/mdl_mdx.md` §Non-Mesh Node Type Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 #[derive(Debug, Clone, PartialEq)]
 pub struct MdlEmitter {
     /// Dead space / unused float (default 0.0). Extra offset +0x00.
@@ -712,7 +712,7 @@ impl Default for MdlEmitter {
 /// (0x009) routes to the base `MdlNode::InternalParseField`, not a
 /// camera-specific parser.
 ///
-/// See `docs/notes/mdl_mdx.md` Non-Mesh Node Type Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MdlCamera {
     _private: (),
@@ -738,7 +738,7 @@ impl Default for MdlCamera {
 ///
 /// Verified via `MdlNodeReference::InternalParseField` (`0x00468070`) and
 /// Ghidra struct `MdlNodeReference` (116 bytes total = 80 base + 36 extra).
-/// See `docs/notes/mdl_mdx.md` §Non-Mesh Node Type Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MdlReference {
     /// Referenced model name (up to 32 chars). Extra offset +0x00.
@@ -757,7 +757,7 @@ pub struct MdlReference {
 /// Binary layout: 100 extra bytes (0x64) after the 332-byte TriMesh header.
 /// Verified via `InputBinary::ResetSkin` (`0x004a01b0`) and Ghidra struct
 /// `MdlNodeSkin` (512 bytes total = 412 TriMesh + 100 extra).
-/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 #[derive(Debug, Clone, PartialEq)]
 pub struct MdlSkin {
     /// The base triangle mesh.
@@ -838,7 +838,7 @@ impl Default for MdlSkin {
 ///
 /// Verified via `InputBinary::ResetAnim` (`0x004a0060`) and Ghidra struct
 /// `MdlNodeAnimMesh` (468 bytes total = 412 TriMesh + 56 extra).
-/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MdlAnimMesh {
     /// The base triangle mesh.
@@ -882,7 +882,7 @@ pub struct MdlAnimMesh {
 /// Binary layout: 28 extra bytes (0x1C) after the 332-byte TriMesh header.
 /// Verified via `InputBinary::ResetDangly` (`0x004a0100`) and Ghidra struct
 /// `MdlNodeDanglyMesh` (440 bytes total = 412 TriMesh + 28 extra).
-/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MdlDangly {
     /// The base triangle mesh.
@@ -923,7 +923,7 @@ pub struct MdlDangly {
 /// The single field is a pointer to the root AABB tree node.
 ///
 /// Verified via `ResetMdlNode` inline processing and `ResetAABBTree`
-/// (`0x004a0260`). See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// (`0x004a0260`). See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MdlAabb {
     /// The base triangle mesh.
@@ -952,7 +952,7 @@ pub struct MdlAabb {
 ///
 /// Verified via Ghidra AABB struct (size 40), `operator_new(0x28)` in
 /// `Parse_AABB`, and `ResetAABBTree` (`0x004a0260`).
-/// See `docs/notes/mdl_mdx.md` §AABB Tree Node Layout.
+/// See `docs/src/internals/mdl_deep_dive.md` "AABB walkmesh".
 #[derive(Debug, Clone, PartialEq)]
 pub struct AabbNode {
     /// Axis-aligned bounding box minimum corner.
@@ -988,7 +988,7 @@ pub struct AabbNode {
 ///
 /// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`) and
 /// `ParseNode` allocation (`operator_new(0x1B0)`).
-/// See `docs/notes/mdl_mdx.md` §Mesh Subtype Structs.
+/// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MdlSaber {
     /// The base triangle mesh.

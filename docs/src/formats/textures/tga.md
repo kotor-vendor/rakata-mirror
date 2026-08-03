@@ -39,6 +39,22 @@ The standard Truevision structure: an 18-byte header, then up to four optional o
 
 That last column is the point of this page. Of eighteen header bytes the engine reads dimensions and depth and disregards the rest, so a KotOR `.tga` is far less constrained than a Truevision one -- and correspondingly, a file that a general-purpose image tool considers well-formed can still be one the engine refuses, since `pixel_depth` outside `8`, `24` or `32` is a hard failure while everything else passes unexamined.
 
+#### Pixel data
+
+| Depth | Layout | Notes |
+|---|---|---|
+| 32 | `B, G, R, A` | Alpha is the fourth byte, near-opaque in most vanilla textures. |
+| 24 | `B, G, R` | |
+| 8 | one greyscale sample | Every vanilla 8-bit file carries `image_type = 3`, uncompressed greyscale, so no ordering question arises. |
+
+**Blue first.** This is standard Truevision order and it is the single easiest thing to get wrong here, because the wrong guess parses perfectly and silently swaps red and blue in every texture in the game.
+
+> [!NOTE]
+> **How the order was established, since the obvious test gives the wrong answer**
+> Comparing channel means across the vanilla corpus points at RGBA -- `b0 > b2` in 2,955 of 4,470 32-bit files. That result is an artifact: lightmaps dominate the corpus and are not natural imagery.
+>
+> The decisive test pairs a mod `.tga` against a mod `.tpc` of the same texture at the same dimensions, because DXT stores colour as RGB565 whose bit layout is fixed by the S3TC standard -- ground truth from outside this manual. Across 19 such pairs the sign of the DXT red-minus-blue difference agrees with `b2 - b0` in 16. The skin textures settle it outright, since human skin is always R > G > B: `p_joleeh01` reads `(123, 70, 47)` from DXT and `(36, 51, 87)` from the TGA. The largest DXT channel is red; the largest TGA byte is `b2`. Depth 24 was confirmed the same way.
+
 > [!WARNING]
 > **Vanilla textures do carry footers, and dropping one loses real bytes**
 > Measured across all 5,601 TGA resources in a full install: **127 carry a Truevision footer**, every one ending with the literal `TRUEVISION-XFILE\0`. Twenty carry the 26-byte footer alone; **107 carry a 495-byte extension area as well**, for a 521-byte trailer.

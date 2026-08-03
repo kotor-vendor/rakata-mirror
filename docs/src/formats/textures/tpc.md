@@ -28,7 +28,7 @@ A fixed 128-byte header, the texture payload immediately after it, and optionall
 | `0x04` | `alpha_test` | `f32` | |
 | `0x08` | `width` | `u16` | |
 | `0x0A` | `height` | `u16` | |
-| `0x0C` | `pixel_type` | `u8` | Read as a bitmask, not an enum. See below. |
+| `0x0C` | `pixel_type` | `u8` | Two values occur on disk: `2` and `4`. See below. |
 | `0x0D` | `mipmap_count` | `u8` | Present, but see the mip note. |
 | `0x0E` | reserved | 114 bytes | |
 
@@ -38,9 +38,24 @@ There is **no magic signature**. A `.tpc` is identified by its extension and by 
 > **Mip sizes are computed, not read, and the arithmetic does not clamp**
 > The engine does not use the stored dimensions per level. It halves the base width and height for each level with a plain right shift and no clamp to a minimum of 1, so once a dimension reaches zero the level contributes no bytes at all. A deep enough mip chain therefore has trailing levels that occupy nothing. Rakata reproduces this exactly rather than the more usual clamp-at-one behaviour, because a writer that clamps produces a payload the engine will read at the wrong offsets from that level onward.
 
+#### `pixel_type`, on disk and internally
+
+The engine checks this byte bit by bit to produce an internal format code, and the audit below describes that internal value. **An implementer reads the byte, which is one step removed.** Only two values occur across 3,002 files:
+
+| On disk | Internal code | Format | Block size |
+|---|---|---|---|
+| `2` | `3` | DXT1 | 8 bytes |
+| `4` | `4` | DXT5 | 16 bytes |
+
+Established two independent ways: which block size makes `data_size` equal the base level, and which makes the whole mip chain fit the file. No DXT3 value appears, matching the absence of any DXT3 path in the parser -- so a DXT3 payload is not a variant handled badly, it is one not handled.
+
 > [!NOTE]
-> **Only two compressed formats actually exist here**
-> `pixel_type` is checked bit by bit to produce an internal code, and only codes `3` and `4` are processed, mapping to DXT1 with 8-byte blocks and DXT5 with 16-byte blocks. There is no DXT3 path anywhere in the vanilla parser, so a DXT3 payload is not a variant the engine handles badly -- it is one it does not handle.
+> **The mip formula is confirmed on the only files that can test it**
+> Across 3,002 textures the unclamped chain fits every file and closes exactly on 1,846, the rest leaving the TXI tail this page describes. The claim only *bites* where a chain reaches a zero dimension, which **31 files do** -- and there the no-clamp model fits all 31 while a clamp-at-one model fits only 24. On the 7 files where the two models give measurably different totals, **file length refutes the clamping reader.**
+>
+> The 114-byte reserved region is zero in all 3,002 files, every byte position.
+>
+> One caveat on all of the above: no vanilla `.tpc` exists in a PC install, so this is verified against mod-produced output. The arithmetic does not care about provenance -- a wrong formula will not reproduce three thousand file lengths -- but what BioWare's own encoder emitted is not what was measured.
 
 ### Data Model Structure
 

@@ -104,7 +104,7 @@ face vertex index data in the MDL content blob.
 
 **What it is**: A standard 32-bit number. On the physical hard drive, this acts exclusively as a sequence counter that numbers meshes using a bizarre "inverted" counting pattern. However, the moment the engine loads the file into memory, it deletes this number and overwrites the exact memory space with an OpenGL hardware connection handle.
 
-**The inverted counter formula** (from mdledit `asciipostprocess.cpp:1024`):
+**The inverted counter formula**, transcribed from mdledit `asciipostprocess.cpp:1024` and pending re-derivation (see [Legal](../../legal.md)):
 
 ```
 mesh_counter: sequential 1-based index across all mesh nodes in DFS tree order.
@@ -361,7 +361,8 @@ MDL only needs to know which face, not which edge.
 
 When writing a mesh node, fields must be emitted in a specific order because
 some fields are content-relative pointers that must be backpatched. The
-canonical order (from mdledit `binarywrite.cpp`) is:
+canonical order, transcribed from mdledit `binarywrite.cpp` and pending
+re-derivation (see [Legal](../../legal.md)), is:
 
 1. Face array (32 bytes per face)
 2. `vertex_indices_count` data (single u32: `face_count * 3`)

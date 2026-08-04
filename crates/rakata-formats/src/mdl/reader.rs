@@ -2057,7 +2057,8 @@ fn read_aabb_tree(bytes: &[u8], ptr: usize) -> Result<AabbNode, MdlError> {
 /// Structurally parses the three saber vertex arrays (positions, UVs, normals)
 /// at known fixed sizes (176 vertices each), plus two runtime GL pool IDs.
 ///
-/// Semantic names from kotorblender: `off_saber_verts`, `off_saber_uv`,
+/// Field names adopted from kotorblender (see `docs/src/legal.md`):
+/// `off_saber_verts`, `off_saber_uv`,
 /// `off_saber_normals`.
 ///
 /// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".

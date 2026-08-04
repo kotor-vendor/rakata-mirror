@@ -184,8 +184,10 @@ pub fn controller_from_ascii_name(name: &str, ctx: NodeTypeContext) -> Option<Md
 
 /// Classification byte-to-string mapping.
 ///
-/// Values from the engine's classification enum, verified via mdledit
-/// `ReturnClassificationName` (MDL.cpp:1250).
+/// The eight codes are independently ours: all eight are attested in models
+/// indexed by a retail `chitin.key`. The **name strings** are transcribed from
+/// mdledit's `ReturnClassificationName` and are pending re-derivation; see
+/// `docs/src/legal.md`.
 const CLASSIFICATIONS: &[(u8, &str)] = &[
     (0, "other"),
     (1, "effect"),

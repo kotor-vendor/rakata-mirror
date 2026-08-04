@@ -33,11 +33,33 @@ Under **Directive 2009/24/EC** (Legal Protection of Computer Programs), this pro
 
 Portions of the initial file format logic were originally derived from research by the awesome [PyKotor](https://github.com/PyKotor/PyKotor) project (licensed under LGPL-3.0-or-later) and verified against original game binaries using clean-room reverse engineering techniques (via Ghidra and ret-sync).
 
-The MDL ASCII controller tables have a second origin worth naming specifically. The controller name strings and their numeric type codes were initially transcribed from the **mdledit** project (by bead-v, [source](https://bitbucket.org/bead-v/mdledit/src/master/)), specifically its `MDL.h` and `ReturnControllerName` routine, rather than being observed from behaviour the way the rest of our MDL handling was. That is a different kind of borrowing than the behavioural referencing described in [Contributing](contributing.md#clean-room-implementation), so it gets said plainly rather than folded into the paragraph above.
+### Transcribed material in the MDL surface
 
-We make no claim about mdledit's licensing, because the project does not state one: its published tree carries no licence file and no licence text in any source header. We are not treating that silence as a grant, and the question cannot be settled upstream either, as the author has been out of contact for years. The values in question are facts about the KotOR MDL format rather than anything mdledit invented, but we would rather remove the dependency than reason our way to a comfortable conclusion about someone else's work. Independent re-derivation of those tables from `swkotor.exe` is therefore the only remedy available and it is the plan, flagged in the code at the point of use. This note stays until that lands.
+Most of our referencing of other tools is behavioural: we observe what they emit so our output round-trips through them, which is the ordinary practice described in [Contributing](contributing.md#clean-room-implementation) and needs no special mention. A smaller set is different in kind, being content taken across rather than behaviour observed, and it is named here because that distinction is the one worth being honest about.
 
-Elsewhere in the MDL writer, mdledit and kotorblender are referenced only for output compatibility -- matching what those tools emit so our ASCII round-trips through them -- which is ordinary behavioural referencing and needs no special mention.
+This list is the result of sweeping every reference to mdledit, kotorblender, reone, mdlops, xoreos and PyKotor across the source and the manual, rather than of noticing things in passing.
+
+| Project | What was taken | Where it lives |
+|---|---|---|
+| **mdledit** | The eight classification name strings, from `ReturnClassificationName` | `mdl/ascii_names.rs` |
+| **mdledit** | The inverted-counter formula, from `asciipostprocess.cpp` | `mdl/mod.rs` and `models/mesh_derived_fields.md` |
+| **mdledit** | The mesh write-order sequence, from `binarywrite.cpp` | `models/mesh_derived_fields.md` |
+| **kotorblender** | Identifier names used as our own field names: `off_saber_verts`, `off_saber_uv`, `off_saber_normals`, `inv_count1`, `inv_count2` | `mdl/types.rs`, `mdl/reader.rs`, `mdl/mod.rs` |
+| **reone** | The saber-segment constants cited when establishing the fixed 176-vertex blade | `mdl/mod.rs` |
+
+**The controller tables that this note used to be about are closed.** All 58 controller codes and their name strings are now traced directly from `swkotor.exe`, from four named functions covering the base node, emitters, lights and meshes. The set is closed rather than sampled: every call site of the three controller-registration routines in the whole binary falls inside those four, so no other node type has a vocabulary of its own. `mdl/ascii_names.rs` records the trace address against each table. That dependency no longer exists, which is why this note has been re-aimed rather than deleted.
+
+### The three projects are in different positions
+
+**mdledit** (by bead-v, [source](https://bitbucket.org/bead-v/mdledit/src/master/)) states no licence at all: no licence file, and no licence text in any source header. We are not treating that silence as a grant, and it cannot be settled upstream either, since the author has been out of contact for years. The values concerned are facts about the KotOR MDL format rather than anything mdledit invented, but we would rather remove a dependency than reason our way to a comfortable conclusion about someone else's work. **Re-derivation is the only remedy available for these three items**, and it is the plan, flagged in the code at the point of use.
+
+**kotorblender** and **reone** are the opposite case, and the reasoning above does not carry over to them. Both publish terms. reone is GPL-3.0. KotorBlender exists as two maintained forks: [ndixUR's](https://github.com/ndixUR/kotorblender), carrying GPL-2.0-or-later inherited from NeverBlender, and [seedhartha's](https://github.com/seedhartha/kotorblender), GPL-3.0-or-later. Our citations do not record which fork was read, and that is worth fixing, though it does not change the outcome: every one of those licences is compatible with this project's own GPL-3.0-or-later.
+
+So for these two the obligation is **acknowledgement rather than removal**, and this section is that acknowledgement. We are not lawyers and this is not legal advice; if either author would prefer different handling, we would rather hear it and act on it than defend a position.
+
+### What is *not* in the list above
+
+Extensive behavioural referencing that stays behavioural, and is called out here so the absence is not mistaken for an oversight. Our ASCII writer matches mdledit's field ordering and formatting conventions so files round-trip through it. Our reader tolerates node orderings that mdlops and PyKotor produce. Cross-checks against kotorblender's reader confirmed several offsets that were independently traced. `models/mesh_derived_fields.md` compares how six tools each handle the same ambiguous fields, which is documentation *about* those tools rather than anything taken from them. And where xoreos has a name for a field we also model, the page says so as attribution while our own identifier stays our own.
 
 * This project is open-source and licensed under **GPL-3.0-or-later**.
 * *Star Wars: Knights of the Old Republic* is a trademark of its respective owners. This passion project is not affiliated with, endorsed by, or connected to Bioware, LucasArts, or Disney in any way.

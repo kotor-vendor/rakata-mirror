@@ -808,7 +808,8 @@ pub(crate) mod dangly_offsets {
 /// i.e. byte 0x19C from the node base, immediately after the TriMesh header).
 ///
 /// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`).
-/// Semantic names from kotorblender (`reader.py` saber reading path).
+/// Field names adopted from kotorblender's saber reading path; see
+/// `docs/src/legal.md` for the acknowledgement.
 /// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) mod saber_offsets {
     /// Saber vertex positions pointer (u32, relocated). Extra +0x00.
@@ -1151,7 +1152,8 @@ impl EncodeBinary for Mdl {
 /// This function is for newly constructed models. Binary-parsed models
 /// already have their `inverted_counter` fields populated from the file.
 ///
-/// Formula (from mdledit `asciipostprocess.cpp:1024`):
+/// Formula transcribed from mdledit `asciipostprocess.cpp:1024`, pending
+/// re-derivation; see `docs/src/legal.md`:
 /// ```text
 /// quo = mesh_counter / 100
 /// mod = mesh_counter % 100

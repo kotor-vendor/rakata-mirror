@@ -27,7 +27,20 @@ Two container variants share the extension, and which one you have is decided by
 | **Standard DDS** | Begins with the `DDS ` magic | 4-byte magic, then a 124-byte D3D9-era header, then the surface payload |
 | **`CResDDS` prefixed** | No magic at all | A 20-byte proprietary prefix, then the surface payload directly |
 
-The prefixed variant is the one vanilla resource paths use, and it does not contain a DDS header in any form -- the twenty bytes replace it rather than preceding it. Its field map is in the Prefix Stripping row below, since it is engine behaviour rather than a general DDS fact.
+The prefixed variant is the one vanilla resource paths use, and it does not contain a DDS header in any form -- the twenty bytes replace it rather than preceding it.
+
+#### The 20-byte prefix
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| `0x00` | `width` | `i32` | |
+| `0x04` | `height` | `i32` | |
+| `0x08` | format code | `u8` | `3` for DXT1, `4` for DXT5. A genuine one-byte read; see below. |
+| `0x09` | reserved | 3 bytes | Untouched by the primary reader, read as part of a dword by a sibling. See below. |
+| `0x0C` | `base_size` | `i32` | Total compressed payload size, trusted as written. |
+| `0x10` | `alpha_mean` | `f32` | |
+
+Each width comes from the load instruction rather than from the field's apparent size: the format code targets a single-byte register while the other four are plain four-byte copies. The payload begins at `0x14` with no further header.
 
 > [!IMPORTANT]
 > **This is the one page in the manual with no file behind it**

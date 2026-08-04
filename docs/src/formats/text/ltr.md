@@ -22,11 +22,21 @@ A 9-byte header followed by three probability blocks, one per Markov order. Noth
 
 Writing `L` for `letter_count`, the three blocks follow immediately at `0x09`:
 
-| Block | Shape | Size at `L = 28` |
-|---|---|---|
-| **Singles** | `3 x L` floats | 336 bytes |
-| **Doubles** | `L x (3 x L)` floats | 9,408 bytes |
-| **Triples** | `L x L x (3 x L)` floats | 263,424 bytes |
+| Block | Element | Index order | Size at `L = 28` |
+|---|---|---|---|
+| **Singles** | `f32` | `[position][next]` | 336 bytes |
+| **Doubles** | `f32` | `[prev][position][next]` | 9,408 bytes |
+| **Triples** | `f32` | `[prev2][prev][position][next]` | 263,424 bytes |
+
+Every block is a flat `f32` array in C order, with the **next letter varying fastest** and any preceding-letter context varying slowest. So a run of `L` consecutive floats is one distribution over the alphabet, and the three blocks differ only in how much context selects which run you read.
+
+#### What a run of `L` floats contains
+
+Each run is a **cumulative** distribution, not per-letter probabilities: values ascend across the run and the last non-zero entry is exactly `1.0` in every populated run in the shipped files. A generator draws a uniform value and takes the first entry at or above it.
+
+`0.0` is a **sentinel meaning the letter cannot occur in that context**, rather than a probability of zero folded into the running total. That distinction is what makes the array look non-monotonic on a naive read: a run like `0.066, 0.115, 0.197, 0.23, 0.0, 0.246` is ascending once the sentinel is skipped, and a reader that treats the `0.0` as a cumulative value will conclude the data is corrupt.
+
+Most runs are entirely zero, which is simply a context that never occurs in the source names -- unsurprising at the triples order, where the great majority of three-letter contexts are unattested. A handful of shipped runs are not perfectly ordered even after skipping sentinels; a reader should tolerate that rather than reject the file, since the engine does.
 
 The recurring `3` is the position within a name: start, middle and end each get their own distribution, which is how the generator knows that some letters are plausible openers and others only ever appear inside a word. The three blocks are the first, second and third Markov orders -- the singles say what letter comes next given nothing, the doubles given one preceding letter, the triples given two.
 

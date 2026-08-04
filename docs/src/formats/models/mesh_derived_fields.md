@@ -69,8 +69,14 @@ rendering loop.
 - reone: Reads as `indicesOffsetArrayDef`. Uses first element as pointer to u16
   index data.
 
-**Vanilla values**: Typically non-zero. The pointer value points to the packed
-u16 face vertex index data. Count is 1, alloc is 1.
+**Vanilla values**: All zeros (ptr=0, count=0, alloc=0), in every mesh of every
+model indexed by a retail `chitin.key`.
+
+> [!NOTE]
+> **This slot used to be described as typically non-zero, and it is not.**
+> The description it carried -- non-zero pointer, count 1, alloc 1 -- is exactly
+> what `+0xB0`, `+0xBC` and `+0xC8` do carry, so it had been attached to the
+> wrong slot. `+0xA4` is empty throughout.
 
 **Rakata Processing Rule**: Store the raw pointer and count variables. The pointer is content-relative and must be explicitly backpatched on write to point to the packed `u16` face index data block.
 
@@ -168,7 +174,11 @@ normal = normalize(cross(edge1, edge2))
 
 **Formula**: `plane_distance = -dot(plane_normal, positions[v0])`
 
-Note: some tools negate this differently. Verify against vanilla data.
+Tools differ over the sign, so this was checked rather than assumed: sampled
+across vanilla faces, the stored value matches `-dot(plane_normal,
+positions[v0])` and never `+dot`. The handful that match neither are
+degenerate faces, the same ones this page records as carrying NaN. The formula
+above is what vanilla carries.
 
 ### 3.3 surface_id (u32) -- User-authored
 
@@ -334,9 +344,14 @@ The naming across tools is wildly inconsistent:
 Note: mdledit's identification of +0x98/+0xA4 as texture name slots is incorrect
 for KotOR. In NWN, the mesh header has 4 texture name slots (64 bytes each) at
 this region. KotOR reduced to 2 texture names (32 bytes each at +0x58/+0x78)
-and repurposed the remaining space as CExoArrayList headers. The CExoArrayLists
-are always empty (all zeros) in vanilla KotOR, so mdledit's string-based
-read/write produces byte-identical results.
+and repurposed the remaining space as CExoArrayList headers.
+
+Two of those five headers are empty in vanilla, `+0x98` and `+0xA4`, and the
+other three are not: `+0xB0`, `+0xBC` and `+0xC8` each carry a non-zero pointer
+with a count and alloc of 1 in almost every mesh. mdledit's string-based
+read/write still produces byte-identical results, because it preserves the
+bytes rather than interpreting them, but the reason is preservation rather than
+the region being blank.
 
 ---
 

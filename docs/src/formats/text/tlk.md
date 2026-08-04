@@ -57,7 +57,7 @@ Only three values occur across a full `dialog.tlk`'s 49,265 entries: `7` (48,560
 
 > [!WARNING]
 > **The version field is unvalidated but load-bearing**
-> The engine accepts any version tag without complaint and then uses it to pick the entry stride, taking 40 bytes for `V3.0` and 36 for anything else. So a mistyped version does not fail; it parses at the wrong stride and every entry after the first is garbage. Every shipped table is `V3.0` at 40 bytes -- confirmed arithmetically, since `20 + 49,265 × 40` lands exactly on `entries_offset` where 36 falls 197,060 bytes short -- so the shorter record is a path no KotOR file takes.
+> The engine accepts any version tag without complaint and then uses it to pick the entry stride, taking 40 bytes for `V3.0` and 36 for anything else. So a mistyped version does not fail; it parses at the wrong stride and every entry after the first is garbage. The install ships exactly one table, `dialog.tlk`, and it is `V3.0` at 40 bytes -- confirmed arithmetically, since `20 + 49,265 × 40` lands exactly on `entries_offset` where 36 falls 197,060 bytes short. So the shorter record is a path no KotOR file takes, though "every shipped table" is a claim over a single file rather than a population. No TLK-magic resource appears inside any archive either, and the feminine-dialect companion this page documents the loader probing for is absent from the install, so that probe has nothing here to exercise it.
 
 > [!IMPORTANT]
 > **The engine has no encoding table, and ours is a deliberate divergence**

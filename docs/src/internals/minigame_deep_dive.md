@@ -74,7 +74,11 @@ A block of fields sit flat on the Player struct itself, read directly by `CSWMin
 
 ## The "Present But Never Live" 13 Are Genuinely Read
 
-Unlike the [unmodelled DLG field set](../formats/gff/dlg.md#fields-the-loader-never-reads-numwords-vo_id-ischild-comment-linkcomment), where a binary-wide string search settled the question outright (none of those five labels exist in the executable at all), that shortcut does not apply here: every one of the 53 labels in this subsystem, including the 13 that never carried a real value across the four scanned area files, exists in the binary and is read by real loader code with real default-handling, per the tables above (`Bump_Damage`, `Engine`, `Maximum_Speed`, `Minimum_Speed`, `OnAnimEvent`, `OnHitBullet`, `OnTrackLoop`, `Start_Offset_Y`, `Start_Offset_Z`, `Target_Offset_X`, `Target_Offset_Y`, `TunnelYNeg`, `TunnelYPos`). Nothing in the read path distinguishes them from their "live" siblings in the same functions -- they simply never happened to diverge from the engine default in the four vanilla files that carry a minigame at all. None of the 53 are toolset-only scaffolding.
+Unlike the [unmodelled DLG field set](../formats/gff/dlg.md#fields-the-loader-never-reads-numwords-vo_id-ischild-comment-linkcomment), where a binary-wide string search settled the question outright (none of those five labels exist in the executable at all), that shortcut does not apply here: every one of the 53 labels in this subsystem, including the 13 that never carried a real value in any area file carrying a minigame, exists in the binary and is read by real loader code with real default-handling, per the tables above (`Bump_Damage`, `Engine`, `Maximum_Speed`, `Minimum_Speed`, `OnAnimEvent`, `OnHitBullet`, `OnTrackLoop`, `Start_Offset_Y`, `Start_Offset_Z`, `Target_Offset_X`, `Target_Offset_Y`, `TunnelYNeg`, `TunnelYPos`).
+
+> [!NOTE]
+> **"Four scanned area files" was the whole population, not a sample.**
+> Exactly four of the area files in the module archives carry a `MiniGame` struct at all, and no area in a save corpus carries one. So the thirteen were checked against every minigame that ships rather than against a handful of them, and there is no wider set left to widen to. Nothing in the read path distinguishes them from their "live" siblings in the same functions -- they simply never happened to diverge from the engine default in the four vanilla files that carry a minigame at all. None of the 53 are toolset-only scaffolding.
 
 ## One Subsystem, Composed From Several Concerns
 

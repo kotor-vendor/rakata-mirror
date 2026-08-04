@@ -110,20 +110,44 @@ face vertex index data in the MDL content blob.
 
 **What it is**: A standard 32-bit number. On the physical hard drive, this acts exclusively as a sequence counter that numbers meshes using a bizarre "inverted" counting pattern. However, the moment the engine loads the file into memory, it deletes this number and overwrites the exact memory space with an OpenGL hardware connection handle.
 
-**The inverted counter formula**, transcribed from mdledit `asciipostprocess.cpp:1024` and pending re-derivation (see [Legal](../../legal.md)):
+**The value function**, derived from the retail corpus. Read as shape, the sequence is a set of **checkpoints** at `100 x 2^k` where the value equals the counter, separated by runs that **descend** between them:
 
 ```
-mesh_counter: sequential 1-based index across all mesh nodes in DFS tree order.
-              Saber meshes consume TWO increments (one per inverted counter).
+c: the 1-based mesh counter
 
-Quo = mesh_counter / 100
-Mod = mesh_counter % 100
-inverted_counter = (2^Quo) * 100 - mesh_counter
-                 + (Mod != 0 ? Quo * 100 : 0)
-                 + (Quo != 0 ? 0 : -1)
+T = 100
+while T < c: T = T * 2
+
+if   c == T:    value = c          # checkpoint
+elif T == 100:  value = 99 - c     # the first run, which is the special case
+else:           value = T + T/2 - c
 ```
 
 **Example sequence**: 98, 97, 96, ..., 1, 0, 100, 199, 198, ..., 101, 200, ...
+
+Two properties hold across the range tested. The function is **injective**, and **the value `99` is never produced** -- the first run descends to zero and the first checkpoint is `100`, so that gap is a real discontinuity rather than an off-by-one.
+
+> [!WARNING]
+> **A formula transcribed from mdledit stood here and is wrong above counter 299**
+> The two agree exactly for every counter below 300 and disagree at every counter from 300 onward. On the deepest model with an unambiguous counter, the derived function reproduces every stored value and the transcribed one reproduces the first 299 of them.
+>
+> It survived because it only shows on models with at least three hundred meshes, and most have nowhere near that. Rakata implemented it, so any model that large written by this library before the fix carries wrong values in this field.
+
+> [!IMPORTANT]
+> **Which counter a mesh gets is not recoverable from the file**
+> The function above turns a counter into a value. It does not tell you which counter a given mesh takes, and nothing in the file does either.
+>
+> Stored values are distinct within every model, so the field is a genuine per-model identifier. But the counter is not a function of mesh ordinal: single-mesh models carry twenty-five different values rather than always the first of the sequence, and the counter matches DFS ordinal in only about a fifth of mesh-bearing models. No ordering tried makes the value set contiguous -- not DFS, not node offset, not reverse DFS, not name index, not sabers-last. Models exist whose five meshes carry counters 2, 5, 3, 1 and 8, so the sequence numbers more meshes than the file contains.
+>
+> The economical reading is that the counter indexes the authoring scene's mesh list, including meshes never exported, which the binary does not carry.
+>
+> **The consequence is a real constraint on any round-tripping tool.** A writer producing new models may assign counters freely and use the function above. A writer aiming to reproduce a specific retail model byte-for-byte **must preserve the stored value**, because it cannot be recomputed from anything in the file.
+
+> [!NOTE]
+> **Saber meshes take no counter at all**
+> They write none of the three single-`u32` blocks, leaving `+0xB0`, `+0xBC` and `+0xC8` with a count of zero and a stale pointer. The identity is exact in both directions across the corpus: every saber mesh does this and no non-saber mesh does.
+>
+> So a saber consumes no increment. An earlier version of this page had them consuming two, which was a hypothesis rather than a measurement and is refuted.
 
 **Community tools**:
 - mdledit: **Preserves** from binary. Recomputes from formula only for ASCII
@@ -376,18 +400,33 @@ MDL only needs to know which face, not which edge.
 
 When writing a mesh node, fields must be emitted in a specific order because
 some fields are content-relative pointers that must be backpatched. The
-canonical order, transcribed from mdledit `binarywrite.cpp` and pending
-re-derivation (see [Legal](../../legal.md)), is:
+canonical order, **read off the block pointers of every populated mesh in the
+retail corpus**, is:
 
 1. Face array (32 bytes per face)
 2. `vertex_indices_count` data (single u32: `face_count * 3`)
 3. Content vertex positions (12 bytes per vertex, only for MDL content blob)
 4. `mdx_offsets` data (single u32: placeholder, backpatched)
-5. `index_buffer_pools` data (single u32: inverted counter value)
+5. `index_buffer_pools` data (single u32: the per-mesh sequence value)
 6. Packed u16 vertex indices (`face_count * 3` u16 values)
 
 After step 6, backpatch the `mdx_offsets` pointer to point to the start of
 step 6's data.
+
+**It is a contiguous layout, not merely an ordering.** Testing whether each
+block ends exactly where the next begins, at the sizes above, it abuts with
+zero gaps in every populated mesh measured. A writer that emits these in order
+but pads between them produces something no retail mesh resembles.
+
+The only meshes that deviate are sabers, which write none of the three
+single-`u32` blocks at all and so have nothing to order. They are the exception
+throughout this section rather than a separate case.
+
+An order transcribed from mdledit's `binarywrite.cpp` previously stood here and
+the derivation agrees with it exactly. Recording it this way round because the
+corpus is the evidence and the agreement is the corroboration, not the other
+way about; the contiguity and the saber exception are things the transcription
+did not carry.
 
 CExoArrayList headers at +0x98..+0xC8 are written as part of the mesh extra
 header (332 bytes), with pointer values backpatched after the data is written.

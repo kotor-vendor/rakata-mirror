@@ -185,9 +185,16 @@ pub fn controller_from_ascii_name(name: &str, ctx: NodeTypeContext) -> Option<Md
 /// Classification byte-to-string mapping.
 ///
 /// The eight codes are independently ours: all eight are attested in models
-/// indexed by a retail `chitin.key`. The **name strings** are transcribed from
-/// mdledit's `ReturnClassificationName` and are pending re-derivation; see
-/// `docs/src/legal.md`.
+/// indexed by a retail `chitin.key`.
+///
+/// The **name strings** cannot be attested, and that is a finding rather than
+/// an outstanding task. `swkotor.exe` carries no ASCII name for any
+/// classification bit: no `classification` string anywhere, no adjacent table
+/// of eight names, and the individual words that do occur all belong to
+/// unrelated subsystems. The ASCII model parser recognises four keywords and
+/// none of them is this. So the names are tool-side vocabulary with no
+/// engine-side term to compare against, and re-derivation from this binary is
+/// not available. See `docs/src/legal.md`.
 const CLASSIFICATIONS: &[(u8, &str)] = &[
     (0, "other"),
     (1, "effect"),

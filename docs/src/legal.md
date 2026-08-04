@@ -41,9 +41,9 @@ This list is the result of sweeping every reference to mdledit, kotorblender, re
 
 | Project | What was taken | Where it lives |
 |---|---|---|
-| **mdledit** | The eight classification name strings, from `ReturnClassificationName` | `mdl/ascii_names.rs` |
-| **mdledit** | The inverted-counter formula, from `asciipostprocess.cpp` | `mdl/mod.rs` and `models/mesh_derived_fields.md` |
-| **mdledit** | The mesh write-order sequence, from `binarywrite.cpp` | `models/mesh_derived_fields.md` |
+| **mdledit** | The eight classification name strings, from `ReturnClassificationName` | `mdl/ascii_names.rs` -- **unattestable, see below** |
+| ~~mdledit~~ | ~~The inverted-counter formula~~ | **Removed.** Re-derived from the corpus, which also showed the borrowed version wrong above counter 299. |
+| ~~mdledit~~ | ~~The mesh write-order sequence~~ | **Removed.** Re-derived from the corpus, which agrees and adds a contiguity claim the borrowed version did not make. |
 | **kotorblender** | Identifier names used as our own field names: `off_saber_verts`, `off_saber_uv`, `off_saber_normals`, `inv_count1`, `inv_count2` | `mdl/types.rs`, `mdl/reader.rs`, `mdl/mod.rs` |
 | **reone** | The saber-segment constants cited when establishing the fixed 176-vertex blade | `mdl/mod.rs` |
 
@@ -51,7 +51,11 @@ This list is the result of sweeping every reference to mdledit, kotorblender, re
 
 ### The three projects are in different positions
 
-**mdledit** (by bead-v, [source](https://bitbucket.org/bead-v/mdledit/src/master/)) states no licence at all: no licence file, and no licence text in any source header. We are not treating that silence as a grant, and it cannot be settled upstream either, since the author has been out of contact for years. The values concerned are facts about the KotOR MDL format rather than anything mdledit invented, but we would rather remove a dependency than reason our way to a comfortable conclusion about someone else's work. **Re-derivation is the only remedy available for these three items**, and it is the plan, flagged in the code at the point of use.
+**mdledit** (by bead-v, [source](https://bitbucket.org/bead-v/mdledit/src/master/)) states no licence at all: no licence file, and no licence text in any source header. We are not treating that silence as a grant, and it cannot be settled upstream either, since the author has been out of contact for years. The values concerned are facts about the KotOR MDL format rather than anything mdledit invented, but we would rather remove a dependency than reason our way to a comfortable conclusion about someone else's work.
+
+Two of the three items have since been removed by re-deriving them from the retail model corpus, which is the remedy this note called for. Re-derivation earned its keep on the first: the borrowed formula turned out to be wrong above a counter of 299, so what looked like a provenance chore was also a defect.
+
+**The remaining item cannot be removed the same way, and the reason is a fact about the engine rather than a shortage of effort.** `swkotor.exe` carries no ASCII name for any classification bit -- no such string anywhere, no adjacent table of eight, and the words that do occur belong to unrelated subsystems. So these eight strings are tool-side vocabulary with nothing on the engine side to compare them against. Re-derivation from this binary is not available, in either direction: not corroboration, not a discrepancy. The numeric values and their bit semantics are independently ours, attested against retail models; only the human-readable names are borrowed, and they are unattestable rather than pending.
 
 **kotorblender** and **reone** are the opposite case, and the reasoning above does not carry over to them. Both publish terms. reone is GPL-3.0. KotorBlender exists as two maintained forks: [ndixUR's](https://github.com/ndixUR/kotorblender), carrying GPL-2.0-or-later inherited from NeverBlender, and [seedhartha's](https://github.com/seedhartha/kotorblender), GPL-3.0-or-later. Our citations do not record which fork was read, and that is worth fixing, though it does not change the outcome: every one of those licences is compatible with this project's own GPL-3.0-or-later.
 

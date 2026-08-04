@@ -122,6 +122,11 @@ fn obfuscate_for_game(clean_payload: &[u8], wav_type: WavType) -> Vec<u8> {
     match wav_type {
         WavType::Standard => clean_payload.to_vec(),
         WavType::Sfx => {
+            // Deliberately asymmetric with the reader, which no longer
+            // requires this prefix because the engine does not either. We
+            // still emit it: every retail SFX carries it, so writing it keeps
+            // our output comparable with shipped files, and other tools do
+            // key on it even though the game does not.
             let mut out = Vec::with_capacity(SFX_HEADER_SIZE + clean_payload.len());
             out.resize(SFX_HEADER_SIZE, 0);
             out[0..4].copy_from_slice(&SFX_MAGIC);

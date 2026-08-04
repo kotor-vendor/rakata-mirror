@@ -5,7 +5,7 @@ use std::io::Read;
 use super::{
     binary, Wav, WavEncodingCode, WavError, WavType, WavWaveMetadata, WavWrapperKind,
     DATA_CHUNK_ID, FMT_CHUNK_ID, MP3_IN_WAV_HEADER_SIZE, MP3_IN_WAV_RIFF_SIZE, RIFF_MAGIC,
-    SFX_HEADER_SIZE, SFX_MAGIC, VO_HEADER_SIZE, WAVE_MAGIC,
+    SFX_HEADER_SIZE, VO_HEADER_SIZE, WAVE_MAGIC,
 };
 
 /// Reads WAV data from a reader.
@@ -52,10 +52,6 @@ fn detect_wrapper(bytes: &[u8]) -> (WavWrapperKind, usize) {
         return (WavWrapperKind::Standard, 0);
     }
 
-    if bytes.starts_with(&SFX_MAGIC) {
-        return (WavWrapperKind::SfxHeader, SFX_HEADER_SIZE);
-    }
-
     if bytes.starts_with(&RIFF_MAGIC) {
         if bytes.len() >= VO_HEADER_SIZE + 4
             && bytes[VO_HEADER_SIZE..VO_HEADER_SIZE + 4] == RIFF_MAGIC
@@ -68,6 +64,21 @@ fn detect_wrapper(bytes: &[u8]) -> (WavWrapperKind, usize) {
                 return (WavWrapperKind::Mp3InWav, MP3_IN_WAV_HEADER_SIZE);
             }
         }
+
+        return (WavWrapperKind::Standard, 0);
+    }
+
+    // No `RIFF` at the start, so the engine's remaining test is positional
+    // rather than a signature match: it seeks to `SFX_HEADER_SIZE` and
+    // requires `RIFF` there, rejecting the file only if that also fails. It
+    // never examines the wrapper's own bytes, and the `FF F3 60 C4` prefix
+    // every retail SFX carries appears nowhere in the executable. Matching on
+    // that prefix instead, as this reader used to, refuses files the engine
+    // accepts.
+    if bytes.len() >= SFX_HEADER_SIZE + 4
+        && bytes[SFX_HEADER_SIZE..SFX_HEADER_SIZE + 4] == RIFF_MAGIC
+    {
+        return (WavWrapperKind::SfxHeader, SFX_HEADER_SIZE);
     }
 
     (WavWrapperKind::Standard, 0)
@@ -183,7 +194,7 @@ mod tests {
     use crate::binary::{DecodeBinary, EncodeBinary};
     use crate::wav::{
         write_wav_to_vec, write_wav_to_vec_with_options, WavAudioFormat, WavEncoding, WavWriteMode,
-        WavWriteOptions,
+        WavWriteOptions, SFX_MAGIC,
     };
 
     fn sample_wave() -> Wav {
@@ -242,6 +253,32 @@ mod tests {
         assert_eq!(parsed.wav_type, WavType::Sfx);
         assert_eq!(parsed.audio_format, WavAudioFormat::Wave);
         assert_eq!(parsed.data, wav.data);
+    }
+
+    #[test]
+    fn wrapped_sfx_is_detected_without_the_vanilla_prefix() {
+        // The engine finds a wrapped file by seeking to the fixed offset and
+        // requiring RIFF there, never by matching the prefix. A file with a
+        // different wrapper is one the game loads and this reader used to
+        // refuse, so the prefix must not be the gate.
+        let mut wav = sample_wave();
+        wav.wav_type = WavType::Sfx;
+        let mut bytes = write_wav_to_vec(&wav).expect("write game WAV");
+        bytes[0..4].copy_from_slice(b"\x00\x11\x22\x33");
+        assert!(!bytes.starts_with(&SFX_MAGIC));
+
+        let parsed = read_wav_from_bytes(&bytes).expect("read SFX WAV with a foreign prefix");
+        assert_eq!(parsed.wav_type, WavType::Sfx);
+        assert_eq!(parsed.data, wav.data);
+    }
+
+    #[test]
+    fn a_file_with_riff_nowhere_is_not_treated_as_wrapped() {
+        // The negative half of the same rule: no RIFF at the start and none at
+        // the wrapper offset either means the file is not a wrapped SFX.
+        let bytes = vec![0u8; SFX_HEADER_SIZE + 64];
+        let err = read_wav_from_bytes(&bytes);
+        assert!(err.is_err(), "a file with no RIFF anywhere must not parse");
     }
 
     #[test]

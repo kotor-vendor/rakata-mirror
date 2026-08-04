@@ -43,6 +43,12 @@ pub(super) const RIFF_MAGIC: [u8; 4] = *b"RIFF";
 pub(super) const WAVE_MAGIC: [u8; 4] = *b"WAVE";
 pub(super) const FMT_CHUNK_ID: [u8; 4] = *b"fmt ";
 pub(super) const DATA_CHUNK_ID: [u8; 4] = *b"data";
+/// The four bytes every retail SFX wrapper opens with.
+///
+/// Write-side only. The engine never tests for this constant -- it appears
+/// nowhere in the executable -- and detects a wrapped file positionally
+/// instead, so the reader must not gate on it. See
+/// `docs/src/formats/audio/wav.md`.
 pub(super) const SFX_MAGIC: [u8; 4] = [0xFF, 0xF3, 0x60, 0xC4];
 pub(super) const SFX_HEADER_SIZE: usize = 470;
 pub(super) const VO_HEADER_SIZE: usize = 20;

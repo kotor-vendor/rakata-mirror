@@ -20,26 +20,41 @@ The binary implementation of the Walkmesh is entirely designed to be dumped stra
 
 A 136-byte header, then nine data blocks, each located by its own offset out of that header. The blocks are contiguous in practice but nothing requires it, since every one is addressed independently.
 
-| Block | Entry size | Located by |
+| Block | Element | Located by |
 |---|---|---|
-| **Vertices** | 12 bytes | `vertex_offset`, counted by `vertex_count` |
-| **Face indices** | 12 bytes | `face_indices_offset`, counted by `face_count` |
-| **Face materials** | 4 bytes | `materials_offset`, `face_count` again |
-| **Face normals** | 12 bytes | `normals_offset`, `face_count` |
-| **Planar distances** | 4 bytes | `planar_distances_offset`, `face_count` |
-| **AABB nodes** | 44 bytes | `aabb_offset`, counted by `aabb_count` (see below) |
-| **Adjacency** | 12 bytes | `adjacency_offset`, counted by `adjacency_count` |
-| **Edge transitions** | 8 bytes | `edges_offset`, counted by `edge_count` |
-| **Perimeters** | 4 bytes | `perimeters_offset`, counted by `perimeter_count` |
+| **Vertices** | `3 × f32` (12 B) -- a position | `vertex_offset`, counted by `vertex_count` |
+| **Face indices** | `3 × u32` (12 B) -- vertex indices, **zero-based** | `face_indices_offset`, counted by `face_count` |
+| **Face materials** | `u32` (4 B) -- a `surfacemat.2da` row | `materials_offset`, `face_count` again |
+| **Face normals** | `3 × f32` (12 B) | `normals_offset`, `face_count` |
+| **Planar distances** | `f32` (4 B) | `planar_distances_offset`, `face_count` |
+| **AABB nodes** | 44-byte record, laid out below | `aabb_offset`, counted by `aabb_count` |
+| **Adjacency** | `3 × i32` (12 B), laid out below | `adjacency_offset`, counted by `adjacency_count` |
+| **Edge transitions** | `u32` + `i32` (8 B), laid out below | `edges_offset`, counted by `edge_count` |
+| **Perimeters** | `u32` (4 B) | `perimeters_offset`, counted by `perimeter_count` |
+
+Face vertex indices are zero-based, which is measurable rather than assumed: across every walkmesh in `chitin.key` carrying geometry, the largest index in the block is exactly one below the file's `vertex_count`, never equal to it and never negative.
 
 Note that one `face_count` sizes four separate blocks. Indices, materials, normals and planar distances are parallel arrays over the same faces rather than independent tables.
 
-#### Adjacency (12 bytes each) and edge transitions (8 bytes each)
+#### Adjacency and edge records
 
-| Record | Layout | Sentinel |
-|---|---|---|
-| **Adjacency** | 3 × `i32`, one slot per edge of a face | `-1` for "no neighbour" |
-| **Edge transition** | 2 × `i32`: an edge index, then a transition target | `-1` in field 1 for "no transition" |
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| **Adjacency record** | | 12 bytes | One per walkable face, three slots, one per edge |
+| `0x00` | slot 0 | `i32` | See below -- **not a face index** |
+| `0x04` | slot 1 | `i32` | |
+| `0x08` | slot 2 | `i32` | |
+| **Edge record** | | 8 bytes | One per mesh-boundary edge |
+| `0x00` | `index` | `u32` | An adjacency slot index. Never negative in any file measured. |
+| `0x04` | `transition` | `i32` | Destination room index, or `-1` for none. **The sentinel lives only here.** |
+
+The edge record is not the two signed ints this page used to imply. The first field is a plain array position that the engine treats as unsigned; only the second carries a sentinel.
+
+**An adjacency slot stores an edge-slot index, not a face index.** Any value other than the sentinel is divided by three to obtain the face, so a consumer reading it directly as a face index is off by a factor of three. `-1` means the edge has no neighbour, and the engine compares it as signed and passes it through unchanged rather than converting it.
+
+**A `-1` result terminates a walk rather than skipping it.** The caller that consumes an adjacency lookup treats reaching `-1` as arriving at the mesh boundary and stops there. A reader that treats it as "no neighbour on this edge, try the next" produces a different traversal from the engine's.
+
+**The edge block has exactly one record per `-1` adjacency slot.** That holds in every walkmesh in `chitin.key` that carries adjacency data, with no exception, and every edge `index` field points inside the adjacency slot space. So the block is not a free-standing list: it is an annotation on precisely the edges where the mesh stops, saying which room lies beyond each one.
 
 > [!WARNING]
 > **`adjacency_count` counts *walkable* faces, not all faces, and the index space follows**
@@ -47,7 +62,21 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 >
 > Measured across the base archives, `adjacency_count` equals the walkable-face count in almost every walkmesh, and where it does not every face is walkable so the two readings coincide. Every adjacency entry is in range, with `-1` the only negative value that occurs anywhere.
 >
-> An edge transition's first field indexes the same space and is **unique within a file** in every mesh carrying them, so it names one specific perimeter edge rather than repeating. Its second field is `-1` in most entries and a small integer in `[0, 11]` in the rest.
+> An edge record's `index` field indexes the same space and is **unique within a file** in every mesh carrying them, so it names one specific boundary edge rather than repeating. Its `transition` is `-1` in most entries and a small non-negative room index in the rest.
+>
+> The bounds check is confirmed at the instruction level rather than inferred from file structure: the engine's adjacency lookup bounds-checks its entry against `face_count` while indexing an array sized by `adjacency_count`. Its caller separately checks a different index against `face_count` before indexing a `face_count`-sized array, which is correct, so this is one specific routine checking the wrong count rather than a general confusion about which count governs what.
+
+> [!WARNING]
+> **A non-sentinel `transition` is used as a room index with no bounds check**
+> When the direct-line test finds a `transition` other than `-1`, it uses that value immediately to index the area's room array. Nothing validates it. The only things standing between an out-of-range value and an out-of-bounds read are the `-1` sentinel and the target room's own null flag.
+>
+> A writer emitting a walkmesh must therefore keep `transition` either at `-1` or inside the room count of the area the mesh belongs to. This is a file-level invariant the format does not enforce and the engine does not check.
+
+> [!NOTE]
+> **The on-disk transitions are what the game trusts, despite appearances**
+> The engine contains a full geometric edge-matching routine that walks both rooms' edges, matches endpoints within a small tolerance, and writes fresh `transition` values keyed by load order rather than read from any file. It is called for every room pair on every area load, which makes "the on-disk values are recomputed at runtime" a reasonable first reading.
+>
+> It is wrong, and it is worth recording so nobody re-derives it. The whole body is gated on a flag that the binary load path sets and only the text loader clears. Every retail walkmesh takes the binary path, so for shipped content that recompute is dead code. The flag is a load-source discriminator, not an "adjacency already computed" marker.
 
 **Which materials are walkable** comes from `surfacemat.2da`'s `walk` column, which this page previously cited without giving. Read from a retail install, the walkable ids are `1, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 18` and `30`, out of 31 rows.
 

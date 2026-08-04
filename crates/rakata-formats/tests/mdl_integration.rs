@@ -1490,11 +1490,72 @@ fn make_mesh_node(name: &str) -> MdlNode {
     }
 }
 
+fn flat_mesh_tree(n: usize) -> MdlNode {
+    MdlNode {
+        name: "root".into(),
+        parent_index: None,
+        children: (0..n).map(|i| make_mesh_node(&format!("m{i}"))).collect(),
+        position: [0.0; 3],
+        rotation: [1.0, 0.0, 0.0, 0.0],
+        node_data: MdlNodeData::Base,
+        controllers: vec![],
+        orphan_controller_data: vec![],
+        header_padding_02: [0; 2],
+        header_padding_06: [0; 2],
+    }
+}
+
+/// The region where the derived function and the formula it replaced disagree.
+///
+/// They agree for every counter below 300, which is why the earlier tests
+/// passed against the wrong function: their deepest case was the wrap at 100.
+/// Only a model with at least 300 meshes discriminates.
+#[test]
+fn test_assign_inverted_counters_past_the_divergence() {
+    let mut root = flat_mesh_tree(401);
+    assign_inverted_counters(&mut root);
+    let got: Vec<u32> = root
+        .children
+        .iter()
+        .map(|c| c.node_data.mesh().unwrap().inverted_counter)
+        .collect();
+
+    // Counter 300 and 301 sit inside the run below the 400 checkpoint.
+    assert_eq!(got[299], 300, "counter 300");
+    assert_eq!(got[300], 299, "counter 301");
+    // 400 is a checkpoint, where the value equals the counter.
+    assert_eq!(got[399], 400, "counter 400 is a checkpoint");
+    // 401 opens the next run, below the 800 checkpoint.
+    assert_eq!(got[400], 799, "counter 401");
+
+    // The replaced formula gave 500, 799, 1200 and 1599 at these four.
+    assert_ne!(got[299], 500);
+    assert_ne!(got[399], 1200);
+}
+
+/// `99` is a real gap in the sequence, not an off-by-one.
+#[test]
+fn test_inverted_counter_never_emits_99() {
+    let mut root = flat_mesh_tree(2000);
+    assign_inverted_counters(&mut root);
+    let values: Vec<u32> = root
+        .children
+        .iter()
+        .map(|c| c.node_data.mesh().unwrap().inverted_counter)
+        .collect();
+    assert!(!values.contains(&99), "99 is never produced");
+
+    let mut sorted = values.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(sorted.len(), values.len(), "values must be distinct");
+}
+
 #[test]
 fn test_assign_inverted_counters_single() {
     let mut root = make_mesh_node("root");
     assign_inverted_counters(&mut root);
-    // counter=1: quo=0, mod=1 => 2^0 * 100 - 1 + 0*100 - 1 = 100 - 1 - 1 = 98
+    // The first run descends from 98, so counter 1 yields 98.
     assert_eq!(
         root.node_data.mesh().unwrap().inverted_counter,
         98,

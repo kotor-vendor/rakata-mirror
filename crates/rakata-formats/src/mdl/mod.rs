@@ -1149,53 +1149,67 @@ impl EncodeBinary for Mdl {
     }
 }
 
-/// Assign inverted counter values to all mesh nodes in DFS tree order.
+/// Assigns the per-mesh sequence value to every mesh node in DFS tree order.
 ///
-/// The inverted counter is a mesh sequence value stored at CExoArrayList
-/// offset +0xC8. It uses an "inverted" numbering scheme where values count
-/// down within each group of 100. Saber nodes consume two increments (one
-/// for each GL pool).
+/// The value is stored at CExoArrayList offset `+0xC8`. Its shape is a set of
+/// checkpoints at `100 x 2^k`, where the value equals the counter, separated
+/// by runs that descend between them.
 ///
-/// This function is for newly constructed models. Binary-parsed models
-/// already have their `inverted_counter` fields populated from the file.
-///
-/// Formula transcribed from mdledit `asciipostprocess.cpp:1024`, pending
-/// re-derivation; see `docs/src/legal.md`:
 /// ```text
-/// quo = mesh_counter / 100
-/// mod = mesh_counter % 100
-/// inverted_counter = 2^quo * 100 - mesh_counter
-///                  + (mod != 0 ? quo * 100 : 0)
-///                  + (quo != 0 ? 0 : -1)
+/// // c is the 1-based mesh counter
+/// let mut t = 100;
+/// while t < c { t *= 2; }
+/// match c {
+///     _ if c == t => c,          // checkpoint
+///     _ if t == 100 => 99 - c,   // first run, the special case
+///     _ => t + t / 2 - c,
+/// }
 /// ```
 ///
-/// See `docs/src/formats/models/mesh_derived_fields.md` "1.5 index_buffer_pools / Inverted Counter" for full documentation.
+/// Derived from the retail corpus rather than borrowed. It reproduces every
+/// stored value on the deepest unambiguous model and on every model whose
+/// counter is recoverable, it is injective over the range tested, and it
+/// never emits `99` -- the first run descends to zero and the first
+/// checkpoint is `100`, so that gap is real rather than a rounding artefact.
+///
+/// A formula transcribed from mdledit previously stood here. It agrees up to
+/// counter 299 and is wrong at every counter after, which only shows on
+/// models large enough to reach 300.
+///
+/// **Saber meshes are skipped entirely.** They write none of the three
+/// single-`u32` blocks this value belongs to, so they take no counter and
+/// consume no increment. An earlier version gave them two.
+///
+/// This is for newly constructed models. Binary-parsed models keep the value
+/// the file carried, which matters because the mapping from mesh ordinal to
+/// counter is **not recoverable from the file** -- see
+/// `docs/src/formats/models/mesh_derived_fields.md` "1.5 index_buffer_pools /
+/// Inverted Counter".
 pub fn assign_inverted_counters(root: &mut MdlNode) {
     fn compute_inverted(counter: u32) -> u32 {
-        let quo = counter / 100;
-        let modv = counter % 100;
-        let base = (1u32 << quo).saturating_mul(100);
-        let result = base.wrapping_sub(counter);
-        let result = if modv != 0 {
-            result.wrapping_add(quo.saturating_mul(100))
+        let mut checkpoint = 100u32;
+        while checkpoint < counter {
+            checkpoint = checkpoint.saturating_mul(2);
+        }
+        if counter == checkpoint {
+            counter
+        } else if checkpoint == 100 {
+            // The first run is the special case: it descends 98..0 and the
+            // value 99 is never produced.
+            99 - counter
         } else {
-            result
-        };
-        if quo != 0 {
-            result
-        } else {
-            result.wrapping_sub(1)
+            checkpoint + checkpoint / 2 - counter
         }
     }
 
     fn walk(node: &mut MdlNode, counter: &mut u32) {
-        if let Some(mesh) = node.node_data.mesh_mut() {
-            *counter += 1;
-            mesh.inverted_counter = compute_inverted(*counter);
-
-            // Saber nodes consume a second increment.
-            if matches!(node.node_data, types::MdlNodeData::Saber(_)) {
+        // A saber mesh writes none of the blocks this value indexes, so it
+        // takes no counter and advances nothing.
+        let is_saber = matches!(node.node_data, types::MdlNodeData::Saber(_));
+        if !is_saber {
+            if let Some(mesh) = node.node_data.mesh_mut() {
                 *counter += 1;
+                mesh.inverted_counter = compute_inverted(*counter);
             }
         }
         for child in &mut node.children {

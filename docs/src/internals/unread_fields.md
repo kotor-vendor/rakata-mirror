@@ -24,24 +24,28 @@ A string search that finds nothing is only as good as its ability to find someth
 
 ## DLG: `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`
 
-A corpus scan of vanilla `.dlg` files turns up five fields present and carrying real values that no loader function ever reads. This isn't inferred from tracing every call site -- it's confirmed directly: `CResGFF::ReadField*` always takes the field's name as a literal string argument, and none of these five label strings, `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`, exist anywhere in the compiled binary at all (verified against a working string search that does find neighboring labels like `VO_ResRef` and `DisplayInactive`). A field whose name string doesn't exist in the binary cannot be read by any code path, so this is a stronger result than "untraced" -- these fields are structurally inert at runtime, full stop.
+A scan of every `.dlg` in `chitin.key` and the module RIM archives turns up five fields present and carrying real values that no loader function ever reads. This isn't inferred from tracing every call site -- it's confirmed directly: `CResGFF::ReadField*` always takes the field's name as a literal string argument, and none of these five label strings, `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`, exist anywhere in the compiled binary at all (verified against a working string search that does find neighboring labels like `VO_ResRef` and `DisplayInactive`). A field whose name string doesn't exist in the binary cannot be read by any code path, so this is a stronger result than "untraced" -- these fields are structurally inert at runtime, full stop.
 
 Because none of the five is ever handed to a reader, the usual "what happens when the field is absent" question doesn't apply to them the way it does to fields the engine actually reads: there's no default-substitution logic and no carried-over-value behavior to describe, because there's no reader code path to hit in the first place. Presence or absence in the file makes no difference to engine state.
 
-| Field | Where it appears |
-|---|---|
-| `NumWords` | Most entries and replies |
-| `VO_ID` | Most nodes |
-| `IsChild` | Links |
-| `Comment` | Nodes |
-| `LinkComment` | Links |
+Measured over every `.dlg` in `chitin.key` and the module RIM archives, which is where all of them live -- the static ERFs and the save corpus contain none. Prevalence is given per distinct resref, since a handful of dialogues ship in more than one archive.
+
+| Field | Struct | Carried by |
+|---|---|---|
+| `NumWords` | Entries and replies | **Every dialogue**, without exception |
+| `Comment` | Nodes | **Every dialogue**, without exception |
+| `VO_ID` | Nodes | Every dialogue |
+| `IsChild` | Links | About nine in ten |
+| `LinkComment` | Links | About half |
+
+`NumWords` and `Comment` are on every single file rather than "most", which is worth stating plainly: a reader will meet them universally, and a writer that drops them produces something no shipped dialogue resembles.
 
 What each field appears to be, going by name and by the patterns already documented for other formats in this codebase:
 
 - **`NumWords`**: reads like toolset-computed word-count metadata (translation/VO-scheduling bookkeeping), never read back by the engine. No word-counting logic over `Text` exists anywhere in the binary either, so it isn't silently recomputed and re-verified on load -- it's pure dead round-trip data.
 - **`VO_ID`**: reads like an authoring-side lookup key into an external voice-over production database, distinct from the engine's own `VO_ResRef` playback resref. Never consumed by the runtime.
 - **`Comment`**: the same dead-authoring-metadata pattern already documented for UTC and UTD's `Comment` fields, just more absolute here -- those formats at least read the field into an unused struct member; DLG's loader doesn't reference the string at all.
-- **`IsChild`** and **`LinkComment`**: the corpus counts line up exactly (`LinkComment` present in exactly the 542 files where `IsChild` carries a value), suggesting the two are one editor-side subsystem rather than independent fields. This can't be confirmed or refuted from the compiled engine, though, because the runtime loader never parses either field on any struct -- not the node, not the link-entry struct, nowhere. Whatever relationship they have is entirely a property of the original toolset's `.dlg` authoring format, invisible to and unenforced by the shipped game.
+- **`IsChild`** and **`LinkComment`**: the two are **set-equal**, and that is the strongest correlation in this document. `LinkComment` is present in exactly the dialogues where `IsChild` is **non-zero** -- checked in both directions, with no dialogue carrying one without the other, in every population and whether counted per file or per distinct resref. The non-zero part is load-bearing rather than incidental phrasing: `IsChild` is *present* far more often than it is non-zero, and the several hundred dialogues carrying an `IsChild` of `0` carry no `LinkComment` either. A correlation stated against presence would be false. It suggests the two are one editor-side subsystem rather than independent fields. This can't be confirmed or refuted from the compiled engine, though, because the runtime loader never parses either field on any struct -- not the node, not the link-entry struct, nowhere. Whatever relationship they have is entirely a property of the original toolset's `.dlg` authoring format, invisible to and unenforced by the shipped game.
 
 None of the five is modelled by [`rakata_generics::Dlg`](/rakata/api/rakata_generics/dlg/), which is the projection rule working as intended: a typed view carries what the engine reads at that path, so a field with no reader has nothing to project. The consequence for tooling is that a Rakata round trip drops all five. That is deliberate rather than an oversight, and it is the sort of thing worth knowing before pointing the library at somebody's dialogue mod.
 

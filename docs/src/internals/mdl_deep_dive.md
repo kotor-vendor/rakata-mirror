@@ -109,7 +109,7 @@ Two fields deserve special mention:
 > [!NOTE]
 > **The table above is the loaded struct, not the file.** `Reset` relocates pointers and populates fields that carry nothing on disk, so several offsets legitimately read differently in the two forms -- `+0x4C` holds a plain `2` in the file and `GetType() | 0x80` in memory, and `+0x00`, `+0x04` and `+0x48` are meaningless until load. The on-disk map lives in `crates/rakata-formats/src/mdl/mod.rs`. Comparing the two without tracking which moment each describes invents contradictions; the `char[36]` error above was a real one precisely because a string's length does not change between disk and memory.
 >
-> Two rows here cannot be checked against files. `+0xAC` is zero in every vanilla model, which is consistent with a runtime-populated field but means no file can confirm what it holds. And the radius "default 7.0" is a distribution rather than an observed default: retail models carry 7.0 in about four fifths of cases, 40.0 in the rest, and one model carries 13000.0.
+> Two rows here cannot be checked against files. `+0xAC` is zero in every model indexed by a retail `chitin.key`, which is consistent with a runtime-populated field but means no file can confirm what it holds. And the radius "default 7.0" is a distribution rather than an observed default: about four models in five carry 7.0, nearly all the rest carry 40.0, and exactly one carries 13000.0.
 
 ## The node tree
 
@@ -123,7 +123,7 @@ All node types begin with the same 80-byte header:
 |--------|------|------------------------------|-------------------------------------------------|
 | +0x00  | u16  | `node_type`                  | Flag bitmask. Drives type dispatch.             |
 | +0x02  | u16  | `node_id`                    | Sequential `0..N-1`.                            |
-| +0x04  | u16  | `node_id_dup`                | Identical copy of `node_id`. Never read.        |
+| +0x04  | u16  | `name_index`                 | Index into the model's name table. See below.   |
 | +0x06  | u16  | padding                      | Always zero.                                    |
 | +0x08  | u32  | name pointer                 | Relocated. Points into the string table.        |
 | +0x0C  | u32  | parent pointer               | Relocated if non-zero.                          |
@@ -133,7 +133,13 @@ All node types begin with the same 80-byte header:
 | +0x38  | 12   | controller keys array        | CExoArrayList of `NewController` (16B each).    |
 | +0x44  | 12   | controller data array        | CExoArrayList of float (packed key data).       |
 
-The two bytes at +0x04 are a redundant duplicate of `node_id` -- identical to +0x02 across 209 nodes in four vanilla files, zero mismatches. No known engine function reads it. Best guess: legacy field or exporter artifact. It's preserved for round-trip fidelity but has no semantic meaning.
+> [!WARNING]
+> **`+0x04` is the name index, and this page used to say otherwise**
+> It was recorded here as a redundant duplicate of `node_id`, on the evidence of a four-file sample in which the two agreed on every node. Widening that to every node in every model indexed by a retail `chitin.key`, they disagree in roughly one node in six. The sample was clean by luck.
+>
+> What settles the replacement is not that `+0x04` looks like a name index but that it behaves as one without exception: it is always less than the model's `name_count`, and it resolves through the name-offsets array to a NUL-terminated string in every node measured. Those two tests are weak on their own, since the always-zero `+0x06` would pass them too; it is the divergence from `node_id` that rules out the old reading.
+>
+> The war stories section further down already stated the correct layout, so the page was contradicting itself and this table was the wrong half. Our reader was never affected -- it used the field for name lookup throughout, under a misleading name that has since been corrected.
 
 A few conventions worth noting:
 
@@ -195,7 +201,7 @@ Verified via `ParseNode`'s `operator_new(size)` calls and Ghidra struct definiti
 
 **Reference (0x011)** carries just two fields in 36 extra bytes: a 32-byte `ref_model` name and a 4-byte `reattachable` flag. Both inline (no pointers to relocate).
 
-**Trigger (0x401)** -- the decompiled `ResetMdlNode` explicitly returns void without calling any reset function for this type. In practice it appears to be unused in shipping content.
+**Trigger (0x401)** -- the decompiled `ResetMdlNode` explicitly returns void without calling any reset function for this type. It is also **unattested**: counted across every node in every model indexed by a retail `chitin.key`, it has zero instances, which makes it the third such type beside camera (`0x009`) and anim mesh (`0x0A1`).
 
 ### Light (0x003)
 
@@ -275,7 +281,7 @@ Note that **vertex colours have no flag bit**. Their presence is signalled by th
 | 5    | +0x118       | UV3               | Structural: `tverts2`                              |
 | 6    | +0x11C       | UV4               | Structural: `tverts3`                              |
 | 7    | +0x120       | tangent space     | Filled by `CalculateTangentSpaceBasis`            |
-| 8–10 | +0x124..+0x12C | reserved       | Always `-1` across 215 surveyed vanilla meshes    |
+| 8–10 | +0x124..+0x12C | reserved       | `-1` in every mesh of every model in `chitin.key` |
 
 > [!NOTE]
 > **Vertex colour alpha is unused** (confirmed 2026-04-04). `LightPartTriMesh` reads only bytes [0], [1], [2] (RGB). Byte [3] is stored but never read. The rendered output hardcodes alpha to `0xFF`. The fourth byte exists purely for alignment.

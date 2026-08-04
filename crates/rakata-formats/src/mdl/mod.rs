@@ -362,8 +362,15 @@ pub(crate) const EMITTER_EXTRA_SIZE: usize = 0xE0;
 pub(crate) mod node_offsets {
     /// Node type flags (u16).
     pub const FLAGS: usize = 0x00;
-    /// Node index (u16) used for name lookup.
-    pub const NODE_ID: usize = 0x04;
+    /// Index into the model's name table (u16).
+    ///
+    /// This was called `node_id` and documented as a redundant copy of the
+    /// `u16` at `+0x02`, on a four-file sample where the two happened to
+    /// agree. Across every node in every model indexed by a retail
+    /// `chitin.key` they disagree in roughly one node in six, and this one
+    /// resolves through the name-offsets array to a terminated string every
+    /// time. It is the name index; `+0x02` is the node number.
+    pub const NAME_INDEX: usize = 0x04;
     /// Local position X coordinate (f32).
     pub const POS_X: usize = 0x10;
     /// Orientation quaternion W component (f32). Layout: w, x, y, z.
@@ -927,8 +934,8 @@ pub struct MdlNode {
     pub header_padding_02: [u8; 2],
     /// Struct alignment padding from node header +0x06..+0x07 (2 bytes).
     ///
-    /// Always zero in vanilla files. Located between the u16 node_id duplicate
-    /// and the u32 name pointer at +0x08.
+    /// Always zero in vanilla files. Located between the u16 name index at
+    /// +0x04 and the u32 name pointer at +0x08.
     ///
     /// The fields at +0x08 (name pointer) and +0x0C (parent pointer) are
     /// relocated pointers handled by the writer; they are not stored here.

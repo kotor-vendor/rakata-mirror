@@ -274,7 +274,7 @@ fn read_mdl_from_cursor<R: Read + Seek>(
     {
         let ar_offset = checked_to_usize(off_anim_root_raw, "off_anim_root")?;
         if ar_offset + 6 <= bytes.len() {
-            let name_idx = usize::from(read_u16(bytes, ar_offset + node_offsets::NODE_ID)?);
+            let name_idx = usize::from(read_u16(bytes, ar_offset + node_offsets::NAME_INDEX)?);
             if name_idx < names.len() {
                 Some(names[name_idx].clone())
             } else {
@@ -580,7 +580,7 @@ fn read_anim_node(bytes: &[u8], offset: usize, names: &[String]) -> Result<MdlAn
     let node_number = read_u16(bytes, offset + 0x02)?;
 
     // +0x04: name_index - index into the model's name table.
-    let name_index = usize::from(read_u16(bytes, offset + node_offsets::NODE_ID)?);
+    let name_index = usize::from(read_u16(bytes, offset + node_offsets::NAME_INDEX)?);
     let name = if name_index < names.len() {
         names[name_index].clone()
     } else {
@@ -666,7 +666,7 @@ fn read_node(
     let mut header_padding_02 = [0u8; 2];
     header_padding_02.copy_from_slice(&bytes[offset + 0x02..offset + 0x04]);
 
-    let node_id = usize::from(read_u16(bytes, offset + node_offsets::NODE_ID)?);
+    let name_index = usize::from(read_u16(bytes, offset + node_offsets::NAME_INDEX)?);
 
     let mut header_padding_06 = [0u8; 2];
     header_padding_06.copy_from_slice(&bytes[offset + 0x06..offset + 0x08]);
@@ -708,10 +708,10 @@ fn read_node(
         "controller_data_count",
     )?;
 
-    let name = if node_id < names.len() {
-        names[node_id].clone()
+    let name = if name_index < names.len() {
+        names[name_index].clone()
     } else {
-        format!("Node_{}", node_id)
+        format!("Node_{}", name_index)
     };
 
     // Read controllers using shared helper.
@@ -823,7 +823,7 @@ fn read_node(
                 bytes,
                 child_ptr,
                 names,
-                u16::try_from(node_id).ok(),
+                u16::try_from(name_index).ok(),
                 child_end_hint,
                 mdx_infos,
                 dfs_mesh_counter,

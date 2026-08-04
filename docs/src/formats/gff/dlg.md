@@ -29,7 +29,7 @@ Rakata maps a Dialogue into the `rakata_generics::Dlg` struct. The struct's Rust
 
 The following documents the engine's exact load sequence and field requirements for `.dlg` files mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSDialog::LoadDialog` (`0x005a2ae0`), cascading through `LoadDialogBase` (`0x0059f5f0`) and `LoadDialogCamera` (`0x0059eaa0`).)*
+*Read from `CSWSDialog::LoadDialog` (`0x005a2ae0`), cascading through `LoadDialogBase` (`0x0059f5f0`) and `LoadDialogCamera` (`0x0059eaa0`) in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 The `LoadDialog` subroutine processes the root-level conversation configuration before iterating over the heavily nested `EntryList` and `ReplyList`. For each of those conversational nodes, it delegates parsing to `LoadDialogBase` (for text and scripts) and `LoadDialogCamera` (for viewport directions). 
 

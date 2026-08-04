@@ -38,7 +38,7 @@ Rakata maps an Area into the `rakata_generics::Are` struct. The struct's Rustdoc
 
 The following documents the engine's exact load sequence and field requirements for `.are` files mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSArea::LoadArea` at `0x0050e190`.)*
+*Read from `CSWSArea::LoadArea` at `0x0050e190` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 The initial `LoadArea` dispatch branches out to parse the `.are` GFF, `.lyt` layout, `.git` instance tracking, and `.pth` bounds. The engine processes roughly 61 scalar fields, 4 scripts, 3 lists, and a nested minigame struct natively within the `LoadAreaHeader` subroutine.
 

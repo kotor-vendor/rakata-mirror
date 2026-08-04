@@ -26,7 +26,7 @@ Rakata maps a Trigger into the `rakata_generics::Utt` struct. The struct's Rustd
 
 ### Engine Audits & Decompilation
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSTrigger::LoadTrigger` at `0x0058da80`.)*
+*Read from `CSWSTrigger::LoadTrigger` at `0x0058da80` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 #### Structural Load Phasing
 

@@ -158,7 +158,7 @@ A reader should follow the traced meaning rather than the measurement: **start t
 
 The following documents the engine's exact load sequence and field requirements for Binary Walkmeshes mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWCollisionMesh::LoadMeshBinary` at `0x00597120`.)*
+*Read from `CSWCollisionMesh::LoadMeshBinary` at `0x00597120` in `swkotor.exe`. Individual claims below carry their own provenance where it is known.*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

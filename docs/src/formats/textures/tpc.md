@@ -67,7 +67,7 @@ The `rakata-formats` crate provides a formally mapped `Tpc` container that compl
 
 The following documents the engine's exact load sequence for TPC textures mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CAuroraProcessedTexture::ReadProcessedTextureHeader` at `0x0070f590`.)*
+*Read from `CAuroraProcessedTexture::ReadProcessedTextureHeader` at `0x0070f590` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

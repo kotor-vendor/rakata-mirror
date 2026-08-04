@@ -24,7 +24,7 @@ At the raw binary level, `.mdx` data is strictly an interleaved buffer. Variable
 
 The following documents the engine's exact load sequence and structure for `.mdx` interleaved data pipelines mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `InputBinary::Read` (`0x004a1230`) and `InputBinary::ResetMdlNode` (`0x004a0900`).)*
+*Read from `InputBinary::Read` (`0x004a1230`) and `InputBinary::ResetMdlNode` (`0x004a0900`) in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 #### Loading and Lifecycle
 

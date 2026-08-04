@@ -27,7 +27,7 @@ Rakata maps a Placeable into the `rakata_generics::Utp` struct. The struct's Rus
 
 ### Engine Audits & Decompilation
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSPlaceable::LoadPlaceable` at `0x00585670`.)*
+*Read from `CSWSPlaceable::LoadPlaceable` at `0x00585670` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 Because Placeables act as physical junctions for event hooking, they expose a massive suite of script triggers natively. 
 

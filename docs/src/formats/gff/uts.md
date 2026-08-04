@@ -27,7 +27,7 @@ Rakata maps a Sound Object into the `rakata_generics::Uts` struct. The struct's 
 
 ### Engine Audits & Decompilation
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSSoundObject::Load` at `0x005c9040`.)*
+*Read from `CSWSSoundObject::Load` at `0x005c9040` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 Sound Objects represent one of the most streamlined parsers in the engine. They completely lack script triggers and rely almost entirely on mathematically calculating randomized positional matrices and variations natively.
 

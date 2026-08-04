@@ -28,7 +28,7 @@ Rakata maps a Door into the `rakata_generics::Utd` struct. The struct's Rustdocs
 
 The following information documents the engine's exact load sequence and field requirements for `.utd` files mapped from `swkotor.exe`. 
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from the shared field-reading routine `CSWSDoor::LoadDoor` at `0x0058a1f0`; see "Save versus Template Load Paths" below for the actual top-level dispatcher.)*
+*Read from the shared field-reading routine `CSWSDoor::LoadDoor` at `0x0058a1f0`; see "Save versus Template Load Paths" below for the actual top-level dispatcher in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 #### Structural Load Phasing
 

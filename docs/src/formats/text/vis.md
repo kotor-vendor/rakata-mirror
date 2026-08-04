@@ -18,7 +18,7 @@ The `rakata-formats` crate parses raw VIS text blocks into a strongly typed `Vis
 
 The following documents the engine's exact load sequence for Visibility graphs mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `Scene::LoadVisibility` at `0x004568d0`.)*
+*Read from `Scene::LoadVisibility` at `0x004568d0` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

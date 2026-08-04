@@ -27,7 +27,7 @@ Rakata maps a Merchant into the `rakata_generics::Utm` struct. The struct's Rust
 
 Because `.utm` evaluating is structurally straightforward, the engine bypasses heavy memory allocations and maps fields in an incredibly fast iteration.
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSStore::LoadStore` at `0x005c7180`.)*
+*Read from `CSWSStore::LoadStore` at `0x005c7180` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 #### Structural Load Phasing
 

@@ -62,7 +62,7 @@ The `rakata-formats` crate maps SSF files into the `Ssf` structure. It parses th
 
 The following documents the engine's exact load sequence for Sound Set mappings mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSoundSet::GetStrres` at `0x00678820`.)*
+*Read from `CSoundSet::GetStrres` at `0x00678820` in `swkotor.exe`. Individual claims below carry their own provenance where it is known.*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

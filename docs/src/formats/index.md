@@ -15,6 +15,22 @@ Most individual format pages follow the same four-part shape, in the same order:
 >
 > Two consequences follow. An absence is reported **with its scope attached**, because "not present in the archives we read" and "does not occur" are different claims and only the first is ever established this way. And a count is not the way to say it: how many files matched depends on how they were sieved, so exact figures live in the project's out-of-tree measurement notes while the pages state the population in words.
 
+## Provenance
+
+Claims in this manual come from three different places, and they are not equally strong. A page that flattens them into one assurance is worse than one that says which is which, because the reader cannot tell what to re-check. Every Engine Audits section therefore names its **source** and its **provenance level**:
+
+| Level | Means |
+|---|---|
+| **traced** | Read instruction by instruction, in the named function. The strongest thing this manual offers. |
+| **measured** | Checked against real files, with the archives named. |
+| **inferred** | Concluded by comparing decompilations or reasoning across functions, rather than read off one. |
+| **paraphrase** | General knowledge about the format or the compression, not something this binary was observed doing. |
+| **derived, not attested** | Taken from a decompilation of the named function, with the individual rows never separately re-derived. |
+
+That last level is the honest description of most audit tables here, and it is deliberately uncomfortable. It replaced a sentence asserting that the material had been "audited and verified", which could not do that job and was falsified twice: the walkmesh page carried it while recording twelve lines below that two of its own rows were refuted by measurement, and a re-audit of the DDS page found a citation naming the wrong function, an encoding claim that turned out to be two different domains, and an arithmetic formula that appears nowhere in the binary.
+
+**The rows marked "derived, not attested" are the reverse-engineering queue.** DDS was exactly one of those, and re-auditing it returned three defects. A list of claims nobody can attest to is more useful than an inherited assurance nobody can check.
+
 ## Resource Type Codes
 
 Every archive in the game identifies its contents by a numeric type code rather than by a filename extension. [KEY](archives/key.md) and [ERF](archives/erf.md) store it as a `u16`; [RIM](archives/rim.md) and [BIF](archives/bif.md) give the field four bytes and use the low two. **The table is the same everywhere, and nothing but this table connects a code to a format.**

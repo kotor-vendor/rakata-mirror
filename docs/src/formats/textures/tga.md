@@ -96,7 +96,7 @@ The vertical flip is confirmed too, and by looking rather than by parsing: decod
 
 The following documents the engine's exact load sequence for TGA textures mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `ImageReadTGAHeader` at `0x0045e2e0`.)*
+*Read from `ImageReadTGAHeader` at `0x0045e2e0` in `swkotor.exe`. Individual claims below carry their own provenance where it is known.*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

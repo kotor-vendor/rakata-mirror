@@ -28,7 +28,7 @@ Rakata maps an Encounter into the `rakata_generics::Ute` struct. The struct's Ru
 
 The following information documents the engine's exact load sequence and field requirements for `.ute` files mapped from `swkotor.exe`. 
 
-*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from the primary dispatcher `CSWSEncounter::LoadEncounter` at `0x00593830`.)*
+*Read from the primary dispatcher `CSWSEncounter::LoadEncounter` at `0x00593830` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 #### Structural Load Phasing
 

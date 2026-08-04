@@ -37,7 +37,7 @@ The text form (`V2.0`) carries the same logical table with none of this machiner
 
 The following documents the engine's exact load sequence for 2D Arrays mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `C2DA::Load2DArray` at `0x004143b0`.)*
+*Read from `C2DA::Load2DArray` at `0x004143b0` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

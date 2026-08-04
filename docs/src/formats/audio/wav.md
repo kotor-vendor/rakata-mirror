@@ -48,7 +48,7 @@ Every shipping example declares a `riff_size` of 50, putting the payload at byte
 
 The following documents the engine's exact load sequence for audio formats mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CExoSoundInternal::LoadSoundProvider` at `0x005d9140`.)*
+*Read from `CExoSoundInternal::LoadSoundProvider` at `0x005d9140` in `swkotor.exe`. Individual claims below carry their own provenance where it is known.*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

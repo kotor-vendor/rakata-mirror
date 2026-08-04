@@ -51,7 +51,7 @@ Every one of these occurs across a full install's 1,073,460 keyframes, and no va
 
 The following documents the engine's exact load sequence for Lip Synching animations mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CLIP::LoadLip` at `0x0070c590`.)*
+*Read from `CLIP::LoadLip` at `0x0070c590` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

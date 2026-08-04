@@ -27,7 +27,7 @@ Rakata maps a Waypoint into the `rakata_generics::Utw` struct. The struct's Rust
 
 The following documents the engine's exact load sequence and field requirements for `.utw` files mapped from `swkotor.exe`. 
 
-*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWSWaypoint::LoadWaypoint` at `0x005c7f30`.)*
+*Read from `CSWSWaypoint::LoadWaypoint` at `0x005c7f30` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 #### Structural Load Phasing
 

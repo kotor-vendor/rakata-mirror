@@ -63,7 +63,7 @@ Three layers run for every line, in order. A directive matching none of them is 
 
 The following documents the engine's exact load sequence for TXI text configurations mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CAurTextureBasic::ParseField` at `0x00422390`.)*
+*Read from `CAurTextureBasic::ParseField` at `0x00422390` in `swkotor.exe`. Individual claims below carry their own provenance where it is known.*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

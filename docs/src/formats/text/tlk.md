@@ -73,7 +73,7 @@ The entire Talk Table format maps to the `rakata_formats::Tlk` struct. Each entr
 
 The following documents the engine's exact load sequence for Talk Tables mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CTlkFile::ReadHeader` at `0x0041d890` and `CTlkFile::AddFile`.)*
+*Read from `CTlkFile::ReadHeader` at `0x0041d890` and `CTlkFile::AddFile` in `swkotor.exe`. Individual claims below carry their own provenance where it is known.*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

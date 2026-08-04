@@ -97,7 +97,7 @@ There is no length field in the stream, because the uncompressed length already 
 
 The following documents the engine's exact load sequence and field requirements for `.bif` archive headers mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was entirely audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CExoResFile::LoadHeader` (`0x0040d910`) and `CExoResFile::ReadResource` (`0x0040da20`).)*
+*Read from `CExoResFile::LoadHeader` (`0x0040d910`) and `CExoResFile::ReadResource` (`0x0040da20`) in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 #### Archive Initialization (`CExoResFile::LoadHeader`)
 *Mapped from `0x0040d910`.*

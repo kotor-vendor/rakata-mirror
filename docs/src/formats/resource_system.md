@@ -12,7 +12,7 @@ A `ResRef` is the engine's primary resource identifier: a fixed 16-byte buffer u
 
 The following documents how `swkotor.exe` constructs and stores `CResRef` instances.
 
-*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from the constructor family `CResRef::CResRef` at `0x00405ed0`, `0x00405ef0`, `0x00406d60`, `0x00406d80`, `0x00406da0`, and the network read path `CSWMessage::ReadCResRef` at `0x004d6180`.)*
+*Read from the constructor family `CResRef::CResRef` at `0x00405ed0`, `0x00405ef0`, `0x00406d60`, `0x00406d80`, `0x00406da0`, and the network read path `CSWMessage::ReadCResRef` at `0x004d6180` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](index.md#provenance).*
 
 | Engine Rule | Runtime Behavior |
 |---|---|

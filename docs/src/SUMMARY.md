@@ -20,6 +20,7 @@
     - [FAC (Faction Table)](formats/gff/fac.md)
     - [GIT (Game Instance)](formats/gff/git.md)
     - [IFO (Module Info)](formats/gff/ifo.md)
+    - [JRL (Journal)](formats/gff/jrl.md)
     - [UTC (Creature)](formats/gff/utc.md)
     - [UTD (Door)](formats/gff/utd.md)
     - [UTE (Encounter)](formats/gff/ute.md)

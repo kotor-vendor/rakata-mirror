@@ -12,11 +12,9 @@ Architecturally, the `swkotor.exe` engine treats these two files as a single com
 | **Type** | Interleaved Vertex Payload Array |
 | **Rust Reference** | [View `rakata_formats::Mdx` in Rustdocs](/rakata/api/rakata_formats/) |
 
-### Data Model Structure
+### File Layout
 
-Rakata safely consumes the unindexed byte sequences into a typed geometry definition mapped within `rakata_formats::Mdx`. 
-
-At the raw binary level, `.mdx` data is strictly an interleaved buffer. Variables (like positional 3D `XYZ` vectors, Texture Parameter `UV` planes, and light-calculating `Normals`) are sequentially woven directly across the byte stream.
+There is no index and no table of contents. An `.mdx` is one interleaved buffer: each vertex's position, texture coordinates and normal sit next to each other in the stream, and the next vertex follows immediately. Which components a given mesh writes, and therefore how wide one vertex is, comes from the mesh node in the accompanying [`.mdl`](mdl.md) rather than from anything in this file.
 
 ### Engine Audits & Decompilation
 

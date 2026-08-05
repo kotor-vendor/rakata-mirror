@@ -55,10 +55,6 @@ Three layers run for every line, in order. A directive matching none of them is 
 > **An unknown directive is not an error anywhere in the chain**
 > The engine bypasses commands it does not recognise without logging or failing the texture load, as the audit below records. That makes TXI unusually safe to extend and unusually easy to get silently wrong -- a typo'd command name behaves exactly like a command that does nothing, with no diagnostic on either side. The boolean-parsing note further down is the sharpest case of this.
 
-### Data Model Structure
-
-`rakata-formats` inherently pairs TXI payload access alongside its target texture. When querying through `GameVfs`, textures are natively returned as a combined `TextureWithTxiResult` object. This architecture guarantees that the raw graphic bytes and their exact applied TXI rule block are inextricably tracked as a coupled pair throughout the virtual environment.
-
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for TXI text configurations mapped from `swkotor.exe`.

@@ -10,10 +10,6 @@ LIP files provide keyframed facial morph data directly bound to audio streams, i
 | **Type** | Facial Animation Keyframes |
 | **Rust Reference** | [View `rakata_formats::Lip` in Rustdocs](/rakata/api/rakata_formats/lip/) |
 
-### Data Model Structure
-
-The `rakata-formats` crate maps LIP binaries into the `Lip` structure. It extracts the raw 5-byte sequential keyframe array and cleanly projects it into a format that pairs each chronological float timestamp directly with its localized mouth shape.
-
 ### File Layout
 
 Two blocks and no offsets to follow: a 16-byte header, then the keyframe array immediately after it. Nothing in the file points anywhere, because nothing needs to.

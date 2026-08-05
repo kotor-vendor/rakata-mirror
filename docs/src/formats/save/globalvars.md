@@ -10,7 +10,7 @@
 | **Type** | Global Variable Table |
 | **Rust Reference** | Handled by `rakata-save` (mid-refactor). |
 
-### Data Model Structure
+### The Four Global Types
 
 Globals come in **four** types, one for each kind of variable a script can stash between sessions. Each type has its own get/set accessor (the engine's `GetValueBoolean` / `SetValueBoolean`, and the `Number`, `Location`, and `String` variants), so what a type is *for* is what shapes how it is stored and how many of it the engine keeps room for:
 

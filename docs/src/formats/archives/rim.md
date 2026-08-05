@@ -66,13 +66,6 @@ The leanness compared to [ERF](erf.md) is structural rather than cosmetic. An ER
 >
 > Rakata's reader rejects any value that does not fit a `u16`. That remains our own strictness rather than a match for engine behaviour, and now in a specific direction: the engine would have accepted such a file and quietly mangled the type, where we refuse it. Keeping the rejection is the right call, but it is a choice to be stricter, not conformance.
 
-## Data Model Structure
-
-RIM files are a lightweight twin to the `ERF` format, and Rakata treats the pair the same way: separate readers per container, one merged surface per module.
-
-- **Reading one archive:** `rakata_formats::rim::RimIndex` parses the header and entry table once and reads entry bytes on demand. `ErfIndex` is the ERF equivalent. They stay separate types because the tables genuinely differ, even though the job is the same.
-- **Reading a module:** `rakata_extract::CompositeModule` merges a module's `.rim`, `_s.rim`, `_dlg.erf` and `.mod` parts behind one lookup, so a caller asking for a resource never has to know which container answered.
-
 ## Engine Audits & Decompilation
 
 The following information documents the KOTOR engine's exact load sequence and field requirements for genuine `.rim` capsule variants. All behavior was mapped natively from `swkotor.exe` during clean-room reverse engineering.

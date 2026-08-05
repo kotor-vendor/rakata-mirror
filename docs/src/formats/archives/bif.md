@@ -56,12 +56,6 @@ There are no names anywhere in here. A BIF entry knows its own id, type, offset 
 > **The fixed table is a format feature nothing uses**
 > `fixed_count` is `0` in all 26 archives of a full vanilla install, without exception. The engine reads the scalar and then ignores it entirely, as the audit below records: files declaring fixed entries are accepted and those entries are never mapped. Rakata parses the table when one is present, so a file carrying it round-trips, but nothing in the game will ever look at what it holds.
 
-## Data Model Structure
-
-The `rakata-formats` crate handles raw `Bif` parsing for you by reading the internal offset tables. However, developers very rarely interact with a raw `Bif` file on its own.
-- **Unified Access:** Typically, you'll use the `KeyFile` API (`rakata_extract::keyfile::KeyFile`), which automatically ties `.key` index files to their `.bif` data payloads so you don't have to map them yourself.
-- **Seek Performance:** To prevent loading 100MB+ binary files completely into memory just to read a tiny script, Rakata parses the archive's entry table once, caches it, then jumps straight to the coordinate of the single resource you asked for. `models.bif` alone is nearly a gigabyte, so this is the difference between a lookup costing a hash probe and it costing the whole file.
-
 ## The Compressed Variant (`.bzf`)
 
 Compression did not exist in the original 2003 PC release. Aspyr added it for the modern mobile ports to save storage, and it is the one place the BIF format gets genuinely confusing, because **nothing inside the file says it is compressed**.

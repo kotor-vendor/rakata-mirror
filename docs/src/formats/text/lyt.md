@@ -40,10 +40,6 @@ The section order is **not** a convention -- the engine's parser walks them sequ
 > **Rakata reads more loosely than the engine does**
 > The engine skips everything before `beginlayout`, which is what makes the ubiquitous `#MAXLAYOUT ASCII` preamble harmless. Our parser goes further and ignores any line it does not recognise as a known count section, wherever it appears, so files carrying comments or dependency metadata between sections still parse. That is deliberate tolerance on the read side; anything written back out is canonical.
 
-### Data Model Structure
-
-The `rakata-formats` crate parses LYT files into the strongly-typed `Lyt` container. The parser segregates the raw nested lines into distinct `rooms`, `tracks`, `obstacles`, and `doorhooks` collections, natively mapping coordinate strings into engine-standard `Vec3` and `Quaternion` structs for immediate mathematical interoperability.
-
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for Layout configurations mapped from `swkotor.exe`.

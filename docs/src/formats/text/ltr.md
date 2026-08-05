@@ -55,10 +55,6 @@ The two non-alphabetic entries are what let the generator produce names like `Be
 > **Every KotOR `.ltr` is exactly 273,177 bytes**
 > Nothing in the format is variable-length once `letter_count` is fixed, so at the 28 letters KotOR uses, the total is `9 + 336 + 9,408 + 263,424`. The engine closes its read by asserting that the final parse offset equals the buffer length, as the audit below records, which means a file even one byte off that figure is rejected outright rather than partially accepted. A generator producing these has no slack whatsoever.
 
-### Data Model Structure
-
-The `rakata-formats` crate maps character frequency architectures directly into the strongly-typed `Ltr` container, safely abstracting away the fallible raw string-parsing logic for downstream implementations.
-
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for Letter Frequency structures mapped from `swkotor.exe`.

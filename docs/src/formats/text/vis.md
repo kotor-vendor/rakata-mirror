@@ -10,10 +10,6 @@ VIS is an ASCII graph structure used extensively by the rendering engine to calc
 | **Type** | Room Graph |
 | **Rust Reference** | [View `rakata_formats::Vis` in Rustdocs](/rakata/api/rakata_formats/vis/) |
 
-### Data Model Structure
-
-The `rakata-formats` crate parses raw VIS text blocks into a strongly typed `Vis` structure. Rather than storing flat arrays of strings, `Vis` models room visibility as an adjacency list using `BTreeMap<String, BTreeSet<String>>`. This structural choice guarantees deterministic lookups while automatically mimicking the engine's internal deduplication algorithms.
-
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for Visibility graphs mapped from `swkotor.exe`.

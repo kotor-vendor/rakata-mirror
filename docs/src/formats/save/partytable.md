@@ -10,7 +10,7 @@
 | **Type** | Party Table |
 | **Rust Reference** | Handled by `rakata-save` (mid-refactor). |
 
-### Data Model Structure
+### File Layout
 
 The top-level struct groups party state into scalar flags plus several lists: the roster, available companions, the pazaak decks, the feedback and dialog logs, and the journal. Each group is a field table below.
 

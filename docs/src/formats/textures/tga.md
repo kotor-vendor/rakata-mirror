@@ -94,10 +94,6 @@ The vertical flip is confirmed too, and by looking rather than by parsing: decod
 > **Origin is not negotiable, and nothing in the file will tell you**
 > `image_descriptor` at `0x11` is the byte that normally carries the origin bit, and the engine ignores it. Its own writer hardcodes the field to `0` and flips the image vertically on the way out, because its in-memory raster is top-left while its on-disk convention is bottom-left. So orientation is a convention the format cannot express here: a top-left file written with the descriptor set correctly will still load upside down.
 
-### Data Model Structure
-
-`rakata-formats` natively emulates the engine's parsing logic. When evaluating a `.tga` file, Rakata ignores non-essential Truevision header flags (such as `image_type` and `id_len`) and strictly validates the payload against the engine's natively supported `pixel_depth` thresholds.
-
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for TGA textures mapped from `swkotor.exe`.

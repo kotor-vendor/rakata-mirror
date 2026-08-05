@@ -10,10 +10,6 @@
 | **Type** | Tabular Data |
 | **Rust Reference** | [View `rakata_formats::TwoDa` in Rustdocs](/rakata/api/rakata_formats/twoda/) |
 
-### Data Model Structure
-
-The `rakata-formats` crate parses 2DAs so that binary and text formats look identical to the rest of the application. The `TwoDa` container lets developers simply retrieve cells using `twoda.cell(row, "Label")`, completely hiding the inner offset calculations and padding differences between text and binary structures.
-
 ### File Layout (binary `V2.b`)
 
 Six blocks, none of them located by an offset. Everything is found by parsing sequentially, which is why a malformed block does not produce a wrong lookup so much as a wrong everything after it.

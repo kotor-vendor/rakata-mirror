@@ -65,10 +65,6 @@ Only three values occur across a full `dialog.tlk`'s 49,265 entries: `7` (48,560
 >
 > Rakata maps `language_id` to a codepage explicitly instead. For the ids KotOR shipped this agrees with the engine on a western install, and past them it imposes determinism the engine does not have. That is a deliberate choice rather than an implementation of the format's rule: a table that decodes differently depending on the reader's OS is not something a specification can round-trip.
 
-### Data Model Structure
-
-The entire Talk Table format maps to the `rakata_formats::Tlk` struct. Each entry fuses the separated audio and text flags into a single `TlkEntry`. The struct safely handles missing text flags natively, preventing out-of-bounds string lookups if an entry contains audio parameters but no valid string text offset.
-
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for Talk Tables mapped from `swkotor.exe`.

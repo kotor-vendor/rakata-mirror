@@ -11,11 +11,6 @@ This document catalogs derived or computable fields specifically impacting TriMe
 | **Domain** | Geometry Math / Model Reconstruction |
 | **Rust Reference** | [View `rakata_formats::MdlNodeTriMesh` in Rustdocs](/rakata/api/rakata_formats/) |
 
-### Data Model Structure
-
-Rakata attempts to make building a TriMesh as painless as possible by handling the complex math under the hood.
-- **Derived Fields:** Rakata explicitly understands the difference between data you must supply (like static 3D coordinates) and data that can safely be calculated on the fly (like bounding limits, spherical radii, or adjacency maps). The `rakata-formats` API automatically calculates all of these required boundaries for you seamlessly whenever you serialize the file!
-
 ### Engine Audits & Decompilation
 
 This document catalogues every field on `MdlMesh` and `MdlFace` that can be

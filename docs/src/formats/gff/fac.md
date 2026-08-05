@@ -10,7 +10,7 @@
 | **Type** | Faction & Reputation Table |
 | **Rust Reference** | Not yet modelled in `rakata-generics`. |
 
-### Data Model Structure
+### File Layout
 
 A FAC file is two top-level lists:
 

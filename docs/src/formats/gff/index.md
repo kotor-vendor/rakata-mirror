@@ -10,12 +10,6 @@ The Generic File Format (GFF) is BioWare's core binary serialization format, fun
 | **Type** | Generic Hierarchical Data |
 | **Rust Reference** | [View `rakata_formats::Gff` in Rustdocs](/rakata/api/rakata_formats/gff/) |
 
-### Data Model Structure
-
-The `rakata-formats` crate maps the GFF struct/field/list indexing graph into an in-memory model (`rakata_formats::Gff`).
-- **Typed values:** GFF fields carry discrete types (`BYTE`, `SHORT`, `VOID`, `STRUCT`, `LIST`, ...). `rakata_formats::GffValue` mirrors them one-to-one, so callers never touch raw byte layouts or indirect index arrays.
-- **Label deduplication:** GFF caps field labels at 16 characters and deduplicates them in a contiguous `LabelTable`. The writer reproduces this layout exactly, so serialized binaries are deterministic and byte-compatible with what the engine emits.
-
 ### File Layout
 
 A 56-byte header holding an offset-and-count pair for each of six sections, and the sections themselves. The write order below is fixed and every section is located by its own header entry, so a reader never has to assume adjacency.

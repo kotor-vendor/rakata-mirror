@@ -54,10 +54,6 @@ Array index on the left, since that is what the file uses. Scripts address these
 >
 > That makes preserving the count purely a round-trip-fidelity choice on our side, with no engine behaviour riding on it. Why two counts exist at all is not traced, and no struct in the program's type database models the file beyond the 28 slots.
 
-### Data Model Structure
-
-The `rakata-formats` crate maps SSF files into the `Ssf` structure. It parses the raw table offset and builds a collection of 28 nullable sound reference integers mapped directly back to their standard gameplay triggers.
-
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for Sound Set mappings mapped from `swkotor.exe`.

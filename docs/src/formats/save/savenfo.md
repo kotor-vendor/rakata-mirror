@@ -10,7 +10,7 @@
 | **Type** | Save Metadata Block |
 | **Rust Reference** | Handled by `rakata-save` (mid-refactor). |
 
-### Data Model Structure
+### File Layout
 
 A flat GFF of scalar fields, no lists (autosaves add one nested struct). The **Save type** column marks which write path emits each field: `both`, `manual` (manual saves and quicksaves), or `autosave`.
 

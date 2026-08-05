@@ -10,12 +10,6 @@ The `.dds` extension in KOTOR does not represent a standard Microsoft DirectDraw
 | **Type** | BioWare DirectDraw Wrapper |
 | **Rust Reference** | [View `rakata_formats::Dds` in Rustdocs](/rakata/api/rakata_formats/dds/) |
 
-### Data Model Structure
-
-`rakata-formats` is built to natively parse both standard Microsoft DDS architecture and KotOR's proprietary `CResDDS` format transparently. When evaluating a `.dds` file via `rakata_formats::Dds`:
-- **Bilateral Read Path:** If the file begins with the standard Microsoft `DDS ` magic bytes, Rakata leverages a standard pipeline to extract the payload. If those magic bytes are missing, Rakata immediately pivots and parses the data natively as a proprietary K1 `CResDDS` 20-byte payload.
-- **Strict Serialization:** Regardless of which variation is ingested from the disk, Rakata will strictly emit valid 20-byte KotOR-compliant payloads during binary serialization.
-
 ### Engine Audits & Decompilation
 
 ### File Layout

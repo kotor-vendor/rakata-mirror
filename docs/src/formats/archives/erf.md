@@ -101,13 +101,6 @@ Four invariants hold in both, which is what makes them worth relying on rather t
 > **`V1.1` exists but KotOR will not touch it**
 > The version field has a second value in the wild, `V1.1`, from later Aurora-family games. The KotOR engine validates for `V1.0` exactly and rejects anything else, so a `V1.1` archive is not a KotOR archive no matter what its extension says. Rakata's strict reader matches the engine and takes `V1.0` only; its compatibility mode accepts `V1.1` as well, which is there for inspecting foreign archives rather than for producing anything the game will load.
 
-## Data Model Structure
-
-ERF files share the same structural responsibility as `RIM` files: both act as self-contained module wrappers. Rakata hides that difference at the *module* level rather than the archive level.
-
-- **Reading one archive:** `rakata_formats::erf::ErfIndex` parses the header and entry tables once and reads entry bytes on demand, so opening a large archive costs table parsing rather than its full size. `RimIndex` is the RIM equivalent. They stay separate types because their tables genuinely differ.
-- **Reading a module:** `rakata_extract::CompositeModule` is what makes the container invisible. It merges a module's `.rim`, `_s.rim`, `_dlg.erf` and `.mod` parts behind one lookup, so callers ask for a resource by name and type and never name the archive it came from.
-
 ## Engine Audits & Decompilation
 
 The following information documents the KOTOR engine's exact load sequence and field requirements for genuine `.erf` capsule variants. All behavior was mapped natively from `swkotor.exe` during clean-room reverse engineering.

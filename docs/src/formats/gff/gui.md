@@ -20,16 +20,16 @@ What the shared panel loader does is narrow: it reads the panel's extent, colour
 
 So the file supplies values to a structure the executable already fixed:
 
-- **Add a control with a new tag and nothing will ask for it.** There is no C++ member waiting to receive it, and no code path enumerates the list looking for work. The element is read into memory, never matched, and never drawn.
-- **Change a control's tag and the panel loses it.** The class asks by the old string, finds nothing, and carries on with an uninitialised member.
-- **You cannot change a control's kind from the file.** A control's type is whichever member the panel class declared. The file does not get a vote.
-- **What you can do is real and substantial**: move and resize controls, restyle borders and fills, change fonts, colours, text and alignment, repoint images. That is what modded interface packs actually do, and it works precisely because it never touches the structure.
+- **Add a control with a new tag and nothing will ask for it.** Nothing in the executable is waiting for that name, and nothing walks the list looking for work. Your control is read into memory, never matched, and never drawn.
+- **Rename a control and the panel loses it.** The screen still asks for the old name, finds nothing, and carries on without it.
+- **You cannot change what kind of control something is.** The kind was decided when the game was built. The file does not get a vote.
+- **What you can change is real and substantial**: move and resize controls, restyle borders and fills, swap fonts, colours, text and alignment, repoint images. That is exactly what interface mods do, and it works because none of it touches the structure.
 
 > [!IMPORTANT]
-> **There is no single read set for this format, so prevalence figures are an upper bound**
-> Which labels get read depends on which panel class opens the file, and each class asks for its own controls by name. A label present in a file that its panel class never requests is untouched **for that file**, while the same label matters in a different file opened by a different class.
+> **No two `.gui` files have the same read set, so counting how often a label appears tells you nothing about whether it is used**
+> Which labels get read depends entirely on which screen opened the file, and each screen asks only for the controls it knows by name. A label sitting in a file that its screen never asks for is untouched **in that file**, while the same label is load-bearing in another file opened by another screen.
 >
-> Every corpus figure on this page therefore says what exists on disk, never what the engine consumes. The one place liveness is stated as a fact is the panel-level table below, which the shared loader reads for every `.gui` regardless of class.
+> So every count on this page describes what artists wrote, not what the engine reads. The one table you can read as "the engine uses these" is the panel-level one below, because the shared loader takes those from every `.gui` whatever screen it belongs to.
 
 ### What the shared panel loader reads
 
@@ -37,18 +37,18 @@ These are read for every file, before any panel class gets involved.
 
 | Label | GFF type | Behaviour |
 |---|---|---|
-| `EXTENT` | Struct | Read as a whole |
-| `EXTENT/LEFT`, `TOP`, `WIDTH`, `HEIGHT` | INT | Default `0` each, stored verbatim as absolute pixel counts. No scaling or normalisation happens at the read. |
+| `EXTENT` | Struct | The panel rectangle |
+| `EXTENT/LEFT`, `TOP`, `WIDTH`, `HEIGHT` | INT | Default `0` each, kept exactly as written. These are plain pixel counts, not fractions, and nothing scales them on the way in. |
 | `COLOR` | Vector3 | |
-| `BORDER` | Struct | With a `BACKGROUND` fallback if absent |
-| `ALPHA` | FLOAT | `1.0` throughout the corpus |
-| `CONTROLS` | List | Stored raw for later tag lookup. Nothing is instantiated from it here. |
+| `BORDER` | Struct | Falls back to `BACKGROUND` when absent |
+| `ALPHA` | FLOAT | `1.0` in every shipped file |
+| `CONTROLS` | List | Kept as-is for the tag lookups that come later. Nothing is built from it here. |
 
 Fifteen paths are carried by all 91 files: `BORDER` with its `CORNER`, `EDGE`, `FILL`, `DIMENSION` and `FILLSTYLE`; `CONTROLS`; `CONTROLTYPE`; `EXTENT` with its four members; `Obj_Locked`; and `TAG`.
 
 ### `CONTROLTYPE` decides nothing except in a listbox item template
 
-Given the architecture above, the field has one job and it is a narrow one. The only place it is read and dispatched on is the `PROTOITEM` sub-struct, the template a listbox stamps out for its repeated rows, where the file genuinely does choose a type because there is no compile-time member to fix it:
+After all that, the field has one job and it is a narrow one. The only place the value chooses anything is `PROTOITEM`, the template a listbox stamps out for each of its rows. Here the file really does pick the kind of control, because a listbox has any number of rows and the game cannot have named them all in advance:
 
 | Value | Produces |
 |---|---|
@@ -58,35 +58,35 @@ Given the architecture above, the field has one job and it is a narrow one. The 
 | `7` | Toggle button |
 | `8` | Slider |
 
-**Anything else produces nothing at all, silently.** `0` through `3` and `9` upward fall through to a default case that creates no control, raises no error and leaves the prototype as it was. A listbox with a bad `PROTOITEM` type is an empty listbox, not a broken one.
+**Anything else silently produces nothing.** `0` through `3`, and `9` upward, make no control and no complaint. The template is simply left as it was, so a listbox with an unrecognised `PROTOITEM` type comes out empty rather than broken, and nothing tells you which of the two you are looking at.
 
-Elsewhere the value is inert. A `SCROLLBAR` sub-struct is loaded into a member whose type is already fixed, so nothing branches on the value there, which is consistent with what the files show: `9` occurs at `CONTROLS[]/SCROLLBAR/CONTROLTYPE` and at no other path in any file.
+Everywhere else the value does nothing. A `SCROLLBAR` goes into a slot whose kind was already decided, so there is nothing for the value to choose. The files agree: `9` shows up at `CONTROLS[]/SCROLLBAR/CONTROLTYPE` and nowhere else at all.
 
 Across the corpus the attested values are `2` at the panel root, `4` through `8`, `10` and `11` in the control list, `4` through `7` on `PROTOITEM`, and `9` on `SCROLLBAR`. `0`, `1` and `3` occur nowhere.
 
 ### Field results
 
-**`ALIGNMENT` is a two-axis bitfield, not an enumeration.** Every value in the corpus -- `9`, `10`, `12`, `17`, `18`, `20`, `34` -- decomposes into exactly one horizontal bit from `{1, 2, 4}` combined with exactly one vertical bit from `{8, 16, 32}`, and the binary separately defines horizontal-only and vertical-only alignment setters. The load site forwards the value whole, so *(provenance: **inferred**)* the split is read from the value space and the setters rather than traced through a consumer. Defaults differ by control: images default to `0x12`, text to `9`.
+**`ALIGNMENT` packs two axes into one number rather than listing combinations.** Every value in the files -- `9`, `10`, `12`, `17`, `18`, `20`, `34` -- splits into exactly one horizontal bit out of `{1, 2, 4}` plus exactly one vertical bit out of `{8, 16, 32}`, and the engine has separate horizontal-only and vertical-only alignment setters sitting beside the combined one. The loader passes the whole number along without touching it, so *(provenance: **inferred**)* the split comes from the shape of the values and those setters, not from watching something take it apart. Defaults vary by control: `0x12` on images, `9` on text.
 
-**`ROTATESTYLE` is a four-way enum that only applies when `ROTATE` is absent.** If the struct carries a `ROTATE` float, the literal angle wins and `ROTATESTYLE` is never read at all. When it is read: `0`, `1`, `2` and `3` give 0, 90, 180 and 270 degrees, and anything else leaves the rotation at whatever `ROTATE` defaulted to. The corpus holds `0` everywhere it occurs, so the enum is attested from the code rather than the data.
+**`ROTATESTYLE` gives you four fixed angles, and only when `ROTATE` is missing.** Write a `ROTATE` float and the angle you gave wins outright, with `ROTATESTYLE` never read at all. Where it is read, `0`, `1`, `2` and `3` mean 0, 90, 180 and 270 degrees, and anything else leaves the rotation wherever `ROTATE` defaulted. Every shipped file holds `0`, so this one comes from the code rather than the data.
 
-**`FLIPSTYLE` is bitfield-shaped by construction.** It is masked into a dedicated four-bit slot of the image's flag word at load time, which is true regardless of what retail happens to write, and retail writes `0`.
+**`FLIPSTYLE` is treated as bits no matter what you write in it.** The loader masks it into a four-bit slot of the image's flag word, which is true of the code itself rather than of the values that happen to ship. Shipped files hold `0`.
 
-**`DRAWSTYLE`** is read and forwarded whole with no masking at the read site, and is `0` in every file, so nothing here distinguishes an enum from a bitfield.
+**`DRAWSTYLE`** is read and passed along whole, with nothing masking or splitting it, and it is `0` in every file. Nothing here says whether it is a list of options or a set of bits.
 
-**`Obj_ParentID` is real parent-child wiring.** The base control loader reads it as an `INT` defaulting to `-1`, and where it is not `-1` it resolves another control in the same panel by numeric `ID` and attaches the two as parent and child. The `-1` is an equality sentinel in the [usual sense](../sentinels.md), tested by signed comparison. It occurs in 83 of the 91 files.
+**`Obj_ParentID` really does wire controls together.** The shared control loader reads it as an `INT` defaulting to `-1`, and where it is anything else it looks up another control in the same panel by numeric `ID` and attaches the two as parent and child. The `-1` is an ordinary [equality sentinel](../sentinels.md), compared as a signed value. Most files carry it.
 
 > [!IMPORTANT]
-> **`Obj_Locked`, `Obj_Parent` and `Obj_Layer` are toolset bookkeeping, on the strong evidence rather than the weak one**
-> A whole-binary search finds `Obj_ParentID` and none of the other three. The engine's GFF readers take a field name as a literal string, so a label that appears nowhere in the executable cannot be handed to a reader on any path. This is the strong form described under [the standard of evidence](../../internals/unread_fields.md#the-standard-of-evidence): not "no reader was found" but "no reader can exist".
+> **`Obj_Locked`, `Obj_Parent` and `Obj_Layer` are toolset bookkeeping, and this is the strong claim rather than the weak one**
+> Search the whole executable and you find `Obj_ParentID` and not one of the other three. The engine's GFF readers are handed a field name as a literal string, so a label that appears nowhere in the executable can never be asked for on any path at all. That is the strong form set out under [the standard of evidence](../../internals/unread_fields.md#the-standard-of-evidence): not "we found no reader" but "no reader can exist".
 >
-> `Obj_Locked` is on every one of the 91 files, which is worth saying because universality invites the opposite conclusion. It is what the toolset writes every time and what the engine has no name for.
+> `Obj_Locked` is in every single file, which is worth saying out loud, because a field that universal looks important. It is what the toolset writes every time and what the engine has no name for.
 
 ### What the files look like
 
-197 distinct label paths across the 91 files, and the shape is regular.
+There are 197 distinct label paths in all, which sounds sprawling and is not. The shape repeats.
 
-**Controls nest by named slot, never by list.** A panel holds one flat `CONTROLS` list and no control holds a nested one. Two of the named sub-structs are themselves control-shaped, carrying their own `CONTROLTYPE`, `EXTENT`, `BORDER` and `TAG`: `PROTOITEM` and `SCROLLBAR`. The others -- `TEXT`, `HILIGHT`, `MOVETO`, `PROGRESS`, `THUMB`, and `PROTOITEM`'s own `SELECTED` and `HILIGHTSELECTED` -- carry no `CONTROLTYPE`.
+**Controls nest by named slot, never by list.** A panel holds one flat `CONTROLS` list and no control holds a nested one. Two of the named slots are themselves control-shaped, carrying their own `CONTROLTYPE`, `EXTENT`, `BORDER` and `TAG`: `PROTOITEM` and `SCROLLBAR`. The rest -- `TEXT`, `HILIGHT`, `MOVETO`, `PROGRESS`, `THUMB`, and `PROTOITEM`'s own `SELECTED` and `HILIGHTSELECTED` -- carry no `CONTROLTYPE` and so are never a control in their own right.
 
 **Every `CONTROLS` element in every file has GFF `struct_id` 0**, so the struct id carries no type information here. Contrast [GIT](git.md), where it discriminates object kinds.
 

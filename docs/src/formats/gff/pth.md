@@ -14,15 +14,15 @@
 
 ## The network is two-dimensional and the world supplies the third dimension
 
-A path point stores `X` and `Y`. There is no `Z` label in any shipped file, no third component in the loaded point structure, and every runtime site that turns a point into a 3D position writes a hardcoded zero for the height.
+A path point stores `X` and `Y`. There is no `Z` label in any shipped file, the loaded point has no third coordinate, and everywhere the engine needs a point as a 3D position it fills the height in with zero.
 
-**This is a design decision rather than a gap in the data.** The flattened positions are handed straight to the walkmesh line tests, which resolve along the surface geometry, so a point's effective elevation is whatever the walkmesh under it says. The path network describes where you may go in plan view; the walkmesh answers how high that is.
+**This is a design decision rather than a gap in the data.** Those flattened positions go straight to the walkmesh line tests, which follow the surface, so a point sits at whatever height the walkmesh under it happens to be. The path network says where you may walk in plan view. The walkmesh answers how high that is.
 
-Two things follow for anyone working with these files. A reader is not missing a field and should not go looking for one or synthesise a height from neighbouring geometry. And a writer has no elevation to supply, which means **a path network is only as correct as the walkmesh beneath it** — a point placed over a hole in the walkmesh is not a point at the wrong height, it is a point the line tests cannot reach.
+Two things follow. If you are reading these files you are not missing a field, so do not go hunting for one or work a height out from nearby geometry. And if you are writing them you have no height to supply, which means **a path network is only as good as the walkmesh beneath it**. Put a point over a hole in the walkmesh and you have not placed it at the wrong height. You have placed it somewhere the line tests cannot reach at all.
 
 > [!WARNING]
-> **`Destination` is an unbounded index, so a writer owns the bounds check**
-> A connection's `Destination` is used to subscript the point array immediately, with no comparison against the point count anywhere in the routine. An out-of-range value is an out-of-bounds read rather than a rejected file.
+> **`Destination` is an unbounded index, so the bounds check is yours**
+> A connection's `Destination` goes straight into the point array as an index, and nothing anywhere in that routine compares it against the number of points first. Put a value past the end and the engine reads whatever is sitting there. It does not reject the file.
 >
 > This is the same shape as the walkmesh edge `transition`, which indexes the area's room array on the same terms; see ["A non-sentinel `transition` is used as a room index with no bounds check"](../models/walkmesh.md). The difference is that walkmesh transitions have `-1` to mean "nowhere" and path connections have no sentinel at all, so there is no value that safely means "no destination". **Every `Destination` must be a valid index into that file's own `Path_Points`**, unconditionally.
 >

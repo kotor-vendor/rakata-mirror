@@ -18,7 +18,7 @@
 >
 > So the three module journals shipped in the Taris archives are dead content, and so is any journal a mod adds to a module. **Editing `<modulename>.jrl` changes nothing in the game**, and nothing in the toolset or the file will tell you. Quest content belongs in `global.jrl`.
 >
-> There is consequently no merge behaviour to describe, and no separate module-file semantics: everything below is what happens to `global.jrl`.
+> There is nothing to say about how the two get merged, because they never do, and nothing to say about module files separately. Everything below describes `global.jrl`.
 
 ### File Layout
 
@@ -58,11 +58,11 @@ Every read below happens inside the single state-setting function, each with an 
 >
 > It matters because the obvious generalisation is wrong: **`2` does not close the quest.** `2 & 1` is zero, so a file writing `2` for "true" produces an entry the engine treats as open. Write `1`.
 
-**XP comes from `XP_Percentage` and a 2DA row, not from `XP`.** When an entry carries `XP_Percentage`, the engine takes the quest's `PlotIndex` as a row into `plot.2da`, reads that row's `XP` column, multiplies by the percentage, rounds, and stores the result as the entry's award. The entry-level `XP` field is never read anywhere in that function, which is why every shipped instance of it holding `0` is unremarkable rather than meaningful.
+**The XP an entry awards comes from `XP_Percentage` and a 2DA row. It does not come from `XP`.** Where an entry carries `XP_Percentage`, the engine takes the quest's `PlotIndex` as a row number into `plot.2da`, reads the `XP` column there, multiplies it by the percentage, rounds, and that is the award. The entry's own `XP` field is never read at all, so the `0` sitting in every shipped copy of it means nothing either way.
 
-That also settles what `PlotIndex` is. It is **a table key, used as one every time, with no sentinel test of its own**. A `-1` there is not "no plot"; it is row `-1` of `plot.2da`, which simply fails the lookup.
+Which also tells you what `PlotIndex` is: **a table key, used as one every time, never checked for a special value.** A `-1` there does not mean "no plot". It means row `-1` of `plot.2da`, and the lookup simply fails.
 
-**`PlanetID`'s `-1` is a real sentinel, and it is tested at the consumer rather than at the read.** The journal UI compares it against `-1` before using it, and where it is not `-1` it reads the `Name` column of `planetary.2da` at that row to prefix the quest with the planet's name. Signed comparison, so this is an equality sentinel in the [usual sense](../sentinels.md).
+**`PlanetID`'s `-1` is a real sentinel, and the test for it lives in the UI rather than where the field is read.** The journal checks for `-1` before doing anything with the value, and where it finds something else it reads the `Name` column of `planetary.2da` at that row to put the planet's name in front of the quest. The comparison is signed, so this is an ordinary [equality sentinel](../sentinels.md).
 
 > [!NOTE]
 > **`Picture` is read and stored, and the journal UI does not consume it**

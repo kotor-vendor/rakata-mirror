@@ -39,6 +39,12 @@ The standard Truevision structure: an 18-byte header, then up to four optional o
 
 That last column is the point of this page. Of eighteen header bytes the engine reads dimensions and depth and disregards the rest, so a KotOR `.tga` is far less constrained than a Truevision one -- and correspondingly, a file that a general-purpose image tool considers well-formed can still be one the engine refuses, since `pixel_depth` outside `8`, `24` or `32` is a hard failure while everything else passes unexamined.
 
+> [!IMPORTANT]
+> **The column answers a reader's question, not a writer's**
+> These are fixed-position bytes in an eighteen-byte header, so **No** cannot mean "omit it" -- the byte exists whatever you put there. It means any value passes the load.
+>
+> A writer aiming at canonical output wants the opposite answer, and this page has it further down: the engine's own writer hardcodes all three, to `0` for `id_len`, `2` for `image_type` and `0` for `image_descriptor`. So "anything loads" and "vanilla writes one specific value" are both true, and which you want depends on whether you are producing a file the engine accepts or one that matches what shipped. See [the general rule](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+
 #### Pixel data
 
 | Depth | Layout | Notes |

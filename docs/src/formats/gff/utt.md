@@ -86,6 +86,14 @@ What actually produces the documented "instance geometry wins" behavior is a sec
 Implemented under `rakata_lint::rules::utt`.
 
 1. **UTT-001 (Transition Enforcement):** Warns when `Type==1` (Transition) but no destination (`LinkedTo`, `LinkedToModule`, or `TransitionDestin`) is configured.
+> [!NOTE]
+> **Which `traps.2da` columns, since it is not one column and it differs by object type**
+> A trigger reads its default script from **`TrapScript`**; a door or a placeable reads **`MineScript`**. The two are separate columns and the wrong one silently supplies the wrong script.
+>
+> The DC columns split the same way. Only triggers consult **`DisarmDCMod`** and **`DetectDCMod`**; doors and placeables take their disarm and detect DCs from their own GFF fields and never touch those columns at all.
+>
+> So all three blueprint types route to this table and none of them routes to the same place.
+
 2. **UTT-002 (Trap Consistency):** Informs when `TrapDetectDC`/`DisarmDC` are set (engine reads from `traps.2da`); also warns when `TrapFlag=true` but `Type != 2`.
 3. **UTT-003 (Geometry Safety):** Warns when the trigger's geometry contains fewer than 3 vertices.
 4. **UTT-004 (OnClick on Generic Trigger):** Informs when `OnClick` is set on a Generic trigger (`Type==0`); the event only fires for Transition triggers.

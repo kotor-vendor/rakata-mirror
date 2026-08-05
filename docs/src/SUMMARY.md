@@ -49,6 +49,7 @@
     - [WAV](formats/audio/wav.md)
     - [LIP](formats/audio/lip.md)
     - [SSF](formats/audio/ssf.md)
+  - [Sentinel Values](formats/sentinels.md)
   - [Resource System](formats/resource_system.md)
   - [Save Games](formats/save/index.md)
     - [savenfo (NFO)](formats/save/savenfo.md)

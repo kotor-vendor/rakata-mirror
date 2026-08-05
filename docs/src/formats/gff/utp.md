@@ -84,6 +84,10 @@ The constructor sets a light-state member to `1` and a separate "is the light ac
 
 #### Remaining Absent-Field Defaults
 
+> [!NOTE]
+> **`traps.2da` columns differ by object type**
+> A door or placeable reads its default trap script from **`MineScript`**, where a trigger reads **`TrapScript`**. Doors and placeables also take their disarm and detect DCs from their own GFF fields rather than from the table's `DisarmDCMod` and `DetectDCMod`, which only triggers consult. See [UTT](utt.md) for the trigger side.
+
 The rest of `LoadPlaceable`'s fields are unremarkable unconditional literals, no divergence between the read's fallback and the constructed value: `Tag` and `KeyName` to an empty string, `LocName`/`Description` to an empty localized string, `Conversation` to an empty resref, `Faction`/`AutoRemoveKey`/`KeyRequired`/`Lockable`/`Locked`/`OpenLockDC`/`CloseLockDC`/`Hardness`/`Fort`/`Will`/`Ref`/`PartyInteract`/`TrapDetectDC`/`DisarmDC`/`TrapFlag`/`Useable` to `0`. `Min1HP`, `BodyBag`, `IsBodyBag`, and `IsCorpse` carry over the object's own constructed value (all `0`/false) rather than using a fresh literal -- mechanically distinct from the group above, same observable outcome. `TrapType` also carries over, and the constructed value there is the sentinel `0xFF` (255), the same sentinel already documented for doors and triggers, feeding the same `traps.2da` fallback lookup.
 
 **The 15 remaining script hooks (`OnClosed`, `OnDamaged`, `OnDeath`, `OnDisarm`, `OnHeartbeat`, `OnInvDisturbed`, `OnLock`, `OnMeleeAttacked`, `OnOpen`, `OnSpellCastAt`, `OnUnlock`, `OnUsed`, `OnUserDefined`, `OnDialog`, `OnEndDialogue`) default to an empty resref, unconditional, no exceptions across all 15.** This is worth contrasting directly with doors and triggers: `UTD`'s and `UTT`'s script hooks all carry over a constructor-seeded literal string `"default"` on absence, but placeables have no such seeding -- their constructor never pre-arms the script slots to anything but empty, so an absent placeable script hook is genuinely empty, not the string `"default"`. (`OnTrapTriggered` and `OnFailToOpen` are documented separately above.)

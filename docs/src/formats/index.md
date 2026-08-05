@@ -15,6 +15,35 @@ Most individual format pages follow the same four-part shape, in the same order:
 >
 > Two consequences follow. An absence is reported **with its scope attached**, because "not present in the archives we read" and "does not occur" are different claims and only the first is ever established this way. And a count is not the way to say it: how many files matched depends on how they were sieved, so exact figures live in the project's out-of-tree measurement notes while the pages state the population in words.
 
+## "The engine ignores this" is not "you may leave it out"
+
+These are different questions with different answers, and the manual states the first far more often than the second. A field the engine never reads still has a right answer for a writer, and it is not always "anything".
+
+Four cases occur, and which one applies is a per-field fact:
+
+| Case | What a writer should do | Example |
+|---|---|---|
+| **Fixed-position and unread** | Write the canonical value. Omission is not available at all, since the byte exists whatever you put in it. | [TGA](textures/tga.md)'s `id_len`, `image_type` and `image_descriptor` |
+| **Reserved region, unread** | Zero it. | [RIM](archives/rim.md)'s 96-byte dead zone |
+| **Unread by the traced loader, still required** | Write it correctly. Something outside the traced path consumes it. | [ERF](archives/erf.md)'s `keys_offset` |
+| **Recomputed at load** | Write it correctly anyway. The engine will not care; other tools will. | [MDL](../internals/mdl_deep_dive.md)'s derived mesh fields |
+
+A fifth case is the genuinely free one: a field present in vanilla, read by nothing, and carrying no positional obligation, so a writer may drop it and produce a file the engine treats identically. [Fields the engine never reads](../internals/unread_fields.md) is where those live, and it says what dropping them costs.
+
+The row that catches people is the first. "The engine does not read this byte" and "any value passes" are the same statement, and **"you may write anything" and "vanilla writes one specific value" are both true at once**. Which one matters depends on whether you are aiming for a file the engine loads or a file that matches what shipped.
+
+## Counted, terminated, or neither
+
+Every repeated run in these formats is delimited one of three ways, and the manual is explicit per format because guessing wrong is not a graceful failure.
+
+- **Counted.** A field earlier in the file says how many follow. Most of the binary formats, and [LYT](text/lyt.md) among the text ones.
+- **Terminated.** A marker ends the run. [TXI](textures/txi.md)'s coordinate lists use `endlist`.
+- **Both, per instance.** [TXI](textures/txi.md) again: a list takes *either* form, and a reader implementing only the counted one will consume the rest of the file as coordinates the first time it meets a terminated list.
+- **Length-delimited.** A byte count rather than an element count, which is not the same thing. [TLK](text/tlk.md)'s text blob, and every variable-length [GFF](gff/index.md) value.
+- **Neither.** Extent comes from the file or section boundary. [VIS](text/vis.md).
+
+The failure mode is asymmetric. Assuming counted where the file is terminated over-reads, usually to end of file. Assuming terminated where the file is counted stops early and silently drops data.
+
 ## Provenance
 
 Claims in this manual come from three different places, and they are not equally strong. A page that flattens them into one assurance is worse than one that says which is which, because the reader cannot tell what to re-check. Every Engine Audits section therefore names its **source** and its **provenance level**:

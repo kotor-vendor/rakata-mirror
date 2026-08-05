@@ -78,6 +78,21 @@ fn render(view: &str, schema: &'static [FieldSchema]) -> String {
         "{view}: the schema walk produced no entries, so there is no table to write"
     );
 
+    // Citations are numbered rather than repeated. One passage routinely
+    // settles a whole family, and printing it once per member buried that: a
+    // reader could not see that fifteen door script slots rest on one
+    // sentence, which is exactly the claim worth questioning. A repeated `[3]`
+    // makes the sharing the visible thing.
+    let mut sources: Vec<&'static str> = Vec::new();
+    let mut number_for = |citation: &'static str| -> usize {
+        if let Some(i) = sources.iter().position(|s| *s == citation) {
+            i + 1
+        } else {
+            sources.push(citation);
+            sources.len()
+        }
+    };
+
     let mut out = String::new();
     out.push_str("<!-- Generated from the schema. Edit the schema, then run\n");
     out.push_str("     cargo test --test gen_field_tables -- --ignored -->\n\n");
@@ -87,7 +102,10 @@ fn render(view: &str, schema: &'static [FieldSchema]) -> String {
     let mut rows = 0usize;
     for entry in &entries {
         let field = entry.field;
-        let source = field.absent.citation().map(cell).unwrap_or_default();
+        let source = match field.absent.citation() {
+            Some(citation) => format!("[{}]", number_for(citation)),
+            None => String::new(),
+        };
         let _ = writeln!(
             out,
             "| `{}` | {} | {} | {} | {} |",
@@ -101,6 +119,18 @@ fn render(view: &str, schema: &'static [FieldSchema]) -> String {
     }
 
     assert!(rows > 0, "{view}: rendered a table with no rows");
+
+    if !sources.is_empty() {
+        out.push_str(
+            "\n**Sources.** Each is an audited finding, quoted rather than \
+                      cited by line number. A number appearing on many rows means one \
+                      passage settles all of them.\n\n",
+        );
+        for (i, citation) in sources.iter().enumerate() {
+            let _ = writeln!(out, "{}. {}", i + 1, citation);
+        }
+    }
+
     out
 }
 

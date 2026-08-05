@@ -88,7 +88,7 @@ Across the corpus the attested values are `2` at the panel root, `4` through `8`
 
 **Controls nest by named slot, never by list.** A panel holds one flat `CONTROLS` list and no control holds a nested one. Two of the named sub-structs are themselves control-shaped, carrying their own `CONTROLTYPE`, `EXTENT`, `BORDER` and `TAG`: `PROTOITEM` and `SCROLLBAR`. The others -- `TEXT`, `HILIGHT`, `MOVETO`, `PROGRESS`, `THUMB`, and `PROTOITEM`'s own `SELECTED` and `HILIGHTSELECTED` -- carry no `CONTROLTYPE`.
 
-**Every `CONTROLS` element has GFF `struct_id` 0**, all 2,368 of them, so the struct id carries no type information here. Contrast [GIT](git.md), where it discriminates object kinds.
+**Every `CONTROLS` element in every file has GFF `struct_id` 0**, so the struct id carries no type information here. Contrast [GIT](git.md), where it discriminates object kinds.
 
 Value sets small enough to be enumerations rather than ranges: `FILLSTYLE` is `0`, `1`, `2`; `BORDER/DIMENSION` is `0`, `1`, `2`, `4`, `6`, `16`, `32`; `PULSING` is `0`, `1`, `2`; `Obj_Locked` is `0` or `1`; and `TEXT/FONT` is one of four resrefs (`dialogfont10x10`, `dialogfont16x16`, `fnt_console`, `fnt_d16x16`). Panel-level `COLOR` takes `(-1, -1, -1)` in some files, which has the shape of a sentinel and is recorded here as a value.
 
@@ -102,7 +102,7 @@ One file carries an empty `CONTROLS` list, which is why every `CONTROLS[]/...` p
 |---|---|
 | **Panel load** | Reads extent, colour, border or background, and alpha, then stores the `CONTROLS` list without walking it. |
 | **Control lookup** | `CSWGuiControl::Load` (`0x00418840`) scans the stored list for an element whose `TAG` matches a requested string and hands it to the caller's own loader. The requested string is a literal in the panel class. |
-| **Per-panel classes** | Roughly seventy classes reach the control initialiser, each with its own hardcoded set of tags and its own pre-typed members. This is why there is no shared read set. |
+| **Per-panel classes** | Every screen class in the client reaches the control initialiser, each with its own hardcoded set of tags and its own pre-typed members. This is why there is no shared read set. |
 | **Listbox item template** | `CSWGuiListBox::LoadProtoItem` (`0x0041d3e0`) is the sole `CONTROLTYPE` dispatch, with the default case creating nothing. |
 | **Scrollbar** | `CSWGuiListBox::Load` (`0x0041d5b0`) loads the scrollbar into an already-typed member, so no dispatch occurs on that path. |
 | **Extent** | `CSWGuiExtent::Load` (`0x00409dc0`) stores four plain integers. Whether a later render stage rescales them for the active resolution is outside what was traced here; the stored value is a literal pixel count rather than a fraction. |

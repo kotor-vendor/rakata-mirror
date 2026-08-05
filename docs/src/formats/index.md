@@ -100,7 +100,11 @@ Attestation rather than a count, deliberately. A count answers "how many in one 
 
 A dash is not a claim that the type never occurs. It means these three families were opened and it was not in them, which for `mod`, `erf`, `bif`, `key`, `rim` and `bzf` is unsurprising, since those name containers rather than things stored inside one.
 
-Four codes were confirmed by opening a sample rather than by convention: `2026`, `2030` and `2047` announce themselves as `BTC V3.28`, `ITP V3.28` and `GUI V3.28` in their own first bytes, and `2009` is plainly NWScript source text. `2052` and `2053` were confirmed by walkmesh magic.
+Four codes were confirmed by opening a sample rather than by convention: `2026`, `2030` and `2047` carry the GFF fourccs `BTC `, `ITP ` and `GUI ` in their own first four bytes, and `2009` is plainly NWScript source text. `2052` and `2053` were confirmed by walkmesh magic. All three of the GFF types carry version `V3.2`, the same as every other GFF in this manual.
+
+> [!NOTE]
+> **A nine-byte ASCII read of any GFF yields `<fourcc>V3.28`, and the `8` is not part of the version**
+> The header is 56 bytes, so `struct_offset` holds `0x38`, and `0x38` is ASCII `8`. Read eight bytes and you get the fourcc and `V3.2`; read nine and the low byte of the next field joins the string. Every GFF in the game does this, so the result looks like a version rather than like an off-by-one, which is what makes it worth naming. There is no `V3.28`.
 
 `are`, `ifo` and `git` occur exactly once per module in the RIM archives, which is a consistency check on that census rather than a coincidence. `ncs` dominates it by a wide margin.
 

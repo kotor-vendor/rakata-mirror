@@ -40,7 +40,7 @@ That chain is not a guess about how the blocks are usually arranged. Followed on
 > **The file and the loaded struct are not the same map.**
 > The engine does not parse MDL field by field. It copies the blob into memory and then rewrites relative offsets into absolute pointers in place, which means several offsets hold one thing on disk and a different thing once resident. `+0x4C` is the clearest case: a plain `2` in the file, and `GetType() | 0x80` after load. `+0x00`, `+0x04` and `+0x48` carry nothing meaningful on disk at all and are filled in by the loader.
 >
-> Every offset on this page describes **the file**. The [deep dive](../../internals/mdl_deep_dive.md) documents the loaded form and says so in its own heading. Reading one map as though it were the other is not a hypothetical failure: it is how this project came to record the supermodel name as 36 bytes for a while.
+> Every offset on this page describes **the file**. The [deep dive](../../internals/mdl_deep_dive.md) documents the loaded form and says so in its own heading. Reading one map as though it were the other produces contradictions that are artefacts of the mix-up rather than facts about the format.
 
 ### Wrapper (12 bytes)
 

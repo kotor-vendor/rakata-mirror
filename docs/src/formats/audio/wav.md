@@ -34,7 +34,7 @@ Every shipping example declares a `riff_size` of 50, putting the payload at byte
 >
 > The intervening bytes are genuinely untouched. Across both paths the only bytes read inside the 470-byte span are `0`–`3`, plus `0`–`7` on the resident path for the unrelated `BMU` check. Bytes `8` through `0x1D5` are never dereferenced, compared, or used as a length or checksum by either function: the skip is a real `fseek` or pointer add, not a disguised read.
 >
-> Rakata used to key on the four-byte prefix instead, which was stricter than the engine and refused wrapped files it accepts. The reader now applies the engine's own test: no `RIFF` at the start, `RIFF` at `0x1D6`. The writer still emits the prefix, deliberately, because every retail SFX carries it and other tools do key on it even though the game does not.
+> Keying on the four-byte prefix instead is stricter than the engine and refuses wrapped files it accepts. Rakata's reader applies the engine's own test: no `RIFF` at the start, `RIFF` at `0x1D6`. Its writer still emits the prefix, deliberately, because every retail SFX carries it and other tools do key on it even though the game does not.
 
 > [!NOTE]
 > **`BMU V1.0` is a third sub-format, and this manual does not document it**

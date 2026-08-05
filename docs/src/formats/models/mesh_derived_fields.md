@@ -128,10 +128,10 @@ else:           value = T + T/2 - c
 Two properties hold across the range tested. The function is **injective**, and **the value `99` is never produced** -- the first run descends to zero and the first checkpoint is `100`, so that gap is a real discontinuity rather than an off-by-one.
 
 > [!WARNING]
-> **A formula transcribed from mdledit stood here and is wrong above counter 299**
-> The two agree exactly for every counter below 300 and disagree at every counter from 300 onward. On the deepest model with an unambiguous counter, the derived function reproduces every stored value and the transcribed one reproduces the first 299 of them.
+> **mdledit's formula for this field is wrong above counter 299**
+> The two agree exactly for every counter below 300 and disagree at every counter from 300 onward. On the deepest model with an unambiguous counter, the function above reproduces every stored value and mdledit's reproduces the first 299 of them.
 >
-> It survived because it only shows on models with at least three hundred meshes, and most have nowhere near that. Rakata implemented it, so any model that large written by this library before the fix carries wrong values in this field.
+> The divergence only shows on models with at least three hundred meshes, and most have nowhere near that, so a tool carrying the wrong formula can look correct indefinitely. Rakata carried it too: a model that large written by a build of this library older than the function above has wrong values in this field.
 
 > [!IMPORTANT]
 > **Which counter a mesh gets is not recoverable from the file**

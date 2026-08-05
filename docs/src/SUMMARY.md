@@ -19,6 +19,7 @@
     - [DLG (Dialogue)](formats/gff/dlg.md)
     - [FAC (Faction Table)](formats/gff/fac.md)
     - [GIT (Game Instance)](formats/gff/git.md)
+    - [GUI (Panel Layout)](formats/gff/gui.md)
     - [IFO (Module Info)](formats/gff/ifo.md)
     - [JRL (Journal)](formats/gff/jrl.md)
     - [PTH (Path Network)](formats/gff/pth.md)

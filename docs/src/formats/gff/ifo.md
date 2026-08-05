@@ -12,9 +12,9 @@
 | **Type** | Module Blueprint |
 | **Rust Reference** | [View `rakata_generics::Ifo` in Rustdocs](/rakata/api/rakata_generics/ifo/) |
 
-### Data Model Structure
+### Field Schema
 
-Rakata maps a Module Info into the `rakata_generics::Ifo` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
+The format's field families, as an orientation before the full list.
 
 | Category | Covers | Representative fields |
 |---|---|---|
@@ -24,11 +24,6 @@ Rakata maps a Module Info into the `rakata_generics::Ifo` struct. The struct's R
 | **Global Event Scripts** | The 15 module-wide event hooks | `Mod_OnModLoad`, `Mod_OnClientEntr`, `Mod_OnHeartbeat` |
 | **Area & Cutscene Rosters** | The areas belonging to the module, plus cutscene and expansion metadata | `Mod_Area_list`, `Mod_CutSceneList` |
 | **Save-Only State** | The runtime snapshot a save adds: party roster, tokens, id allocators, and the live clock | `Mod_PlayerList`, `Mod_Tokens`, `Mod_NextObjId0` |
-
-`rakata-lint` validates these fields against the engine constraints documented below.
-
-
-### Field Schema
 
 Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
 

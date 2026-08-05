@@ -12,9 +12,9 @@
 | **Type** | Instance Blueprint |
 | **Rust Reference** | [View `rakata_generics::Git` in Rustdocs](/rakata/api/rakata_generics/git/) |
 
-### Data Model Structure
+### Field Schema
 
-Rakata maps a Game Instance Template into the `rakata_generics::Git` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
+The format's field families, as an orientation before the full list.
 
 | Category | Covers | Representative fields |
 |---|---|---|
@@ -23,11 +23,6 @@ Rakata maps a Game Instance Template into the `rakata_generics::Git` struct. The
 | **Per-Instance Placement** | Each element's template reference, position, and orientation (field naming varies by entity class; see below) | `TemplateResRef`, `XPosition`, `Bearing`, `ObjectId` |
 | **Saved Snapshots** | The full inline object each list holds instead when `UseTemplates = 0`, as a savegame GIT stores it | `SavedCreature`, `SavedDoor`, `SavedPlaceable`, `SavedTrigger` |
 | **Area Singletons** | The stealth and ambient-audio state struct, plus the save-only minimap exploration blob | `AreaProperties`, `AreaMap` |
-
-`rakata-lint` validates these fields against the engine constraints documented below.
-
-
-### Field Schema
 
 Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
 

@@ -10,19 +10,15 @@
 | **Type** | Waypoint Blueprint |
 | **Rust Reference** | [View `rakata_generics::Utw` in Rustdocs](/rakata/api/rakata_generics/utw/) |
 
-### Data Model Structure
+### Field Schema
 
-Rakata maps a Waypoint into the `rakata_generics::Utw` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
+The format's field families, as an orientation before the full list.
 
 | Category | Covers | Representative fields |
 |---|---|---|
 | **Core Identity** | The waypoint's name and the tag that scripts target | `Tag`, `LocalizedName` |
 | **Spatial Geometry** | The map coordinates and facing that creatures or cameras reference | `XPosition`, `XOrientation` |
 | **Map Navigation Notes** | Whether the waypoint draws a pin on the player's mini-map, and the pin's text | `HasMapNote`, `MapNote` |
-
-`rakata-lint` validates these fields against the engine constraints documented below.
-
-### Field Schema
 
 Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
 

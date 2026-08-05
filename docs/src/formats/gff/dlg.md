@@ -10,9 +10,9 @@
 | **Type** | Dialogue Blueprint |
 | **Rust Reference** | [View `rakata_generics::Dlg` in Rustdocs](/rakata/api/rakata_generics/dlg/) |
 
-### Data Model Structure
+### Field Schema
 
-Rakata maps a Dialogue into the `rakata_generics::Dlg` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
+The format's field families, as an orientation before the full list.
 
 | Category | Covers | Representative fields |
 |---|---|---|
@@ -21,11 +21,6 @@ Rakata maps a Dialogue into the `rakata_generics::Dlg` struct. The struct's Rust
 | **Node Graph** | The NPC entry and player reply nodes, plus the entry points into the graph | `EntryList`, `ReplyList`, `StartingList` |
 | **Per-Node Delivery** | Each node's localized line, voice-over, camera framing, fades, and follow-up links | `Text`, `VO_ResRef`, `CameraAngle`, `RepliesList` |
 | **Cutscene Casting** | Stunt-model substitution and animation loops for cinematic participants | `StuntList`, `AnimList` |
-
-`rakata-lint` validates these fields against the engine constraints documented below.
-
-
-### Field Schema
 
 Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
 

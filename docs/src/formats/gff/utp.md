@@ -10,9 +10,9 @@
 | **Type** | Placeable Blueprint |
 | **Rust Reference** | [View `rakata_generics::Utp` in Rustdocs](/rakata/api/rakata_generics/utp/) |
 
-### Data Model Structure
+### Field Schema
 
-Rakata maps a Placeable into the `rakata_generics::Utp` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
+The format's field families, as an orientation before the full list.
 
 | Category | Covers | Representative fields |
 |---|---|---|
@@ -21,11 +21,6 @@ Rakata maps a Placeable into the `rakata_generics::Utp` struct. The struct's Rus
 | **Lock & Trap Mechanics** | Whether it is locked, which key opens it, and the rules for attached traps | `Locked`, `KeyName`, `TrapType`, `DisarmDC` |
 | **Health & Destruction** | Whether the object can be destroyed and its defensive thresholds | `HP`, `Hardness`, `Static`, `Plot` |
 | **Behavioral Hooks** | The scripts that run when a player explores, attacks, or opens the placeable | `OnOpen`, `OnInvDisturbed`, `OnDamaged` |
-
-`rakata-lint` validates these fields against the engine constraints documented below.
-
-
-### Field Schema
 
 Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
 

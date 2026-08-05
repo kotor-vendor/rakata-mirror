@@ -12,9 +12,9 @@
 | **Type** | Creature Blueprint |
 | **Rust Reference** | [View `rakata_generics::Utc` in Rustdocs](/rakata/api/rakata_generics/utc/) |
 
-### Data Model Structure
+### Field Schema
 
-Rakata maps a Creature into the `rakata_generics::Utc` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
+The format's field families, as an orientation before the full list.
 
 | Category | Covers | Representative fields |
 |---|---|---|
@@ -24,11 +24,6 @@ Rakata maps a Creature into the `rakata_generics::Utc` struct. The struct's Rust
 | **Combat Capabilities** | The feats and Force powers the creature can use | `FeatList`, `SpellList` |
 | **Inventory & Equipment** | The items the creature spawns with, both equipped gear and inventory drops | `Equip_ItemList`, `ItemList` |
 | **Event Hooks** | The behavior scripts that fire when the creature reacts to the world, such as taking damage or noticing an enemy | `OnNotice`, `OnDamaged` |
-
-`rakata-lint` validates these fields against the engine constraints documented below.
-
-
-### Field Schema
 
 Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
 

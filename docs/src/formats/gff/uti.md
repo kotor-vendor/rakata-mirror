@@ -12,9 +12,9 @@ The Item (`.uti`) blueprint serves as the central data model for all tangible lo
 | **Type** | Item Blueprint |
 | **Rust Reference** | [View `rakata_generics::Uti` in Rustdocs](/rakata/api/rakata_generics/uti/) |
 
-### Data Model Structure
+### Field Schema
 
-Rakata maps an Item into the `rakata_generics::Uti` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
+The format's field families, as an orientation before the full list.
 
 | Category | Covers | Representative fields |
 |---|---|---|
@@ -22,11 +22,6 @@ Rakata maps an Item into the `rakata_generics::Uti` struct. The struct's Rustdoc
 | **Economic & Charge Mechanics** | The item's value and the charges left for consumable abilities | `Cost`, `Charges` |
 | **Visual Geometry** | What the item looks like when dropped on the floor or equipped | `ModelVariation`, `TextureVar` |
 | **Combat & Upgrade Properties** | The stat buffs, damage modifiers, and abilities bound to the item, plus workbench upgrade slots | `PropertiesList` |
-
-`rakata-lint` validates these fields against the engine constraints documented below.
-
-
-### Field Schema
 
 Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
 

@@ -10,9 +10,9 @@
 | **Type** | Sound Object Blueprint |
 | **Rust Reference** | [View `rakata_generics::Uts` in Rustdocs](/rakata/api/rakata_generics/uts/) |
 
-### Data Model Structure
+### Field Schema
 
-Rakata maps a Sound Object into the `rakata_generics::Uts` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
+The format's field families, as an orientation before the full list.
 
 | Category | Covers | Representative fields |
 |---|---|---|
@@ -21,11 +21,6 @@ Rakata maps a Sound Object into the `rakata_generics::Uts` struct. The struct's 
 | **Playback Automation** | How the sound loops and strings together | `Continuous`, `Random`, `Active`, `Looping` |
 | **Algorithmic Variation** | Runtime distortion of pitch and volume | `PitchVariation`, `FixedVariance`, `VolumeVrtn` |
 | **Procedural Generators** | Marks the sound as engine-generated ambiance such as crowd chatter or combat noise | `GeneratedType` |
-
-`rakata-lint` validates these fields against the engine constraints documented below.
-
-
-### Field Schema
 
 Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
 

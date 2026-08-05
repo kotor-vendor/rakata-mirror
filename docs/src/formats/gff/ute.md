@@ -10,9 +10,9 @@
 | **Type** | Encounter Blueprint |
 | **Rust Reference** | [View `rakata_generics::Ute` in Rustdocs](/rakata/api/rakata_generics/ute/) |
 
-### Data Model Structure
+### Field Schema
 
-Rakata maps an Encounter into the `rakata_generics::Ute` struct. The struct's Rustdocs document every field's binary schema and GFF mapping; the table below is the high-level anatomy.
+The format's field families, as an orientation before the full list.
 
 | Category | Covers | Representative fields |
 |---|---|---|
@@ -20,11 +20,6 @@ Rakata maps an Encounter into the `rakata_generics::Ute` struct. The struct's Ru
 | **Difficulty & Limits** | How many creatures spawn at once and how hard they are relative to the player | `MaxCreatures`, `DifficultyIndex` |
 | **Trigger Boundaries** | The coordinates that trace the tripwire that fires the spawn | `Geometry` |
 | **Behavioral Hooks** | The scripts that run when a player enters or exits the trigger, or when the spawn pool runs dry | `OnEntered`, `OnExhausted` |
-
-`rakata-lint` validates these fields against the engine constraints documented below.
-
-
-### Field Schema
 
 Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
 

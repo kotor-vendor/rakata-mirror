@@ -499,7 +499,7 @@ Located while resolving four open questions left by the defaults audit above (cr
 | `CSWSCreature::RemoveGold` | `0x004f3eea` |
 | `CSWSCreature::TransferGold` | `0x004fd769` |
 | `CSWSCreature::SetInParty` | `0x004fdb2d` |
-| `CSWSCreature::CSWSCreature` (a second constructor address located in this pass; the address recorded earlier in this table, `0x004f7a10`, was found in an earlier session -- likely a different overload, not reconciled) | `0x004f7b47` |
+| `CSWSCreature::CSWSCreature` (a second constructor address; `0x004f7a10` appears elsewhere in this table under the same name -- likely a different overload, not reconciled) | `0x004f7b47` |
 | `CSWSPlayer::LoadLocalCharacter` | `0x00561d70` |
 | `ExecuteCommandAddPartyMember` | `0x0052de70` |
 | `ExecuteCommandRemovePartyMember` | `0x00541c00` |
@@ -588,7 +588,7 @@ Located while closing the reserved-name class (proving no fourth slot name reach
 | `HandlePlayerToServerModuleMessage` / `HandleServerAdminToServerMessage` | `0x00524800` / `0x00528380` |
 | `CSWGuiSaveLoad::DeleteGame` | `0x006caa90` |
 
-Located while tracing the stray `PC` resource to `SwitchPlayerCharacter` (the writer/reader itself, `CSWPartyTable::SwitchPlayerCharacter` at `0x005667c0`, was already in this table from an earlier pass):
+Located while tracing the stray `PC` resource to `SwitchPlayerCharacter` (the writer/reader itself, `CSWPartyTable::SwitchPlayerCharacter` at `0x005667c0`, is listed elsewhere in this table):
 
 | Function | Address |
 |----------|---------|
@@ -599,9 +599,9 @@ Located while tracing the stray `PC` resource to `SwitchPlayerCharacter` (the wr
 | `CSWPartyTable::AddGameInProgress` / `RemoveGameInProgress` (reference-counted mount/unmount of the `GAMEINPROGRESS:` scratch directory) | `0x005638d0` / `0x00563950` |
 | `CServerExoAppInternal::StopServices` (nukes `GAMEINPROGRESS:` at session teardown -- the only place a stray `PC` file is ever cleared) | `0x004b7e25` |
 | `CServerExoAppInternal::DoModuleEnterSaveCleanup` (prunes stale nested-module entries in `GAMEINPROGRESS:`; unrelated to `PC`, recorded to clarify what does and doesn't get cleaned there) | `0x004b23ea` |
-| `CServerExoAppInternal::LoadModule` (a second `LoadModule` address found in this pass; the address recorded earlier in this table for `CSWSModule::LoadModule`, `0x004b95b0`, was found in an earlier session under a different class-qualified name -- likely a caller/callee pair rather than a conflict, not reconciled) | `0x004b98e0` |
+| `CServerExoAppInternal::LoadModule` (a second `LoadModule` address; `CSWSModule::LoadModule` at `0x004b95b0` appears elsewhere in this table under that different class-qualified name -- likely a caller/callee pair rather than a conflict, not reconciled) | `0x004b98e0` |
 
-Located while tracing the `.rsv` intermediate module format through the extension table, save-size estimation, and the load path (`CExoBaseInternal::GetResourceExtension` was already in this table from an earlier pass, at the same address, confirmed as the same function):
+Located while tracing the `.rsv` intermediate module format through the extension table, save-size estimation, and the load path (`CExoBaseInternal::GetResourceExtension` is listed elsewhere in this table at the same address, confirmed as the same function):
 
 | Function | Address |
 |----------|---------|

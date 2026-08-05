@@ -68,7 +68,7 @@ DDS's on-disk convention is **`3` for DXT1 and `4` for DXT5**. `GetDDSAttrib` co
 
 > [!IMPORTANT]
 > **This is not TPC's encoding, despite the shared dispatch**
-> This page previously left open whether the byte shares TPC's `pixel_type` encoding. It does not, and the two are easy to conflate because they converge.
+> The two encodings are easy to conflate because they converge.
 >
 > TPC's on-disk bytes are `2` and `4`, and `CAuroraProcessedTexture::ReadProcessedTextureHeader` (`0x0070f590`) remaps them to an internal code before anything downstream sees them: on-disk `2` becomes internal `3`, on-disk `4` stays `4`. DDS does no remapping at all. The two formats therefore carry **different on-disk conventions** that arrive at the same internal values by different routes.
 >

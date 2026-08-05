@@ -125,7 +125,7 @@ A reader that meets only one kind of archive will conclude the format is smaller
 | `1` `CHAR`, `6` `DWORD64` | — | — | — | ● |
 | `7` `INT64`, `9` `DOUBLE` | — | — | — | — |
 
-`VOID` and `Vector4` are **not save-only**, which this page said until a census opened the module archives. Both are absent from `chitin.key` and present in module RIMs, so a reader working from the base BIFs alone will not meet them and a reader working from any module will.
+`VOID` and `Vector4` are **not save-only**. Both are absent from `chitin.key` and present in module RIMs, so a reader working from the base BIFs alone will not meet them and a reader working from any module will.
 
 Every `Vector4` in either population is a GIT `Orientation`, which corroborates rather than complicates the audit below: GIT's camera list really is the format's only `Vector4` call site, and the field is written by the toolset into static GITs as well as by the engine into saved ones. `VOID` in a module RIM is likewise narrow; in saves it carries the packed value arrays in `GLOBALVARS.res` and a flag block in `PARTYTABLE.res`.
 

@@ -48,8 +48,6 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 | `0x00` | `index` | `u32` | An adjacency slot index. Never negative in any file measured. |
 | `0x04` | `transition` | `i32` | Destination room index, or `-1` for none. **The sentinel lives only here.** |
 
-The edge record is not the two signed ints this page used to imply. The first field is a plain array position that the engine treats as unsigned; only the second carries a sentinel.
-
 **An adjacency slot stores an edge-slot index, not a face index.** Any value other than the sentinel is divided by three to obtain the face, so a consumer reading it directly as a face index is off by a factor of three. `-1` means the edge has no neighbour, and the engine compares it as signed and passes it through unchanged rather than converting it.
 
 **A `-1` result terminates a walk rather than skipping it.** The caller that consumes an adjacency lookup treats reaching `-1` as arriving at the mesh boundary and stops there. A reader that treats it as "no neighbour on this edge, try the next" produces a different traversal from the engine's.
@@ -78,7 +76,7 @@ The edge record is not the two signed ints this page used to imply. The first fi
 >
 > It is wrong, and it is worth recording so nobody re-derives it. The whole body is gated on a flag that the binary load path sets and only the text loader clears. Every retail walkmesh takes the binary path, so for shipped content that recompute is dead code. The flag is a load-source discriminator, not an "adjacency already computed" marker.
 
-**Which materials are walkable** comes from `surfacemat.2da`'s `walk` column, which this page previously cited without giving. Read from a retail install, the walkable ids are `1, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 18` and `30`, out of 31 rows.
+**Which materials are walkable** comes from `surfacemat.2da`'s `walk` column. Read from a retail install, the walkable ids are `1, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 18` and `30`, out of 31 rows.
 
 #### AABB node (44 bytes each)
 

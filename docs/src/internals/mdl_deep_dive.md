@@ -98,7 +98,7 @@ Once the blob is in memory, `InputBinary::Reset` at `0x004a1030` walks the model
 
 Two fields deserve special mention:
 
-- **+0x50 classification** is the model's high-level category (Character, Door, Tile, …). It's never read during the `Reset` pass -- it's carried through as part of the memory-mapped blob and consulted at runtime. It is a bit flag rather than a small enumeration, which is why the values jump; a sweep of a retail install attests all eight defined bits, including the three this page used to omit. The set and its counts are on [the format page](../formats/models/mdl.md#classification).
+- **+0x50 classification** is the model's high-level category (Character, Door, Tile, …). It's never read during the `Reset` pass -- it's carried through as part of the memory-mapped blob and consulted at runtime. It is a bit flag rather than a small enumeration, which is why the values jump; a sweep of a retail install attests all eight defined bits. The set and its counts are on [the format page](../formats/models/mdl.md#classification).
 
 - **+0x88 supermodel name** is a 32-byte ASCII name occupying `+0x88..+0xA8`. Loading a model with a supermodel triggers a recursive `FindModel` call for that name -- think of supermodels as CSS-style inheritance, where animation data and bones defined on the parent are available to the child.
 

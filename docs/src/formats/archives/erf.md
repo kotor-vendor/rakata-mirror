@@ -77,7 +77,7 @@ Four invariants hold in both, which is what makes them worth relying on rather t
 > **The localized string block is a scope statement, not a hole**
 > The entry layout inside that block is undocumented here, and it stays undocumented because nothing in either population carries one: `localized_string_count` and `localized_string_size` are both zero in every shipped archive and every save archive, at both nesting levels.
 >
-> That is a stronger position than it was. The justification used to be that no vanilla instance exists, resting on the lipsync archives alone; a save carrying a populated block would have overturned it and none does. A writer emitting a description still has nothing to work from, and now that gap is known to span both producers rather than one.
+> The claim is falsifiable and has survived the test that would break it: a save carrying a populated block would overturn it, and none does. So the gap spans both producers rather than one, and a writer emitting a description has nothing to work from.
 >
 > Also invariant across the save archives: `localized_strings_offset` and `keys_offset` are both `160`. With the block empty they name the same byte, so a reader deriving the key table by adding `localized_string_size` to the string offset gets the right answer for the wrong reason and will break on the first archive that populates one.
 
@@ -95,7 +95,7 @@ Four invariants hold in both, which is what makes them worth relying on rather t
 > **A `.sav` file does not contain `SAV ` magic**
 > The extension and the signature come apart here, and conflating them produces a file the engine refuses. A save archive is an ERF-family container with **`MOD `** in its `file_type` field, as the [save page](../save/index.md) records independently. There is no validation branch for a `SAV ` signature anywhere in the loader, so a file carrying one is not a save the engine reads leniently -- it is a file that fails. Rakata accepts `SAV ` magic in compatibility mode only, for inspecting whatever produced such a file, and never emits it.
 >
-> This was previously recorded as untestable for want of instances. It is not: every `SAVEGAME.sav` in a save corpus and every per-module ERF nested inside them carries `MOD ` with version `V1.0`, without exception at either level. The claim is measured now rather than reasoned from the loader alone.
+> The claim is measured rather than reasoned from the loader alone: every `SAVEGAME.sav` in a save corpus and every per-module ERF nested inside them carries `MOD ` with version `V1.0`, without exception at either level.
 
 > [!NOTE]
 > **`V1.1` exists but KotOR will not touch it**

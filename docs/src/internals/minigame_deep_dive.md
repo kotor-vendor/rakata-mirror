@@ -27,7 +27,7 @@ So this isn't one flat struct with 53 siblings -- it's three distinct object sha
 
 Then it reads a `Gun_Banks` list (covered below), a nested `Scripts` struct via `CSWTrackFollower::LoadScripts` (`0x0066c740`), and a nested `Sounds` struct via `CSWTrackFollower::LoadSounds` (`0x0066f7e0`).
 
-`CSWTrackFollower::LoadScripts` overrides the base `CSWMiniGameObject::LoadScripts` (`0x0066c420`, the same one `Obstacles` use for their own, smaller `Scripts` struct) and adds five fields on top of the base set, listed in the override row below. An earlier draft of this sentence said three, which contradicted the page's own table. Every script field, base and override alike, follows the same pattern: default empty `CResRef`, and **always** written into an indexed script-slot array via a virtual setter regardless of whether the file supplied a value -- an absent field overwrites with empty rather than leaving a prior value in place.
+`CSWTrackFollower::LoadScripts` overrides the base `CSWMiniGameObject::LoadScripts` (`0x0066c420`, the same one `Obstacles` use for their own, smaller `Scripts` struct) and adds five fields on top of the base set, listed in the override row below. Every script field, base and override alike, follows the same pattern: default empty `CResRef`, and **always** written into an indexed script-slot array via a virtual setter regardless of whether the file supplied a value -- an absent field overwrites with empty rather than leaving a prior value in place.
 
 | Field | Owner | Notes |
 |---|---|---|
@@ -56,7 +56,7 @@ Then it reads a `Gun_Banks` list (covered below), a nested `Scripts` struct via 
 
 `CSWMiniEnemy::Load` reads one more field directly on the Enemy entry itself, not on a gun bank: `Trigger` (BYTE), stored on the shared `CSWTrackFollower` base. It defaults to `0` when absent, and that default is applied unconditionally -- the read's own presence flag is never inspected, so a missing `Trigger` stamps `0` on load exactly as if the file had written it explicitly, rather than leaving the object's already-constructed value in place.
 
-Despite carrying a nonzero value in most vanilla enemy entries, `Trigger` looks write-only in this build: an exhaustive check of `CSWTrackFollower`'s and `CSWMiniGame`'s own behavior methods (`Update`, `Go`, `Hit`, `OnDamage`, `OnDeath`, `OnHitObstacle`, hit-check dispatch) and the script-facing per-follower accessor (which switches over hitpoints, max hitpoints, loop count, gun-bank count, and invulnerability) turned up no read of this value anywhere. Nothing observed gates on it, animates from it, or exposes it to scripts. This closes out the last previously-unmodeled field in this struct: all 53 are now traced.
+Despite carrying a nonzero value in most vanilla enemy entries, `Trigger` looks write-only in this build: an exhaustive check of `CSWTrackFollower`'s and `CSWMiniGame`'s own behavior methods (`Update`, `Go`, `Hit`, `OnDamage`, `OnDeath`, `OnHitObstacle`, hit-check dispatch) and the script-facing per-follower accessor (which switches over hitpoints, max hitpoints, loop count, gun-bank count, and invulnerability) turned up no read of this value anywhere. Nothing observed gates on it, animates from it, or exposes it to scripts. All 53 fields in this struct are traced.
 
 ## Movement and Track Geometry (Player-Only)
 

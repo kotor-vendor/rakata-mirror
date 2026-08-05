@@ -73,10 +73,10 @@ rendering loop.
 model indexed by a retail `chitin.key`.
 
 > [!NOTE]
-> **This slot used to be described as typically non-zero, and it is not.**
-> The description it carried -- non-zero pointer, count 1, alloc 1 -- is exactly
-> what `+0xB0`, `+0xBC` and `+0xC8` do carry, so it had been attached to the
-> wrong slot. `+0xA4` is empty throughout.
+> **A description of this slot as typically non-zero belongs to the next three**
+> Non-zero pointer, count 1, alloc 1 is exactly what `+0xB0`, `+0xBC` and `+0xC8`
+> carry. `+0xA4` is empty throughout, so a source attaching that description
+> here has it on the wrong slot.
 
 **Rakata Processing Rule**: Store the raw pointer and count variables. The pointer is content-relative and must be explicitly backpatched on write to point to the packed `u16` face index data block.
 
@@ -147,7 +147,7 @@ Two properties hold across the range tested. The function is **injective**, and 
 > **Saber meshes take no counter at all**
 > They write none of the three single-`u32` blocks, leaving `+0xB0`, `+0xBC` and `+0xC8` with a count of zero and a stale pointer. The identity is exact in both directions across the corpus: every saber mesh does this and no non-saber mesh does.
 >
-> So a saber consumes no increment. An earlier version of this page had them consuming two, which was a hypothesis rather than a measurement and is refuted.
+> So a saber consumes no increment. A reading that has them consuming two is a hypothesis rather than a measurement, and the identity above refutes it.
 
 **Community tools**:
 - mdledit: **Preserves** from binary. Recomputes from formula only for ASCII
@@ -422,11 +422,9 @@ The only meshes that deviate are sabers, which write none of the three
 single-`u32` blocks at all and so have nothing to order. They are the exception
 throughout this section rather than a separate case.
 
-An order transcribed from mdledit's `binarywrite.cpp` previously stood here and
-the derivation agrees with it exactly. Recording it this way round because the
-corpus is the evidence and the agreement is the corroboration, not the other
-way about; the contiguity and the saber exception are things the transcription
-did not carry.
+mdledit's `binarywrite.cpp` writes the same order, which corroborates the
+derivation rather than supplying it. The corpus is the evidence here, and the
+contiguity and the saber exception are things the transcription does not carry.
 
 CExoArrayList headers at +0x98..+0xC8 are written as part of the mesh extra
 header (332 bytes), with pointer values backpatched after the data is written.

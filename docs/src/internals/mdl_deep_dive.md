@@ -134,12 +134,10 @@ All node types begin with the same 80-byte header:
 | +0x44  | 12   | controller data array        | CExoArrayList of float (packed key data).       |
 
 > [!WARNING]
-> **`+0x04` is the name index, and this page used to say otherwise**
-> It was recorded here as a redundant duplicate of `node_id`, on the evidence of a four-file sample in which the two agreed on every node. Widening that to every node in every model indexed by a retail `chitin.key`, they disagree in roughly one node in six. The sample was clean by luck.
+> **`+0x04` is the name index, not a second copy of `node_id`**
+> A small sample makes the duplicate reading tempting: across four models the two fields agree on every node. Widening to every node in every model indexed by a retail `chitin.key`, they disagree in roughly one node in six, so a clean small sample is luck rather than structure.
 >
-> What settles the replacement is not that `+0x04` looks like a name index but that it behaves as one without exception: it is always less than the model's `name_count`, and it resolves through the name-offsets array to a NUL-terminated string in every node measured. Those two tests are weak on their own, since the always-zero `+0x06` would pass them too; it is the divergence from `node_id` that rules out the old reading.
->
-> The war stories section further down already stated the correct layout, so the page was contradicting itself and this table was the wrong half. Our reader was never affected -- it used the field for name lookup throughout, under a misleading name that has since been corrected.
+> What settles it is not that `+0x04` looks like a name index but that it behaves as one without exception: it is always less than the model's `name_count`, and it resolves through the name-offsets array to a NUL-terminated string in every node measured. Those two tests are weak on their own, since the always-zero `+0x06` would pass them too; it is the divergence from `node_id` that rules the duplicate reading out.
 
 A few conventions worth noting:
 

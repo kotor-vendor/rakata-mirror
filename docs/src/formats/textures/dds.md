@@ -78,7 +78,7 @@ DDS's on-disk convention is **`3` for DXT1 and `4` for DXT5**. `GetDDSAttrib` co
 > **The 8-byte and 16-byte block sizes are general DXT facts, not something traced here**
 > DXT1 blocks are 8 bytes and DXT5 blocks are 16, and that is true of the compression formats generally. It is **not** an arithmetic operation this engine performs: no byte-count computation for block size exists anywhere in the DDS or TPC raster call chain. The engine reads the total compressed size out of the header field at `+0x0C` and trusts it, and `AurGetImageWrapper` only ever selects a GL enum, leaving the driver to interpret block geometry from that.
 >
-> An earlier version of this page gave a formula, `(pixel_type == 4) * 8 + 8`, and attributed it to `GetDDSAttrib`. Both halves were wrong: that function contains no arithmetic or branching of any kind beyond the null check, and the formula appears nowhere in the binary. It is retained above as a description of DXT, which is what it is.
+> A formula of the shape `(pixel_type == 4) * 8 + 8` circulates for this field, attributed to `GetDDSAttrib`. Both halves of that attribution are wrong: the function contains no arithmetic or branching of any kind beyond the null check, and the formula appears nowhere in the binary. It describes DXT correctly and describes the engine not at all, which is why the block sizes are given above as a property of the compression rather than as something computed here.
 
 > [!TIP]
 > **Reserved gaps, and the scope of "ignored"**

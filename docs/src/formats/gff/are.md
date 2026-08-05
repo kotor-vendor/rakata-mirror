@@ -34,6 +34,12 @@ Rakata maps an Area into the `rakata_generics::Are` struct. The struct's Rustdoc
 >
 > The area's actual dynamic, session-changeable state -- weather, stealth XP, map exploration, cameras, transition flags -- lives entirely in the module's [GIT resource](git.md) instead, not in a re-saved ARE. If you're building a save-editing tool, patch the GIT; don't expect to patch an ARE inside a save archive.
 
+### Field Schema
+
+Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
+
+{{#include ../../../generated/are-fields.md}}
+
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence and field requirements for `.are` files mapped from `swkotor.exe`.

@@ -25,6 +25,12 @@ Rakata maps a Sound Object into the `rakata_generics::Uts` struct. The struct's 
 `rakata-lint` validates these fields against the engine constraints documented below.
 
 
+### Field Schema
+
+Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
+
+{{#include ../../../generated/uts-fields.md}}
+
 ### Engine Audits & Decompilation
 
 *Read from `CSWSSoundObject::Load` at `0x005c9040` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*

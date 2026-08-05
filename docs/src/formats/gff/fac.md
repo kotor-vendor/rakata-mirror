@@ -19,6 +19,12 @@ A FAC file is two top-level lists:
 
 Individual objects (`.utc`/`.utd`/`.utp`/`.ute`) do not embed faction data; they carry a single `Faction` id that indexes into this shared table.
 
+### Field Schema
+
+Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
+
+{{#include ../../../generated/fac-fields.md}}
+
 ### Engine Audits & Decompilation
 
 Documented from Ghidra decompilation of `swkotor.exe` (K1 GOG build); see the [Provenance Policy](../index.md#provenance-policy). The field tables, the sparse-matrix rule, the reaction bands, and the global/personal model are read from:

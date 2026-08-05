@@ -75,12 +75,6 @@ So resolving a resource is: find the key entry by resref and type, split its `re
 > **The version field has two trailing spaces**
 > It is `V1  `, not `V1.0`. A `V1.1` constant exists in our reader and is accepted only in compatibility mode; the canonical K1 mode takes `V1  ` alone, matching the engine. As the audit below records, there is no `V1.1` branch anywhere in vanilla K1 and it is not established that such a file exists at all.
 
-## Data Model Structure
-
-The `rakata-formats` crate evaluates the `.key` file as the holy grail mapping for global engine initialization.
-- **Indices Hierarchy:** Internally, the format houses an array of `bif_entries` bounding archive paths and sizes, alongside a massive array of `KeyResourceEntry` structures fusing a standard `ResRef` string and a format `TypeCode` to a bit-packed numeric `ResourceId`.
-- **Conflict Resolution:** Because the game engine relies on a strict override hierarchy, multiple KEYs might accidentally declare the same resource! When constructing the active dictionary out of a KEY file (`KeyFile::build_key_resource_index`), Rakata explicitly utilizes `or_insert()` to strictly ensure only the *first* defined entry for a conflict is honored, perfectly mimicking the engine's aggressive linear-scan precedence rules.
-
 ## Engine Audits & Decompilation
 
 The following information documents the KOTOR engine's exact load sequence and field constraints for genuine `.key` files. All behavior was mapped natively from `swkotor.exe` during clean-room reverse engineering.

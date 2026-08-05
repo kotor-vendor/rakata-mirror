@@ -157,30 +157,27 @@ No retail model combines two of them, so in practice the byte reads as a single 
 > **`NULL` is a name, not an absence**
 > Every retail model writes `supermodel_name`, and the overwhelming majority write the four characters `NULL` rather than leaving the field empty. A reader testing for an empty string to mean "no supermodel" will try to resolve a model called `NULL`.
 
-## Data Model Structure
+### Node types
 
-Rakata maps the `.mdl` binary tree exactly into `rakata_formats::Mdl`. 
+Which of these a node is comes from the type flags above, and the flags also
+decide how many bytes the node occupies. Two of the eleven are defined by the
+engine and used by no retail model.
 
-Because a model intrinsically utilizes 11 distinct struct sub-types, Rakata resolves the pointer-based tree structure into a secure Rust `Vec<MdlNode>`. Native file pointer offsets which are normally resolved inside KOTOR via an explicit raw memory relocation dump are converted into safe recursive structures at parse time.
-
-#### Node Sub-Types
-The engine determines exact node allocations using a rigid bitflag header. 
-
-| Sub-Type | Description |
+| Type | What it is |
 |---|---|
-| **Base** | A pure structure node (Dummy) acting strictly as an invisible visual group or spatial pivot. |
-| **Light** | Projects localized dynamic lighting, lens flares, and shading priorities. |
-| **Emitter** | Configures particle spawning systems (fountains, single-shots, lightning, explosions). |
-| **Camera** | An empty node serving as a static viewport anchor for dialogue cinematics. Defined by the engine, used by no retail model. |
-| **Reference** | An anchor point explicitly linking an external 3D model asset to a point. |
-| **TriMesh** | A rigid standard triangle geometry boundary carrying static vertex arrays. |
-| **SkinMesh** | A procedural mesh utilizing skeleton bone-weights and vectors to calculate organic deformations. |
-| **AnimMesh** | A mesh carrying hardcoded, explicitly sampled vertex coordinate animation loops. Defined by the engine, used by no retail model. |
-| **DanglyMesh** | A sub-mesh evaluated through swinging physics constraints (displacement, tightness, period). |
-| **AABB** | A strict spatial collision tree structurally defining an internal walkmesh barrier. |
-| **Saber** | Allocates dynamic 3D quad arrays utilized exclusively to generate stretching lightsaber swing trails. |
+| **Base** | A node with no geometry, used as a group or a pivot. |
+| **Light** | A light source, with lens flare and shadow settings. |
+| **Emitter** | A particle system: fountains, single shots, lightning, explosions. |
+| **Camera** | A viewport anchor for dialogue cinematics. Defined by the engine, used by no retail model. |
+| **Reference** | An attachment point naming another model to load at it. |
+| **TriMesh** | Triangle geometry with static vertex arrays. |
+| **SkinMesh** | A mesh deformed at runtime by skeleton bone weights. |
+| **AnimMesh** | A mesh carrying per-vertex animation sampled into the file. Defined by the engine, used by no retail model. |
+| **DanglyMesh** | A mesh driven by swing constraints: displacement, tightness, period. |
+| **AABB** | A collision tree holding the model's own walkmesh. |
+| **Saber** | Quad arrays used only for lightsaber blade trails. |
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 > **Deep Dive**: For an exhaustive archive of the Ghidra decompilation notes detailing the exact byte-level layout of the binary MDL format and engine loading pipeline, refer to the [MDL & MDX Deep Dive](../../internals/mdl_deep_dive.md).
 
@@ -211,7 +208,7 @@ Read initially via `InputBinary::ResetMdlNode` (`0x004a0900`). The engine recurs
 | **Self-Describing Keyframes** | Unlike older properties that rely on rigid dictionaries, KOTOR determines how an animation was saved dynamically by reading the keyframe's controller type integer. It applies a bitwise AND check against the type's lowest hex digit (`& 0x0F`) to instantly dictate whether the loaded keyframe is a single float (like scaling), 3 floats (like an XYZ positional vector), or 4 floats (for a Slerp quaternion rotation). |
 
 
-### Proposed Linter Rules (Rakata-Lint)
+## Proposed Linter Rules (Rakata-Lint)
 
 While `rakata-lint` currently only evaluates GFF formats and does not yet parse `.mdl` models dynamically, the engine behaviors above hint at some suggested lint diagnostics:
 

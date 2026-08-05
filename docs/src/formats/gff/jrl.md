@@ -20,6 +20,16 @@
 >
 > There is nothing to say about how the two get merged, because they never do, and nothing to say about module files separately. Everything below describes `global.jrl`.
 
+## `Picture` is kept up to date and never read back
+
+Everything about this field says it is live. The engine writes it, and it has a message handler of its own to push it from the server side across to the client, which is real work nobody does for a value that does not matter.
+
+Nothing then reads it. Exactly two functions in the whole executable can hand out a pointer to a journal entry, and between them they have exactly one caller: the quest-state function this page is about, which reads `ID`, `Text`, `XP_Percentage` and `End` and never touches `Picture`. There is no third way to reach an entry, so there is nowhere the field could be read from.
+
+**This is the strong claim rather than the weak one**, though it arrives by a different road than the one [the standard of evidence](../../internals/unread_fields.md#the-standard-of-evidence) describes. That page's strong form is a label whose name appears nowhere in the executable, so no reader can ever be handed it. Here the name is present and the value is genuinely maintained. What is exhaustive is the reach: enumerate every function that can produce an entry pointer, enumerate their callers, and the set closes with no reader in it.
+
+So this is not a field nobody touches. It is a field the engine bothers to keep current and then never consults, at least in the shipped client. Keep it on a round trip, because the engine does. Both files that carry it hold `65535`, which has the shape of a sentinel, and with nothing reading the field there is nothing that could be testing it, so it stays recorded as a value.
+
 ### File Layout
 
 One list at the root. Each element is a quest; each quest owns a list of entries.
@@ -42,7 +52,7 @@ Every read below happens inside the single state-setting function, each with an 
 | `Categories[].PlanetID` | INT | `0` | Yes | `-1` means no planet. See below. |
 | `Categories[].PlotIndex` | INT | `0` | Yes | A `plot.2da` row key, not a sentinel. See below. |
 | `Categories[].Comment` | CExoString | -- | No | Design notes left in by the toolset; never read |
-| `Categories[].Picture` | WORD | `0` | Yes | Stored, with no consumer found. See below. |
+| `Categories[].Picture` | WORD | `0` | Written, never read | Maintained and synced, and no code path can read it back. See above. |
 | `Categories[].XP` | DWORD | -- | **No** | Inert. The award comes from `XP_Percentage`. |
 | `Categories[].EntryList` | List | empty | Yes | |
 | `Categories[].EntryList[].ID` | DWORD | `0` | Yes | The entry number a script selects |
@@ -64,15 +74,9 @@ Which also tells you what `PlotIndex` is: **a table key, used as one every time,
 
 **`PlanetID`'s `-1` is a real sentinel, and the test for it lives in the UI rather than where the field is read.** The journal checks for `-1` before doing anything with the value, and where it finds something else it reads the `Name` column of `planetary.2da` at that row to put the planet's name in front of the quest. The comparison is signed, so this is an ordinary [equality sentinel](../sentinels.md).
 
-> [!NOTE]
-> **`Picture` is read and stored, and the journal UI does not consume it**
-> It comes in as a `WORD`, defaults to `0`, and lands on the entry with no sentinel comparison at the read site. The journal UI's quest list, entry rendering and hover handling were each traced, and none of the three touches it.
->
-> **That scope is the claim.** It says the field is inert along the path the journal itself takes; it does not say the value reaches nothing anywhere in the client. The two shipped files carrying it both hold `65535`, which has the shape of a sentinel and is recorded here as a value, since a sentinel needs a comparison and no comparison has been found.
-
 ### Engine Audits & Decompilation
 
-*Read from `CSWSJournal::SetState` at `0x005c5a40` in `swkotor.exe`. **Provenance: traced.***
+*Read from `CSWSJournal::SetState` at `0x005c5a40` in `swkotor.exe`. **Provenance: traced**, and the `Picture` finding is traced across the whole executable rather than along one path.*
 
 | Pipeline Event | Engine Behaviour |
 |---|---|

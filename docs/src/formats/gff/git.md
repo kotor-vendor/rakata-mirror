@@ -109,6 +109,25 @@ Due to legacy asset sprawl, the engine evaluates vectors explicitly according to
 > **Orientation Normalization**
 > The engine strictly evaluates 3D orientation logic. If a normalized orientation vector (like in `StoreList` or `AreaEffectList`) inadvertently resolves to `0.0` unconditionally, the engine catches the math fault and applies a hard fallback vector to `(0, 1, 0)`.
 
+#### Each object list has its own struct id
+
+An element's kind is not carried by a field. It is the GFF [`struct_id`](index.md) on the element record itself, and each list uses exactly one value. Measured across every static GIT in the module RIM archives, with no list mixing ids and no id shared between lists:
+
+| List | `struct_id` |
+|---|---|
+| `TriggerList` | `1` |
+| `Creature List` | `4` |
+| `WaypointList` | `5` |
+| `SoundList` | `6` |
+| `Encounter List` | `7` |
+| `Door List` | `8` |
+| `Placeable List` | `9` |
+| `StoreList` | `11` |
+| `CameraList` | `14` |
+| `List` (item instances) | `0` |
+
+A writer that leaves these at a default emits a file the container reads without complaint and the engine populates wrongly, since nothing in the element names its own type. Note that item instances legitimately use `0`, so "unset" and "an item" are the same value.
+
 #### Standard Instance Arrays
 Standard loaders evaluate the generic `ObjectId`, process the localized position/orientation floats, and dispatch behavior mapping logic.
 

@@ -32,9 +32,25 @@ The last three counts are **byte lengths, not element counts**, unlike the first
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
-| `0x00` | `struct_id` | `i32` | Caller-assigned tag. `-1` is common and carries no meaning to the loader. |
+| `0x00` | `struct_id` | `i32` | **Not a free tag.** Several formats read it as a discriminator. See below. |
 | `0x04` | `data_or_offset` | `u32` | Overloaded. See below. |
 | `0x08` | `field_count` | `u32` | How many fields this struct has. |
+
+> [!WARNING]
+> **`struct_id` carries real meaning in several formats, and a writer that invents one breaks the file silently**
+> The container itself does nothing with the value. Per-format readers do, and they read it instead of a field, so there is no label to search for and nothing reports a wrong value.
+>
+> Two attested cases. A [UTC](utc.md)'s `Equip_ItemList` element carries **the equipment slot as its struct id**, as a single bit: across every creature in `chitin.key` and the module RIM archives the ids that occur are `1`, `2`, `8`, `16`, `32`, `128`, `256`, `512`, `1024`, `16384`, `32768`, `65536` and `131072`, and nothing else. A [GIT](git.md) object list uses **one fixed id per list**, which is how an element knows what kind of object it is.
+>
+> So a writer copying a struct from one place to another must carry its id, and a writer creating one must know which value the format expects. Emitting `-1` everywhere produces a file that parses and loses every equipped item.
+>
+> `-1` genuinely means nothing **where a format does not use the field**, which is most structs and every one this page describes generically.
+
+#### Which record is the root
+
+**Struct record `0`.** Nothing in the header says so, which is the gap: a reader holding the struct array and the field array has no stated place to begin.
+
+Measured rather than assumed, and by the property that defines a root rather than by position: across every UTC and GIT in `chitin.key` and the module RIM archives, **no struct field and no list element ever points at index `0`**. Every other record is reachable from it and it is reachable from nothing.
 
 #### Field record (12 bytes)
 

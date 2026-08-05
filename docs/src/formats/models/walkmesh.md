@@ -167,9 +167,8 @@ The following documents the engine's exact load sequence and field requirements 
 | **Read-Only Format** | **One-Way Flow:** Vanilla KOTOR contains strictly read-only capabilities for BWM binaries. Developers removed any functionality needed to compile or save collision data dynamically! |
 
 > [!NOTE]
-> **Two rows were removed from this table.** An **Offset Extraction** row placed `vertex_count` at `+0x08` and a **Bounding Box Offsets** row assigned `+0x48..+0x6C` to AABB trees. Both are refuted by the measurement above: `+0x08` holds a kind discriminator invariant across every file measured, and `+0x48..+0x6C` resolves the geometry counts and offsets in every file tested. A companion tip claimed the engine skips `+0x24..+0x3C` and `+0x64..+0x6C`, spans that hold populated hook data and the AABB count, offset and root index respectively, and went with them.
->
-> They are recorded here rather than silently dropped because the load-sequence rows that remain came from the same pass, and nothing has independently confirmed those either.
+> **Nothing has independently confirmed the three rows above**
+> They are decompilation-only, and this table is one of the two in the manual whose rows have been refuted by measurement -- the offsets and spans that measurement settled are in the header tables further up this page, and the incident is recorded with [the provenance ladder](../index.md#provenance). Treat what remains as **derived, not attested**: the field map above it is the measured half of this page, and these three rows are not.
 
 ---
 

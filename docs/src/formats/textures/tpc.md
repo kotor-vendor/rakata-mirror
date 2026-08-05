@@ -57,12 +57,6 @@ Established two independent ways across several thousand textures: which block s
 >
 > One caveat on all of the above: no vanilla `.tpc` exists in a PC install, so this is verified against **mod-produced output** rather than shipped data. The arithmetic does not care about provenance, since a wrong formula will not reproduce thousands of file lengths -- but what BioWare's own encoder emitted is not what was measured.
 
-### Data Model Structure
-
-The `rakata-formats` crate provides a formally mapped `Tpc` container that completely shields you from managing pixel type bitmasks.
-- **Pixel Enum Decoding:** Instead of raw integer flag codes, calling `known_pixel_format()` instantly resolves the byte code into a robust `TpcHeaderPixelFormat` enumeration (e.g., `Dxt1`, `Dxt5`, `Rgb`, `Greyscale`).
-- **Footer Management:** Trailing TXI text is seamlessly maintained, and can be cleanly updated via `.set_txi_text_strict()`.
-
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for TPC textures mapped from `swkotor.exe`.

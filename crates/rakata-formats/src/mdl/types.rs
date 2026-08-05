@@ -983,9 +983,11 @@ pub struct AabbNode {
 /// GL render pool IDs (allocated by `GLRender::RequestPool` at load time,
 /// not meaningful in the binary file).
 ///
-/// Field names adopted from kotorblender (see `docs/src/legal.md`):
-/// `off_saber_verts`, `off_saber_uv`,
-/// `off_saber_normals`, `inv_count1`, `inv_count2`.
+/// kotorblender names these `off_saber_verts`, `off_saber_uv`,
+/// `off_saber_normals`, `inv_count1` and `inv_count2`. Noted for
+/// cross-reference; our own identifiers are our own, and the last two are
+/// named for what the fields hold rather than for what they were once
+/// mistaken for.
 ///
 /// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`) and
 /// `ParseNode` allocation (`operator_new(0x1B0)`).

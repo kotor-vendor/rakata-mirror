@@ -815,8 +815,8 @@ pub(crate) mod dangly_offsets {
 /// i.e. byte 0x19C from the node base, immediately after the TriMesh header).
 ///
 /// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`).
-/// Field names adopted from kotorblender's saber reading path; see
-/// `docs/src/legal.md` for the acknowledgement.
+/// kotorblender's saber reading path names these fields differently; ours are
+/// our own.
 /// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) mod saber_offsets {
     /// Saber vertex positions pointer (u32, relocated). Extra +0x00.
@@ -839,9 +839,10 @@ pub(crate) mod saber_offsets {
 
 /// Fixed number of saber vertices per blade mesh.
 ///
-/// All lightsaber models use exactly 176 vertices - confirmed by
-/// kotorblender (`NUM_SABER_VERTS = 176`), reone (`kNumSaberSegments = 20`,
-/// `kNumSaberSegmentVertices = 4`, computed layout), and vanilla K1 hex dumps.
+/// All lightsaber models use exactly 176 vertices, read from vanilla K1
+/// models directly. kotorblender (`NUM_SABER_VERTS = 176`) and reone
+/// (`kNumSaberSegments = 20` x `kNumSaberSegmentVertices = 4`) arrive at the
+/// same figure, which corroborates the measurement rather than supplying it.
 pub(crate) const NUM_SABER_VERTS: usize = 176;
 
 /// Bitflags for node type identification in the on-disk binary format.

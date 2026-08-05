@@ -22,6 +22,11 @@ Rakata maps a Waypoint into the `rakata_generics::Utw` struct. The struct's Rust
 
 `rakata-lint` validates these fields against the engine constraints documented below.
 
+### Field Schema
+
+Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
+
+{{#include ../../../generated/utw-fields.md}}
 
 ### Engine Audits & Decompilation
 

@@ -14,9 +14,29 @@ When you add a new format, include:
 
 Reference a fixture with `concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/name.ext")` rather than a path relative to the source file, so moving the file does not break it.
 
+### What the rest of this page concluded
+
+Most of this page is a catalogue of checks that ran, passed, and proved nothing. Those are worth reading when one bites you. Their conclusions are collected here so that you do not have to have read them first, each linking to the case that earned it.
+
+*   **Make a check prove it arrived.** Count what it examined and assert the count is not zero. A filter matching nothing reports success. See [the test never reaches what it checks](#the-test-never-reaches-what-it-checks).
+*   **A generated fixture exercises only what its generator produced.** Child fields it does not build, lists it leaves empty and branches it does not select are all outside the test's reach, and none of them look like gaps from inside it. Same section.
+*   **Never build a check's input from the artifact under test.** Whatever is missing from the artifact is then missing from the input that would reveal it, and adding cases cannot break the loop. Same section.
+*   **If a check runs over several subjects, breaking one subject must fail it.** An assertion satisfied by any one of them lets its siblings cover for a regression. Same section.
+*   **An optional container that defaults to absent hides its children.** Anything reaching them through the parent finds nothing to compare, and nothing to compare reads as agreement. Test the child type directly. Same section.
+*   **A fallback with more than one precondition needs a test that removes all of them.** Vary one input and the read takes a branch instead of the fallback. List the reachable states first. Same section.
+*   **Recompute derived properties after subsetting.** Membership changed, so anything computed from membership changed with it. See [recompute derived properties after subsetting](#recompute-derived-properties-after-subsetting).
+*   **Spot-check a hand-rolled probe against cases you already know, and state its error direction.** A conservative probe and an optimistic one with the same error rate are not equally usable. See [spot-check a hand-rolled probe](#spot-check-a-hand-rolled-probe-against-a-case-you-already-know).
+*   **Watch for members that cannot exhibit the property you are counting.** They inflate the count and the arithmetic stays right. See [ask what a count counted](#ask-what-a-count-counted).
+*   **A corpus too small to hold a counter-example cannot tell a relationship from a constant.** See [the test repeats the code's mistake](#the-test-repeats-the-codes-mistake).
+*   **When a check built from documentation disagrees with the code, the documentation decides** unless you can say from the documentation why it is wrong. Settling it the other way turns the check into a comparison between the code and itself. See [the test acquires a blind spot it did not start with](#the-test-acquires-a-blind-spot-it-did-not-start-with).
+*   **A comment explaining why an output can be ignored is a claim,** and it needs the evidence the output would have needed. Running the tests cannot falsify a sentence. See [it found something and a comment explains it away](#it-found-something-and-a-comment-explains-it-away).
+*   **Derive a guard from the invariant that survives the change, not from the state that holds now.** A guard asking whether X is still in S, where the change is what removes X from S, reads as solid until the moment it matters. See [it failed and you think the change is fine](#it-failed-and-you-think-the-change-is-fine).
+*   **A skip condition on the data is a coverage hole that reports as coverage.** Count what a check compared, not what it visited. See [it passed, and the pass counted the arrival](#it-passed-and-the-pass-counted-the-arrival).
+*   **Break it on purpose before you rely on it,** and break each half of a compound check separately. See [break it on purpose](#break-it-on-purpose-before-you-rely-on-it).
+
 ## Ask what a count counted
 
-The section above is about a check that reports nothing useful. This one is about a number that is wrong in a way nobody notices, because the arithmetic is right and the population is not.
+This section is about a number that is wrong in a way nobody notices, because the arithmetic is right and the population is not.
 
 Three counts in one audit needed a whole category subtracted after the fact.
 
@@ -40,19 +60,23 @@ Two probes written for these counts had a predicate that did not match the prope
 
 Both were caught by checking a handful of cases the author already knew the answer to, and neither would have been caught by reading the code again.
 
-Note the direction as well as the size. Under-counting writers removes real constraints, so that probe failed toward "safe to share" — the direction that produces a bad merge rather than a noisy report. **A probe's error direction is worth stating alongside its result**, because a conservative probe and an optimistic one with the same error rate are not equally usable.
+Note the direction as well as the size. Under-counting writers removes real constraints, so that probe failed toward "safe to share", the direction that produces a bad merge rather than a noisy report. **A probe's error direction is worth stating alongside its result**, because a conservative probe and an optimistic one with the same error rate are not equally usable.
 
 ### A finding is new only relative to what you looked at
 
 Three findings in one session were reported as fresh and turned out to be recorded already: a liveness condition sitting in an issue comment while the issue body listed three, an exclusion whose reasoning was in a comment on the issue it constrained, and a modelling gap already carrying four rows in `coverage.rs`.
 
-The records were good and none of them were reachable from where the question got asked. Before flagging an oddity, check the catalogues that would already hold it — the schema tables, `coverage.rs`, and the issue comments rather than only the issue bodies.
+The records were good and none of them were reachable from where the question got asked. Before flagging an oddity, check the catalogues that would already hold it: the schema tables, `coverage.rs`, and the issue comments rather than only the issue bodies.
 
-## Ask what a passing test proved
+## What to ask when a check reports something
 
-A test that passes has not necessarily checked anything. Before you trust one, ask what it compared and against what. Six failure modes come up often enough in this codebase to be worth naming. The first three produce a pass that looks exactly like a real one, the fourth produces a real finding that looks like noise, the fifth produces a failure where nothing is wrong, and the sixth reaches its subject and is waved through by it.
+A test that passes has not necessarily checked anything, and a test that fails has not necessarily found anything. Six failure modes come up often enough in this codebase to be worth naming, and they are grouped by what you are looking at when you meet one rather than by what is wrong underneath.
 
-### The test repeats the code's mistake
+### It passed, and you want to know whether that means anything
+
+Three modes produce a pass that looks exactly like a real one.
+
+#### The test repeats the code's mistake
 
 If you write a test from the same understanding that produced the implementation, it confirms the two agree. It does not confirm either is right.
 
@@ -60,9 +84,9 @@ The minigame types read their enemy and obstacle lists off the wrong parent. The
 
 Real game files were the only source that could disagree, because they are the only one nobody on this project wrote.
 
-They still have to be numerous enough to tell two explanations apart. A waypoint reader keyed its map note off the note text and derived the `HasMapNote` flag back from it, defended by a comment observing that the two never disagree across the fixture saves. They do not, and that is not what the fixtures showed: across a hundred saves the flag is present on all 43140 waypoints while the text is present on 8.9% of them. What looked like two fields tracking each other was one field always being written. **A corpus too small to contain a counter-example cannot distinguish a relationship from a constant**, and the reading that assumes a relationship is the one that then justifies ignoring a field.
+They still have to be numerous enough to tell two explanations apart. A waypoint reader keyed its map note off the note text and derived the `HasMapNote` flag back from it, defended by a comment observing that the two never disagree across the fixture saves. They do not, and that is not what the fixtures showed: across a local corpus of save games that this repository does not ship, the flag is present on every waypoint while the text is present on a minority of them. What looked like two fields tracking each other was one field always being written. **A corpus too small to contain a counter-example cannot distinguish a relationship from a constant**, and the reading that assumes a relationship is the one that then justifies ignoring a field.
 
-### The test never reaches what it checks
+#### The test never reaches what it checks
 
 The test runs, reports success, and never touches its subject. To catch this, make the test prove it got somewhere rather than prove it found nothing wrong. Count what it examined and assert that count is not zero.
 
@@ -91,9 +115,9 @@ It surfaced only because the check had been fixed and the fix was falsified anyw
 
 **The probe changes one thing, and the behaviour needs two.** The same reader-defaults check drops one label at a time, which is the right unit for a fallback that fires on its own. A portrait falls back only when `Portrait` and `PortraitId` are both missing, so dropping either one left the other in the file and the read took a branch rather than its fallback. The declaration sat there being compared against nothing. A fallback with more than one precondition needs a test that removes all of them, and the reachable states are worth listing before trusting a probe that varies one input.
 
-### The test acquires a blind spot it did not start with
+#### The test acquires a blind spot it did not start with
 
-The first mode describes a test that was wrong from the start. This one describes a test that was independent and stopped being so, because each disagreement was settled in the code's favour.
+A test that repeats the code's mistake was wrong from the start. This one was independent and stopped being so, because each disagreement was settled in the code's favour.
 
 `FieldSchema::absent` records what the game engine holds for a field a file omits, and it is populated from the audit pages under `docs/src/formats/`. A check compares each reader's fallback against it. That check is worth more than a round-trip precisely because its two sides come from different places and can therefore disagree.
 
@@ -101,13 +125,13 @@ The first mode describes a test that was wrong from the start. This one describe
 
 When a check built on documentation disagrees with the code, the documentation decides, unless you can say from the documentation why it is wrong.
 
-### The check reports the defect and a note says to ignore it
+### It found something and a comment explains it away
 
-The three modes above describe a check that could not have found the problem. This one describes a check that did find it, said so on every run for months, and was overruled by a comment.
+A check that repeats the code's mistake, one that never reaches its subject, and one that acquires a blind spot all describe a check that could not have found the problem. This one describes a check that did find it, said so on every run for months, and was overruled by a comment.
 
 `validate gff` compares the typed views against the vanilla corpus in both directions: labels real files carry that no view models, and labels a view writes that appear in no file. `Repos_Posy` sat in the first list and `Repos_PosY` in the second. That is one field being read under one spelling and written under another, reported twice from two angles. The tool's own module documentation named the pair and explained it as the label-normalization policy working as intended, so the entry read as expected output rather than as a finding. Every container item this library wrote lost its grid position for as long as that note stood.
 
-The note was not lazy, it was written from the same reading of the format that produced the writer, which is the first failure mode wearing different clothes. What makes this one worth separating is where it lands: not in a test that agrees with the code, but in prose that removes a disagreeing result from consideration. Running the tests cannot falsify a sentence.
+The note was not lazy. It was written from the same reading of the format that produced the writer, which is a test repeating the code's mistake wearing different clothes. What makes this one worth separating is where it lands: not in a test that agrees with the code, but in prose that removes a disagreeing result from consideration. Running the tests cannot falsify a sentence.
 
 **A comment explaining why an output can be ignored is a claim, and it needs the same evidence as the output it dismisses.** Two habits follow.
 
@@ -115,9 +139,9 @@ Write down what you checked, not just what you concluded. "Known false positive"
 
 Treat a matched pair as a question. A label the corpus has and the view lacks, alongside a label the view has and the corpus lacks, is not two independent oddities that happen to look alike. It is the shape a rename leaves behind, and it earns a check rather than an explanation.
 
-### The check is derived from something the change moves
+### It failed and you think the change is fine
 
-The four above all end with a real problem going unreported. This one is the opposite: a change worked, and the check said it had failed.
+Every other mode on this page ends with a real problem going unreported. This one is the opposite: a change worked, and the check said it had failed.
 
 A list of labels the typed views deliberately stop writing needs a guard, because a wrong entry silently drops a field from files that carry it. The obvious guard asks whether each listed label is still in the corpus validator's "written but in no file" set, and it passes today. Then the omission lands, the views stop writing those labels, and a label nobody writes is no longer in that set. Every successfully omitted label reported as a violation.
 
@@ -127,9 +151,9 @@ The remedy is to derive the guard from the invariant that should hold afterwards
 
 This one was caught immediately because it was total: all fifteen labels in the first batch failed at once, which is obviously a broken check rather than fifteen broken fields. **The dangerous version is partial.** Had the list covered a mix of labels, some already omitted and some not, a handful of reds would have looked like findings, and findings get explained.
 
-### The subject is reached and exempts itself
+### It passed, and the pass counted the arrival
 
-The second mode is about a check that never arrives. This one arrives, counts the arrival, and then compares nothing, because the entry it reached opts out.
+*The test never reaches what it checks* is about a check that never arrives. This one arrives, counts the arrival, and then compares nothing, because the entry it reached opts out.
 
 `FieldSchema::absent` records what the engine holds for a missing field, and the reader guard compares each reader's fallback against it. Entries carrying `Unexamined` are skipped, deliberately: nobody has read the page, so there is no constant to compare and failing them would report unread pages as reader defects.
 
@@ -139,11 +163,11 @@ Thirteen saved-form script hooks and two trap fields read empty where the engine
 
 **A skip condition on the data is a coverage hole that reports as coverage.** Count what a check actually compared, not what it visited, and treat any per-entry opt-out as a bucket to be reported rather than a state to be skipped past.
 
-The inversion is worth stating with it. Ranking this work by how often a fallback fires in the corpus put the saved forms last, because their fallbacks never fire: the engine's saver writes saved objects exhaustively, and all 22 fields are present on all 7,148 saved door entries. So the population with no corpus evidence is the one where documentation is the only oracle that will ever exist, and a firing-rate ranking sends it to the back of the queue. **A fallback no corpus can reach is not low priority, it is un-falsifiable by measurement**, and it needs the reading rather than less of it.
+The inversion is worth stating with it. Ranking this work by how often a fallback fires in the corpus put the saved forms last, because their fallbacks never fire: the engine's saver writes saved objects exhaustively, and every one of the fields is present on every saved door entry read. So the population with no corpus evidence is the one where documentation is the only oracle that will ever exist, and a firing-rate ranking sends it to the back of the queue. **A fallback no corpus can reach is not low priority, it is un-falsifiable by measurement**, and it needs the reading rather than less of it.
 
-### Break it on purpose before you rely on it
+## Break it on purpose before you rely on it
 
-Reintroduce the defect, run the test, and confirm the assertion you expected is the one that fails. Four of the six cases above were caught this way and by nothing else. A test you have never seen fail has not yet earned anything.
+Reintroduce the defect, run the test, and confirm the assertion you expected is the one that fails. Four of the six modes on this page were caught this way and by nothing else. A test you have never seen fail has not yet earned anything.
 
 When a check depends on two things, break each one separately. A grouping keyed on both a field's path and its reason had to fail differently for each half; that is what made the key defensible rather than merely plausible.
 

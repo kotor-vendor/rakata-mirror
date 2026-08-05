@@ -284,7 +284,7 @@ bounding_max = [max of all positions[i][0], max of [1], max of [2]]
 **What it is**: Minimum bounding sphere enclosing all vertices. Used by the
 engine for frustum culling (`PartTriMesh::GetMinimumSphere` at `0x00443330`).
 
-**Engine algorithm** (from Ghidra, confirmed in mdl_mdx.md):
+**Engine algorithm**, traced and recorded in the [MDL deep dive](../../internals/mdl_deep_dive.md):
 ```
 center = average of all vertex positions (centroid)
 radius = max distance from center to any vertex
@@ -315,7 +315,14 @@ total_surface_area = sum of all face areas
 **When needed**: Only for `MdlNodeData::Aabb` nodes (walkmesh-like collision
 geometry). Regular render meshes don't have AABB trees.
 
-**Node layout**: 40 bytes (see mdl_mdx.md for full struct).
+**Node layout**: 40 bytes, written in DFS preorder. The full record is in the
+[MDL deep dive](../../internals/mdl_deep_dive.md#aabb-walkmesh-0x221).
+
+> [!WARNING]
+> **This is the MDL tree, not the walkmesh one, and they are different sizes**
+> An MDL AABB node is **40 bytes**. The node in a [BWM walkmesh](walkmesh.md#aabb-node-44-bytes-each) is **44**. Both numbers are right for their own format.
+>
+> The two trees do the same job and are easy to conflate, and the failure is quiet: read a `.wok` tree at a 40-byte stride and the fields still land on plausible floats and small integers, so you get a tree that parses and describes nothing. This page separates MDL from BWM adjacency a few sections up for the same reason; the node size needs the same care.
 
 **Build algorithm**: Recursive spatial partition:
 1. Compute AABB of all face centroids.

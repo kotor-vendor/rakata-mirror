@@ -56,6 +56,8 @@ Because `.utm` evaluating is structurally straightforward, the engine bypasses h
 
 #### Legacy & Ignored Data
 
+These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+
 | Finding Type | Explanation |
 |---|---|
 | **Legacy Interface Configurations** | Some older tools expose positional values like `Repos_PosX` or `Repos_PosY` inherited from other Odyssey games, but the engine completely ignores them. The game physically builds its shop UI dynamically when you open it, rendering those grid coordinates totally useless. |

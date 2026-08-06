@@ -111,6 +111,8 @@ The engine rigorously evaluates geometric and spatial boundaries. Improper defin
 
 #### Legacy & Ignored Data
 
+These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+
 | Finding Type | Explanation |
 |---|---|
 | **Passive Legacy Artifacts** | Unused fields left over from older tools or Odyssey branches (e.g., `TemplateResRef`, `Comment`, `PaletteID`) are completely dark. The engine inherently ignores them. |

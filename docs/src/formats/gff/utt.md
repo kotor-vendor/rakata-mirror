@@ -72,6 +72,8 @@ What actually produces the documented "instance geometry wins" behavior is a sec
 
 #### Legacy & Ignored Data
 
+These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+
 | Finding Type | Explanation |
 |---|---|
 | **Legacy Engine Artifacts** | As with other templates, older asset revisions include `TemplateResRef`, `Comment`, `PaletteID`, and `PartyRequired`. The engine completely ignores these. |

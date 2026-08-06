@@ -52,6 +52,8 @@ Sound Objects represent one of the most streamlined parsers in the engine. They 
 
 #### Legacy & Ignored Data
 
+These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+
 | Finding Type | Explanation |
 |---|---|
 | **Legacy Engine Artifacts** | Some older tools and legacy file revisions include values like `TemplateResRef`, `LocName`, `Comment`, `Elevation`, `Priority`, and `PaletteID`. These are artifacts from other Odyssey Engine branches (like Neverwinter Nights) and the KOTOR engine never evaluates them natively. |

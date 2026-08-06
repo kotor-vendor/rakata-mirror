@@ -39,8 +39,12 @@ Three blocks, and the middle one is the only table in the file. The entry table 
 | `0x14` | volume variance | `u32` | Reserved. |
 | `0x18` | pitch variance | `u32` | Reserved. |
 | `0x1C` | `text_offset` | `u32` | **Relative to `entries_offset`**, not absolute. |
-| `0x20` | `text_length` | `u32` | |
+| `0x20` | `text_length` | `u32` | The text's extent. It is **not** NUL-terminated; see below. |
 | `0x24` | `sound_length` | `f32` | |
+
+> [!NOTE]
+> **String text is length-delimited, not NUL-terminated**
+> Each entry's text runs for exactly `text_length` bytes from its `text_offset`, and no terminator follows it. A reader that scans for a NUL runs past the end of one string into the next, which is the failure [counted, terminated, or neither](../index.md#counted-terminated-or-neither) describes as the silent direction. Measured on a sample of three thousand entries from a retail `dialog.tlk`, none of which carries a trailing NUL.
 
 #### `flags`
 

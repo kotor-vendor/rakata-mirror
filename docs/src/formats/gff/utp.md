@@ -105,6 +105,8 @@ An entirely absent `ItemList` is a pure skip in both places that read one, not a
 
 #### Legacy & Ignored Data
 
+These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+
 | Finding Type | Explanation |
 |---|---|
 | **Legacy Engine Artifacts** | Placeable binaries are littered with legacy metrics from older tools or other Odyssey games (`Comment`, `OpenLockDiff`, `Interruptable`, `Type`, `PaletteID`). The physical KOTOR engine constructor entirely ignores these. `OpenLockDiff`, `OpenLockDiffMod`, and `NotBlastable` are confirmed dead the same decisive way as `IsComputer` below -- none of the three field-name strings exist anywhere in `swkotor.exe`, so no code path can read them at all, not merely "read and ignored." |

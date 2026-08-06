@@ -12,7 +12,7 @@ LYT files are ASCII configuration arrays that define the spatial 3D placement an
 
 ### File Structure
 
-Four count-led sections between a `beginlayout` and `donelayout` pair. Each section declares how many entries follow, and the entries are whitespace-separated fields on their own lines.
+Four count-led sections between a `beginlayout` and `donelayout` pair. Each section declares how many entries follow, and the entries are whitespace-separated fields on their own lines. Counted throughout, with no terminator on any run: see [counted, terminated, or neither](../index.md#counted-terminated-or-neither) for why guessing the wrong one is not a graceful failure.
 
 ```text
 beginlayout

@@ -86,6 +86,8 @@ Four invariants hold in both, which is what makes them worth relying on rather t
 > The audit below folds both into the engine's unread set, which is true of the loader and misleading about the format. Every save archive carries a real date in them: `build_year` as years since 1900, spanning several actual years across a save corpus, and `build_day` as a genuine day-of-year taking many distinct values.
 >
 > So "the engine never reads it" and "a writer may leave it zero" are different claims, and only the first is established. `description_strref` is the one field in that group that really is zero everywhere.
+>
+> This is the general rule in one field: [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out) sets out the four cases, and these two are the one where something outside the traced loader consumes the value.
 
 > [!NOTE]
 > **The blank block some `.mod` files carry**

@@ -51,6 +51,8 @@ The following documents the engine's exact load sequence and field requirements 
 
 #### Legacy & Ignored Data
 
+These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+
 | Finding Type | Explanation |
 |---|---|
 | **Superseded Legacy Fields** | Older asset revisions pad the file with fields like `TemplateResRef`, `Appearance`, `PaletteID`, `Comment`, `LinkedTo`, and `Description`. The KOTOR engine completely ignores these. Two of them are not merely common but universal, which is worth stating because "legacy padding" suggests otherwise: a corpus pass over a full install found **`TemplateResRef` on every waypoint, and `LinkedTo` on every waypoint with an empty value in every one**. Neither is a field a few stale assets carry; both are what the toolset writes every time and the engine reads never. |

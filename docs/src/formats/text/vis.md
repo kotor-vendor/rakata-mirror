@@ -28,6 +28,8 @@ Measured across every `.vis` in `chitin.key`: the indent is two spaces in every 
 
 > [!WARNING]
 > **Do not trust the count, and do not assume the graph is symmetric**
+> This is the counted case from [counted, terminated, or neither](../index.md#counted-terminated-or-neither), with the twist that the count is not reliable, so the run has to be read as if it were terminated by the indent.
+>
 > Both look like invariants and neither is one.
 >
 > **The count disagrees with the block in a handful of shipped files**, so a reader that seeks forward by the declared number rather than reading until the indent stops will desynchronise and attribute one room's visibility to another. Read to the end of the indented run; treat the number as a hint.

@@ -23,6 +23,8 @@ Six blocks, none of them located by an offset. Everything is found by parsing se
 | **Cell offset table** | `u16` per cell, `rows x columns`, row-major |
 | **String table** | NUL-terminated cell strings, referenced by the offsets above |
 
+**Three delimiting conventions in one file**, which is why the block table is worth reading before the field map: the header run is terminated by a NUL, the rows are counted by a `u32`, and each row label is terminated by a tab. See [counted, terminated, or neither](../index.md#counted-terminated-or-neither). Assuming one convention throughout is the single easiest way to misparse this format.
+
 > [!WARNING]
 > **`u16` cell offsets cap the string table at 64 KiB**
 > Every cell points into the string table with a two-byte offset, so no cell's text can begin beyond byte 65,535 of that block. Deduplication is what keeps real tables comfortably inside it -- repeated strings share one entry, and a 2DA column is usually a handful of distinct values repeated down thousands of rows. A generator that writes each cell's string separately can overflow a table the game ships without trouble.

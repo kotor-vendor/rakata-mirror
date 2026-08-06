@@ -25,7 +25,7 @@ lowerrightcoords <count>
   ...
 ```
 
-Two commands break the one-line rule. `upperleftcoords` and `lowerrightcoords` declare a count and are followed by that many coordinate triples on their own lines, which is the only place the format has structure beyond a flat list.
+Two commands break the one-line rule. `upperleftcoords` and `lowerrightcoords` declare a count and are followed by that many coordinate triples on their own lines, which is the only place the format has structure beyond a flat list. A list here takes *either* that counted form or an `endlist` terminator, which is the one format in the manual that does both; see [counted, terminated, or neither](../index.md#counted-terminated-or-neither).
 
 Empty lines are ignored, and command matching is case-insensitive. Text is Windows-1252. Rakata offers two write modes: a policy-normalised one that **lowercases the command token**, and a source-preserving one that keeps whatever casing the input used, for round-tripping someone else's file without editorialising it. Neither mode consults a list of known commands, because there is no such list -- the reader is deliberately a tolerant key-and-arguments parser, matching the engine, which as the audit below records bypasses anything it does not recognise without complaint.
 

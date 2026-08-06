@@ -2,6 +2,22 @@
 
 Walkmeshes govern physical collision and pathfinding across an area. They dictate exactly where a character can stand, what slopes they can climb, and what physical materials block their path.
 
+## The pieces, and what each is for
+
+A walkmesh is a triangle mesh plus four things layered on top of it. The layout tables below name all of them, so it is worth knowing what they are first.
+
+| Piece | What it is |
+|---|---|
+| **Face** | One triangle, given as three vertex indices. Everything else is per-face. |
+| **Material** | A row in `surfacemat.2da`, one per face. The row's `Walk` column decides whether a creature can stand there, which is what **walkable** means throughout this page. |
+| **Normal** and **planar distance** | The face's plane, as a direction plus the `d` in `ax + by + cz + d = 0`. Together they answer "which side of this triangle am I on", which is how the engine tests footing and height. |
+| **Adjacency** | For each edge of each walkable face, which face lies across it. This is what lets pathfinding walk from one triangle to the next without searching. |
+| **Edge and transition** | An edge where the mesh simply stops, annotated with the room on the other side. Walking off the mesh here means moving into another room rather than falling off the world. |
+| **Perimeter** | Where one boundary loop of the mesh ends. The outer edge of a room is one loop; a pillar in the middle of it is another. |
+| **AABB tree** | A tree of axis-aligned bounding boxes over the faces, so a collision query can discard most of the mesh without testing every triangle. |
+
+Three kinds of file share this layout. **`.wok`** is a room's floor, **`.dwk`** a door, and **`.pwk`** a placeable. They differ in which pieces they populate rather than in structure, and those differences are called out where they matter.
+
 ---
 
 ## BWM Binary 

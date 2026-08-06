@@ -21,9 +21,7 @@ Individual objects (`.utc`/`.utd`/`.utp`/`.ute`) do not embed faction data; they
 
 ### Field Schema
 
-Then every label the schema declares, generated from the schema itself. [How to read these tables](index.md#reading-the-field-tables).
-
-{{#include ../../../generated/fac-fields.md}}
+Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
 ### Engine Audits & Decompilation
 
@@ -121,3 +119,11 @@ See the [Save Game Deep Dive](../../internals/save_deep_dive.md) for how the sav
 #### Implemented Linter Rules (Rakata-Lint)
 
 None yet. The format is documented here ahead of any dedicated `rakata-lint` rules.
+
+---
+
+### Every label the schema declares
+
+Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
+
+{{#include ../../../generated/fac-fields.md}}

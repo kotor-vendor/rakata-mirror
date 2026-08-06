@@ -22,9 +22,7 @@ The format's field families, as an orientation before the full list.
 | **Health & Destruction** | Whether the object can be destroyed and its defensive thresholds | `HP`, `Hardness`, `Static`, `Plot` |
 | **Behavioral Hooks** | The scripts that run when a player explores, attacks, or opens the placeable | `OnOpen`, `OnInvDisturbed`, `OnDamaged` |
 
-Then every label the schema declares, generated from the schema itself. [How to read these tables](index.md#reading-the-field-tables).
-
-{{#include ../../../generated/utp-fields.md}}
+Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
 ### Engine Audits & Decompilation
 
@@ -149,3 +147,9 @@ Implemented under `rakata_lint::rules::utp_range`.
 - **Animation Conditional Limits:** Verifies that custom `AnimationState` indices are strictly guarded by `Open==0` closures.
 
 ---
+
+### Every label the schema declares
+
+Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
+
+{{#include ../../../generated/utp-fields.md}}

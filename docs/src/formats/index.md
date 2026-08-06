@@ -6,6 +6,8 @@ Every file format KotOR uses, what the engine does with it, and how much of that
 
 A format page runs in a fixed order: **At a Glance** for the extension and magic, **File Layout** for the on-disk structure, **Field Schema** where the format is GFF-backed, **Engine Audits & Decompilation** for what the loader does, and **Implemented Linter Rules**. Knowing the order is the fastest way to find one fact on an unfamiliar page.
 
+On the GFF-backed pages the full generated field table sits at the very end rather than inline, because it runs to hundreds of rows on the larger formats and everything worth reading would otherwise sit behind it.
+
 **Status Legend**:
 *   `Full`: Binary reader/writer implemented with roundtrip tests.
 *   `Generics`: Strongly-typed wrappers and linting schemas implemented.

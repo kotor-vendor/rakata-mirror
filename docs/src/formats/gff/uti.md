@@ -23,9 +23,7 @@ The format's field families, as an orientation before the full list.
 | **Visual Geometry** | What the item looks like when dropped on the floor or equipped | `ModelVariation`, `TextureVar` |
 | **Combat & Upgrade Properties** | The stat buffs, damage modifiers, and abilities bound to the item, plus workbench upgrade slots | `PropertiesList` |
 
-Then every label the schema declares, generated from the schema itself. [How to read these tables](index.md#reading-the-field-tables).
-
-{{#include ../../../generated/uti-fields.md}}
+Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
 ### Engine Audits & Decompilation
 
@@ -317,6 +315,10 @@ Implemented under `rakata_lint::rules::uti_range`.
 
 - **Resref Existence:** UTI's only ResRef field is the toolset-only `TemplateResRef` (never read by the engine), so the per-format resref-existence rule from B6 was deliberately omitted.
 
-
 ---
 
+### Every label the schema declares
+
+Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
+
+{{#include ../../../generated/uti-fields.md}}

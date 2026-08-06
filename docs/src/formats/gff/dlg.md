@@ -22,9 +22,7 @@ The format's field families, as an orientation before the full list.
 | **Per-Node Delivery** | Each node's localized line, voice-over, camera framing, fades, and follow-up links | `Text`, `VO_ResRef`, `CameraAngle`, `RepliesList` |
 | **Cutscene Casting** | Stunt-model substitution and animation loops for cinematic participants | `StuntList`, `AnimList` |
 
-Then every label the schema declares, generated from the schema itself. [How to read these tables](index.md#reading-the-field-tables).
-
-{{#include ../../../generated/dlg-fields.md}}
+Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
 ### Engine Audits & Decompilation
 
@@ -137,3 +135,8 @@ Implemented under `rakata_lint::rules::dlg_range`.
 
 ---
 
+### Every label the schema declares
+
+Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
+
+{{#include ../../../generated/dlg-fields.md}}

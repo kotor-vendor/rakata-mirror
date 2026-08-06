@@ -21,9 +21,7 @@ The format's field families, as an orientation before the full list.
 | **Trigger Boundaries** | The coordinates that trace the tripwire that fires the spawn | `Geometry` |
 | **Behavioral Hooks** | The scripts that run when a player enters or exits the trigger, or when the spawn pool runs dry | `OnEntered`, `OnExhausted` |
 
-Then every label the schema declares, generated from the schema itself. [How to read these tables](index.md#reading-the-field-tables).
-
-{{#include ../../../generated/ute-fields.md}}
+Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
 ### Engine Audits & Decompilation
 
@@ -153,3 +151,8 @@ Implemented under `rakata_lint::rules::ute_range`.
 
 ---
 
+### Every label the schema declares
+
+Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
+
+{{#include ../../../generated/ute-fields.md}}

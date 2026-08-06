@@ -21,9 +21,7 @@ The format's field families, as an orientation before the full list.
 | **Trap Mechanics** | Trap visibility and the skill checks required to disarm | `TrapType`, `TrapOneShot` |
 | **Transition & Behavioral Hooks** | The event scripts that fire on enter, click, leave, or disarm, plus the destination area when the trigger is a loading zone | `ScriptOnEnter`, `LinkedTo` |
 
-Then every label the schema declares, generated from the schema itself. [How to read these tables](index.md#reading-the-field-tables).
-
-{{#include ../../../generated/utt-fields.md}}
+Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
 ### Engine Audits & Decompilation
 
@@ -153,3 +151,9 @@ Implemented under `rakata_lint::rules::utt_range`.
 - **Default Script Identification:** Identifies empty / null / literally-named `"default"` `OnTrapTriggered` entries that silently invoke the `traps.2da` fallback.
 
 ---
+
+### Every label the schema declares
+
+Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
+
+{{#include ../../../generated/utt-fields.md}}

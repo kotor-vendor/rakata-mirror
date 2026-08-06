@@ -25,9 +25,7 @@ The format's field families, as an orientation before the full list.
 | **Inventory & Equipment** | The items the creature spawns with, both equipped gear and inventory drops | `Equip_ItemList`, `ItemList` |
 | **Event Hooks** | The behavior scripts that fire when the creature reacts to the world, such as taking damage or noticing an enemy | `OnNotice`, `OnDamaged` |
 
-Then every label the schema declares, generated from the schema itself. [How to read these tables](index.md#reading-the-field-tables).
-
-{{#include ../../../generated/utc-fields.md}}
+Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
 ### Engine Audits & Decompilation
 
@@ -332,3 +330,8 @@ Implemented under `rakata_lint::rules::utc_range`.
 
 ---
 
+### Every label the schema declares
+
+Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
+
+{{#include ../../../generated/utc-fields.md}}

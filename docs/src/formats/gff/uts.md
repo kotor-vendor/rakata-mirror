@@ -22,9 +22,7 @@ The format's field families, as an orientation before the full list.
 | **Algorithmic Variation** | Runtime distortion of pitch and volume | `PitchVariation`, `FixedVariance`, `VolumeVrtn` |
 | **Procedural Generators** | Marks the sound as engine-generated ambiance such as crowd chatter or combat noise | `GeneratedType` |
 
-Then every label the schema declares, generated from the schema itself. [How to read these tables](index.md#reading-the-field-tables).
-
-{{#include ../../../generated/uts-fields.md}}
+Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
 ### Engine Audits & Decompilation
 
@@ -99,3 +97,11 @@ Implemented under `rakata_lint::rules::uts`.
 Implemented under `rakata_lint::rules::uts_range`.
 
 6. **UTS-006 (Sound Resref Existence):** Warns when any non-blank `Sounds[i].Sound` does not resolve to a `.wav` resource in the configured sources. Blank entries are skipped (UTS-002 already covers them).
+
+---
+
+### Every label the schema declares
+
+Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
+
+{{#include ../../../generated/uts-fields.md}}

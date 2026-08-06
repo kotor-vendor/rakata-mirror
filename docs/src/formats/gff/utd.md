@@ -21,9 +21,7 @@ The format's field families, as an orientation before the full list.
 | **Transition Pathways** | The linked destination used when the door acts as a loading zone to another area | `LinkedTo`, `LinkedToFlags` |
 | **Behavioral Hooks** | The scripts that run when a player opens, destroys, or fails to unlock the door | `OnOpen`, `OnFailToOpen`, `OnMeleeAttacked` |
 
-Then every label the schema declares, generated from the schema itself. [How to read these tables](index.md#reading-the-field-tables).
-
-{{#include ../../../generated/utd-fields.md}}
+Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
 ### Engine Audits & Decompilation
 
@@ -170,3 +168,8 @@ Implemented under `rakata_lint::rules::utd_range`.
 
 ---
 
+### Every label the schema declares
+
+Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
+
+{{#include ../../../generated/utd-fields.md}}

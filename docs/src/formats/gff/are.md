@@ -26,9 +26,7 @@ The format's field families, as an orientation before the full list.
 | **Map & Rooms** | Minimap projection data and the per-room sound list | `Map`, `Rooms` |
 | **Minigame** | The optional nested swoop or turret minigame configuration | `MiniGame` |
 
-Then every label the schema declares, generated from the schema itself. [How to read these tables](index.md#reading-the-field-tables).
-
-{{#include ../../../generated/are-fields.md}}
+Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
 > [!NOTE]
 > **The ARE never gets re-saved -- it gets re-copied.**
@@ -165,3 +163,9 @@ Implemented under `rakata_lint::rules::are_range`.
 - **Texture / MiniGame Resref Existence:** `DefaultEnvMap`, `Grass_TexName`, and the nested MiniGame model / track / music graph -- ResourceTypeCode mapping for engine-specific texture and model packs is still being audited.
 
 ---
+
+### Every label the schema declares
+
+Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
+
+{{#include ../../../generated/are-fields.md}}

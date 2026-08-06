@@ -229,7 +229,7 @@ Each blueprint page documents how the K1 GOG executable (`swkotor.exe`) maps tha
 
 #### Reading the field tables
 
-Every blueprint page carries a field table generated from the schema itself, so no label can be quietly left out. Each splits in two.
+Every blueprint page ends with a field table generated from the schema itself, so no label can be quietly left out. It sits at the end because it runs long, and the page's prose comes first. Each table splits in two.
 
 **What the engine does with each field** holds the labels where the engine's behaviour is established, with what it does and what it holds when a file omits the label.
 

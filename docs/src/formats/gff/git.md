@@ -24,9 +24,7 @@ The format's field families, as an orientation before the full list.
 | **Saved Snapshots** | The full inline object each list holds instead when `UseTemplates = 0`, as a savegame GIT stores it | `SavedCreature`, `SavedDoor`, `SavedPlaceable`, `SavedTrigger` |
 | **Area Singletons** | The stealth and ambient-audio state struct, plus the save-only minimap exploration blob | `AreaProperties`, `AreaMap` |
 
-Then every label the schema declares, generated from the schema itself. [How to read these tables](index.md#reading-the-field-tables).
-
-{{#include ../../../generated/git-fields.md}}
+Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
 ### Engine Audits & Decompilation
 
@@ -303,3 +301,8 @@ Implemented under `rakata_lint::rules::git_range`.
 
 ---
 
+### Every label the schema declares
+
+Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
+
+{{#include ../../../generated/git-fields.md}}

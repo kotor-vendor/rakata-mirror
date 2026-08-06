@@ -72,6 +72,8 @@ DDS's on-disk convention is **`3` for DXT1 and `4` for DXT5**. `GetDDSAttrib` co
 >
 > A formula of the shape `(pixel_type == 4) * 8 + 8` circulates for this field, attributed to `GetDDSAttrib`. Both halves of that attribution are wrong: the function contains no arithmetic or branching of any kind beyond the null check, and the formula appears nowhere in the binary. It describes DXT correctly and describes the engine not at all, which is why the block sizes are given above as a property of the compression rather than as something computed here.
 
+#### Reserved gaps
+
 > [!TIP]
 > **Reserved gaps, and the scope of "ignored"**
 > The bytes spanning `+0x09` to `+0x0B` are untouched by `GetDDSAttrib`: the instruction stream goes straight from the single-byte read at `+0x08` to the dword at `+0x0C`, referencing none of the three.
@@ -81,6 +83,8 @@ DDS's on-disk convention is **`3` for DXT1 and `4` for DXT5**. `GetDDSAttrib` co
 > We preserve them for round-trip fidelity, which is the right choice either way.
 
 `alpha_mean` at `+0x10` is a genuine `float` on two independent routes: `GetDDSAttrib` moves it through a general-purpose register, and the sibling reader above loads and stores the same offset with x87 `FLD`/`FSTP`, which a compiler emits only for a source-level float.
+
+#### `base_size` and `alpha_mean`
 
 > [!NOTE]
 > **`base_size` sizes the first level only, and the rest are computed**

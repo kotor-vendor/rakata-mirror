@@ -78,6 +78,8 @@ No DXT3 value appears, matching the absence of any DXT3 path in the parser, so a
 >
 > So this is a **bounded negative rather than a dead field**: no consumer was found within the depth traced, and the trail ends at an indirection rather than at a conclusion. The distinction matters for a writer, because ["nothing reads it" and "you may put anything there"](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out) are different claims and only a genuinely dead field licenses the second. Preserve the value on a round trip.
 
+#### `data_size`
+
 > [!WARNING]
 > **Uncompressed is not an edge case here**
 > `data_size` is `0` in roughly **one texture in seven**, and those are not one pixel type: the zero appears against `1`, `2` and `4` alike. A reader that treats an uncompressed TPC as a curiosity, or that infers the encoding from `pixel_type` alone without checking `data_size` first, mis-sizes a substantial slice of the shipped textures.
@@ -91,6 +93,8 @@ No DXT3 value appears, matching the absence of any DXT3 path in the parser, so a
 > **A second group stores more than the base level**, close to the whole mip chain rather than the first level of it. `C_HoloDodonna` at 512x512 DXT1 has a 131,072-byte base and a `data_size` of 174,816. What rule produces those figures is **unexplained**: the group is identifiable by the field exceeding the computed base, and beyond that this page does not know.
 >
 > The way out is that **nothing needs this field**. The mip arithmetic below derives every level from `width`, `height` and `pixel_type`, and it reproduces the payload without consulting `data_size` at all. Treat the field as something to preserve on round trip rather than something to read.
+
+#### The mip chain
 
 > [!NOTE]
 > **The mip formula is confirmed against shipped textures, by tiling**

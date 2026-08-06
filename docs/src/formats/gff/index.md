@@ -91,12 +91,10 @@ Eighteen codes, and the first ten are the ordinary scalars. The **Storage** colu
 The four-byte scalars sit in `data_or_offset` directly rather than being pointed at. Anything wider than four bytes is in the field-data blob, including `DWORD64`, `INT64` and `DOUBLE`, which is easy to miss because their siblings are immediate.
 
 > [!WARNING]
-> **Code `18` cannot be decoded from this manual, and saying so is the answer**
-> Every other code above has a storage rule because a file demonstrated it. Code `18` occurs in none of the four archive families, so nothing here establishes whether it stores its value immediately like the other four-byte scalars or points into the field-data blob.
+> **Code `18` has no storage rule here**
+> Whether `StrRef` holds its value immediately like the other four-byte scalars, or points into the field-data blob, is not established: it occurs in none of the four archive families, so no file demonstrates either reading. `INT64` and `DOUBLE` are also absent from the static archives but do have rules, taken from the codes around them and from saves; `18` has neither.
 >
-> That is a different situation from `INT64` and `DOUBLE`, which also occur nowhere in the static archives but do have storage rules, established from the codes around them and from saves. `18` has neither.
->
-> **A reader that meets one should surface it rather than guess.** Choosing the wrong branch of "immediate or offset" reads a plausible number out of the wrong region, which is the same failure the `Struct` note describes and just as quiet.
+> **A reader that meets one should surface it rather than guess.** Picking the wrong branch reads a plausible number out of the wrong region, failing as quietly as the `Struct` case below.
 
 ##### The complex encodings
 
@@ -112,12 +110,12 @@ Each is written at the offset `data_or_offset` gives, counted from `field_data_o
 | `Vector4` | Four `f32`: `w`, `x`, `y`, `z`. Scalar first. |
 
 > [!NOTE]
-> **The language-and-gender id, and how little of it vanilla exercises**
-> The conventional encoding is `language * 2 + gender`, with `0` for masculine, so an English feminine substring is `1`. That is general knowledge about the format rather than something this binary was seen doing: *(provenance: **paraphrase**)*.
+> **Only one language-and-gender id is attested**
+> The conventional encoding is `language * 2 + gender`, `0` being masculine, so an English feminine substring is `1`. *(Provenance: **paraphrase** — general knowledge about the format, not something this binary was seen doing.)*
 >
-> What the files establish is narrower and worth knowing before you rely on the formula. **Every substring in `chitin.key` and the module RIM archives carries id `0`**, without exception, across the handful of localised strings that carry inline text at all. So vanilla exercises exactly one value, and the multiplier and the gender bit are both unattested here.
+> **Every substring in `chitin.key` and the module RIM archives carries id `0`**, across the handful of localised strings holding inline text at all. The multiplier and the gender bit are unattested here, so the formula is worth treating as a convention rather than a measurement.
 >
-> The language codes themselves, and the one the engine special-cases, are on the [TLK page](../text/tlk.md), which documents them as a separate concept with its own codepage mapping.
+> Language codes themselves, and the one the engine special-cases, are on the [TLK page](../text/tlk.md) with their codepage mapping.
 
 > [!IMPORTANT]
 > **A `Struct` field holds an index, not an offset**
@@ -128,12 +126,12 @@ Each is written at the offset `data_or_offset` gives, counted from `field_data_o
 `List` is the other indirection. `data_or_offset` is a byte offset into the list indices array, where a `u32` count is followed by that many struct-array indices, one per element.
 
 > [!IMPORTANT]
-> **An empty list is representable, and it is not the same thing as an absent field**
-> The distinction matters more than it looks: four format pages turn on it, and [UTC](utc.md) records a case where absent and present-but-empty behave identically on a fresh template and **diverge** on an object that already holds values.
+> **An empty list is not the same thing as an absent field**
+> Three states are distinguishable in the file: the label is absent, present with a count of zero, or present with elements. An empty list is an ordinary field record of type `15` whose `data_or_offset` points at a `u32` zero, with no struct indices after it.
 >
-> An empty list is a field record like any other, with type `15`, whose `data_or_offset` points at a `u32` zero. The count word is the whole entry; no struct indices follow it. Measured across every GFF in `chitin.key` and the module RIM archives, empty lists are ordinary rather than exceptional, and **offset `0` is legal and used** — several thousand distinct offsets occur, `0` among them, so a reader must not treat a zero offset as a missing field.
+> **Offset `0` is legal and used**, so a reader must not read a zero offset as a missing field. Empty lists are ordinary rather than exceptional across every GFF in `chitin.key` and the module RIM archives.
 >
-> So the three states are distinguishable in the file: the label is absent, or it is present with a count of zero, or it is present with elements. A writer that drops a list rather than emitting a zero count has changed the file's meaning wherever a page says those two differ.
+> A writer that drops a list rather than emitting a zero count has changed the file's meaning. Four format pages turn on this, and [UTC](utc.md) records a case where absent and present-but-empty behave identically on a fresh template and **diverge** on an object that already holds values.
 
 A `CExoLocString` in `chitin.key` is almost always a bare StrRef pointing into the TLK, with no inline text at all: only a handful carry any, and each of those carries exactly one substring, with language-and-gender id `0`.
 
@@ -141,15 +139,13 @@ That is a fact about `chitin.key` and nothing else. Module RIMs and saves were n
 
 ##### How these were established
 
-The codes and their encodings are not inherited from another project's header file. They were derived from the bytes and then checked structurally: **decoding every field with the encodings above, the field-data blob tiles exactly in every GFF in a retail `chitin.key`**, with no gap, no overlap, and the last span ending precisely on `field_data_count`.
+*(Provenance: **measured**.)* The encodings are derived from the bytes rather than inherited from another project's header, and checked by tiling: **decoding every field with the rules above, the field-data blob closes exactly in every GFF in a retail `chitin.key` and in a save corpus**, with no gap, no overlap, and the last span ending on `field_data_count`. The six sections likewise tile from byte 56 to end of file in every GFF of both.
 
-That check is worth understanding because of what it rules out. A wrong length rule for any one of the variable-length types leaves a hole or an overrun somewhere in the blob, and a wrong reading of `Struct` or `List` puts an index outside its array. Getting a whole corpus to tile with no slack means the lengths are right, not merely consistent with our reader, and the check is reproducible against any retail install.
-
-The same check tiles every GFF in the save corpus too, and the six sections tile from byte 56 to end of file in every GFF of both. That matters because saves carry type codes `chitin.key` does not, so the encodings are confirmed against archives that exercise more of the code space rather than against one archive alone.
+A wrong length rule for any variable-length type leaves a hole or an overrun, and a wrong reading of `Struct` or `List` puts an index outside its array, so a corpus that tiles with no slack constrains every rule at once. Saves are included because they carry type codes `chitin.key` does not.
 
 ##### Which codes actually appear, and where
 
-A reader that meets only one kind of archive will conclude the format is smaller than it is, so this is reported per archive rather than per category. Four populations have been opened: the GFFs in `chitin.key`, the module RIM archives under `modules/` and `rims/`, the static ERF archives (`lips/` plus `patch.erf`), and a save corpus.
+Reported per archive, because each family exercises a different part of the code space. Four have been opened: the GFFs in `chitin.key`, the module RIM archives under `modules/` and `rims/`, the static ERF archives (`lips/` plus `patch.erf`), and a save corpus.
 
 | Code | `chitin.key` | Module RIMs | Static ERFs | Saves |
 |---|:-:|:-:|:-:|:-:|

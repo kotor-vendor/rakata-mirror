@@ -66,37 +66,43 @@ Neither table looked weaker than its neighbours before it was checked, which is 
 
 Every archive in the game identifies its contents by a numeric type code rather than by a filename extension. [KEY](archives/key.md) and [ERF](archives/erf.md) store it as a `u16`; [RIM](archives/rim.md) and [BIF](archives/bif.md) give the field four bytes and use the low two. **The table is the same everywhere, and nothing but this table connects a code to a format.**
 
-Each code below is marked against the three archive families that have been read end to end: the BIFs indexed by `chitin.key`, the module RIM archives under `modules/` and `rims/`, and a corpus of save folders including the per-module ERFs nested inside them. **●** means the type was found there and **—** means it was not.
+Each code below is marked against the four archive families that have been read end to end: the BIFs indexed by `chitin.key`, the module RIM archives under `modules/` and `rims/`, a corpus of save folders including the per-module ERFs nested inside them, and the four ERF archives under `TexturePacks/`. **●** means the type was found there and **—** means it was not.
+
+> [!WARNING]
+> **A family the KEY file does not name is a family a sweep will not find**
+> `TexturePacks/` is the fourth column because it was missed for a long time, and it was missed for a structural reason worth stating: **nothing in `chitin.key` refers to those archives**, so any enumeration that starts from the KEY file walks past the game's entire texture library without a hint that it exists. That produced a page confidently describing a format as having no shipped instances while thousands sat one directory away.
+>
+> The two type codes that live there are `3007` and `2022`, and before this column existed both read as attested nowhere.
 
 Attestation rather than a count, deliberately. A count answers "how many in one directory", which depends on how the files were sieved and says nothing about the other two. What a reader needs is whether the type occurs at all and where to go looking for an example.
 
-| Code | Ext | KEY | RIM | Save | | Code | Ext | KEY | RIM | Save |
-|---|---|:-:|:-:|:-:|---|---|---|:-:|:-:|:-:|
-| `0` | `(generic)` | — | — | ● | | `2038` | `fac` | — | ● | ● |
-| `3` | `tga` | ● | — | ● | | `2040` | `ute` | ● | ● | — |
-| `4` | `wav` | ● | ● | — | | `2042` | `utd` | ● | ● | — |
-| `2002` | `mdl` | ● | ● | — | | `2044` | `utp` | ● | ● | — |
-| `2009` | `nss` | ● | — | — | | `2047` | `gui` | ● | — | — |
-| `2010` | `ncs` | ● | ● | — | | `2051` | `utm` | — | ● | — |
-| `2011` | `mod` | — | — | — | | `2052` | `dwk` | ● | — | — |
-| `2012` | `are` | — | ● | ● | | `2053` | `pwk` | ● | — | — |
-| `2014` | `ifo` | — | ● | ● | | `2056` | `jrl` | ● | ● | — |
-| `2015` | `bic` | ● | — | — | | `2057` | `sav` | — | — | ● |
-| `2016` | `wok` | ● | — | — | | `2058` | `utw` | ● | ● | — |
-| `2017` | `2da` | ● | ● | — | | `2060` | `ssf` | ● | ● | — |
-| `2022` | `txi` | ● | — | — | | `3000` | `lyt` | ● | — | — |
-| `2023` | `git` | — | ● | ● | | `3001` | `vis` | ● | — | — |
-| `2024` | `bti` | ● | — | — | | `3002` | `rim` | — | — | — |
-| `2025` | `uti` | ● | ● | — | | `3003` | `pth` | — | ● | — |
-| `2026` | `btc` | ● | — | — | | `3004` | `lip` | — | — | — |
-| `2027` | `utc` | ● | ● | ● | | `3005` | `bwm` | — | — | — |
-| `2029` | `dlg` | ● | ● | — | | `3007` | `tpc` | — | — | — |
-| `2030` | `itp` | ● | — | — | | `3008` | `mdx` | ● | ● | — |
-| `2032` | `utt` | ● | ● | — | | `9997` | `erf` | — | — | — |
-| `2033` | `dds` | — | — | — | | `9998` | `bif` | — | — | — |
-| `2035` | `uts` | — | ● | — | | `9999` | `key` | — | — | — |
-| `2036` | `ltr` | ● | — | — | | `26000` | `bzf` | — | — | — |
-| `2037` | `gff` | — | — | — | | | | | | |
+| Code | Ext | KEY | RIM | Save | Tex | | Code | Ext | KEY | RIM | Save | Tex |
+|---|---|:-:|:-:|:-:|:-:|---|---|---|:-:|:-:|:-:|:-:|
+| `0` | `(generic)` | — | — | ● | — | | `2038` | `fac` | — | ● | ● | — |
+| `3` | `tga` | ● | — | ● | — | | `2040` | `ute` | ● | ● | — | — |
+| `4` | `wav` | ● | ● | — | — | | `2042` | `utd` | ● | ● | — | — |
+| `2002` | `mdl` | ● | ● | — | — | | `2044` | `utp` | ● | ● | — | — |
+| `2009` | `nss` | ● | — | — | — | | `2047` | `gui` | ● | — | — | — |
+| `2010` | `ncs` | ● | ● | — | — | | `2051` | `utm` | — | ● | — | — |
+| `2011` | `mod` | — | — | — | — | | `2052` | `dwk` | ● | — | — | — |
+| `2012` | `are` | — | ● | ● | — | | `2053` | `pwk` | ● | — | — | — |
+| `2014` | `ifo` | — | ● | ● | — | | `2056` | `jrl` | ● | ● | — | — |
+| `2015` | `bic` | ● | — | — | — | | `2057` | `sav` | — | — | ● | — |
+| `2016` | `wok` | ● | — | — | — | | `2058` | `utw` | ● | ● | — | — |
+| `2017` | `2da` | ● | ● | — | — | | `2060` | `ssf` | ● | ● | — | — |
+| `2022` | `txi` | ● | — | — | ● | | `3000` | `lyt` | ● | — | — | — |
+| `2023` | `git` | — | ● | ● | — | | `3001` | `vis` | ● | — | — | — |
+| `2024` | `bti` | ● | — | — | — | | `3002` | `rim` | — | — | — | — |
+| `2025` | `uti` | ● | ● | — | — | | `3003` | `pth` | — | ● | — | — |
+| `2026` | `btc` | ● | — | — | — | | `3004` | `lip` | — | — | — | — |
+| `2027` | `utc` | ● | ● | ● | — | | `3005` | `bwm` | — | — | — | — |
+| `2029` | `dlg` | ● | ● | — | — | | `3007` | `tpc` | — | — | — | ● |
+| `2030` | `itp` | ● | — | — | — | | `3008` | `mdx` | ● | ● | — | — |
+| `2032` | `utt` | ● | ● | — | — | | `9997` | `erf` | — | — | — | — |
+| `2033` | `dds` | — | — | — | — | | `9998` | `bif` | — | — | — | — |
+| `2035` | `uts` | — | ● | — | — | | `9999` | `key` | — | — | — | — |
+| `2036` | `ltr` | ● | — | — | — | | `26000` | `bzf` | — | — | — | — |
+| `2037` | `gff` | — | — | — | — | | | | | | | |
 
 A dash is not a claim that the type never occurs. It means these three families were opened and it was not in them, which for `mod`, `erf`, `bif`, `key`, `rim` and `bzf` is unsurprising, since those name containers rather than things stored inside one.
 
@@ -145,7 +151,7 @@ The save-only GFFs (`NFO` savenfo, `PT` partytable, `GVT` globalvars) each have 
 ## Texture Formats
 | Format | Status | Notes |
 |---|---|---|
-| **[TPC](textures/tpc.md)** | Full | Container header/payload/footer. Canonical pixel-type mapping (DXT5 for type 4). Mip payload sizing matches native right-shift. |
+| **[TPC](textures/tpc.md)** | Full | Container header/payload/footer. Three pixel types: DXT1, DXT5 and an uncompressed one-byte-per-pixel form. Mip payload sizing matches the engine's unclamped right-shift, verified by tiling against the shipped textures. |
 | **[DDS](textures/dds.md)** | Full | Supports standard D3D headers and K1-specific `CResDDS` prefix (20-byte metadata). |
 | **[TGA](textures/tga.md)** | Full | Reader normalizes to RGBA8888. Canonical mode rejects grayscale RLE. Lossless passthrough when source pixels are unmodified. |
 | **[TXI](textures/txi.md)** | Full | ASCII format. Case-insensitive command tokens (native verified). Coordinate block support. |

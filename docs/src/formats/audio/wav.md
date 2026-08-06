@@ -56,7 +56,7 @@ Every shipping example declares a `riff_size` of 50, putting the payload at byte
 >
 > **Where the form occurs.** Every file under `streamsounds/`, and some but not all of `streammusic/`. No `.wav` resource inside any archive takes this form, and nothing under `streamwaves/` does either -- those are all ordinary RIFF/WAVE. So "SFX" here is a shape a few directories use, not a property of the extension.
 
-#### Two things this page does not cover
+#### `BMU V1.0`, and where the Rust implementation stops
 
 > [!NOTE]
 > **`BMU V1.0` is a third sub-format, and this manual does not document it**

@@ -45,9 +45,9 @@ mdledit states no licence: no licence file, and no licence text in any source he
 
 The MDL controller tables are no longer on this list. All 58 codes and their name strings are traced directly from `swkotor.exe`, from four named functions covering the base node, emitters, lights and meshes, and the set is closed rather than sampled: every call site of the three controller-registration routines in the binary falls inside those four. `mdl/ascii_names.rs` records the trace address against each table. The per-mesh sequence value and the mesh block write order are likewise ours, derived from the retail model corpus.
 
-### What is *not* in the list above
+### Behavioural referencing, which is not borrowing
 
-Behavioural referencing, called out here so its absence above is not mistaken for an oversight. Our ASCII writer matches mdledit's field ordering and formatting conventions so files round-trip through it. Our reader tolerates node orderings that mdlops and PyKotor produce. Cross-checks against kotorblender's reader confirmed several offsets that were independently traced, and reone's saber-segment constants agree with a vertex count read from vanilla models. `models/mesh_derived_fields.md` compares how six tools each handle the same ambiguous fields, which is documentation *about* those tools rather than anything taken from them.
+Called out so its absence from the list above is not read as an oversight. Our ASCII writer matches mdledit's field ordering and formatting conventions so files round-trip through it. Our reader tolerates node orderings that mdlops and PyKotor produce. Cross-checks against kotorblender's reader confirmed several offsets that were independently traced, and reone's saber-segment constants agree with a vertex count read from vanilla models. `models/mesh_derived_fields.md` compares how six tools each handle the same ambiguous fields, which is documentation *about* those tools rather than anything taken from them.
 
 Where xoreos, kotorblender or reone has its own name for a field we also model, the source records theirs beside ours for cross-reference. Our identifiers are our own.
 

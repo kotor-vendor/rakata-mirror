@@ -2,11 +2,11 @@
 
 Vanilla resources are full of fields the shipped game does not look at. Not fields with unremarkable defaults, and not fields whose loader we simply have not traced yet: fields that carry real, deliberate-looking values in the retail data and reach no engine code path at all.
 
-This page is one chapter rather than a paragraph on each format page, because the finding is the same finding every time and the interesting part is the pattern across formats. A tool author who wants to know whether it is safe to drop `Comment` on write is asking one question, not fourteen.
+The fields are gathered here rather than one per format page, because a tool author asking whether it is safe to drop `Comment` on write is asking one question, not fourteen.
 
-## Why this is worth writing down at all
+## Why an unread field still matters
 
-The obvious reading of an unread field is "harmless leftover", and for a round-trip that is true. It stops being true the moment something reasons about the file's meaning:
+The obvious reading is "harmless leftover", and for a round trip that is true. It stops being true the moment something reasons about the file's meaning:
 
 - **Editors.** A field nobody reads still round-trips, so an editor that silently drops it produces diffs against vanilla for no behavioural reason and makes real changes harder to spot.
 - **Linters.** A rule that tells an author to set a field the engine ignores is worse than no rule. The distinction between "the engine reads this and you got it wrong" and "the engine has never once looked at this" is the whole value of the diagnostic.

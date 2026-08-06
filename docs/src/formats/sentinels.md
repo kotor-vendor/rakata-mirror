@@ -4,11 +4,11 @@ A sentinel is a value inside a field's ordinary range that the engine treats as 
 
 The pattern matters more than any single value. **KotOR rarely signals absence by omitting a field.** It writes an in-range number that a naive reader will accept, use, and get wrong. `PortraitId` of `0` is portrait row zero, which is a real portrait; `TrapType` of `0` is a real `traps.2da` row; `ObjectId` of `0` is a legitimate object. In each case the sentinel is something else entirely, so a reader that defaults these fields to zero produces a file that parses cleanly and behaves wrongly.
 
-## What this page covers
+## A field absent from here has not been cleared
 
-**The recurring ones, not all of them.** A sentinel is a per-field fact, so the full set is spread across the format pages and each page states its own. What is collected here is the values that turn up on more than one page, or that catch people, or that show one of the three shapes below clearly. A blueprint page will name sentinels this table does not.
+**These are the recurring sentinels, not all of them.** A sentinel is a per-field fact, so the full set is spread across the format pages and each states its own. Collected here are the values that turn up on more than one page, that catch people, or that show one of the three shapes below clearly. A blueprint page will name sentinels this table does not.
 
-So use this to learn the shapes and to check a value you have already met. Do not use it as a checklist: a field absent from this page has not been cleared, it has not been asked about.
+So use it to learn the shapes and to check a value you have already met, not as a checklist. **A field missing from this page has not been cleared. It has not been asked about.**
 
 ## The values
 

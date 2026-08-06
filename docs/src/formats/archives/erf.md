@@ -105,7 +105,7 @@ Four invariants hold in both, which is what makes them worth relying on rather t
 
 ## Engine Audits & Decompilation
 
-The following information documents the KOTOR engine's exact load sequence and field requirements for genuine `.erf` capsule variants. All behavior was mapped natively from `swkotor.exe` during clean-room reverse engineering.
+*Read from `CExoEncapsulatedFile::LoadHeader` at `0x0040e1f0` in `swkotor.exe`, with each subsection naming its own function below. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 #### Capsule Header Initialization (`CExoEncapsulatedFile::LoadHeader`)
 *Mapped from `0x0040e1f0`.*

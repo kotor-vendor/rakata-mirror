@@ -33,7 +33,7 @@ A flat GFF of scalar fields, no lists (autosaves add one nested struct). The **S
 
 ### Engine Audits & Decompilation
 
-*(Documented from Ghidra decompilation of `swkotor.exe` (K1 GOG build). Manual-save writer: `CServerExoAppInternal::StallEventSaveGame` at `0x004b3110`. The autosave variant is written by `CServerExoAppInternal::DoPCAutosave` at `0x004b8300`.)*
+*(Documented from Ghidra decompilation of `swkotor.exe` (K1 GOG build). Manual-save writer: `CServerExoAppInternal::StallEventSaveGame` at `0x004b3110`. The autosave variant is written by `CServerExoAppInternal::DoPCAutosave` at `0x004b8300`. **Provenance: derived, not attested**, so these rows sit on the [reverse-engineering queue](../index.md#provenance).)*
 
 > [!NOTE]
 > **savenfo quirks.**

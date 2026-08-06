@@ -77,7 +77,9 @@ So resolving a resource is: find the key entry by resref and type, split its `re
 
 ## Engine Audits & Decompilation
 
-The following information documents the KOTOR engine's exact load sequence and field constraints for genuine `.key` files. All behavior was mapped natively from `swkotor.exe` during clean-room reverse engineering.
+The following information documents the KOTOR engine's exact load sequence and field constraints for genuine `.key` files.
+
+*Read from `CExoKeyTable::AddKeyTableContents` at `0x0040fb80` in `swkotor.exe`, with each subsection naming its own function below. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 #### Key Table Registration (`CExoKeyTable::AddKeyTableContents`)
 *Mapped from `0x0040fb80`.*

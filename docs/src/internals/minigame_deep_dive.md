@@ -2,7 +2,7 @@
 
 The `MiniGame` struct nested inside an [ARE](../formats/gff/are.md)'s top-level GFF configures the optional swoop-racing or turret minigame an area can host, gated by a `Type` field (`1` = Swoop, `2` = Turret). A corpus scan of vanilla `.are` files turned up 53 GFF labels inside this struct that no typed view modelled, concentrated in the handful of area files that actually ship a minigame. This page documents what the loader does with all of them, and the shape they nest in.
 
-*(Documented from Ghidra decompilation of `swkotor.exe`. Entry point: `CSWMiniGame::Load` (`0x006723d0`).)*
+*(Documented from Ghidra decompilation of `swkotor.exe`. Entry point: `CSWMiniGame::Load` (`0x006723d0`). **Provenance: derived, not attested**, so these rows sit on the [reverse-engineering queue](../formats/index.md#provenance).)*
 
 ## Shape: Player, Enemies, and Obstacles Are Not Siblings
 

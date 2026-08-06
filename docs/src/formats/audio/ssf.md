@@ -58,7 +58,7 @@ Array index on the left, since that is what the file uses. Scripts address these
 
 The following documents the engine's exact load sequence for Sound Set mappings mapped from `swkotor.exe`.
 
-*Read from `CSoundSet::GetStrres` at `0x00678820` in `swkotor.exe`. Individual claims below carry their own provenance where it is known.*
+*Read from `CSoundSet::GetStrres` at `0x00678820` in `swkotor.exe`. **Provenance: derived, not attested** unless a claim says otherwise: the rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance). Individual claims below may carry a level of their own, and where one does it overrides this line for that claim.*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

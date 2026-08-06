@@ -31,7 +31,7 @@ The **Source** column numbers the finding each answer rests on, with the numbers
 
 ### Engine Audits & Decompilation
 
-Documented from Ghidra decompilation of `swkotor.exe` (K1 GOG build); see the [Provenance Policy](../index.md#provenance-policy). The field tables, the sparse-matrix rule, the reaction bands, and the global/personal model are read from:
+*Read from the functions named below in `swkotor.exe` (K1 GOG build). **Provenance: derived, not attested.** The rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).* The field tables, the sparse-matrix rule, the reaction bands, and the global/personal model are read from:
 
 | Function | Address | Covers |
 |---|---|---|

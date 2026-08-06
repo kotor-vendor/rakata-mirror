@@ -104,7 +104,7 @@ The vertical flip is confirmed too, and by looking rather than by parsing: decod
 
 The following documents the engine's exact load sequence for TGA textures mapped from `swkotor.exe`.
 
-*Read from `ImageReadTGAHeader` at `0x0045e2e0` in `swkotor.exe`. Individual claims below carry their own provenance where it is known.*
+*Read from `ImageReadTGAHeader` at `0x0045e2e0` in `swkotor.exe`. **Provenance: derived, not attested** unless a claim says otherwise: the rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance). Individual claims below may carry a level of their own, and where one does it overrides this line for that claim.*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

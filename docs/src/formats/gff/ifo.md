@@ -37,7 +37,7 @@ The **Source** column numbers the finding each answer rests on, with the numbers
 
 The following documents the engine's exact load sequence and field requirements for `.ifo` files mapped from `swkotor.exe`.
 
-*(Documented from Ghidra decompilation of `swkotor.exe`. Load path: `CSWSModule::LoadModuleStart` (`0x004c9050`). Save-side writers referenced below: `SaveModuleFinish` (`0x004ca680`) -- which calls `SaveModuleIFOStart` (`0x004c7050`), the function that actually writes `Mod_ID`/`Mod_Creator_ID`/`Mod_Version` -- `SavePlayers` (`0x004c7870`), `SaveLimboCreatures` (`0x004c5bb0`).)*
+*(Documented from Ghidra decompilation of `swkotor.exe`. Load path: `CSWSModule::LoadModuleStart` (`0x004c9050`). Save-side writers referenced below: `SaveModuleFinish` (`0x004ca680`) -- which calls `SaveModuleIFOStart` (`0x004c7050`), the function that actually writes `Mod_ID`/`Mod_Creator_ID`/`Mod_Version` -- `SavePlayers` (`0x004c7870`), `SaveLimboCreatures` (`0x004c5bb0`). **Provenance: derived, not attested**, so these rows sit on the [reverse-engineering queue](../index.md#provenance).)*
 
 #### Module Identity & Structural Rosters
 

@@ -37,7 +37,7 @@ The **Source** column numbers the finding each answer rests on, with the numbers
 
 The following documents the engine's exact load sequence and field requirements for `.utc` files mapped from `swkotor.exe`.
 
-*(Documented from Ghidra decompilation of `swkotor.exe`, pulling from `CSWSCreatureStats::ReadStatsFromGff` at `0x005afce0` and its save-side counterpart `CSWSCreatureStats::SaveStats` at `0x005b1b90`.)*
+*(Documented from Ghidra decompilation of `swkotor.exe`, pulling from `CSWSCreatureStats::ReadStatsFromGff` at `0x005afce0` and its save-side counterpart `CSWSCreatureStats::SaveStats` at `0x005b1b90`. **Provenance: derived, not attested**, so these rows sit on the [reverse-engineering queue](../index.md#provenance).)*
 
 #### Structural Load Phasing
 

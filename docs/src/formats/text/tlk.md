@@ -73,7 +73,7 @@ Only three values occur across a full `dialog.tlk`'s 49,265 entries: `7` (48,560
 
 The following documents the engine's exact load sequence for Talk Tables mapped from `swkotor.exe`.
 
-*Read from `CTlkFile::ReadHeader` at `0x0041d890` and `CTlkFile::AddFile` in `swkotor.exe`. Individual claims below carry their own provenance where it is known.*
+*Read from `CTlkFile::ReadHeader` at `0x0041d890` and `CTlkFile::AddFile` in `swkotor.exe`. **Provenance: derived, not attested** unless a claim says otherwise: the rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance). Individual claims below may carry a level of their own, and where one does it overrides this line for that claim.*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

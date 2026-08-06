@@ -46,7 +46,7 @@ Each 24-byte location slot is a `CScriptLocation`: a position `Vector` followed 
 
 ### Engine Audits & Decompilation
 
-Documented from Ghidra decompilation of `swkotor.exe` (K1 GOG build); see the [Provenance Policy](../index.md#provenance-policy). The encoding, the per-type accessors, and the location layout are read from:
+*Read from the functions named below in `swkotor.exe` (K1 GOG build). **Provenance: derived, not attested.** The rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).* The encoding, the per-type accessors, and the location layout are read from:
 
 | Function | Address | Covers |
 |---|---|---|

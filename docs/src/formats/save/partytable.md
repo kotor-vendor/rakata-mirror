@@ -16,7 +16,7 @@ The top-level struct groups party state into scalar flags plus several lists: th
 
 ### Engine Audits & Decompilation
 
-*(Documented from Ghidra decompilation of `swkotor.exe` (K1 GOG build). Writer: `CSWPartyTable::SaveTableInfo` at `0x005648c0`. The journal is written by `CSWPartyTable::SaveJournal` at `0x00563d90`, which `SaveTableInfo` invokes.)*
+*(Documented from Ghidra decompilation of `swkotor.exe` (K1 GOG build). Writer: `CSWPartyTable::SaveTableInfo` at `0x005648c0`. The journal is written by `CSWPartyTable::SaveJournal` at `0x00563d90`, which `SaveTableInfo` invokes. **Provenance: derived, not attested**, so these rows sit on the [reverse-engineering queue](../index.md#provenance).)*
 
 #### Resources and flags
 

@@ -72,6 +72,12 @@ Every read below happens inside the single state-setting function, each with an 
 
 Which also tells you what `PlotIndex` is: **a table key, used as one every time, never checked for a special value.** A `-1` there does not mean "no plot". It means row `-1` of `plot.2da`, and the lookup simply fails.
 
+**No entry is numbered `0`, which is what keeps `0` free to mean "not started".** Entry numbers in the `.jrl` files a retail install ships run from `1` to `150` and never include `0`. They also sit overwhelmingly on multiples of ten, which is a habit of the content and not a rule of the format.
+
+That matters because the quest state a save carries is an entry number. Across a local corpus of saves, every `JNL_State` value in every `PARTYTABLE.res` is a number that occurs as an entry `ID` somewhere in the shipped journal, and none of them is `0`. So the two ends agree, and a `0` cannot be confused with a quest sitting at its first entry.
+
+Two limits on that. The saves are modded, so they establish the shape of the field rather than anything about vanilla progression. And nothing here establishes what the *engine* would do with an entry numbered `0` -- only that no shipped file writes one and no save stores one. A writer adding quests should keep away from `0` for the same reason the shipped content does.
+
 **`PlanetID`'s `-1` is a real sentinel, and the test for it lives in the UI rather than where the field is read.** The journal checks for `-1` before doing anything with the value, and where it finds something else it reads the `Name` column of `planetary.2da` at that row to put the planet's name in front of the quest. The comparison is signed, so this is an ordinary [equality sentinel](../sentinels.md).
 
 ### Engine Audits & Decompilation

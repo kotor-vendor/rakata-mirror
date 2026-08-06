@@ -203,7 +203,11 @@ Verified via `ParseNode`'s `operator_new(size)` calls and Ghidra struct definiti
 
 ### Light (0x003)
 
-Lights carry 92 bytes of extra data. Most of the scalar fields are straightforward (priority, shadow flag, ambient-only flag, flare radius, etc.), but lights are the most complex non-mesh type because of their array fields:
+Lights carry 92 bytes of extra data, spanning extra offsets `+0x00` to `+0x5B`. The five array fields below are the complex part and account for `+0x04` through `+0x3F`.
+
+**What that leaves unnamed is `+0x00`-`+0x03` and `+0x40`-`+0x5B`, thirty-two bytes in total.** Those hold the light's scalars, among them priority, a shadow flag, an ambient-only flag and a flare radius, and which offset each of those occupies has not been established. Naming them means reading the loader; the arithmetic above is what bounds the gap without it, so a reader knows exactly how much of the node is undocumented rather than inferring it from a hedge.
+
+These offsets are the same in the file and in memory, since the node is copied whole and then relocated. What differs between the two forms is the *contents* of the pointer words, not where they sit:
 
 | Extra offset | Field              | Layout                                | Runtime relocation |
 |--------------|--------------------|---------------------------------------|--------------------|
@@ -291,7 +295,7 @@ This has a consequence for tooling: you can largely get away with wrong values i
 
 ### Skin mesh (0x061)
 
-100 extra bytes beyond TriMesh. Skinning data (bone weights, inverse-bind-pose rotation and translation, bone-index mapping) sits here, along with several padding regions:
+100 extra bytes beyond TriMesh, spanning extra offsets `+0x00` to `+0x63`. Skinning data sits here: bone weights, inverse-bind-pose rotation and translation, and bone-index mapping.
 
 | Skin offset | Field                  | Layout                             | Notes                              |
 |-------------|------------------------|------------------------------------|------------------------------------|
@@ -300,6 +304,8 @@ This has a consequence for tooling: you can largely get away with wrong values i
 | +0x1C       | `qbone_ref_inv`        | `CExoArrayList<Quaternion>`        | Inverse-bind rotations.            |
 | +0x28       | `tbone_ref_inv`        | `CExoArrayList<Vector>`            | Inverse-bind translations.         |
 | +0x34       | `bone_constant_indices`| `CExoArrayList<int>`               | Bone-index remap.                  |
+
+**The table accounts for `+0x00`-`+0x0B`, `+0x14`-`+0x1B` and `+0x1C`-`+0x3F`. That leaves `+0x0C`-`+0x13` and `+0x40`-`+0x63` unnamed, forty-four bytes in total.** Earlier text described these as padding, which was a guess: nothing has established whether they are padding, further scalars, or a field this page has not met. As with Light, closing that needs the loader, and the offsets above are what bound it in the meantime.
 
 The `weights` array deserves a call-out. A 52-byte `SkinVertexWeight` struct exists and is fully specified by the ASCII parser -- 4 bone names, 4 weights, some metadata -- but in the binary path, `ResetSkin` never relocates its pointer, and a corpus scan of all 968 skin nodes across 2832 vanilla models found **zero non-empty** `weights` arrays. Binary models store per-vertex bone data exclusively in MDX (via dedicated bone-weight and bone-index offsets), and the `weights` CExoArray is just a 12-byte zero blob on disk.
 

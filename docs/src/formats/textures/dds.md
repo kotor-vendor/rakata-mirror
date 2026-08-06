@@ -10,8 +10,6 @@ The `.dds` extension in KOTOR does not represent a standard Microsoft DirectDraw
 | **Type** | BioWare DirectDraw Wrapper |
 | **Rust Reference** | [View `rakata_formats::Dds` in Rustdocs](/rakata/api/rakata_formats/dds/) |
 
-### Engine Audits & Decompilation
-
 ### File Layout
 
 Two container variants share the extension, and which one you have is decided by the first four bytes.
@@ -38,11 +36,11 @@ Each width comes from the load instruction rather than from the field's apparent
 
 > [!IMPORTANT]
 > **This is the one page in the manual with no file behind it**
-> Every other format here has been checked against real bytes. DDS has not, because no `.dds` exists to check: none in a retail install, none in `chitin.key`, none in any module archive, and none among the mod assets that supplied a corpus for TPC. The prefix field map and the reserved `+0x09`-`+0x0B` gap rest wholly on decompilation.
+> Every other format here has been checked against real bytes. DDS has not, because none was found to check: **not in `chitin.key`, not in any module archive, not in the four ERF archives under `TexturePacks/`, and not among the mod assets that once supplied a corpus for TPC.** The prefix field map and the reserved `+0x09`-`+0x0B` gap rest wholly on decompilation.
 >
 > That matters because decompilation-only claims are the ones that have failed when checked: this page's audit table and the walkmesh page's are the two that lost rows, both recorded with [the provenance ladder](../index.md#provenance). Two independent readings of the read path agree on the five-field prefix map exactly as written, which is the most this format can offer, but it is still traced rather than measured.
 >
-> The absence is a statement about **static content**: a retail install, `chitin.key`, every module archive, and the mod assets that supplied a corpus for TPC. Saves were not searched, and nothing here rules out a `.dds` appearing in one.
+> The `TexturePacks/` archives are named explicitly because they are the family a sweep starting from `chitin.key` walks straight past, which is how TPC's own shipped corpus went unopened for so long. They hold no `.dds`. Saves were not searched, and nothing here rules out a `.dds` appearing in one.
 
 Rakata reads both and **writes only the standard form**. That is a deliberate limit rather than an oversight: emitting the prefixed variant would mean reproducing a container the engine reads but no other tool does.
 
@@ -64,7 +62,7 @@ DDS's on-disk convention is **`3` for DXT1 and `4` for DXT5**. `GetDDSAttrib` co
 > **This is not TPC's encoding, despite the shared dispatch**
 > The two encodings are easy to conflate because they converge.
 >
-> TPC's on-disk bytes are `2` and `4`, and `CAuroraProcessedTexture::ReadProcessedTextureHeader` (`0x0070f590`) remaps them to an internal code before anything downstream sees them: on-disk `2` becomes internal `3`, on-disk `4` stays `4`. DDS does no remapping at all. The two formats therefore carry **different on-disk conventions** that arrive at the same internal values by different routes.
+> TPC's on-disk bytes are `1`, `2` and `4`, and `CAuroraProcessedTexture::ReadProcessedTextureHeader` (`0x0070f590`) remaps them to an internal code before anything downstream sees them: on-disk `2` becomes internal `3`, on-disk `4` stays `4`. DDS does no remapping at all. The two formats therefore carry **different on-disk conventions** that arrive at the same internal values by different routes.
 >
 > Where they genuinely do meet is one branch further down, in `AurGetImageWrapper` (`0x0041eb27`): a single `code == 3` gives the DXT1 GL enum, `code == 4` gives DXT5. That is the same instructions for both formats rather than parallel logic, which is a stronger claim than "mimics TPC" and a narrower one than "same encoding".
 

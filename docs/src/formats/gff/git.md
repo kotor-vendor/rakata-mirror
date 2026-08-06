@@ -47,7 +47,13 @@ The `LoadGIT` subroutine is a massive dispatcher. It evaluates 3 immediate root 
 Notably, `UseTemplates` itself has no save-writer path at all: `SaveGIT` never emits this field, confirmed by inspecting a real save file's `GIT` struct directly (no `UseTemplates` field present) -- present in all 117 static `.git` files from a retail install, absent from all 940 saved GIT structs across a corpus of real saves. Every save relies entirely on the loader's own hardcoded default of `0`.
 
 > [!IMPORTANT]
-> **This is the highest-stakes absent-field question on this page, and it's now traced directly rather than inferred.** `LoadGIT` passes a literal `0` as the default argument at the `UseTemplates` read call site itself -- not a value carried over from a constructed field, and not a local seeded earlier in the function. `CResGFF::ReadFieldBYTE` confirms the general contract this implies: on an absent, wrongly-typed, or otherwise unresolvable field, it returns the caller's default argument verbatim, unmodified. That resolved `0` is then widened and forwarded into each of the ten list loaders that take it (creatures, items, doors, triggers, encounters, waypoints, sounds, placeables, stores, area effects; properties, maps, and placeable cameras don't take it -- they're always inline). Every dispatch site checked branches on an `== 0` test selecting the inline/full-snapshot path, with the `else` -- any nonzero byte, not specifically `1` -- selecting the template path. So the natural inference (saved GITs carry inline data and load successfully, therefore an absent flag must resolve to the inline branch) is **confirmed**, and confirmed by mechanism: the literal is `0`, the inline branch's own test is `== 0`, and the two line up exactly, not merely well enough to work by coincidence. Worth flagging precisely because the dispatch is `== 0` rather than `!= 1`: any nonzero absent-default would also have landed on the template branch, so this isn't a case where the exact value was interchangeable with other choices -- it happens to be the one value that also matches the general "absent BYTE defaults to 0" convention this loader uses elsewhere in the same function (`CurrentWeather`, `WeatherStarted`).
+> **An absent `UseTemplates` resolves to `0`, the inline branch.** `LoadGIT` passes a literal `0` as the default argument at the read site itself, not a value carried from a constructed field and not a local seeded earlier. `CResGFF::ReadFieldBYTE` returns the caller's default verbatim on an absent, wrongly-typed or otherwise unresolvable field.
+>
+> That `0` is widened and forwarded into the ten list loaders that take it: creatures, items, doors, triggers, encounters, waypoints, sounds, placeables, stores and area effects. Properties, maps and placeable cameras do not take it, being always inline.
+>
+> **Every dispatch site branches on `== 0`**, selecting the inline snapshot path, with the `else` -- any nonzero byte, not specifically `1` -- taking the template path.
+>
+> So the literal and the branch test line up exactly rather than happening to work. The value is not interchangeable either: because the test is `== 0` and not `!= 1`, any nonzero default would have landed on the template branch. `0` is also what this loader uses for every other absent `BYTE` in the same function, `CurrentWeather` and `WeatherStarted` included.
 
 > [!NOTE]
 > **The same schema serves two roles, and `UseTemplates` is the discriminator.**
@@ -92,7 +98,7 @@ Saved snapshots are checked against the fixture save corpus rather than syntheti
 
 #### Field Naming Inconsistencies
 
-Due to legacy asset sprawl, the engine evaluates vectors explicitly according to vastly different naming conventions depending entirely on the entity class. This is hardcoded into `swkotor.exe`.
+Position and orientation are labelled differently per entity class, hardcoded in `swkotor.exe`.
 
 | Target Lists | Position Paradigm | Orientation Paradigm |
 |---|---|---|
@@ -105,7 +111,7 @@ Due to legacy asset sprawl, the engine evaluates vectors explicitly according to
 
 > [!WARNING]
 > **Orientation Normalization**
-> The engine strictly evaluates 3D orientation logic. If a normalized orientation vector (like in `StoreList` or `AreaEffectList`) inadvertently resolves to `0.0` unconditionally, the engine catches the math fault and applies a hard fallback vector to `(0, 1, 0)`.
+> Where a normalised orientation vector resolves to all zeroes, as it can in `StoreList` or `AreaEffectList`, the engine catches the division and falls back to `(0, 1, 0)`.
 
 #### Each object list has its own struct id
 
@@ -142,7 +148,13 @@ Confirmed uniformly across all ten `CSWSArea::Load*` dispatchers on this page (`
 
 `ObjectId` isn't read by any of the per-type field loaders (`LoadDoor`, `LoadPlaceable`, `LoadTrigger`, the sound/store/encounter/item loaders, `LoadWaypoint`). It's read exactly once per element, by the *area-level list dispatcher* (`CSWSArea::LoadDoors`, `LoadPlaceables`, `LoadTriggers`, `LoadSounds`, `LoadStores`, `LoadEncounters`, `LoadItems`, `LoadWaypoints`, `LoadAreaEffects`), before that dispatcher branches into the static-template path or the full-instance path. Every one of these nine dispatchers uses the identical default: `0x7F000000` (`OBJECT_INVALID`). Since the read happens once, ahead of the branch, and both branches receive the same already-assigned id, there is no static-versus-saved distinction for this field anywhere in the engine -- one default covers every list, in both forms.
 
-**Creature is a structural exception, and on the static path the field is dead, not defaulted.** `CSWSArea::LoadCreatures` branches on `UseTemplates` *before* touching `ObjectId`, not after. The full/save branch reads `ObjectId` the same way as every other type -- `CResGFF::ReadFieldDWORD(..., "ObjectId", ..., 0x7F000000)` -- so that branch genuinely defaults an absent field, same as everywhere else. The static/template branch is different in kind, not just mechanism: confirmed by decompilation, it never issues a `ReadField*` call against `"ObjectId"` at all, anywhere in the branch. `0x7F000000` reaches the `CSWSCreature` constructor as a bare literal, not a value derived from any read. Both branches land on the same number, but only one of them is "defaulting an absent field" -- the static branch never looks at the field to begin with. Per this codebase's modeling rule (model a field only where the engine reads it at that path), `ObjectId` is genuinely dead on a static creature placement, not merely defaulted: whatever a static `.git` creature entry carries there has zero effect, the same "never looked up" status already established for other confirmed-dead fields like `.utc`'s `Tail`/`Wings`. This is specific to Creature -- the other nine dispatchers read `ObjectId` once, ahead of their own static/save branch, so the field is genuinely read-with-default on both of *their* paths.
+**On a static creature placement `ObjectId` is dead, not defaulted.** `CSWSArea::LoadCreatures` branches on `UseTemplates` *before* touching the field rather than after, and the two branches differ in kind.
+
+The save branch reads it like every other type, `CResGFF::ReadFieldDWORD(..., "ObjectId", ..., 0x7F000000)`, so an absent field genuinely defaults there.
+
+**The static branch issues no `ReadField*` call against `"ObjectId"` anywhere.** `0x7F000000` reaches the `CSWSCreature` constructor as a bare literal rather than as a read's default. Both branches land on the same number and only one of them is defaulting an absent field.
+
+So whatever a static `.git` creature entry carries there has no effect, the same never-looked-up status as `.utc`'s `Tail` and `Wings`. This is specific to creatures: the other nine dispatchers read `ObjectId` once, ahead of their own branch, so it is read-with-default on both of their paths.
 
 The field-level default documented for `AreaEffectList` below isn't a special case, it's the general rule: `ObjectId` defaults to `0x7F000000` (`OBJECT_INVALID`) uniformly across every one of the thirteen list types, static and saved forms alike, with no per-type divergence. [`module.ifo`'s `Mod_Area_list`](ifo.md#module-identity--structural-rosters) follows the identical rule -- its `ObjectId` read (gated behind the save-game flag, confirming the existing "only read inside a save state flow" note) also defaults to `0x7F000000`.
 
@@ -232,7 +244,13 @@ So there's no engine-side protection anywhere against two placements that share 
 - **`CameraList` (`GitCamera` entries):** Read by `LoadPlaceableCameras` (already documented above for its 51-entry rejection limit). `Position` defaults to the literal zero vector `(0, 0, 0)` and `Orientation` to the literal identity quaternion (`w=1, x=0, y=0, z=0` -- see [Vector4's on-disk component order](index.md) for which array slot `w` actually occupies), both unconditional -- the read helpers always populate the field from either the GFF data or the supplied default, and the loader never branches on which one it got. Absence of either field doesn't drop the camera entry; it's always kept and registered, with each field defaulting independently. No presence-chain abort exists in this loop beyond the already-documented 51-entry count cap. The remaining fields on this struct follow the identical unconditional-literal mechanism, each independently defaulted at its own read site with no carry-over and no derivation from a sibling: `CameraID` to `-1` (confirmed directly against the read call, not a plausible guess -- an entry left at `-1` isn't treated as a sentinel by any comparison, it's simply unreachable by the script-side camera-id lookup, which only matches real, positive ids a script explicitly requests) and `FieldOfView` to `55.0` (also confirmed directly against the read call). `Pitch`, `Height`, and `MicRange` each default to `0.0`.
 
 > [!WARNING]
-> **`LoadPlaceableCameras` is the one dispatcher on this page that resets state on an entirely absent list, not a pure skip.** Every other `CSWSArea::Load*` list dispatcher (`LoadCreatures`, `LoadDoors`, `LoadPlaceables`, `LoadTriggers`, `LoadSounds`, `LoadWaypoints`, `LoadStores`, `LoadItems`, `LoadEncounters`, `LoadAreaEffects`) gates its entire per-entry body on the list actually being found, so an absent list is a pure no-op that leaves whatever the object already held untouched -- confirmed independently for all ten. `LoadPlaceableCameras` never checks that success flag at all: it unconditionally passes the resolved entry count (`0` when `CameraList` is absent, since the count helper independently re-resolves the field and returns `0` on failure) into `CGuiInGame::InitializePlaceableCameras`, which does a bare, unconditional overwrite of the client-side camera counter -- discarding whatever count a previous area load left there, every single call, field present or not. The blast radius is narrow: this resets a transient, session-scoped UI counter on the `CGuiInGame` singleton, not a persistent per-object list the way `CreatureList`/`FeatList` are, and no per-camera data (positions, orientations) is exposed by the reset since the per-entry `SetPlaceableCamera` calls simply never run when the count is `0`. But the mechanism itself is genuinely different from every other dispatcher on this page, and it's worth knowing if you're reasoning about what "absent list" means across GIT's loaders -- it isn't uniform.
+> **`LoadPlaceableCameras` resets state on an absent list where every other dispatcher skips.** The other ten -- `LoadCreatures`, `LoadDoors`, `LoadPlaceables`, `LoadTriggers`, `LoadSounds`, `LoadWaypoints`, `LoadStores`, `LoadItems`, `LoadEncounters`, `LoadAreaEffects` -- gate their whole per-entry body on the list being found, so an absent list is a no-op. Confirmed independently for all ten.
+>
+> `LoadPlaceableCameras` never checks that flag. It passes the resolved entry count, `0` when `CameraList` is absent, into `CGuiInGame::InitializePlaceableCameras`, which overwrites the client-side camera counter unconditionally on every call.
+>
+> **The blast radius is narrow.** That counter is transient session-scoped UI state on the `CGuiInGame` singleton rather than a persistent per-object list, and no per-camera data is touched, since the per-entry `SetPlaceableCamera` calls do not run at a count of `0`.
+>
+> The mechanism is still different from every other loader here, which matters if you are reasoning about what an absent list means across GIT generally. It is not uniform.
 
 #### The `AreaMap` exploration bitmap
 

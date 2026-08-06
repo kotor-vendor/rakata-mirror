@@ -55,11 +55,17 @@ These fields are written on every module save regardless of save-vs-fresh state 
 
 A vanilla module's own `.ifo` (as shipped inside a `.mod` archive) carries a 16-byte `Mod_ID`. Every save-game's bundled `module.ifo` carries 32 bytes. This isn't two encodings of one concept, or a save-only extension of the field with meaningful extra data -- it's an artifact of how the engine reads and re-writes an opaque blob it never interprets.
 
+##### The read is capped at 32 bytes and does not zero-pad
+
 `LoadModuleStart` reads `Mod_ID` into a fixed 32-byte destination inside the module object, using a read call capped at 32 bytes regardless of how long the field actually is. A shorter field, like a vanilla module's 16 bytes, only overwrites the first 16 bytes of that destination -- the read does not zero-pad the rest. The destination buffer itself is allocated without any zero-initialization, so whatever the remaining 16 bytes held at allocation time (uninitialized heap memory) is what stays there. `Mod_Creator_ID` and `Mod_Version` live immediately adjacent to `Mod_ID` in this same allocation, purely as a memory-layout convenience; they are distinct GFF fields, not part of `Mod_ID` itself.
 
-On save, the writer always emits exactly 32 bytes from that same in-memory buffer, unconditionally, regardless of how many of those bytes came from the original file versus leftover heap contents. That is the entire explanation for the observed split: a vanilla `.ifo`'s 16-byte `Mod_ID`, once loaded and saved even once, becomes a 32-byte field whose upper half is incidental garbage, not a second logical sub-field with any meaning.
+##### The writer always emits 32 bytes back
 
-Nothing else in the engine ever reads `Mod_ID` back out. There is no comparison against the target module's own file, no hash check, no "does this save belong to this module" validation anywhere -- confirmed by an exhaustive check of every reference to the field and the buffer it's read into. It's pure write-only round-trip data. Because it's inert, a tool rewriting module info does not need to preserve its bytes for correctness. But matching the engine's own behavior exactly means treating it as a genuinely variable-length blob on read, and not attempting to reconstruct a fixed 32-byte shape on write -- the engine's own 32-byte output for a resaved vanilla module is a side effect of an uninitialized buffer, not a format requirement.
+It takes them from that same in-memory buffer, unconditionally, regardless of how many of those bytes came from the original file versus leftover heap contents. That is the entire explanation for the observed split: a vanilla `.ifo`'s 16-byte `Mod_ID`, once loaded and saved even once, becomes a 32-byte field whose upper half is incidental garbage, not a second logical sub-field with any meaning.
+
+##### Nothing reads it back
+
+Nothing else in the engine reads `Mod_ID` back out. There is no comparison against the target module's own file, no hash check, no "does this save belong to this module" validation anywhere -- confirmed by an exhaustive check of every reference to the field and the buffer it's read into. It's pure write-only round-trip data. Because it's inert, a tool rewriting module info does not need to preserve its bytes for correctness. But matching the engine's own behavior exactly means treating it as a genuinely variable-length blob on read, and not attempting to reconstruct a fixed 32-byte shape on write -- the engine's own 32-byte output for a resaved vanilla module is a side effect of an uninitialized buffer, not a format requirement.
 
 #### Global State Configurations
 

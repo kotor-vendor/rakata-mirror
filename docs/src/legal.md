@@ -35,7 +35,9 @@ Portions of the initial file format logic were originally derived from research 
 
 ### Transcribed material in the MDL surface
 
-Most of our referencing of other tools is behavioural: we observe what they emit so our output round-trips through them, which is the ordinary practice described in [Contributing](contributing.md#clean-room-implementation) and needs no special mention. One item is different in kind, being content taken across rather than behaviour observed, and it is named here because that distinction is the one worth being honest about.
+### Behavioural referencing
+
+We observe what they emit so our output round-trips through them, which is the ordinary practice described in [Contributing](contributing.md#clean-room-implementation) and needs no special mention. One item is different in kind, being content taken across rather than behaviour observed, and it is named here because that distinction is the one worth being honest about.
 
 **The eight MDL classification name strings** in `mdl/ascii_names.rs` come from mdledit's `ReturnClassificationName` (by bead-v, [source](https://bitbucket.org/bead-v/mdledit/src/master/)). The numeric codes are independently ours, attested against retail models; only the human-readable names are borrowed.
 

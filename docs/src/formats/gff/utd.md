@@ -106,7 +106,11 @@ Every read goes through a `CResGFF::ReadField*` call taking a fallback argument.
 
 That is the mechanism behind the `OnTrapTriggered` fallback above: an absent hook *becomes* `"default"`, so the engine is not special-casing three spellings of empty. The other 14 have no secondary lookup and keep the resref `"default"`, which resolves to nothing unless a module ships an `.ncs` by that exact name.
 
-**`TrapType`'s absent default is the sentinel `0xFF` (255), not `0`, and it can chain into an out-of-range lookup.** Combined with the `OnTrapTriggered`-absent-becomes-`"default"` carry-over above: a door missing both `TrapType` and `OnTrapTriggered` ends up looking up row `255` of `traps.2da`, which almost certainly doesn't exist in vanilla data. That's an out-of-range 2DA lookup, not a clean "no trap configured" state -- worth a lint rule of its own, distinct from the already-flagged `OnTrapTriggered` fallback.
+##### `TrapType`
+
+**Its absent default is the sentinel `0xFF` (255), not `0`, and it can chain into an out-of-range lookup.** Combined with the `OnTrapTriggered`-absent-becomes-`"default"` carry-over above: a door missing both `TrapType` and `OnTrapTriggered` ends up looking up row `255` of `traps.2da`, which almost certainly doesn't exist in vanilla data. That's an out-of-range 2DA lookup, not a clean "no trap configured" state -- worth a lint rule of its own, distinct from the already-flagged `OnTrapTriggered` fallback.
+
+##### `Lockable`, `HP`, and the three fresh literals
 
 **`Lockable` defaults to `0` -- a door is not lockable unless the file says so.** Same carry-over mechanism as most fields here (constructor sets `lockable = 0`), but worth calling out explicitly since "lockable by default" is the more intuitive assumption for a door.
 
@@ -114,15 +118,21 @@ That is the mechanism behind the `OnTrapTriggered` fallback above: an absent hoo
 
 **`Hardness`, `Static`, and `LoadScreenID` use a fresh literal `0`, not carry-over -- distinct mechanism, same value.** Where most numeric fields on this page pass the object's current member as the read's fallback, these three pass a hardcoded `0` regardless of what the constructor set (which also happens to be `0` for `Hardness`/`Static`, so the observable value is identical either way -- only the mechanism differs, and it would matter if the constructed defaults ever diverged from `0`).
 
-**`Plot` and `Invulnerable` are entangled, and the gate is unresolved.** `LoadDoor` reads a field named `"Invulnerable"` first, then conditionally reads `"Plot"`, which can overwrite the first result. Both use the same carry-over fallback (`this->object.plot`, constructed `0`).
+##### `Plot` and `Invulnerable`
+
+**They are entangled, and the gate is unresolved.** `LoadDoor` reads a field named `"Invulnerable"` first, then conditionally reads `"Plot"`, which can overwrite the first result. Both use the same carry-over fallback (`this->object.plot`, constructed `0`).
 
 The condition gating that second read traces to a stack value with no discoverable prior write in `LoadDoor` or either known caller. *(Provenance: **not traced** -- looked and could not settle it.)*
 
 Whichever branch fires, both reads share a fallback, so **an absent `Plot` and an absent `Invulnerable` both resolve to `0`** -- unless `Static` is true, which forces `1` per the rule above. Note that `Invulnerable` is not part of the documented UTD schema and the toolset does not write it, but the engine reads it if a file supplies one.
 
-**`OpenState` carries an override that never fires in practice.** The field carries over from a constructed `0`, and the result then feeds a check that can force a hardcoded `3`, gated on an internal flag the constructor sets to `1` and nothing in `LoadDoor` resets. Under the normal construct-then-load flow the override cannot fire, so an absent `OpenState` resolves to `0`. It is recorded in case some unexamined path clears that flag first.
+##### `OpenState`
 
-The rest are ordinary. Carry-over from the constructor:
+**It carries an override that never fires in practice.** The field carries over from a constructed `0`, and the result then feeds a check that can force a hardcoded `3`, gated on an internal flag the constructor sets to `1` and nothing in `LoadDoor` resets. Under the normal construct-then-load flow the override cannot fire, so an absent `OpenState` resolves to `0`. It is recorded in case some unexamined path clears that flag first.
+
+##### The ordinary carry-overs
+
+Carry-over from the constructor:
 
 | Constructed value | Fields |
 |---|---|

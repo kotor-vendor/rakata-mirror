@@ -82,11 +82,17 @@ So a trigger's shape is position plus yaw plus position-relative geometry, and *
 
 **All 7 script slots default to the literal string `"default"`, not an empty resref -- shared with UTD.** `OnDisarm`, `ScriptHeartbeat`, `ScriptOnEnter`, `ScriptOnExit`, `ScriptUserDefine`, `OnTrapTriggered`, and `OnClick` are each read as a carry-over of the object's own current script-slot value, and the `CSWSTrigger` constructor pre-arms every one of those slots to the literal string `"default"`, not empty. This is the identical mechanism [already confirmed for doors](utd.md) -- the `OnTrapTriggered` fallback rule above ("empty, null, or literally `"default"`") exists because an absent field naturally becomes `"default"` through this carry-over, not because the engine independently special-cases that spelling. The other six hooks have no equivalent secondary lookup: an absent one simply keeps the literal resref `"default"`, which won't resolve to a real script unless a module happens to ship one named exactly that.
 
-**`TransitionDestin` reads unconditionally regardless of source struct, matching UTD's mechanism exactly.** The field carries over the object's own current value (an empty localized string from construction) with no found-flag gate at all -- confirmed at the mechanism level, not just the observed outcome, to be the identical pattern already documented for `UTD`'s `LoadDoor`. Whatever "instance wins" behavior a templated trigger shows for this field comes entirely from `CSWSArea::LoadTriggers`'s own overlay step (see below), which re-reads it unconditionally off the `.git` struct after the template load -- there's no found-flag check at that overlay site either.
+##### `TransitionDestin`
+
+**It reads unconditionally regardless of source struct, matching UTD's mechanism exactly.** The field carries over the object's own current value (an empty localized string from construction) with no found-flag gate at all -- confirmed at the mechanism level, not just the observed outcome, to be the identical pattern already documented for `UTD`'s `LoadDoor`. Whatever "instance wins" behavior a templated trigger shows for this field comes entirely from `CSWSArea::LoadTriggers`'s own overlay step (see below), which re-reads it unconditionally off the `.git` struct after the template load -- there's no found-flag check at that overlay site either.
+
+##### `PortraitId` and `Portrait`
 
 **`PortraitId` defaults to the sentinel `0xFFFF`, and `Portrait` is read twice.** `PortraitId` is an unconditional literal `0xFFFF` on absence, which lands squarely in the already-documented `>= 0xFFFE` "use string Portrait" range -- so an absent `PortraitId` behaves identically to an explicit `0xFFFE`. `Portrait` itself defaults to an empty resref, unconditional -- but `LoadTrigger` reads it twice: once conditionally (only when `PortraitId` resolved `>= 0xFFFE`), and again unconditionally right after the `Cursor` read. The second call always runs and is what actually determines the final value, so the practical absent-field answer is simply an empty resref regardless of what `PortraitId` did. This double-read is specific to `LoadTrigger` -- `UTD`'s `LoadDoor` reads `Portrait` only once.
 
-The rest are unconditional literals:
+##### The remaining literals
+
+These are unconditional:
 
 | Field | Absent value |
 |---|---|

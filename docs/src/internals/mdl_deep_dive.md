@@ -220,6 +220,8 @@ Lights carry 92 bytes of extra data, spanning extra offsets `+0x00` to `+0x5B`. 
 > **The span is `flareradius`.** Applying the same offset arithmetic that lines the seven tail fields up correctly puts a plainly-named `float` here, which would mean the span is not a gap at all and this page's table simply starts one field late.
 >
 > The arithmetic that succeeds at one end of the record therefore fails at the other, and nothing available settles which end is misaligned. What would settle it is this page's own zero-point convention stated explicitly, or a byte-level diff against a real `.mdl`. Until then, **a writer should treat these four bytes as carrying something rather than as free space**, since one of the two readings says they hold a radius.
+>
+> A further pass over the struct layouts went looking for the missing piece and did not find it. The contradiction stands exactly as stated above, unresolved rather than narrowed.
 
 These offsets are the same in the file and in memory, since the node is copied whole and then relocated. What differs between the two forms is the *contents* of the pointer words, not where they sit:
 
@@ -330,6 +332,8 @@ This has a consequence for tooling: you can largely get away with wrong values i
 > What is established is narrower and worth keeping narrow: the one function whose whole job is walking every relocatable and counted field in a Skin node has no use for either span. That is a strong negative about the relocation pass and says nothing about the renderer or the skeletal deformation code, which were not chased.
 >
 > Padding and a field this page has not met produce identical bytes in a file and different obligations for a writer, so the distinction is kept until something settles it.
+>
+> **One positive reason to call it padding was looked for and was not there.** `MdlNodeSkin` totals 512 bytes, and a round power of two invites the reading that the struct was sized to a pool allocator rather than packed from fields, which would make the untouched spans deliberate slack. The sibling node structs refute it: `PartLightsaber` is 432 bytes and `PartEmitter` is 504, neither of them round. So 512 is a coincidence of this one struct, not a sign of a size policy, and the padding reading gains nothing from it. Recorded as a checked negative rather than dropped, because the next person to notice 512 will have the same idea.
 
 The `weights` array deserves a call-out. A 52-byte `SkinVertexWeight` struct exists and is fully specified by the ASCII parser -- 4 bone names, 4 weights, some metadata -- but in the binary path, `ResetSkin` never relocates its pointer, and a corpus scan of all 968 skin nodes across 2832 vanilla models found **zero non-empty** `weights` arrays. Binary models store per-vertex bone data exclusively in MDX (via dedicated bone-weight and bone-index offsets), and the `weights` CExoArray is just a 12-byte zero blob on disk.
 
@@ -399,6 +403,12 @@ Controllers are the keyframe-animation primitive. Each node has an array of 16-b
 | +0x0D  | 3    | padding                | Alignment to 16 bytes. Never read.                              |
 
 The `type_code` is not an enum: it is literally the byte offset into the Part struct where the animated value lives. `NewController::Control` dereferences it as `*(float*)(part_ptr + type_code)`. So `type_code = 8` means "position" because position sits at Part+0x08; `type_code = 20` means "orientation" because orientation sits at Part+0x14 (as a compressed axis-angle quaternion); and so on. This collapses what would otherwise be a `switch` over property IDs into direct pointer arithmetic.
+
+**That is an exact identity rather than a resemblance, and the two sides were established separately.** The controller codes came from the registration site; `Part`'s field offsets came from recovering the struct layout, without reference to the controller work. `Part` is 76 bytes: a vtable, a back-pointer to the source node, `position` at `+8`, `orientation` at `+0x14`, `scale` at `+0x24`, a mesh flag, a children list, a parent pointer, an attached object pointer, and a material pointer at `+68`. The three transform codes are `8`, `0x14` and `0x24`. Those are not near the field offsets, they are the field offsets.
+
+`PartLight` carries it past the base struct. It extends `Part`'s 76 bytes, so its first field of its own sits at absolute offset `76`, and Light's `color` controller code is `0x4C`, which is 76. So the rule survives the step from the base struct to a derived one, which is the step where a coincidence would have broken.
+
+Two families is the extent of it. Both sides were independently traced for the base transforms against `Part` and for the light colour against `PartLight`, and nothing here establishes the mapping for the codes those two families do not cover.
 
 The `value_type_and_flags` byte at +0x0C has a compound encoding that is easy to misread:
 

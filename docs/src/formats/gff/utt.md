@@ -50,11 +50,23 @@ So an absent script hook or trap field on a save-restored trigger resolves to th
 | **OnClick Duplication Bug** | The engine has a known bug where it copies the `ScriptOnEnter` value and uses it to overwrite the `OnClick` listener by default, unless explicitly overridden. The copy happens after `ScriptOnEnter` has already resolved its own absent-value carry-over, so `OnClick`'s fallback is whatever `ScriptOnEnter` ended up as (present value or `ScriptOnEnter`'s own carried-over default, see below) -- not the raw constructed value directly. |
 | **Trap Hook Fallback** | If the `OnTrapTriggered` script is left empty, set to null, or named `"default"`, the engine ignores it and pulls the default script from `traps.2da` based on the `TrapType`. `TrapType`'s own absent default is the [sentinel](../sentinels.md) `0xFF` (255, see the trap-flag row above); a trigger missing both `TrapType` and `OnTrapTriggered` looks up row `255` of `traps.2da`, which almost certainly doesn't exist -- an out-of-range lookup, not a clean "no trap" fallback. |
 | **Highlight Clamping** | The trigger's `HighlightHeight` is ignored by the engine unless it is greater than `0.0`. If it is exactly zero or negative, the engine falls back to a default rendering height of `0.1`. |
-| **Orientation Drives Geometry** | When a trigger instance supplies an orientation, the engine re-rotates its geometry vertices about the trigger position by the yaw difference between the geometry's prior frame and the new orientation (`new_vertex = new_pos + R(yaw_new) * inverse(R(yaw_old)) * (vertex - old_pos)`). Only the yaw is used; pitch and roll are forced to zero, and the orientation vector is normalized if not unit length. If the instance also carries an explicit `Geometry` list, that list is applied directly instead. Net: a trigger's shape is `position + yaw + position-relative geometry`, and rewriting orientation without re-baking geometry desyncs the two. |
+| **Orientation Drives Geometry** | An instance orientation re-rotates the geometry vertices about the trigger position. See below. |
 | **`Geometry` Is Presence-Gated, Not Context-Gated** | Unlike `LinkedTo`/`Tag`/`Faction` below, the `Geometry` read inside `LoadTrigger` is gated only on whether the struct it was handed contains a `Geometry` list at all -- there is no check for whether that struct came from a `.utt` blueprint or a `.git` instance. A hand-authored `.utt` blueprint that carried a `Geometry` field would have it read on the ordinary template-load path, the same way a placed instance's would. See "Geometry and the Instance Overlay" below for how a placed instance's own geometry, when present, ends up taking precedence anyway. |
 | **Contextual Loading** | Fields like `LinkedTo`, `LinkedToModule`, `AutoRemoveKey`, `Tag`, and `Faction` are only loaded into memory when the Trigger is processed from a `.git` area layout file. |
 | **Portrait Shadowing** | If `PortraitId` is `< 0xFFFE`, the engine completely ignores the `Portrait` string ResRef and relies entirely on the ID. Any value in the `Portrait` ResRef field is treated as dead data. |
 | **Presence-Gated Position and Orientation** | `SetPosition` and `SetOrientation` are applied only where the corresponding fields were present. Every vanilla writer emits both, so this matters for hand-edited files: the trigger keeps whatever it already held rather than resetting to the origin. |
+
+##### Orientation and geometry are two halves of one shape
+
+An instance orientation re-rotates the geometry vertices about the trigger position by the yaw difference between the geometry's prior frame and the new orientation:
+
+```text
+new_vertex = new_pos + R(yaw_new) * inverse(R(yaw_old)) * (vertex - old_pos)
+```
+
+**Only the yaw is used.** Pitch and roll are forced to zero, and the orientation vector is normalised where it is not unit length. Where the instance also carries an explicit `Geometry` list, that list is applied directly instead.
+
+So a trigger's shape is position plus yaw plus position-relative geometry, and **rewriting the orientation without re-baking the geometry desyncs the two.**
 
 ##### Two trap flags ignore their constructed value; one does not
 

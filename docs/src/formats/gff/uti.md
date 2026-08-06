@@ -102,7 +102,11 @@ The remaining top-level fields take the object's current member as the read's fa
 
 #### `PropertiesList` Scalars: Six of Seven Default to Uninitialized Memory, Not Zero
 
-`PropertyName`, `Subtype`, `CostTable`, `CostValue`, `Param1`, `Param1Value`, and `ChanceAppear` each get read with a literal default of `0` passed to the read call -- but that `0` is never actually committed if the field is absent. Each of the seven writes is individually gated on its own presence flag, checked field-by-field right before the property struct member is set. Because the property array itself comes from a raw, unzeroed allocator, an absent field on an otherwise-populated `PropertiesList` entry doesn't resolve to `0` at all -- it leaves that struct member holding whatever was already sitting in that heap memory. This is a real correctness hazard, not just a documentation nuance: a linter (or a decoder) that assumes "absent property field reads as 0" is wrong for all seven of these, and should instead flag partially-specified property entries as producing undefined values.
+**An absent property field does not read as `0`.** `PropertyName`, `Subtype`, `CostTable`, `CostValue`, `Param1`, `Param1Value` and `ChanceAppear` are each read with a literal `0` passed to the read call, but that `0` is never committed when the field is absent: every one of the seven writes is separately gated on its own presence flag, checked right before the struct member is set.
+
+The property array comes from a raw unzeroed allocator, so a missing field on an otherwise-populated entry **leaves that member holding whatever was already in that heap memory**.
+
+That is a correctness hazard rather than a nuance. A linter or decoder assuming absent-reads-as-zero is wrong for all seven, and should flag a partially-specified property entry as producing undefined values.
 
 (Note also: `PropertyName` is read with a 16-bit `WORD` read, same as `Subtype` and `CostValue`, not a 32-bit INT.)
 

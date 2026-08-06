@@ -46,25 +46,59 @@ The engine processes an Item structurally across multi-pass capabilities mapping
 
 #### Core Structural Findings
 
-The engine rigorously evaluates base-item mapping constraints from 2DA arrays and aggressively overrides improperly defined models.
-
 | Engine Rule | Runtime Behavior |
 |---|---|
-| **Description Cross-Swap** | If either `Description` or `DescIdentified` is missing, the engine automatically duplicates the provided string into the missing field so item identification mechanics never crash the game. |
-| **Model Truncation** | If an older tool incorrectly configures `ModelVariation` to `0`, the engine forcefully bumps it to `1` upon load, ensuring the item always has visible geometry instead of rendering an invisible weapon or armor piece. The field itself has a legacy fallback baked into the same read: if `ModelVariation` is absent entirely (not merely zero), the engine falls back to the older `ModelPart1` label before applying the same zero-check, so genuinely ancient files still get the same protection. `ModelPart2` and `ModelPart3` are not part of this fallback, or read anywhere at all -- their field-name strings don't exist anywhere in the binary. Real files that carry all three alongside `ModelPart1` are authoring-tool habit; only `ModelPart1` ever reaches the engine. `ModelPart1`'s own absent-field default isn't a fresh literal -- its read's fallback argument is whatever the preceding, already-failed `ModelVariation` read produced, which is itself the item's own prior `model_variation` value (a chain of two carry-overs, not a hardcoded constant). Only after that chain resolves does the zero-check bump-to-`1` rule apply. |
-| **Charge Fallback Chaining** | `MaxCharges` has no default of its own. When missing, the engine simply reuses whatever value `Charges` just resolved to (current value, or the constant `50` fallback if `Charges` was itself absent) rather than falling back to the item's own prior max-charges value. |
-| **Container Contents Gating** | `ItemList` on an item (its nested contents, for container-type items like backpacks) is only read or written at all when the base item's `baseitems.2da` row marks it as a container. A non-container item never has this list looked for; a genuine container item with the list absent simply loads with an empty inner inventory. |
-| **Dead Placement Fields** | `SaveItem` unconditionally writes `XPosition`/`YPosition`/`ZPosition` and `XOrientation`/`YOrientation`/`ZOrientation` for every item, in every container. Only the area's placed-item loader (`CSWSArea::LoadItems`) ever reads them back; creature inventories, stores, the party's shared stash, and nested container contents all write these six fields and then never look at them again. |
-| **Model & Body Variation Hooks** | `BodyVariation` is dead by the strongest test this project uses: there is no `ReadField*`/`GetFieldByLabel` call for this label anywhere in `LoadDataFromGff`, confirmed by reading the function in full, not "read and ignored" the way some legacy fields are. The item's `body_var` member is populated exclusively from `baseitems.2da`, in the same `model_type == 1` block that also gates `TextureVar`, which unconditionally overwrites whatever the `.uti` might otherwise have supplied. The field-name string itself exists only on the save side (`SaveItem`, a pure write, serializing the already-2da-derived value back out), never on a read path. Additionally, `TextureVar` is unconditionally bypassed unless the item's base type is strictly configured as Model Type 1. |
-| **Cost Generation Fallback** | The physical `Cost` integer provided in the file is dead data. The engine strictly computes economic value actively via `GetCost()` calculations based on its properties, completely ignoring your defined value. |
-| **Identifier Enforcement** | During explicit serializing via `SaveItem` (when the player creates a save game), the engine actively forces and hardcodes `Identified` to `1` unconditionally. This was cross-checked against 136 real items pulled from two separate vanilla save files (area creature/placeable loot, and a late-game party stash); every single one came back `Identified = 1`, confirming the decompiled behaviour holds in practice. |
-| **Property Capabilities** | Item properties are structurally split into Active and Passive memory tables at load. The engine evaluates every `PropertyName` index: any ID strictly mapping to `10`, `37`, `46`, or `53` (e.g., Cast Power, Trap) is actively hooked as a usable player ability, while all other integers are silently applied as passive stat modifiers. |
-| **Data-Driven Property Kinds** | The engine does **not** hardcode a "PropertyName N -> semantic kind" table. Property-kind classification (Damage Bonus, Ability Bonus, Save Bonus, etc.) is resolved entirely by reading the `Label` column of `itempropdef.2da` at the row indexed by `PropertyName`. Mods that add new rows surface as new property kinds without engine changes. |
-| **Property Field Defaults** | When a `PropertiesList` entry omits a field, the engine fills it from a fixed table: `Useable=1` for active properties (`PropertyName` 10/37/46/53), `Useable=0` for passive ones; `UsesPerDay=0xFF` and `UpgradeType=0xFF` -- both `0xFF` values function as "not set" sentinels rather than valid row indices. |
-| **Bit Flags Application** | The `Dropable` boolean explicitly sets bit 3 of the item's internal memory flags, while `Pickpocketable` sets bit 4. Missing fields safely default to `0` -- and that `0` genuinely is a literal, not the constructor's own starting value: `CSWSItem`'s constructor actually flips both bits *on* by default (droppable and pickpocketable, before any GFF is touched), but the read for each field is a hardcoded-literal-`0` read with no presence check, so it unconditionally overwrites that constructed `true` back to `false` on every load, present or absent. The field never gets a chance to carry the constructor's default forward. |
-| **`Identified` Absent Means Identified, and Can Be Forced Regardless** | `Identified`'s own load-side default is a hardcoded `1` (identified), stamped unconditionally with no presence check -- a different mechanism from most of this item's boolean flags, which default to a carried-over constructed value instead of a fresh literal. There's a second override on top: once the property list finishes loading, if the item ends up with zero active and zero passive properties, the loader unconditionally forces the identified bit back to `1` regardless of what the file said -- even an explicit `Identified = 0` on a property-less item gets overwritten to identified on load. |
+| **Description Cross-Swap** | If either `Description` or `DescIdentified` is missing, the engine duplicates the provided string into the missing one. |
+| **Charge Fallback Chaining** | `MaxCharges` has no default of its own. When missing it reuses whatever `Charges` just resolved to -- its own value, or the constant `50` if `Charges` was absent too -- rather than the item's prior max-charges. |
+| **Container Contents Gating** | An item's nested `ItemList` is read and written only where the `baseitems.2da` row marks the base item a container. A non-container never has it looked for; a container missing it loads with an empty inner inventory. |
+| **Dead Placement Fields** | `SaveItem` unconditionally writes `XPosition`/`YPosition`/`ZPosition` and `XOrientation`/`YOrientation`/`ZOrientation` for every item everywhere. Only `CSWSArea::LoadItems` reads them back; creature inventories, stores, the party stash and nested containers write them and never look again. |
+| **Cost Generation Fallback** | The `Cost` integer in the file is dead data. `GetCost()` computes value from the item's properties instead. |
+| **Property Capabilities** | Properties split into active and passive tables at load. `PropertyName` `10`, `37`, `46` or `53` hooks as a usable player ability; every other value is applied as a passive stat modifier. |
+| **Data-Driven Property Kinds** | There is no hardcoded "PropertyName N means kind K" table. Classification comes from the `Label` column of `itempropdef.2da` at the row `PropertyName` indexes, so new rows surface as new kinds with no engine change. |
+| **Property Field Defaults** | An omitted `PropertiesList` field is filled from a fixed table: `Useable=1` for active properties and `0` for passive; `UsesPerDay` and `UpgradeType` both `0xFF`, which act as "not set" sentinels rather than row indices. |
+| **Identifier Enforcement** | `SaveItem` forces `Identified` to `1` unconditionally. Cross-checked against real items from two vanilla saves, area loot and a late-game party stash: every one came back identified. |
 
-Most of the remaining top-level fields default to a carried-over constructed value rather than a fresh literal, in the same "read's own default argument is the object's current member" mechanism documented elsewhere on this page: `BaseItem` carries over to `30`, `LocalizedName`/`Tag` to empty, `StackSize` to `1`, `Plot`/`Stolen`/`NonEquippable`/`NewItem`/`DELETING` to `false`, and `AddCost`/`Upgrades` to `0`. `TextureVar` is the one exception among these -- when it's actually consulted at all (base item's `model_type == 1`), it's read with a hardcoded literal default of `1`, unconditional, not a carry-over.
+##### `ModelVariation` falls back through `ModelPart1`, then gets bumped off zero
+
+A `ModelVariation` of `0` is forced to `1` on load, so an item always has visible geometry rather than rendering as nothing.
+
+**Where `ModelVariation` is absent entirely, the read falls back to the older `ModelPart1` label** before the same zero-check applies, so ancient files get the same protection.
+
+`ModelPart1`'s own absent default is not a literal: its fallback argument is whatever the already-failed `ModelVariation` read produced, which is the item's prior `model_variation`. Two carry-overs chained, and only then the bump-to-`1`.
+
+**`ModelPart2` and `ModelPart3` are read nowhere.** Neither field-name string exists in the binary. Files carrying all three are following authoring-tool habit; only `ModelPart1` reaches the engine.
+
+##### `BodyVariation` is dead and `TextureVar` is gated
+
+`BodyVariation` is dead by the strongest test available: **no `ReadField*` or `GetFieldByLabel` call for the label exists anywhere in `LoadDataFromGff`**, confirmed by reading the function in full. It is not "read and ignored" the way some legacy fields are. The string appears only in `SaveItem`, serializing a value that came from elsewhere.
+
+That elsewhere is `baseitems.2da`, in the `model_type == 1` block that also gates `TextureVar`, and it overwrites whatever a `.uti` supplies. `TextureVar` is bypassed entirely unless the base type is model type 1.
+
+##### `Dropable` and `Pickpocketable` cannot carry their constructed value
+
+`Dropable` sets bit 3 of the item's flag word and `Pickpocketable` sets bit 4.
+
+**`CSWSItem`'s constructor turns both bits on**, but each read is a hardcoded literal `0` with no presence check, so it overwrites that `true` back to `false` on every load whether the field is present or not. Neither ever carries the constructed default forward.
+
+##### An absent `Identified` means identified, and a property-less item is forced identified
+
+`Identified` defaults to a hardcoded `1`, stamped unconditionally with no presence check. That is a different mechanism from most of the item's booleans, which carry over a constructed value.
+
+There is a second override on top: **once the property list finishes loading, an item with zero active and zero passive properties has the identified bit forced back to `1`** regardless of the file. An explicit `Identified = 0` on a property-less item is overwritten.
+
+##### The ordinary carry-overs
+
+The remaining top-level fields take the object's current member as the read's fallback:
+
+| Constructed value | Fields |
+|---|---|
+| `30` | `BaseItem` |
+| empty | `LocalizedName`, `Tag` |
+| `1` | `StackSize` |
+| `false` | `Plot`, `Stolen`, `NonEquippable`, `NewItem`, `DELETING` |
+| `0` | `AddCost`, `Upgrades` |
+
+`TextureVar` is the exception: where it is consulted at all, it reads with an unconditional hardcoded literal `1`.
 
 #### `PropertiesList` Scalars: Six of Seven Default to Uninitialized Memory, Not Zero
 

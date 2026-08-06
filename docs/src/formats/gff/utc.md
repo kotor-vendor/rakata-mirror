@@ -216,7 +216,16 @@ All 14 (`ScriptHeartbeat`, `ScriptOnNotice`, `ScriptSpellAt`, `ScriptAttacked`, 
 
 ##### Skills, Classes, and Powers: Presence Chains Down to the Individual Entry
 
-**`UtcSkills`.** `SkillList` isn't 8 individually-labelled fields -- it's a GFF list of 8 positional entries, each carrying one `Rank` byte, matching `skills.2da` row order. If `SkillList` is entirely absent, the whole block is skipped and the object's skill ranks stay at whatever they already held (all-zero on a fresh blueprint load). If `SkillList` is present at all -- even as an empty list -- every one of the 8 positions is first force-zeroed, then each position missing its own list entry gets a default computed live from the engine's own skill-check function: ability modifier plus any already-applied feat bonus, not a flat `0` (the raw component is `0` at this point, so that's what the derived default reduces to in practice, but the mechanism is genuinely sibling-derived, not a literal). Absent and present-but-empty look identical on a fresh template, but diverge on an object with pre-existing nonzero ranks -- absent leaves them untouched, present-but-empty wipes them.
+**`UtcSkills`.** `SkillList` is not eight labelled fields. It is a GFF list of eight positional entries, one `Rank` byte each, in `skills.2da` row order.
+
+**Absent and present-but-empty are different**, and the difference only shows on an object that already holds ranks:
+
+| `SkillList` | Effect |
+|---|---|
+| absent | The block is skipped and existing ranks stay untouched. |
+| present, including empty | All eight positions are force-zeroed first. |
+
+Where the list is present, a position with no entry of its own takes a default computed live from the engine's skill-check function: ability modifier plus any feat bonus already applied, not a flat `0`. The raw component is `0` at that point so it reduces to zero in practice, but the mechanism is sibling-derived rather than literal.
 
 **`ClassList` entries.** `Class` carries over the slot's existing class id, applied only if the field was present **and** doesn't resolve to the `-1`/`NONE` sentinel -- otherwise the slot's existing id stands untouched. A resolved-but-out-of-range class id crashes with the same `0x5f7` error code already documented for duplicate classes, not a separate failure mode -- worth folding into the existing crash-code table. `ClassLevel` also carries over, and its own read is gated: it's only attempted if the slot already resolved to a valid (non-`NONE`) class earlier in the same pass. Freshly-constructed baseline values: slot 0 defaults to Soldier at level 1, slot 1 to `NONE` at level 0.
 

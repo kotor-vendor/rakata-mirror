@@ -212,10 +212,23 @@ The engine allocates the output buffer entirely in-memory and serializes exactly
 > **Field-label lookup is case-sensitive.** Every `CResGFF::ReadField*` wrapper resolves its label through `CResGFF::GetFieldByLabel` (`0x00411630`), which copies the requested label into a fixed 16-byte buffer with no case-folding and compares it against each field's stored label with an inlined byte-for-byte comparison, not a case-insensitive string function. A label that differs from the one the engine's own code constructs only in capitalization -- `FortBonus` versus the engine's `fortbonus`, for instance -- never matches, full stop; it isn't a fallback path, it's a different, unmatched string. This holds for the whole `ReadField*` family (every scalar and string type), so exact-string field matching in a reader is the behaviorally-correct model of this engine, not a shortcut that happens to work on vanilla data.
 
 > [!IMPORTANT]
-> **A `Vector4` field's on-disk component order is `w, x, y, z`.** The type is used for orientation/quaternion data and appears on several format pages, but the order is a fact of the format itself, not of any one field, so it belongs here rather than repeated per-field. `CResGFF::ReadFieldQuaternion` (`0x004121b0`) and `CResGFF::WriteFieldQuaternion` (`0x00412ca0`) both do explicit field-by-field assignment into and out of the 4-float on-disk buffer, not a raw memory blit, so the order is directly legible rather than inferred: disk slot `0` is `w`, slot `1` is `x`, slot `2` is `y`, slot `3` is `z`. This was confirmed at the format's one and only `Vector4`-typed call site, GIT's `CameraList[].Orientation` (`CSWSArea::LoadPlaceableCameras`/`SavePlaceableCameras`), and cross-checked against the engine's own `Quaternion` struct layout (offset `0` = `w`, `4` = `x`, `8` = `y`, `12` = `z`) -- the same struct and the same field order already documented for the MDL model format's `Quaternion` type, reused here rather than reinvented. The identity quaternion's on-disk bytes are therefore `[1.0, 0.0, 0.0, 0.0]` (`w` first), not `[0.0, 0.0, 0.0, 1.0]`.
+> **A `Vector4` field's on-disk component order is `w, x, y, z`.** Slot `0` is `w`, slot `1` `x`, slot `2` `y`, slot `3` `z`, so **the identity quaternion is `[1.0, 0.0, 0.0, 0.0]` and not `[0.0, 0.0, 0.0, 1.0]`.**
+>
+> `CResGFF::ReadFieldQuaternion` (`0x004121b0`) and `CResGFF::WriteFieldQuaternion` (`0x00412ca0`) both assign field by field rather than blitting memory, so the order is legible rather than inferred.
+>
+> Confirmed at the format's only `Vector4`-typed call site, GIT's `CameraList[].Orientation`, and cross-checked against the engine's `Quaternion` struct layout, which is the same struct the MDL format already documents.
 
 > [!NOTE]
-> **Carry-over versus fresh-literal is a mechanism of the read call itself, not a per-field quirk, and it recurs on every format page in this section.** A GFF scalar read always takes a "default if absent" argument. In the carry-over case, the read call's own default-if-absent argument is the field's already-constructed value on the object, and the result is stored back with no visible branch on presence -- functionally a carry-over, not a fresh literal stamp, even though the assignment itself always executes. In the fresh-literal case, that argument is instead an unrelated literal baked into the call site: an absent field is stamped with that literal regardless of whatever the object already held. The two mechanisms can diverge sharply for a field that looks the same either way (see, for instance, [UTC's `LoadCreature` fields](utc.md#cswscreature-owned-fields-constructed-defaults-and-a-mechanism-break), where several read-default literals genuinely disagree with the constructor's own value). Telling the two apart -- and naming which one a given field uses -- is the single most repeated question these pages answer, which is why it's stated once here rather than redefined per page.
+> **Carry-over versus fresh-literal is a property of the read call, not of the field**, and it recurs on every format page in this section. Every GFF scalar read takes a "default if absent" argument, and what sits in that argument is the whole distinction:
+>
+> | Mechanism | The default argument holds |
+> |---|---|
+> | **Carry-over** | The field's already-constructed value on the object, so an absent field leaves it where it was. |
+> | **Fresh literal** | An unrelated literal baked into the call site, stamped over whatever the object held. |
+>
+> Either way the assignment always executes, with no visible branch on presence, which is why the two are indistinguishable from the resulting value alone.
+>
+> They can diverge sharply. [UTC's `LoadCreature` fields](utc.md#cswscreature-owned-fields-constructed-defaults-and-a-mechanism-break) include five where the read literal disagrees with the constructor outright. Naming which mechanism a field uses is the most repeated question these pages answer, so it is defined once here.
 
 ---
 

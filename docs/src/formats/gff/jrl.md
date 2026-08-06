@@ -72,6 +72,22 @@ Every read below happens inside the single state-setting function, each with an 
 
 Which also tells you what `PlotIndex` is: **a table key, used as one every time, never checked for a special value.** A `-1` there does not mean "no plot". It means row `-1` of `plot.2da`, and the lookup simply fails.
 
+> [!WARNING]
+> **Setting a state to an entry number that does not exist does not fail**
+> This is the format's central operation, and its failure mode is silence. The state-setting function searches the category's `EntryList` for an element whose `ID` matches the number a script asked for. If the search runs out without a match, or the list is empty, execution falls through to **the same tail a successful match reaches**: the category's changed bit is set and the player gets a journal-updated notification.
+>
+> So the quest appears to update. What is skipped is only the entry-level part: `Text`, `XP_Percentage` and `End` are never touched, and whatever they held before, whether construction defaults or a previous call's values, is what a client displaying that entry shows. Nothing errors and nothing records that the requested number was missing.
+>
+> For a writer this makes a typo in an entry number a bug with no symptom at the point of failure. The quest advances in the journal UI and its text does not change.
+
+> [!NOTE]
+> **Category tags are compared case-insensitively, not stored lowercased**
+> Every tag lookup here goes through a case-insensitive string comparison: against categories already tracked at runtime, and against the `Tag` column of the journal file's own `Categories` list. The stored strings are never modified.
+>
+> That is a different mechanism from the convention [`are.md`](are.md) documents for area tags, which lowercases once at storage and then compares for plain equality. Both reach "case does not matter" for ordinary tags, so the distinction only shows up at the edges, with unusual casing or non-ASCII bytes, where normalising and comparing leniently are not the same operation.
+>
+> A lowercased copy is made elsewhere in the same function, but only for a network-sync message payload. Nothing matches against it.
+
 **No entry is numbered `0`, which is what keeps `0` free to mean "not started".** Entry numbers in the `.jrl` files a retail install ships run from `1` to `150` and never include `0`. They also sit overwhelmingly on multiples of ten, which is a habit of the content and not a rule of the format.
 
 That matters because the quest state a save carries is an entry number. Across a local corpus of saves, every `JNL_State` value in every `PARTYTABLE.res` is a number that occurs as an entry `ID` somewhere in the shipped journal, and none of them is `0`. So the two ends agree, and a `0` cannot be confused with a quest sitting at its first entry.

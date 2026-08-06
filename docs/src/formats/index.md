@@ -178,6 +178,8 @@ Words like *vanilla*, *static*, *shipped* and *the corpus* look like scope and a
 
 Two consequences follow. An absence is reported **with its scope attached**, because "not present in the archives we read" and "does not occur" are different claims and only the first is ever established this way. And the population is given in words rather than as a count, because how many files matched depends on how they were sieved: a different selection rule gives a different number for the same install.
 
+**A number that is itself the finding stays.** This rule is about denominators, not about digits, and the two are easy to confuse because they look alike on the page. A count standing in for scope has to go, since it hides the sieve behind it. A count that is what the page discovered does not. That `.pth` files outnumber the modules holding them is how a reader learns the format is per-area rather than per-module, and a per-label prevalence column is most of what tells a reader which GUI fields are optional -- neither survives being reworded into "many". The test is whether the number carries something the words cannot.
+
 ## Provenance
 
 Claims in this manual come from three different places, and they are not equally strong. A page that flattens them into one assurance is worse than one that says which is which, because the reader cannot tell what to re-check. Every Engine Audits section therefore names its **source** and its **provenance level**:

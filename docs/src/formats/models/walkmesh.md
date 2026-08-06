@@ -73,6 +73,8 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 > Four shipped meshes do interleave walkable and non-walkable faces, and all four are door walkmeshes carrying **no adjacency, no edges and no perimeters**, so nothing indexes into them. The invariant holds wherever it is load-bearing and is not a property of the face array on its own.
 >
 > **So a writer sorting faces must put the walkable ones first** and set `adjacency_count` to their number, rather than sorting for tidiness and hoping the counts line up.
+>
+> The convention has a cause, and it is not in the binary format at all: the [ASCII loader](#file-structure) sorts faces into exactly these two buckets against `surfacemat.2da` and writes them in exactly this order. The tool that produced the shipped binaries did the sort once, there, and the binary inherited the result.
 
 > [!WARNING]
 > **`adjacency_count` counts *walkable* faces, not all faces, and the index space follows**
@@ -201,19 +203,79 @@ For tooling purposes, BioWare engine modules support a raw ASCII readable versio
 | **Magic Signature** | ASCII Text Directives |
 | **Type** | Uncompiled Collision Text |
 
+### File Structure
+
+A flat sequence of lines. There is no header, no counts block and no terminator on the file as a whole: structure comes from keywords, and the two array directives carry their own counts.
+
+```text
+node trimesh <name>
+  position    <x> <y> <z>
+  orientation <ax> <ay> <az> <angle>
+  verts <count>
+    <x> <y> <z>            # repeated <count> times
+  faces <count>
+    <v1> <v2> <v3> <a> <b> <c> <d> <material>    # repeated <count> times
+endnode
+
+node dummy pwk_use01
+  position <x> <y> <z>
+endnode
+```
+
+**Lines end at `\n` and nothing else.** The reader copies bytes until it meets a line feed, and a lone carriage return is not a terminator. So a CRLF-authored file parses, with a trailing `\r` left on the end of every line's content for whatever consumes it.
+
+**A line may be 255 characters plus its terminator, and 256 is a hard failure.** The buffer every caller supplies is `0x100` bytes. If it fills before a `\n` arrives the read returns failure and the loader falls back to a default mesh, so an over-long line does not truncate or corrupt one face. It loses the whole walkmesh.
+
+| Directive | Parsed as | Notes |
+|---|---|---|
+| `node trimesh <name>` | keyword match on `node` followed by `" trimesh "`, both spaces required | Opens a mesh body |
+| `node dummy <name>` | as above with `" dummy "` | See the use-position note below |
+| `node <anything else>` | -- | Skipped, not rejected |
+| `endnode` | keyword | Closes a mesh body |
+| `position` | three floats | Meaning depends on the enclosing node; see below |
+| `orientation` | four floats, axis then angle, built into a quaternion | See the asymmetry note |
+| `verts` or `vertices` | a count, then that many lines of three floats each | Both spellings accepted, and both are case-sensitive |
+| `faces` | a count, then that many lines of **exactly eight integers** | See below |
+| `aabb` | -- | Recognised; the tree is rebuilt rather than trusted |
+
+**A face line is eight integers and only four of them survive.** Three are the vertex indices and the eighth is the material index. The four in between are parsed into locals and never stored anywhere, and nothing downstream reads them, so a writer emitting zeros there loses nothing.
+
+**`position` is context-sensitive, and one context is a hard error.** Inside a trimesh body it sets the mesh's position. After a use-position dummy node it feeds that hook instead. Reached with neither context open it fails the parse outright rather than being ignored, which makes a stray `position` line a file-level failure and not a skipped line.
+
+> [!NOTE]
+> **The two runtime use-position slots are a naming convention, not a field**
+> The binary half of this page documents two relative use positions in the header and gives no account of where they come from. This is where. A `dummy` node whose name begins with `pwk_use` or `pwk_dp_use_`, matched without regard to case, has the two digits immediately following that prefix read as a literal pair: `01` and `02` select which of the two hooks the node's own `position` line fills.
+>
+> So they are not a dedicated structure anywhere. They are named dummy nodes in the source art, carried through the tool chain into two fixed header slots.
+
+> [!WARNING]
+> **The placeable and door reader parses `orientation` and throws it away**
+> The room reader stores the quaternion it builds. The placeable and door reader runs the identical parse, builds the identical quaternion, and never writes it anywhere. That is a genuine dead computation rather than an asymmetry with a purpose behind it, and it is worth stating because assuming the two readers are the same is the natural default.
+>
+> The two also disagree on leading whitespace: the placeable and door reader skips spaces and tabs before matching a keyword, and the room reader skips only spaces. A tab-indented file therefore parses as one and not the other.
+
+> [!IMPORTANT]
+> **This is where the binary format's walkable-first convention comes from**
+> The binary half of this page states as a bare fact that walkable faces lead the face array and that `adjacency_count` is their number. The reason is here, in the text loader that the binary files were produced from.
+>
+> After parsing all faces, the room reader looks each face's material index up against the `Walk` column of `surfacemat.2da`. Faces reading `0` go to one bucket and everything else to another, each keeping its original relative order. The final arrays are written walkable bucket first, non-walkable appended, and `adjacency_count` is set to the walkable bucket's size.
+>
+> That is the same rule the binary corpus was measured to obey, arrived at from the opposite direction: not "shipped files happen to be sorted this way" but "the tool that produced them sorted them, once, here." The convention was inherited rather than designed into the binary format.
+>
+> It also has a consequence for tooling. Because the sort discards the original ordering, a binary walkmesh converted to this text form and back does not come out with its face indices where they started.
+
 ### Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence and constraints for ASCII text walkmeshes mapped from `swkotor.exe`.
 
-*Read from `CSWRoomSurfaceMesh::LoadMeshText` at `0x00582d70` in `swkotor.exe`. **Provenance: derived, not attested.** No row here has been separately re-derived, and unlike the binary half of this page there is nothing to check them against: **every walkmesh resource in a retail install's archives opens with the binary `BWM ` signature, and none is ASCII**, so no shipped file can confirm or refute any of this. These sit on the [reverse-engineering queue](../index.md#provenance).*
+*Read from three sibling `LoadMeshText` overrides -- `CSWRoomSurfaceMesh::LoadMeshText` (`0x00582d70`), `CSWPlaceableSurfaceMesh::LoadMeshText` (`0x005cdad0`, the `.dwk`/`.pwk` reader) and the base `CSWCollisionMesh::LoadMeshText` (`0x00596890`, a stub that only sets the text-versus-binary flag) -- plus the shared line reader `CSWCollisionMesh::LoadMeshString` (`0x005968a0`). **Provenance: traced.** The grammar above and the rows below come from reading those functions.*
 
-| Pipeline Event | Ghidra Provenance & Engine Behavior |
+*There is still nothing to check any of it against. **Every walkmesh resource in a retail install's archives opens with the binary `BWM ` signature, and none is ASCII**, so no shipped file can confirm or refute a claim on this half of the page. That is why the grammar is stated at the level of what the parser does rather than what files look like.*
+
+| Pipeline Event | Engine Behaviour |
 |---|---|
-| **Searching for Keywords** | The engine scans the text file reading line-by-line to look for the specific keywords `node`, `verts`, `faces`, and `aabb`. |
-| **Strict Face Formatting** | Every defined face string must strictly format exactly 8 numbers separated by spaces. Interestingly, while the engine reads the adjacency input, it immediately deletes it! The engine forces adjacency math to be physically recomputed from scratch post-load to prevent geometric errors from old assets. |
-| **Line Length Limits** | The engine will aggressively truncate or glitch if any single text line stretches beyond 256 characters (`0x100` bytes). |
-| **Face Reordering** | Using the `surfacemat.2da` file, the engine completely shuffles the order of the faces while loading. It essentially groups every geometry face marked "walkable" at the absolute top of the array, and pushes all non-walkable geometry straight to the bottom. |
-| **Fudging the Boundaries** | When figuring out the Axis-Aligned Bounding Box (AABB) limits, the text loader artificially stretches the box outwards by roughly `0.01` across every axis. Due to the face reordering mentioned above, the engine also has to build a temporary remap table under the hood just to keep track of where everything moved! |
-
-> [!WARNING]
-> Because the ASCII face-reordering mechanism radically shuffles the root array indexes from walkable to unwalkable clusters via the LoadMeshText routine, it is impossible to do a clean 1-to-1 binary-to-ASCII-to-binary round trip of a KOTOR walkmesh without completely losing the original face indexing format!
+| **Keyword scan** | The file is read line by line, each line trimmed of leading whitespace and matched against the directive set in the grammar above. Unrecognised `node` types are skipped rather than rejected. |
+| **Face fields** | Eight integers per face, of which the parser keeps the three vertex indices and the material index. The four in between are read and dropped. Adjacency is not taken from the file at all; it is recomputed after load. |
+| **Line length** | A hard limit, not a soft one. The line buffer is `0x100` bytes, and a line that fills it without producing a line feed returns failure, at which point the caller loads a default mesh instead. |
+| **Face reordering** | Faces are bucketed by the `Walk` column of `surfacemat.2da` and rewritten walkable-first, with `adjacency_count` set to the walkable count. See the box above for what this explains about the binary format. |
+| **Bounding box** | The AABB limits are expanded outward by roughly `0.01` on every axis. Because the faces have moved, the loader also builds a temporary remap table to track where each one went. |

@@ -117,7 +117,7 @@ Attestation rather than a count, deliberately. A count answers "how many in one 
 | `2036` | `ltr` | ● | — | — | — | | `26000` | `bzf` | — | — | — | — |
 | `2037` | `gff` | — | — | — | — | | | | | | | |
 
-A dash is not a claim that the type never occurs. It means these three families were opened and it was not in them, which for `mod`, `erf`, `bif`, `key`, `rim` and `bzf` is unsurprising, since those name containers rather than things stored inside one.
+A dash is not a claim that the type never occurs. It means these four families were opened and it was not in them, which for `mod`, `erf`, `bif`, `key`, `rim` and `bzf` is unsurprising, since those name containers rather than things stored inside one.
 
 Four codes were confirmed by opening a sample rather than by convention: `2026`, `2030` and `2047` carry the GFF fourccs `BTC `, `ITP ` and `GUI ` in their own first four bytes, and `2009` is plainly NWScript source text. `2052` and `2053` were confirmed by walkmesh magic. All three of the GFF types carry version `V3.2`, the same as every other GFF in this manual.
 

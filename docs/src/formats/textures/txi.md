@@ -45,11 +45,30 @@ Three layers run for every line, in order. A directive matching none of them is 
 
 **Font directives**, delegated on every line regardless of what already matched: `numchars`, `fontheight`, `baselineheight`, `texturewidth`, `spacingR`, `spacingB`, plus the two coordinate lists.
 
-**Procedural-controller directives**, delegated only once a `proceduretype` line has appeared earlier in the same file. `proceduretype` takes one of eight values -- `water`, `life`, `perlin`, `arturo`, `wave`, `cycle`, `random`, `ringtexdistort` -- each constructing a different controller and destroying any previous one. Which further directives are accepted depends on which controller is active.
+**Procedural-controller directives**, delegated only once a `proceduretype` line has appeared earlier in the same file. `proceduretype` takes one of eight values, each constructing a controller and destroying any previous one, so the last `proceduretype` line in a file is the one that counts.
+
+Every controller accepts the same base set:
+
+| Directive | Shape |
+|---|---|
+| `channelscale`, `channeltranslate` | Multi-line lists of floats, with the same count-or-`endlist` shape as the coordinate lists |
+| `channelscale0`-`channelscale3`, `channeltranslate0`-`channeltranslate3` | Single values. Writing any one of them for the first time allocates the underlying array as `[1.0, 1.0, 1.0, 1.0]`, so an unwritten channel reads as `1.0` rather than as zero |
+| `distort`, `distortangle`, `distortionamplitude`, `speed` | Single values |
+
+Three of the eight add directives of their own, and the other five add nothing:
+
+| `proceduretype` | Adds |
+|---|---|
+| `water` | `forcecyclespeed`, `anglecyclespeed`, `waterwidth`, `waterheight` |
+| `arturo` | `arturowidth`, `arturoheight` |
+| `cycle` | `fps` |
+| `life`, `perlin`, `wave`, `random`, `ringtexdistort` | nothing beyond the base set |
+
+A directive from the wrong controller's set is not an error. It falls through to the same silent discard as any unrecognised token, so `waterwidth` under `proceduretype arturo` does exactly nothing and says exactly nothing.
 
 > [!IMPORTANT]
-> **The coordinate lists have a second terminator nothing documented**
-> `upperleftcoords` and `lowerrightcoords` normally take a count and then that many triples. If the token after the command **fails to parse as an integer**, the parser instead reads lines until it meets one whose first word is `endlist`. So a file can legitimately use either form, and a reader that only implements the counted one will consume the rest of the file as coordinates when it meets the other.
+> **Four multi-line lists have a second terminator, not two**
+> `upperleftcoords`, `lowerrightcoords`, `channelscale` and `channeltranslate` all normally take a count and then that many lines. If the token after the command **fails to parse as an integer**, the parser instead reads lines until it meets one whose first word is `endlist`. So a file can legitimately use either form for any of the four, and a reader that only implements the counted one will consume the rest of the file as list entries when it meets the other.
 
 > [!TIP]
 > **An unknown directive is not an error anywhere in the chain**

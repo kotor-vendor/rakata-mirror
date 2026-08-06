@@ -27,14 +27,24 @@ A fixed 128-byte header, the texture payload immediately after it, and optionall
 | Offset | Field | Type | Notes |
 |---|---|---|---|
 | `0x00` | `data_size` | `u32` | **Not one quantity.** `0` means uncompressed; otherwise see below. |
-| `0x04` | `alpha_test` | `f32` | |
+| `0x04` | `alpha_test` | `f32` | Read and handed downstream. No consumer found; see below. |
 | `0x08` | `width` | `u16` | |
 | `0x0A` | `height` | `u16` | |
 | `0x0C` | `pixel_type` | `u8` | Three values occur on disk: `1`, `2` and `4`. See below. |
-| `0x0D` | `mipmap_count` | `u8` | Present, but see the mip note. |
+| `0x0D` | `mipmap_count` | `u8` | **Load-bearing.** The engine iterates it directly and does not check it. See below. |
 | `0x0E` | reserved | 114 bytes | |
 
 There is **no magic signature**. A `.tpc` is identified by its extension and by the header parsing plausibly, which is worth knowing before writing anything that sniffs file types.
+
+> [!WARNING]
+> **`mipmap_count` is the one header field a writer cannot get away with approximating**
+> It is not descriptive. The loader uses it as the iteration count of the loop that accumulates the mip chain's size, on both the compressed and the uncompressed path, and there is nothing else in that function deriving a level count from `width` and `height`. The stored byte is simply trusted, with **no bounds check against how many levels the dimensions could actually support**.
+>
+> So this value is how the engine learns where the pixel data ends. Everything after the pixel data -- the TXI tail this page describes further down -- is found by starting where the mip chain stopped. **A writer must emit the exact number of levels it actually wrote, all the way down to 1x1.** Write a count that is too small and the trailer is read from inside the pixel data; too large and the loop walks off the end of it. Either way every offset past the payload is wrong, and the failure is silent rather than a rejection.
+>
+> The unclamped arithmetic in the next box is what turns that count into byte offsets, so the two rules are one rule in practice: emit every level, count every level.
+>
+> *(**Provenance: traced**, at `CResTPC::OnResourceServiced` (`0x00712ff0`).)*
 
 > [!WARNING]
 > **Mip sizes are computed, not read, and the arithmetic does not clamp**
@@ -53,6 +63,20 @@ The engine checks this byte bit by bit to produce an internal format code, and t
 `2` and `4` are the bulk of the corpus and split it roughly evenly. **`1` is rare**, a dozen textures, and it is the value a reader written against the two-value description meets and cannot handle. Its payload reproduces the file length at one byte per pixel, and the audit below already records the engine deriving an internal code `1` from this bit that the DXT dispatch then does not consume.
 
 No DXT3 value appears, matching the absence of any DXT3 path in the parser, so a DXT3 payload is not a variant handled badly. It is one not handled.
+
+> [!IMPORTANT]
+> **One byte per pixel is luminance, not an alpha mask and not a palette**
+> Those two are what a reader guesses when it meets a single-byte format, and both are wrong. Following the uncompressed path to the call that actually hands the texture to OpenGL, the internal code this byte produces selects `GL_LUMINANCE` with unsigned-byte components. The single channel is replicated across red, green and blue and the texture draws grey, rather than modulating another image's transparency or indexing into a colour table.
+>
+> That is read off the instruction choosing the GL internal format, not inferred from the byte count, which is why it can contradict the guess rather than merely differ from it.
+>
+> **A caution about which code space you are in.** The disk values are `1`, `2` and `4`, and the codes that GL dispatch branches on are its own. They overlap numerically without meaning the same thing: disk `4` is DXT5 and goes down the compressed path, never reaching this branch. The same GL function also handles codes for `GL_RGB`, `GL_RGBA` and a packed 16-bit format, reached from callers other than the TPC uncompressed path, so its branch list is not a list of TPC pixel types. Read the disk byte, and treat the mapping above as covering the one disk value that arrives here.
+
+> [!NOTE]
+> **`alpha_test` is populated and goes nowhere this pass could follow**
+> It is a genuine `f32` and the loader does read it. Both internal consumers reachable from there take it into a local and never mention it again. It also escapes through a public accessor that hands every header attribute back to its caller unexamined, and that caller is reached only through a vtable slot with no static call site in the executable.
+>
+> So this is a **bounded negative rather than a dead field**: no consumer was found within the depth traced, and the trail ends at an indirection rather than at a conclusion. The distinction matters for a writer, because ["nothing reads it" and "you may put anything there"](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out) are different claims and only a genuinely dead field licenses the second. Preserve the value on a round trip.
 
 > [!WARNING]
 > **Uncompressed is not an edge case here**

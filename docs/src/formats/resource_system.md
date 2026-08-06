@@ -151,7 +151,15 @@ Enumeration's contract is **the set of resources `resolve` could currently retur
 
 ### Catalogue helpers
 
-Read-only, for tools that want to inspect the module catalogue without mounting anything: `list_modules()` for sorted roots, `has_module(name)`, `module_files(name)` for the archives composing one module in precedence order, `open_module(name)` to open a `CompositeModule` without touching `active_module`, and `load_module_at(directory, name)` to mount from an arbitrary directory for testing or mod development.
+Read-only, for tools inspecting the module catalogue without mounting anything.
+
+| Call | Returns |
+|---|---|
+| `list_modules()` | Every module root, sorted |
+| `has_module(name)` | Whether that root exists |
+| `module_files(name)` | The archives composing one module, in precedence order |
+| `open_module(name)` | A `CompositeModule`, without touching `active_module` |
+| `load_module_at(directory, name)` | The same from an arbitrary directory, for testing and mod development |
 
 ---
 

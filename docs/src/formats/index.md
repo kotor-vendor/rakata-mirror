@@ -79,53 +79,78 @@ No page and no dedicated reader. The two GFF-backed ones parse as a generic [GFF
 
 Every archive in the game identifies its contents by a numeric type code rather than by a filename extension. [KEY](archives/key.md) and [ERF](archives/erf.md) store it as a `u16`; [RIM](archives/rim.md) and [BIF](archives/bif.md) give the field four bytes and use the low two. **The table is the same everywhere, and nothing but this table connects a code to a format.**
 
-Each code below is marked against the four archive families that have been read end to end: the BIFs indexed by `chitin.key`, the module RIM archives under `modules/` and `rims/`, a corpus of save folders including the per-module ERFs nested inside them, and the four ERF archives under `TexturePacks/`. **●** means the type was found there and **—** means it was not.
+Each code is marked against the four archive families that have been read end to end. **●** means the type was found there, **—** that it was not.
 
-> [!WARNING]
-> **A family the KEY file does not name is a family a sweep will not find**
-> `TexturePacks/` is the fourth column because it was missed for a long time, and it was missed for a structural reason worth stating: **nothing in `chitin.key` refers to those archives**, so any enumeration that starts from the KEY file walks past the game's entire texture library without a hint that it exists. That produced a page confidently describing a format as having no shipped instances while thousands sat one directory away.
->
-> The two type codes that live there are `3007` and `2022`, and before this column existed both read as attested nowhere.
+| Column | Covers |
+|---|---|
+| **KEY** | The BIFs indexed by `chitin.key` |
+| **RIM** | The module archives under `modules/` and `rims/` |
+| **Save** | A corpus of save folders, including the per-module ERFs nested inside them |
+| **Tex** | The four ERF archives under `TexturePacks/` |
 
-Attestation rather than a count, deliberately. A count answers "how many in one directory", which depends on how the files were sieved and says nothing about the other two. What a reader needs is whether the type occurs at all and where to go looking for an example.
+**`TexturePacks/` is not indexed by `chitin.key`.** An enumeration that starts from the KEY file walks past the game's entire texture library with no hint that it exists, so the two codes that live there, `3007` and `2022`, read as attested nowhere until those archives are opened directly.
 
-| Code | Ext | KEY | RIM | Save | Tex | | Code | Ext | KEY | RIM | Save | Tex |
-|---|---|:-:|:-:|:-:|:-:|---|---|---|:-:|:-:|:-:|:-:|
-| `0` | `(generic)` | — | — | ● | — | | `2038` | `fac` | — | ● | ● | — |
-| `3` | `tga` | ● | — | ● | — | | `2040` | `ute` | ● | ● | — | — |
-| `4` | `wav` | ● | ● | — | — | | `2042` | `utd` | ● | ● | — | — |
-| `2002` | `mdl` | ● | ● | — | — | | `2044` | `utp` | ● | ● | — | — |
-| `2009` | `nss` | ● | — | — | — | | `2047` | `gui` | ● | — | — | — |
-| `2010` | `ncs` | ● | ● | — | — | | `2051` | `utm` | — | ● | — | — |
-| `2011` | `mod` | — | — | — | — | | `2052` | `dwk` | ● | — | — | — |
-| `2012` | `are` | — | ● | ● | — | | `2053` | `pwk` | ● | — | — | — |
-| `2014` | `ifo` | — | ● | ● | — | | `2056` | `jrl` | ● | ● | — | — |
-| `2015` | `bic` | ● | — | — | — | | `2057` | `sav` | — | — | ● | — |
-| `2016` | `wok` | ● | — | — | — | | `2058` | `utw` | ● | ● | — | — |
-| `2017` | `2da` | ● | ● | — | — | | `2060` | `ssf` | ● | ● | — | — |
-| `2022` | `txi` | ● | — | — | ● | | `3000` | `lyt` | ● | — | — | — |
-| `2023` | `git` | — | ● | ● | — | | `3001` | `vis` | ● | — | — | — |
-| `2024` | `bti` | ● | — | — | — | | `3002` | `rim` | — | — | — | — |
-| `2025` | `uti` | ● | ● | — | — | | `3003` | `pth` | — | ● | — | — |
-| `2026` | `btc` | ● | — | — | — | | `3004` | `lip` | — | — | — | — |
-| `2027` | `utc` | ● | ● | ● | — | | `3005` | `bwm` | — | — | — | — |
-| `2029` | `dlg` | ● | ● | — | — | | `3007` | `tpc` | — | — | — | ● |
-| `2030` | `itp` | ● | — | — | — | | `3008` | `mdx` | ● | ● | — | — |
-| `2032` | `utt` | ● | ● | — | — | | `9997` | `erf` | — | — | — | — |
-| `2033` | `dds` | — | — | — | — | | `9998` | `bif` | — | — | — | — |
-| `2035` | `uts` | — | ● | — | — | | `9999` | `key` | — | — | — | — |
-| `2036` | `ltr` | ● | — | — | — | | `26000` | `bzf` | — | — | — | — |
-| `2037` | `gff` | — | — | — | — | | | | | | | |
+| Code | Ext | KEY | RIM | Save | Tex |
+|---|---|:-:|:-:|:-:|:-:|
+| `0` | `(generic)` | — | — | ● | — |
+| `3` | `tga` | ● | — | ● | — |
+| `4` | `wav` | ● | ● | — | — |
+| `2002` | `mdl` | ● | ● | — | — |
+| `2009` | `nss` | ● | — | — | — |
+| `2010` | `ncs` | ● | ● | — | — |
+| `2011` | `mod` | — | — | — | — |
+| `2012` | `are` | — | ● | ● | — |
+| `2014` | `ifo` | — | ● | ● | — |
+| `2015` | `bic` | ● | — | — | — |
+| `2016` | `wok` | ● | — | — | — |
+| `2017` | `2da` | ● | ● | — | — |
+| `2022` | `txi` | ● | — | — | ● |
+| `2023` | `git` | — | ● | ● | — |
+| `2024` | `bti` | ● | — | — | — |
+| `2025` | `uti` | ● | ● | — | — |
+| `2026` | `btc` | ● | — | — | — |
+| `2027` | `utc` | ● | ● | ● | — |
+| `2029` | `dlg` | ● | ● | — | — |
+| `2030` | `itp` | ● | — | — | — |
+| `2032` | `utt` | ● | ● | — | — |
+| `2033` | `dds` | — | — | — | — |
+| `2035` | `uts` | — | ● | — | — |
+| `2036` | `ltr` | ● | — | — | — |
+| `2037` | `gff` | — | — | — | — |
+| `2038` | `fac` | — | ● | ● | — |
+| `2040` | `ute` | ● | ● | — | — |
+| `2042` | `utd` | ● | ● | — | — |
+| `2044` | `utp` | ● | ● | — | — |
+| `2047` | `gui` | ● | — | — | — |
+| `2051` | `utm` | — | ● | — | — |
+| `2052` | `dwk` | ● | — | — | — |
+| `2053` | `pwk` | ● | — | — | — |
+| `2056` | `jrl` | ● | ● | — | — |
+| `2057` | `sav` | — | — | ● | — |
+| `2058` | `utw` | ● | ● | — | — |
+| `2060` | `ssf` | ● | ● | — | — |
+| `3000` | `lyt` | ● | — | — | — |
+| `3001` | `vis` | ● | — | — | — |
+| `3002` | `rim` | — | — | — | — |
+| `3003` | `pth` | — | ● | — | — |
+| `3004` | `lip` | — | — | — | — |
+| `3005` | `bwm` | — | — | — | — |
+| `3007` | `tpc` | — | — | — | ● |
+| `3008` | `mdx` | ● | ● | — | — |
+| `9997` | `erf` | — | — | — | — |
+| `9998` | `bif` | — | — | — | — |
+| `9999` | `key` | — | — | — | — |
+| `26000` | `bzf` | — | — | — | — |
 
-A dash is not a claim that the type never occurs. It means these four families were opened and it was not in them, which for `mod`, `erf`, `bif`, `key`, `rim` and `bzf` is unsurprising, since those name containers rather than things stored inside one.
+A dash means these four families were opened and the type was not in them, not that it never occurs. For `mod`, `erf`, `bif`, `key`, `rim` and `bzf` that is expected: those name containers rather than things stored inside one.
 
-Four codes were confirmed by opening a sample rather than by convention: `2026`, `2030` and `2047` carry the GFF fourccs `BTC `, `ITP ` and `GUI ` in their own first four bytes, and `2009` is plainly NWScript source text. `2052` and `2053` were confirmed by walkmesh magic. All three of the GFF types carry version `V3.2`, the same as every other GFF in this manual.
+Six codes were confirmed by opening a sample rather than by convention. `2026`, `2030` and `2047` carry the GFF fourccs `BTC `, `ITP ` and `GUI ` in their own first four bytes, all at version `V3.2`; `2009` is NWScript source text; `2052` and `2053` carry walkmesh magic.
+
+`are`, `ifo` and `git` occur exactly once per module in the RIM archives. `ncs` outnumbers everything else there by a wide margin.
 
 > [!NOTE]
 > **A nine-byte ASCII read of any GFF yields `<fourcc>V3.28`, and the `8` is not part of the version**
-> The header is 56 bytes, so `struct_offset` holds `0x38`, and `0x38` is ASCII `8`. Read eight bytes and you get the fourcc and `V3.2`; read nine and the low byte of the next field joins the string. Every GFF in the game does this, so the result looks like a version rather than like an off-by-one, which is what makes it worth naming. There is no `V3.28`.
-
-`are`, `ifo` and `git` occur exactly once per module in the RIM archives, which is a consistency check on that census rather than a coincidence. `ncs` dominates it by a wide margin.
+> The header is 56 bytes, so `struct_offset` holds `0x38`, which is ASCII `8`. Read eight bytes and you get the fourcc and `V3.2`; read nine and the low byte of the next field joins the string. There is no `V3.28`.
 
 > [!NOTE]
 > **Rakata names 34 of these and carries the rest as raw numbers.** `ResourceTypeCode` is a transparent wrapper over the `u16`, so a code the crate has no name for is read, stored and written back unchanged — an unknown type is never a parse failure. What it loses is the extension: extracting a `2052` resource yields the right bytes with no `.dwk` on the end. Worth knowing if you are enumerating an archive rather than fetching a known resource.
@@ -170,19 +195,17 @@ The failure mode is asymmetric. Assuming counted where the file is terminated ov
 
 ## Naming a population
 
-**When a page says a field is always something, or never anything, it names the archives that were opened.**
+**When a page says a field is always something, or never anything, it names the archives that were opened** -- "every GFF in `chitin.key`", "the module RIM archives", "the ERFs inside a save".
 
-Those claims come from reading real files, and one is only as wide as the set behind it. So a population is named by **what was enumerated and where it came from** -- "every GFF in `chitin.key`", "the module RIM archives", "the ERFs inside a save" -- and never by the category it belongs to.
+Category words like *vanilla*, *static*, *shipped* and *the corpus* look like scope and are not. A category includes archives nobody opened, so a claim worded that way is wider than its evidence.
 
-Words like *vanilla*, *static*, *shipped* and *the corpus* look like scope and are not. They name a category, and a category includes archives nobody opened. This is not hypothetical. A GFF type code was measured absent from `chitin.key`, and the finding was then restated as absent from "static content" -- a wording that silently claimed the module archives as well, which carry it. The restatement widened the population without widening the measurement, and a correction written the same way repeats the mistake it is correcting.
+An absence therefore carries its scope: "not present in the archives we read" and "does not occur" are different claims, and only the first is established by reading files. Populations are given in words rather than as a count, because how many files matched depends on how they were sieved.
 
-Two consequences follow. An absence is reported **with its scope attached**, because "not present in the archives we read" and "does not occur" are different claims and only the first is ever established this way. And the population is given in words rather than as a count, because how many files matched depends on how they were sieved: a different selection rule gives a different number for the same install.
-
-**A number that is itself the finding stays.** This rule is about denominators, not about digits, and the two are easy to confuse because they look alike on the page. A count standing in for scope has to go, since it hides the sieve behind it. A count that is what the page discovered does not. That `.pth` files outnumber the modules holding them is how a reader learns the format is per-area rather than per-module, and a per-label prevalence column is most of what tells a reader which GUI fields are optional -- neither survives being reworded into "many". The test is whether the number carries something the words cannot.
+**A number that is itself the finding stays.** The rule is about denominators, not digits. That `.pth` files outnumber the modules holding them is how a reader learns the format is per-area rather than per-module, and a per-label prevalence column is most of what tells a reader which GUI fields are optional. Neither survives being reworded into "many".
 
 ## Provenance
 
-Claims in this manual come from three different places, and they are not equally strong. A page that flattens them into one assurance is worse than one that says which is which, because the reader cannot tell what to re-check. Every Engine Audits section therefore names its **source** and its **provenance level**:
+Evidence here is not all of one strength, so every Engine Audits section names its **source** and its **provenance level**:
 
 | Level | Means |
 |---|---|
@@ -192,11 +215,7 @@ Claims in this manual come from three different places, and they are not equally
 | **paraphrase** | General knowledge about the format or the compression, not something this binary was observed doing. |
 | **derived, not attested** | Taken from a decompilation of the named function, with the individual rows never separately re-derived. |
 
-That last level is the honest description of most audit tables here, and it is deliberately uncomfortable. **Two of these tables have been checked against something other than the decompilation that produced them, and both lost rows.** The [walkmesh](models/walkmesh.md#engine-audits--decompilation) table placed `vertex_count` at `+0x08` and assigned `+0x48`–`+0x6C` to AABB trees; reading files refutes both, since `+0x08` holds a kind discriminator invariant across every walkmesh measured and that span resolves the geometry counts and offsets in every file tested. Re-auditing the [DDS](textures/dds.md) table found a citation naming the wrong function, an encoding claim that turned out to be two different domains, and an arithmetic formula that appears nowhere in the binary.
-
-Neither table looked weaker than its neighbours before it was checked, which is the argument for the ladder. A blanket assurance that material has been "audited and verified" cannot tell those two tables from the ones that survive; "derived, not attested" can.
-
-**The rows marked "derived, not attested" are the reverse-engineering queue.** DDS was exactly one of those, and re-auditing it returned three defects. A list of claims nobody can attest to is more useful than an inherited assurance nobody can check.
+**"Derived, not attested" describes most audit tables here, and those rows are the reverse-engineering queue.** The level is not a formality: both tables that have since been checked against something other than the decompilation behind them lost rows. The [walkmesh](models/walkmesh.md#engine-audits--decompilation) table put `vertex_count` at `+0x08` and gave `+0x48`–`+0x6C` to AABB trees; files refute both. Re-auditing [DDS](textures/dds.md) found a citation naming the wrong function, an encoding claim spanning two different domains, and a formula that appears nowhere in the binary.
 
 ## Provenance Policy
 

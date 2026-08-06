@@ -36,7 +36,11 @@ Then every label the schema declares, generated from the schema itself. [How to 
 | `LoadTrigger` | 3381 B | The main constructor. It reads the trigger's properties, scripts, and trap rules. |
 | `LoadTriggerGeometry` | 743 B | Reads the `PointX` / `PointY` / `PointZ` vertices that draw the trigger's boundary on the floor. The vertices are stored **relative to the trigger position** (each `PointX` is `vertex.x - XPosition`), so world-space geometry is recovered by adding the trigger position back. |
 | `LoadFromTemplate` (`0x0058ee06`) | -- | The blueprint-loading entry point: opens the `.utt` resource named by the placed instance's `TemplateResRef` and calls `LoadTrigger` against the blueprint's own top-level struct. |
-| `CSWSArea::LoadTriggers` (`0x0050a350`) | -- | The area-level dispatcher that decides, per placed trigger, whether to call `LoadTrigger` directly on the `.git` instance struct (no template) or `LoadFromTemplate` (templated) -- and, in the templated case, re-applies several instance-only fields afterward. See "Geometry and the Instance Overlay" below. Every placed trigger is allocated and run through `CSWSTrigger`'s real constructor -- the one that seeds all 7 script slots to `"default"` and `TrapType` to `0xFF`, per the "All 7 script slots..." finding below -- unconditionally, before this dispatcher even looks at whether a template applies. `LoadTrigger` itself takes no caller-context parameter at all, so the direct (save-instance) call and the templated call invoke it identically. Confirmed directly: an absent script hook or trap field on a save-restored trigger resolves to the same constructed default already documented for the blueprint path, with no divergence between the two load paths. |
+| `CSWSArea::LoadTriggers` (`0x0050a350`) | -- | The area-level dispatcher. Per placed trigger it calls `LoadTrigger` directly on the `.git` instance struct, or `LoadFromTemplate` where one applies, re-applying several instance-only fields afterward. See "Geometry and the Instance Overlay" below. |
+
+**Both load paths start from the same constructed object.** Every placed trigger is allocated and run through `CSWSTrigger`'s real constructor, which seeds all seven script slots to `"default"` and `TrapType` to `0xFF`, before the dispatcher looks at whether a template applies. `LoadTrigger` takes no caller-context parameter, so the save-instance call and the templated call invoke it identically.
+
+So an absent script hook or trap field on a save-restored trigger resolves to the same constructed default as on the blueprint path, with no divergence between them.
 
 #### Core Structural Findings
 
@@ -50,9 +54,21 @@ Then every label the schema declares, generated from the schema itself. [How to 
 | **`Geometry` Is Presence-Gated, Not Context-Gated** | Unlike `LinkedTo`/`Tag`/`Faction` below, the `Geometry` read inside `LoadTrigger` is gated only on whether the struct it was handed contains a `Geometry` list at all -- there is no check for whether that struct came from a `.utt` blueprint or a `.git` instance. A hand-authored `.utt` blueprint that carried a `Geometry` field would have it read on the ordinary template-load path, the same way a placed instance's would. See "Geometry and the Instance Overlay" below for how a placed instance's own geometry, when present, ends up taking precedence anyway. |
 | **Contextual Loading** | Fields like `LinkedTo`, `LinkedToModule`, `AutoRemoveKey`, `Tag`, and `Faction` are only loaded into memory when the Trigger is processed from a `.git` area layout file. |
 | **Portrait Shadowing** | If `PortraitId` is `< 0xFFFE`, the engine completely ignores the `Portrait` string ResRef and relies entirely on the ID. Any value in the `Portrait` ResRef field is treated as dead data. |
-| **Trap Flag Fresh-Object Asymmetry** | `TrapDisarmable` and `TrapDetectable` both default to `1` (disarmable, detectable) on a freshly constructed trigger, but the GFF reader's own missing-field fallback for each is a hardcoded literal `0`, ignoring the constructed value entirely. A hand-edited or third-party file that simply omits these fields loads as non-disarmable and non-detectable, the opposite of what a "fresh" trigger would suggest. `TrapOneShot` doesn't share this asymmetry: its read genuinely carries over the object's current value, and the constructor sets that value to `1` (true) before the read runs, so an absent `TrapOneShot` correctly resolves to `1` -- the odd one out is `TrapDisarmable`/`TrapDetectable`'s literal-`0` override, not a general rule about trap flags. `TrapType` also carries over rather than using a literal, and the constructor's value there is the sentinel `0xFF` (255), which feeds directly into the `Trap Hook Fallback` row below. |
-| **Presence-Gated Position and Orientation** | `SetPosition` and `SetOrientation` are only actually applied if the corresponding position and orientation fields were present in the file at all. Every vanilla writer always emits both, so this only matters for hand-edited files that omit them entirely -- the trigger then keeps whatever position or orientation it already held instead of resetting to the origin. |
-| **Found-Flag Preserves Prior Value** | `LinkedTo`, `LinkedToModule`, `AutoRemoveKey`, `Tag`, and `Faction` each fall back to a genuine constant (empty string or `0`) while reading, but that constant is only used to populate the read itself. If the field is absent from the file, nothing is committed to the trigger at all, so it keeps whatever value it already held rather than being reset to the constant. `LinkedToFlags` does **not** follow this pattern, despite sitting in the same "instance overlay" family documented below -- it's read with a hardcoded literal `0` default and stamped unconditionally, with no found-flag gate at all. Confirmed as a deliberate, consistent choice rather than an oversight: [`UTD`'s `LoadDoor`](utd.md) reads its own `LinkedToFlags` the exact same unconditional-literal way. |
+| **Presence-Gated Position and Orientation** | `SetPosition` and `SetOrientation` are applied only where the corresponding fields were present. Every vanilla writer emits both, so this matters for hand-edited files: the trigger keeps whatever it already held rather than resetting to the origin. |
+
+##### Two trap flags ignore their constructed value; one does not
+
+`TrapDisarmable` and `TrapDetectable` are both `1` on a freshly constructed trigger, **but each read's missing-field fallback is a hardcoded literal `0`** that ignores the constructed value. A file omitting them loads as non-disarmable and non-detectable, the opposite of what a fresh trigger suggests.
+
+`TrapOneShot` does not share that. Its read carries over the object's current value, which the constructor set to `1`, so an absent `TrapOneShot` resolves to `1`.
+
+`TrapType` also carries over, from a constructed `0xFF`, which is what feeds the trap-hook fallback above. **So the literal-`0` override is specific to `TrapDisarmable` and `TrapDetectable`, not a rule about trap flags.**
+
+##### An absent field usually commits nothing, and `LinkedToFlags` is the exception
+
+`LinkedTo`, `LinkedToModule`, `AutoRemoveKey`, `Tag` and `Faction` each name a constant fallback while reading, but that constant only populates the read. **Where the field is absent nothing is committed**, so the trigger keeps whatever it already held.
+
+`LinkedToFlags` does not follow that, despite sitting in the same instance-overlay family below: it reads with a hardcoded literal `0` and is stamped unconditionally, with no found-flag gate. That is deliberate rather than an oversight -- [`UTD`'s `LoadDoor`](utd.md) reads its own `LinkedToFlags` the same unconditional way.
 
 #### Remaining Absent-Field Defaults
 
@@ -62,7 +78,19 @@ Then every label the schema declares, generated from the schema itself. [How to 
 
 **`PortraitId` defaults to the sentinel `0xFFFF`, and `Portrait` is read twice.** `PortraitId` is an unconditional literal `0xFFFF` on absence, which lands squarely in the already-documented `>= 0xFFFE` "use string Portrait" range -- so an absent `PortraitId` behaves identically to an explicit `0xFFFE`. `Portrait` itself defaults to an empty resref, unconditional -- but `LoadTrigger` reads it twice: once conditionally (only when `PortraitId` resolved `>= 0xFFFE`), and again unconditionally right after the `Cursor` read. The second call always runs and is what actually determines the final value, so the practical absent-field answer is simply an empty resref regardless of what `PortraitId` did. This double-read is specific to `LoadTrigger` -- `UTD`'s `LoadDoor` reads `Portrait` only once.
 
-The remaining fields are unremarkable unconditional literals: `LocalizedName` to an empty localized string, `KeyName` to an empty string, `Cursor` and `Type` to `0` (an absent `Type` satisfies neither the Transition nor Trap branch, so the `Cursor` override those branches can apply never fires either), `SetByPlayerParty` to `0`, and `LoadScreenID` to `0`. `CreatorId` is the one exception in this group: a genuine object-reference field, defaulting to the `0x7F000000` sentinel already confirmed for `AreaId` and GIT's `LastEntered`/`LastLeft`, not the plain `0` its neighbors in this list might suggest. `CSWSTrigger`'s own constructor independently sets the same member to the identical literal `0x7F000000`, with no dependency on the read call -- confirmed to match, not just assumed by pattern. Unlike `AreaId` (where the constructor and the read-call literal genuinely disagree), a trigger's `CreatorId` lands on the same sentinel whether it's freshly constructed or loaded from a file that omits the field.
+The rest are unconditional literals:
+
+| Field | Absent value |
+|---|---|
+| `LocalizedName` | empty localized string |
+| `KeyName` | empty string |
+| `Cursor`, `Type` | `0` |
+| `SetByPlayerParty`, `LoadScreenID` | `0` |
+| `CreatorId` | `0x7F000000` |
+
+An absent `Type` satisfies neither the transition nor the trap branch, so the `Cursor` override those branches can apply never fires either.
+
+**`CreatorId` is an object reference, not a plain integer**, defaulting to the same `0x7F000000` sentinel as `AreaId` and GIT's `LastEntered`/`LastLeft`. `CSWSTrigger`'s constructor sets that same literal independently of the read. Unlike `AreaId`, where the constructor and the read-call literal disagree, a trigger's `CreatorId` lands on the sentinel either way.
 
 #### Geometry and the Instance Overlay
 

@@ -205,7 +205,21 @@ Verified via `ParseNode`'s `operator_new(size)` calls and Ghidra struct definiti
 
 Lights carry 92 bytes of extra data, spanning extra offsets `+0x00` to `+0x5B`. The five array fields below are the complex part and account for `+0x04` through `+0x3F`.
 
-**What that leaves unnamed is `+0x00`-`+0x03` and `+0x40`-`+0x5B`, thirty-two bytes in total.** Those hold the light's scalars, among them priority, a shadow flag, an ambient-only flag and a flare radius, and which offset each of those occupies has not been established. Naming them means reading the loader; the arithmetic above is what bounds the gap without it, so a reader knows exactly how much of the node is undocumented rather than inferring it from a hedge.
+**That leaves `+0x00`-`+0x03` and `+0x40`-`+0x5B`. The tail has names; the head does not, and the two ends of this record are in different states.**
+
+`+0x40`-`+0x5B` is **seven scalar fields**, and none of them was ever unknown: `priority`, `ambient_only`, `num_dynamic_types`, `affect_dynamic`, `shadow`, `generateflare` and `fading_light`, in that order, ending exactly on the record's total size. `InputBinary::ResetLight` (`0x004a05e0`) touches none of them, which is what you would expect of seven scalars in a pass that exists to fix up pointers. `priority` has a live consumer corroborating the name and the role: `Gob::SetLightPriority` (`0x00445e30`) writes a priority onto the runtime light a Light node spawns.
+
+*Level: the fields' names, order and untouched-by-relocation status are **traced**. That these particular names line up with this page's `+0x40` is **inferred**, from the record size and the field widths rather than from a byte-level check against a real model.*
+
+> [!WARNING]
+> **`+0x00`-`+0x03` is a live contradiction, and the page states it rather than resolving it**
+> Two readings, and they cannot both be right.
+>
+> **The span is unnamed.** That is what this page's own accounting says: the table's first entry is at `+0x04`, so four bytes sit ahead of everything documented.
+>
+> **The span is `flareradius`.** Applying the same offset arithmetic that lines the seven tail fields up correctly puts a plainly-named `float` here, which would mean the span is not a gap at all and this page's table simply starts one field late.
+>
+> The arithmetic that succeeds at one end of the record therefore fails at the other, and nothing available settles which end is misaligned. What would settle it is this page's own zero-point convention stated explicitly, or a byte-level diff against a real `.mdl`. Until then, **a writer should treat these four bytes as carrying something rather than as free space**, since one of the two readings says they hold a radius.
 
 These offsets are the same in the file and in memory, since the node is copied whole and then relocated. What differs between the two forms is the *contents* of the pointer words, not where they sit:
 
@@ -305,7 +319,17 @@ This has a consequence for tooling: you can largely get away with wrong values i
 | +0x28       | `tbone_ref_inv`        | `CExoArrayList<Vector>`            | Inverse-bind translations.         |
 | +0x34       | `bone_constant_indices`| `CExoArrayList<int>`               | Bone-index remap.                  |
 
-**The table accounts for `+0x00`-`+0x0B`, `+0x14`-`+0x1B` and `+0x1C`-`+0x3F`. That leaves `+0x0C`-`+0x13` and `+0x40`-`+0x63` unnamed, forty-four bytes in total.** Earlier text described these as padding, which was a guess: nothing has established whether they are padding, further scalars, or a field this page has not met. As with Light, closing that needs the loader, and the offsets above are what bound it in the meantime.
+**The table accounts for `+0x00`-`+0x0B`, `+0x14`-`+0x1B` and `+0x1C`-`+0x3F`. The remaining forty-four bytes are two spans, and both are now accounted for as well.**
+
+`+0x0C`-`+0x13` is **two consecutive four-byte fields**, sitting immediately after the vertex-weights array and immediately before a pointer-and-count pair that the loader does relocate. `InputBinary::ResetSkin` (`0x004a01b0`) does not touch either of them: not read, not relocated, not tested.
+
+`+0x40`-`+0x63` is **the struct's final nine fields**, and they are unnamed in the recovered layout itself rather than merely undocumented here. `ResetSkin` leaves all nine alone too.
+
+> [!NOTE]
+> **Neither span is padding, and calling it that would be an assumption rather than a shorthand**
+> What is established is narrower and worth keeping narrow: the one function whose whole job is walking every relocatable and counted field in a Skin node has no use for either span. That is a strong negative about the relocation pass and says nothing about the renderer or the skeletal deformation code, which were not chased.
+>
+> Padding and a field this page has not met produce identical bytes in a file and different obligations for a writer, so the distinction is kept until something settles it.
 
 The `weights` array deserves a call-out. A 52-byte `SkinVertexWeight` struct exists and is fully specified by the ASCII parser -- 4 bone names, 4 weights, some metadata -- but in the binary path, `ResetSkin` never relocates its pointer, and a corpus scan of all 968 skin nodes across 2832 vanilla models found **zero non-empty** `weights` arrays. Binary models store per-vertex bone data exclusively in MDX (via dedicated bone-weight and bone-index offsets), and the `weights` CExoArray is just a 12-byte zero blob on disk.
 

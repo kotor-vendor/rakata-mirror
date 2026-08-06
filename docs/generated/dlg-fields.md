@@ -30,7 +30,7 @@
 | `EntryList.PlotXPPercentage` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [1] |
 | `EntryList.Delay` | DWORD | **NOT EXAMINED** | stamps `0` | [1] |
 | `EntryList.FadeType` | BYTE | **NOT EXAMINED** | stamps `0` | [1] |
-| `EntryList.FadeColor` | Vector | **NOT EXAMINED** | stamps `(0.0, 0.0, 0.0)` | [4] |
+| `EntryList.FadeColor` | Vector3 | **NOT EXAMINED** | stamps `(0.0, 0.0, 0.0)` | [4] |
 | `EntryList.FadeDelay` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [4] |
 | `EntryList.FadeLength` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [4] |
 | `EntryList.Sound` | CResRef | **NOT EXAMINED** | **NOT EXAMINED** |  |
@@ -65,7 +65,7 @@
 | `ReplyList.PlotXPPercentage` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [1] |
 | `ReplyList.Delay` | DWORD | **NOT EXAMINED** | stamps `0` | [1] |
 | `ReplyList.FadeType` | BYTE | **NOT EXAMINED** | stamps `0` | [1] |
-| `ReplyList.FadeColor` | Vector | **NOT EXAMINED** | stamps `(0.0, 0.0, 0.0)` | [4] |
+| `ReplyList.FadeColor` | Vector3 | **NOT EXAMINED** | stamps `(0.0, 0.0, 0.0)` | [4] |
 | `ReplyList.FadeDelay` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [4] |
 | `ReplyList.FadeLength` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [4] |
 | `ReplyList.Sound` | CResRef | **NOT EXAMINED** | **NOT EXAMINED** |  |

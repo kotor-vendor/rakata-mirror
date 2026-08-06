@@ -582,8 +582,8 @@
 | `AreaMap.AreaMapData` | VOID | **NOT EXAMINED** | **NOT EXAMINED** |  |
 | `CameraList` | List | **NOT EXAMINED** | not one constant | [49] |
 | `CameraList.CameraID` | INT | **NOT EXAMINED** | stamps `-1` | [50] |
-| `CameraList.Position` | Vector | **NOT EXAMINED** | stamps `(0.0, 0.0, 0.0)` | [51] |
-| `CameraList.Orientation` | Quaternion | **NOT EXAMINED** | stamps `(1.0, 0.0, 0.0, 0.0)` | [52] |
+| `CameraList.Position` | Vector3 | **NOT EXAMINED** | stamps `(0.0, 0.0, 0.0)` | [51] |
+| `CameraList.Orientation` | Vector4 | **NOT EXAMINED** | stamps `(1.0, 0.0, 0.0, 0.0)` | [52] |
 | `CameraList.Pitch` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [53] |
 | `CameraList.Height` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [53] |
 | `CameraList.FieldOfView` | FLOAT | **NOT EXAMINED** | stamps `55.0` | [54] |

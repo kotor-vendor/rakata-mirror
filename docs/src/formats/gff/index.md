@@ -12,7 +12,7 @@ The Generic File Format (GFF) is BioWare's core binary serialization format, fun
 
 ### File Layout
 
-A 56-byte header holding an offset-and-count pair for each of six sections, and the sections themselves. The write order below is fixed and every section is located by its own header entry, so a reader never has to assume adjacency.
+A 56-byte header holding an offset-and-count pair for each of six sections, and the sections themselves. The write order below is fixed and every section is located by its own header entry, so a reader never has to assume adjacency. (The audit further down counts seven contiguous sections, which is the same file: it counts the header as the first.)
 
 #### Header (56 bytes)
 
@@ -86,9 +86,17 @@ Eighteen codes, and the first ten are the ordinary scalars. The **Storage** colu
 | `15` | `List` | Byte offset into the list indices array |
 | `16` | `Vector4` | Offset into field data; four `f32` |
 | `17` | `Vector3` | Offset into field data; three `f32` |
-| `18` | `StrRef` | Defined, and present in none of the four archives surveyed below |
+| `18` | `StrRef` | **Encoding not established.** Defined by the format and present in none of the four archive families surveyed below, so nothing attests how it stores its value. See the note under the table. |
 
 The four-byte scalars sit in `data_or_offset` directly rather than being pointed at. Anything wider than four bytes is in the field-data blob, including `DWORD64`, `INT64` and `DOUBLE`, which is easy to miss because their siblings are immediate.
+
+> [!WARNING]
+> **Code `18` cannot be decoded from this manual, and saying so is the answer**
+> Every other code above has a storage rule because a file demonstrated it. Code `18` occurs in none of the four archive families, so nothing here establishes whether it stores its value immediately like the other four-byte scalars or points into the field-data blob.
+>
+> That is a different situation from `INT64` and `DOUBLE`, which also occur nowhere in the static archives but do have storage rules, established from the codes around them and from saves. `18` has neither.
+>
+> **A reader that meets one should surface it rather than guess.** Choosing the wrong branch of "immediate or offset" reads a plausible number out of the wrong region, which is the same failure the `Struct` note describes and just as quiet.
 
 ##### The complex encodings
 
@@ -98,10 +106,18 @@ Each is written at the offset `data_or_offset` gives, counted from `field_data_o
 |---|---|
 | `CExoString` | `u32` byte length, then exactly that many bytes. Not NUL-terminated. |
 | `CResRef` | **`u8`** byte length, then that many bytes. The length is one byte, not four, and the value is capped at 16. |
-| `CExoLocString` | `u32` total size of everything after this word, then `u32` StrRef, then `u32` substring count, then that many substrings. Each substring is a `u32` language-and-gender id, a `u32` length, and that many bytes. |
+| `CExoLocString` | `u32` total size of everything after this word, then `u32` StrRef, then `u32` substring count, then that many substrings. Each substring is a `u32` language-and-gender id, a `u32` length, and that many bytes. See below for what the id holds. |
 | `VOID` | `u32` byte length, then that many raw bytes. |
 | `Vector3` | Three `f32`: `x`, `y`, `z`. |
 | `Vector4` | Four `f32`: `w`, `x`, `y`, `z`. Scalar first. |
+
+> [!NOTE]
+> **The language-and-gender id, and how little of it vanilla exercises**
+> The conventional encoding is `language * 2 + gender`, with `0` for masculine, so an English feminine substring is `1`. That is general knowledge about the format rather than something this binary was seen doing: *(provenance: **paraphrase**)*.
+>
+> What the files establish is narrower and worth knowing before you rely on the formula. **Every substring in `chitin.key` and the module RIM archives carries id `0`**, without exception, across the handful of localised strings that carry inline text at all. So vanilla exercises exactly one value, and the multiplier and the gender bit are both unattested here.
+>
+> The language codes themselves, and the one the engine special-cases, are on the [TLK page](../text/tlk.md), which documents them as a separate concept with its own codepage mapping.
 
 > [!IMPORTANT]
 > **A `Struct` field holds an index, not an offset**
@@ -110,6 +126,14 @@ Each is written at the offset `data_or_offset` gives, counted from `field_data_o
 > The two readings do not fail loudly against each other. Struct records are 12 bytes, so index `n` and byte offset `12n` are both plausible numbers landing inside the same section, and a reader using the wrong one produces a file that parses into the wrong tree rather than one that errors.
 
 `List` is the other indirection. `data_or_offset` is a byte offset into the list indices array, where a `u32` count is followed by that many struct-array indices, one per element.
+
+> [!IMPORTANT]
+> **An empty list is representable, and it is not the same thing as an absent field**
+> The distinction matters more than it looks: four format pages turn on it, and [UTC](utc.md) records a case where absent and present-but-empty behave identically on a fresh template and **diverge** on an object that already holds values.
+>
+> An empty list is a field record like any other, with type `15`, whose `data_or_offset` points at a `u32` zero. The count word is the whole entry; no struct indices follow it. Measured across every GFF in `chitin.key` and the module RIM archives, empty lists are ordinary rather than exceptional, and **offset `0` is legal and used** — several thousand distinct offsets occur, `0` among them, so a reader must not treat a zero offset as a missing field.
+>
+> So the three states are distinguishable in the file: the label is absent, or it is present with a count of zero, or it is present with elements. A writer that drops a list rather than emitting a zero count has changed the file's meaning wherever a page says those two differ.
 
 A `CExoLocString` in `chitin.key` is almost always a bare StrRef pointing into the TLK, with no inline text at all: only a handful carry any, and each of those carries exactly one substring, with language-and-gender id `0`.
 
@@ -159,6 +183,8 @@ In practice the text in `chitin.key` is almost entirely ASCII. The only byte out
 
 - **On a field** whose type fits in four bytes, it *is* the value. For anything larger -- strings, resrefs, doubles, structs, lists -- it is an offset into the field data blob or into the index arrays.
 - **On a struct** with exactly one field, it is that field's index directly. With any other count it is a byte offset into the field indices array, where `field_count` consecutive indices live.
+
+**A struct with `field_count == 0` has no defined meaning for the word**, and no vanilla file provides one: not a single zero-field struct occurs in any GFF in `chitin.key` or the module RIM archives. The rule above still applies literally, so the word is an offset into the field indices array naming zero consecutive indices, and nothing dereferences it. **A reader must not follow it**, and a writer creating one has no vanilla precedent to match. [UTI](uti.md) describes what the engine does with an empty entry in a `PropertiesList`, which is a code path a hand-authored file can reach even though no shipped file does.
 
 So the same `u32` is variously an immediate value, an offset into one of three different regions, or an index. What it is at any point follows from the field's type and the struct's field count, never from anything stored beside it. A reader that guesses wrong here does not fail loudly; it reads a plausible number out of the wrong region.
 

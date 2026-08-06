@@ -149,7 +149,7 @@
 | `MiniGame.Player.TunnelYNeg` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
 | `MiniGame.Player.TunnelZPos` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [29] |
 | `MiniGame.Player.TunnelZNeg` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [29] |
-| `MiniGame.Player.TunnelInfinite` | Vector | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `MiniGame.Player.TunnelInfinite` | Vector3 | **NOT EXAMINED** | **NOT EXAMINED** |  |
 | `MiniGame.Player.Start_Offset_X` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [30] |
 | `MiniGame.Player.Start_Offset_Y` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [30] |
 | `MiniGame.Player.Start_Offset_Z` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [30] |

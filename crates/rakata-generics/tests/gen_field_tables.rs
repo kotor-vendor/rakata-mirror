@@ -57,7 +57,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use rakata_formats::gff_schema::{
-    walk, AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffSchema,
+    walk, AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffSchema, GffType,
 };
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
@@ -125,7 +125,7 @@ fn render(view: &str, schema: &'static [FieldSchema]) -> String {
             out,
             "| `{}` | {} | {} | {} | {} |",
             entry.path_string(),
-            field.expected_type.name(),
+            type_name(field.expected_type),
             life(field),
             absent(&field.absent),
             source,
@@ -147,6 +147,20 @@ fn render(view: &str, schema: &'static [FieldSchema]) -> String {
     }
 
     out
+}
+
+/// The type name the container page uses, which is not always the wire name.
+///
+/// [`GffType::name`] returns the KotOR wire-format names, where codes 16 and 17
+/// are `Quaternion` and `Vector`. The GFF page's type-code table calls them
+/// `Vector4` and `Vector3`, and that table is the only thing connecting a name
+/// to a code. A reader meeting `Vector` in a generated row could not look it up.
+fn type_name(ty: GffType) -> &'static str {
+    match ty {
+        GffType::Vector4 => "Vector4",
+        GffType::Vector3 => "Vector3",
+        other => other.name(),
+    }
 }
 
 /// What the engine does with the label, plus whether omitting it is unsafe.

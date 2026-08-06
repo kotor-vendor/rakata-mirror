@@ -17,13 +17,30 @@ Six blocks, none of them located by an offset. Everything is found by parsing se
 | Block | Contents |
 |---|---|
 | **Signature** | `2DA ` + `V2.b` + a newline |
-| **Column headers** | Tab-separated, the run terminated by a NUL |
+| **Column headers** | The run is terminated by a NUL. What separates one header from the next is **not uniform**; see below |
 | **Row count** | A single `u32` |
 | **Row labels** | Each terminated by a tab |
 | **Cell offset table** | `u16` per cell, `rows x columns`, row-major |
+| **String-table size** | A single `u16`. See below: the engine skips it, and it is not free to a writer |
 | **String table** | NUL-terminated cell strings, referenced by the offsets above |
 
 **Three delimiting conventions in one file**, which is why the block table is worth reading before the field map: the header run is terminated by a NUL, the rows are counted by a `u32`, and each row label is terminated by a tab. See [counted, terminated, or neither](../index.md#counted-terminated-or-neither). Assuming one convention throughout is the single easiest way to misparse this format.
+
+> [!IMPORTANT]
+> **The size field is skipped by the engine and is still not yours to choose**
+> The `u16` between the offset table and the strings is read by nothing. The loader steps over it with a `+2` and never validates it, which is where the phrase "orphaned size field" comes from, and it is why a file carrying any value at all still loads.
+>
+> It is not arbitrary in practice. **Across every 2DA in a retail install's archives whose column headers are tab-separated, the field holds exactly the number of bytes of string table that follow it**, without exception, and adding the two bytes for the field itself lands on the end of the file every time.
+>
+> So the engine's answer and the writer's answer differ, which is the [general case](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out) this manual states elsewhere. Write the remaining byte count. A reader should not depend on it, because nothing makes the engine enforce it, and a tool that trusted it would be trusting a field the game never checks.
+
+> [!WARNING]
+> **Column headers are not delimited the same way in every vanilla file**
+> The block table above says tab-separated, which is what the overwhelming majority do. **A minority separate their column headers with NUL bytes instead**, among them `appearance`, `appearancesndset` and `baseitems`, which are three of the most-read tables in the game.
+>
+> Both shapes end the header run with a NUL, so a reader that scans for the terminator finds it either way. One that assumes a tab between headers reads the entire header run of those files as a single column name and every field after it lands in the wrong place.
+>
+> Accept either byte as a separator. The two shapes were established by reading the bytes directly; what decides which a given file uses has not been established.
 
 > [!WARNING]
 > **`u16` cell offsets cap the string table at 64 KiB**
@@ -44,6 +61,6 @@ The following documents the engine's exact load sequence for 2D Arrays mapped fr
 | **Text Load (`V2.0`)** | The text parser strips whitespace and newlines, specifically hunting for `"DEFAULT:"` or `"DEFAULT"` blocks. When parsing individual cells, the literal text `"****"` is converted into an empty string `""` to signal the fallback rule. Finally, it runs `_strlwr` on all column headers to immediately convert them to lowercase -- but this never breaks a mixed-case column lookup, because [column-name resolution is case-insensitive on both load paths](../gff/uti.md#property-table-dispatch), not just on this one. |
 
 > [!TIP]
-> **Orphaned Size Field**: In binary row blocks, the 2-byte `cell_data_size` `u16` is completely bypassed. The engine skips it with `+2` and performs no reading or validation.
+> **Orphaned Size Field**: In binary row blocks, the engine steps over the 2-byte `cell_data_size` `u16` with a `+2` and neither reads nor validates it. That is a statement about the loader only; what a writer should put there is above.
 
 ---

@@ -434,6 +434,8 @@ The MDX file contains interleaved vertex data -- positions, normals, UVs, tangen
 
 And the K1 engine **never reads it**.
 
+*Level: **traced**. The five steps below were read through `InputBinary::Read` (`0x004a1260`) and the reset chain it calls, and the negative in step 4 is exhaustive over that chain rather than a failure to find something.*
+
 Here's the complete trace through `InputBinary::Read`:
 
 1. Read the MDX file into a buffer.

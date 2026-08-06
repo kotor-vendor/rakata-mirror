@@ -41,6 +41,15 @@ That chain is not a guess about how the blocks are usually arranged. Followed on
 > The engine does not parse MDL field by field. It copies the blob into memory and then rewrites relative offsets into absolute pointers in place, which means several offsets hold one thing on disk and a different thing once resident. `+0x4C` is the clearest case: a plain `2` in the file, and `GetType() | 0x80` after load. `+0x00`, `+0x04` and `+0x48` carry nothing meaningful on disk at all and are filled in by the loader.
 >
 > Every offset on this page describes **the file**. The [deep dive](../../internals/mdl_deep_dive.md) documents the loaded form and says so in its own heading. Reading one map as though it were the other produces contradictions that are artefacts of the mix-up rather than facts about the format.
+>
+> **Which is awkward, because the per-node-type layouts are only on that page.** This page's tables stop at the node base, so anyone implementing a Light or a Skin has to read the loaded map and use it against a file. That is safe, and here is the rule that makes it safe.
+>
+> **Offsets are identical in both maps. Only the contents of certain words differ.** The engine copies the blob whole and then rewrites pointers in place, so nothing moves. Within a node's type-specific record, a word differs between the two forms only if it is one of these:
+>
+> - **A relocated pointer.** On disk it is an offset from the blob's origin; in memory it is an absolute address. Every `CExoArrayList` header's pointer word, and every standalone pointer field, is one of these.
+> - **A field the loader fills in.** Populated at load and meaningless on disk.
+>
+> **Everything else is the same bytes in the same place**, scalars included. So a Light's seven tail scalars or a Skin's counts read identically from a file and from memory, while the array-header pointers beside them do not. The deep dive's per-type tables carry a relocation column naming exactly which words fall in the first group, which is what makes them usable against a file.
 
 ### Wrapper (12 bytes)
 

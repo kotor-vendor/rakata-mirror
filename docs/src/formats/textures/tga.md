@@ -37,6 +37,12 @@ The standard Truevision structure: an 18-byte header, then up to four optional o
 | `0x10` | `pixel_depth` | `u8` | **Yes, and it is the only thing validated** |
 | `0x11` | `image_descriptor` | `u8` | **No** |
 
+> [!WARNING]
+> **A run-length encoded TGA is not rejected. It renders as garbage.**
+> `image_type` is one of the bytes the engine never looks at, so nothing distinguishes an RLE file from an uncompressed one at load. The compressed bytes are read as though they were raw pixels, at the dimensions and depth the header declares, and the result is drawn.
+>
+> This follows from the table above rather than adding to it, and it is worth stating because "the engine ignores the type byte" reads like tolerance until you notice what it means for a format the byte exists to distinguish. **Do not write RLE**, and do not expect a reader that accepts it to be doing you a favour.
+
 That last column is the point of this page. Of eighteen header bytes the engine reads dimensions and depth and disregards the rest, so a KotOR `.tga` is far less constrained than a Truevision one -- and correspondingly, a file that a general-purpose image tool considers well-formed can still be one the engine refuses, since `pixel_depth` outside `8`, `24` or `32` is a hard failure while everything else passes unexamined.
 
 > [!IMPORTANT]

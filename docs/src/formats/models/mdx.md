@@ -24,12 +24,22 @@ The following documents the engine's exact load sequence and structure for `.mdx
 
 *Read from `InputBinary::Read` (`0x004a1230`) and `InputBinary::ResetMdlNode` (`0x004a0900`) in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
+> [!WARNING]
+> **The K1 engine never reads this file, and two rows below used to say otherwise**
+> The claim that the engine seeks into the `.mdx` payload to fetch a mesh's points does not survive contact with the trace. `InputBinary::Read` loads the file into a buffer, passes the pointer down the whole reset chain, and frees it; **no function in that chain ever reads through it**, and `ResetTriMeshParts` goes as far as overwriting its copy of the pointer to reuse the register as a loop counter. The vertex data the engine actually draws from comes out of the MDL content blob, through `vert_array_offset` at mesh `+0x148`.
+>
+> That is [traced](../../internals/mdl_deep_dive.md#the-mdx-file-a-mystery), step by step through named functions, and the rows below it contradicted were **derived, not attested**. Under [the ladder](../index.md#provenance) the traced side wins, which is the same way two walkmesh rows were settled.
+>
+> **What survives from those rows is the plumbing, not the consumption.** The wrapper does give the file's byte count at `+0x08`, the buffer is allocated and later freed, and every `TriMesh` does carry an `mdx_data_offset` at `+0x144` that points into this file. The field exists and is correct. Nothing follows it.
+>
+> **For a writer this splits in two.** A file the engine ignores cannot be wrong for the engine, so all-zero `.mdx` content loads and plays. Community tools do read it, so byte-accurate output still matters for interoperating with them and as a round-trip check. Those are different bars and only the second is demanding.
+
 #### Loading and Lifecycle
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|
 | **Memory Wrapping** | Triggered immediately alongside the `.mdl`. The wrapper dynamically outlines the exact byte-count of `.mdx` data required (`wrapper + 0x08`). |
-| **Buffer Liberation** | MDX arrays are entirely stateless. Once `InputBinary::ResetMdlNode` computes the geometry arrays and translates the buffer directly into the OpenGL hardware render-pools during loading, the engine immediately calls `free()` wiping the MDX byte arrays from physical memory entirely. |
+| **Buffer Liberation** | The buffer is allocated at load and freed before `InputBinary::Read` returns. It is not copied into the GL pools on the way out: that pool is filled from the MDL content blob, so the buffer is freed without ever having been read. |
 
 #### TriMesh Structural Addressing
 
@@ -37,7 +47,7 @@ The KOTOR Engine avoids parsing the MDX data by scanning through it block-for-bl
 
 | Mapped Property | Ghidra Provenance & Engine Behavior |
 |---|---|
-| **Array Slicing** | Every distinct `TriMesh` instantiated in the parent MDL tree explicitly registers an `mdx_data_offset` pointer (`TriMesh + 0x144`). This dictates exactly where the engine explicitly seeks within the interleaved `.mdx` payload array to fetch this mesh's native points. |
+| **Array Slicing** | Every `TriMesh` carries an `mdx_data_offset` at `TriMesh + 0x144` naming where that mesh's records begin in this file. The offset is real and correct; **the K1 engine does not follow it**, per the note above. Community tools do, which is what makes it worth writing correctly. |
 | **Node Alignment Constraints** | Vanilla assets maintain extremely strict alignment formats. Meshes are dynamically sorted prior to hardware parsing: static rendering models fall to the top of the index chain, whereas dynamic procedural meshes (like character `.Skin` nodes) are specifically dumped sequentially to the rear of the `.mdx`. |
 
 > [!NOTE]

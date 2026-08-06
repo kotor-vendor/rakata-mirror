@@ -10,6 +10,7 @@ A format page runs in a fixed order: **At a Glance** for the extension and magic
 *   `Full`: Binary reader/writer implemented with roundtrip tests.
 *   `Generics`: Strongly-typed wrappers and linting schemas implemented.
 *   `Documented`: Engine-audited spec page exists; not yet wrapped in `rakata-generics` or given a standalone reader/writer.
+*   `Read-only`: Reader implemented; the writer cannot yet emit a form the engine reads.
 *   `Reference`: Structurally covered by another format's page; not separately modelled.
 *   `Deferred`: Currently unimplemented, with no strongly-typed wrapper yet.
 
@@ -44,8 +45,8 @@ The save-only GFFs (`NFO` savenfo, `PT` partytable, `GVT` globalvars) each have 
 | Format | Status | Notes |
 |---|---|---|
 | **[TPC](textures/tpc.md)** | Full | Container header/payload/footer. Three pixel types: DXT1, DXT5 and an uncompressed one-byte-per-pixel form. Mip payload sizing matches the engine's unclamped right-shift, verified by tiling against the shipped textures. |
-| **[DDS](textures/dds.md)** | Full | Supports standard D3D headers and K1-specific `CResDDS` prefix (20-byte metadata). |
-| **[TGA](textures/tga.md)** | Full | Reader normalizes to RGBA8888. Canonical mode rejects grayscale RLE. Lossless passthrough when source pixels are unmodified. |
+| **[DDS](textures/dds.md)** | Read-only | Reads both the standard D3D header and the K1 `CResDDS` 20-byte prefix. **Writes only the standard form, which the engine does not read**, so Rakata cannot currently emit a `.dds` the game loads. Deliberate: emitting the prefixed variant means reproducing a container no other tool reads. |
+| **[TGA](textures/tga.md)** | Full | Reader normalizes to RGBA8888. Lossless passthrough when source pixels are unmodified. |
 | **[TXI](textures/txi.md)** | Full | ASCII format. Case-insensitive command tokens (native verified). Coordinate block support. |
 
 ## Text & Data Formats

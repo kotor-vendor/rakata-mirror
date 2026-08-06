@@ -30,7 +30,7 @@ Every shipping example declares a `riff_size` of 50, putting the payload at byte
 
 > [!IMPORTANT]
 > **The engine never checks `FF F3 60 C4`, and its test is negative**
-> Those four bytes are not a KotOR signature at all. They are an ordinary MPEG audio frame header, the first one in [the MP3 stub](#the-470-byte-prefix) the wrapper begins with, and they are constant across shipped files only because every stub was encoded with the same settings.
+> Those four bytes are not a KotOR signature. They are an ordinary MPEG frame header (`FF F3` = MPEG-2 Layer III, no CRC; `60` = 48 kbps, 22.05 kHz, unpadded; `C4` = mono), the first header of [the MP3 stub](#the-470-byte-prefix) the wrapper opens with. They are constant across shipped files only because every stub was encoded the same way.
 >
 > A program-wide search for the constant, in both byte orders, returns zero hits anywhere in `swkotor.exe`. It is a prefix observed in shipped files, not a magic value the engine validates.
 >
@@ -50,15 +50,7 @@ Every shipping example declares a `riff_size` of 50, putting the payload at byte
 >
 > It decodes as three MPEG-2 Layer III frames at 48 kbps and 22.05 kHz. Frame headers sit at `0`, `156` and `313`; the lengths those headers declare are `156`, `157` and `157`; and they total exactly 470. So the payload does not begin at an offset some tool picked, it begins where the third frame ends. Offset `13` holds the ASCII `LAME3.93`, and most of the remaining space is LAME's `0x55` padding byte.
 >
-> **The first header, `FF F3 60 C4`, unpacks as a plain MPEG frame header:**
->
-> | Bytes | Field | Value |
-> |---|---|---|
-> | `FF F3` | frame sync (11 bits), then version, layer and protection | MPEG-2, Layer III, no CRC |
-> | `60` | bitrate index, sample-rate index, padding, private | 48 kbps, 22.05 kHz, unpadded |
-> | `C4` | channel mode, mode extension, copyright, original, emphasis | mono, original, no emphasis |
->
-> **The headers at `156` and `313` are `FF F3 62 C4`, not `60`.** The one changed bit is the padding flag, which is what makes those two frames 157 bytes where the first is 156. Frame length for MPEG-2 Layer III is `72 * bitrate / sample_rate` plus the padding byte: `72 x 48000 / 22050` truncates to `156`, and the two padded frames take `157`. That arithmetic is the whole of why the prefix is 470 bytes.
+> **The later two headers read `FF F3 62 C4`, differing from the first only in the padding flag** (`62` rather than `60`), which is exactly why they are 157 bytes against the first frame's 156. Frame length for MPEG-2 Layer III is `72 * bitrate / sample_rate` plus the padding byte, and `72 x 48000 / 22050` truncates to `156`. That arithmetic is the whole of why the prefix is 470.
 >
 > The wrapper is therefore an MP3 stub with a RIFF/WAVE file glued on behind it. What it was *for* is not established, and one specific explanation has been checked and did not hold: **neither `LAME` nor `Xing` appears anywhere in `swkotor.exe`**, so the stub is not boilerplate the game itself emits or recognises by name. That does not rule out an encoder having produced it upstream in BioWare's tooling; it rules out the game being the thing that put it there. What it means for a writer is that the block gets reproduced verbatim, and that the frame arithmetic is an independent check that a copy is intact: decode the three headers and the lengths have to land on `0x1D6`.
 >

@@ -38,13 +38,13 @@ Six blocks, none of them located by an offset. Everything is found by parsing se
 > **Thirteen tables ship twice, and the two copies use different delimiters**
 > The delimiter is a tab: one after each column header, one after each row label. That holds for **every 2DA in `chitin.key`**, without exception.
 >
-> Thirteen of those tables also appear in `rims/global.rim` and `rims/miniglobal.rim`, and **those copies are byte-identical except that every delimiter tab is a NUL instead**. Established by diffing the two copies of each: the number of differing bytes equals the column count plus the row count exactly, every difference is a `0x09` where the other copy has `0x00`, and the offset table and string table are untouched. The two copies are the same length, so the substitution is one byte for one.
+> Thirteen of those tables also appear in `rims/global.rim`, and **that copy is byte-identical except that every delimiter tab is a NUL instead**. (`rims/miniglobal.rim` carries the same thirteen in the same form, and is never mounted: the string does not occur in the executable at all.) Established by diffing the two copies of each: the number of differing bytes equals the column count plus the row count exactly, every difference is a `0x09` where the other copy has `0x00`, and the offset table and string table are untouched. The two copies are the same length, so the substitution is one byte for one.
 >
-> The thirteen are `appearance`, `appearancesndset`, `baseitems`, `bodybag`, `doortypes`, `genericdoors`, `heads`, `inventorysnds`, `placeableobjsnds`, `placeables`, `portraits`, `soundset` and `traps`. Every other 2DA in those two archives is byte-identical to its `chitin.key` copy, tabs included.
+> The thirteen are `appearance`, `appearancesndset`, `baseitems`, `bodybag`, `doortypes`, `genericdoors`, `heads`, `inventorysnds`, `placeableobjsnds`, `placeables`, `portraits`, `soundset` and `traps`. Every other 2DA in that archive is byte-identical to its `chitin.key` copy, tabs included.
 >
-> **So accept either byte as a delimiter.** A reader that assumes a tab handles the base archives and fails on the `rims/` copies of thirteen of the most-read tables in the game, reading each header run as one column name. Both forms terminate the header run with a NUL, so a reader that scans for the terminator survives either.
+> **The NUL-delimited copy is the one the game reads, so handling both delimiters is required rather than prudent.** `global.rim` is mounted by name, and the key table's [search order](../resource_system.md#the-search-order-inside-a-key-table) puts RIM archives above the base archives with no per-resource-type branching, so a lookup for any of the thirteen finds the `rims/` copy first and never reaches `chitin.key`.
 >
-> Which copy the engine ends up using is a resolution question rather than a format one, and it is not settled here: the [documented search order](../resource_system.md#the-search-order-inside-a-key-table) places RIM archives above the base archives, but that order is derived rather than traced and nothing has confirmed what a mounted `global.rim` does to a 2DA lookup.
+> A reader that assumes a tab therefore does not fail on an obscure variant. It fails on the live copy of thirteen of the most-read tables in the game, reading each header run as a single column name. Both forms terminate that run with a NUL, so a reader that scans for the terminator rather than the separator survives either.
 
 > [!WARNING]
 > **`u16` cell offsets cap the string table at 64 KiB**

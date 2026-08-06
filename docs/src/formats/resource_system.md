@@ -54,12 +54,19 @@ Three of those four turn up in script names and nowhere else:
 
 When the key table is asked for a name it walks a hardcoded folder order and **returns the first match**, ignoring any duplicate deeper down.
 
-> [!TIP]
-> `resource_directory` (the Override folder) -> `ERF` (pass 1) -> `RIM` -> `ERF` (pass 2) -> fixed archives
+| Order | Tier |
+|---|---|
+| 1 | `resource_directory`, the Override folder |
+| 2 | `ERF`, first pass |
+| 3 | `RIM` |
+| 4 | `ERF`, second pass |
+| 5 | Fixed archives and BIFs |
+
+**The order does not branch on resource type.** There is no separate path for textures, or 2DAs, or anything else, so a RIM beats the base archives for every kind of resource alike. That has a consequence worth following: where an archive higher in this order ships its own copy of a base-game resource, that copy is what the game reads, and the base copy is never consulted. The [2DA page](text/2da.md) documents thirteen tables where the two copies are not identical.
 
 Duplicates are settled once, at startup rather than per lookup: `AddKey` notices a name it already holds and drops the newcomer, so whichever archive got there first keeps the slot for the rest of the session.
 
-*Read from `CExoKeyTable::FindKey` at `0x0040ec50`. **Provenance: derived, not attested.***
+*Read from `CExoKeyTable::FindKey` at `0x0040ec50`. **Provenance: traced.** The five tiers and their order were read from the function, and no per-resource-type branch exists on that path.*
 
 ---
 

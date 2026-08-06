@@ -20,9 +20,13 @@ There is no single layout here. A `.wav` in KotOR is one of three different thin
 | **SFX wrapper** | No `RIFF` at `0x00`, and `RIFF` present at `0x1D6` | `0x1D6` (470), where a normal RIFF/WAVE begins |
 | **MP3-in-WAV wrapper** | Begins with `RIFF`, but `riff_size + 8` falls short of the file length | `riff_size + 8`, where raw MP3 data begins |
 
-The two wrapped forms are discriminated differently and it is worth being precise about which is which. The SFX form is caught by the *absence* of `RIFF` at the start, not by any magic of its own. The MP3 form *does* start with `RIFF` and passes a naive check -- what gives it away is **arithmetic, not a signature**: `riff_size + 8` lands short of the file's end, and the payload starts exactly there. A reader that trusts the `RIFF` tag and stops will hand the wrapper to a decoder and call the actual audio padding.
+#### Telling the two wrapped forms apart
+
+They are discriminated differently, and it is worth being precise about which is which. The SFX form is caught by the *absence* of `RIFF` at the start, not by any magic of its own. The MP3 form *does* start with `RIFF` and passes a naive check -- what gives it away is **arithmetic, not a signature**: `riff_size + 8` lands short of the file's end, and the payload starts exactly there. A reader that trusts the `RIFF` tag and stops will hand the wrapper to a decoder and call the actual audio padding.
 
 Every shipping example declares a `riff_size` of 50, putting the payload at byte 58, and it is tempting to treat 58 as the rule. It is not: the engine computes the offset rather than assuming it, so a wrapper of any other size resolves correctly for the engine and wrongly for a reader that hardcoded the observed value.
+
+#### What the engine actually tests
 
 > [!IMPORTANT]
 > **The engine never checks `FF F3 60 C4`, and its test is negative**
@@ -36,6 +40,8 @@ Every shipping example declares a `riff_size` of 50, putting the payload at byte
 >
 > Keying on the four-byte prefix instead is stricter than the engine and refuses wrapped files it accepts. Rakata's reader applies the engine's own test: no `RIFF` at the start, `RIFF` at `0x1D6`. Its writer still emits the prefix, deliberately, because every file that takes this form carries exactly the same block and other tools do key on it even though the game does not.
 
+#### The 470-byte prefix
+
 > [!NOTE]
 > **The 470-byte prefix is three MP3 frames, which is why it is 470 bytes**
 > The engine skips the block, but a writer still has to produce it, so it is worth saying what it is rather than leaving it as an opaque run. It is fixed: byte for byte identical in every wrapped file in a retail install, with no variation at all.
@@ -45,6 +51,8 @@ Every shipping example declares a `riff_size` of 50, putting the payload at byte
 > The wrapper is therefore an MP3 stub with a RIFF/WAVE file glued on behind it. What it was *for* is not established, and one specific explanation has been checked and did not hold: **neither `LAME` nor `Xing` appears anywhere in `swkotor.exe`**, so the stub is not boilerplate the game itself emits or recognises by name. That does not rule out an encoder having produced it upstream in BioWare's tooling; it rules out the game being the thing that put it there. What it means for a writer is that the block gets reproduced verbatim, and that the frame arithmetic is an independent check that a copy is intact: decode the three headers and the lengths have to land on `0x1D6`.
 >
 > **Where the form occurs.** Every file under `streamsounds/`, and some but not all of `streammusic/`. No `.wav` resource inside any archive takes this form, and nothing under `streamwaves/` does either -- those are all ordinary RIFF/WAVE. So "SFX" here is a shape a few directories use, not a property of the extension.
+
+#### Two things this page does not cover
 
 > [!NOTE]
 > **`BMU V1.0` is a third sub-format, and this manual does not document it**

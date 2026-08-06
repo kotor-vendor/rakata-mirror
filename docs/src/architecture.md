@@ -89,21 +89,19 @@ While we try to avoid deep cloning and heavy allocations behind the scenes, we d
 
 ### How 2DA Tables Reach a Decoded View
 
-Decoded views resolve file-native values against 2DA tables, which means something has to hand them a table. For a long time that something was `TwoDaCache` itself, and since the cache is `GameVfs`-backed, `rakata-generics` depended on `rakata-extract` to get it. That edge pointed backwards: generics is foundational and extract sits above it, so every consumer that only wanted to parse and resolve bytes got the whole VFS along for the ride.
+Decoded views resolve file-native values against 2DA tables, so something has to hand them a table. `resolve()` takes `&mut impl TwoDaSource`, and the three things that used to be one file live in three crates:
 
-The fix was to notice that `twoda_cache.rs` had three separable things fused into one file:
+| Concern | What it is | Crate |
+|---|---|---|
+| **Identity** | `TwoDaName`, `tables::*` -- which tables exist and what they are called | `rakata-core`, beside `ResourceType`. A 2DA parser has no business knowing `appearance.2da` exists. |
+| **Capability** | the `TwoDaSource` trait -- something can hand me a table by name | `rakata-formats`, the lowest crate that can name `&TwoDa` in the return type |
+| **Implementation** | `TwoDaCache`, `TwoDaCacheError` -- the VFS hands me tables and I remember them | `rakata-extract`, since the cache holds a `&GameVfs` |
 
-*   **Identity** -- what tables exist and what they are called: `TwoDaName`, `tables::*`. This is game-content knowledge of the same kind `ResourceType` carries, so it lives in `rakata-core`. A 2DA parser has no business knowing `appearance.2da` exists.
-*   **Capability** -- something can hand me a table by name: the `TwoDaSource` trait. It returns `&TwoDa`, so `rakata-formats` is the lowest crate that can name the return type. A home in core would need `core -> formats`, which would be a worse inversion than the one being fixed.
-*   **Implementation** -- the VFS hands me tables and I remember them: `TwoDaCache`, `TwoDaCacheError`. The cache holds a `&GameVfs`, and nothing below extract knows what a VFS is, so this stays in `rakata-extract`.
+Generics needs identity and capability, not implementation, so **`rakata-extract` appears nowhere in the generics manifest**, dev-dependencies included. Tests spanning both crates live in the `rakata` facade.
 
-Generics needs identity and capability. It never needed implementation; it was taking implementation in order to get the other two. `resolve()` now takes `&mut impl TwoDaSource`, and `rakata-extract` appears nowhere in the generics manifest -- not in `[dependencies]`, and not in `[dev-dependencies]` either. Tests that span both crates live in the `rakata` facade, which is the umbrella over all four members and the natural home for tests that cross them.
+`TwoDaSource::twoda` returns `Option<&TwoDa>` rather than a `Result`, because every consumer discarded the error. A caller that needs to tell "no such table" from "the bytes would not parse" asks the cache directly through its inherent method, which still carries the full `TwoDaCacheError`.
 
-`TwoDaSource::twoda` returns `Option<&TwoDa>` rather than a `Result`. Every consumer discarded the error, so an error type would have carried a variant nothing reads. A caller that genuinely needs to tell "no such table" from "the bytes would not parse" asks the cache directly through its inherent method, which still carries the full `TwoDaCacheError`.
-
-`rakata-lint` also depends on `rakata-extract`, but **not** under the same rule, and the two should not be cited together. Lint is a leaf: nothing depends on it, so a concrete dependency propagates to nobody and there is nothing to revisit. Generics is foundational, and that is the whole reason its case stayed open long after it was first flagged. Weigh this kind of call by where the crate sits in the graph, not by whether the edge looks tidy in isolation.
-
-One process note worth keeping. This was flagged as an architectural error once and correctly deferred, on the grounds that every real consumer already depended on `rakata-extract` anyway, so building the trait then would have been the speculative abstraction the rest of this guide warns against. The deferral named a condition to revisit on. That condition quietly came and went and nothing prompted anyone to look, because a trigger only works if something is watching it. The second time it came up it became a ticket instead.
+**`rakata-lint` also depends on `rakata-extract`, and that is not the same call.** Lint is a leaf, so a concrete dependency propagates to nobody. Generics is foundational, so its dependencies reach everything above it. Weigh this by where a crate sits in the graph rather than by whether the edge looks tidy on its own.
 
 ### Tracing & Telemetry
 

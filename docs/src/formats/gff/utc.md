@@ -78,6 +78,7 @@ A creature serialized into a save game carries live runtime state that a static 
 | Field(s) | Meaning | Read on the `.utc` blueprint path too? |
 |---|---|---|
 | `CurrentHitPoints` | Live current HP. | Yes -- unconditional single read site, no `UseTemplates`-style gate. Absent-field default is derived from `HitPoints` (see below), not carried over from any prior "current HP" state. |
+| `HitPoints` | The HP pool `CurrentHitPoints` derives from. | Yes -- unconditional, carrying over the object's own hit points. **That carry-over bottoms out at `1`:** the object constructor sets hit points to `1` before any GFF field is read, so a blueprint omitting `HitPoints` produces a creature on one hit point, and one omitting both fields produces one on one current hit point too. |
 | `MaxHitPoints` | Computed HP ceiling. | No. Confirmed exhaustively: the field-name string has exactly two cross-references in the whole binary, both writers (`SaveStats`, `SaveCharGenCreature`). Zero readers anywhere -- genuinely write-only, matching the already-documented "recomputed, not restored" rule below. |
 | `PregameCurrent` | Nominally a current-HP mirror. | No. Same exhaustive check: exactly two references, both writers, zero readers, on any path. |
 | `ForcePoints` | Live Force-point pool. | Yes -- unconditional, carries over the object's own constructed value (`0`) when absent. |

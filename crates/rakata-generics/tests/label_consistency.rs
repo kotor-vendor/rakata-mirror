@@ -528,7 +528,15 @@ const DIVERGENT: &[Divergence] = &[
 ///
 /// Not pinned, because nothing has contradicted the single opinion and
 /// asserting it would record an unverified claim as a checked one.
-const UNOPPOSED: usize = 111;
+///
+/// This count grows for two opposite reasons and the assertion below cannot
+/// tell them apart. A schema gaining a copy nobody looked at is drift. The
+/// *first* copy of a previously-silent label being examined is progress, and it
+/// necessarily moves that label out of [`NONE_EXAMINED`] and into this bucket.
+/// So a failure here is a prompt to check which happened, not a verdict that
+/// something went wrong. Raising it alongside a deletion from `NONE_EXAMINED`
+/// is the progress case.
+const UNOPPOSED: usize = 112;
 
 /// Labels with several copies and no opinion on any of them.
 ///
@@ -556,7 +564,6 @@ const NONE_EXAMINED: &[&str] = &[
     "GroundPile:BYTE",
     "Gun_Banks:List",
     "HighlightHeight:FLOAT",
-    "HitPoints:SHORT",
     "Hit_Points:DWORD",
     "IsChild:BYTE",
     "IsPC:BYTE",

@@ -304,7 +304,8 @@ impl Default for Utc {
             charisma: 0,
             current_hp: 0,
             max_hp: 0,
-            hp: 0,
+            // The engine's object constructor holds 1 here, not 0.
+            hp: 1,
             fp: 0,
             max_fp: 0,
             not_reorienting: false,
@@ -522,7 +523,9 @@ impl Utc {
             charisma: get_u8(root, "Cha").unwrap_or(0),
             current_hp: get_i16(root, "CurrentHitPoints").unwrap_or(0),
             max_hp: get_i16(root, "MaxHitPoints").unwrap_or(0),
-            hp: get_i16(root, "HitPoints").unwrap_or(0),
+            // Not 0. The object constructor sets hit points to 1 before any
+            // GFF field is read, so an absent HitPoints leaves a creature on 1.
+            hp: get_i16(root, "HitPoints").unwrap_or(1),
             fp: get_i16(root, "CurrentForce").unwrap_or(0),
             max_fp: get_i16(root, "ForcePoints").unwrap_or(0),
             not_reorienting: get_bool(root, "NotReorienting").unwrap_or(false),
@@ -1973,9 +1976,11 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "HitPoints",
                 expected_type: GffType::Int16,
-                life: FieldLife::Unexamined,
+                life: FieldLife::Live(
+                    "utc.md: read on the stats path, and traced past the carry-over to its origin",
+                ),
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Constructed(DefaultValue::Int16(1), "utc.md: the read carries over the object's current hit points, and the object constructor sets that to 1 before any GFF field is read, so a blueprint omitting this leaves the creature on 1 hit point"),
                 children: None,
                 constraint: None,
             },
@@ -1991,9 +1996,11 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "CurrentHitPoints",
                 expected_type: GffType::Int16,
-                life: FieldLife::Unexamined,
+                life: FieldLife::Live(
+                    "utc.md: read on the stats path, immediately after HitPoints",
+                ),
                 required: false,
-                absent: AbsentDefault::NotAConstant("utc.md: sibling-derived rather than carried over independently, so no literal describes the absent case; CurrentHitPoints derives from HitPoints"),
+                absent: AbsentDefault::NotAConstant("utc.md: derives from whatever HitPoints resolved to, so no literal describes it in general; where HitPoints is also absent the chain bottoms out at the constructor's 1"),
                 children: None,
                 constraint: None,
             },

@@ -14,9 +14,9 @@ When you add a new format, include:
 
 Reference a fixture with `concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/name.ext")` rather than a path relative to the source file, so moving the file does not break it.
 
-### What the rest of this page concluded
+## The short version
 
-Most of this page is a catalogue of checks that ran, passed, and proved nothing. Those are worth reading when one bites you. Their conclusions are collected here so that you do not have to have read them first, each linking to the case that earned it.
+Every rule below came out of a check in this repository that ran, passed and proved nothing. Each links to the case that produced it, worth reading when one of them bites you.
 
 *   **Make a check prove it arrived.** Count what it examined and assert the count is not zero. A filter matching nothing reports success. See [the test never reaches what it checks](#the-test-never-reaches-what-it-checks).
 *   **A generated fixture exercises only what its generator produced.** Child fields it does not build, lists it leaves empty and branches it does not select are all outside the test's reach, and none of them look like gaps from inside it. Same section.
@@ -36,9 +36,7 @@ Most of this page is a catalogue of checks that ran, passed, and proved nothing.
 
 ## Ask what a count counted
 
-This section is about a number that is wrong in a way nobody notices, because the arithmetic is right and the population is not.
-
-Three counts in one audit needed a whole category subtracted after the fact.
+A count can be wrong while its arithmetic is right, because the error is in the population. Three counts in one audit needed a whole category subtracted after the fact.
 
 *   **275 agreeing labels became 114.** A label with copies in several schemas was counted as agreeing when its copies matched. But 117 labels had exactly one copy anybody had examined, and 44 had none. Nothing contradicted them because nothing had an opinion, and "agrees" is not a property a single voice can have.
 *   **93 unconditionally-written fields became 83.** Ten had been given a write-site condition earlier in the same session.
@@ -46,7 +44,7 @@ Three counts in one audit needed a whole category subtracted after the fact.
 
 The shared cause: **the inflating members were structurally unable to exhibit the property being counted.** You cannot agree without an opinion, cannot be unconditional if you are conditional, cannot constrain a merge if you never write. In each case the measure looked at the label and the property lived at the label *and its context*.
 
-The third was predicted from the first two and then confirmed, which is the only reason it is stated as a pattern rather than three anecdotes. It is not a law; it is three-for-three, and the fourth is worth checking rather than assuming.
+The third of those was predicted from the first two before it was found. That is what makes it a pattern worth applying rather than three anecdotes, and it is three-for-three rather than a law: check the fourth.
 
 ### Recompute derived properties after subsetting
 
@@ -70,7 +68,7 @@ The records were good and none of them were reachable from where the question go
 
 ## What to ask when a check reports something
 
-A test that passes has not necessarily checked anything, and a test that fails has not necessarily found anything. Six failure modes come up often enough in this codebase to be worth naming, and they are grouped by what you are looking at when you meet one rather than by what is wrong underneath.
+A test that passes has not necessarily checked anything, and a test that fails has not necessarily found anything. Six failure modes come up often enough here to be worth naming, sorted by what you are looking at when you meet one.
 
 ### It passed, and you want to know whether that means anything
 
@@ -131,7 +129,7 @@ When a check built on documentation disagrees with the code, the documentation d
 
 ### It found something and a comment explains it away
 
-A check that repeats the code's mistake, one that never reaches its subject, and one that acquires a blind spot all describe a check that could not have found the problem. This one describes a check that did find it, said so on every run for months, and was overruled by a comment.
+The three modes above all describe a check that could not have found the problem. This one found it, said so on every run for months, and was overruled by a comment.
 
 `validate gff` compares the typed views against the vanilla corpus in both directions: labels real files carry that no view models, and labels a view writes that appear in no file. `Repos_Posy` sat in the first list and `Repos_PosY` in the second. That is one field being read under one spelling and written under another, reported twice from two angles. The tool's own module documentation named the pair and explained it as the label-normalization policy working as intended, so the entry read as expected output rather than as a finding. Every container item this library wrote lost its grid position for as long as that note stood.
 
@@ -157,7 +155,7 @@ This one was caught immediately because it was total: all fifteen labels in the 
 
 ### It passed, and the pass counted the arrival
 
-*The test never reaches what it checks* is about a check that never arrives. This one arrives, counts the arrival, and then compares nothing, because the entry it reached opts out.
+Unlike [the test that never reaches what it checks](#the-test-never-reaches-what-it-checks), this one arrives, counts the arrival, and then compares nothing, because the entry it reached opts out.
 
 `FieldSchema::absent` records what the engine holds for a missing field, and the reader guard compares each reader's fallback against it. Entries carrying `Unexamined` are skipped, deliberately: nobody has read the page, so there is no constant to compare and failing them would report unread pages as reader defects.
 
@@ -175,4 +173,4 @@ Reintroduce the defect, run the test, and confirm the assertion you expected is 
 
 When a check depends on two things, break each one separately. A grouping keyed on both a field's path and its reason had to fail differently for each half; that is what made the key defensible rather than merely plausible.
 
-None of this argues for writing more tests. It argues for knowing what the ones you have looked at.
+None of this argues for writing more tests. It argues for knowing what the ones you have have actually looked at.

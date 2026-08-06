@@ -261,7 +261,7 @@ The minimap exploration state, bypassed entirely on a fresh load and read only f
 
 #### `CameraList`
 
-Read by `LoadPlaceableCameras` (already documented above for its 51-entry rejection limit). `Position` defaults to the literal zero vector `(0, 0, 0)` and `Orientation` to the literal identity quaternion (`w=1, x=0, y=0, z=0` -- see [Vector4's on-disk component order](index.md) for which array slot `w` actually occupies), both unconditional -- the read helpers always populate the field from either the GFF data or the supplied default, and the loader never branches on which one it got. 
+Modelled as `GitCamera` entries. Read by `LoadPlaceableCameras` (already documented above for its 51-entry rejection limit). `Position` defaults to the literal zero vector `(0, 0, 0)` and `Orientation` to the literal identity quaternion (`w=1, x=0, y=0, z=0` -- see [Vector4's on-disk component order](index.md) for which array slot `w` actually occupies), both unconditional -- the read helpers always populate the field from either the GFF data or the supplied default, and the loader never branches on which one it got. 
 
 Absence of either field doesn't drop the camera entry; it's always kept and registered, with each field defaulting independently. No presence-chain abort exists in this loop beyond the already-documented 51-entry count cap. 
 

@@ -122,7 +122,7 @@ Each event is a single `ResRef` field naming a compiled script (`.ncs`) the engi
 
 ### Save-only state
 
-`Mod_PlayerList`, `Mod_Tokens`, `VarTable`, the `EventQueue` and the id counters are read only when the engine mounts a module out of a loaded `.sav`. In a static module they are skipped entirely.
+`Mod_PlayerList`, `Mod_Tokens`, `VarTable`, the `EventQueue` and the id counters sit inside the loader's `is_save_game` block, so they are read only when the engine mounts a module out of a loaded `.sav`. In a static module they are skipped entirely.
 
 Two rules cover the whole block.
 
@@ -172,7 +172,7 @@ The `ObjectId` inside this list is read only under the save-game gate, defaultin
 
 #### Runtime id counters
 
-`Mod_NextCharId0`/`1`, `Mod_NextObjId0`/`1` and `Mod_Effect_NxtId` persist the engine's id allocators so a resumed session keeps handing out fresh ids. All five read with a literal `0` default and are written only by `SaveModuleIFOStart`.
+`Mod_NextCharId0`, `Mod_NextCharId1`, `Mod_NextObjId0`, `Mod_NextObjId1` and `Mod_Effect_NxtId` persist the engine's id allocators so a resumed session keeps handing out fresh ids. All five read with a literal `0` default and are written only by `SaveModuleIFOStart`.
 
 **None of them writes onto the module object.** The four id fields write into fixed offsets on the engine's shared global object-id allocator, reached through `CServerExoApp::GetObjectArray`, and `Mod_Effect_NxtId` writes a global symbol.
 

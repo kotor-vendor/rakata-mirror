@@ -68,7 +68,7 @@ A `ModelVariation` of `0` is forced to `1` on load, so an item always has visibl
 
 `BodyVariation` is dead by the strongest test available: **no `ReadField*` or `GetFieldByLabel` call for the label exists anywhere in `LoadDataFromGff`**, confirmed by reading the function in full. It is not "read and ignored" the way some legacy fields are. The string appears only in `SaveItem`, serializing a value that came from elsewhere.
 
-That elsewhere is `baseitems.2da`, in the `model_type == 1` block that also gates `TextureVar`, and it overwrites whatever a `.uti` supplies. `TextureVar` is bypassed entirely unless the base type is model type 1.
+The item's `body_var` member is populated from `baseitems.2da` instead, in the `model_type == 1` block that also gates `TextureVar`, and that overwrites whatever a `.uti` supplies. `TextureVar` is bypassed entirely unless the base type is model type 1.
 
 #### `Dropable` and `Pickpocketable` cannot carry their constructed value
 

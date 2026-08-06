@@ -90,15 +90,15 @@ While we try to avoid deep cloning and heavy allocations behind the scenes, we d
 
 ### How 2DA Tables Reach a Decoded View
 
-Decoded views resolve file-native values against 2DA tables, so something has to hand them a table. `resolve()` takes `&mut impl TwoDaSource`, and the three things that used to be one file live in three crates:
+Decoded views resolve file-native values against 2DA tables, so something has to hand them a table. `resolve()` takes `&mut impl TwoDaSource`, and the three concerns that `twoda_cache.rs` once fused into one file live in three crates:
 
 | Concern | What it is | Crate |
 |---|---|---|
 | **Identity** | `TwoDaName`, `tables::*` -- which tables exist and what they are called | `rakata-core`, beside `ResourceType`. A 2DA parser has no business knowing `appearance.2da` exists. |
-| **Capability** | the `TwoDaSource` trait -- something can hand me a table by name | `rakata-formats`, the lowest crate that can name `&TwoDa` in the return type |
+| **Capability** | the `TwoDaSource` trait -- something can hand me a table by name | `rakata-formats`, the lowest crate that can name `&TwoDa` in the return type. Core would need `core -> formats`, a worse inversion than the one being fixed. |
 | **Implementation** | `TwoDaCache`, `TwoDaCacheError` -- the VFS hands me tables and I remember them | `rakata-extract`, since the cache holds a `&GameVfs` |
 
-Generics needs identity and capability, not implementation, so **`rakata-extract` appears nowhere in the generics manifest**, dev-dependencies included. Tests spanning both crates live in the `rakata` facade.
+Generics needs identity and capability, not implementation, so **`rakata-extract` appears nowhere in the generics manifest**, neither in `[dependencies]` nor `[dev-dependencies]`. Tests spanning both crates live in the `rakata` facade.
 
 `TwoDaSource::twoda` returns `Option<&TwoDa>` rather than a `Result`, because every consumer discarded the error. A caller that needs to tell "no such table" from "the bytes would not parse" asks the cache directly through its inherent method, which still carries the full `TwoDaCacheError`.
 

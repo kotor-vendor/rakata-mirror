@@ -97,7 +97,7 @@ So an absent `CustomScriptId` or `AreaPoints` carries over whatever was already 
 
 Nothing stops a script calling `GetUserDefinedEventNumber()` on an encounter *outside* such a handler, before any event has fired since the object was constructed or loaded. The script then reads whatever sits there, GFF-loaded or heap garbage, and that value can flow into script comparisons, switches or indexing. **That is a live correctness hazard.**
 
-**`AreaPoints` is scratch space.** `TallyEnemyRadiusPoints` and `CalculateSpawnPool`, both part of the spawn-pool difficulty math, fully overwrite it before reading it back on every path traced, so garbage on absence is inert.
+**`AreaPoints` is scratch space.** `CSWSEncounter::TallyEnemyRadiusPoints` and `CalculateSpawnPool`, both part of the spawn-pool difficulty math, fully overwrite it before reading it back on every path traced, so garbage on absence is inert.
 
 > [!NOTE]
 > One condition left open: whether `CalculateSpawnPool` can run before the encounter has an assigned area, which is what `TallyEnemyRadiusPoints`' own zeroing write is gated on. Static analysis could not settle it. If that path exists, `AreaPoints` reads as garbage there too.

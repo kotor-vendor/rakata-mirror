@@ -74,27 +74,37 @@ Across the corpus the attested values are `2` at the panel root, `4` through `8`
 
 ### Field results
 
-**`ALIGNMENT` packs two axes into one number rather than listing combinations.** Every value in the files -- `9`, `10`, `12`, `17`, `18`, `20`, `34` -- splits into exactly one horizontal bit out of `{1, 2, 4}` plus exactly one vertical bit out of `{8, 16, 32}`, and the engine has separate horizontal-only and vertical-only alignment setters sitting beside the combined one. The loader passes the whole number along without touching it, so *(provenance: **inferred**)* the split comes from the shape of the values and those setters, not from watching something take it apart. Defaults vary by control: `0x12` on images, `9` on text.
+#### `ALIGNMENT`
 
-**`TEXT/STRREF` and `TEXT/TEXT` are alternatives, and no shipped control uses both.** Both labels exist and both are populated across the install, which makes it look as though a writer has to know which one wins. Reading them per control rather than per file settles it: of the `TEXT` structs in every `.gui` shipped, some carry a live `STRREF`, some carry a non-empty `TEXT` string, most carry neither, and **none carries both**. So the precedence question is not merely undocumented, it is unexercised -- there is no shipped file whose behaviour would reveal an answer.
+**It packs two axes into one number rather than listing combinations.** Every value in the files -- `9`, `10`, `12`, `17`, `18`, `20`, `34` -- splits into exactly one horizontal bit out of `{1, 2, 4}` plus exactly one vertical bit out of `{8, 16, 32}`, and the engine has separate horizontal-only and vertical-only setters beside the combined one. The loader passes the whole number along untouched, so *(provenance: **inferred**)* the split comes from the shape of the values and those setters. Defaults vary by control: `0x12` on images, `9` on text.
 
-For a writer that is the practical rule: populate one. A localized string goes in `STRREF`, a literal goes in `TEXT`, and setting both puts the file outside anything the game's own data does. Which one the engine would prefer is on the [reverse-engineering queue](../index.md#provenance).
+#### `TEXT/STRREF` and `TEXT/TEXT`
 
-**`ROTATESTYLE` gives you four fixed angles, and only when `ROTATE` is missing.** Write a `ROTATE` float and the angle you gave wins outright, with `ROTATESTYLE` never read at all. Where it is read, `0`, `1`, `2` and `3` mean 0, 90, 180 and 270 degrees, and anything else leaves the rotation wherever `ROTATE` defaulted. Every shipped file holds `0`, so this one comes from the code rather than the data.
+**They are alternatives, and no shipped control uses both.** Both labels are populated across the install, which makes it look as though a writer must know which wins. Per control rather than per file: some `TEXT` structs carry a live `STRREF`, some a non-empty `TEXT` string, most neither, and **none carries both**. The precedence question is not merely undocumented, it is unexercised.
 
-**`ROTATE` is in degrees, and the two fields are what prove it.** The float is stored into the image's angle with no unit conversion anywhere on the path. `ROTATESTYLE`, read only when `ROTATE` is absent, writes **the same** angle field using the literal values `0.0`, `90.0`, `180.0` and `270.0`. Since those are unambiguously degrees and nothing scales between the two paths, `ROTATE` sharing the destination settles the unit by construction rather than by the usual assumption that an angle in a file format is degrees.
+**Populate one.** A localized string goes in `STRREF`, a literal in `TEXT`. Setting both puts the file outside anything the game's own data does, and which one the engine would prefer is on the [reverse-engineering queue](../index.md#provenance).
 
-**`FLIPSTYLE` is treated as bits no matter what you write in it.** The loader masks it into a four-bit slot of the image's flag word, which is true of the code itself rather than of the values that happen to ship. Shipped files hold `0`.
+#### `ROTATE` and `ROTATESTYLE`
 
-**`DRAWSTYLE`** is read and passed along whole, with nothing masking or splitting it, and it is `0` in every file. Nothing here says whether it is a list of options or a set of bits.
+**`ROTATE` wins outright where it is present**, and `ROTATESTYLE` is never read at all. Where `ROTATESTYLE` is read, `0`, `1`, `2` and `3` mean 0, 90, 180 and 270 degrees, and anything else leaves the rotation wherever `ROTATE` defaulted. Every shipped file holds `0`, so this comes from the code rather than the data.
 
-**`Obj_ParentID` really does wire controls together.** The shared control loader reads it as an `INT` defaulting to `-1`, and where it is anything else it looks up another control in the same panel by numeric `ID` and attaches the two as parent and child. The `-1` is an ordinary [equality sentinel](../sentinels.md), compared as a signed value. Most files carry it.
+**`ROTATE` is in degrees, and the pairing is what proves it.** The float is stored into the image's angle with no unit conversion anywhere on the path, and `ROTATESTYLE` writes **the same** field using the literals `0.0`, `90.0`, `180.0` and `270.0`. Those are unambiguously degrees and nothing scales between the two paths, so the shared destination settles the unit by construction rather than by the usual assumption about angles in a file format.
+
+#### `FLIPSTYLE` and `DRAWSTYLE`
+
+**`FLIPSTYLE` is treated as bits whatever you write in it.** The loader masks it into a four-bit slot of the image's flag word, which is true of the code rather than of the values that ship. Shipped files hold `0`.
+
+**`DRAWSTYLE`** is read and passed along whole, with nothing masking or splitting it, and is `0` in every file. Whether it is a list of options or a set of bits is not established.
+
+#### `Obj_ParentID`, and the three labels beside it
+
+**`Obj_ParentID` really does wire controls together.** The shared control loader reads it as an `INT` defaulting to `-1`, and where it is anything else it looks up another control in the same panel by numeric `ID` and attaches the two as parent and child. The `-1` is an ordinary [equality sentinel](../sentinels.md), compared as signed. Most files carry it.
 
 > [!IMPORTANT]
-> **`Obj_Locked`, `Obj_Parent` and `Obj_Layer` are toolset bookkeeping, and this is the strong claim rather than the weak one**
-> Search the whole executable and you find `Obj_ParentID` and not one of the other three. The engine's GFF readers are handed a field name as a literal string, so a label that appears nowhere in the executable can never be asked for on any path at all. That is the strong form set out under [the standard of evidence](../../internals/unread_fields.md#the-standard-of-evidence): not "we found no reader" but "no reader can exist".
+> **No reader can exist for `Obj_Locked`, `Obj_Parent` or `Obj_Layer`**
+> Search the whole executable and you find `Obj_ParentID` and not one of the other three. The engine's GFF readers take a field name as a literal string, so a label appearing nowhere in the executable can never be asked for on any path. That is the strong form set out under [the standard of evidence](../../internals/unread_fields.md#the-standard-of-evidence).
 >
-> `Obj_Locked` is in every single file, which is worth saying out loud, because a field that universal looks important. It is what the toolset writes every time and what the engine has no name for.
+> `Obj_Locked` is in every single file, which is worth saying because a field that universal looks important. It is what the toolset writes every time and what the engine has no name for.
 
 ### What the files look like
 

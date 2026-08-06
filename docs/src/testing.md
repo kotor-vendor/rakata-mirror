@@ -68,13 +68,9 @@ The records were good and none of them were reachable from where the question go
 
 ## What to ask when a check reports something
 
-A test that passes has not necessarily checked anything, and a test that fails has not necessarily found anything. Six failure modes come up often enough here to be worth naming, sorted by what you are looking at when you meet one.
+A test that passes has not necessarily checked anything, and a test that fails has not necessarily found anything. Six failure modes come up often enough here to be worth naming, sorted by what you are looking at when you meet one. **The first three all produce a pass that looks exactly like a real one.**
 
-### It passed, and you want to know whether that means anything
-
-Three modes produce a pass that looks exactly like a real one.
-
-#### The test repeats the code's mistake
+### The test repeats the code's mistake
 
 If you write a test from the same understanding that produced the implementation, it confirms the two agree. It does not confirm either is right.
 
@@ -88,7 +84,7 @@ They do not disagree, and that is not what the fixtures showed. Across a local c
 
 **A corpus too small to contain a counter-example cannot distinguish a relationship from a constant**, and the reading that assumes a relationship is the one that then justifies ignoring a field.
 
-#### The test never reaches what it checks
+### The test never reaches what it checks
 
 The test runs, reports success, and never touches its subject. To catch this, make the test prove it got somewhere rather than prove it found nothing wrong. Count what it examined and assert that count is not zero.
 
@@ -101,11 +97,11 @@ These all shipped:
 *   A check written to catch skipped levels built its input with `Default::default()`, whose lists are empty, so it stopped above every level it existed to cover.
 *   A coverage check on `Git` built its input from the schema, which filled `UseTemplates` with an arbitrary non-zero value. That flag selects between two forms of the file, so every run took the same branch and the seven `Saved*` types were never called.
 
-##### A fork taken one way leaves no trace
+#### A fork taken one way leaves no trace
 
 The last of those deserves care, because unlike the others it leaves no trace: nothing is missing, nothing is empty, and the walk completes normally. It goes one way at a fork, and the other way is invisible.
 
-##### A generated fixture reaches only what its generator built
+#### A generated fixture reaches only what its generator built
 
 Three of these share a cause worth stating on its own. **A generated fixture exercises only what its generator produced.** Child fields it does not build, lists it leaves empty, and branches it does not select are all outside the test's reach, and none of them look like gaps from inside the test.
 
@@ -115,17 +111,17 @@ Two more cases go further than that, and each needed its own fix.
 
 The first fix for that one kept the loop and still passed. It declared the label on four types and asserted both branches were produced, but the assertion was satisfied by any one type, so reverting a single declaration left three siblings covering for it. When a check runs over several subjects, breaking one subject has to fail it; breaking the set is a weaker test than it looks.
 
-##### The data the check compares is not there
+#### The data the check compares is not there
 
 This one is not a skip at all, which is why it is the hardest to see. The walk completes, the schema declares its children, every path is visited, and nothing is passed over illegitimately. A check comparing a type's `Default` against the values the engine's constructor holds reached a nested block through its parent, and the parent's field for that block is an `Option` that defaults to `None`. Nothing is written under it, so every path resolves to nothing, so there is nothing to compare, and having nothing to compare reads exactly like agreement. Six entries sat under it against a `Default` full of zeroes. **An optional container that defaults to absent hides its children from anything reaching them through the parent**, and the remedy is to check the child type directly rather than to make the parent write something it otherwise would not.
 
 It surfaced only because the check had been fixed and the fix was falsified anyway. Making the walk descend was necessary and did not help, and the second failed falsification is what pointed past the walk to the data.
 
-##### The probe changes one thing and the behaviour needs two
+#### The probe changes one thing and the behaviour needs two
 
  The same reader-defaults check drops one label at a time, which is the right unit for a fallback that fires on its own. A portrait falls back only when `Portrait` and `PortraitId` are both missing, so dropping either one left the other in the file and the read took a branch rather than its fallback. The declaration sat there being compared against nothing. A fallback with more than one precondition needs a test that removes all of them, and the reachable states are worth listing before trusting a probe that varies one input.
 
-#### The test acquires a blind spot it did not start with
+### The test acquires a blind spot it did not start with
 
 A test that repeats the code's mistake was wrong from the start. This one was independent and stopped being so, because each disagreement was settled in the code's favour.
 

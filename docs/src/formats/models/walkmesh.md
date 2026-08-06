@@ -70,7 +70,7 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 
 **The edge block has exactly one record per `-1` adjacency slot.** That holds in every walkmesh in `chitin.key` that carries adjacency data, with no exception, and every edge `index` field points inside the adjacency slot space. So the block is not a free-standing list: it is an annotation on precisely the edges where the mesh stops, saying which room lies beyond each one.
 
-##### Perimeters
+#### Perimeters
 
 > [!IMPORTANT]
 > **A perimeter is a run of edges, and the array holds where each run ends**
@@ -82,7 +82,7 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 >
 > **The block's length is not free.** The last entry must equal `edge_count`, so a mesh whose edges you have laid out already determines its own final perimeter value.
 
-##### Face ordering and `adjacency_count`
+#### Face ordering and `adjacency_count`
 
 > [!IMPORTANT]
 > **Walkable faces come first in the face array, and the adjacency index space depends on it**
@@ -106,7 +106,7 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 >
 > The bounds check is confirmed at the instruction level rather than inferred from file structure: the engine's adjacency lookup bounds-checks its entry against `face_count` while indexing an array sized by `adjacency_count`. Its caller separately checks a different index against `face_count` before indexing a `face_count`-sized array, which is correct, so this is one specific routine checking the wrong count rather than a general confusion about which count governs what.
 
-##### Transitions
+#### Transitions
 
 > [!WARNING]
 > **A non-sentinel `transition` is used as a room index with no bounds check**

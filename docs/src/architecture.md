@@ -142,7 +142,7 @@ This naturally splits into two audiences served by one storage layer:
 *   **Tools** (save editor, mod linter, format inspector) reach for the typed views. They want type-safe access to known fields and don't care about unmodelled bytes.
 *   **Engines or byte-fidelity workflows** (a future engine shim, a roundtrip auditor, anyone preserving toolset annotations) work directly with the raw `Gff` from `rakata-formats`. They own the staleness contract explicitly.
 
-##### What gets enumerated: the engine has to read it
+#### What gets enumerated: the engine has to read it
 
 "Model what's enumerated" only helps once you know what earns a place in the enumeration. The criterion is narrow on purpose:
 

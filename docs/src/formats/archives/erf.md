@@ -59,12 +59,12 @@ Note that `entry_count` governs both tables at once. The key table and the resou
 
 ### What the two ERF populations agree on
 
-Two sets of ERF archives have been read byte by byte, and they are worth naming because one of them is far narrower than "vanilla ERFs" suggests.
+Two sets of ERF archives have been read byte by byte. Naming them separately matters because one is much narrower than "vanilla ERFs" suggests.
 
-- **Shipped archives:** every `.mod` under `lips/`, plus `patch.erf`. Almost all of it is lip-sync data, so an invariant measured only here is really a statement about one content type.
+- **Shipped archives:** every `.mod` under `lips/`, plus `patch.erf`. Almost all lip-sync data, so an invariant measured only here describes one content type.
 - **Save archives:** every `SAVEGAME.sav` in a save corpus, plus the per-module ERFs nested inside them.
 
-Five invariants hold in both, which is what makes them worth relying on rather than an artefact of the lipsync archives being uniform:
+Five invariants hold in both:
 
 | Invariant | Shipped | Saves |
 |---|:-:|:-:|
@@ -74,37 +74,39 @@ Five invariants hold in both, which is what makes them worth relying on rather t
 | Key entry `resource_id` equals the entry's index | ● | ● |
 | Blocks tile with zero gaps and no tail | ● | ● |
 
-That fourth row is the whole answer to what `resource_id` means here, and it is worth stating plainly because the name is shared with [KEY](key.md#the-resource_id-bitmask) and the meaning is not. A KEY packs two numbers into that word, since a KEY entry has to say *which* archive as well as which entry. An ERF resolves inside itself, so there is no archive half to carry, and the field is just the entry's position in the two parallel tables -- the same `n` that already selects the row. It is redundant with the array index, and a writer emits it by counting.
+**`resource_id` here is the entry's own position, and it shares a name with [KEY](key.md#the-resource_id-bitmask)'s packed word without sharing its meaning.** A KEY entry has to say which archive as well as which entry, so it packs two numbers. An ERF resolves inside itself, leaving nothing to pack: the field is the same `n` that already selects the row. A writer emits it by counting.
 
-> [!NOTE]
-> **The localized string block is a scope statement, not a hole**
-> The entry layout inside that block is undocumented here, and it stays undocumented because nothing in either population carries one: `localized_string_count` and `localized_string_size` are both zero in every shipped archive and every save archive, at both nesting levels.
->
-> The claim is falsifiable and has survived the test that would break it: a save carrying a populated block would overturn it, and none does. So the gap spans both producers rather than one, and a writer emitting a description has nothing to work from.
->
-> Also invariant across the save archives: `localized_strings_offset` and `keys_offset` are both `160`. With the block empty they name the same byte, so a reader deriving the key table by adding `localized_string_size` to the string offset gets the right answer for the wrong reason and will break on the first archive that populates one.
+## Quirks
 
-> [!IMPORTANT]
-> **`build_year` and `build_day` are unread on load and actively written on save**
-> The audit below folds both into the engine's unread set, which is true of the loader and misleading about the format. Every save archive carries a real date in them: `build_year` as years since 1900, spanning several actual years across a save corpus, and `build_day` as a genuine day-of-year taking many distinct values.
->
-> So "the engine never reads it" and "a writer may leave it zero" are different claims, and only the first is established. `description_strref` is the one field in that group that really is zero everywhere.
->
-> This is the general rule in one field: [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out) sets out the four cases, and these two are the one where something outside the traced loader consumes the value.
+Five things about this format surprise people, and each of them changes what a reader or a writer has to do.
 
-> [!NOTE]
-> **The blank block some `.mod` files carry**
-> A `.mod` archive may include an extra unused block sitting between the key table and the resource table, left behind by older tooling. Because both tables are located by their own header offsets rather than by following on from each other, a reader that trusts those offsets handles the padded and unpadded variants without noticing the difference. One that assumes the tables are adjacent will read garbage.
+### A `.sav` file does not contain `SAV ` magic
 
-> [!WARNING]
-> **A `.sav` file does not contain `SAV ` magic**
-> The extension and the signature come apart here, and conflating them produces a file the engine refuses. A save archive is an ERF-family container with **`MOD `** in its `file_type` field, as the [save page](../save/index.md) records independently. There is no validation branch for a `SAV ` signature anywhere in the loader, so a file carrying one is not a save the engine reads leniently -- it is a file that fails. Rakata accepts `SAV ` magic in compatibility mode only, for inspecting whatever produced such a file, and never emits it.
->
-> The claim is measured rather than reasoned from the loader alone: every `SAVEGAME.sav` in a save corpus and every per-module ERF nested inside them carries `MOD ` with version `V1.0`, without exception at either level.
+The extension and the signature come apart, and conflating them produces a file the engine refuses. A save archive is an ERF-family container carrying **`MOD `** in `file_type`, as the [save page](../save/index.md) records independently. No validation branch for a `SAV ` signature exists anywhere in the loader, so such a file is not read leniently, it fails.
 
-> [!NOTE]
-> **`V1.1` exists but KotOR will not touch it**
-> The version field has a second value in the wild, `V1.1`, from later Aurora-family games. The KotOR engine validates for `V1.0` exactly and rejects anything else, so a `V1.1` archive is not a KotOR archive no matter what its extension says. Rakata's strict reader matches the engine and takes `V1.0` only; its compatibility mode accepts `V1.1` as well, which is there for inspecting foreign archives rather than for producing anything the game will load.
+Measured, not reasoned from the loader: every `SAVEGAME.sav` in a save corpus and every per-module ERF inside them carries `MOD ` with version `V1.0`, at both levels.
+
+Rakata accepts `SAV ` magic in compatibility mode only, for inspecting whatever produced such a file, and never emits it.
+
+### `build_year` and `build_day` are written on save and unread on load
+
+The audit below folds both into the engine's unread set. That is true of the loader and misleading about the format: every save archive carries a real date, `build_year` as years since 1900 and `build_day` as a day-of-year, both taking many distinct values across a save corpus.
+
+So "the engine never reads it" and "a writer may leave it zero" are different claims here, and only the first is established. These are the case in [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out) where something outside the traced loader consumes the value. `description_strref` is the one field in the group that really is zero everywhere.
+
+### The localized string block has no documented entry layout
+
+Nothing in either population carries one. `localized_string_count` and `localized_string_size` are zero in every shipped archive and every save archive, at both nesting levels, so the gap spans both producers and a writer emitting a description has nothing to work from.
+
+One trap follows. `localized_strings_offset` and `keys_offset` are both `160` across the save archives, and with the block empty they name the same byte. A reader deriving the key table by adding `localized_string_size` to the string offset gets the right answer for the wrong reason, and breaks on the first archive that populates one.
+
+### Some `.mod` files carry a blank block
+
+An extra unused block sits between the key table and the resource table in some archives, left behind by older tooling. Both tables are located by their own header offsets rather than by following on from each other, so a reader that trusts those offsets handles the padded and unpadded variants alike. One that assumes the tables are adjacent reads garbage.
+
+### `V1.1` exists and KotOR will not touch it
+
+The version field has a second value in the wild, `V1.1`, from later Aurora-family games. The KotOR engine validates for `V1.0` exactly, so a `V1.1` archive is not a KotOR archive whatever its extension says. Rakata's strict reader matches the engine; its compatibility mode accepts `V1.1` for inspecting foreign archives, not for producing anything the game loads.
 
 ## Engine Audits & Decompilation
 

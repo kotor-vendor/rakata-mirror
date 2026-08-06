@@ -116,26 +116,93 @@ Each event is a single `ResRef` field naming a compiled script (`.ncs`) the engi
 > [!NOTE]
 > **NWM = NeverWinter Module.** `Mod_IsNWMFile` marks a module as a `.nwm`-type module, a format the Odyssey engine inherited from BioWare's Aurora engine (the one behind Neverwinter Nights). When the flag is set, the engine pairs it with `Mod_NWMResName` and skips re-saving the area `ARE ` static into the module's save ERF. The skip is narrow: `SaveModuleFinish` gates the `ARE ` static write behind `is_nwm_file == 0`, while the `GIT` is written unconditionally in `SaveModuleInProgress`. So an NWM save still gets its dynamic `GIT`, just not a re-copied static `ARE `.
 
-#### Safe-State Injection (Save Games Only)
-Certain blocks of data inside the `.ifo` are deliberately evaluated *only* when the engine is mounting a module directly from a loaded `.sav` archive block.
+#### Save-only state
 
-> [!NOTE]
-> **No list in this format drops a partially-specified entry.** Across `Mod_Area_list`, `Mod_Expan_List`, `Mod_CutSceneList`, `Mod_PlayerList`, and `Mod_Tokens`, a struct entry missing one or more of its fields is always kept -- each missing field is independently defaulted to a literal (never carried over from a prior entry or a constructed value), and the entry itself is still appended. The only thing that can abort mid-list is a heap-allocation failure, which is an out-of-memory condition that terminates the entire `LoadModuleStart` call, not a per-entry skip.
+`Mod_PlayerList`, `Mod_Tokens`, `VarTable`, the `EventQueue` and the id counters are read only when the engine mounts a module out of a loaded `.sav`. In a static module they are skipped entirely.
 
-| Engine Target | Description |
-|---|---|
-| **Player / Mod Variables** | Structures like `Mod_PlayerList`, `Mod_Tokens`, `VarTable`, and the `EventQueue` are strictly bypassed unless natively evaluated under `is_save_game` conditions. |
-| **`VarTable` Entries** | Read by `CSWSScriptVarTable::LoadVarTable`, from inside the `is_save_game` block. Each entry has `Name` (CExoString, empty string if absent), `Type` (DWORD, `0` if absent), and `Value`, whose read type is chosen by a switch on `Type`'s resolved value: `1` (INT) defaults to `0`, `2` (FLOAT) to `0.0`, `3` (CExoString) to empty, `4` (DWORD) to `0`, `5` a nested location struct with its own sub-field defaults. If `Type` itself resolves to `0` (its own absent default), none of the five cases match and the switch has no default arm -- the entry is silently a no-op. A completely separate, similarly-named mechanism exists on this same class hierarchy: `CSWVarTable::LoadVarTable` reads a distinct nested struct labelled `SWVarTable`, holding two capped lists (`BitArray`, max 3 entries; `ByteArray`, max 8 entries), each entry a single `Variable` field defaulting to `0`. Despite the near-identical function name, this is legacy bit/byte-var infrastructure, not the `VarTable` label documented above -- don't conflate the two when tracing either one. |
-| **An Entirely Absent List Container Is a Pure Skip, Not a Clear** | Checked independently across all four save-only list containers on this page: `Mod_PlayerList`'s own rebuild loop, `Mod_Tokens`, `VarTable`, and `SWVarTable` (both its `BitArray` and `ByteArray` sub-lists). None contains a separate call that clears or resets the corresponding in-memory list/table before its per-entry read loop -- each one simply resolves an empty/zero count when the field is absent, and the loop that would populate it never runs, leaving whatever the object already held (empty, on a freshly constructed module) untouched. `SavePlayers`' carry-forward pass is a different shape entirely (it assembles the *outgoing* save's `Mod_PlayerList` from the previous module's file, not an in-memory list already on the live object), so there's no in-memory state for it to clear either way. |
-| **`EventQueue` Entries** | Read by `CServerAIMaster::LoadEventQueue`, also from the `is_save_game` block; each element is handed to `CServerAIEventNode::LoadNode`, which reads five DWORD scalars -- `Day`, `Time`, `ObjectId`, `CallerId`, `EventId` -- each defaulting to a plain literal `0` if absent. `ObjectId` here is the one exception to this codebase's object-reference sentinel pattern: it genuinely defaults to `0`, not `0x7F000000`. The reason traces to the entry's allocation, not a deliberate choice: `CServerAIEventNode` is a plain, constructor-less struct, allocated fresh with a bare, unzeroed `operator new` immediately before `LoadNode` runs -- there's no constructor step to set a sentinel in the first place, so the read's own literal `0` is the *only* initialization the field ever receives. This differs in kind from every other object-reference field on this project's docs, all of which trace back to a real constructor that sets `0x7F000000` before an unrelated read-call literal can diverge from it (see [UTC's `LoadCreature` divergence](utc.md#cswscreature-owned-fields-constructed-defaults-and-a-mechanism-break)); here there's no constructor to diverge from at all. After `EventId` resolves, a large switch dispatches to type-specific `EventData` sub-struct loaders (effects, combat data, script situations) with their own nested defaults, not traced further here. |
-| **Player List Structure** | `Mod_PlayerList` (written by `SavePlayers`) holds one struct per party member: `Mod_CommntyName`, `Mod_IsPrimaryPlr` (BYTE), `Mod_FirstName` / `Mod_LastName` (localized), `ObjectId`, plus the member's full creature serialization (`SaveCreature`). Members not present in the active area are carried forward from the previous module's `Mod_PlayerList` rather than re-derived, so the roster persists across module transitions -- that carry-forward happens at the level of which members get rebuilt into the roster at all, not within an individual entry's own field reads. Within an entry that IS being (re)built, each node is placement-constructed empty first, so every field is an unconditional literal stamp on top of that: `Mod_CommntyName` defaults to an empty string, `Mod_FirstName`/`Mod_LastName` to empty localized strings, `Mod_IsPrimaryPlr` to `0` (not primary). `ObjectId` isn't read in this rebuild loop at all -- it's read in a different function entirely, `SavePlayers`' own carry-forward pass, when it reopens the *previous* module's `Mod_PlayerList` to pull limbo members forward. There, an absent `ObjectId` defaults to the `0x7F000000` object-reference sentinel, and that default is genuinely load-bearing: the carry-forward code explicitly checks the resolved id against that exact sentinel and silently drops the entry from the new roster if it matches, so an absent `ObjectId` on a carried-forward entry means the member doesn't survive the transition. |
-| **Area Overrides** | The `Mod_Area_list` technically supports arrays (for NWN legacy), but KOTOR strictly enforces a single active area boundary: the loader only ever takes element `0`, reading `Area_Name` directly (unconditional empty-ResRef default) rather than through a per-entry loop. The secondary `ObjectId` within this specific array is only ever read natively inside a save state flow (gated behind the same `Mod_IsSaveGame` flag), and when absent it defaults to `0x7F000000` (`OBJECT_INVALID`) -- the same [engine-wide default used everywhere else `ObjectId` is read](git.md#objectid-has-one-default-across-every-list-static-or-saved). |
-| **Legacy Hak De-sync** | "Hak Packs" are custom override archives natively used in *Neverwinter Nights* (the engine's predecessor). While KOTOR's save routine (`SaveModuleIFOStart`) blindly writes a `Mod_Hak` string into save-games as leftover legacy behavior, the actual load cycle (`LoadModuleStart`) completely ignores it. Modders cannot use this field to hook custom archives. |
-| **Runtime ID Counters** | A save persists the engine's id allocators so a resumed session keeps handing out fresh ids without collision: `Mod_NextCharId0` / `Mod_NextCharId1`, `Mod_NextObjId0` / `Mod_NextObjId1`, and `Mod_Effect_NxtId`. These are meaningless in a static module and are written only by `SaveModuleIFOStart`. **They also don't write onto the module object at all.** `Mod_NextCharId0`/`1` and `Mod_NextObjId0`/`1` write into fixed offsets on the engine's own shared, global object-id allocator (fetched via `CServerExoApp::GetObjectArray`), and `Mod_Effect_NxtId` writes a genuine global symbol -- neither is a per-`CSWSModule` field. All five read with a literal `0` default when absent (not carried over), gated behind the same `Mod_IsSaveGame` check documented above (both instances of the check in the decompiled function test the identical condition, most likely an inlining artifact rather than two independent gates). Because the counters they populate are engine-wide, not per-module, an absent id-counter label on a save load doesn't just leave one module's bookkeeping at a placeholder -- it zeroes the live, shared id allocator mid-load, a materially larger blast radius than an ordinary per-module default gap. |
-| **Live Clock Snapshot** | Beyond the authored `Mod_StartYear` / `Month` / `Day` / `Hour`, a save records the exact live time of day (`Mod_StartMinute`, `Mod_StartSecond`, `Mod_StartMiliSec`), the paused world clock (`Mod_PauseDay`, `Mod_PauseTime`), and `Mod_Transition`, so the world time resumes where it left off rather than at the module's start time. **This block's real gate is narrower than "is a save game."** `LoadModuleStart` takes a separate parameter set by the client specifically for "the player picked Load Game," independent of the `Mod_IsSaveGame` GFF field that gates the ID-counter/player-list block above -- in practice the two agree, but they're structurally two different conditions. When that load-game parameter is set, all ten calendar fields read with their own literal defaults (`Mod_StartYear` `1340`, `Mod_StartMonth` `6`, `Mod_StartDay` `1`, `Mod_StartHour` `23`, `Mod_StartMinute`/`Mod_StartSecond`/`Mod_StartMiliSec`/`Mod_Transition`/`Mod_PauseTime`/`Mod_PauseDay` all `0`), unconditional. When it's clear -- an ordinary module-to-module transition within a running session, not a save load -- **none of the ten fields are read from the GFF at all**, and no hardcoded default applies either; the engine instead carries the live clock forward from the previous module's own state (`CServerExoApp::GetMoveToWorldTime` and its paused-time/day counterparts, snapshotted just before the transition). So "the default" for these ten fields only exists as a concept on a genuine save-game load; on any other module entry, the values are session-carried, not file-derived or defaulted. |
-| **Start Time Naming Asymmetry** | `Mod_StartMonth`, `Mod_StartDay`, and `Mod_StartHour` have a reader/writer naming mismatch: the save writer sources these values from wherever gameplay time currently stands (the module's "current" month/day/hour), while the loader treats them as "start" values on the next load. Not a bug, just an asymmetric naming convention worth knowing if you're implementing a compatible writer. |
-| **Custom TLK Tokens** | `Mod_Tokens` holds runtime overrides for custom TLK string tokens. Only entries with a token index greater than 9 are ever written back out -- indices 0-9 are reserved/built-in and never re-emitted. Each entry carries `Mod_TokensNumber` (the token index, defaults to `0`) and `Mod_TokensValue` (the replacement string, defaults to empty), both unconditional literal stamps, and both are applied unconditionally to the live token table regardless of what the file actually supplied. That load-side symmetry creates a real hazard the write-side reservation doesn't protect against: `SetCustomToken`, the function that installs each entry, does a plain indexed insert/update with no reserved-range check at all. A `Mod_Tokens` entry with an absent `Mod_TokensNumber` defaults to index `0` and gets installed there without complaint, silently overwriting slot `0` -- a slot the save writer itself treats as reserved and never re-emits. The protection only exists on the write side; the loader will happily accept and act on a hand-authored or corrupted entry that lands on a reserved index. |
-| **Limbo Creatures** | Creatures held in limbo (party members not in the active area) are serialized by a separate pass (`SaveLimboCreatures`) into the module `IFO` itself, each as an `ObjectId` plus a full `SaveCreature` blob. This list reuses the label `Creature List`, the same label the `GIT` uses for area creatures, so the two share a name but live in different containers (the `IFO` top level versus the area `GIT`). |
+Two rules cover the whole block.
+
+**No list drops a partially-specified entry.** Across `Mod_Area_list`, `Mod_Expan_List`, `Mod_CutSceneList`, `Mod_PlayerList` and `Mod_Tokens`, an entry missing fields is still appended, with each missing field independently defaulted to a literal. Only a heap-allocation failure aborts a list, and that terminates the whole `LoadModuleStart` call.
+
+**An absent list container is a skip, not a clear.** `Mod_PlayerList`, `Mod_Tokens`, `VarTable` and `SWVarTable` all resolve an empty count when the field is missing and never enter their read loop, leaving whatever the object already held. None of the four clears its in-memory list first, so omitting a container does not erase state.
+
+##### `VarTable`
+
+Read by `CSWSScriptVarTable::LoadVarTable`. Each entry is `Name` (CExoString, empty if absent), `Type` (DWORD, `0` if absent), and `Value`, whose read type comes from a switch on the resolved `Type`:
+
+| `Type` | `Value` read as | Absent default |
+|---|---|---|
+| `1` | INT | `0` |
+| `2` | FLOAT | `0.0` |
+| `3` | CExoString | empty |
+| `4` | DWORD | `0` |
+| `5` | nested location struct | its own sub-field defaults |
+
+`Type`'s own absent default is `0`, which matches no case, and the switch has no default arm. **An entry whose `Type` is missing is silently a no-op.**
+
+> [!WARNING]
+> **`CSWVarTable::LoadVarTable` is a different function reading a different label**
+> It reads a nested struct labelled `SWVarTable` holding two capped lists, `BitArray` at three entries and `ByteArray` at eight, each entry a single `Variable` field defaulting to `0`. This is legacy bit/byte-var infrastructure, unrelated to the `VarTable` above despite the near-identical function name.
+
+##### `EventQueue`
+
+Read by `CServerAIMaster::LoadEventQueue`, each element handed to `CServerAIEventNode::LoadNode`, which reads five DWORD scalars: `Day`, `Time`, `ObjectId`, `CallerId`, `EventId`. All default to a literal `0`.
+
+**`ObjectId` defaulting to `0` here is the one exception to the object-reference sentinel used everywhere else**, and the cause is allocation rather than intent. `CServerAIEventNode` has no constructor and is allocated with a bare unzeroed `operator new` immediately before `LoadNode` runs, so there is no constructor step to set `0x7F000000` and the read's own literal is the only initialization the field gets. Every other object-reference field traces back to a real constructor (see [UTC's `LoadCreature` divergence](utc.md#cswscreature-owned-fields-constructed-defaults-and-a-mechanism-break)).
+
+Once `EventId` resolves, a switch dispatches to type-specific `EventData` loaders for effects, combat data and script situations. Those nested defaults are not traced.
+
+##### `Mod_PlayerList`
+
+One struct per party member, written by `SavePlayers`: `Mod_CommntyName`, `Mod_IsPrimaryPlr` (BYTE), `Mod_FirstName` and `Mod_LastName` (localized), `ObjectId`, plus the member's full creature serialization.
+
+Each rebuilt node is placement-constructed empty first, so every field is an unconditional literal stamp: empty string, empty localized strings, and `0` for `Mod_IsPrimaryPlr`.
+
+**`ObjectId` is not read in that rebuild loop at all.** It is read in `SavePlayers`' carry-forward pass, which reopens the *previous* module's `Mod_PlayerList` to pull limbo members forward. There an absent `ObjectId` defaults to `0x7F000000`, and that default is load-bearing: the carry-forward code compares against that exact sentinel and drops the entry. **An absent `ObjectId` on a carried-forward member means the member does not survive the module transition.**
+
+##### `Mod_Area_list`
+
+The list supports arrays for NWN compatibility, but KOTOR takes element `0` and nothing else, reading `Area_Name` directly with an empty-ResRef default rather than looping.
+
+The `ObjectId` inside this list is read only under the save-game gate, defaulting when absent to `0x7F000000`, the [engine-wide default for the label](git.md#objectid-has-one-default-across-every-list-static-or-saved).
+
+##### Runtime id counters
+
+`Mod_NextCharId0`/`1`, `Mod_NextObjId0`/`1` and `Mod_Effect_NxtId` persist the engine's id allocators so a resumed session keeps handing out fresh ids. All five read with a literal `0` default and are written only by `SaveModuleIFOStart`.
+
+**None of them writes onto the module object.** The four id fields write into fixed offsets on the engine's shared global object-id allocator, reached through `CServerExoApp::GetObjectArray`, and `Mod_Effect_NxtId` writes a global symbol.
+
+That makes an absent counter worse than an ordinary default gap: **it zeroes the live shared allocator mid-load**, affecting the whole session rather than one module.
+
+##### The live clock
+
+Beyond the authored `Mod_StartYear`/`Month`/`Day`/`Hour`, a save records the live time of day (`Mod_StartMinute`, `Mod_StartSecond`, `Mod_StartMiliSec`), the paused world clock (`Mod_PauseDay`, `Mod_PauseTime`) and `Mod_Transition`.
+
+**This block's gate is not `Mod_IsSaveGame`.** `LoadModuleStart` takes a separate parameter the client sets for "the player picked Load Game". The two agree in practice and are structurally different conditions.
+
+With that parameter set, all ten fields read with literal defaults: `Mod_StartYear` `1340`, `Mod_StartMonth` `6`, `Mod_StartDay` `1`, `Mod_StartHour` `23`, and `0` for the remaining six.
+
+With it clear, on an ordinary module-to-module transition, **none of the ten is read from the GFF and no default applies.** The engine carries the live clock forward from the previous module through `CServerExoApp::GetMoveToWorldTime` and its paused-time counterparts. So these fields have a default only on a genuine save load; otherwise their values are session-carried.
+
+`Mod_StartMonth`, `Mod_StartDay` and `Mod_StartHour` are also named asymmetrically: the writer sources them from where gameplay time currently stands, and the loader treats them as start values.
+
+##### `Mod_Tokens`
+
+Runtime overrides for custom TLK string tokens. Each entry carries `Mod_TokensNumber` (the index, default `0`) and `Mod_TokensValue` (the replacement, default empty), both unconditional stamps.
+
+Only entries with an index above `9` are written back out, since `0`-`9` are reserved.
+
+> [!WARNING]
+> **The reserved range is protected on write and not on read**
+> `SetCustomToken` does a plain indexed insert with no range check. An entry whose `Mod_TokensNumber` is absent defaults to index `0` and is installed there, overwriting a slot the writer itself treats as reserved. A hand-authored or corrupted entry lands on a reserved index without complaint.
+
+##### Limbo creatures
+
+Party members not in the active area are serialized into the module `IFO` by `SaveLimboCreatures`, each an `ObjectId` plus a full creature blob. **The list reuses the label `Creature List`**, which the `GIT` also uses for area creatures, so the same name appears in two containers.
+
+##### `Mod_Hak`
+
+Hak packs are Neverwinter Nights override archives. `SaveModuleIFOStart` writes a `Mod_Hak` string into save games and `LoadModuleStart` never reads it, so the field cannot hook custom archives.
 
 #### More Confirmed-Dead NWN Residue: `Mod_VO_ID`, `Expansion_Pack`, `Mod_GVar_List`
 

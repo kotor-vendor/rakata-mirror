@@ -158,13 +158,23 @@ Compare [UTE's `Appearance`](ute.md#legacy--ignored-data), which shares the labe
 
 #### `Description` in a GIT Struct Is Toolset Residue, Not an Override
 
-`Description` is the opposite case from `Appearance`: it's a real, blueprint-level field on both [UTD](utd.md) and [UTP](utp.md), but the area loader never reads it back out of a placed instance's own GIT entry. Traced through both `CSWSDoor::LoadDoorExternal` and `CSWSArea::LoadPlaceables`: the ordinary GIT-instance path resolves `Description` (and every other non-instance field) entirely from the referenced `.utd`/`.utp` blueprint via `LoadFromTemplate`, and the four-field door overlay (`TransitionDestin`/`LinkedTo`/`LinkedToFlags`/`LinkedToModule`, see [UTD](utd.md#save-versus-template-load-paths)) doesn't include `Description`. A `Description` value sitting in a GIT file's own Door or Placeable entry is written by the toolset but never consulted at load time -- consistent with the corpus finding that 99 files carry the field and only one holds a non-empty value. It also isn't area-level metadata: `CSWSArea::LoadProperties`, the function that reads the GIT's own `AreaProperties` struct, has no `Description` field at all.
+`Description` is the opposite case from `Appearance`: a real blueprint-level field on both [UTD](utd.md) and [UTP](utp.md), which the area loader never reads out of a placed instance's own GIT entry.
+
+Traced through `CSWSDoor::LoadDoorExternal` and `CSWSArea::LoadPlaceables`. The GIT-instance path resolves `Description`, and every other non-instance field, from the referenced blueprint through `LoadFromTemplate`, and the four-field door overlay (see [UTD](utd.md#save-versus-template-load-paths)) does not include it.
+
+**So a `Description` in a GIT Door or Placeable entry is written by the toolset and never consulted**, consistent with the corpus finding that almost every file carries the field and only one holds a non-empty value.
+
+It is not area-level metadata either: `CSWSArea::LoadProperties`, which reads the GIT's own `AreaProperties`, has no `Description` field at all.
 
 This was confirmed for Door and Placeable entries specifically; Creature, Item/Store, Trigger, Encounter, Sound, and Camera entries weren't individually checked, so treat the same conclusion as likely but unproven for those list types. Waypoints are a related but distinct case, not just an unchecked one -- see [UTW's Core Structural Findings](utw.md#core-structural-findings), where a placed waypoint's `Description` isn't toolset residue with a source that goes unread, it has no source at all, because waypoints never resolve a `TemplateResRef` in the first place.
 
 #### `AreaProperties.EnvAudio` Is Toolset-Only Duplication
 
-The GIT's own `AreaProperties` struct carries an `EnvAudio` INT in most vanilla files (present with a real value in 99 of 117 GIT files in a full install), but it's a different field entirely from [ARE's per-room `EnvAudio`](are.md#per-room-envaudio) -- same name, different struct, and this one has no engine consumer at all. `CSWSArea::LoadProperties` (the function that reads GIT's `AreaProperties`) and its ambient-sound delegate, `CSWSAmbientSound::Load` (which reads the already-modeled `MusicDelay`/`MusicDay`/`MusicNight`/`MusicBattle`/`AmbientSndDay`/`AmbientSndNight`/`AmbientSndDayVol`/`AmbientSndNitVol` off that same struct), read neither field named `EnvAudio` between them. A binary-wide check confirms this isn't a missed function: the `"EnvAudio"` string exists exactly once in the whole executable, with exactly one cross-reference, and that one reference is the ARE per-room reader, not anything reachable from `AreaProperties`.
+The GIT's `AreaProperties` struct carries an `EnvAudio` INT in most vanilla files, and **it is a different field from [ARE's per-room `EnvAudio`](are.md#per-room-envaudio)**: same name, different struct, no engine consumer at all.
+
+Neither `CSWSArea::LoadProperties`, which reads `AreaProperties`, nor its ambient-sound delegate `CSWSAmbientSound::Load`, which reads `MusicDelay`, `MusicDay`, `MusicNight`, `MusicBattle`, `AmbientSndDay`, `AmbientSndNight`, `AmbientSndDayVol` and `AmbientSndNitVol` off that same struct, reads a field by that name.
+
+**A binary-wide check rules out a missed function.** The `"EnvAudio"` string exists exactly once in the executable, with exactly one cross-reference, and that reference is the ARE per-room reader.
 
 So a GIT-level `EnvAudio` value has zero engine consumers, full stop. It's plausibly a toolset habit -- the area's default or primary room `EnvAudio` value duplicated onto `AreaProperties` by the editor UI, never kept in sync with the real per-room values and never read back by the engine -- but that's the strongest claim the evidence supports, not a confirmed mechanism. There is no absent-field default to report, since nothing ever looks for the field in the first place.
 

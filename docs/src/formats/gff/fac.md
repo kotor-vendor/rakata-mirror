@@ -56,7 +56,11 @@ A faction's own id is its position in `FactionList`; it is not stored on the ele
 
 #### `FactionParentID` is a dead sentinel
 
-Every faction in a real save carries `0xFFFFFFFF` in this field, which looks like a "no parent" sentinel -- and it is one, but not a live one. `LoadFactionsFromSaveGame` reads `FactionParentID` unconditionally and copies it straight onto the in-memory faction record with no comparison, no branch, and no special case for `0xFFFFFFFF`. `SaveFactions` writes that same stored value straight back out: a pure round-trip, not a use. Nothing in the faction subsystem -- reputation lookups, faction-membership changes, the script-layer faction commands, anything with a `CFactionManager*` or `CSWSFaction*` in its signature -- ever reads the stored value back out for a lookup or a decision. There is no parent-child traversal anywhere in this engine build.
+Every faction in a real save carries `0xFFFFFFFF` here, which looks like a "no parent" sentinel. It is one, and it is not live.
+
+`LoadFactionsFromSaveGame` reads the field unconditionally and copies it onto the in-memory record with no comparison, no branch and no special case for `0xFFFFFFFF`. `SaveFactions` writes that stored value straight back: a round-trip, not a use.
+
+**Nothing in the faction subsystem reads it back for a lookup or a decision** -- not reputation lookups, faction-membership changes, or the script-layer faction commands, nor anything taking a `CFactionManager*` or `CSWSFaction*`. There is no parent-child traversal anywhere in this build.
 
 The sentinel's origin is mundane: `LoadFactions`, the fresh-game path that seeds factions from `repute.2da` (as opposed to restoring them from a save), hardcodes `0xFFFFFFFF` for every faction it creates. Nothing downstream ever sets it to anything else, so it survives unchanged through every subsequent save and load. `FactionParentID` is best understood as vestigial infrastructure for a faction hierarchy the engine never implements, in the same family as this codebase's other confirmed-dead fields.
 
@@ -78,7 +82,14 @@ Reputation is conceptually an N x N matrix (every faction's standing toward ever
 
 #### `FactionID1` and `FactionID2` Share a Default, Not a Consequence
 
-Both fields default to a literal `0` when absent from a present `RepList` entry -- but that shared `0` behaves completely differently on each side, because of an asymmetric bounds check the write is gated on (`FactionID2` must be strictly greater than `0`; `FactionID1` only needs to be a valid index, and `0` qualifies). An absent `FactionID2` defaults to `0`, fails that strict check, and the whole entry's write is silently skipped -- functionally the same as if the entry weren't there at all. An absent `FactionID1`, on the other hand, also defaults to `0`, but `0` *passes* as a legitimate faction index -- so a `RepList` entry with a present, valid `FactionID2` but a missing `FactionID1` doesn't get dropped. It gets written using faction index `0` as the row, silently overwriting whatever reputation pair happens to sit at `(faction 0, FactionID2)` instead of doing nothing. Same field type, same literal default, opposite outcomes.
+Both default to a literal `0` when absent from a present `RepList` entry. **The write is gated on an asymmetric bounds check**, so that shared `0` does opposite things:
+
+| Missing field | Check | Outcome |
+|---|---|---|
+| `FactionID2` | must be strictly greater than `0` | `0` fails, and the entry's write is skipped silently, as though the entry were not there |
+| `FactionID1` | only needs to be a valid index | `0` **passes**, and the entry is written using faction index `0` as the row |
+
+So an entry with a valid `FactionID2` and a missing `FactionID1` is not dropped. It **overwrites whatever reputation pair sits at `(faction 0, FactionID2)`**. Same type, same default, opposite consequences.
 
 `FactionRep` itself also defaults to a literal `0` when absent from a present, otherwise-valid entry -- not the `100` sparse-matrix baseline documented above, which only applies when the whole pair is missing from `RepList`. A present entry with valid ids but no `FactionRep` writes a standing of `0` (hostile) into the matrix, clamped as a no-op since `0` is already in range, overwriting whatever baseline was sitting there.
 

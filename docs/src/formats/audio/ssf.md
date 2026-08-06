@@ -64,7 +64,7 @@ The following documents the engine's exact load sequence for Sound Set mappings 
 |---|---|
 | **Finding the Table** | The parser reads a single 4-byte integer (`DWORD`) at offset `+0x08`. This number acts as a direct distance pointer, telling the game explicitly where the audio mapping table begins inside the file payload. |
 | **Reading the Slots** | Starting directly at that pointer, the engine grabs exactly 28 continuous integers. Each position in this span represents a hardcoded character action (e.g. slot 1 is always 'Battle Cry', slot 2 is always 'Agony'). |
-| **Handling Blanks** | Obviously, not all characters have recorded audio for every obscure trigger. If a sound slot is supposed to be empty, it utilizes the default sentinel value `0xFFFFFFFF` (`-1`) to let the engine know to skip playback.
+| **Handling Blanks** | Obviously, not all characters have recorded audio for every obscure trigger. If a sound slot is supposed to be empty, it utilizes the default [sentinel](../sentinels.md) value `0xFFFFFFFF` (`-1`) to let the engine know to skip playback.
 
 > [!NOTE]
 > **1-Indexed Triggers**

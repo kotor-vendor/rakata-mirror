@@ -34,7 +34,7 @@ Three blocks, and the middle one is the only table in the file. The entry table 
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
-| `0x00` | `flags` | `u32` | Three presence bits and a reject sentinel. See below. |
+| `0x00` | `flags` | `u32` | Three presence bits and a reject [sentinel](../sentinels.md). See below. |
 | `0x04` | `sound_resref` | `char[16]` | Voice-over resource, when the entry has one. |
 | `0x14` | volume variance | `u32` | Reserved. |
 | `0x18` | pitch variance | `u32` | Reserved. |

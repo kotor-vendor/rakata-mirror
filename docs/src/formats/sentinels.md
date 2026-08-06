@@ -4,6 +4,12 @@ A sentinel is a value inside a field's ordinary range that the engine treats as 
 
 The pattern matters more than any single value. **KotOR rarely signals absence by omitting a field.** It writes an in-range number that a naive reader will accept, use, and get wrong. `PortraitId` of `0` is portrait row zero, which is a real portrait; `TrapType` of `0` is a real `traps.2da` row; `ObjectId` of `0` is a legitimate object. In each case the sentinel is something else entirely, so a reader that defaults these fields to zero produces a file that parses cleanly and behaves wrongly.
 
+## What this page covers
+
+**The recurring ones, not all of them.** A sentinel is a per-field fact, so the full set is spread across the format pages and each page states its own. What is collected here is the values that turn up on more than one page, or that catch people, or that show one of the three shapes below clearly. A blueprint page will name sentinels this table does not.
+
+So use this to learn the shapes and to check a value you have already met. Do not use it as a checklist: a field absent from this page has not been cleared, it has not been asked about.
+
 ## The values
 
 | Value | Where | Means |
@@ -14,7 +20,7 @@ The pattern matters more than any single value. **KotOR rarely signals absence b
 | `-1` | [Walkmesh](models/walkmesh.md) AABB node face index | Interior node. A real face index marks a leaf. |
 | `0xFF` | [UTD](gff/utd.md), [UTP](gff/utp.md), [UTT](gff/utt.md) `TrapType` | No trap. `0` is a real `traps.2da` row, so a reader defaulting to zero arms a trap. |
 | `0xFFFF` | [MDL](models/mdl.md) face adjacency | No neighbouring face. |
-| `0xFFFE` | UTC, UTD, UTP, UTT `PortraitId` | **A threshold, not an equality.** Below it the id is used; at or above it the engine consults the `Portrait` resref instead. |
+| `0xFFFE` | [UTC](gff/utc.md), [UTD](gff/utd.md), [UTP](gff/utp.md), [UTT](gff/utt.md) `PortraitId` | **A threshold, not an equality.** Below it the id is used; at or above it the engine consults the `Portrait` resref instead. |
 | `0x7F000000` | [GIT](gff/git.md) `ObjectId`, all object lists | No runtime object. `0` is a valid object id, which is why this is not zero. |
 | `0xFFFFFFFF` | [GIT](gff/git.md) `CurrentWeather` | Forced by the engine on interior areas, overriding whatever the file carries. |
 | `0xFFFFFFFF` | [DLG](gff/dlg.md) `Delay` | Substitute the root `DelayEntry`/`DelayReply` instead. Note this is **not** the field's absent value, which is a plain `0`. |

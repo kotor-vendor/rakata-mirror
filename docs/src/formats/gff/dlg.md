@@ -43,7 +43,7 @@ Additionally, `StartingList` provides the dialogue entry points, while the `Stun
 | **Identity & Rules** | `CameraModel` (ResRef), `DelayEntry/Reply` (DWord) | `CameraModel` defaults to an empty resref. `DelayEntry` and `DelayReply` safely default to `0` if missing. |
 | **Identity & Rules** | `Skippable` (Byte) | Explicitly defaults to `1` (**True**) if missing. |
 | **Logic Hooks** | `EndConversation`, `EndConverAbort` (ResRefs), `AmbientTrack` | Fire when the dialogue terminates abruptly or via conclusion. Fallback to empty strings `""` if missing. |
-| **Hardware Interfacing** | `ConversationType` (Int) | `0` = Cinematic, `1` = Computer, `2` = Special. Cinematic explicitly unstealths the party. Defaults to `0` if missing, and that default is itself the sentinel that decides the branch: an absent field takes the identical Cinematic path as an explicit `0`, indistinguishable at runtime. |
+| **Hardware Interfacing** | `ConversationType` (Int) | `0` = Cinematic, `1` = Computer, `2` = Special. Cinematic explicitly unstealths the party. Defaults to `0` if missing, and that default is itself the [sentinel](../sentinels.md) that decides the branch: an absent field takes the identical Cinematic path as an explicit `0`, indistinguishable at runtime. |
 | **Hardware Interfacing** | `ComputerType` (Byte) | Only evaluated if `ConversationType` is `1`. Otherwise, standard camera positioning and animations are bypassed. |
 | **Equipment & Actions** | `UnequipItems`, `UnequipHItem`, `AnimatedCut`, `OldHitCheck` | `AnimatedCut` forces a global unpauseable state if non-zero. All four default to `0` if missing. |
 

@@ -46,7 +46,7 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 | `0x08` | slot 2 | `i32` | |
 | **Edge record** | | 8 bytes | One per mesh-boundary edge |
 | `0x00` | `index` | `u32` | An adjacency slot index. Never negative in any file measured. |
-| `0x04` | `transition` | `i32` | Destination room index, or `-1` for none. **The sentinel lives only here.** |
+| `0x04` | `transition` | `i32` | Destination room index, or `-1` for none. **The [sentinel](../sentinels.md) lives only here.** |
 
 **An adjacency slot stores an edge-slot index, not a face index.** Any value other than the sentinel is divided by three to obtain the face, so a consumer reading it directly as a face index is off by a factor of three. `-1` means the edge has no neighbour, and the engine compares it as signed and passes it through unchanged rather than converting it.
 

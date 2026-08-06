@@ -43,8 +43,12 @@ The following documents the engine's exact load sequence and field requirements 
 | `ReadSpellsFromGff` | -- | Specifically extracts the list of any Force powers or combat feats the creature is allowed to use. |
 
 > [!NOTE]
-> **Zeroed Data Elements**
-> `Tail` and `Wings` are stronger than "bypassed": `ReadStatsFromGff` never looks them up in the GFF struct at all -- there's no `ReadFieldBYTE` call for either label anywhere in the function. Instead it performs a flat, unconditional assignment of `0` to both members, overwriting whatever the object already held, regardless of whether the file even contains the fields. This is identical on the `.utc` blueprint path (`LoadFromTemplate`) and the save-instance path (`LoadCreature`) -- both call the same `ReadStatsFromGff`, with no branch anywhere in it that distinguishes the two callers. This isn't merely inert legacy data, though: `SaveStats` still writes both fields out unconditionally on every save. Whatever values a creature's tail or wings hold in a save file are silently discarded the moment it's loaded back in, a genuine round-trip loss rather than a "never populated" field.
+> **`Tail` and `Wings` are a round-trip loss, not inert legacy data**
+> `ReadStatsFromGff` never looks either label up. There is no `ReadFieldBYTE` call for them anywhere in the function; it assigns `0` to both members flat and unconditionally, overwriting whatever the object held and whatever the file contains.
+>
+> That is identical on the blueprint path and the save-instance path, since both call the same `ReadStatsFromGff` and nothing in it distinguishes the callers.
+>
+> **`SaveStats` still writes both out on every save.** So whatever a creature's tail or wings hold in a save file is discarded the moment it loads back in.
 
 #### Rules the engine enforces
 The engine strictly validates parameters when loading a `.utc` file. Improper formatting will trigger some of KOTOR's most notorious game crashes.
@@ -73,7 +77,11 @@ The setter carries one sentinel: a resolved value of exactly `7`, which the both
 
 #### Save-Game Snapshot Fields
 
-A creature serialized into a save game carries live runtime state that a static `.utc` blueprint does not usually populate -- but "usually" is doing real work in that sentence. The save writer (`CSWSCreatureStats::SaveStats`, the counterpart to `ReadStatsFromGff`) emits these alongside the template fields. They appear on the creature structs inside a save's module `GIT` (`UseTemplates = 0`); see the [Save Game Deep Dive](../../internals/save_deep_dive.md). Since `ReadStatsFromGff` has no branch anywhere that distinguishes a `.utc` blueprint struct from a save-instance struct, several of these "snapshot" fields are genuinely read on the blueprint path too, the same "runtime fields read on the blueprint path" pattern already documented for `.ute` encounters -- it's just that vanilla `.utc` files never happen to populate them. Others are confirmed write-only on every path, blueprint included. The table below distinguishes the two.
+A creature serialized into a save carries live runtime state a static `.utc` blueprint does not usually populate. `CSWSCreatureStats::SaveStats` emits these alongside the template fields, and they appear on the creature structs inside a save's module `GIT`; see the [Save Game Deep Dive](../../internals/save_deep_dive.md).
+
+**"Usually" is doing real work there.** `ReadStatsFromGff` has no branch distinguishing a blueprint struct from a save-instance struct, so several of these snapshot fields are genuinely read on the blueprint path too, the same pattern `.ute` encounters show. Vanilla `.utc` files simply never populate them.
+
+Others are write-only on every path, blueprint included. The table distinguishes the two.
 
 | Field(s) | Meaning | Read on the `.utc` blueprint path too? |
 |---|---|---|
@@ -101,7 +109,11 @@ Combat state (the active combat round and equipped-weapon data) is written separ
 
 Short answer: no. `ReadStatsFromGff` reads the bulk of a creature's identity, six abilities, HP/FP pools, appearance and portrait fields, faction, challenge rating, AI state, and perception range directly inline, plus `ClassList`/`LvlStatList` inline too -- no separate "read class info" delegate exists on the load side, even though the save side modularizes the equivalent work into `SaveClassInfo`. The two structured exceptions on load are `CombatRoundData`, delegated to `CSWSCombatRound::LoadCombatRound`, and the nested `CombatInfo` struct, delegated to `CCombatInformation::LoadData`.
 
-That accounts for a large, coherent chunk of the 86-field shared set, but not all of it. A comparable amount lives one level up, owned directly by `CSWSCreature::SaveCreature` / `CSWSCreature::LoadCreature` rather than by `CSWSCreatureStats`: `DetectMode`, `StealthMode`, `CreatureSize`, `IsDestroyable`, `IsRaiseable`, `DeadSelectable`, `AmbientAnimState`, `Animation`, `CreatnScrptFird`, `PM_IsDisguised`, `PM_Appearance`, `Listening`, the full set of `Script*` event-hook resrefs, position/orientation, `AreaId`, and `JoiningXP` are all read and written inline in those two functions, with no `CSWSCreatureStats` involvement at all. Scripts are handled by `CSWSCreature::ReadScriptsFromGff`, a genuine member of `CSWSCreature` rather than a free function; items are handled by `ReadItemsFromGff`, not re-checked in this later pass so its namespacing is unconfirmed. Both are called from `LoadCreature`, not from `CSWSCreatureStats`, regardless of which one turns out to be a member. `FollowInfo` goes further still, delegated from `SaveCreature` to a fourth class, `CSWSCreaturePartyFollowInfo::Save`.
+That is a large, coherent chunk of the 86-field shared set and not all of it. **A comparable amount lives one level up**, read and written inline by `CSWSCreature::SaveCreature` and `LoadCreature` with no `CSWSCreatureStats` involvement: `DetectMode`, `StealthMode`, `CreatureSize`, `IsDestroyable`, `IsRaiseable`, `DeadSelectable`, `AmbientAnimState`, `Animation`, `CreatnScrptFird`, `PM_IsDisguised`, `PM_Appearance`, `Listening`, the full set of `Script*` event hooks, position and orientation, `AreaId`, and `JoiningXP`.
+
+Scripts go through `CSWSCreature::ReadScriptsFromGff`, a genuine member rather than a free function. Items go through `ReadItemsFromGff`, whose namespacing this pass did not re-check. Both are called from `LoadCreature` either way.
+
+`FollowInfo` goes further still, delegated from `SaveCreature` to a fourth class, `CSWSCreaturePartyFollowInfo::Save`.
 
 `PerceptionList` is the one field confirmed to split across classes in different directions: `ReadStatsFromGff` reads it, but `SaveCreature` writes it, directly and without delegating back to `CSWSCreatureStats`.
 

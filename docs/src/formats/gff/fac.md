@@ -63,7 +63,13 @@ Every faction in a real save carries `0xFFFFFFFF` here, which looks like a "no p
 The sentinel's origin is mundane: `LoadFactions`, the fresh-game path that seeds factions from `repute.2da` (as opposed to restoring them from a save), hardcodes `0xFFFFFFFF` for every faction it creates. Nothing downstream ever sets it to anything else, so it survives unchanged through every subsequent save and load. `FactionParentID` is best understood as vestigial infrastructure for a faction hierarchy the engine never implements, in the same family as this codebase's other confirmed-dead fields.
 
 > [!IMPORTANT]
-> **`0xFFFFFFFF` belongs to `LoadFactions` alone -- `LoadFactionsFromSaveGame`'s own read defaults to `0`.** The two functions arrive at their values by different mechanisms: `LoadFactions` (fresh-game seeding) never calls a GFF field reader at all for this field -- it hardcodes `parent_id = 0xFFFFFFFF` as a straight assignment while walking `repute.2da`. `LoadFactionsFromSaveGame` (the save-restore path this page otherwise documents) does read the field through the ordinary `ReadFieldDWORD` mechanism, and that call's own default argument is a literal `0`, confirmed directly against the read site and against the generic field-reader helper itself. Every real save happens to carry `0xFFFFFFFF` regardless, since a save was always seeded by `LoadFactions` at some point in its history -- but the dead-sentinel conclusion above is unaffected either way, nothing ever reads the value back for a decision. A hand-authored save `.fac` genuinely missing `FactionParentID` round-trips as `0`, not `0xFFFFFFFF`.
+> **A hand-authored save `.fac` missing `FactionParentID` round-trips as `0`, not `0xFFFFFFFF`.** The sentinel belongs to `LoadFactions` alone, and the two functions reach their values differently.
+>
+> `LoadFactions`, the fresh-game seeding path, never calls a field reader for this at all. It assigns `parent_id = 0xFFFFFFFF` straight, while walking `repute.2da`.
+>
+> `LoadFactionsFromSaveGame`, the save-restore path this page otherwise documents, reads through the ordinary `ReadFieldDWORD` with a literal `0` as its default argument.
+>
+> Every real save carries `0xFFFFFFFF` regardless, having been seeded by `LoadFactions` at some point in its history. The dead-sentinel conclusion is unaffected either way, since nothing reads the value back for a decision.
 
 #### `RepList` fields and the sparse-matrix rule
 

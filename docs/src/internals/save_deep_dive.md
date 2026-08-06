@@ -127,7 +127,11 @@ So **once a leader swap has fired anywhere in a session, `PC` is archived into e
 
 ### Building and reading `SAVEGAME.sav`
 
-At save time, the engine imports the entire `GAMEINPROGRESS:` working directory into one ERF (`StallEventSaveGame`, via `CERFFile::ImportFiles`). The per-module ERFs already live in that working directory, so they land inside `SAVEGAME.sav` as nested resources, each keyed by its module resref under resource type `2057` (`sav`) — alongside the flat session resources that accumulate there too: the `REPUTE` faction table, the `AVAILNPC` companion snapshots, and the party `INVENTORY` (which is stored under the generic resource type `0`, so look it up by name). That import is a blanket sweep of the whole working directory, not a curated list, so an incidental leftover like the `PC` file above can ride along too; treat the three named resources as the resources you can rely on, not as a closed inventory of everything a `SAVEGAME.sav` might contain.
+At save time the engine imports the entire `GAMEINPROGRESS:` working directory into one ERF, through `StallEventSaveGame` and `CERFFile::ImportFiles`. The per-module ERFs already live there, so they land inside `SAVEGAME.sav` as nested resources keyed by module resref under resource type `2057` (`sav`).
+
+The flat session resources that accumulate in the same directory come along with them: the `REPUTE` faction table, the `AVAILNPC` companion snapshots, and the party `INVENTORY`, which is stored under the generic resource type `0` and so has to be looked up by name.
+
+**That import is a blanket sweep, not a curated list**, so an incidental leftover like the `PC` file above rides along too. Treat those three named resources as what you can rely on rather than as a closed inventory of what a `SAVEGAME.sav` contains.
 
 Reading a module's state back is a two-level walk:
 

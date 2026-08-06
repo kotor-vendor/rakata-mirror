@@ -109,10 +109,36 @@ That accounts for a large, coherent chunk of the 86-field shared set, but not al
 
 ##### `CSWSCreature`-Owned Fields: Constructed Defaults, and a Mechanism Break
 
-Most of the `CSWSCreature`-owned fields listed above construct to a plain literal and stay there: `StealthMode`, `CreatureSize`, `AmbientAnimState`, `CreatnScrptFird`, `PM_IsDisguised`, `PM_Appearance`, and `JoiningXP` all zero-initialize in `CSWSCreature`'s own constructor. `Animation` looks like it should construct to `10000` (the base `CSWSObject` constructor's own value), but `CSWSCreature`'s constructor immediately overrides it via its own `SetAnimation` call, landing the true constructed value at `10001`. `DetectMode` similarly zero-initializes first, then an internal `SetDetectMode(1)` call in the same constructor bumps it to the `1` already documented above. The base class `CSWSObject` (not `CSWSCreature` itself) owns several more: `IsDestroyable` constructs to `1`; `IsRaiseable`, `DeadSelectable`, and `Listening` construct to `0`; position constructs to the origin `(0.0, 0.0, 0.0)`; orientation constructs to a direction vector `(1.0, 0.0, 0.0)` (three components, not two); and `AreaId` constructs to the object-reference sentinel `0x7F000000` -- not a plain `0`, confirmed directly against the field's actual read type rather than assumed from it sitting among plain integers.
+Most of the `CSWSCreature`-owned fields construct to a plain literal and stay there. `StealthMode`, `CreatureSize`, `AmbientAnimState`, `CreatnScrptFird`, `PM_IsDisguised`, `PM_Appearance` and `JoiningXP` all zero-initialise in `CSWSCreature`'s own constructor.
+
+Two are overridden inside that same constructor and so do not end where they start. `Animation` takes `10000` from the base `CSWSObject` constructor and is immediately re-set through `SetAnimation`, landing at **`10001`**. `DetectMode` zero-initialises and is then bumped to **`1`** by an internal `SetDetectMode` call.
+
+The base class `CSWSObject`, not `CSWSCreature`, owns several more:
+
+| Field | Constructed |
+|---|---|
+| `IsDestroyable` | `1` |
+| `IsRaiseable`, `DeadSelectable`, `Listening` | `0` |
+| position | the origin, `(0.0, 0.0, 0.0)` |
+| orientation | `(1.0, 0.0, 0.0)`, three components rather than two |
+| `AreaId` | the object-reference sentinel `0x7F000000`, not a plain `0` |
 
 > [!IMPORTANT]
-> **`LoadCreature` -- the save-reload path -- doesn't use most of these constructed values as its absent-field fallback at all.** Its "default if absent" arguments are hardcoded literals baked into each read call site, not live reads of the object's own current field, and several of those literals genuinely disagree with the true constructed value above: `CreatureSize` reads with a fallback of `3`, not `0`; `IsRaiseable` and `DeadSelectable` both read with a fallback of `1`, not `0`; `Animation` reads with a fallback of `10000`, not the constructed `10001`; `AreaId` reads with a fallback of `0`, not the constructed `0x7F000000`. `DetectMode`'s own read-default is also a mismatched `0`, reconciled only because the constructor's separate `SetDetectMode(1)` call runs after `LoadCreature` returns, not because the read itself carries the true value. For the rest of the group (`IsDestroyable`, `StealthMode`, `AmbientAnimState`, `CreatnScrptFird`, `PM_IsDisguised`, `PM_Appearance`, `Listening`) the hardcoded literal and the constructed value happen to coincide, so the distinction is invisible there -- but it's a distinct mechanism regardless, not a coincidence that generalizes to the whole group. For a save genuinely missing one of the five diverging fields, the resulting creature does not end up at the value a fresh `CSWSCreature` would construct to; it ends up at whichever hardcoded literal that specific read call uses. The read-default literal, not the constructor's raw value, is the correct absent-field answer for those five.
+> **`LoadCreature` does not use those constructed values as its absent-field fallback.** Its defaults are hardcoded literals baked into each read call site rather than live reads of the object's current field, and five of them disagree with what the constructor sets:
+>
+> | Field | Read fallback | Constructed |
+> |---|---|---|
+> | `CreatureSize` | `3` | `0` |
+> | `IsRaiseable` | `1` | `0` |
+> | `DeadSelectable` | `1` | `0` |
+> | `Animation` | `10000` | `10001` |
+> | `AreaId` | `0` | `0x7F000000` |
+>
+> **For a save missing one of those five, the creature ends up at the read literal, not at what a fresh `CSWSCreature` would hold.** The read-default is the correct absent-field answer there.
+>
+> `DetectMode`'s read-default is a mismatched `0` as well, reconciled only because the constructor's `SetDetectMode(1)` runs after `LoadCreature` returns rather than because the read carries the true value.
+>
+> For the rest of the group -- `IsDestroyable`, `StealthMode`, `AmbientAnimState`, `CreatnScrptFird`, `PM_IsDisguised`, `PM_Appearance`, `Listening` -- the literal and the constructed value coincide, so the split is invisible. It is still a distinct mechanism rather than a coincidence that generalises.
 
 Position, orientation, and `JoiningXP` aren't read by `LoadCreature` at all; they come through `CSWSArea::LoadCreatures` and `LoadFromTemplate` instead, both of which use their own literal `0.0` position default (matching the constructed origin) and apply orientation only when the read value is nonzero (a presence-adjacent gate, not a plain carry-over) -- so a template-spawned creature with no orientation in the file keeps the constructor's `(1.0, 0.0, 0.0)` facing by default, but by that separate mechanism, not by `LoadCreature`'s own defaulting.
 

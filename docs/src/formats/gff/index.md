@@ -227,6 +227,16 @@ Each blueprint page documents how the K1 GOG executable (`swkotor.exe`) maps tha
 
 **How far to trust any given claim is a per-page question, and each page answers it.** Every Engine Audits section names the function it was read from and its [provenance level](../index.md#provenance), and those levels differ: some rows are traced instruction by instruction, some are measured against real files, and most are derived from one decompilation pass that nothing has separately re-checked.
 
+#### Reading the field tables
+
+Every blueprint page carries a field table generated from the schema itself, so no label can be quietly left out. Each splits in two.
+
+**What the engine does with each field** holds the labels where the engine's behaviour is established, with what it does and what it holds when a file omits the label.
+
+**Fields nobody has examined** holds the rest. That is a gap, not a finding: nobody has established whether the engine reads them, which is not the same as establishing that it does not. Many still have an answer under **When absent**, because the two questions were settled separately.
+
+A bracketed number sends you to the finding under the table. **The same number on many rows means one passage settles all of them**, which is worth seeing before you rely on any single row.
+
 > [!NOTE]
 > The typed blueprint structs documented below (`Utc`, `Uti`, `Are`, `Git`, `Dlg`, `Ifo`, `Utd`, `Ute`, `Utm`, `Utp`, `Uts`, `Utt`, `Utw`) are **projections** over raw GFF, not replacements. Each `from_gff` extracts only the documented fields and silently drops anything else; `to_gff` writes only those documented fields. The raw `Gff` tree stays alongside the typed view for callers that need byte-exact fidelity. See [Typed Views and Raw GFF](../../architecture.md#typed-views-and-raw-gff) in the architecture guide for the full rationale and the choose-which-layer guidance.
 

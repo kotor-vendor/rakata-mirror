@@ -57,7 +57,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use rakata_formats::gff_schema::{
-    walk, AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffSchema, GffType,
+    walk, AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffSchema, GffType, SchemaEntry,
 };
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
@@ -108,45 +108,121 @@ fn render(view: &str, schema: &'static [FieldSchema]) -> String {
         }
     };
 
+    // Split by liveness. Across the fourteen views, nine rows in ten carry an
+    // unexamined liveness, so a single table spends its widest column saying
+    // NOT EXAMINED over and over and the handful of established answers get
+    // lost in it. Both groups still list every field by name -- the gap is a
+    // section rather than a repeated cell.
+    let (examined, unexamined): (Vec<_>, Vec<_>) = entries
+        .iter()
+        .partition(|entry| !matches!(entry.field.life, FieldLife::Unexamined));
+
     let mut out = String::new();
     out.push_str("<!-- Generated from the schema. Edit the schema, then run\n");
     out.push_str("     cargo test --test gen_field_tables -- --ignored -->\n\n");
-    out.push_str("| Field | Type | Engine | When absent | Source |\n");
-    out.push_str("|---|---|---|---|---|\n");
 
     let mut rows = 0usize;
-    for entry in &entries {
-        let field = entry.field;
-        let source = match field.absent.citation() {
-            Some(citation) => format!("[{}]", number_for(citation)),
-            None => String::new(),
-        };
-        let _ = writeln!(
-            out,
-            "| `{}` | {} | {} | {} | {} |",
-            entry.path_string(),
-            type_name(field.expected_type),
-            life(field),
-            absent(&field.absent),
-            source,
+
+    if !examined.is_empty() {
+        out.push_str("#### What the engine does with each field\n\n");
+        out.push_str("| Field | Type | Engine | When absent |\n");
+        out.push_str("|---|---|---|---|\n");
+        for entry in &examined {
+            let field = entry.field;
+            let _ = writeln!(
+                out,
+                "| {} | {} | {} | {} |",
+                name(entry),
+                type_name(field.expected_type),
+                life(field, &mut number_for),
+                absent(&field.absent, &mut number_for),
+            );
+            rows += 1;
+        }
+        out.push('\n');
+    }
+
+    if !unexamined.is_empty() {
+        out.push_str("#### Fields nobody has examined\n\n");
+        out.push_str(
+            "Whether the engine reads these has not been established, which is not the \
+             same as establishing that it does not. Where **When absent** carries an \
+             answer, that half is settled.\n\n",
         );
-        rows += 1;
+        out.push_str("| Field | Type | When absent |\n");
+        out.push_str("|---|---|---|\n");
+        for entry in &unexamined {
+            let field = entry.field;
+            let _ = writeln!(
+                out,
+                "| {} | {} | {} |",
+                name(entry),
+                type_name(field.expected_type),
+                absent(&field.absent, &mut number_for),
+            );
+            rows += 1;
+        }
+        out.push('\n');
     }
 
     assert!(rows > 0, "{view}: rendered a table with no rows");
 
     if !sources.is_empty() {
         out.push_str(
-            "\n**Sources.** Each is an audited finding, quoted rather than \
+            "**Sources.** Each is an audited finding, quoted rather than \
                       cited by line number. A number appearing on many rows means one \
                       passage settles all of them.\n\n",
         );
         for (i, citation) in sources.iter().enumerate() {
-            let _ = writeln!(out, "{}. {}", i + 1, citation);
+            let _ = writeln!(out, "{}. {}", i + 1, cell(&link_page(citation)));
         }
     }
 
     out
+}
+
+/// The field's path, carrying the required marker.
+///
+/// Required belongs to the field rather than to what the engine does with it,
+/// and it has to survive into the table that has no engine column: 55 of the
+/// 60 required labels across all views are unexamined on the liveness axis.
+fn name(entry: &SchemaEntry) -> String {
+    if entry.field.required {
+        format!("`{}` **(required)**", entry.path_string())
+    } else {
+        format!("`{}`", entry.path_string())
+    }
+}
+
+/// A cell's answer with its citation number appended, if it carries one.
+fn cited(
+    answer: &str,
+    citation: Option<&'static str>,
+    n: &mut impl FnMut(&'static str) -> usize,
+) -> String {
+    match citation {
+        Some(c) => format!("{answer} [{}]", n(c)),
+        None => answer.to_owned(),
+    }
+}
+
+/// Turns a citation's leading page reference into a link.
+///
+/// Every citation opens `<page>.md: `, and all but one name a page sitting
+/// beside the one this table is included into, so a bare filename resolves.
+/// The exception is spelled out rather than guessed at from the stem.
+fn link_page(citation: &str) -> String {
+    let Some((page, rest)) = citation.split_once(": ") else {
+        return citation.to_owned();
+    };
+    if !page.ends_with(".md") || page.contains(' ') {
+        return citation.to_owned();
+    }
+    let href = match page {
+        "minigame_deep_dive.md" => "../../internals/minigame_deep_dive.md",
+        sibling => sibling,
+    };
+    format!("[{page}]({href}): {rest}")
 }
 
 /// The type name the container page uses, which is not always the wire name.
@@ -163,18 +239,16 @@ fn type_name(ty: GffType) -> &'static str {
     }
 }
 
-/// What the engine does with the label, plus whether omitting it is unsafe.
-fn life(field: &FieldSchema) -> String {
-    let base = match field.life {
-        FieldLife::Live(_) => "reads it".to_owned(),
+/// What the engine does with the label.
+///
+/// `Unexamined` never reaches here: those entries render in their own table,
+/// which has no engine column to fill.
+fn life(field: &FieldSchema, n: &mut impl FnMut(&'static str) -> usize) -> String {
+    match field.life {
+        FieldLife::Live(why) => cited("reads it", Some(why), n),
         FieldLife::Unexamined => "**NOT EXAMINED**".to_owned(),
-        FieldLife::ReadOnlyDead(why) => format!("never reads it: {}", cell(why)),
-        FieldLife::WriteOnlyDead(why) => format!("writes it, never reads it back: {}", cell(why)),
-    };
-    if field.required {
-        format!("{base}. **Required**")
-    } else {
-        base
+        FieldLife::ReadOnlyDead(why) => cited("never reads it", Some(why), n),
+        FieldLife::WriteOnlyDead(why) => cited("writes it, never reads it back", Some(why), n),
     }
 }
 
@@ -184,13 +258,14 @@ fn life(field: &FieldSchema) -> String {
 /// reads as a marker rather than as prose. Everything else on this axis has
 /// been looked at, and a reader skimming the column should be able to find the
 /// entries that have not without counting anything.
-fn absent(default: &AbsentDefault) -> String {
+fn absent(default: &AbsentDefault, n: &mut impl FnMut(&'static str) -> usize) -> String {
+    let c = default.citation();
     match default {
-        AbsentDefault::Stamped(value, _) => format!("stamps `{}`", literal(value)),
-        AbsentDefault::Constructed(value, _) => format!("keeps `{}`", literal(value)),
-        AbsentDefault::NotAConstant(_) => "not one constant".to_owned(),
-        AbsentDefault::Undefined(_) => "whatever the memory held".to_owned(),
-        AbsentDefault::Unanswered(_) => "the page does not say".to_owned(),
+        AbsentDefault::Stamped(value, _) => cited(&format!("stamps `{}`", literal(value)), c, n),
+        AbsentDefault::Constructed(value, _) => cited(&format!("keeps `{}`", literal(value)), c, n),
+        AbsentDefault::NotAConstant(_) => cited("not one constant", c, n),
+        AbsentDefault::Undefined(_) => cited("whatever the memory held", c, n),
+        AbsentDefault::Unanswered(_) => cited("the page does not say", c, n),
         AbsentDefault::Unexamined => "**NOT EXAMINED**".to_owned(),
     }
 }
@@ -215,11 +290,11 @@ fn literal(value: &DefaultValue) -> String {
     }
 }
 
-/// Makes prose safe to sit in a table cell.
+/// Makes prose safe to sit in one line of Markdown.
 ///
 /// A citation or a dead-field reason is a sentence written for a diagnostic,
-/// so it can carry a pipe or a newline that would otherwise end the cell or
-/// the row.
+/// so it can carry a newline that would otherwise end the numbered list item
+/// it now renders as, or a pipe left over from when these sat in table cells.
 fn cell(text: &str) -> String {
     text.replace('|', "\\|").replace('\n', " ")
 }

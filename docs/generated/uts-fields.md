@@ -1,41 +1,45 @@
 <!-- Generated from the schema. Edit the schema, then run
      cargo test --test gen_field_tables -- --ignored -->
 
-| Field | Type | Engine | When absent | Source |
-|---|---|---|---|---|
-| `Tag` | CExoString | **NOT EXAMINED** | **NOT EXAMINED** |  |
-| `Active` | BYTE | **NOT EXAMINED** | keeps `1` | [1] |
-| `Positional` | BYTE | **NOT EXAMINED** | keeps `1` | [1] |
-| `Looping` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
-| `Volume` | BYTE | **NOT EXAMINED** | keeps `127` | [1] |
-| `VolumeVrtn` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
-| `Times` | BYTE | **NOT EXAMINED** | keeps `3` | [1] |
-| `PitchVariation` | FLOAT | **NOT EXAMINED** | keeps `0.0` | [1] |
-| `Hours` | DWORD | **NOT EXAMINED** | keeps `0` | [1] |
-| `GeneratedType` | DWORD | **NOT EXAMINED** | keeps `0` | [1] |
-| `Interval` | DWORD | **NOT EXAMINED** | keeps `0` | [1] |
-| `IntervalVrtn` | DWORD | **NOT EXAMINED** | keeps `0` | [1] |
-| `MinDistance` | FLOAT | **NOT EXAMINED** | keeps `10.0` | [1] |
-| `MaxDistance` | FLOAT | **NOT EXAMINED** | keeps `20.0` | [1] |
-| `Continuous` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
-| `Random` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
-| `FixedVariance` | FLOAT | **NOT EXAMINED** | keeps `1.0` | [1] |
-| `RandomPosition` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
-| `RandomRangeX` | FLOAT | **NOT EXAMINED** | keeps `0.0` | [1] |
-| `RandomRangeY` | FLOAT | **NOT EXAMINED** | keeps `0.0` | [1] |
-| `XPosition` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [2] |
-| `YPosition` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [2] |
-| `ZPosition` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [2] |
-| `Sounds` | List | **NOT EXAMINED** | **NOT EXAMINED** |  |
-| `Sounds.Sound` | CResRef | **NOT EXAMINED** | **NOT EXAMINED** |  |
-| `TemplateResRef` | CResRef | **NOT EXAMINED** | **NOT EXAMINED** |  |
-| `LocName` | CExoLocString | **NOT EXAMINED** | **NOT EXAMINED** |  |
-| `Comment` | CExoString | **NOT EXAMINED** | **NOT EXAMINED** |  |
-| `Elevation` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
-| `Priority` | BYTE | **NOT EXAMINED** | **NOT EXAMINED** |  |
-| `PaletteID` | BYTE | **NOT EXAMINED** | **NOT EXAMINED** |  |
+#### Fields nobody has examined
+
+Whether the engine reads these has not been established, which is not the same as establishing that it does not. Where **When absent** carries an answer, that half is settled.
+
+| Field | Type | When absent |
+|---|---|---|
+| `Tag` | CExoString | **NOT EXAMINED** |
+| `Active` | BYTE | keeps `1` [1] |
+| `Positional` | BYTE | keeps `1` [1] |
+| `Looping` | BYTE | keeps `0` [1] |
+| `Volume` | BYTE | keeps `127` [1] |
+| `VolumeVrtn` | BYTE | keeps `0` [1] |
+| `Times` | BYTE | keeps `3` [1] |
+| `PitchVariation` | FLOAT | keeps `0.0` [1] |
+| `Hours` | DWORD | keeps `0` [1] |
+| `GeneratedType` | DWORD | keeps `0` [1] |
+| `Interval` | DWORD | keeps `0` [1] |
+| `IntervalVrtn` | DWORD | keeps `0` [1] |
+| `MinDistance` | FLOAT | keeps `10.0` [1] |
+| `MaxDistance` | FLOAT | keeps `20.0` [1] |
+| `Continuous` | BYTE | keeps `0` [1] |
+| `Random` | BYTE | keeps `0` [1] |
+| `FixedVariance` | FLOAT | keeps `1.0` [1] |
+| `RandomPosition` | BYTE | keeps `0` [1] |
+| `RandomRangeX` | FLOAT | keeps `0.0` [1] |
+| `RandomRangeY` | FLOAT | keeps `0.0` [1] |
+| `XPosition` | FLOAT | stamps `0.0` [2] |
+| `YPosition` | FLOAT | stamps `0.0` [2] |
+| `ZPosition` | FLOAT | stamps `0.0` [2] |
+| `Sounds` | List | **NOT EXAMINED** |
+| `Sounds.Sound` | CResRef | **NOT EXAMINED** |
+| `TemplateResRef` | CResRef | **NOT EXAMINED** |
+| `LocName` | CExoLocString | **NOT EXAMINED** |
+| `Comment` | CExoString | **NOT EXAMINED** |
+| `Elevation` | FLOAT | **NOT EXAMINED** |
+| `Priority` | BYTE | **NOT EXAMINED** |
+| `PaletteID` | BYTE | **NOT EXAMINED** |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 
-1. uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds
-2. uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value
+1. [uts.md](uts.md): the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds
+2. [uts.md](uts.md): XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value

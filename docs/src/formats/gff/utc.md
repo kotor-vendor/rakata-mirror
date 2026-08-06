@@ -97,13 +97,63 @@ Others are write-only on every path, blueprint included. The table distinguishes
 |---|---|
 | `RefSaveThrow`, `WillSaveThrow`, `FortSaveThrow` | Computed saving-throw totals (base + ability modifier + active effects). Distinct from the template's ignored `SaveWill` / `SaveFortitude` dead fields. Confirmed write-only by the same exhaustive check as `MaxHitPoints`: none of the three label strings appear as a read anywhere in `ReadStatsFromGff`. `SaveStats` computes each fresh at save time; there's no backing field for an absent-field default to apply to. |
 | `ArmorClass` | Computed AC snapshot, via `CSWSCreature::GetArmorClass()` at save time. Confirmed write-only by the same exhaustive check. |
-| `Experience` | Runtime progression. Present in 0 of 1958 vanilla `.utc` files -- every creature in the game omits it, and every one of them carries over the constructor's default of `0`. That carried-over `0` is then passed through `SetExperience`, which refuses to *lower* a creature's XP (it compares the incoming value against the member's current value and only stores it if the incoming value isn't smaller); since both sides of that comparison are `0` at this point, the call is a harmless no-op and `Experience` settles at `0` for every vanilla creature. No sentinel range exists for this field -- it's a plain, uncapped counter. |
+| `Experience` | Runtime progression, omitted by every vanilla `.utc`, so every creature carries over the constructor's `0`. That `0` passes through `SetExperience`, which refuses to *lower* a creature's XP by comparing against the current value and storing only where the incoming one is larger. Both sides are `0` here, so the call is a no-op. A plain uncapped counter with no sentinel range. |
 | `Gold` | Not actually a `CSWSCreatureStats` field -- the backing storage is `CSWSCreature::gold`, proxied through `GetGold`/`SetGold` from `ReadStatsFromGff`/`SaveStats`. Unlike the fields above, this one genuinely follows the self-referencing carry-over idiom (the read's own default is the object's current value), constructing to `0`. |
 | `AIState` | Constructs to `0`. Stored as a WORD member but read through the INT reader (the already-documented truncation quirk), unconditional carry-over, confirmed genuinely read on the blueprint path too. |
 | `NotReorienting` | Not its own field either -- the backing storage is `CSWSObject::reorienting`, and `NotReorienting` is written/read as its logical inverse. `reorienting` itself constructs to `1` (true), so `NotReorienting` constructs to `0` (false). Confirmed genuinely read on the blueprint path too, unconditional carry-over. |
 | `MClassLevUpIn` | Multiclass level-up bookkeeping. Confirmed write-only: computed fresh at save time as `class_count - 1` from the live class count, no backing field to default when the file omits it. A freshly built object would only ever export `MClassLevUpIn = 0`, because `class_count` itself constructs to `1`. |
 
 Combat state (the active combat round and equipped-weapon data) is written separately through `CCombatInformation::SaveData` (`0x00550f30`; read back by `CCombatInformation::LoadData` at `0x00552350`). The class/skill/feat/power progression is written by `SaveClassInfo` (`0x005aec90`) and reflects the creature's *current* leveled state, which for a played character diverges from the blueprint. `SaveClassInfo` is a genuine member of `CSWSCreatureStats` itself, confirmed against the binary's own class layout; `CCombatInformation` is a separate class with no members in common with `CSWSCreatureStats`, reached through a nested object the creature owns rather than through inheritance.
+
+##### Write-Only Fields
+
+Seven of the fields above look like round-trip state but are strictly one-way: `SaveStats` writes them on every save, and `ReadStatsFromGff` never reads a single one back. (`Tail` and `Wings` are in the same club; see the note above.) They're one-way for two very different reasons, though, and the difference matters if you're editing saves.
+
+`MaxHitPoints`, `ArmorClass`, and the three saving-throw totals are *recomputed, not restored*. Each is written from a live getter (the same getters that combat rolls and UI displays call at runtime), and on load the engine simply rebuilds the number from inputs that already round-tripped:
+
+| Snapshot total | Rebuilt on load from |
+|---|---|
+| `MaxHitPoints` | Class levels and the Constitution modifier (non-PC creatures: the template's own `HitPoints`, confirmed to be the literal raw value this same field feeds into `CurrentHitPoints`'s own sibling-derived default, see "Save-Game Snapshot Fields" above) |
+| `ArmorClass` | Per-class armour-bonus tables, natural AC, the Dexterity modifier, feat bonuses, and the active effect list (reapplied as the last step of `LoadCreature`) |
+| `RefSaveThrow` / `WillSaveThrow` / `FortSaveThrow` | The class/feat base, the ability modifier, the effect bonus, and a permanent-bonus byte that *does* round-trip -- under the lowercase labels `refbonus` / `willbonus` / `fortbonus`, not the capitalized totals |
+
+So editing any of these five totals in a save changes nothing; the engine derives the real numbers from the inputs in the right-hand column. The totals exist as convenience snapshots for external tooling, and no state is actually lost.
+
+`refbonus`/`willbonus`/`fortbonus` -- the raw permanent-bonus bytes that do round-trip -- each construct to `0` on `CSWSCreatureStats`, and an absent one on a template load simply carries that `0` over unconditionally, same idiom as `ForcePoints`/`Experience` above.
+
+A corpus scan turns up capitalized variants of these labels -- `FortBonus`, `RefBonus`, `WillBonus` -- in a handful of `.utc` files, always holding `0`. These are dead by construction, not merely dead in practice: [GFF field-label lookup is case-sensitive](index.md), and the only literal strings `ReadStatsFromGff` ever constructs to search for are the lowercase `fortbonus`/`refbonus`/`willbonus` already documented above. A capitalized variant simply never matches during the field-lookup pass; it isn't found, read, discarded, or compared against anything. The same applies to `SubRace` versus the modeled `Subrace` -- the engine only ever looks up `Subrace`, so a `SubRace`-spelled field is unreachable regardless of what value it holds.
+
+`MClassLevUpIn` and `PregameCurrent` are the genuine dead writes: no reader exists anywhere in the binary, not even in the character-generation export path (`SaveCharGenCreature`) that also writes them. The class count `MClassLevUpIn` supposedly bookkeeps is derived from the restored `ClassList`'s length instead, and `PregameCurrent` -- despite the name -- behaves as a continuously-refreshed current-HP mirror that nothing ever reads back.
+
+##### Gold: Party Members Don't Round-Trip It
+
+`Gold` is written for every creature, but on load the engine skips the read for anyone currently in the party: a party member's wealth lives in the shared `PT_GOLD` pool in [`PARTYTABLE.res`](../save/partytable.md), and the per-member snapshots are frozen copies the loader deliberately ignores. Editing a party member's `Gold` in a save does nothing -- edit `PT_GOLD` instead. Ordinary NPCs, merchants, and corpses round-trip `Gold` normally. The full routing design, including how the writer freezes those per-member copies, is covered in [Gold and the party pool](../../internals/save_deep_dive.md#gold-and-the-party-pool).
+
+##### DetectMode: A Genuine Round-Trip Bug
+
+Unlike the write-only fields above, `DetectMode` looks like it should round-trip and doesn't, and this one reads like an honest bug rather than a design choice. `SaveCreature` writes the live detect-mode value faithfully. On load, `LoadCreature` reads a `DetectMode` byte from the save struct just to advance past it; the value is never assigned to anything, and construction-time logic resets every restored creature to detect mode `1` regardless of what the save contained. This is an engine quirk to be aware of, not something `rakata` should "correct" on read; the on-disk value is real and byte-accurate, the engine's own loader simply never consumes it.
+
+##### JoiningXP: Only Restored on Fresh Spawns
+
+`JoiningXP` shares the same shape as the `DetectMode` bug. `SaveCreature` writes it on every save, but only `LoadFromTemplate` (the fresh-spawn path used for template-based creatures) reads it back. `LoadCreature`, the loader used for ordinary save-game continuation, never reads `JoiningXP` at all, so it silently resets to `0` every time a save is reloaded.
+
+##### Structural Fields Written Only When Live
+
+`FollowInfo` (party-follow state) and `ExpressionList` (listen/expression data) are only written by `SaveCreature` when the corresponding live pointer or list is actually populated. Their absence from a save isn't a defaults question so much as a statement that there was no runtime state to save in the first place; on load, an absent struct just means that piece of party-follow or listen-data state stays unallocated.
+
+A few more fields depend on runtime conditions at save time rather than always being present:
+
+| Field(s) | Emitted when | Absent on load resolves to |
+|---|---|---|
+| `PM_Appearance` | `PM_IsDisguised == 1` | `0`; the loader only attempts the read at all if `PM_IsDisguised` decoded true |
+| `CombatRoundData` contents | Combat was mid-round at save time | The struct header is always present, but `SaveStats` itself has no writer counterpart for this data at all; it's the outer `SaveCreature` that writes the struct shell, and whether the roughly two dozen combat-round scalars inside it were actually populated depends entirely on whether the game happened to be captured mid-round |
+| `EffectList`, `VarTable`, `SWVarTable`, `ActionList` | List/struct headers are always written; contents reflect however many entries currently exist | Empty containers simply restore no effects, script variables, or queued actions |
+
+As a minor aside: the per-level and per-class known-spell lists are always labelled `KnownList0` / `KnownRemoveList0` in the GFF, literally suffixed with the digit zero rather than substituting the level or class index. Reader and writer agree on this, so it's internally consistent rather than a bug, just an oddity worth knowing if you're ever diffing raw GFF structs by hand.
+
+#### Which class owns which field
+
+A creature's fields are split across four engine classes, and the split decides which function reads a given label and therefore which default applies to it.
 
 ##### Does `CSWSCreatureStats` name the whole shared block?
 
@@ -154,25 +204,9 @@ Position, orientation, and `JoiningXP` aren't read by `LoadCreature` at all; the
 
 So `CSWSCreatureStats` is a real class boundary, not an invented one, and it does own everything under "Save-Game Snapshot Fields" above plus the class/skill/feat/power progression -- but the 86-field shared set as a whole spans at least four engine classes (`CSWSCreatureStats`, `CSWSCreature`, `CCombatInformation`, `CSWSCombatRound`, plus `CSWSCreaturePartyFollowInfo` for `FollowInfo`) and two unnamespaced free functions. No single engine name covers the whole set; a Rust type modelling the full shared block needs a `rakata`-invented name, not a borrowed one. One corner is left untraced: `CSWSObject::SaveObjectState` / `LoadObjectState` and `SaveListenData` / `LoadListenData` run at the tail of `SaveCreature` / `LoadCreature` and were not decompiled here, so there may be a further split at the base `CSWSObject` layer this pass didn't reach.
 
-##### Write-Only Fields
+#### Absent-field defaults
 
-Seven of the fields above look like round-trip state but are strictly one-way: `SaveStats` writes them on every save, and `ReadStatsFromGff` never reads a single one back. (`Tail` and `Wings` are in the same club; see the note above.) They're one-way for two very different reasons, though, and the difference matters if you're editing saves.
-
-`MaxHitPoints`, `ArmorClass`, and the three saving-throw totals are *recomputed, not restored*. Each is written from a live getter (the same getters that combat rolls and UI displays call at runtime), and on load the engine simply rebuilds the number from inputs that already round-tripped:
-
-| Snapshot total | Rebuilt on load from |
-|---|---|
-| `MaxHitPoints` | Class levels and the Constitution modifier (non-PC creatures: the template's own `HitPoints`, confirmed to be the literal raw value this same field feeds into `CurrentHitPoints`'s own sibling-derived default, see "Save-Game Snapshot Fields" above) |
-| `ArmorClass` | Per-class armour-bonus tables, natural AC, the Dexterity modifier, feat bonuses, and the active effect list (reapplied as the last step of `LoadCreature`) |
-| `RefSaveThrow` / `WillSaveThrow` / `FortSaveThrow` | The class/feat base, the ability modifier, the effect bonus, and a permanent-bonus byte that *does* round-trip -- under the lowercase labels `refbonus` / `willbonus` / `fortbonus`, not the capitalized totals |
-
-So editing any of these five totals in a save changes nothing; the engine derives the real numbers from the inputs in the right-hand column. The totals exist as convenience snapshots for external tooling, and no state is actually lost.
-
-`refbonus`/`willbonus`/`fortbonus` -- the raw permanent-bonus bytes that do round-trip -- each construct to `0` on `CSWSCreatureStats`, and an absent one on a template load simply carries that `0` over unconditionally, same idiom as `ForcePoints`/`Experience` above.
-
-A corpus scan turns up capitalized variants of these labels -- `FortBonus`, `RefBonus`, `WillBonus` -- in a handful of `.utc` files, always holding `0`. These are dead by construction, not merely dead in practice: [GFF field-label lookup is case-sensitive](index.md), and the only literal strings `ReadStatsFromGff` ever constructs to search for are the lowercase `fortbonus`/`refbonus`/`willbonus` already documented above. A capitalized variant simply never matches during the field-lookup pass; it isn't found, read, discarded, or compared against anything. The same applies to `SubRace` versus the modeled `Subrace` -- the engine only ever looks up `Subrace`, so a `SubRace`-spelled field is unreachable regardless of what value it holds.
-
-`MClassLevUpIn` and `PregameCurrent` are the genuine dead writes: no reader exists anywhere in the binary, not even in the character-generation export path (`SaveCharGenCreature`) that also writes them. The class count `MClassLevUpIn` supposedly bookkeeps is derived from the restored `ClassList`'s length instead, and `PregameCurrent` -- despite the name -- behaves as a continuously-refreshed current-HP mirror that nothing ever reads back.
+What the engine holds for a label a file omits. These apply on any load, blueprint or save alike, since `ReadStatsFromGff` does not branch on its caller.
 
 ##### `TemplateResRef` Isn't Read by `ReadStatsFromGff` at All
 
@@ -215,12 +249,6 @@ The level-up record's field independently constructs to `0` too, so nothing dive
 **`NotReorienting` round-trips through a polarity inversion, not a bug.** The GFF-visible field is the logical negation of the internal `reorienting` member on both read and write; the double negation cancels out algebraically, so this isn't a defect, just worth knowing if you're ever comparing the label's sense to the internal state directly.
 
 **`PortraitId` uses a literal sentinel default of `0xFFFF`, not a carry-over.** Unlike most fields on this page, `PortraitId`'s fallback is a fresh literal, not the object's current value. `0xFFFF` fails the same `< 0xFFFE` check documented for the explicit `0xFFFE` sentinel, so an absent `PortraitId` behaves identically to writing `0xFFFE` explicitly -- both route to the `Portrait`-resref path, which itself carries over the object's current value when absent.
-
-##### `Comment` and the Legacy-Field Batch: Fully Confirmed Dead, With Two Corrections
-
-A binary-wide string-existence check -- the same decisive test already used for `TemplateList`/`CRAdjust`/`SaveReflex`/`MemorizedList0` -- confirms `Comment`, `Morale`, `MoraleRecovery`, `MoraleBreakpoint`, `PaletteID`, `BlindSpot`, `MultiplierSet`, `NoPermDeath`, `IgnoreCrePath`, `Hologram`, `WillNotRender`, and `LawfulChaotic` don't exist as field-name strings anywhere in `swkotor.exe`. `Comment` specifically settles as "not read at all," not merely "read and ignored." `TextureVar` and `BodyVariation` are a related but distinct case: both strings genuinely exist in the binary, but their only cross-references are the *item* (`.uti`) loader and saver -- a real field name on a different format, never read by any creature-related function, functionally just as dead for UTC purposes.
-
-**Two fields need pulling back out of the "confirmed dead" framing: `BodyBag` and `Interruptable` are genuinely read.** Both are read live by `ReadStatsFromGff` via an ordinary carry-over `ReadFieldBYTE` call and stored into real members (`creature->body_bag`, `this->interruptable`). Neither is in this page's own UTC-007 lint list, so there's no existing contradiction to fix -- but don't assume UTC's `Interruptable` shares the fate of the identically-named, confirmed-dead `Interruptable` field already documented on [UTD](utd.md)/[UTP](utp.md); it's a different field on a different format, and this one is live. Whether the values these two store are ever consumed downstream (combat/AI logic) wasn't traced in this pass.
 
 ##### The 14 Script Hooks Default to `"default"`, Matching UTD/UTT
 
@@ -273,39 +301,27 @@ Both `Equip_ItemList[].ObjectId` and `ItemList[].ObjectId` use the same object-r
 
 `ItemList[].Infinite` -- unlike its identically-named, identically-shaped counterpart on [UTM's own `ItemList`](utm.md#rules-the-engine-enforces) -- isn't a real field on the creature path at all. The `"Infinite"` label string has exactly two cross-references in the whole binary, both inside `CSWSStore::LoadStore`/`SaveStore`; no function anywhere in a creature's item-loading call graph reads it. There's no absent-field default to give here, the same way there's none for a field that's never looked up: this is a store-exclusive field that happens to share a label and a parent-list name with UTC's own `ItemList`, nothing more.
 
-##### Gold: Party Members Don't Round-Trip It
-
-`Gold` is written for every creature, but on load the engine skips the read for anyone currently in the party: a party member's wealth lives in the shared `PT_GOLD` pool in [`PARTYTABLE.res`](../save/partytable.md), and the per-member snapshots are frozen copies the loader deliberately ignores. Editing a party member's `Gold` in a save does nothing -- edit `PT_GOLD` instead. Ordinary NPCs, merchants, and corpses round-trip `Gold` normally. The full routing design, including how the writer freezes those per-member copies, is covered in [Gold and the party pool](../../internals/save_deep_dive.md#gold-and-the-party-pool).
-
-##### DetectMode: A Genuine Round-Trip Bug
-
-Unlike the write-only fields above, `DetectMode` looks like it should round-trip and doesn't, and this one reads like an honest bug rather than a design choice. `SaveCreature` writes the live detect-mode value faithfully. On load, `LoadCreature` reads a `DetectMode` byte from the save struct just to advance past it; the value is never assigned to anything, and construction-time logic resets every restored creature to detect mode `1` regardless of what the save contained. This is an engine quirk to be aware of, not something `rakata` should "correct" on read; the on-disk value is real and byte-accurate, the engine's own loader simply never consumes it.
-
-##### JoiningXP: Only Restored on Fresh Spawns
-
-`JoiningXP` shares the same shape as the `DetectMode` bug. `SaveCreature` writes it on every save, but only `LoadFromTemplate` (the fresh-spawn path used for template-based creatures) reads it back. `LoadCreature`, the loader used for ordinary save-game continuation, never reads `JoiningXP` at all, so it silently resets to `0` every time a save is reloaded.
-
-##### Structural Fields Written Only When Live
-
-`FollowInfo` (party-follow state) and `ExpressionList` (listen/expression data) are only written by `SaveCreature` when the corresponding live pointer or list is actually populated. Their absence from a save isn't a defaults question so much as a statement that there was no runtime state to save in the first place; on load, an absent struct just means that piece of party-follow or listen-data state stays unallocated.
-
-A few more fields depend on runtime conditions at save time rather than always being present:
-
-| Field(s) | Emitted when | Absent on load resolves to |
-|---|---|---|
-| `PM_Appearance` | `PM_IsDisguised == 1` | `0`; the loader only attempts the read at all if `PM_IsDisguised` decoded true |
-| `CombatRoundData` contents | Combat was mid-round at save time | The struct header is always present, but `SaveStats` itself has no writer counterpart for this data at all; it's the outer `SaveCreature` that writes the struct shell, and whether the roughly two dozen combat-round scalars inside it were actually populated depends entirely on whether the game happened to be captured mid-round |
-| `EffectList`, `VarTable`, `SWVarTable`, `ActionList` | List/struct headers are always written; contents reflect however many entries currently exist | Empty containers simply restore no effects, script variables, or queued actions |
-
-As a minor aside: the per-level and per-class known-spell lists are always labelled `KnownList0` / `KnownRemoveList0` in the GFF, literally suffixed with the digit zero rather than substituting the level or class index. Reader and writer agree on this, so it's internally consistent rather than a bug, just an oddity worth knowing if you're ever diffing raw GFF structs by hand.
-
 #### Fields the engine never reads
 What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 | Finding Type | Explanation |
 |---|---|
 | **Legacy Engine Artifacts** | A staggering 17 `.utc` fields (such as `Morale`, `SaveWill`, `BlindSpot`, `PaletteID`) present in older files are actually *Neverwinter Nights* superset metrics that the K1 engine natively ignores. |
-| **Confirmed-Dead by String Absence** | `TemplateList` (a List, present but empty in every `.utc` in a full install -- the single highest-prevalence unmodeled label found in the corpus), `CRAdjust`, `SaveReflex`, and `MemorizedList0` don't exist as field-name strings anywhere in `swkotor.exe` at all, the same decisive test already used to confirm several dead DLG fields. No code path can branch on `TemplateList`'s presence or read its contents; nothing reads it either way. `SaveReflex` follows the same dead pattern already documented for `SaveWill`/`SaveFortitude` -- none of the three raw saving-throw fields exist as strings to trace an override from, though the mechanism itself (a live `refbonus`-style computation superseding all three) is inferred by analogy rather than directly confirmed for `SaveReflex`. |
+| **Confirmed-Dead by String Absence** | `TemplateList`, `CRAdjust`, `SaveReflex` and `MemorizedList0`. See below. |
+
+##### Four labels have no string in the binary at all
+
+`TemplateList`, `CRAdjust`, `SaveReflex` and `MemorizedList0` do not exist as field-name strings anywhere in `swkotor.exe`, the same decisive test that settled several dead DLG fields. **No code path can branch on their presence or read their contents.**
+
+`TemplateList` is worth naming separately: it is a List, present but empty in every `.utc` in a full install, and the highest-prevalence unmodelled label in the corpus.
+
+`SaveReflex` follows the dead pattern already documented for `SaveWill` and `SaveFortitude`. None of the three raw saving-throw fields exists as a string to trace an override from, so the live `refbonus`-style computation superseding them is *(provenance: **inferred**)* for `SaveReflex` specifically, by analogy with its two siblings.
+
+##### `Comment` and the Legacy-Field Batch: Fully Confirmed Dead, With Two Corrections
+
+A binary-wide string-existence check -- the same decisive test already used for `TemplateList`/`CRAdjust`/`SaveReflex`/`MemorizedList0` -- confirms `Comment`, `Morale`, `MoraleRecovery`, `MoraleBreakpoint`, `PaletteID`, `BlindSpot`, `MultiplierSet`, `NoPermDeath`, `IgnoreCrePath`, `Hologram`, `WillNotRender`, and `LawfulChaotic` don't exist as field-name strings anywhere in `swkotor.exe`. `Comment` specifically settles as "not read at all," not merely "read and ignored." `TextureVar` and `BodyVariation` are a related but distinct case: both strings genuinely exist in the binary, but their only cross-references are the *item* (`.uti`) loader and saver -- a real field name on a different format, never read by any creature-related function, functionally just as dead for UTC purposes.
+
+**Two fields need pulling back out of the "confirmed dead" framing: `BodyBag` and `Interruptable` are genuinely read.** Both are read live by `ReadStatsFromGff` via an ordinary carry-over `ReadFieldBYTE` call and stored into real members (`creature->body_bag`, `this->interruptable`). Neither is in this page's own UTC-007 lint list, so there's no existing contradiction to fix -- but don't assume UTC's `Interruptable` shares the fate of the identically-named, confirmed-dead `Interruptable` field already documented on [UTD](utd.md)/[UTP](utp.md); it's a different field on a different format, and this one is live. Whether the values these two store are ever consumed downstream (combat/AI logic) wasn't traced in this pass.
 
 #### Vanilla Data Anomalies
 

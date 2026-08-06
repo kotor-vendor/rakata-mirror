@@ -52,9 +52,15 @@ The leanness compared to [ERF](erf.md) is structural rather than cosmetic. An ER
 |---|---|---|---|
 | `0x00` | `resref` | `char[16]` | Null-padded, not null-terminated. |
 | `0x10` | `type_id` | `u32` | Four bytes on disk holding one of the [resource type codes](../index.md#resource-type-codes). See the note below. |
-| `0x14` | `resource_id` | `u32` | |
+| `0x14` | `resource_id` | `u32` | The entry's own index. Not the packed word [KEY](key.md#the-resource_id-bitmask) uses. See below. |
 | `0x18` | `data_offset` | `u32` | Absolute, from the start of the file. |
 | `0x1C` | `data_size` | `u32` | |
+
+> [!NOTE]
+> **`resource_id` is the entry's index, not the KEY's packed word**
+> The field shares a name with [KEY](key.md#the-resource_id-bitmask)'s and does not share its meaning. A KEY packs an archive number and an entry number into one word, because a KEY entry has to name which BIF it is talking about. A RIM answers only for itself, so there is nothing to pack: the value is the entry's own position in the key table, matching in every entry of every RIM under a retail install's `modules/` and `rims/`.
+>
+> It is therefore redundant with the array index a reader already has, and a writer produces it by counting. The high twelve bits, which are the archive half in a KEY, are zero throughout.
 
 > [!NOTE]
 > **`type_id` is four bytes wide holding a two-byte value**

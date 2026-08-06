@@ -46,7 +46,7 @@ Note that `entry_count` governs both tables at once. The key table and the resou
 | Offset | Field | Type | Notes |
 |---|---|---|---|
 | `0x00` | `resref` | `char[16]` | Null-padded, not null-terminated. |
-| `0x10` | `resource_id` | `u32` | |
+| `0x10` | `resource_id` | `u32` | The entry's own index. Not the packed word [KEY](key.md#the-resource_id-bitmask) uses. See below. |
 | `0x14` | `type_id` | `u16` | See the [resource type codes](../index.md#resource-type-codes). |
 | `0x16` | unused | `u16` | |
 
@@ -64,14 +64,17 @@ Two sets of ERF archives have been read byte by byte, and they are worth naming 
 - **Shipped archives:** every `.mod` under `lips/`, plus `patch.erf`. Almost all of it is lip-sync data, so an invariant measured only here is really a statement about one content type.
 - **Save archives:** every `SAVEGAME.sav` in a save corpus, plus the per-module ERFs nested inside them.
 
-Four invariants hold in both, which is what makes them worth relying on rather than an artefact of the lipsync archives being uniform:
+Five invariants hold in both, which is what makes them worth relying on rather than an artefact of the lipsync archives being uniform:
 
 | Invariant | Shipped | Saves |
 |---|:-:|:-:|
 | Localized string block empty | ● | ● |
 | 116-byte reserved zone all-zero | ● | ● |
 | Key entry `unused` `u16` at `+0x16` zero | ● | ● |
+| Key entry `resource_id` equals the entry's index | ● | ● |
 | Blocks tile with zero gaps and no tail | ● | ● |
+
+That fourth row is the whole answer to what `resource_id` means here, and it is worth stating plainly because the name is shared with [KEY](key.md#the-resource_id-bitmask) and the meaning is not. A KEY packs two numbers into that word, since a KEY entry has to say *which* archive as well as which entry. An ERF resolves inside itself, so there is no archive half to carry, and the field is just the entry's position in the two parallel tables -- the same `n` that already selects the row. It is redundant with the array index, and a writer emits it by counting.
 
 > [!NOTE]
 > **The localized string block is a scope statement, not a hole**

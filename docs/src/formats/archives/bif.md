@@ -37,7 +37,7 @@ There are no names anywhere in here. A BIF entry knows its own id, type, offset 
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
-| `0x00` | `resource_id` | `u32` | |
+| `0x00` | `resource_id` | `u32` | The [KEY](key.md#the-resource_id-bitmask)'s packed word for this resource, repeated on the BIF side. Derivable from position. See below. |
 | `0x04` | `data_offset` | `u32` | Absolute, from the start of the file. |
 | `0x08` | `data_size` | `u32` | For a `.bzf`, the **uncompressed** length. |
 | `0x0C` | `type_id` | `u32` | Four bytes holding one of the two-byte [resource type codes](../index.md#resource-type-codes), as in [RIM](rim.md). Rakata rejects anything that will not fit in a `u16`; that is our strictness, not traced engine behaviour. |
@@ -51,6 +51,16 @@ There are no names anywhere in here. A BIF entry knows its own id, type, offset 
 | `0x08` | `part_count` | `u32` |
 | `0x0C` | `data_size` | `u32` |
 | `0x10` | `type_id` | `u32` |
+
+> [!NOTE]
+> **`resource_id` is positional, and it is the KEY's word repeated**
+> A variable entry's `resource_id` is the same packed value the KEY carries for that resource: the entry's own index within this archive in the low twenty bits, this archive's index in the KEY file table in the high twelve. Both halves hold in every variable entry of every archive a retail install's `chitin.key` names.
+>
+> The two files agree exactly. Every BIF entry is named by one key, no key points at an entry that is not there, and no two keys carry the same value -- so the correspondence is one-to-one in both directions rather than merely consistent where it was checked.
+>
+> That makes the field carry nothing a reader does not already have from position. A writer, though, has to compute it rather than copy it, because the high half is not a property of the BIF at all: it depends on where the archive lands in the KEY's file table, which the BIF cannot see.
+>
+> The fixed table's `resource_id` is untested, since nothing shipped populates that table at all.
 
 > [!NOTE]
 > **The fixed table is a format feature nothing uses**

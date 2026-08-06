@@ -61,14 +61,14 @@ Notably, `UseTemplates` itself has no save-writer path at all: `SaveGIT` never e
 
 Across a corpus of 940 saved GIT structs from real save games, every reader fallback fires uniformly except for eight fields -- the only saved-form paths where a corpus scan actually caught the absent case in the wild. `UseTemplates` above is the highest-stakes of the eight. The rest are traced and settled on their own format pages, listed here so the full set is visible from one place:
 
-- `WaypointList.MapNote` / `MapNoteEnabled` -- both fall under the same two-gate mechanism: an absent `MapNote` silently discards the whole `HasMapNote`/`MapNoteEnabled`/`MapNote` trio, leaving the waypoint at its constructed defaults. See [UTW's "Map Note Two-Gate Pattern"](utw.md#core-structural-findings).
-- `Creature List.ClassList.KnownList0` -- an absent or empty list simply leaves that class with zero known powers, no abort; within a present list, a power that itself resolves to the `0xFFFF` [sentinel](../sentinels.md) is dropped entirely rather than stored as a zero power. See [UTC's per-class powers finding](utc.md#core-structural-findings).
+- `WaypointList.MapNote` / `MapNoteEnabled` -- both fall under the same two-gate mechanism: an absent `MapNote` silently discards the whole `HasMapNote`/`MapNoteEnabled`/`MapNote` trio, leaving the waypoint at its constructed defaults. See [UTW's "Map Note Two-Gate Pattern"](utw.md#rules-the-engine-enforces).
+- `Creature List.ClassList.KnownList0` -- an absent or empty list simply leaves that class with zero known powers, no abort; within a present list, a power that itself resolves to the `0xFFFF` [sentinel](../sentinels.md) is dropped entirely rather than stored as a zero power. See [UTC's per-class powers finding](utc.md#rules-the-engine-enforces).
 - `Creature List.ClassList.SpellsPerDayList` -- an absent list is a soft no-op, and only the first entry of a present list is ever applied. Same section as `KnownList0` above.
 - `Creature List.FeatList` -- an absent `Feat` on a present entry contributes nothing at all; a presence-chain abort scoped to that single list position, not a defaulted `0` feat. Same section as `KnownList0` above.
-- `TriggerList.PortraitId` -- an unconditional literal `0xFFFF`, routing to the string-`Portrait` branch. See [UTT's `PortraitId` finding](utt.md#core-structural-findings).
-- `Encounter List.SpawnPointList` -- only reloaded if present and non-empty; an absent list leaves the encounter's spawn points exactly as already built (empty, on a fresh encounter). See [UTE's "Structural List Omission"](ute.md#core-structural-findings).
+- `TriggerList.PortraitId` -- an unconditional literal `0xFFFF`, routing to the string-`Portrait` branch. See [UTT's `PortraitId` finding](utt.md#rules-the-engine-enforces).
+- `Encounter List.SpawnPointList` -- only reloaded if present and non-empty; an absent list leaves the encounter's spawn points exactly as already built (empty, on a fresh encounter). See [UTE's "Structural List Omission"](ute.md#rules-the-engine-enforces).
 
-`Placeable List.PortraitId` was the one true gap among the eight (UTP's page never stated the field's own absent default, unlike its UTC/UTT siblings) -- now traced and closed, see [UTP's `PortraitId` finding](utp.md#core-structural-findings): the identical `0xFFFF` literal, same branch, same conclusion as Trigger.
+`Placeable List.PortraitId` was the one true gap among the eight (UTP's page never stated the field's own absent default, unlike its UTC/UTT siblings) -- now traced and closed, see [UTP's `PortraitId` finding](utp.md#rules-the-engine-enforces): the identical `0xFFFF` literal, same branch, same conclusion as Trigger.
 
 #### How Rakata Models the Two Forms
 
@@ -154,7 +154,7 @@ Both `CSWSDoor::LoadDoor` and `CSWSPlaceable::LoadPlaceable` read a field litera
 
 `LoadDoor`/`LoadPlaceable` are the same shared field readers regardless of which path calls them, so a sparse, template-referencing door or placeable placement (`UseTemplates = 1`) that also carries its own `Appearance` value would have that value read as an override on top of whatever the referenced blueprint supplies -- `Appearance` is a live field on the static/template form, not exclusive to the full-snapshot save form, even though a static placement only sparsely carries `Bearing`/position/`ObjectId` by convention.
 
-Compare [UTE's `Appearance`](ute.md#legacy--ignored-data), which shares the label but is never read by the engine at all -- confirming the two are unrelated despite the shared name. A placed `WaypointList[].Appearance` follows the same dead pattern as UTE's, not Door/Placeable's: `LoadWaypoint`'s fully-decompiled field list has no room for it, confirmed directly (see [UTW's Core Structural Findings](utw.md#core-structural-findings)). A waypoint has no rendered model to select in the first place, so this is the expected outcome, not a surprising one.
+Compare [UTE's `Appearance`](ute.md#fields-the-engine-never-reads), which shares the label but is never read by the engine at all -- confirming the two are unrelated despite the shared name. A placed `WaypointList[].Appearance` follows the same dead pattern as UTE's, not Door/Placeable's: `LoadWaypoint`'s fully-decompiled field list has no room for it, confirmed directly (see [UTW's Rules the engine enforces](utw.md#rules-the-engine-enforces)). A waypoint has no rendered model to select in the first place, so this is the expected outcome, not a surprising one.
 
 #### `Description` in a GIT Struct Is Toolset Residue, Not an Override
 
@@ -166,7 +166,7 @@ Traced through `CSWSDoor::LoadDoorExternal` and `CSWSArea::LoadPlaceables`. The 
 
 It is not area-level metadata either: `CSWSArea::LoadProperties`, which reads the GIT's own `AreaProperties`, has no `Description` field at all.
 
-This was confirmed for Door and Placeable entries specifically; Creature, Item/Store, Trigger, Encounter, Sound, and Camera entries weren't individually checked, so treat the same conclusion as likely but unproven for those list types. Waypoints are a related but distinct case, not just an unchecked one -- see [UTW's Core Structural Findings](utw.md#core-structural-findings), where a placed waypoint's `Description` isn't toolset residue with a source that goes unread, it has no source at all, because waypoints never resolve a `TemplateResRef` in the first place.
+This was confirmed for Door and Placeable entries specifically; Creature, Item/Store, Trigger, Encounter, Sound, and Camera entries weren't individually checked, so treat the same conclusion as likely but unproven for those list types. Waypoints are a related but distinct case, not just an unchecked one -- see [UTW's Rules the engine enforces](utw.md#rules-the-engine-enforces), where a placed waypoint's `Description` isn't toolset residue with a source that goes unread, it has no source at all, because waypoints never resolve a `TemplateResRef` in the first place.
 
 #### `AreaProperties.EnvAudio` Is Toolset-Only Duplication
 
@@ -278,7 +278,7 @@ Exploration is append-only: no consecutive pair of saves in the same area anywhe
 >
 > **A save pair closes it outright, if the routes above fall short.** Load an area with a large, mostly unexplored map and save. Walk into one identifiable region only, something describable as "the corridor along the west wall", without fighting or looting. Save to a different slot. Diff the two, reshape the newly set bits row-major, and compare where the patch sits against where the region appeared on the minimap. That fixes the origin and both axis directions at once, and a second pair is needed only if the first region turns out symmetric in one axis.
 
-A GIT-placed store's own inventory reduces to this same question by identity, not analogy: `StoreList`'s per-instance field reader is `CSWSStore::LoadStore`, the identical function [UTM's own `.utm` load path](utm.md#core-structural-findings) already confirms treats an absent `ItemList` as a pure skip -- there's no separate GIT-side `ItemList` read or clear step layered on top for a placed store instance.
+A GIT-placed store's own inventory reduces to this same question by identity, not analogy: `StoreList`'s per-instance field reader is `CSWSStore::LoadStore`, the identical function [UTM's own `.utm` load path](utm.md#rules-the-engine-enforces) already confirms treats an absent `ItemList` as a pure skip -- there's no separate GIT-side `ItemList` read or clear step layered on top for a placed store instance.
 
 
 ---

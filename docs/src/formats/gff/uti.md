@@ -33,8 +33,7 @@ The following information documents the engine's exact load sequence and field r
 
 *Read from the primary dispatcher `CSWSItem::LoadDataFromGff` at `0x0055fcd0`, the active-property predicate `CSWSItem::IsFriendlyUsableItem` at `0x00553900`, the property-string resolver `CSWSItem::GetPropertyStrings` at `0x00554e00`, and the IPRP table loaders `CTwoDimArrays::LoadIPRPCostTables` at `0x005c4730` / `LoadIPRPParamTables` at `0x005c49c0` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
-#### Structural Load Phasing
-
+#### The load path
 The engine processes an Item structurally across multi-pass capabilities mappings.
 
 | Function | Size | Behavior |
@@ -44,8 +43,7 @@ The engine processes an Item structurally across multi-pass capabilities mapping
 | `LoadFromTemplate` | -- | A fallback used when spawning an item dynamically from a script instead of off a character. |
 | `SaveItem` / `SaveItemProperties` | -- | The opposite pipeline that writes the item into a save game, which notoriously forces the item to always be flagged as "Identified". |
 
-#### Core Structural Findings
-
+#### Rules the engine enforces
 | Engine Rule | Runtime Behavior |
 |---|---|
 | **Description Cross-Swap** | If either `Description` or `DescIdentified` is missing, the engine duplicates the provided string into the missing one. |
@@ -287,15 +285,14 @@ The four rows the engine treats as **active** (loaded into the per-character usa
 
 Mod content extends this table with rows past index 59. The decoder's typed-variant dispatch matches by `Label`, so a mod-added kind surfaces as `DecodedProperty::Unknown { property_label: Some("ModLabel"), .. }` instead of as a dispatch hole.
 
-#### Legacy & Ignored Data
-
-These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+#### Fields the engine never reads
+What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 | Finding Type | Explanation |
 |---|---|
 | **Superseded Legacy Fields** | Directly supplying static `Cost` or `BodyVariation` values is a byproduct of older file versions; these remain inherently unused overhead compared to the physical runtime 2DA evaluation. |
 | **Passive Legacy Artifacts** | General nodes left over from older tools (like `TemplateResRef`, `Comment`, `PaletteID`, and explicitly `UpgradeLevel`) are bypassed on load entirely. |
-| **Cross-Format Dead Fields** | The container item loader also reads `Repos_PosX`/`Repos_Posy` per contained item, same as the store side documented on the [UTM page](utm.md#legacy--ignored-data), and discards the result immediately; no writer for either field turned up anywhere in the item or container save code either. |
+| **Cross-Format Dead Fields** | The container item loader also reads `Repos_PosX`/`Repos_Posy` per contained item, same as the store side documented on the [UTM page](utm.md#fields-the-engine-never-reads), and discards the result immediately; no writer for either field turned up anywhere in the item or container save code either. |
 
 ### Implemented Linter Rules (Rakata-Lint)
 

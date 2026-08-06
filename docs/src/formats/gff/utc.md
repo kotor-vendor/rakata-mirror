@@ -35,8 +35,7 @@ The following documents the engine's exact load sequence and field requirements 
 
 *(Documented from Ghidra decompilation of `swkotor.exe`, pulling from `CSWSCreatureStats::ReadStatsFromGff` at `0x005afce0` and its save-side counterpart `CSWSCreatureStats::SaveStats` at `0x005b1b90`. **Provenance: derived, not attested**, so these rows sit on the [reverse-engineering queue](../index.md#provenance).)*
 
-#### Structural Load Phasing
-
+#### The load path
 | Function | Size | Behavior |
 |---|---|---|
 | `ReadStatsFromGff` | 7835 B | The massive initial pass that parses 57 basic creature scalars including strength, dexterity, and physical appearance. |
@@ -49,8 +48,7 @@ The following documents the engine's exact load sequence and field requirements 
 > **Zeroed Data Elements**
 > `Tail` and `Wings` are stronger than "bypassed": `ReadStatsFromGff` never looks them up in the GFF struct at all -- there's no `ReadFieldBYTE` call for either label anywhere in the function. Instead it performs a flat, unconditional assignment of `0` to both members, overwriting whatever the object already held, regardless of whether the file even contains the fields. This is identical on the `.utc` blueprint path (`LoadFromTemplate`) and the save-instance path (`LoadCreature`) -- both call the same `ReadStatsFromGff`, with no branch anywhere in it that distinguishes the two callers. This isn't merely inert legacy data, though: `SaveStats` still writes both fields out unconditionally on every save. Whatever values a creature's tail or wings hold in a save file are silently discarded the moment it's loaded back in, a genuine round-trip loss rather than a "never populated" field.
 
-#### Core Structural Findings
-
+#### Rules the engine enforces
 The engine strictly validates parameters when loading a `.utc` file. Improper formatting will trigger some of KOTOR's most notorious game crashes.
 
 > [!WARNING]
@@ -228,7 +226,7 @@ That is plausibly the origin of the "spawns dead" framing, since items reassigne
 
 Both `Equip_ItemList[].ObjectId` and `ItemList[].ObjectId` use the same object-reference sentinel `0x7F000000`, not plain `0`. The read runs only on a save reload; on a fresh blueprint load the loop's local is pre-initialised to that same sentinel, so both paths land identically.
 
-`ItemList[].Infinite` -- unlike its identically-named, identically-shaped counterpart on [UTM's own `ItemList`](utm.md#core-structural-findings) -- isn't a real field on the creature path at all. The `"Infinite"` label string has exactly two cross-references in the whole binary, both inside `CSWSStore::LoadStore`/`SaveStore`; no function anywhere in a creature's item-loading call graph reads it. There's no absent-field default to give here, the same way there's none for a field that's never looked up: this is a store-exclusive field that happens to share a label and a parent-list name with UTC's own `ItemList`, nothing more.
+`ItemList[].Infinite` -- unlike its identically-named, identically-shaped counterpart on [UTM's own `ItemList`](utm.md#rules-the-engine-enforces) -- isn't a real field on the creature path at all. The `"Infinite"` label string has exactly two cross-references in the whole binary, both inside `CSWSStore::LoadStore`/`SaveStore`; no function anywhere in a creature's item-loading call graph reads it. There's no absent-field default to give here, the same way there's none for a field that's never looked up: this is a store-exclusive field that happens to share a label and a parent-list name with UTC's own `ItemList`, nothing more.
 
 ##### Gold: Party Members Don't Round-Trip It
 
@@ -256,9 +254,8 @@ A few more fields depend on runtime conditions at save time rather than always b
 
 As a minor aside: the per-level and per-class known-spell lists are always labelled `KnownList0` / `KnownRemoveList0` in the GFF, literally suffixed with the digit zero rather than substituting the level or class index. Reader and writer agree on this, so it's internally consistent rather than a bug, just an oddity worth knowing if you're ever diffing raw GFF structs by hand.
 
-#### Legacy & Ignored Data
-
-These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+#### Fields the engine never reads
+What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 | Finding Type | Explanation |
 |---|---|

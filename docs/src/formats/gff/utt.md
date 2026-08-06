@@ -29,8 +29,7 @@ Then every label the schema declares, generated from the schema itself. [How to 
 
 *Read from `CSWSTrigger::LoadTrigger` at `0x0058da80` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
-#### Structural Load Phasing
-
+#### The load path
 | Function | Size | Behavior |
 |---|---|---|
 | `LoadTrigger` | 3381 B | The main constructor. It reads the trigger's properties, scripts, and trap rules. |
@@ -42,8 +41,7 @@ Then every label the schema declares, generated from the schema itself. [How to 
 
 So an absent script hook or trap field on a save-restored trigger resolves to the same constructed default as on the blueprint path, with no divergence between them.
 
-#### Core Structural Findings
-
+#### Rules the engine enforces
 | Engine Rule | Runtime Behavior |
 |---|---|
 | **Behavior Derived from Type** | The engine determines the trigger's behavior and UI cursor based on the `Type` field. Type 1 makes it a map transition zone. Type 2 makes it a trap. |
@@ -110,9 +108,8 @@ An absent `Type` satisfies neither the transition nor the trap branch, so the `C
 
 What actually produces the documented "instance geometry wins" behavior is a second, explicit step: after `LoadFromTemplate` returns, `LoadTriggers` re-reads `LinkedToModule`, `TransitionDestin` (see [UTD's equivalent field](utd.md#save-versus-template-load-paths) for the same truncated-label pattern), `LinkedTo`, `LinkedToFlags`, position, and `Geometry` a second time, straight off the `.git` instance struct, and calls `LoadTriggerGeometry` directly a second time if the instance struct supplies its own `Geometry` list. So a template-backed trigger's final geometry is an overlay, not a rejection: the blueprint's geometry is read and would take effect if nothing overrode it, but a placed instance's own `Geometry` -- when present -- is applied afterward and wins.
 
-#### Legacy & Ignored Data
-
-These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+#### Fields the engine never reads
+What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 | Finding Type | Explanation |
 |---|---|

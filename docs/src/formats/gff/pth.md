@@ -57,8 +57,7 @@ Every one of the seven labels is read by the loader. There are no unread fields 
 | `Path_Conections` | List | empty | Not read at all when `Path_Points` is empty. See below. |
 | `Path_Conections[].Destination` | DWORD | `0` | Index into `Path_Points`. **Not bounds-checked.** |
 
-### Core Structural Findings
-
+### Rules the engine enforces
 **`First_Conection` and `Conections` are a genuine offset and count.** The successor step computes the end of the span as first plus count and walks the connection array between them, so the pair indexes a shared flat array exactly as it looks. This holds on both sides: measured across all 94 shipped files with a populated point list, walking points in file order, each point's `First_Conection` equals the running total of the preceding counts and the last span ends precisely at the connection array's length. **The array is fully tiled with no unreferenced entries and no overlap.**
 
 > [!NOTE]

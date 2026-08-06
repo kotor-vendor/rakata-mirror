@@ -32,15 +32,13 @@ Then every label the schema declares, generated from the schema itself. [How to 
 
 A sound object has no script hooks. Everything it does comes from playback scalars and the randomised placement the `Positional` and `Random*` fields drive.
 
-#### Structural Load Phasing
-
+#### The load path
 | Function | Size | Behavior |
 |---|---|---|
 | `Load` | 1345 B | The primary physical parser evaluating 24 core audio metric bounds, defining spatial positioning, volume variation, pitch scales, and active looping capabilities. |
 | `Sounds List` | -- | Iterates through the list of associated audio clips, actively loading sound resrefs into memory sequentially for playback. |
 
-#### Core Structural Findings
-
+#### Rules the engine enforces
 | Engine Rule | Runtime Behavior |
 |---|---|
 | **Generated Type Truncation** | The engine reads `GeneratedType` as a massive 32-bit integer from the file, but forcefully truncates it and stores only the bottom single byte in memory. Setting this number astronomically high physically corrupts the expected generator type. |
@@ -74,9 +72,8 @@ An absent field falls back to whatever the object already holds, so the construc
 
 A vanilla sound always carries a `ZPosition`, so this never bites real saves. A hand-authored `.git` sound entry with neither a populated `Sounds` list nor a `ZPosition` is silently dropped on load.
 
-#### Legacy & Ignored Data
-
-These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+#### Fields the engine never reads
+What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 | Finding Type | Explanation |
 |---|---|

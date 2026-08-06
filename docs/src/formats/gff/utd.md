@@ -31,8 +31,7 @@ The following information documents the engine's exact load sequence and field r
 
 *Read from the shared field-reading routine `CSWSDoor::LoadDoor` at `0x0058a1f0`; see "Save versus Template Load Paths" below for the actual top-level dispatcher in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
-#### Structural Load Phasing
-
+#### The load path
 The engine processes a Door structurally by mapping its sub-fields into distinct operational constraints.
 | Domain | Sub-fields Evaluated | Purpose |
 |---|---|---|
@@ -72,7 +71,7 @@ It does not bite in practice, because the convention works around it: every door
 
 This isn't a door-specific quirk: every templated GIT object type behaves identically. See [GIT's "The Blueprint's `Tag` Always Wins"](git.md#the-blueprints-tag-always-wins) for the general pattern across Placeables, Triggers, Sounds, Stores, Encounters, Creatures, and Items.
 
-#### Core Structural Findings
+#### Rules the engine enforces
 The `CSWSDoor` parser natively guarantees strict state adjustments upon parsing. 
 
 | Engine Rule | Runtime Behavior |
@@ -135,9 +134,8 @@ The rest are ordinary. Carry-over from the constructor:
 
 Fresh literal at the read site rather than carry-over, with the same practical value: `LocName` and `Description` to an empty localized string, `Conversation` to an empty resref, and `Tag` to an empty string, the one string field routed through `SetTag`.
 
-#### Legacy & Ignored Data
-
-These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+#### Fields the engine never reads
+What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 | Finding Type | Explanation |
 |---|---|

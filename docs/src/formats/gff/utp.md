@@ -32,16 +32,14 @@ Then every label the schema declares, generated from the schema itself. [How to 
 
 Because Placeables act as physical junctions for event hooking, they expose a massive suite of script triggers natively. 
 
-#### Structural Load Phasing
-
+#### The load path
 | Function | Size | Behavior |
 |---|---|---|
 | `LoadPlaceable` | 5092 B | The primary physical parser evaluating 46 core metrics including health, conversation dialogues, basic trap bindings, and physical alignment states. All 16 script hooks are read directly inside this same function too, as hand-unrolled, byte-for-byte identical boilerplate -- there's no separate script-reading function for placeables. `ReadScriptsFromGff` (documented on other pages) is not it: its only callers are creature-related loaders, never `LoadPlaceable`. |
 
 `CSWSArea::LoadPlaceables` allocates every placed entry and runs it through `CSWSPlaceable`'s real constructor unconditionally, before it looks at whether a template applies -- the identical shape already confirmed for doors and triggers. So a save-restored placeable's fields come off the same freshly-constructed object a templated one does, with no separate, lighter-weight path for the save-instance case. Confirmed directly: an absent script hook on a save-restored placeable resolves to an empty resref (unlike doors and triggers, `CSWSPlaceable`'s constructor never seeds its script slots to `"default"` -- see below), and the trap-settings fields resolve to the same constructed defaults already documented for the blueprint path, identically on both load paths.
 
-#### Core Structural Findings
-
+#### Rules the engine enforces
 | Engine Rule | Runtime Behavior |
 |---|---|
 | **Appearance Truncation** | The engine reads `Appearance` as a 32-bit integer but forcefully truncates it to a single byte. Any ID above `255` automatically wraps to `0` and physically breaks the placeable model rendering. |
@@ -105,7 +103,7 @@ The rest of `LoadPlaceable`'s fields are unremarkable unconditional literals, no
 
 `Repos_PosX`/`Repos_Posy` (both BYTE, both defaulting to the sentinel `0xFF`) are real, live fields -- but they don't belong to a placeable's own `ItemList` at all. They're read by `CSWSItem::ReadContainerItemsFromGff`, which has exactly one caller in the whole binary (`CSWSItem::LoadDataFromGff`) and only fires when the item currently being loaded is itself a container-type item (a bag, per `baseitems.2da`). So these two fields govern grid position for items nested *inside* a container item that happens to be sitting in a placeable's inventory -- reachable from a `.utp` corpus, but not a top-level placeable property, and not read by `LoadPlaceable` itself under any circumstance.
 
-Each contained item's own data, `Dropable` included, goes through `CSWSItem::LoadItem`, **the same function at the same address** that [UTM's `ItemList`](utm.md#core-structural-findings) entries call. So `Dropable`'s resolution transfers by identity rather than analogy:
+Each contained item's own data, `Dropable` included, goes through `CSWSItem::LoadItem`, **the same function at the same address** that [UTM's `ItemList`](utm.md#rules-the-engine-enforces) entries call. So `Dropable`'s resolution transfers by identity rather than analogy:
 
 - Carrying neither `EquippedRes` nor `InventoryRes`, `LoadItem` falls through to `LoadDataFromGff`'s unconditional hardcoded `0`.
 - Carrying either, `LoadItem` resolves the template, running `LoadDataFromGff` first (which zeroes the bit), then does its own presence-gated re-read that can only push the bit to `true` where the field is explicitly there.
@@ -114,9 +112,8 @@ Each contained item's own data, `Dropable` included, goes through `CSWSItem::Loa
 
 An entirely absent `ItemList` is a pure skip in both places that read one, not a clear. `LoadPlaceable`'s own loop and `ReadContainerItemsFromGff`'s own read (the latter gated on the item's repository pointer being non-null *and* the list resolving) both simply do nothing when the field is missing -- neither contains a separate call that clears or deallocates the existing inventory/repository first. A placeable or a container item that already holds inventory keeps it exactly as-is if a load happens to omit `ItemList`.
 
-#### Legacy & Ignored Data
-
-These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+#### Fields the engine never reads
+What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 | Finding Type | Explanation |
 |---|---|

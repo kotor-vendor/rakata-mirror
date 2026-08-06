@@ -30,15 +30,13 @@ The following documents the engine's exact load sequence and field requirements 
 
 *Read from `CSWSWaypoint::LoadWaypoint` at `0x005c7f30` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
-#### Structural Load Phasing
-
+#### The load path
 | Function | Size | Behavior |
 |---|---|---|
 | `LoadWaypoint` | 682 B | The main constructor. It loads the waypoint's identity, map geometry, and checks for mini-map pins. |
 | `LoadFromTemplate` (`0x005c83b0`) | 134 B | A fallback used when dynamically spawning a waypoint from a script. It is a thin wrapper: open the `.utw` file's own GFF, fetch its top-level struct, and hand off to `LoadWaypoint` -- there is no separate field-reading logic for the script-spawn path. |
 
-#### Core Structural Findings
-
+#### Rules the engine enforces
 Two rules are short enough to state outright. **`Tag` and `LocalizedName` are unconditional stamps**: both read with an empty literal default, and the presence flag is captured and never inspected, so an absent field overwrites rather than leaving a prior value. And **`ObjectId` never comes from the `.utw`** -- the `.git` list element assigns it, defaulting to `0x7f000000`.
 
 The rest need more room.
@@ -78,9 +76,8 @@ So **a waypoint with all three orientation fields absent lands on that exact sen
 
 `LoadFromTemplate` matters only for a waypoint a script spawns at runtime, and even there the resref comes from the script's own `CreateObject()` argument, its sole caller being `ExecuteCommandCreateObject`. The `TemplateResRef` label is never looked up anywhere in waypoint loading.
 
-#### Legacy & Ignored Data
-
-These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+#### Fields the engine never reads
+What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 The engine ignores `TemplateResRef`, `Appearance`, `PaletteID`, `Comment`, `LinkedTo` and `Description`.
 

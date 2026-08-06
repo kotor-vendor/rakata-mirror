@@ -31,8 +31,7 @@ The following information documents the engine's exact load sequence and field r
 
 *Read from the primary dispatcher `CSWSEncounter::LoadEncounter` at `0x00593830` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
-#### Structural Load Phasing
-
+#### The load path
 The engine processes an Encounter structurally across several chunked subroutines, each responsible for unique spatial and logic bindings. 
 
 | Function | Size | Behavior |
@@ -105,8 +104,7 @@ Nothing stops a script calling `GetUserDefinedEventNumber()` on an encounter *ou
 > [!NOTE]
 > One condition left open: whether `CalculateSpawnPool` can run before the encounter has an assigned area, which is what `TallyEnemyRadiusPoints`' own zeroing write is gated on. Static analysis could not settle it. If that path exists, `AreaPoints` reads as garbage there too.
 
-#### Core Structural Findings
-
+#### Rules the engine enforces
 The engine rigorously evaluates geometric and spatial boundaries. Improper definitions break the spawn mapping algorithm. 
 
 > [!WARNING]
@@ -124,9 +122,8 @@ The engine rigorously evaluates geometric and spatial boundaries. Improper defin
 | **Structural List Omission** | `CreatureList`, `SpawnPointList`, `AreaList`, and `SpawnList` (a pending/scheduled spawn pool distinct from `CreatureList`) are each only reloaded if present and non-empty. Omitting any of them leaves that list exactly as it already was, empty on a freshly built encounter, rather than raising an error. |
 | **Spawn Point Orientation** | Each `SpawnPointList` entry stores its facing as a single raw heading float, not a direction vector. The value is stored and reloaded unmodified with no normalization step, unlike vector-based orientation elsewhere in the engine's placement schema. |
 
-#### Legacy & Ignored Data
-
-These are fields the engine does not read. What a *writer* should do with each is a separate question with four possible answers, and "ignored" is not automatically "omittable": see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
+#### Fields the engine never reads
+What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 | Finding Type | Explanation |
 |---|---|

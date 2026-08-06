@@ -60,8 +60,7 @@ Every read below happens inside the single state-setting function, each with an 
 | `Categories[].EntryList[].XP_Percentage` | FLOAT | `0.0` | Yes | Drives the award. See below. |
 | `Categories[].EntryList[].End` | WORD | `0` | Yes | **Tested against bit zero.** See below. |
 
-### Core Structural Findings
-
+### Rules the engine enforces
 > [!IMPORTANT]
 > **`End` is tested against bit zero, not for non-zero**
 > The value is masked with `1` and only that bit is carried into the entry's flags. Shipped data holds `0` or `1` and behaves as a boolean either way, so the distinction is invisible in the corpus and matters only to a writer choosing a value.

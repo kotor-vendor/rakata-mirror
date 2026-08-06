@@ -34,6 +34,8 @@ donelayout
 | `obstaclecount` | model, then `x y z` | Swoop obstacle geometry |
 | `doorhookcount` | room, door, reserved, `x y z`, then `qx qy qz qw` | Where a door attaches, with a quaternion orientation rather than a bare position |
 
+The doorhook `reserved` field sits third, between the two names and the position, and it is an integer written as `0`. That is its value in every doorhook of every `.lyt` a retail install ships, so a writer emits `0`. It cannot be omitted: the fields are positional and whitespace-separated, so dropping it shifts `x` into its place and the whole entry reads wrong.
+
 The section order is **not** a convention -- the engine's parser walks them sequentially and a file presenting them out of order will not load. Text is Windows-1252.
 
 > [!NOTE]

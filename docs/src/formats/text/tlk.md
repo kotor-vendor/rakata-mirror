@@ -36,8 +36,8 @@ Three blocks, and the middle one is the only table in the file. The entry table 
 |---|---|---|---|
 | `0x00` | `flags` | `u32` | Three presence bits and a reject [sentinel](../sentinels.md). See below. |
 | `0x04` | `sound_resref` | `char[16]` | Voice-over resource, when the entry has one. |
-| `0x14` | volume variance | `u32` | Reserved. |
-| `0x18` | pitch variance | `u32` | Reserved. |
+| `0x14` | volume variance | `u32` | Reserved. Write `0`; see below. |
+| `0x18` | pitch variance | `u32` | Reserved. Write `0`; see below. |
 | `0x1C` | `text_offset` | `u32` | **Relative to `entries_offset`**, not absolute. |
 | `0x20` | `text_length` | `u32` | The text's extent. It is **not** NUL-terminated; see below. |
 | `0x24` | `sound_length` | `f32` | |
@@ -58,6 +58,12 @@ Three blocks, and the middle one is the only table in the file. The entry table 
 Only three values occur across a full `dialog.tlk`'s 49,265 entries: `7` (48,560), `6` (398) and `0x8000` (307). So `7` is a normal line with text, voice-over and duration, and `6` is an audio-only line carrying no text.
 
 `0x8000` is different in kind. The engine tests the high byte early and, if set, drops straight into the path it uses for a **missing or unreadable file** -- the caller gets the same empty "invalid StrRef" result it would get for a broken table. Nothing else in the binary tests that bit. This is why the 307 entries carrying it have neither text nor sound: the reader never reaches the point of populating either.
+
+> [!NOTE]
+> **The two variance fields have a canonical value, and it is zero**
+> "Reserved" says the engine does not use them and leaves a writer with nothing to put there, which is the [fixed-position-and-unread](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out) case: the bytes have to be emitted whatever they mean, because everything after them is positioned by their width. Both are `0` in every entry of the `dialog.tlk` a retail install ships, so the value to write is `0` rather than anything a reader has to infer.
+>
+> This is a claim over one file, which is the only table the install carries. Nothing establishes what a non-zero value would do.
 
 > [!WARNING]
 > **The version field is unvalidated but load-bearing**

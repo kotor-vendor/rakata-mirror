@@ -30,7 +30,7 @@ A 136-byte header, then nine data blocks, each located by its own offset out of 
 | **AABB nodes** | 44-byte record, laid out below | `aabb_offset`, counted by `aabb_count` |
 | **Adjacency** | `3 × i32` (12 B), laid out below | `adjacency_offset`, counted by `adjacency_count` |
 | **Edge transitions** | `u32` + `i32` (8 B), laid out below | `edges_offset`, counted by `edge_count` |
-| **Perimeters** | `u32` (4 B) | `perimeters_offset`, counted by `perimeter_count` |
+| **Perimeters** | `u32` (4 B) -- an end index into the edge block | `perimeters_offset`, counted by `perimeter_count` |
 
 Face vertex indices are zero-based, which is measurable rather than assumed: across every walkmesh in `chitin.key` carrying geometry, the largest index in the block is exactly one below the file's `vertex_count`, never equal to it and never negative.
 
@@ -53,6 +53,26 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 **A `-1` result terminates a walk rather than skipping it.** The caller that consumes an adjacency lookup treats reaching `-1` as arriving at the mesh boundary and stops there. A reader that treats it as "no neighbour on this edge, try the next" produces a different traversal from the engine's.
 
 **The edge block has exactly one record per `-1` adjacency slot.** That holds in every walkmesh in `chitin.key` that carries adjacency data, with no exception, and every edge `index` field points inside the adjacency slot space. So the block is not a free-standing list: it is an annotation on precisely the edges where the mesh stops, saying which room lies beyond each one.
+
+> [!IMPORTANT]
+> **A perimeter is a run of edges, and the array holds where each run ends**
+> The block is not a list of things. It is a partition of the edge block: perimeter *i* covers the edges from the previous entry up to but not including its own value, and the first covers everything before entry zero.
+>
+> Measured across every walkmesh in `chitin.key` carrying perimeters: **the values are strictly increasing and the last one always equals `edge_count`**, without exception. So the array tiles the edge block exactly, and a mesh with one perimeter has a single entry equal to `edge_count`. Most have one; a few have two to four.
+>
+> The natural reading is that each run is one closed boundary loop, an outer perimeter plus a hole for each additional entry. That is the reading rather than a measurement: what the bytes establish is the partition, not the geometry.
+>
+> **For a writer this is what makes the block emittable at all.** Its length is not free: the last entry must equal `edge_count`, so a mesh whose edges you have already laid out determines its own final perimeter value.
+
+> [!IMPORTANT]
+> **Walkable faces come first in the face array, and the adjacency index space depends on it**
+> Adjacency values index edge slots of the walkable faces, so the range `[0, 3 x adjacency_count)` only means anything if those faces are the first `adjacency_count` entries of the face block. The page states the index space; this is the ordering rule it rests on.
+>
+> Measured across every walkmesh in `chitin.key` carrying geometry: **in every mesh that has adjacency data at all, the walkable faces are exactly the leading block**, and their count equals `adjacency_count`.
+>
+> Four shipped meshes do interleave walkable and non-walkable faces, and all four are door walkmeshes carrying **no adjacency, no edges and no perimeters**, so nothing indexes into them. The invariant holds wherever it is load-bearing and is not a property of the face array on its own.
+>
+> **So a writer sorting faces must put the walkable ones first** and set `adjacency_count` to their number, rather than sorting for tidiness and hoping the counts line up.
 
 > [!WARNING]
 > **`adjacency_count` counts *walkable* faces, not all faces, and the index space follows**

@@ -224,30 +224,51 @@ So there's no engine-side protection anywhere against two placements that share 
 #### Singular Structs
 
 - **AreaProperties:** Orchestrates stealth behavior state tracking and dynamic audio states. It physically reads `AmbientSndDayVol` / `AmbientSndNitVol` and explicitly truncates their `INT` declarations into a single native runtime byte value. The loader and the save writer disagree on where several of these fields actually live: the writer nests `RestrictMode`, `StealthXPMax`, `StealthXPCurrent`, `StealthXPLoss`, `StealthXPEnabled`, and `SunFogColor` inside the `AreaProperties` struct, but the reader actually pulls those specific fields from the GIT's top level instead -- only `Unescapable` is genuinely read from inside `AreaProperties`. The practical effect: those six fields are permanently dead in every save this engine's own writer produces. They're always written to a location the reader never checks, so they always resolve to whatever value the object already had in memory. `TransPending` / `TransPendNextID` / `TransPendCurrID` are written in both places (the GIT top level directly, and a redundant copy inside `AreaProperties`), but only the top-level copy is ever consulted, so the `AreaProperties` copy is a harmless duplicate. This finding is grounded directly in decompiled code with reasonably high confidence, though it's inferred from variable-usage patterns rather than a byte-level disassembly proof. Its `MusicDelay`/`MusicDay`/`MusicNight`/`MusicBattle`/`AmbientSndDay`/`AmbientSndNight`/`AmbientSndDayVol`/`AmbientSndNitVol` fields (read by the ambient-sound delegate, `CSWSAmbientSound::Load`) each carry over their constructor's pre-armed value when absent -- confirmed as a genuine carry-over with no divergence between the constructed value and the read's own fallback, unlike the constructor/literal-default mismatches found elsewhere in this codebase's format audits. Absent defaults: `MusicDelay` `5000`, `MusicDay` `2`, `MusicNight` `3`, `MusicBattle` `1`, `AmbientSndDay` `1`, `AmbientSndNight` `2`, `AmbientSndDayVol`/`AmbientSndNitVol` `0` each.
-- **AreaMap:** The minimap exploration state, and the one struct on this page a save editor cannot round-trip blind. It is bypassed entirely on a fresh load and read only from a save. See the bounded statement below for what is and is not established about its blob.
+- **AreaMap:** The minimap exploration state, bypassed entirely on a fresh load and read only from a save. Its blob is a bit-per-cell bitmap whose layout is set out in full below, along with the one property of it that files cannot settle.
 - **`CameraList` (`GitCamera` entries):** Read by `LoadPlaceableCameras` (already documented above for its 51-entry rejection limit). `Position` defaults to the literal zero vector `(0, 0, 0)` and `Orientation` to the literal identity quaternion (`w=1, x=0, y=0, z=0` -- see [Vector4's on-disk component order](index.md) for which array slot `w` actually occupies), both unconditional -- the read helpers always populate the field from either the GFF data or the supplied default, and the loader never branches on which one it got. Absence of either field doesn't drop the camera entry; it's always kept and registered, with each field defaulting independently. No presence-chain abort exists in this loop beyond the already-documented 51-entry count cap. The remaining fields on this struct follow the identical unconditional-literal mechanism, each independently defaulted at its own read site with no carry-over and no derivation from a sibling: `CameraID` to `-1` (confirmed directly against the read call, not a plausible guess -- an entry left at `-1` isn't treated as a sentinel by any comparison, it's simply unreachable by the script-side camera-id lookup, which only matches real, positive ids a script explicitly requests) and `FieldOfView` to `55.0` (also confirmed directly against the read call). `Pitch`, `Height`, and `MicRange` each default to `0.0`.
 
 > [!WARNING]
 > **`LoadPlaceableCameras` is the one dispatcher on this page that resets state on an entirely absent list, not a pure skip.** Every other `CSWSArea::Load*` list dispatcher (`LoadCreatures`, `LoadDoors`, `LoadPlaceables`, `LoadTriggers`, `LoadSounds`, `LoadWaypoints`, `LoadStores`, `LoadItems`, `LoadEncounters`, `LoadAreaEffects`) gates its entire per-entry body on the list actually being found, so an absent list is a pure no-op that leaves whatever the object already held untouched -- confirmed independently for all ten. `LoadPlaceableCameras` never checks that success flag at all: it unconditionally passes the resolved entry count (`0` when `CameraList` is absent, since the count helper independently re-resolves the field and returns `0` on failure) into `CGuiInGame::InitializePlaceableCameras`, which does a bare, unconditional overwrite of the client-side camera counter -- discarding whatever count a previous area load left there, every single call, field present or not. The blast radius is narrow: this resets a transient, session-scoped UI counter on the `CGuiInGame` singleton, not a persistent per-object list the way `CreatureList`/`FeatList` are, and no per-camera data (positions, orientations) is exposed by the reset since the per-entry `SetPlaceableCamera` calls simply never run when the count is `0`. But the mechanism itself is genuinely different from every other dispatcher on this page, and it's worth knowing if you're reasoning about what "absent list" means across GIT's loaders -- it isn't uniform.
 
+#### The `AreaMap` exploration bitmap
+
+The minimap's explored-so-far state. It is the one struct here a save editor has to author rather than carry across, so the layout is given in full, along with the one thing about it that is still open.
+
+The measurements below come from the `AreaMap` structs in a save corpus of the committed fixture folders plus a local backup set, read with a GFF navigator written for the purpose. The install is modded, so nothing here describes BioWare's own content -- but every result is structural or arithmetic and transfers regardless.
+
+**Size.** `AreaMapDataSize` carries no information the other two fields do not:
+
+```text
+size_in_bytes = 4 * ceil( (ResX + 1) * (ResY + 1) / 32 )
+```
+
+That reproduces the declared size in all 962 instances across all ten resolution pairs present, and the declared size equals the blob's actual length in every one. The four nearest alternative formulas were run on the same data as controls and matched five, three, one and one of the ten pairs, so this is not a formula that fits because many would.
+
+**Grid.** The cells are **`(ResX + 1)` by `(ResY + 1)`**, one bit each. The two fields are not the cell counts, and a reader sizing from `ResX * ResY` is short by a full row and a full column and mis-indexes everything after the first row. Three independent things say so: the size formula above, the fact that 397 partly-explored blobs carry set bits past index `ResX * ResY` while **none** carries one past `(ResX+1) * (ResY+1)`, and the degenerate `1x1` areas, where four declared cells sit in thirty-two bits of storage and every non-saturated value puts all its set bits inside the low four positions.
+
+**Bit order and axis.** Bit `n` is `blob[n >> 3] >> (n & 7) & 1`, and cell `(col, row)` is bit `row * (ResX + 1) + col`. Byte-sequential, least significant bit first, row-major.
+
+That is settled by geometry rather than by arithmetic. Reshaping a partly-explored map row-major produces a single connected region, a corridor opening into a chamber; column-major produces noise with no connected structure. The strongest single case is a one-bit difference between two consecutive saves of the same area, which lands exactly on the ragged edge of the already-explored region and fills a one-cell notch. Under any other reading that bit falls in open space away from the frontier. Most-significant-bit-first was tested too and is worse rather than better, pushing more blobs past the cell count.
+
+Exploration is append-only: across 69 same-area consecutive pairs, every previously set bit stays set and no pair anywhere loses one.
+
+> [!NOTE]
+> **Bits past the last cell are saturation, not layout**
+> The padding at the end of the allocation is the thing most likely to make a reader doubt the layout above, so it is worth stating what it is. 161 blobs carry a set bit at or past the cell count. **Every one of those is fully saturated** -- every bit in the allocation set, padding included -- and no blob that is not saturated carries a single bit out there.
+>
+> So a fully explored map is written as an all-ones fill across the whole allocation, which necessarily runs past the last cell. Nothing sits selectively in the padding.
+>
+> A reader should mask to `(ResX+1) * (ResY+1)` and ignore the tail. A writer filling a map may set the padding or not; the engine's own output sets it.
+
 > [!IMPORTANT]
-> **`AreaMap`: the size is settled, the meaning of the bits is not**
-> This blob is what a save editor runs into, so it gets a statement of exactly where the boundary sits rather than a place in a queue.
+> **What is still open is the origin corner, and it cannot be closed from files**
+> Which corner of the in-game minimap holds bit `0`, and whether the row index grows toward the top or the bottom of the player's map. **Everything measured above is invariant under reflection in either axis**, so no amount of reading saves distinguishes the four possibilities. That is a property of the evidence rather than a gap in the effort.
 >
-> **What holds.** `AreaMapDataSize` is not independent information. It is fully determined by `AreaMapResX` and `AreaMapResY`:
+> Comparing a rendered bitmap against the game's own minimap art would settle it, and the art is not in this install to compare against: no `lbl_map*` resource exists in `chitin.key` or the module archives, and searching for textures named after the sample areas returns only lightmaps.
 >
-> ```text
-> bits  = (ResX + 1) * (ResY + 1)
-> size  = round_up_to_multiple_of_4(ceil(bits / 8))
-> ```
+> **What that leaves a tool able to do.** Author a map, not merely preserve one: size it, set arbitrary cells, and produce a blob the engine accepts and renders as a coherent region. What it cannot guarantee is that the region lands where the author intended rather than mirrored, flipped, or both. For "reveal the whole map", which is the common editor feature, the origin does not matter at all -- saturation is what the engine itself writes, and the corpus confirms it round-trips.
 >
-> That reproduces the declared size in every `AreaMap` struct across a local save corpus, with no exceptions, and the declared size equals the blob's actual byte length in every one of them. Two other formulas were tried as controls -- the same arithmetic without the `+ 1` terms, and per-row padding to a four-byte boundary -- and each matches one of the seven observed resolution pairs rather than all of them. So a tool can validate the field, and can allocate a correctly sized blob for a resolution it has never seen.
->
-> **What does not hold, and this is the part worth being careful about.** The formula's shape invites the reading that the blob is one bit per cell over a grid one larger in each dimension. The contents contradict the simple version of that: some blobs carry set bits past the position that reading would make the last cell, and the degenerate one-by-one areas carry far more set bits than four cells could account for. So the `+ 1` terms may be padding arithmetic rather than fenceposts, or the packing may not be dense row-major.
->
-> Which leaves unestablished: the traversal order, the bit order within a byte, and whether a set bit means explored or unexplored. **A tool can preserve the blob, resize it and check it. It cannot yet interpret or author one**, and the size fit is not evidence that it can, since a formula can be exactly right about extent while being wrong about layout.
->
-> Settling it needs either the loader or a controlled experiment: explore a known corner of a known area, save, and diff. Both are on the [reverse-engineering queue](../index.md#provenance).
+> **One save pair closes it.** Load an area with a large, mostly unexplored map and save. Walk into one identifiable region only, something describable as "the corridor along the west wall", without fighting or looting. Save to a different slot. Diff the two, reshape the newly set bits row-major, and compare where the patch sits against where the region appeared on the minimap. That fixes the origin and both axis directions at once, and a second pair is needed only if the first region turns out symmetric in one axis.
 
 A GIT-placed store's own inventory reduces to this same question by identity, not analogy: `StoreList`'s per-instance field reader is `CSWSStore::LoadStore`, the identical function [UTM's own `.utm` load path](utm.md#core-structural-findings) already confirms treats an absent `ItemList` as a pure skip -- there's no separate GIT-side `ItemList` read or clear step layered on top for a placed store instance.
 

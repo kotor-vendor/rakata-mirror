@@ -50,7 +50,9 @@ Two rows above are observations rather than rules, and the difference matters be
 
 **`ALPHA` has no established default.** It holds `1.0` in all 90 files that carry it, and `debug` in `data/gui.bif` is the one file that omits it. So exactly one shipped file exercises the case the table cannot answer, and `1.0` is what the files show rather than what an absent field resolves to. Those coincide often enough to be worth separating.
 
-**`BACKGROUND` is a label the loader names and no file uses.** It appears nowhere in the complete path list further down, which covers every `.gui` in the install, so the fallback branch is never taken by shipped data. Whether the engine genuinely looks for that label, or whether the name is an artefact of the read, is on the [reverse-engineering queue](../index.md#provenance) -- the files can only establish that nothing here exercises it.
+**`BACKGROUND` is a real label, and it is a flat resref rather than a struct.** Where the panel's `BORDER` sub-struct is absent, the loader reads `BACKGROUND` as a `CResRef` defaulting to the empty string and passes it straight in as the border's fill image. Where `BORDER` is present it is never read at all, so this is strictly the fallback and not a field consulted alongside a full border definition.
+
+No shipped file takes that path: `BACKGROUND` appears nowhere in the complete path list further down, which covers every `.gui` in the install. The branch is real and the data never reaches it, which is a different thing from a label that does not exist.
 
 ### `CONTROLTYPE` decides nothing except in a listbox item template
 
@@ -79,6 +81,8 @@ Across the corpus the attested values are `2` at the panel root, `4` through `8`
 For a writer that is the practical rule: populate one. A localized string goes in `STRREF`, a literal goes in `TEXT`, and setting both puts the file outside anything the game's own data does. Which one the engine would prefer is on the [reverse-engineering queue](../index.md#provenance).
 
 **`ROTATESTYLE` gives you four fixed angles, and only when `ROTATE` is missing.** Write a `ROTATE` float and the angle you gave wins outright, with `ROTATESTYLE` never read at all. Where it is read, `0`, `1`, `2` and `3` mean 0, 90, 180 and 270 degrees, and anything else leaves the rotation wherever `ROTATE` defaulted. Every shipped file holds `0`, so this one comes from the code rather than the data.
+
+**`ROTATE` is in degrees, and the two fields are what prove it.** The float is stored into the image's angle with no unit conversion anywhere on the path. `ROTATESTYLE`, read only when `ROTATE` is absent, writes **the same** angle field using the literal values `0.0`, `90.0`, `180.0` and `270.0`. Since those are unambiguously degrees and nothing scales between the two paths, `ROTATE` sharing the destination settles the unit by construction rather than by the usual assumption that an angle in a file format is degrees.
 
 **`FLIPSTYLE` is treated as bits no matter what you write in it.** The loader masks it into a four-bit slot of the image's flag word, which is true of the code itself rather than of the values that happen to ship. Shipped files hold `0`.
 

@@ -1,8 +1,8 @@
 # MDX Format (Vertex Data)
 
-The `.mdx` format is a companion file that always pairs tightly with a `.mdl` model. While the `.mdl` file handles the complex math, skeletal hierarchy, and animation logic, the `.mdx` file acts as bulk storage; holding the massive lists of raw 3D coordinates (vertices) that make up the physical shape of the model.
+The `.mdx` format is a companion file that always pairs with a `.mdl` model. It holds lists of raw 3D coordinates (vertices), and every mesh in the `.mdl` carries an offset into it.
 
-Architecturally, the `swkotor.exe` engine treats these two files as a single combined asset: the `.mdl` dictates *where and how* the model moves, and the `.mdx` provides the *points* to physically draw on the screen.
+**The K1 engine loads the file and never reads a byte of it.** That is the finding this page exists to record, and it is set out in full a few lines down. The vertices the game actually draws come out of the `.mdl` instead. So the two files are a pair on disk and by convention, not a pair the engine assembles at load time -- which changes what an `.mdx` is for rather than making it pointless, since community tools do read it.
 
 ### At a Glance
 | Property | Value |
@@ -15,6 +15,18 @@ Architecturally, the `swkotor.exe` engine treats these two files as a single com
 ### File Layout
 
 There is no index and no table of contents. An `.mdx` is one interleaved buffer: each vertex's position, texture coordinates and normal sit next to each other in the stream, and the next vertex follows immediately. Which components a given mesh writes, and therefore how wide one vertex is, comes from the mesh node in the accompanying [`.mdl`](mdl.md) rather than from anything in this file.
+
+That is the whole layout as far as reading goes. Writing needs three more rules, because a shipped `.mdx` is bigger than the vertex data alone and the extra bytes are structured rather than slack:
+
+| Rule | What to emit |
+|---|---|
+| **Terminator row** | After each mesh's vertices, one further row of exactly one stride, starting with three copies of a sentinel float and zero-padded to the stride |
+| **Sentinel value** | `10000000.0` for a non-skin mesh, `1000000.0` for a skin mesh, the two distinguished by bit `0x40` of the mesh type |
+| **Inter-mesh alignment** | Pad up to the next 16-byte boundary after each mesh's terminator, except after the last mesh, which gets no trailing padding |
+
+So the file size is the sum over meshes of `vertex_count * stride`, plus one `stride` per mesh, plus the alignment padding between them. A writer that emits only vertex data produces a file the engine still loads, since it reads none of this, and one that no community tool will match byte for byte.
+
+The derivation of these rules, including how the sentinels were found and how the stride interacts with the alignment, is in the [MDL & MDX deep dive](../../internals/mdl_deep_dive.md#per-mesh-terminators-and-alignment).
 
 ### Engine Audits & Decompilation
 

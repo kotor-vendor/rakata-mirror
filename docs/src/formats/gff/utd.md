@@ -43,13 +43,32 @@ The engine processes a Door structurally by mapping its sub-fields into distinct
 
 #### Save versus Template Load Paths
 
-A single `UseTemplates` flag, forwarded down from the area loader, decides how a door's fields get populated on load. The actual branch point is `CSWSDoor::LoadDoorExternal` (`0x0058c5f0`), the true top-level dispatcher; `LoadDoor` (`0x0058a1f0`) is the shared field-reading routine both branches ultimately call. When the flag is clear, `LoadDoorExternal` calls `LoadDoor` directly on the door's full instance snapshot out of the savegame; every field is already sitting in that struct. When the flag is set, `LoadDoorExternal` calls `CSWSDoor::LoadFromTemplate` (`0x0058b468`), which reads `TemplateResRef`, opens the referenced `.utd` blueprint, and calls the same `LoadDoor` against the blueprint's own struct. Because a blueprint has no idea which specific instance it belongs to, four instance-only fields -- `TransitionDestin` (the on-disk, 16-byte-truncated label for what the engine's own source calls `TransitionDestination`; both names refer to the same field, see the note below), `LinkedTo`, `LinkedToFlags`, and `LinkedToModule` -- are overlaid back onto the freshly-loaded door from the original save instance immediately afterward, back in `LoadDoorExternal`. This overlay is unconditional whenever the template branch is taken and the blueprint load succeeds; the only way to skip it is for the blueprint load itself to fail (an empty or unresolvable `TemplateResRef`), which aborts the whole door load rather than merely skipping the overlay.
+A single `UseTemplates` flag, forwarded from the area loader, decides how a door's fields are populated. The branch point is `CSWSDoor::LoadDoorExternal` (`0x0058c5f0`); `LoadDoor` (`0x0058a1f0`) is the shared field-reading routine both branches call.
 
-Both branches start from an identically-constructed object, not just an identically-shaped read. The area loader (`CSWSArea::LoadDoors`) allocates every placed door and runs it through `CSWSDoor`'s real constructor -- the one that seeds all 15 script slots to `"default"` and `TrapType` to the `0xFF` [sentinel](../sentinels.md), already documented below -- unconditionally, before it ever inspects `UseTemplates`. Only after that does it branch into `LoadDoorExternal`. So the save-instance path (`UseTemplates` clear) reads its fields off the exact same freshly-constructed object as the template path does; there's no separate, lighter-weight allocation for a save-restored door that might skip the constructor's seeding step. Confirmed directly against both call sites, not inferred from one to the other: **an absent script hook on a save-restored door resolves to `"default"`, and an absent trap-settings field resolves to the same constructed values already documented for the blueprint path (`TrapType` `0xFF`, `TrapDetectable`/`TrapDisarmable`/`TrapOneShot` `1`, `TrapFlag`/`TrapDetectDC`/`DisarmDC` `0`), identically on both load paths.**
+| `UseTemplates` | What happens |
+|---|---|
+| clear | `LoadDoorExternal` calls `LoadDoor` on the door's full instance snapshot out of the savegame. Every field is already in that struct. |
+| set | `LoadDoorExternal` calls `CSWSDoor::LoadFromTemplate` (`0x0058b468`), which reads `TemplateResRef`, opens the blueprint, and calls the same `LoadDoor` against it. |
 
-`LoadDoor` itself makes no distinction between the two callers: its read of `TransitionDestin` runs unconditionally regardless of whether the struct it was handed is the blueprint's or the save instance's. So on a template-backed door, the field genuinely is read off the blueprint -- it just never gets a chance to matter, because `LoadDoorExternal`'s overlay overwrites it with the save instance's value immediately after `LoadDoor` returns. A hand-authored `.utd` carrying `TransitionDestin` would have it read the same way, and then discarded the same way.
+**Four instance-only fields are overlaid back afterward** on the template path, because a blueprint does not know which instance it belongs to: `TransitionDestin`, `LinkedTo`, `LinkedToFlags` and `LinkedToModule`. (`TransitionDestin` is the on-disk 16-byte-truncated label for what the engine's own source calls `TransitionDestination`.)
 
-**`Tag` is a fifth field with instance-only stakes, but it isn't overlaid.** `LoadDoor` contains the only `Tag` read in the entire door-load call graph, so on a templated door `Tag` comes from the blueprint, exactly like `Appearance` or `HP` -- and unlike the four fields above, nothing in `LoadDoorExternal` re-reads `Tag` from the placed instance afterward. That's a real gap in the instance-overlay mechanism, not a documentation omission: multiple doors sharing one `.utd` blueprint would share one `Tag`, which would break any script that targets a door by tag. In practice this doesn't bite, because the vanilla toolset works around it at the content level rather than the engine level -- real modules generally give each placed door its own dedicated `.utd`, one blueprint per instance, rather than truly sharing a single template across multiple doors. A corpus scan bears this out: every door instance in a full install carries a real, distinct `TemplateResRef` value. The mechanism is technically "templated," but the authoring convention makes it behave like one blueprint per door in practice.
+The overlay is unconditional whenever the template branch is taken and the blueprint load succeeds. The only way to skip it is for the blueprint load to fail on an empty or unresolvable `TemplateResRef`, which aborts the whole door load rather than just the overlay.
+
+`LoadDoor` makes no distinction between callers, so on a templated door `TransitionDestin` genuinely is read off the blueprint and then immediately overwritten. A hand-authored `.utd` carrying it is read and discarded the same way.
+
+##### Both paths start from the same constructed object
+
+`CSWSArea::LoadDoors` allocates every placed door and runs `CSWSDoor`'s real constructor before it inspects `UseTemplates` at all. There is no lighter-weight allocation for a save-restored door that skips the constructor's seeding.
+
+So **an absent script hook on a save-restored door resolves to `"default"`, and absent trap settings resolve to the constructed values** documented below (`TrapType` `0xFF`, `TrapDetectable`/`TrapDisarmable`/`TrapOneShot` `1`, `TrapFlag`/`TrapDetectDC`/`DisarmDC` `0`) identically on both paths.
+
+##### `Tag` has instance-only stakes and is not overlaid
+
+`LoadDoor` holds the only `Tag` read in the whole door-load call graph, so on a templated door `Tag` comes from the blueprint like `Appearance` or `HP`, and nothing re-reads it from the placed instance.
+
+**That is a real gap in the overlay mechanism.** Several doors sharing one blueprint would share one `Tag`, breaking any script targeting a door by tag.
+
+It does not bite in practice, because the convention works around it: every door instance in a full install carries a distinct `TemplateResRef`, one blueprint per placed door. The mechanism is templated; the authoring is not.
 
 This isn't a door-specific quirk: every templated GIT object type behaves identically. See [GIT's "The Blueprint's `Tag` Always Wins"](git.md#the-blueprints-tag-always-wins) for the general pattern across Placeables, Triggers, Sounds, Stores, Encounters, Creatures, and Items.
 
@@ -60,20 +79,35 @@ The `CSWSDoor` parser natively guarantees strict state adjustments upon parsing.
 |---|---|
 | **Appearance Truncation** | The engine reads `Appearance` as a 32-bit integer but forcefully truncates it to a single byte. Any ID above `255` automatically wraps to 0 and breaks the physical door model. |
 | **Static Enforcement** | If the door is marked `Static`, the engine automatically forces `plot = 1`. This safely guarantees that static level architecture cannot be destroyed by players. |
-| **Portrait Shadowing** | If `PortraitId` is `0`, the engine hardcodes it to `0x22E`. If `PortraitId` is `< 0xFFFE`, the engine completely ignores the `Portrait` string ResRef and relies entirely on the ID. Any value in the `Portrait` ResRef field is treated as dead data. An absent `PortraitId` defaults to the literal sentinel `0xFFFF`, the same as UTC/UTT/UTP -- there is a single read site for doors (`LoadDoor`, shared by both the template and save-instance callers), so this is the one and only default, not a save-path-specific one. `0xFFFF` is `>= 0xFFFE`, so it lands on the string-`Portrait` branch, same as its siblings, not the `0`-literal hardcode. But `Portrait` itself then defaults to an empty resref when also absent, and an empty resolved resref routes into the *same* hardcoded-portrait call the `PortraitId == 0` case uses, with the identical `0x22E` argument. So the fully-absent case (`PortraitId` and `Portrait` both missing) lands on `0x22E` regardless -- not because the absent-ID default diverges from its siblings, it doesn't, but because the string branch's own absent-`Portrait` fallback loops back into the same hardcode from a different direction. |
 | **Trap Hook Fallback** | If the `OnTrapTriggered` script is left empty, set to null, or literally named `"default"`, the engine pulls the default standard script from `traps.2da` instead. |
 | **HP Synchronization** | `CurrentHP` is clamped against the door's maximum `HP`, but only on the template load path. A direct savegame load takes the raw saved `CurrentHP` value with no clamp applied. |
-| **No Other Omissions** | Aside from the Portrait/PortraitId fork above, the save routine writes every door field unconditionally. No other door field is ever left out of a vanilla save. |
+| **No Other Omissions** | Aside from the Portrait fork below, the save routine writes every door field unconditionally. No other door field is ever left out of a vanilla save. |
 
-#### Absent-Field Defaults: Most Are Simple, A Few Are Not
+##### The portrait fork, and why the fully-absent case still lands on `0x22E`
 
-The governing mechanism across `LoadDoor` is a `CResGFF::ReadField*` call that takes a fallback argument: sometimes that fallback is the object's own current member value (a true carry-over from whatever the constructor set), sometimes it's a fresh literal constructed at the read site that ignores the current member entirely. Both look identical in the decompiled store, so which one applies has to be checked per field, not assumed from the value alone.
+`PortraitId` selects between two branches:
+
+| `PortraitId` | Behaviour |
+|---|---|
+| `0` | Hardcoded to `0x22E`. |
+| `< 0xFFFE` | The ID is used and the `Portrait` resref is dead data. |
+| `>= 0xFFFE` | The `Portrait` resref is consulted instead. |
+
+**An absent `PortraitId` defaults to `0xFFFF`**, matching UTC, UTT and UTP. Doors have a single read site in `LoadDoor`, shared by both callers, so that is the only default rather than a save-path-specific one.
+
+`0xFFFF` lands on the string branch. **But an absent `Portrait` then defaults to an empty resref, and an empty resref routes into the same hardcoded-portrait call with the same `0x22E` argument.** So a door missing both fields reaches `0x22E` anyway, by the string branch's fallback rather than by the ID default diverging from its siblings.
+
+#### Absent-field defaults
+
+Every read goes through a `CResGFF::ReadField*` call taking a fallback argument. That fallback is either **the object's own current member**, a true carry-over from whatever the constructor set, or **a fresh literal at the read site** that ignores the member. The two are indistinguishable from the resulting value, so each field is listed with which mechanism applies.
 
 > [!NOTE]
 > **`traps.2da` columns differ by object type**
 > A door or placeable reads its default trap script from **`MineScript`**, where a trigger reads **`TrapScript`**. Doors and placeables also take their disarm and detect DCs from their own GFF fields rather than from the table's `DisarmDCMod` and `DetectDCMod`, which only triggers consult. See [UTT](utt.md) for the trigger side.
 
-**All 15 script hooks default to the literal string `"default"`, not an empty resref.** This is the standout finding on this page: the `CSWSDoor` constructor explicitly loops over all 15 script-slot members (`OnClosed`, `OnDamaged`, `OnDeath`, `OnDisarm`, `OnHeartbeat`, `OnLock`, `OnMeleeAttacked`, `OnOpen`, `OnSpellCastAt`, `OnTrapTriggered`, `OnUnlock`, `OnUserDefined`, `OnClick`, `OnFailToOpen`, `OnDialog`) and assigns each the literal string `"default"`, not an empty string. Every hook read is a carry-over of that constructed value: an absent hook resolves to whatever the member currently holds, which on a fresh load is `"default"`. This is the actual mechanism behind the already-documented `OnTrapTriggered` fallback rule ("empty, null, or literally `"default"`" routes to `traps.2da`) -- it exists specifically because an absent `OnTrapTriggered` naturally becomes `"default"` through this carry-over, not because the engine special-cases three different absent-value spellings. The other 14 hooks have no such secondary lookup: they simply keep the literal resref `"default"`, which won't resolve to a real `.ncs` unless a module happens to ship one named exactly that.
+**All 15 script hooks default to the literal string `"default"`, not an empty resref.** The `CSWSDoor` constructor loops over every script slot -- `OnClosed`, `OnDamaged`, `OnDeath`, `OnDisarm`, `OnHeartbeat`, `OnLock`, `OnMeleeAttacked`, `OnOpen`, `OnSpellCastAt`, `OnTrapTriggered`, `OnUnlock`, `OnUserDefined`, `OnClick`, `OnFailToOpen`, `OnDialog` -- assigning that literal, and every hook read carries it over.
+
+That is the mechanism behind the `OnTrapTriggered` fallback above: an absent hook *becomes* `"default"`, so the engine is not special-casing three spellings of empty. The other 14 have no secondary lookup and keep the resref `"default"`, which resolves to nothing unless a module ships an `.ncs` by that exact name.
 
 **`TrapType`'s absent default is the sentinel `0xFF` (255), not `0`, and it can chain into an out-of-range lookup.** Combined with the `OnTrapTriggered`-absent-becomes-`"default"` carry-over above: a door missing both `TrapType` and `OnTrapTriggered` ends up looking up row `255` of `traps.2da`, which almost certainly doesn't exist in vanilla data. That's an out-of-range 2DA lookup, not a clean "no trap configured" state -- worth a lint rule of its own, distinct from the already-flagged `OnTrapTriggered` fallback.
 
@@ -83,11 +117,23 @@ The governing mechanism across `LoadDoor` is a `CResGFF::ReadField*` call that t
 
 **`Hardness`, `Static`, and `LoadScreenID` use a fresh literal `0`, not carry-over -- distinct mechanism, same value.** Where most numeric fields on this page pass the object's current member as the read's fallback, these three pass a hardcoded `0` regardless of what the constructor set (which also happens to be `0` for `Hardness`/`Static`, so the observable value is identical either way -- only the mechanism differs, and it would matter if the constructed defaults ever diverged from `0`).
 
-**`Plot` and `Invulnerable` are entangled, and the gating condition genuinely couldn't be resolved.** `LoadDoor` reads a field literally named `"Invulnerable"` first (carry-over fallback: `this->object.plot`, constructor default `0`), then conditionally reads a field named `"Plot"` with the identical carry-over fallback, potentially overwriting the first result. The condition gating that second read traces to a stack value with no discoverable prior write inside `LoadDoor` or its two known callers -- genuinely unresolved, not just unchecked. What's certain regardless of which branch fires: both reads share the same fallback, so an absent `Plot` and an absent `Invulnerable` both resolve to `0` (not plot) -- unless `Static` is present and true, which forces the final value to `1` regardless, per the already-documented Static-enforcement rule. Worth flagging on its own: `Invulnerable` is not part of the documented UTD schema and isn't written by the vanilla toolset, but the engine genuinely reads it if a file supplies it -- a live field with no prior mention on this page.
+**`Plot` and `Invulnerable` are entangled, and the gate is unresolved.** `LoadDoor` reads a field named `"Invulnerable"` first, then conditionally reads `"Plot"`, which can overwrite the first result. Both use the same carry-over fallback (`this->object.plot`, constructed `0`).
 
-**`OpenState` carries a dead-in-practice override.** The field itself carries over normally (constructor default `0`), but the read result then feeds a check that can force it to a hardcoded `3` -- gated on an internal flag the constructor sets to `1` and that nothing observed inside `LoadDoor` ever resets to `0` before a load runs. Under the normal construct-then-load flow this override never fires, so `OpenState` absent resolves to the plain carried-over `0` in practice; flagged here in case some other, unexamined path resets that flag first.
+The condition gating that second read traces to a stack value with no discoverable prior write in `LoadDoor` or either known caller. *(Provenance: **not traced** -- looked and could not settle it.)*
 
-The remaining fields all follow the ordinary carry-over pattern with unremarkable constructed defaults: `Faction`/`GenericType`/`AutoRemoveKey` to `0`, `Bearing` to `0.0`, `KeyRequired`/`OpenLockDC`/`CloseLockDC`/`SecretDoorDC`/`Fort`/`Ref`/`Will`/`DisarmDC`/`TrapDetectDC`/`TrapFlag`/`Min1HP` to `0`, `Locked` to `0` (unlocked), `TrapDetectable`/`TrapDisarmable`/`TrapOneShot` to `1` (true) -- and a handful default to a fresh literal rather than carrying over, with the same practical value: `LocName`/`Description` to an empty localized string (a throwaway default-constructed value at the read site, not `this->name`/`this->description`), `Conversation` to an empty resref, `Tag` to an empty string (the one string field routed through `SetTag` rather than a plain assignment, carry-over of the constructor's own `""`).
+Whichever branch fires, both reads share a fallback, so **an absent `Plot` and an absent `Invulnerable` both resolve to `0`** -- unless `Static` is true, which forces `1` per the rule above. Note that `Invulnerable` is not part of the documented UTD schema and the toolset does not write it, but the engine reads it if a file supplies one.
+
+**`OpenState` carries an override that never fires in practice.** The field carries over from a constructed `0`, and the result then feeds a check that can force a hardcoded `3`, gated on an internal flag the constructor sets to `1` and nothing in `LoadDoor` resets. Under the normal construct-then-load flow the override cannot fire, so an absent `OpenState` resolves to `0`. It is recorded in case some unexamined path clears that flag first.
+
+The rest are ordinary. Carry-over from the constructor:
+
+| Constructed value | Fields |
+|---|---|
+| `0` | `Faction`, `GenericType`, `AutoRemoveKey`, `KeyRequired`, `OpenLockDC`, `CloseLockDC`, `SecretDoorDC`, `Fort`, `Ref`, `Will`, `DisarmDC`, `TrapDetectDC`, `TrapFlag`, `Min1HP`, `Locked` (unlocked) |
+| `0.0` | `Bearing` |
+| `1` (true) | `TrapDetectable`, `TrapDisarmable`, `TrapOneShot` |
+
+Fresh literal at the read site rather than carry-over, with the same practical value: `LocName` and `Description` to an empty localized string, `Conversation` to an empty resref, and `Tag` to an empty string, the one string field routed through `SetTag`.
 
 #### Legacy & Ignored Data
 

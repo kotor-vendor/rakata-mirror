@@ -90,21 +90,32 @@ The party's shared item stash is a sibling resource: `INVENTORY`, a GFF typed `I
 
 ### Gold and the party pool
 
-Party wealth is a single number -- `PT_GOLD` in `PARTYTABLE.res` -- but every creature's save block still carries its own `Gold` field, and on every load the two would fight if the engine weren't careful. The routing that keeps them apart is deliberate, and it runs on both sides of the save cycle.
+Party wealth is one number, `PT_GOLD` in `PARTYTABLE.res`, but every creature's save block still carries its own `Gold` field. The in-party flag that `SetInParty` maintains is what keeps the two from fighting, and it is used on both sides of the cycle.
 
-On the way out, `SaveCreature` briefly clears the creature's in-party flag (the one `SetInParty` maintains) around its call into `SaveStats`. The gold accessors check that flag to decide whether "this creature's gold" means its own private ledger or the shared pool, so clearing it makes the write capture the member's frozen personal value instead of the live party total. On the way back in, `ReadStatsFromGff` uses the same flag as a read gate: a creature currently in the party skips its `Gold` field entirely, so each member's stale personal snapshot can't clobber `PT_GOLD` as their blocks load one after another. The pool is authoritative; the per-member snapshots are just along for the ride.
+**Writing.** `SaveCreature` briefly clears the flag around its call into `SaveStats`. The gold accessors read that flag to decide whether "this creature's gold" means a private ledger or the shared pool, so clearing it captures the member's frozen personal value rather than the live party total.
 
-None of this applies to a creature that was never in the party. An ordinary NPC, a merchant, or a corpse has the flag clear throughout, and its `Gold` round-trips like any other field.
+**Reading.** `ReadStatsFromGff` uses the same flag as a gate: a creature currently in the party skips its `Gold` field entirely. Without that, each member's stale snapshot would clobber `PT_GOLD` as the blocks loaded one after another. **The pool is authoritative and the per-member values ride along.**
 
-A benched companion's `AVAILNPCn` snapshot falls into that same clear-flag case, but the reason is worth spelling out: `GetNPCObject` constructs a brand-new `CSWSCreature` (the in-party flag starts clear, same as any fresh object) and loads the companion's `AVAILNPCn` GFF through `LoadFromTemplate` before anything downstream has a chance to set the flag. So a rejoining companion's `Gold` reads back normally, not skipped the way an active member's is. It doesn't linger as personal currency once they're active, though: `AddMember` immediately calls `TransferInventory` on the freshly-spawned creature, which folds that just-loaded `Gold` straight into `PT_GOLD` (and moves their items into the party stash in the same call) before the in-party flag is set to `1`. First-time recruitment works the same way -- `AddNPC` calls the identical `TransferInventory`, so whatever starting gold a companion's `.utc` template carries gets folded into the pool the moment they're recruited, not kept as a standing balance. `AVAILNPCn`'s `Gold` field isn't a companion's personal account; it's a one-shot amount consumed the instant they go active. (Worth flagging, not confirmed as a bug: `TransferInventory` doesn't appear to zero the source creature's own `gold` member after folding it in, which would matter if the same live object were folded twice without an intervening reload -- not traced further here.)
+**A creature that was never in the party is unaffected.** An ordinary NPC, a merchant or a corpse has the flag clear throughout and its `Gold` round-trips like any other field.
+
+#### A benched companion's gold is a one-shot amount
+
+`AVAILNPCn` snapshots land in that same clear-flag case, by a route worth following. `GetNPCObject` constructs a fresh `CSWSCreature`, whose flag starts clear like any new object, and loads the companion's GFF through `LoadFromTemplate` before anything sets it. So a rejoining companion's `Gold` **reads back normally** rather than being skipped.
+
+It does not stay personal. `AddMember` calls `TransferInventory` on the freshly spawned creature, folding that just-loaded `Gold` into `PT_GOLD` and moving their items into the party stash, before the flag is set to `1`. First-time recruitment goes the same way through `AddNPC`, so a companion's starting gold from their `.utc` template enters the pool the moment they are recruited.
+
+> [!NOTE]
+> **Not confirmed as a bug, and not traced further:** `TransferInventory` does not appear to zero the source creature's own gold after folding it in. That would matter only if the same live object were folded twice with no reload in between.
 
 ### The stray `PC` file: a party-leader-swap artifact, not a save artifact
 
-A save can carry a fourth flat resource that has nothing to do with the deliberate ones below it: a bare `PC` (UTC, `SaveCreature`-shaped) GFF, in the same raw format as an `AVAILNPCn` companion snapshot. `CSWPartyTable::SwitchPlayerCharacter` writes it to `GAMEINPROGRESS:PC` the moment module content invokes the `SwitchPlayerCharacter` script action to hand control away from the born player character, and reads it back through the same path when control returns to the PC. It's a transient swap buffer for that one script action, not a save mechanism.
+A save can carry a bare `PC` resource: a UTC-shaped GFF in the same raw format as an `AVAILNPCn` snapshot. It is **a transient swap buffer, not a save mechanism.** `CSWPartyTable::SwitchPlayerCharacter` writes it to `GAMEINPROGRESS:PC` when module content hands control away from the born player character, and reads it back when control returns.
 
-It only ends up inside `SAVEGAME.sav` as a side effect of how the archive gets built: `StallEventSaveGame` (manual saves and quicksaves) and `DoPCAutosave` both import the *entire* `GAMEINPROGRESS:` working directory into the ERF, unconditionally, sweeping up whatever loose files happen to be sitting there. Nothing clears `GAMEINPROGRESS:` between saves within a session -- the whole directory is only wiped at session teardown (`CServerExoAppInternal::StopServices`, when you quit to the main menu or load a different game). So once a `SwitchPlayerCharacter` swap has fired anywhere in a play session, the `PC` file stays staged and gets archived into every save taken afterward: quicksave, manual save, or autosave alike, with no distinction between them.
+It reaches `SAVEGAME.sav` by accident. `StallEventSaveGame` and `DoPCAutosave` both import the *entire* working directory into the ERF unconditionally, sweeping up whatever is sitting there, and nothing clears `GAMEINPROGRESS:` between saves. The directory is wiped only at session teardown, in `CServerExoAppInternal::StopServices`, when you quit to the menu or load a different game.
 
-That rules `PC` out as a save-type discriminator. Its presence tracks session history -- has a leader-swap happened since the last full reset -- not which writer produced the file, and it is entirely unrelated to the `pifo` roster-staging file or the gated `Player` BIC record covered above; the three just happen to reuse the same `SaveCreature` serializer for otherwise-unconnected purposes. Don't read `PC`'s presence in a save as a sign of anything about how that save was made.
+So **once a leader swap has fired anywhere in a session, `PC` is archived into every save taken afterward**, quicksave, manual and autosave alike.
+
+**That rules it out as a save-type discriminator.** Its presence tracks session history rather than which writer produced the file. It is also unrelated to the `pifo` roster-staging file and the gated `Player` BIC record above; all three reuse the `SaveCreature` serializer for otherwise unconnected purposes.
 
 ### Building and reading `SAVEGAME.sav`
 

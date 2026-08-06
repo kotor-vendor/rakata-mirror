@@ -84,7 +84,7 @@ Across the corpus the attested values are `2` at the panel root, `4` through `8`
 
 ### What the files look like
 
-There are 197 distinct label paths in all, which sounds sprawling and is not. The shape repeats.
+There are 197 distinct label paths in all, and **every one is listed at the end of this page**. They sound sprawling and are not: the shape repeats, and most of the count is the same handful of sub-structs recurring under different slots.
 
 **Controls nest by named slot, never by list.** A panel holds one flat `CONTROLS` list and no control holds a nested one. Two of the named slots are themselves control-shaped, carrying their own `CONTROLTYPE`, `EXTENT`, `BORDER` and `TAG`: `PROTOITEM` and `SCROLLBAR`. The rest -- `TEXT`, `HILIGHT`, `MOVETO`, `PROGRESS`, `THUMB`, and `PROTOITEM`'s own `SELECTED` and `HILIGHTSELECTED` -- carry no `CONTROLTYPE` and so are never a control in their own right.
 
@@ -107,6 +107,212 @@ One file carries an empty `CONTROLS` list, which is why every `CONTROLS[]/...` p
 | **Scrollbar** | `CSWGuiListBox::Load` (`0x0041d5b0`) loads the scrollbar into an already-typed member, so no dispatch occurs on that path. |
 | **Extent** | `CSWGuiExtent::Load` (`0x00409dc0`) stores four plain integers. Whether a later render stage rescales them for the active resolution is outside what was traced here; the stored value is a literal pixel count rather than a fraction. |
 | **Image fields** | `CSWGuiImage::Load` (`0x00416196`) is where `DRAWSTYLE`, `FLIPSTYLE`, `ROTATESTYLE` and the `ROTATE` precedence live. |
+
+## Every label path
+
+The complete set, so a reader does not have to infer it from the examples above. Measured across every `.gui` in `data/gui.bif` and in `patch.erf`, which is the population named at the top of this page.
+
+The **Files** column is how many of those carry the path. One that appears in all of them is structural; one that appears in a single file is that screen's own peculiarity. Telling those apart is most of what you need before writing a reader, and it is exactly what a list of examples cannot give you.
+
+| Path | Type | Files |
+|---|---|---|
+| `ALPHA` | FLOAT | 90 |
+| `BORDER` | Struct | 91 |
+| `BORDER/COLOR` | Vector3 | 85 |
+| `BORDER/CORNER` | CResRef | 91 |
+| `BORDER/DIMENSION` | INT | 91 |
+| `BORDER/EDGE` | CResRef | 91 |
+| `BORDER/FILL` | CResRef | 91 |
+| `BORDER/FILLSTYLE` | INT | 91 |
+| `BORDER/INNEROFFSET` | INT | 86 |
+| `BORDER/PULSING` | BYTE | 86 |
+| `COLOR` | Vector3 | 90 |
+| `CONTROLS` | List | 91 |
+| `CONTROLS[]/BORDER` | Struct | 90 |
+| `CONTROLS[]/BORDER/COLOR` | Vector3 | 85 |
+| `CONTROLS[]/BORDER/CORNER` | CResRef | 90 |
+| `CONTROLS[]/BORDER/DIMENSION` | INT | 90 |
+| `CONTROLS[]/BORDER/EDGE` | CResRef | 90 |
+| `CONTROLS[]/BORDER/FILL` | CResRef | 90 |
+| `CONTROLS[]/BORDER/FILLSTYLE` | INT | 90 |
+| `CONTROLS[]/BORDER/INNEROFFSET` | INT | 86 |
+| `CONTROLS[]/BORDER/PULSING` | BYTE | 86 |
+| `CONTROLS[]/COLOR` | Vector3 | 49 |
+| `CONTROLS[]/CONTROLTYPE` | INT | 90 |
+| `CONTROLS[]/CURVALUE` | INT | 17 |
+| `CONTROLS[]/EXTENT` | Struct | 90 |
+| `CONTROLS[]/EXTENT/HEIGHT` | INT | 90 |
+| `CONTROLS[]/EXTENT/LEFT` | INT | 90 |
+| `CONTROLS[]/EXTENT/TOP` | INT | 90 |
+| `CONTROLS[]/EXTENT/WIDTH` | INT | 90 |
+| `CONTROLS[]/HILIGHT` | Struct | 72 |
+| `CONTROLS[]/HILIGHT/COLOR` | Vector3 | 71 |
+| `CONTROLS[]/HILIGHT/CORNER` | CResRef | 72 |
+| `CONTROLS[]/HILIGHT/DIMENSION` | INT | 72 |
+| `CONTROLS[]/HILIGHT/EDGE` | CResRef | 72 |
+| `CONTROLS[]/HILIGHT/FILL` | CResRef | 72 |
+| `CONTROLS[]/HILIGHT/FILLSTYLE` | INT | 72 |
+| `CONTROLS[]/HILIGHT/INNEROFFSET` | INT | 72 |
+| `CONTROLS[]/HILIGHT/PULSING` | BYTE | 72 |
+| `CONTROLS[]/HILIGHTSELECTED` | Struct | 16 |
+| `CONTROLS[]/HILIGHTSELECTED/COLOR` | Vector3 | 16 |
+| `CONTROLS[]/HILIGHTSELECTED/CORNER` | CResRef | 16 |
+| `CONTROLS[]/HILIGHTSELECTED/DIMENSION` | INT | 16 |
+| `CONTROLS[]/HILIGHTSELECTED/EDGE` | CResRef | 16 |
+| `CONTROLS[]/HILIGHTSELECTED/FILL` | CResRef | 16 |
+| `CONTROLS[]/HILIGHTSELECTED/FILLSTYLE` | INT | 16 |
+| `CONTROLS[]/HILIGHTSELECTED/INNEROFFSET` | INT | 16 |
+| `CONTROLS[]/HILIGHTSELECTED/PULSING` | BYTE | 16 |
+| `CONTROLS[]/ID` | INT | 90 |
+| `CONTROLS[]/ISSELECTED` | BYTE | 16 |
+| `CONTROLS[]/LEFTSCROLLBAR` | BYTE | 49 |
+| `CONTROLS[]/LOOPING` | BYTE | 49 |
+| `CONTROLS[]/MAXVALUE` | INT | 17 |
+| `CONTROLS[]/MOVETO` | Struct | 70 |
+| `CONTROLS[]/MOVETO/DOWN` | INT | 70 |
+| `CONTROLS[]/MOVETO/LEFT` | INT | 70 |
+| `CONTROLS[]/MOVETO/RIGHT` | INT | 70 |
+| `CONTROLS[]/MOVETO/UP` | INT | 70 |
+| `CONTROLS[]/Obj_Layer` | INT | 1 |
+| `CONTROLS[]/Obj_Locked` | BYTE | 90 |
+| `CONTROLS[]/Obj_Parent` | CExoString | 90 |
+| `CONTROLS[]/Obj_ParentID` | INT | 83 |
+| `CONTROLS[]/PADDING` | INT | 49 |
+| `CONTROLS[]/PARENTID` | INT | 1 |
+| `CONTROLS[]/PROGRESS` | Struct | 12 |
+| `CONTROLS[]/PROGRESS/COLOR` | Vector3 | 12 |
+| `CONTROLS[]/PROGRESS/CORNER` | CResRef | 12 |
+| `CONTROLS[]/PROGRESS/DIMENSION` | INT | 12 |
+| `CONTROLS[]/PROGRESS/EDGE` | CResRef | 12 |
+| `CONTROLS[]/PROGRESS/FILL` | CResRef | 12 |
+| `CONTROLS[]/PROGRESS/FILLSTYLE` | INT | 12 |
+| `CONTROLS[]/PROGRESS/INNEROFFSET` | INT | 12 |
+| `CONTROLS[]/PROGRESS/PULSING` | BYTE | 12 |
+| `CONTROLS[]/PROTOITEM` | Struct | 49 |
+| `CONTROLS[]/PROTOITEM/BORDER` | Struct | 49 |
+| `CONTROLS[]/PROTOITEM/BORDER/COLOR` | Vector3 | 47 |
+| `CONTROLS[]/PROTOITEM/BORDER/CORNER` | CResRef | 49 |
+| `CONTROLS[]/PROTOITEM/BORDER/DIMENSION` | INT | 49 |
+| `CONTROLS[]/PROTOITEM/BORDER/EDGE` | CResRef | 49 |
+| `CONTROLS[]/PROTOITEM/BORDER/FILL` | CResRef | 49 |
+| `CONTROLS[]/PROTOITEM/BORDER/FILLSTYLE` | INT | 49 |
+| `CONTROLS[]/PROTOITEM/BORDER/INNEROFFSET` | INT | 47 |
+| `CONTROLS[]/PROTOITEM/BORDER/PULSING` | BYTE | 47 |
+| `CONTROLS[]/PROTOITEM/CONTROLTYPE` | INT | 49 |
+| `CONTROLS[]/PROTOITEM/EXTENT` | Struct | 49 |
+| `CONTROLS[]/PROTOITEM/EXTENT/HEIGHT` | INT | 49 |
+| `CONTROLS[]/PROTOITEM/EXTENT/LEFT` | INT | 49 |
+| `CONTROLS[]/PROTOITEM/EXTENT/TOP` | INT | 49 |
+| `CONTROLS[]/PROTOITEM/EXTENT/WIDTH` | INT | 49 |
+| `CONTROLS[]/PROTOITEM/HILIGHT` | Struct | 33 |
+| `CONTROLS[]/PROTOITEM/HILIGHT/COLOR` | Vector3 | 32 |
+| `CONTROLS[]/PROTOITEM/HILIGHT/CORNER` | CResRef | 33 |
+| `CONTROLS[]/PROTOITEM/HILIGHT/DIMENSION` | INT | 33 |
+| `CONTROLS[]/PROTOITEM/HILIGHT/EDGE` | CResRef | 33 |
+| `CONTROLS[]/PROTOITEM/HILIGHT/FILL` | CResRef | 33 |
+| `CONTROLS[]/PROTOITEM/HILIGHT/FILLSTYLE` | INT | 33 |
+| `CONTROLS[]/PROTOITEM/HILIGHT/INNEROFFSET` | INT | 32 |
+| `CONTROLS[]/PROTOITEM/HILIGHT/PULSING` | BYTE | 32 |
+| `CONTROLS[]/PROTOITEM/HILIGHTSELECTED` | Struct | 6 |
+| `CONTROLS[]/PROTOITEM/HILIGHTSELECTED/COLOR` | Vector3 | 6 |
+| `CONTROLS[]/PROTOITEM/HILIGHTSELECTED/CORNER` | CResRef | 6 |
+| `CONTROLS[]/PROTOITEM/HILIGHTSELECTED/DIMENSION` | INT | 6 |
+| `CONTROLS[]/PROTOITEM/HILIGHTSELECTED/EDGE` | CResRef | 6 |
+| `CONTROLS[]/PROTOITEM/HILIGHTSELECTED/FILL` | CResRef | 6 |
+| `CONTROLS[]/PROTOITEM/HILIGHTSELECTED/FILLSTYLE` | INT | 6 |
+| `CONTROLS[]/PROTOITEM/HILIGHTSELECTED/INNEROFFSET` | INT | 6 |
+| `CONTROLS[]/PROTOITEM/HILIGHTSELECTED/PULSING` | BYTE | 6 |
+| `CONTROLS[]/PROTOITEM/ISSELECTED` | BYTE | 6 |
+| `CONTROLS[]/PROTOITEM/Obj_Parent` | CExoString | 49 |
+| `CONTROLS[]/PROTOITEM/Obj_ParentID` | INT | 47 |
+| `CONTROLS[]/PROTOITEM/SELECTED` | Struct | 6 |
+| `CONTROLS[]/PROTOITEM/SELECTED/COLOR` | Vector3 | 6 |
+| `CONTROLS[]/PROTOITEM/SELECTED/CORNER` | CResRef | 6 |
+| `CONTROLS[]/PROTOITEM/SELECTED/DIMENSION` | INT | 6 |
+| `CONTROLS[]/PROTOITEM/SELECTED/EDGE` | CResRef | 6 |
+| `CONTROLS[]/PROTOITEM/SELECTED/FILL` | CResRef | 6 |
+| `CONTROLS[]/PROTOITEM/SELECTED/FILLSTYLE` | INT | 6 |
+| `CONTROLS[]/PROTOITEM/SELECTED/INNEROFFSET` | INT | 6 |
+| `CONTROLS[]/PROTOITEM/SELECTED/PULSING` | BYTE | 6 |
+| `CONTROLS[]/PROTOITEM/TAG` | CExoString | 49 |
+| `CONTROLS[]/PROTOITEM/TEXT` | Struct | 49 |
+| `CONTROLS[]/PROTOITEM/TEXT/ALIGNMENT` | INT | 49 |
+| `CONTROLS[]/PROTOITEM/TEXT/COLOR` | Vector3 | 49 |
+| `CONTROLS[]/PROTOITEM/TEXT/FONT` | CResRef | 49 |
+| `CONTROLS[]/PROTOITEM/TEXT/PULSING` | BYTE | 47 |
+| `CONTROLS[]/PROTOITEM/TEXT/STRREF` | DWORD | 49 |
+| `CONTROLS[]/PROTOITEM/TEXT/TEXT` | CExoString | 49 |
+| `CONTROLS[]/SCROLLBAR` | Struct | 49 |
+| `CONTROLS[]/SCROLLBAR/BORDER` | Struct | 49 |
+| `CONTROLS[]/SCROLLBAR/BORDER/COLOR` | Vector3 | 47 |
+| `CONTROLS[]/SCROLLBAR/BORDER/CORNER` | CResRef | 49 |
+| `CONTROLS[]/SCROLLBAR/BORDER/DIMENSION` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/BORDER/EDGE` | CResRef | 49 |
+| `CONTROLS[]/SCROLLBAR/BORDER/FILL` | CResRef | 49 |
+| `CONTROLS[]/SCROLLBAR/BORDER/FILLSTYLE` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/BORDER/INNEROFFSET` | INT | 47 |
+| `CONTROLS[]/SCROLLBAR/BORDER/PULSING` | BYTE | 47 |
+| `CONTROLS[]/SCROLLBAR/CONTROLTYPE` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/CURVALUE` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/DIR` | Struct | 49 |
+| `CONTROLS[]/SCROLLBAR/DIR/ALIGNMENT` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/DIR/DRAWSTYLE` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/DIR/FLIPSTYLE` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/DIR/IMAGE` | CResRef | 49 |
+| `CONTROLS[]/SCROLLBAR/DIR/ROTATE` | FLOAT | 48 |
+| `CONTROLS[]/SCROLLBAR/DIR/ROTATESTYLE` | INT | 1 |
+| `CONTROLS[]/SCROLLBAR/DRAWMODE` | BYTE | 48 |
+| `CONTROLS[]/SCROLLBAR/EXTENT` | Struct | 49 |
+| `CONTROLS[]/SCROLLBAR/EXTENT/HEIGHT` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/EXTENT/LEFT` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/EXTENT/TOP` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/EXTENT/WIDTH` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/MAXVALUE` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/Obj_Parent` | CExoString | 49 |
+| `CONTROLS[]/SCROLLBAR/Obj_ParentID` | INT | 47 |
+| `CONTROLS[]/SCROLLBAR/TAG` | CExoString | 49 |
+| `CONTROLS[]/SCROLLBAR/THUMB` | Struct | 49 |
+| `CONTROLS[]/SCROLLBAR/THUMB/ALIGNMENT` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/THUMB/DRAWSTYLE` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/THUMB/FLIPSTYLE` | INT | 49 |
+| `CONTROLS[]/SCROLLBAR/THUMB/IMAGE` | CResRef | 49 |
+| `CONTROLS[]/SCROLLBAR/THUMB/ROTATE` | FLOAT | 48 |
+| `CONTROLS[]/SCROLLBAR/THUMB/ROTATESTYLE` | INT | 1 |
+| `CONTROLS[]/SCROLLBAR/VISIBLEVALUE` | INT | 49 |
+| `CONTROLS[]/SELECTED` | Struct | 16 |
+| `CONTROLS[]/SELECTED/COLOR` | Vector3 | 16 |
+| `CONTROLS[]/SELECTED/CORNER` | CResRef | 16 |
+| `CONTROLS[]/SELECTED/DIMENSION` | INT | 16 |
+| `CONTROLS[]/SELECTED/EDGE` | CResRef | 16 |
+| `CONTROLS[]/SELECTED/FILL` | CResRef | 16 |
+| `CONTROLS[]/SELECTED/FILLSTYLE` | INT | 16 |
+| `CONTROLS[]/SELECTED/INNEROFFSET` | INT | 16 |
+| `CONTROLS[]/SELECTED/PULSING` | BYTE | 16 |
+| `CONTROLS[]/STARTFROMLEFT` | BYTE | 12 |
+| `CONTROLS[]/TAG` | CExoString | 90 |
+| `CONTROLS[]/TEXT` | Struct | 89 |
+| `CONTROLS[]/TEXT/ALIGNMENT` | INT | 89 |
+| `CONTROLS[]/TEXT/COLOR` | Vector3 | 88 |
+| `CONTROLS[]/TEXT/FONT` | CResRef | 89 |
+| `CONTROLS[]/TEXT/PULSING` | BYTE | 86 |
+| `CONTROLS[]/TEXT/STRREF` | DWORD | 89 |
+| `CONTROLS[]/TEXT/TEXT` | CExoString | 64 |
+| `CONTROLS[]/THUMB` | Struct | 5 |
+| `CONTROLS[]/THUMB/ALIGNMENT` | INT | 5 |
+| `CONTROLS[]/THUMB/DRAWSTYLE` | INT | 5 |
+| `CONTROLS[]/THUMB/FLIPSTYLE` | INT | 5 |
+| `CONTROLS[]/THUMB/IMAGE` | CResRef | 5 |
+| `CONTROLS[]/THUMB/ROTATE` | FLOAT | 5 |
+| `CONTROLTYPE` | INT | 91 |
+| `EXTENT` | Struct | 91 |
+| `EXTENT/HEIGHT` | INT | 91 |
+| `EXTENT/LEFT` | INT | 91 |
+| `EXTENT/TOP` | INT | 91 |
+| `EXTENT/WIDTH` | INT | 91 |
+| `Obj_Layer` | INT | 1 |
+| `Obj_Locked` | BYTE | 91 |
+| `Obj_ParentID` | INT | 83 |
+| `TAG` | CExoString | 91 |
 
 ### Implemented Linter Rules (Rakata-Lint)
 

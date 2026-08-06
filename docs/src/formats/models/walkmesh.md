@@ -185,7 +185,7 @@ For tooling purposes, BioWare engine modules support a raw ASCII readable versio
 
 The following documents the engine's exact load sequence and constraints for ASCII text walkmeshes mapped from `swkotor.exe`.
 
-*(Decompilation logic for this section was audited and verified via native Ghidra pipeline against `swkotor.exe`, explicitly pulling from `CSWRoomSurfaceMesh::LoadMeshText` at `0x00582d70`.)*
+*Read from `CSWRoomSurfaceMesh::LoadMeshText` at `0x00582d70` in `swkotor.exe`. **Provenance: derived, not attested.** No row here has been separately re-derived, and unlike the binary half of this page there is nothing to check them against: **every walkmesh resource in a retail install's archives opens with the binary `BWM ` signature, and none is ASCII**, so no shipped file can confirm or refute any of this. These sit on the [reverse-engineering queue](../index.md#provenance).*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|

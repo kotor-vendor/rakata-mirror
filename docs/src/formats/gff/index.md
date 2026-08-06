@@ -201,7 +201,9 @@ The engine allocates the output buffer entirely in-memory and serializes exactly
 
 While the `gff.md` reference explains the layout of raw GFF nodes, the engine frequently uses GFF as a structural wrapper to serialize completely deterministic entities known as **Blueprints**. These blueprints operate as the strict layouts defining creatures, dialogue trees, placeables, and area parameters. 
 
-Because `rakata-lint` provides deep behavioral validation over these blueprints natively, we have comprehensively audited how the K1 GOG executable (`swkotor.exe`) maps these layouts into active memory via its `Load*FromGFF` functions.
+Each blueprint page documents how the K1 GOG executable (`swkotor.exe`) maps that layout into memory through its `Load*FromGFF` functions, which is what `rakata-lint` validates against.
+
+**How far to trust any given claim is a per-page question, and each page answers it.** Every Engine Audits section names the function it was read from and its [provenance level](../index.md#provenance), and those levels differ: some rows are traced instruction by instruction, some are measured against real files, and most are derived from one decompilation pass that nothing has separately re-checked.
 
 > [!NOTE]
 > The typed blueprint structs documented below (`Utc`, `Uti`, `Are`, `Git`, `Dlg`, `Ifo`, `Utd`, `Ute`, `Utm`, `Utp`, `Uts`, `Utt`, `Utw`) are **projections** over raw GFF, not replacements. Each `from_gff` extracts only the documented fields and silently drops anything else; `to_gff` writes only those documented fields. The raw `Gff` tree stays alongside the typed view for callers that need byte-exact fidelity. See [Typed Views and Raw GFF](../../architecture.md#typed-views-and-raw-gff) in the architecture guide for the full rationale and the choose-which-layer guidance.

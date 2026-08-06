@@ -157,7 +157,7 @@ pub(crate) static TRIGGER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PointX",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -166,7 +166,7 @@ pub(crate) static TRIGGER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PointY",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -175,7 +175,7 @@ pub(crate) static TRIGGER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PointZ",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -201,7 +201,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XOrientation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -210,7 +210,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YOrientation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -219,7 +219,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZOrientation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -228,7 +228,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt32(0x7F00_0000),
@@ -240,7 +240,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -249,7 +249,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedToModule",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("utt.md: falls back to a genuine constant while reading, but that constant only populates a temporary; the found flag decides whether it reaches the object, so an absent field leaves the prior value in place"),
         children: None,
@@ -258,7 +258,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TransitionDestin",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, "utt.md: TransitionDestin reads unconditionally regardless of source struct and carries over the object's own current value, an empty localized string from construction"),
         children: None,
@@ -267,7 +267,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedTo",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("utt.md: falls back to a genuine constant while reading, but that constant only populates a temporary; the found flag decides whether it reaches the object, so an absent field leaves the prior value in place"),
         children: None,
@@ -276,7 +276,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedToFlags",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("utt.md: falls back to a genuine constant while reading, but that constant only populates a temporary; the found flag decides whether it reaches the object, so an absent field leaves the prior value in place"),
         children: None,
@@ -285,7 +285,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -294,7 +294,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -303,7 +303,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -312,7 +312,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Geometry",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("utt.md: the Geometry read is gated only on whether the struct it was handed contains a Geometry list at all, unlike the found-flag family beside it"),
         children: Some(TRIGGER_GEOMETRY_CHILDREN),
@@ -321,7 +321,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AutoRemoveKey",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -330,7 +330,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Commandable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -339,7 +339,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CreatorId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -348,7 +348,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Cursor",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -357,7 +357,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Faction",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -366,7 +366,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "HighlightHeight",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -375,7 +375,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "KeyName",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -384,7 +384,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LoadScreenID",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -393,7 +393,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LocalizedName",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -402,7 +402,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnClick",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
@@ -411,7 +411,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnDisarm",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
@@ -420,7 +420,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnTrapTriggered",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
@@ -429,7 +429,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Portrait",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utt.md: Portrait defaults to an empty resref, and LoadTrigger reads it a second time unconditionally so that second read determines the final value"),
         children: None,
@@ -438,7 +438,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PortraitId",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF),
@@ -450,7 +450,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ScriptHeartbeat",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
@@ -459,7 +459,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ScriptOnEnter",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
@@ -468,7 +468,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ScriptOnExit",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
@@ -477,7 +477,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ScriptUserDefine",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
@@ -486,7 +486,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SetByPlayerParty",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -495,7 +495,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TrapDetectable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
@@ -504,7 +504,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TrapDisarmable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
@@ -513,7 +513,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TrapOneShot",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
@@ -522,7 +522,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TrapType",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(255), "utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically"),
         children: None,
@@ -531,7 +531,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Type",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,

@@ -149,7 +149,7 @@ pub(crate) static ENCOUNTER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "X",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -158,7 +158,7 @@ pub(crate) static ENCOUNTER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Y",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -167,7 +167,7 @@ pub(crate) static ENCOUNTER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Z",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -180,7 +180,7 @@ pub(crate) static ENCOUNTER_SPAWN_POINT_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "X",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -189,7 +189,7 @@ pub(crate) static ENCOUNTER_SPAWN_POINT_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Y",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -198,7 +198,7 @@ pub(crate) static ENCOUNTER_SPAWN_POINT_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Z",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -207,7 +207,7 @@ pub(crate) static ENCOUNTER_SPAWN_POINT_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Orientation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -220,7 +220,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt32(0x7F00_0000),
@@ -232,7 +232,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -241,7 +241,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), "ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does"),
         children: None,
@@ -250,7 +250,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), "ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does"),
         children: None,
@@ -259,7 +259,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), "ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does"),
         children: None,
@@ -268,7 +268,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Geometry",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("ute.md: the geometry fallback that synthesises a four-vertex box only fires under a spawn-position-override mode the encounter loader's sole caller never enables, so no real load path reaches it and an omitted list stays as already built"),
         children: Some(ENCOUNTER_GEOMETRY_CHILDREN),
@@ -277,7 +277,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SpawnPointList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant(
             "ute.md: only reloaded if present and non-empty; omitting it leaves that list \

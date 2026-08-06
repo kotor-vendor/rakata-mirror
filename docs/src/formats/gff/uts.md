@@ -22,7 +22,11 @@ The format's field families, as an orientation before the full list.
 | **Algorithmic Variation** | Runtime distortion of pitch and volume | `PitchVariation`, `FixedVariance`, `VolumeVrtn` |
 | **Procedural Generators** | Marks the sound as engine-generated ambiance such as crowd chatter or combat noise | `GeneratedType` |
 
-Every label the schema declares, what the engine does with it, and what it holds when a file omits it. This table is generated from the schema rather than written by hand, which is what makes it worth reading closely: a field nobody has examined appears here as a row saying **NOT EXAMINED** instead of quietly not appearing at all. The Source column quotes the finding each answer rests on.
+Every label the schema declares, what the engine does with it, and what it holds when a file omits it. Generated from the schema rather than written by hand, which is what makes it worth reading closely.
+
+**Two columns can say NOT EXAMINED, and they mean different things.** In **Engine** it means nobody has established whether the engine reads the field, which is not the same as establishing that it does not. In **When absent** it means nobody has established what the engine holds when the field is missing. Both are gaps stated as gaps rather than rows quietly not appearing.
+
+The **Source** column numbers the finding each answer rests on, with the numbers listed under the table. A number repeated down many rows means one passage is carrying all of them, which is worth knowing before trusting any single row.
 
 {{#include ../../../generated/uts-fields.md}}
 

@@ -72,7 +72,7 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CameraID",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Int32(-1),
@@ -84,7 +84,7 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Position",
         expected_type: GffType::Vector3,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Vector3([0.0, 0.0, 0.0]),
@@ -96,7 +96,7 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Orientation",
         expected_type: GffType::Vector4,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Vector4([1.0, 0.0, 0.0, 0.0]),
@@ -109,7 +109,7 @@ z=0), unconditional, with w in slot 0 of a GFF Vector4",
     FieldSchema {
         label: "Pitch",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Single(0.0),
@@ -121,7 +121,7 @@ z=0), unconditional, with w in slot 0 of a GFF Vector4",
     FieldSchema {
         label: "Height",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Single(0.0),
@@ -133,7 +133,7 @@ z=0), unconditional, with w in slot 0 of a GFF Vector4",
     FieldSchema {
         label: "FieldOfView",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Single(55.0),
@@ -145,7 +145,7 @@ z=0), unconditional, with w in slot 0 of a GFF Vector4",
     FieldSchema {
         label: "MicRange",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Single(0.0),

@@ -67,7 +67,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt32(0x7F00_0000),
@@ -79,7 +79,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -88,7 +88,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "GeneratedType",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -97,7 +97,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -106,7 +106,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -115,7 +115,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -124,7 +124,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Active",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -133,7 +133,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Commandable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -142,7 +142,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Continuous",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -151,7 +151,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FixedVariance",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -160,7 +160,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Hours",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -169,7 +169,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Interval",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -178,7 +178,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "IntervalVrtn",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -187,7 +187,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Looping",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -196,7 +196,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MaxDistance",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -205,7 +205,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MinDistance",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -214,7 +214,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PitchVariation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -223,7 +223,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Positional",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -232,7 +232,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Random",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -241,7 +241,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "RandomPosition",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -250,7 +250,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "RandomRangeX",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -259,7 +259,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "RandomRangeY",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -268,7 +268,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Sounds",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(crate::uts::SOUNDS_CHILDREN),
@@ -277,7 +277,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Tag",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -286,7 +286,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Times",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -295,7 +295,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Volume",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -304,7 +304,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "VolumeVrtn",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,

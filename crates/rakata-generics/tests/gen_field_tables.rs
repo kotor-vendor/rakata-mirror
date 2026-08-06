@@ -29,6 +29,21 @@
 //! cargo test --test gen_field_tables -- --ignored
 //! ```
 //!
+//! # A generated table is only as honest as its defaults
+//!
+//! This is the second time a default here read as a finding. The absent-value
+//! axis had it first: `Unexamined` was the initial state and the table printed
+//! it, which is what made the gap visible. The liveness axis did not have that
+//! separation, so `Live` served as both "the engine reads this" and "nobody has
+//! annotated liveness", and the table printed the first meaning over a thousand
+//! times while carrying the second. It contradicted eleven of the fourteen
+//! pages it ships beside.
+//!
+//! The rule that falls out: **an axis needs a state that is not an answer, and
+//! the answer states need to cost something.** `FieldLife::Live` now carries a
+//! citation for the same reason the dead variants carry a reason, so asserting
+//! a field is read requires saying where that was established.
+//!
 //! # Why the row assertion is not paranoia
 //!
 //! A generator that emits an empty table writes a page describing a format
@@ -137,7 +152,8 @@ fn render(view: &str, schema: &'static [FieldSchema]) -> String {
 /// What the engine does with the label, plus whether omitting it is unsafe.
 fn life(field: &FieldSchema) -> String {
     let base = match field.life {
-        FieldLife::Live => "reads it".to_owned(),
+        FieldLife::Live(_) => "reads it".to_owned(),
+        FieldLife::Unexamined => "**NOT EXAMINED**".to_owned(),
         FieldLife::ReadOnlyDead(why) => format!("never reads it: {}", cell(why)),
         FieldLife::WriteOnlyDead(why) => format!("writes it, never reads it back: {}", cell(why)),
     };

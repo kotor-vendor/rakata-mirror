@@ -423,7 +423,7 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PointX",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -432,7 +432,7 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PointY",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -441,7 +441,7 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PointZ",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -456,7 +456,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), "utt.md: the remaining fields are unconditional literals"),
                 children: None,
@@ -465,7 +465,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "LocalizedName",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, "utt.md: the remaining fields are unconditional literals"),
                 children: None,
@@ -474,7 +474,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "Faction",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), "utt.md: a found-flag leaves the prior value in place when the label is absent"),
                 children: None,
@@ -483,7 +483,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "Cursor",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utt.md: the remaining fields are unconditional literals"),
                 children: None,
@@ -492,7 +492,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "KeyName",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utt.md: the remaining fields are unconditional literals"),
                 children: None,
@@ -501,7 +501,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "PortraitId",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(65535), "utt.md: an absent PortraitId stamps 0xFFFF, inside the range that defers to the Portrait resref"),
                 children: None,
@@ -510,7 +510,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "Portrait",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utt.md: an absent PortraitId stamps 0xFFFF, inside the range that defers to the Portrait resref"),
                 children: None,
@@ -520,7 +520,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "ScriptHeartbeat",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: the trigger constructor seeds all seven script slots with the literal `default`"),
                 children: None,
@@ -529,7 +529,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "ScriptOnEnter",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: the trigger constructor seeds all seven script slots with the literal `default`"),
                 children: None,
@@ -538,7 +538,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "ScriptOnExit",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: the trigger constructor seeds all seven script slots with the literal `default`"),
                 children: None,
@@ -547,7 +547,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "ScriptUserDefine",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: the trigger constructor seeds all seven script slots with the literal `default`"),
                 children: None,
@@ -556,7 +556,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "OnTrapTriggered",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: the trigger constructor seeds all seven script slots with the literal `default`"),
                 children: None,
@@ -565,7 +565,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "OnDisarm",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: the trigger constructor seeds all seven script slots with the literal `default`"),
                 children: None,
@@ -574,7 +574,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "OnClick",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utt.md: the trigger constructor seeds all seven script slots with the literal `default`"),
                 children: None,
@@ -584,7 +584,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "TrapType",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(255), "utt.md: TrapType's absent default is the sentinel 0xFF"),
                 children: None,
@@ -593,7 +593,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "TrapOneShot",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), "utt.md: TrapOneShot is the one trap flag that genuinely carries its constructed 1"),
                 children: None,
@@ -602,7 +602,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "TrapDisarmable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utt.md: TrapDetectable and TrapDisarmable are constructed 1 and stamped 0 by their own reads"),
                 children: None,
@@ -611,7 +611,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "TrapDetectable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utt.md: TrapDetectable and TrapDisarmable are constructed 1 and stamped 0 by their own reads"),
                 children: None,
@@ -672,7 +672,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "AutoRemoveKey",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utt.md: a found-flag leaves the prior value in place when the label is absent"),
                 children: None,
@@ -699,7 +699,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "Type",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "utt.md: the remaining fields are unconditional literals"),
                 children: None,
@@ -708,7 +708,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "HighlightHeight",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -717,7 +717,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "LoadScreenID",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), "utt.md: the remaining fields are unconditional literals"),
                 children: None,
@@ -726,7 +726,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "SetByPlayerParty",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utt.md: the remaining fields are unconditional literals"),
                 children: None,
@@ -735,7 +735,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "CreatorId",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), "utt.md: CSWSTrigger's constructor sets 0x7F000000 independently of the read, so the value is the same however a trigger comes into existence"),
                 children: None,
@@ -745,7 +745,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "XPosition",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utt.md: SetPosition and SetOrientation are only applied if the corresponding fields were present in the file at all, so an absent component leaves the object where construction put it rather than resolving a literal"),
                 children: None,
@@ -754,7 +754,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "YPosition",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utt.md: SetPosition and SetOrientation are only applied if the corresponding fields were present in the file at all, so an absent component leaves the object where construction put it rather than resolving a literal"),
                 children: None,
@@ -763,7 +763,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "ZPosition",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utt.md: SetPosition and SetOrientation are only applied if the corresponding fields were present in the file at all, so an absent component leaves the object where construction put it rather than resolving a literal"),
                 children: None,
@@ -772,7 +772,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "XOrientation",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utt.md: SetPosition and SetOrientation are only applied if the corresponding fields were present in the file at all, so an absent component leaves the object where construction put it rather than resolving a literal"),
                 children: None,
@@ -781,7 +781,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "YOrientation",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utt.md: SetPosition and SetOrientation are only applied if the corresponding fields were present in the file at all, so an absent component leaves the object where construction put it rather than resolving a literal"),
                 children: None,
@@ -790,7 +790,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "ZOrientation",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utt.md: SetPosition and SetOrientation are only applied if the corresponding fields were present in the file at all, so an absent component leaves the object where construction put it rather than resolving a literal"),
                 children: None,
@@ -800,7 +800,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "Geometry",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utt.md: the Geometry read is gated only on whether the struct it was handed contains a Geometry list at all, unlike the found-flag family beside it"),
                 children: Some(GEOMETRY_CHILDREN),
@@ -810,7 +810,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "TemplateResRef",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -819,7 +819,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "Comment",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -828,7 +828,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "PaletteID",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -838,7 +838,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "TrapDetectDC",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utt.md: the remaining fields are unconditional literals"),
                 children: None,
@@ -847,7 +847,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "DisarmDC",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utt.md: the remaining fields are unconditional literals"),
                 children: None,
@@ -856,7 +856,7 @@ impl GffSchema for Utt {
             FieldSchema {
                 label: "TrapFlag",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utt.md: the remaining fields are unconditional literals"),
                 children: None,

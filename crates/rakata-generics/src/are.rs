@@ -1239,7 +1239,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PartSounds",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("are.md: the PartSounds loop processes every index regardless, and each entry field is an unconditional default with no per-entry presence gate"),
         children: None,
@@ -1248,7 +1248,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "RoomName",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Text(""),
@@ -1260,7 +1260,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "EnvAudio",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Int32(0),
@@ -1272,7 +1272,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AmbientScale",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Single(0.0),
@@ -1314,7 +1314,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MapResX",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "are.md: MapResX reads an unconditional literal 0, and that same 0 is then tested as a gating sentinel; if it holds, NorthAxis/MapPt*/WorldPt* are never read at all"),
         children: None,
@@ -1323,7 +1323,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "NorthAxis",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "are.md: an unconditional literal default at the read site, no presence check"),
         children: None,
@@ -1332,7 +1332,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MapZoom",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(1), "are.md: MapZoom evaluates to a default scaling scalar of 1, not 0"),
         children: None,
@@ -1341,7 +1341,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MapPt1X",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero"),
         children: None,
@@ -1350,7 +1350,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MapPt1Y",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero"),
         children: None,
@@ -1359,7 +1359,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MapPt2X",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero"),
         children: None,
@@ -1368,7 +1368,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MapPt2Y",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero"),
         children: None,
@@ -1377,7 +1377,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "WorldPt1X",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero"),
         children: None,
@@ -1386,7 +1386,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "WorldPt1Y",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero"),
         children: None,
@@ -1395,7 +1395,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "WorldPt2X",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero"),
         children: None,
@@ -1404,7 +1404,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "WorldPt2Y",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero"),
         children: None,
@@ -1417,7 +1417,7 @@ static EXPANSION_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Expansion_Name",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::EmptyLocalizedString,
@@ -1429,7 +1429,7 @@ static EXPANSION_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Expansion_ID",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Int32(0),
@@ -1447,7 +1447,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ID",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1456,7 +1456,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Creator_ID",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1465,7 +1465,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Version",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1474,7 +1474,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Comments",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1483,7 +1483,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Name",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1492,7 +1492,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "are.md: an empty-string default, then lowercased through SetTag either way"),
                 children: None,
@@ -1502,7 +1502,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "OnHeartbeat",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1511,7 +1511,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "OnUserDefined",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1520,7 +1520,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "OnEnter",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1529,7 +1529,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "OnExit",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1539,7 +1539,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Flags",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1548,7 +1548,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "CameraStyle",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1557,7 +1557,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DefaultEnvMap",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1566,7 +1566,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Unescapable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction"),
                 children: None,
@@ -1575,7 +1575,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "RestrictMode",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "are.md: RestrictMode follows the carry-over mechanism and the constructor zero-initializes it before LoadAreaHeader's single pass runs"),
                 children: None,
@@ -1585,7 +1585,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ChanceRain",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1594,7 +1594,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ChanceSnow",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1603,7 +1603,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ChanceLightning",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1612,7 +1612,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "WindPower",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1621,7 +1621,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ChanceFog",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1631,7 +1631,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonAmbientColor",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1640,7 +1640,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonDiffuseColor",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1649,7 +1649,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonFogColor",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1658,7 +1658,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunAmbientColor",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1667,7 +1667,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunDiffuseColor",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1676,7 +1676,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunFogColor",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1685,7 +1685,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DynAmbientColor",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1694,7 +1694,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonFogNear",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(10000.0), "are.md: fog ranges default to an immense 10000.0, clamped to >= 0.0"),
                 children: None,
@@ -1703,7 +1703,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonFogFar",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(10000.0), "are.md: fog ranges default to an immense 10000.0, clamped to >= 0.0"),
                 children: None,
@@ -1712,7 +1712,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunFogNear",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(10000.0), "are.md: fog ranges default to an immense 10000.0, clamped to >= 0.0"),
                 children: None,
@@ -1721,7 +1721,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunFogFar",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(10000.0), "are.md: fog ranges default to an immense 10000.0, clamped to >= 0.0"),
                 children: None,
@@ -1730,7 +1730,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonFogOn",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1739,7 +1739,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunFogOn",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1748,7 +1748,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MoonShadows",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1757,7 +1757,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "SunShadows",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1766,7 +1766,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "DayNightCycle",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "are.md: the constructor sets 1 but the read stamps a hardcoded literal 0, so an area missing this loads with the cycle off; the constructor default is never reachable through this load path"),
                 children: None,
@@ -1775,7 +1775,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "IsNight",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1784,7 +1784,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ShadowOpacity",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1793,7 +1793,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "LightingScheme",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1802,7 +1802,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "NoRest",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction"),
                 children: None,
@@ -1812,7 +1812,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ModSpotCheck",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1821,7 +1821,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "ModListenCheck",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1831,7 +1831,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Diffuse",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1840,7 +1840,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Ambient",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1849,7 +1849,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Density",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1858,7 +1858,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_QuadSize",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1867,7 +1867,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_TexName",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 // are.md gives the "grass" substitution as firing when the resolved
                 // value is empty or invalid, which never consults presence, so it
@@ -1880,7 +1880,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Prob_LL",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1889,7 +1889,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Prob_LR",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1898,7 +1898,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Prob_UL",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1907,7 +1907,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Grass_Prob_UR",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -1916,7 +1916,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "AlphaTest",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.2), "are.md: AlphaTest defaults to 0.2, not the 0.0 older tools assume"),
                 children: None,
@@ -1926,7 +1926,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "StealthXPMax",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1935,7 +1935,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "StealthXPCurrent",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("are.md: StealthXPCurrent's own read chains off StealthXPMax rather than its own prior value, so no literal describes the absent case"),
                 children: None,
@@ -1944,7 +1944,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "StealthXPLoss",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), "are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction"),
                 children: None,
@@ -1953,7 +1953,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "StealthXPEnabled",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction"),
                 children: None,
@@ -1962,7 +1962,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "TransPending",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction"),
                 children: None,
@@ -1971,7 +1971,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "TransPendNextID",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction"),
                 children: None,
@@ -1980,7 +1980,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "TransPendCurrID",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction"),
                 children: None,
@@ -1990,7 +1990,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "LoadScreenID",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), "are.md: an unconditional literal default at the read site, no presence check"),
                 children: None,
@@ -2000,7 +2000,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Rooms",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: Some(ROOMS_CHILDREN),
@@ -2009,7 +2009,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Expansion_List",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: Some(EXPANSION_LIST_CHILDREN),
@@ -2018,7 +2018,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "Map",
                 expected_type: GffType::Struct,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: Some(MAP_CHILDREN),
@@ -2027,7 +2027,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "MiniGame",
                 expected_type: GffType::Struct,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: the MiniGame struct configures an optional subsystem gated on its own Type field, so an omitted struct builds no minigame rather than resolving a value"),
                 children: Some(minigame::MINI_GAME_CHILDREN),
@@ -2063,7 +2063,7 @@ impl GffSchema for Are {
             FieldSchema {
                 label: "PlayerOnly",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,

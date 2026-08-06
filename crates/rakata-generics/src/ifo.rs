@@ -849,7 +849,7 @@ static EXPANSION_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Expansion_Name",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, "ifo.md: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over"),
         children: None,
@@ -858,7 +858,7 @@ static EXPANSION_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Expansion_ID",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "ifo.md: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over"),
         children: None,
@@ -871,7 +871,7 @@ static CUTSCENE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CutScene_Name",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over"),
         children: None,
@@ -880,7 +880,7 @@ static CUTSCENE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CutScene_ID",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "ifo.md: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over"),
         children: None,
@@ -893,7 +893,7 @@ static AREA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Area_Name",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: the loader takes element 0 and reads Area_Name directly with an unconditional empty-ResRef default"),
         children: None,
@@ -902,7 +902,7 @@ static AREA_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), "ifo.md: the ObjectId inside Mod_Area_list defaults to 0x7F000000 when absent, the same engine-wide default used everywhere else ObjectId is read"),
         children: None,
@@ -915,7 +915,7 @@ static PLAYER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mod_CommntyName",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over"),
         children: None,
@@ -924,7 +924,7 @@ static PLAYER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mod_FirstName",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, "ifo.md: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over"),
         children: None,
@@ -933,7 +933,7 @@ static PLAYER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mod_LastName",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, "ifo.md: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over"),
         children: None,
@@ -942,7 +942,7 @@ static PLAYER_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mod_IsPrimaryPlr",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "ifo.md: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over"),
         children: None,
@@ -955,7 +955,7 @@ static TOKENS_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mod_TokensNumber",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "ifo.md: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over"),
         children: None,
@@ -964,7 +964,7 @@ static TOKENS_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mod_TokensValue",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over"),
         children: None,
@@ -979,7 +979,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_ID",
                 expected_type: GffType::Binary,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -988,7 +988,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Creator_ID",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -997,7 +997,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Version",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1006,7 +1006,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Name",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1015,7 +1015,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Description",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1024,7 +1024,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Tag",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: Mod_Tag defaults to a literal empty string if missing, not carried over, and the result passes through SetTag which lowercases it"),
                 children: None,
@@ -1033,7 +1033,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_IsSaveGame",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "ifo.md: carried over from the object's own constructed value, which the constructor sets to 0 immediately before the read runs"),
                 children: None,
@@ -1042,7 +1042,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_IsNWMFile",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "ifo.md: carried over from the object's own constructed value, which the constructor sets to 0 immediately before the read runs"),
                 children: None,
@@ -1051,7 +1051,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_NWMResName",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), "ifo.md: only read at all when the resolved Mod_IsNWMFile is true, and when the gate is open and the field absent it carries over the constructed empty string"),
                 children: None,
@@ -1061,7 +1061,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartMovie",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: read on module load with a constant empty-ResRef default; the only reference to the label in the engine is that read"),
                 children: None,
@@ -1070,7 +1070,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Entry_Area",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1079,7 +1079,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Entry_X",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1088,7 +1088,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Entry_Y",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1097,7 +1097,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Entry_Z",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1106,7 +1106,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Entry_Dir_X",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("ifo.md: an absent Mod_Entry_Dir_Y makes the engine force a fallback facing of (X=1.0, Y=0.0), so neither component resolves independently of its sibling"),
                 children: None,
@@ -1115,7 +1115,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Entry_Dir_Y",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("ifo.md: an absent Mod_Entry_Dir_Y makes the engine force a fallback facing of (X=1.0, Y=0.0), so neither component resolves independently of its sibling"),
                 children: None,
@@ -1125,7 +1125,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_MinPerHour",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "ifo.md: each defaults to a literal 0 when absent, confirmed directly against the read call for all three, not the plausible-looking 2, 6 and 18"),
                 children: None,
@@ -1134,7 +1134,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_DawnHour",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "ifo.md: each defaults to a literal 0 when absent, confirmed directly against the read call for all three, not the plausible-looking 2, 6 and 18"),
                 children: None,
@@ -1143,7 +1143,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_DuskHour",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "ifo.md: each defaults to a literal 0 when absent, confirmed directly against the read call for all three, not the plausible-looking 2, 6 and 18"),
                 children: None,
@@ -1152,7 +1152,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_XPScale",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(10), "ifo.md: module XP scale, default 10; the engine reads and rewrites it but never consumes it"),
                 children: None,
@@ -1162,7 +1162,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartYear",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(1340), "ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead"),
                 children: None,
@@ -1171,7 +1171,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartMonth",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(6), "ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead"),
                 children: None,
@@ -1180,7 +1180,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartDay",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), "ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead"),
                 children: None,
@@ -1189,7 +1189,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartHour",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(23), "ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead"),
                 children: None,
@@ -1198,7 +1198,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Transition",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead"),
                 children: None,
@@ -1207,7 +1207,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartMinute",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), "ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead"),
                 children: None,
@@ -1216,7 +1216,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartSecond",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), "ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead"),
                 children: None,
@@ -1225,7 +1225,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_StartMiliSec",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), "ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead"),
                 children: None,
@@ -1234,7 +1234,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_PauseTime",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead"),
                 children: None,
@@ -1243,7 +1243,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_PauseDay",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead"),
                 children: None,
@@ -1253,7 +1253,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Effect_NxtId",
                 expected_type: GffType::UInt64,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt64(0), "ifo.md: all five id counters read with a literal 0 default when absent, not carried over; this one writes a genuine global symbol rather than a per-module field"),
                 children: None,
@@ -1262,7 +1262,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_NextCharId0",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "ifo.md: all five id counters read with a literal 0 default when absent, not carried over, and they write into the engine's shared allocator rather than the module"),
                 children: None,
@@ -1271,7 +1271,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_NextCharId1",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "ifo.md: all five id counters read with a literal 0 default when absent, not carried over, and they write into the engine's shared allocator rather than the module"),
                 children: None,
@@ -1280,7 +1280,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_NextObjId0",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "ifo.md: all five id counters read with a literal 0 default when absent, not carried over, and they write into the engine's shared allocator rather than the module"),
                 children: None,
@@ -1289,7 +1289,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_NextObjId1",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "ifo.md: all five id counters read with a literal 0 default when absent, not carried over, and they write into the engine's shared allocator rather than the module"),
                 children: None,
@@ -1299,7 +1299,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Hak",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1309,7 +1309,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnHeartbeat",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1318,7 +1318,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnUsrDefined",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1327,7 +1327,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnModLoad",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1336,7 +1336,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnModStart",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1345,7 +1345,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnClientEntr",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1354,7 +1354,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnClientLeav",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1363,7 +1363,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnActvtItem",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1372,7 +1372,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnAcquirItem",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1381,7 +1381,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnUnAqreItem",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1390,7 +1390,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnPlrDeath",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1399,7 +1399,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnPlrDying",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1408,7 +1408,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnSpawnBtnDn",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1417,7 +1417,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnPlrRest",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1426,7 +1426,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnPlrLvlUp",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1435,7 +1435,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_OnEquipItem",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward"),
                 children: None,
@@ -1445,7 +1445,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Expan_List",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: Some(EXPANSION_LIST_CHILDREN),
@@ -1454,7 +1454,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_CutSceneList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unanswered("ifo.md: no list in this format drops a partially-specified entry, and the page gives each entry field's literal without stating what an omitted list itself leaves behind"),
                 children: Some(CUTSCENE_LIST_CHILDREN),
@@ -1463,7 +1463,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Area_list",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unanswered("ifo.md: no list in this format drops a partially-specified entry, and the page gives each entry field's literal without stating what an omitted list itself leaves behind"),
                 children: Some(AREA_LIST_CHILDREN),
@@ -1472,7 +1472,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_PlayerList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("ifo.md: no list in this format drops a partially-specified entry, and an omitted list yields no roster rather than a value"),
                 children: Some(PLAYER_LIST_CHILDREN),
@@ -1481,7 +1481,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "Mod_Tokens",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("ifo.md: no list in this format drops a partially-specified entry, and an omitted list installs no custom tokens rather than resolving a value"),
                 children: Some(TOKENS_LIST_CHILDREN),
@@ -1491,7 +1491,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "SWVarTable",
                 expected_type: GffType::Struct,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("ifo.md: a distinct nested struct holding two capped lists, BitArray at three entries and ByteArray at eight, so its absence is structural"),
                 children: None,
@@ -1500,7 +1500,7 @@ impl GffSchema for Ifo {
             FieldSchema {
                 label: "VarTable",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("ifo.md: read inside the is_save_game block, and an omitted table simply supplies no variables rather than resolving a value"),
                 children: None,

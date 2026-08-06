@@ -1173,7 +1173,7 @@ static MODEL_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Model",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1182,7 +1182,7 @@ static MODEL_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "RotatingModel",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1195,7 +1195,7 @@ static OBJECT_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnCreate",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1204,7 +1204,7 @@ static OBJECT_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnHeartbeat",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1213,7 +1213,7 @@ static OBJECT_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnAnimEvent",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1222,7 +1222,7 @@ static OBJECT_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnHitBullet",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1231,7 +1231,7 @@ static OBJECT_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnHitFollower",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1244,7 +1244,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnCreate",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1253,7 +1253,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnHeartbeat",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1262,7 +1262,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnAnimEvent",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1271,7 +1271,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnHitBullet",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1280,7 +1280,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnHitFollower",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1289,7 +1289,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnDamage",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1298,7 +1298,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnDeath",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1307,7 +1307,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnFire",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1316,7 +1316,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnHitObstacle",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1325,7 +1325,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnTrackLoop",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value"),
         children: None,
@@ -1338,7 +1338,7 @@ static SOUNDS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Engine",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: LoadSounds reads Engine and Death, both defaulting to empty CResRef and always written"),
         children: None,
@@ -1347,7 +1347,7 @@ static SOUNDS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Death",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: LoadSounds reads Engine and Death, both defaulting to empty CResRef and always written"),
         children: None,
@@ -1365,7 +1365,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Damage",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"),
         children: None,
@@ -1374,7 +1374,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Lifespan",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"),
         children: None,
@@ -1383,7 +1383,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Rate_Of_Fire",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"),
         children: None,
@@ -1392,7 +1392,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Speed",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"),
         children: None,
@@ -1401,7 +1401,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Target_Type",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"),
         children: None,
@@ -1410,7 +1410,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Bullet_Model",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: default empty, read unconditionally once Target_Type has succeeded"),
         children: None,
@@ -1419,7 +1419,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Collision_Sound",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: default empty, read unconditionally once Target_Type has succeeded"),
         children: None,
@@ -1441,7 +1441,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "BankID",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0xFFFF_FFFF), "minigame_deep_dive.md: BankID is read with a default of 0xffffffff if absent, and the build gate checks the resolved value against that same literal"),
         children: None,
@@ -1450,7 +1450,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Gun_Model",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: Gun_Model defaults empty and is gated by resref validity; invalid or absent aborts the whole bank"),
         children: None,
@@ -1459,7 +1459,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Bullet",
         expected_type: GffType::Struct,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(BULLET_CHILDREN),
@@ -1468,7 +1468,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Fire_Sound",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "minigame_deep_dive.md: Fire_Sound defaults empty and is read unconditionally after the Bullet struct completes"),
         children: None,
@@ -1477,7 +1477,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Sensing_Radius",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"),
         children: None,
@@ -1486,7 +1486,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Horiz_Spread",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"),
         children: None,
@@ -1495,7 +1495,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Vert_Spread",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"),
         children: None,
@@ -1504,7 +1504,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Inaccuracy",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"),
         children: None,
@@ -1518,7 +1518,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Models",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(MODEL_CHILDREN),
@@ -1527,7 +1527,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Track",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1536,7 +1536,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Hit_Points",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unanswered("minigame_deep_dive.md: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"),
         children: None,
@@ -1545,7 +1545,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Max_HPs",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unanswered("minigame_deep_dive.md: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"),
         children: None,
@@ -1554,7 +1554,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Sphere_Radius",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unanswered("minigame_deep_dive.md: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"),
         children: None,
@@ -1563,7 +1563,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Invince_Period",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "minigame_deep_dive.md: Invince_Period defaults to 0.0 and is applied whenever the read value is >= 0.0, which is trivially true"),
         children: None,
@@ -1572,7 +1572,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Bump_Damage",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "minigame_deep_dive.md: Bump_Damage defaults to 0, written unconditionally with no gate"),
         children: None,
@@ -1581,7 +1581,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Num_Loops",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unanswered("minigame_deep_dive.md: Num_Loops passes a default sentinel of -10 unconditionally into a virtual setter whose own absence handling was not traced further"),
         children: None,
@@ -1590,7 +1590,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Scripts",
         expected_type: GffType::Struct,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(VEHICLE_SCRIPTS_CHILDREN),
@@ -1599,7 +1599,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Sounds",
         expected_type: GffType::Struct,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(SOUNDS_CHILDREN),
@@ -1608,7 +1608,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Gun_Banks",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(GUN_BANK_CHILDREN),
@@ -1617,7 +1617,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Camera",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1626,7 +1626,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CameraRotate",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1635,7 +1635,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Minimum_Speed",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unanswered("minigame_deep_dive.md: the movement table gives Minimum_Speed a default sentinel of -1.0 applied only if >= 0.0, so the gate fails and the constructed value stands; the page does not name it"),
         children: None,
@@ -1644,7 +1644,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Maximum_Speed",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(100.0), "minigame_deep_dive.md: Maximum_Speed defaults to 100.0, applied only if >= 0.0, which is effectively always"),
         children: None,
@@ -1653,7 +1653,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Accel_Secs",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: the raw Accel_Secs field is never stored; only the acceleration derived from it and the speed pair is kept"),
         children: None,
@@ -1662,7 +1662,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TunnelXPos",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "minigame_deep_dive.md: the tunnel bounds default to 0.0 each, written unconditionally with no carry-over gate"),
         children: None,
@@ -1671,7 +1671,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TunnelXNeg",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "minigame_deep_dive.md: the tunnel bounds default to 0.0 each, written unconditionally with no carry-over gate"),
         children: None,
@@ -1680,7 +1680,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TunnelYPos",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1689,7 +1689,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TunnelYNeg",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1698,7 +1698,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TunnelZPos",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "minigame_deep_dive.md: the tunnel bounds default to 0.0 each, written unconditionally with no carry-over gate"),
         children: None,
@@ -1707,7 +1707,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TunnelZNeg",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "minigame_deep_dive.md: the tunnel bounds default to 0.0 each, written unconditionally with no carry-over gate"),
         children: None,
@@ -1716,7 +1716,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TunnelInfinite",
         expected_type: GffType::Vector3,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1725,7 +1725,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Start_Offset_X",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "minigame_deep_dive.md: the start offsets default to 0.0 each, fed to SetOrigin unconditionally"),
         children: None,
@@ -1734,7 +1734,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Start_Offset_Y",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "minigame_deep_dive.md: the start offsets default to 0.0 each, fed to SetOrigin unconditionally"),
         children: None,
@@ -1743,7 +1743,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Start_Offset_Z",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "minigame_deep_dive.md: the start offsets default to 0.0 each, fed to SetOrigin unconditionally"),
         children: None,
@@ -1752,7 +1752,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Target_Offset_X",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "minigame_deep_dive.md: the target offsets default to 0.0 each, unconditional"),
         children: None,
@@ -1761,7 +1761,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Target_Offset_Y",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "minigame_deep_dive.md: the target offsets default to 0.0 each, unconditional"),
         children: None,
@@ -1770,7 +1770,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Target_Offset_Z",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "minigame_deep_dive.md: the target offsets default to 0.0 each, unconditional"),
         children: None,
@@ -1783,7 +1783,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Models",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(MODEL_CHILDREN),
@@ -1792,7 +1792,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Track",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1801,7 +1801,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Hit_Points",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unanswered("minigame_deep_dive.md: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"),
         children: None,
@@ -1810,7 +1810,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Max_HPs",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unanswered("minigame_deep_dive.md: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"),
         children: None,
@@ -1819,7 +1819,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Sphere_Radius",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unanswered("minigame_deep_dive.md: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"),
         children: None,
@@ -1828,7 +1828,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Invince_Period",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "minigame_deep_dive.md: Invince_Period defaults to 0.0 and is applied whenever the read value is >= 0.0, which is trivially true"),
         children: None,
@@ -1837,7 +1837,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Bump_Damage",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "minigame_deep_dive.md: Bump_Damage defaults to 0, written unconditionally with no gate"),
         children: None,
@@ -1846,7 +1846,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Num_Loops",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unanswered("minigame_deep_dive.md: Num_Loops passes a default sentinel of -10 unconditionally into a virtual setter whose own absence handling was not traced further"),
         children: None,
@@ -1855,7 +1855,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Scripts",
         expected_type: GffType::Struct,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(VEHICLE_SCRIPTS_CHILDREN),
@@ -1864,7 +1864,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Sounds",
         expected_type: GffType::Struct,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(SOUNDS_CHILDREN),
@@ -1873,7 +1873,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Gun_Banks",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(GUN_BANK_CHILDREN),
@@ -1882,7 +1882,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Trigger",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "minigame_deep_dive.md: Trigger defaults to 0 when absent and that default is applied unconditionally, the read's presence flag never inspected"),
         children: None,
@@ -1895,7 +1895,7 @@ static OBSTACLE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Name",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1904,7 +1904,7 @@ static OBSTACLE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Scripts",
         expected_type: GffType::Struct,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(OBJECT_SCRIPTS_CHILDREN),
@@ -1917,7 +1917,7 @@ static MOUSE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AxisX",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1926,7 +1926,7 @@ static MOUSE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AxisY",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1935,7 +1935,7 @@ static MOUSE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FlipAxisX",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1944,7 +1944,7 @@ static MOUSE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FlipAxisY",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1957,7 +1957,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Type",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1966,7 +1966,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MovementPerSec",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1975,7 +1975,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LateralAccel",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1984,7 +1984,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Bump_Plane",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1993,7 +1993,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DoBumping",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -2002,7 +2002,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "UseInertia",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -2011,7 +2011,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DOF",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -2020,7 +2020,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Music",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -2029,7 +2029,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Far_Clip",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -2038,7 +2038,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Near_Clip",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -2047,7 +2047,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CameraViewAngle",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -2056,7 +2056,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Player",
         expected_type: GffType::Struct,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(PLAYER_CHILDREN),
@@ -2065,7 +2065,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Mouse",
         expected_type: GffType::Struct,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("minigame_deep_dive.md: the MiniGame struct configures an optional subsystem gated on its own Type field, so an omitted struct builds no minigame rather than resolving a value"),
         children: Some(MOUSE_CHILDREN),
@@ -2074,7 +2074,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Enemies",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(ENEMY_CHILDREN),
@@ -2083,7 +2083,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Obstacles",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(OBSTACLE_CHILDREN),

@@ -86,7 +86,7 @@ impl GitCreature {
 pub(crate) static SAVED_KNOWN_POWER_CHILDREN: &[FieldSchema] = &[FieldSchema {
     label: "Spell",
     expected_type: GffType::UInt16,
-    life: FieldLife::Live,
+    life: FieldLife::Unexamined,
     required: false,
     absent: AbsentDefault::Unexamined,
     children: None,
@@ -97,7 +97,7 @@ pub(crate) static SAVED_KNOWN_POWER_CHILDREN: &[FieldSchema] = &[FieldSchema {
 pub(crate) static SAVED_SPELLS_PER_DAY_CHILDREN: &[FieldSchema] = &[FieldSchema {
     label: "NumSpellsLeft",
     expected_type: GffType::UInt8,
-    life: FieldLife::Live,
+    life: FieldLife::Unexamined,
     required: false,
     absent: AbsentDefault::Unexamined,
     children: None,
@@ -109,7 +109,7 @@ pub(crate) static SAVED_CLASS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Class",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -118,7 +118,7 @@ pub(crate) static SAVED_CLASS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ClassLevel",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -127,7 +127,7 @@ pub(crate) static SAVED_CLASS_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "KnownList0",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant(
             "utc.md: an absent or empty KnownList0 simply leaves that class with zero known \
@@ -139,7 +139,7 @@ powers, no abort",
     FieldSchema {
         label: "SpellsPerDayList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant(
             "utc.md: a Jedi-only SpellsPerDayList/NumSpellsLeft block; an absent list is a \
@@ -154,7 +154,7 @@ soft no-op",
 pub(crate) static SAVED_SKILL_CHILDREN: &[FieldSchema] = &[FieldSchema {
     label: "Rank",
     expected_type: GffType::UInt8,
-    life: FieldLife::Live,
+    life: FieldLife::Unexamined,
     required: false,
     absent: AbsentDefault::Unexamined,
     children: None,
@@ -165,7 +165,7 @@ pub(crate) static SAVED_SKILL_CHILDREN: &[FieldSchema] = &[FieldSchema {
 pub(crate) static SAVED_FEAT_CHILDREN: &[FieldSchema] = &[FieldSchema {
     label: "Feat",
     expected_type: GffType::UInt16,
-    life: FieldLife::Live,
+    life: FieldLife::Unexamined,
     required: false,
     absent: AbsentDefault::Unexamined,
     children: None,
@@ -176,7 +176,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt32(0x7F00_0000),
@@ -188,7 +188,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -197,7 +197,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -206,7 +206,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -215,7 +215,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -224,7 +224,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XOrientation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -233,7 +233,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YOrientation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -242,7 +242,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZOrientation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -251,7 +251,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AIState",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -260,7 +260,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Age",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -269,7 +269,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AmbientAnimState",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -278,7 +278,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Animation",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -287,7 +287,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Appearance_Head",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -296,7 +296,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Appearance_Type",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -305,7 +305,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AreaId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -314,7 +314,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ArmorClass",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -323,7 +323,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "BodyBag",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -332,7 +332,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Cha",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -341,7 +341,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ChallengeRating",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -350,7 +350,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ClassList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(SAVED_CLASS_CHILDREN),
@@ -359,7 +359,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Color_Hair",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -368,7 +368,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Color_Skin",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -377,7 +377,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Color_Tattoo1",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -386,7 +386,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Color_Tattoo2",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -395,7 +395,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Commandable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -404,7 +404,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Con",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -413,7 +413,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Conversation",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -422,7 +422,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CreatnScrptFird",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -431,7 +431,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CreatureSize",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -440,7 +440,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CurrentForce",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -449,7 +449,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CurrentHitPoints",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -458,7 +458,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DeadSelectable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -467,7 +467,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Deity",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -476,7 +476,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Description",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -485,7 +485,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DetectMode",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -494,7 +494,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Dex",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -503,7 +503,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Disarmable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -512,7 +512,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DuplicatingHead",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -521,7 +521,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Equip_ItemList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(crate::git::item::ITEM_LIST_CHILDREN),
@@ -530,7 +530,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Experience",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -539,7 +539,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FactionID",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -548,7 +548,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FeatList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant(
             "utc.md: a genuinely absent FeatList and a present-but-empty one hit the exact \
@@ -560,7 +560,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "FirstName",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -569,7 +569,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ForcePoints",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -578,7 +578,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "FortSaveThrow",
         expected_type: GffType::Int8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -587,7 +587,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Gender",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -596,7 +596,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Gold",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -605,7 +605,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "GoodEvil",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -614,7 +614,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "HitPoints",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -623,7 +623,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Int",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -632,7 +632,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Interruptable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -641,7 +641,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "IsDestroyable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -650,7 +650,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "IsPC",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -659,7 +659,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "IsRaiseable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -668,7 +668,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ItemList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(crate::git::item::ITEM_LIST_CHILDREN),
@@ -677,7 +677,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "JoiningXP",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -686,7 +686,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "LastName",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -695,7 +695,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Listening",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -704,7 +704,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "MClassLevUpIn",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -713,7 +713,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "MaxForcePoints",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -722,7 +722,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "MaxHitPoints",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -731,7 +731,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Min1HP",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -740,7 +740,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "MovementRate",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -749,7 +749,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "NaturalAC",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -758,7 +758,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "NotReorienting",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -767,7 +767,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "PM_IsDisguised",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -776,7 +776,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "PartyInteract",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -785,7 +785,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Phenotype",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -794,7 +794,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Plot",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -803,7 +803,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "PortraitId",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF),
@@ -815,7 +815,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "PregameCurrent",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -824,7 +824,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Race",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -833,7 +833,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "RefSaveThrow",
         expected_type: GffType::Int8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -842,7 +842,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptAttacked",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -851,7 +851,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptDamaged",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -860,7 +860,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptDeath",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -869,7 +869,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptDialogue",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -878,7 +878,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptDisturbed",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -887,7 +887,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptEndDialogu",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -896,7 +896,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptEndRound",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -905,7 +905,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptHeartbeat",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -914,7 +914,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptOnBlocked",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -923,7 +923,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptOnNotice",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -932,7 +932,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptRested",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -941,7 +941,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptSpawn",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -950,7 +950,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptSpellAt",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -959,7 +959,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "ScriptUserDefine",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -968,7 +968,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "SkillList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(SAVED_SKILL_CHILDREN),
@@ -977,7 +977,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "SkillPoints",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -986,7 +986,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "SoundSetFile",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -995,7 +995,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "StartingPackage",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1004,7 +1004,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "StealthMode",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1013,7 +1013,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Str",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1022,7 +1022,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Subrace",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1031,7 +1031,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "SubraceIndex",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1040,7 +1040,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Tag",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1049,7 +1049,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Tail",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1058,7 +1058,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "UseBackupHead",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1067,7 +1067,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "WillSaveThrow",
         expected_type: GffType::Int8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1076,7 +1076,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Wings",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1085,7 +1085,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "Wis",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1094,7 +1094,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "fortbonus",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1103,7 +1103,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "refbonus",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1112,7 +1112,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
     FieldSchema {
         label: "willbonus",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,

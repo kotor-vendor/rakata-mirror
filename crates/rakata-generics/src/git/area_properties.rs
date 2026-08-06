@@ -194,7 +194,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Unescapable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -308,7 +308,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MusicDelay",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(5000),
@@ -320,7 +320,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MusicDay",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(2),
@@ -332,7 +332,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MusicNight",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(3),
@@ -344,7 +344,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MusicBattle",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(1),
@@ -356,7 +356,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AmbientSndDay",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(1),
@@ -368,7 +368,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AmbientSndNight",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(2),
@@ -380,7 +380,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AmbientSndDayVol",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(0),
@@ -392,7 +392,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AmbientSndNitVol",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(0),
@@ -408,7 +408,7 @@ pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AreaMapResX",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -417,7 +417,7 @@ pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AreaMapResY",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -426,7 +426,7 @@ pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AreaMapDataSize",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -435,7 +435,7 @@ pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AreaMapData",
         expected_type: GffType::Binary,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,

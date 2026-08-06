@@ -21,7 +21,7 @@ use std::path::Path;
 use rakata_core::{ResRef, ResourceType};
 use rakata_extract::SaveSource;
 use rakata_formats::gff_compare::{AbsenceCensus, AbsenceRate, SchemaShape};
-use rakata_formats::gff_schema::{walk, AbsentDefault, FieldLife, GffSchema, SchemaEntry};
+use rakata_formats::gff_schema::{walk, AbsentDefault, GffSchema, SchemaEntry};
 use rakata_formats::{read_gff_from_bytes, GffStruct};
 use rakata_generics::Git;
 
@@ -227,7 +227,7 @@ fn report_ranked(statics: &CorpusSweep, saved: &CorpusSweep) {
         // A value nothing reads cannot matter however often its fallback
         // runs, so the dead entries are dropped rather than ranked. Without
         // this the head of the table carries permanent false alarms.
-        if !matches!(entry.field.life, FieldLife::Live) {
+        if entry.field.life.is_dead() {
             continue;
         }
         let path = entry.path.as_slice();

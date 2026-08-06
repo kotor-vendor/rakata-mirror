@@ -815,7 +815,13 @@ mod tests {
                 ));
                 continue;
             };
-            if !matches!(entry.life, FieldLife::Live) {
+            // Dead is the disqualifier here; `Unexamined` is not. An entry
+            // nobody has checked makes no claim either way, so treating it as
+            // dead would reject rows on the strength of an absent annotation.
+            if matches!(
+                entry.life,
+                FieldLife::ReadOnlyDead(_) | FieldLife::WriteOnlyDead(_)
+            ) {
                 wrong.push(format!("  {}.{}: dead", row.view, row.label));
                 continue;
             }

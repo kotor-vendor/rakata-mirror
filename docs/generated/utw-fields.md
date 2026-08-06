@@ -3,23 +3,23 @@
 
 | Field | Type | Engine | When absent | Source |
 |---|---|---|---|---|
-| `Tag` | CExoString | reads it | stamps `""` | [1] |
-| `LocalizedName` | CExoLocString | reads it | stamps `empty` | [1] |
-| `HasMapNote` | BYTE | reads it | keeps `0` | [2] |
-| `MapNoteEnabled` | BYTE | reads it | stamps `0` | [3] |
-| `MapNote` | CExoLocString | reads it | keeps `empty` | [2] |
-| `XPosition` | FLOAT | reads it | stamps `0.0` | [4] |
-| `YPosition` | FLOAT | reads it | stamps `0.0` | [4] |
-| `ZPosition` | FLOAT | reads it | stamps `0.0` | [4] |
-| `XOrientation` | FLOAT | reads it | not one constant | [5] |
-| `YOrientation` | FLOAT | reads it | not one constant | [5] |
-| `ZOrientation` | FLOAT | reads it | not one constant | [5] |
-| `TemplateResRef` | CResRef | reads it | **NOT EXAMINED** |  |
+| `Tag` | CExoString | **NOT EXAMINED** | stamps `""` | [1] |
+| `LocalizedName` | CExoLocString | **NOT EXAMINED** | stamps `empty` | [1] |
+| `HasMapNote` | BYTE | **NOT EXAMINED** | keeps `0` | [2] |
+| `MapNoteEnabled` | BYTE | **NOT EXAMINED** | stamps `0` | [3] |
+| `MapNote` | CExoLocString | **NOT EXAMINED** | keeps `empty` | [2] |
+| `XPosition` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [4] |
+| `YPosition` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [4] |
+| `ZPosition` | FLOAT | **NOT EXAMINED** | stamps `0.0` | [4] |
+| `XOrientation` | FLOAT | **NOT EXAMINED** | not one constant | [5] |
+| `YOrientation` | FLOAT | **NOT EXAMINED** | not one constant | [5] |
+| `ZOrientation` | FLOAT | **NOT EXAMINED** | not one constant | [5] |
+| `TemplateResRef` | CResRef | **NOT EXAMINED** | **NOT EXAMINED** |  |
 | `Appearance` | BYTE | never reads it: utw.md: a placed waypoint has no rendered model to select, and LoadWaypoint's fully-decompiled field list has no room for it | not one constant | [6] |
-| `PaletteID` | BYTE | reads it | **NOT EXAMINED** |  |
-| `Comment` | CExoString | reads it | **NOT EXAMINED** |  |
-| `LinkedTo` | CExoString | reads it | **NOT EXAMINED** |  |
-| `Description` | CExoLocString | reads it | **NOT EXAMINED** |  |
+| `PaletteID` | BYTE | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Comment` | CExoString | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `LinkedTo` | CExoString | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Description` | CExoLocString | **NOT EXAMINED** | **NOT EXAMINED** |  |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 

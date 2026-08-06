@@ -118,7 +118,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Appearance",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -127,7 +127,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt32(0x7F00_0000),
@@ -139,7 +139,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -161,7 +161,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedToModule",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"),
         children: None,
@@ -170,7 +170,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedTo",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"),
         children: None,
@@ -179,7 +179,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedToFlags",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"),
         children: None,
@@ -188,7 +188,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TransitionDestin",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, "utt.md: TransitionDestin reads unconditionally regardless of source struct and carries over the object's own current value, an empty localized string from construction"),
         children: None,
@@ -197,7 +197,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Bearing",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -206,7 +206,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "X",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -215,7 +215,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Y",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -224,7 +224,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Z",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -233,7 +233,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AutoRemoveKey",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -242,7 +242,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CloseLockDC",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -251,7 +251,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Commandable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -260,7 +260,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Conversation",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -269,7 +269,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CurrentHP",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -278,7 +278,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Description",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -287,7 +287,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DisarmDC",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -296,7 +296,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Faction",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -305,7 +305,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Fort",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -314,7 +314,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "GenericType",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -323,7 +323,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "HP",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -332,7 +332,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Hardness",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -341,7 +341,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "KeyName",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -350,7 +350,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "KeyRequired",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -359,7 +359,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LoadScreenID",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -368,7 +368,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LocName",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -377,7 +377,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Lockable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -386,7 +386,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Locked",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -395,7 +395,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Min1HP",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -404,7 +404,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnClick",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -413,7 +413,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnClosed",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -422,7 +422,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnDamaged",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -431,7 +431,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnDeath",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -440,7 +440,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnDialog",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -449,7 +449,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnDisarm",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -458,7 +458,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnFailToOpen",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -467,7 +467,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnHeartbeat",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -476,7 +476,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnLock",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -485,7 +485,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnMeleeAttacked",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -494,7 +494,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnOpen",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -503,7 +503,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnSpellCastAt",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -512,7 +512,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnTrapTriggered",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -521,7 +521,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnUnlock",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -530,7 +530,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnUserDefined",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -539,7 +539,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OpenLockDC",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -548,7 +548,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OpenState",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -557,7 +557,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Plot",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -566,7 +566,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Portrait",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -575,7 +575,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PortraitId",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF),
@@ -588,7 +588,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
     FieldSchema {
         label: "Ref",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -597,7 +597,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
     FieldSchema {
         label: "SecretDoorDC",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -606,7 +606,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
     FieldSchema {
         label: "Static",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -615,7 +615,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
     FieldSchema {
         label: "TrapDetectDC",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -624,7 +624,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
     FieldSchema {
         label: "TrapDetectable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -633,7 +633,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
     FieldSchema {
         label: "TrapDisarmable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -642,7 +642,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
     FieldSchema {
         label: "TrapFlag",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -651,7 +651,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
     FieldSchema {
         label: "TrapOneShot",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -660,7 +660,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
     FieldSchema {
         label: "TrapType",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(255), "utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -669,7 +669,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
     FieldSchema {
         label: "Will",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,

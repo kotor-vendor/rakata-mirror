@@ -382,7 +382,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionName",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "fac.md: FactionName defaults to a literal empty string when absent, unconditionally; an empty name stays in the roster but matches none of the six special named roles"),
                 children: None,
@@ -391,7 +391,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionParentID",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "fac.md: LoadFactionsFromSaveGame reads the field through the ordinary reader with a literal 0 default; the 0xFFFFFFFF every real save carries belongs to the fresh-game seeding path, which never calls a field reader for it"),
                 children: None,
@@ -400,7 +400,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionGlobal",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(1), "fac.md: a missing FactionGlobal defaults to 1, global"),
                 children: None,
@@ -411,7 +411,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionID1",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "fac.md: defaults to a literal 0, which passes the row check as a legitimate faction index, so the entry is written against faction 0 rather than dropped"),
                 children: None,
@@ -420,7 +420,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionID2",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "fac.md: defaults to a literal 0, which fails the strictly-greater-than-zero check the write is gated on, so the whole entry is silently skipped"),
                 children: None,
@@ -429,7 +429,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionRep",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: true,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "fac.md: an absent FactionRep on a present entry writes a standing of 0, hostile, into the matrix; separately the loader reuses one found-flag per entry and checks it only after this read, so the absence also truncates every RepList entry that follows"),
                 children: None,
@@ -440,7 +440,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "FactionList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: Some(FACTION_CHILDREN),
@@ -449,7 +449,7 @@ impl GffSchema for Fac {
             FieldSchema {
                 label: "RepList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("fac.md: reputation is stored sparsely and an absent list leaves every pair at the rebuilt baseline of 100"),
                 children: Some(REP_CHILDREN),

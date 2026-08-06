@@ -742,7 +742,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "InventoryRes",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -764,7 +764,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), "utp.md: LoadPlaceable's own ItemList loop reads exactly one field per entry, ObjectId, defaulting to the object-reference sentinel rather than a plain zero"),
         children: None,
@@ -773,7 +773,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Dropable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: a container-nested item resolves Dropable through the shared LoadItem path, where every reachable branch lands on false"),
         children: None,
@@ -782,7 +782,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Repos_PosX",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt16(REPOS_UNPLACED_WORD),
@@ -807,7 +807,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Repos_Posy",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt16(REPOS_UNPLACED_WORD),
@@ -824,7 +824,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Animation",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "utp.md: Open, Animation and AnimationState are each ordinary unconditional literal reads; the gating between them is a chain, not a default"),
                 children: None,
@@ -846,7 +846,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -855,7 +855,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "LocName",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -864,7 +864,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Description",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -873,7 +873,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Conversation",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -882,7 +882,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Faction",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -892,7 +892,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Appearance",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -901,7 +901,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "AnimationState",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: Open, Animation and AnimationState are each ordinary unconditional literal reads; the gating between them is a chain, not a default"),
                 children: None,
@@ -910,7 +910,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Open",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: Open, Animation and AnimationState are each ordinary unconditional literal reads; the gating between them is a chain, not a default"),
                 children: None,
@@ -920,7 +920,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "HP",
                 expected_type: GffType::Int16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int16(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -929,7 +929,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "CurrentHP",
                 expected_type: GffType::Int16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int16(0), "utp.md: the constructor arms HP, CurrentHP and all three trap flags, and each read stamps a hardcoded 0 over it"),
                 children: None,
@@ -938,7 +938,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Hardness",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -947,7 +947,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Fort",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -956,7 +956,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Ref",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -965,7 +965,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Will",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -975,7 +975,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Plot",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utp.md: Invulnerable and Plot feed one member and the loader tries Invulnerable first, both carrying over the constructed 0"),
                 children: None,
@@ -984,7 +984,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Useable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -993,7 +993,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Static",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utp.md: an absent Static is derived from the placeable being usable rather than from a constant"),
                 children: None,
@@ -1002,7 +1002,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Invulnerable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utp.md: Invulnerable and Plot feed one member and the loader tries Invulnerable first, both carrying over the constructed 0"),
                 children: None,
@@ -1011,7 +1011,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Min1HP",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1020,7 +1020,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "PartyInteract",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1029,7 +1029,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "HasInventory",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: HasInventory and DieWhenEmpty are both ordinary unconditional byte reads with a literal 0 default; the surprise is the label-to-member wiring, not the default"),
                 children: None,
@@ -1038,7 +1038,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "DieWhenEmpty",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: HasInventory and DieWhenEmpty are both ordinary unconditional byte reads with a literal 0 default; the surprise is the label-to-member wiring, not the default"),
                 children: None,
@@ -1063,7 +1063,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "BodyBag",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1072,7 +1072,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "LightState",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utp.md: LightState defaults to a placeables.2da LightColor lookup keyed by the already-resolved Appearance, so the value comes from a sibling through table data"),
                 children: None,
@@ -1082,7 +1082,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Locked",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1091,7 +1091,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Lockable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1100,7 +1100,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OpenLockDC",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1109,7 +1109,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "CloseLockDC",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1118,7 +1118,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "KeyName",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1127,7 +1127,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "KeyRequired",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1136,7 +1136,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "AutoRemoveKey",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1146,7 +1146,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "PortraitId",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF), "utp.md: an absent PortraitId defaults to the literal sentinel 0xFFFF, which fails the < 0xFFFE check and routes to the string Portrait branch"),
                 children: None,
@@ -1155,7 +1155,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Portrait",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: Portrait itself defaults to an empty resref when absent"),
                 children: None,
@@ -1179,7 +1179,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "TrapType",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(255), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1188,7 +1188,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "TrapDisarmable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the constructor arms HP, CurrentHP and all three trap flags, and each read stamps a hardcoded 0 over it"),
                 children: None,
@@ -1197,7 +1197,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "TrapDetectable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the constructor arms HP, CurrentHP and all three trap flags, and each read stamps a hardcoded 0 over it"),
                 children: None,
@@ -1206,7 +1206,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "DisarmDC",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1215,7 +1215,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "TrapDetectDC",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1224,7 +1224,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "TrapFlag",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1233,7 +1233,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "TrapOneShot",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: the constructor arms HP, CurrentHP and all three trap flags, and each read stamps a hardcoded 0 over it"),
                 children: None,
@@ -1243,7 +1243,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnClosed",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1252,7 +1252,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnDamaged",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1261,7 +1261,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnDeath",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1270,7 +1270,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnDisarm",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1279,7 +1279,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnHeartbeat",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1288,7 +1288,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnInvDisturbed",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1297,7 +1297,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnLock",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1306,7 +1306,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnMeleeAttacked",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1315,7 +1315,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnOpen",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1324,7 +1324,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnSpellCastAt",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1333,7 +1333,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnTrapTriggered",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1342,7 +1342,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnUnlock",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1351,7 +1351,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnUsed",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1360,7 +1360,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnUserDefined",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1369,7 +1369,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnDialog",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1378,7 +1378,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "OnEndDialogue",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty"),
                 children: None,
@@ -1388,7 +1388,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "ItemList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utp.md: an entirely absent ItemList is a pure skip in both readers, LoadPlaceable's own loop and ReadContainerItemsFromGff, neither of which clears the existing inventory first"),
                 children: Some(ITEM_LIST_CHILDREN),
@@ -1398,7 +1398,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "TemplateResRef",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1472,7 +1472,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Interruptable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1481,7 +1481,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "Type",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1490,7 +1490,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "IsBodyBag",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utp.md: the rest are unremarkable unconditional literals"),
                 children: None,
@@ -1499,7 +1499,7 @@ impl GffSchema for Utp {
             FieldSchema {
                 label: "IsCorpse",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utp.md: Min1HP, BodyBag, IsBodyBag and IsCorpse carry over the object's constructed value"),
                 children: None,

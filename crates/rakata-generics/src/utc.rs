@@ -1285,7 +1285,7 @@ static CLASS_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "KnownList0",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("utc.md: an absent or empty KnownList0 simply leaves that class with zero known powers, no abort"),
         children: None,
@@ -1294,7 +1294,7 @@ static CLASS_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Class",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1303,7 +1303,7 @@ static CLASS_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ClassLevel",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1312,7 +1312,7 @@ static CLASS_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SpellsPerDayList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("utc.md: a Jedi-only SpellsPerDayList/NumSpellsLeft block; an absent list is a soft no-op"),
         children: None,
@@ -1324,7 +1324,7 @@ static CLASS_LIST_CHILDREN: &[FieldSchema] = &[
 static FEAT_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
     label: "Feat",
     expected_type: GffType::UInt16,
-    life: FieldLife::Live,
+    life: FieldLife::Unexamined,
     required: true,
     absent: AbsentDefault::Unexamined,
     children: None,
@@ -1335,7 +1335,7 @@ static FEAT_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
 static SKILL_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
     label: "Rank",
     expected_type: GffType::UInt8,
-    life: FieldLife::Live,
+    life: FieldLife::Unexamined,
     required: true,
     absent: AbsentDefault::Unexamined,
     children: None,
@@ -1347,7 +1347,7 @@ static SPEC_ABILITY_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Spell",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1356,7 +1356,7 @@ static SPEC_ABILITY_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SpellFlags",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1365,7 +1365,7 @@ static SPEC_ABILITY_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SpellCasterLevel",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1378,7 +1378,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "InventoryRes",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::NotAConstant("utc.md: presence-gated, and a missing or unresolvable resref destroys the freshly-allocated item on the spot; a resref-less entry is dropped entirely rather than kept with an empty resref"),
         children: None,
@@ -1400,7 +1400,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), "utc.md: a creature's Equip_ItemList and ItemList ObjectId are read by the identical mechanism, the object-reference sentinel rather than a plain zero"),
         children: None,
@@ -1409,7 +1409,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Dropable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utc.md: Dropable is unconditional on both item lists, a literal 0 stamped regardless of presence"),
         children: None,
@@ -1461,7 +1461,7 @@ static EQUIP_ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "EquippedRes",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::NotAConstant("utc.md: presence-gated, and a missing or unresolvable resref destroys the freshly-allocated item on the spot; a resref-less entry is dropped entirely rather than kept with an empty resref"),
         children: None,
@@ -1470,7 +1470,7 @@ static EQUIP_ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), "utc.md: a creature's Equip_ItemList and ItemList ObjectId are read by the identical mechanism, the object-reference sentinel rather than a plain zero"),
         children: None,
@@ -1479,7 +1479,7 @@ static EQUIP_ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Dropable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utc.md: Dropable is unconditional on both item lists, a literal 0 stamped regardless of presence, with no gating"),
         children: None,
@@ -1508,7 +1508,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "FirstName",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, "utc.md: FirstName and LastName are read against a freshly default-constructed empty localized string, so an absent one overwrites rather than carrying over"),
                 children: None,
@@ -1517,7 +1517,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "LastName",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, "utc.md: FirstName and LastName are read against a freshly default-constructed empty localized string, so an absent one overwrites rather than carrying over"),
                 children: None,
@@ -1526,7 +1526,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Description",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1535,7 +1535,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "IsPC",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1544,7 +1544,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1553,7 +1553,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Conversation",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1562,7 +1562,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Interruptable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: BodyBag and Interruptable are read live via an ordinary carry-over byte read, unlike the identically-named dead field on UTD and UTP"),
                 children: None,
@@ -1572,7 +1572,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Age",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1581,7 +1581,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Gender",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1590,7 +1590,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "StartingPackage",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1599,7 +1599,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Race",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1608,7 +1608,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Subrace",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1617,7 +1617,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "SubraceIndex",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1626,7 +1626,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Deity",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1636,7 +1636,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Str",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10"),
                 children: None,
@@ -1645,7 +1645,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Dex",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10"),
                 children: None,
@@ -1654,7 +1654,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Int",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10"),
                 children: None,
@@ -1663,7 +1663,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Wis",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10"),
                 children: None,
@@ -1672,7 +1672,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Con",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10"),
                 children: None,
@@ -1681,7 +1681,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Cha",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10"),
                 children: None,
@@ -1690,7 +1690,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "NaturalAC",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1700,7 +1700,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "SoundSetFile",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(
                     DefaultValue::UInt16(SOUNDSET_UNASSIGNED),
@@ -1712,7 +1712,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Gold",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), "utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the backing storage is CSWSCreature::gold, proxied through GetGold and SetGold"),
                 children: None,
@@ -1722,7 +1722,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Invulnerable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the Invulnerable and Plot labels both land in one member, with a final fallback of the object's own prior plot value"),
                 children: None,
@@ -1731,7 +1731,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Plot",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the Invulnerable and Plot labels both land in one member, with a final fallback of the object's own prior plot value"),
                 children: None,
@@ -1740,7 +1740,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Min1HP",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1749,7 +1749,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "PartyInteract",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1758,7 +1758,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "NotReorienting",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the backing storage is CSWSObject::reorienting, which constructs to 1, so the inverted label constructs to 0"),
                 children: None,
@@ -1767,7 +1767,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Disarmable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1777,7 +1777,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Experience",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), "utc.md: Experience is absent from every vanilla file; the constructor holds 0 and SetExperience refuses to lower XP, so both sides agree"),
                 children: None,
@@ -1787,7 +1787,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "PortraitId",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(65535), "utc.md: PortraitId uses a fresh literal sentinel 0xFFFF, which fails the same < 0xFFFE check and routes to the Portrait resref path"),
                 children: None,
@@ -1796,7 +1796,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Portrait",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1806,7 +1806,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "GoodEvil",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1816,7 +1816,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Color_Skin",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1825,7 +1825,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Color_Hair",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1834,7 +1834,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Color_Tattoo1",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1843,7 +1843,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Color_Tattoo2",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1852,7 +1852,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Phenotype",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1861,7 +1861,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Appearance_Type",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt16(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1870,7 +1870,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Appearance_Head",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the head constructor default is 0; the engine override of 0 to 1 checks the resolved value rather than presence, so it is resolution and not a read fallback"),
                 children: None,
@@ -1879,7 +1879,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "DuplicatingHead",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1888,7 +1888,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "UseBackupHead",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1898,7 +1898,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "FactionID",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt16(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1908,7 +1908,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ChallengeRating",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1917,7 +1917,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "AIState",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(0), "utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load"),
                 children: None,
@@ -1926,7 +1926,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "BodyBag",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "utc.md: BodyBag and Interruptable are read live via an ordinary carry-over byte read, unlike the identically-named dead field on UTD and UTP"),
                 children: None,
@@ -1935,7 +1935,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "PerceptionRange",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(11), "utc.md: a non-PC PerceptionRange defaults to a hardcoded literal 11, itself the sentinel routing into the appearance.2da lookup, and the field is never read at all for a PC"),
                 children: None,
@@ -1945,7 +1945,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "willbonus",
                 expected_type: GffType::Int16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Int16(0), "utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the permanent-bonus bytes construct to 0"),
                 children: None,
@@ -1954,7 +1954,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "fortbonus",
                 expected_type: GffType::Int16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Int16(0), "utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the permanent-bonus bytes construct to 0"),
                 children: None,
@@ -1963,7 +1963,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "refbonus",
                 expected_type: GffType::Int16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Int16(0), "utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the permanent-bonus bytes construct to 0"),
                 children: None,
@@ -1973,7 +1973,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "HitPoints",
                 expected_type: GffType::Int16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -1982,7 +1982,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ForcePoints",
                 expected_type: GffType::Int16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Int16(0), "utc.md: the save-snapshot table gives this field's blueprint-path answer directly: unconditional, carrying over the object's own constructed value of 0"),
                 children: None,
@@ -1991,7 +1991,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "CurrentHitPoints",
                 expected_type: GffType::Int16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utc.md: sibling-derived rather than carried over independently, so no literal describes the absent case; CurrentHitPoints derives from HitPoints"),
                 children: None,
@@ -2000,7 +2000,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "CurrentForce",
                 expected_type: GffType::Int16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utc.md: sibling-derived rather than carried over independently, so no literal describes the absent case; CurrentForce derives from ForcePoints"),
                 children: None,
@@ -2010,7 +2010,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "SkillPoints",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(
                     DefaultValue::UInt16(0),
@@ -2022,7 +2022,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "MovementRate",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utc.md: MovementRate falls back to the WalkRate label; what the pair resolves to when neither is present is not documented"),
                 children: None,
@@ -2031,7 +2031,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "WalkRate",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utc.md: WalkRate falls back to the object's current movement_rate, the mirror of the MovementRate-falls-back-to-WalkRate rule"),
                 children: None,
@@ -2041,7 +2041,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "CreatureSize",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(3), "utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 0"),
                 children: None,
@@ -2050,7 +2050,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "IsDestroyable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), "utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field"),
                 children: None,
@@ -2059,7 +2059,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "IsRaiseable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), "utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 0"),
                 children: None,
@@ -2068,7 +2068,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "DeadSelectable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), "utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 0"),
                 children: None,
@@ -2077,7 +2077,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "AmbientAnimState",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field"),
                 children: None,
@@ -2086,7 +2086,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Animation",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(10000), "utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 10001, which CSWSCreature's constructor reaches through its own SetAnimation call"),
                 children: None,
@@ -2095,7 +2095,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "CreatnScrptFird",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field"),
                 children: None,
@@ -2104,7 +2104,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "PM_IsDisguised",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field"),
                 children: None,
@@ -2113,7 +2113,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "PM_Appearance",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), "utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field"),
                 children: None,
@@ -2122,7 +2122,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Listening",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field"),
                 children: None,
@@ -2131,7 +2131,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "AreaId",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 0x7F000000: the read genuinely stamps a plain zero despite the field being an object reference"),
                 children: None,
@@ -2140,7 +2140,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "DetectMode",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 1, which an internal SetDetectMode call reaches after LoadCreature returns"),
                 children: None,
@@ -2149,7 +2149,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "StealthMode",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field"),
                 children: None,
@@ -2159,7 +2159,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptHeartbeat",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2168,7 +2168,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptOnNotice",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2177,7 +2177,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptSpellAt",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2186,7 +2186,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptAttacked",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2195,7 +2195,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptDamaged",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2204,7 +2204,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptDisturbed",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2213,7 +2213,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptEndRound",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2222,7 +2222,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptDialogue",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2231,7 +2231,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptSpawn",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2240,7 +2240,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptRested",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2249,7 +2249,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptDeath",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2258,7 +2258,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptUserDefine",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2267,7 +2267,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptOnBlocked",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2276,7 +2276,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ScriptEndDialogu",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), "utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens"),
                 children: None,
@@ -2286,7 +2286,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ClassList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: Some(CLASS_LIST_CHILDREN),
@@ -2295,7 +2295,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "FeatList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: Some(FEAT_LIST_CHILDREN),
@@ -2304,7 +2304,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "SkillList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant(
                     "utc.md: an absent SkillList skips the block and leaves the eight skill ranks at whatever they held, eight zeroes on a fresh load, which is a structured value rather than one constant",
@@ -2315,7 +2315,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "Equip_ItemList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: Some(EQUIP_ITEM_LIST_CHILDREN),
@@ -2324,7 +2324,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "ItemList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utc.md: a variable-length list has no fixed slots to reset, so absent and present-but-empty are the same skip; the force-zero-then-refill step exists only for SkillList's eight fixed ranks"),
                 children: Some(ITEM_LIST_CHILDREN),
@@ -2333,7 +2333,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "SpecAbilityList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utc.md: a variable-length list has no fixed slots to reset, so absent and present-but-empty are the same skip; the force-zero-then-refill step exists only for SkillList's eight fixed ranks"),
                 children: Some(SPEC_ABILITY_LIST_CHILDREN),
@@ -2342,7 +2342,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "LvlStatList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utc.md: a variable-length list has no fixed slots to reset, so absent and present-but-empty are the same skip; the force-zero-then-refill step exists only for SkillList's eight fixed ranks"),
                 children: None,
@@ -2352,7 +2352,7 @@ impl GffSchema for Utc {
             FieldSchema {
                 label: "TemplateResRef",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("utc.md: read one level up by the area loader and only on the GIT blueprint-reference branch, where the presence flag is checked explicitly: an absent TemplateResRef destroys the just-allocated creature and drops the entry"),
                 children: None,

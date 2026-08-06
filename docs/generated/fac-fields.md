@@ -3,14 +3,14 @@
 
 | Field | Type | Engine | When absent | Source |
 |---|---|---|---|---|
-| `FactionList` | List | reads it | **NOT EXAMINED** |  |
-| `FactionList.FactionName` | CExoString | reads it | stamps `""` | [1] |
-| `FactionList.FactionParentID` | DWORD | reads it | stamps `0` | [2] |
-| `FactionList.FactionGlobal` | WORD | reads it | stamps `1` | [3] |
-| `RepList` | List | reads it | not one constant | [4] |
-| `RepList.FactionID1` | DWORD | reads it | stamps `0` | [5] |
-| `RepList.FactionID2` | DWORD | reads it | stamps `0` | [6] |
-| `RepList.FactionRep` | DWORD | reads it. **Required** | stamps `0` | [7] |
+| `FactionList` | List | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `FactionList.FactionName` | CExoString | **NOT EXAMINED** | stamps `""` | [1] |
+| `FactionList.FactionParentID` | DWORD | **NOT EXAMINED** | stamps `0` | [2] |
+| `FactionList.FactionGlobal` | WORD | **NOT EXAMINED** | stamps `1` | [3] |
+| `RepList` | List | **NOT EXAMINED** | not one constant | [4] |
+| `RepList.FactionID1` | DWORD | **NOT EXAMINED** | stamps `0` | [5] |
+| `RepList.FactionID2` | DWORD | **NOT EXAMINED** | stamps `0` | [6] |
+| `RepList.FactionRep` | DWORD | **NOT EXAMINED**. **Required** | stamps `0` | [7] |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 

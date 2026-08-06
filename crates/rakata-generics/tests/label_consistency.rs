@@ -590,7 +590,8 @@ const NONE_EXAMINED: &[&str] = &[
 
 fn life_kind(life: &FieldLife) -> &'static str {
     match life {
-        FieldLife::Live => "live",
+        FieldLife::Live(_) => "live",
+        FieldLife::Unexamined => "unexamined",
         FieldLife::ReadOnlyDead(_) => "read-dead",
         FieldLife::WriteOnlyDead(_) => "write-dead",
     }

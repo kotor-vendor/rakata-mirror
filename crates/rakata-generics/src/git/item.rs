@@ -72,7 +72,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt32(0x7F00_0000),
@@ -84,7 +84,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -93,7 +93,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -102,7 +102,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -111,7 +111,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -120,7 +120,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XOrientation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -129,7 +129,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YOrientation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -138,7 +138,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZOrientation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -147,7 +147,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AddCost",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
         children: None,
@@ -156,7 +156,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "BaseItem",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Int32(30), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
         children: None,
@@ -165,7 +165,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Charges",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(50), "uti.md: Charges falls back to the constant 50, which MaxCharges then chains off"),
         children: None,
@@ -174,7 +174,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Cost",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -183,7 +183,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DELETING",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
         children: None,
@@ -192,7 +192,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DescIdentified",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
         children: None,
@@ -201,7 +201,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Description",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
         children: None,
@@ -210,7 +210,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Dropable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "uti.md: the constructor flips both bits on, and the read is a hardcoded-literal-0 read with no presence check, so it overwrites that constructed true back to false on every load, present or absent"),
         children: None,
@@ -219,7 +219,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Identified",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), "uti.md: Identified's load-side default is a hardcoded 1, stamped unconditionally with no presence check, unlike most of this item's boolean flags"),
         children: None,
@@ -228,7 +228,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LocalizedName",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
         children: None,
@@ -237,7 +237,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MaxCharges",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("uti.md: MaxCharges has no default of its own; when missing the engine reuses whatever Charges just resolved to, including the constant 50 fallback if Charges was absent"),
         children: None,
@@ -246,7 +246,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ModelVariation",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("uti.md: an absent ModelVariation falls back to the older ModelPart1 label before the same zero-check applies, so it resolves from a sibling rather than a literal"),
         children: None,
@@ -255,7 +255,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "NewItem",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
         children: None,
@@ -264,7 +264,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "NonEquippable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
         children: None,
@@ -273,7 +273,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Pickpocketable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "uti.md: the constructor flips both bits on, and the read is a hardcoded-literal-0 read with no presence check, so it overwrites that constructed true back to false on every load, present or absent"),
         children: None,
@@ -282,7 +282,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Plot",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
         children: None,
@@ -291,7 +291,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PropertiesList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("uti.md: a container item with the list absent loads with an empty inner inventory, and a non-container never has the list looked for at all"),
         children: Some(crate::uti::PROPERTIES_LIST_CHILDREN),
@@ -300,7 +300,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "StackSize",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt16(1), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
         children: None,
@@ -309,7 +309,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Stolen",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
         children: None,
@@ -318,7 +318,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Tag",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::Text(""), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
         children: None,
@@ -327,7 +327,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Upgrades",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
         children: None,

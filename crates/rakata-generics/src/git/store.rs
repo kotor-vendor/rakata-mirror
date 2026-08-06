@@ -69,7 +69,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt32(0x7F00_0000),
@@ -81,7 +81,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ResRef",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -90,7 +90,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XOrientation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -99,7 +99,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YOrientation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -108,7 +108,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZOrientation",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -117,7 +117,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "XPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -126,7 +126,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "YPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -135,7 +135,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ZPosition",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -144,7 +144,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "BuySellFlag",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(3), "utm.md: BuySellFlag falls back to whatever the store already holds rather than resetting to a literal, and a freshly constructed store starts at 3, buy and sell both allowed"),
         children: None,
@@ -153,7 +153,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Commandable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -162,7 +162,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ItemList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("utm.md: LoadStore gates its whole ItemList block on the list being found and is purely additive either way, so an absent list leaves the store's existing stock untouched rather than cleared"),
         children: Some(crate::git::item::ITEM_LIST_CHILDREN),
@@ -171,7 +171,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LocName",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"),
         children: None,
@@ -180,7 +180,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MarkDown",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"),
         children: None,
@@ -189,7 +189,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MarkUp",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"),
         children: None,
@@ -198,7 +198,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnOpenStore",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"),
         children: None,
@@ -207,7 +207,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Tag",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"),
         children: None,

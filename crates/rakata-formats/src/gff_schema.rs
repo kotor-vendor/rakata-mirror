@@ -90,8 +90,16 @@ impl GffType {
 /// instead. This is the axis that carries the difference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldLife {
-    /// The engine reads this label at this path.
-    Live,
+    /// The engine reads this label at this path, and somebody established that.
+    ///
+    /// Carries a [`DocCitation`] for the same reason the dead variants carry a
+    /// reason: an assertion nobody can check is worse than no assertion, and
+    /// this axis had exactly that problem. `Live` used to be what an entry said
+    /// when nobody had looked at liveness at all, so a generated table printed
+    /// "reads it" over a thousand times and contradicted eleven of the fourteen
+    /// pages it was generated alongside. Requiring the citation is what stops
+    /// the unexamined state from wearing the answer's clothes.
+    Live(DocCitation),
     /// Legitimate file content the engine never reads, with why.
     ///
     /// A modder trap: the label looks settable and has no effect. The
@@ -123,6 +131,31 @@ pub enum FieldLife {
     /// anyone authored wrong, so a diagnostic should not treat the two the
     /// same way.
     WriteOnlyDead(&'static str),
+    /// Nobody has established whether the engine reads this label here.
+    ///
+    /// The initial state, and the only variant that is not an answer, which is
+    /// the same role [`AbsentDefault::Unexamined`] plays on the absent-value
+    /// axis. An entry here makes no claim in either direction: it is not
+    /// evidence the field is live, and it is not evidence the field is dead.
+    ///
+    /// A consumer must not treat this as [`Self::Live`]. A diagnostic telling
+    /// an author to fix a field nobody has checked is the failure
+    /// `docs/src/internals/unread_fields.md` describes, arriving from the other
+    /// side.
+    Unexamined,
+}
+
+impl FieldLife {
+    /// Whether the engine has been established not to read this label here.
+    ///
+    /// Exists because `!matches!(life, Live)` used to mean this and no longer
+    /// does. Three call sites encoded that shorthand while the enum had two
+    /// variants, and all three would have silently reclassified every
+    /// unexamined entry as dead when the third arrived. Ask the question
+    /// directly instead.
+    pub fn is_dead(&self) -> bool {
+        matches!(self, Self::ReadOnlyDead(_) | Self::WriteOnlyDead(_))
+    }
 }
 
 /// A constant the engine resolves an absent field to.
@@ -412,9 +445,11 @@ pub struct FieldSchema {
     pub expected_type: GffType,
     /// What the engine does with this label, in each direction.
     ///
-    /// [`FieldLife::Live`] for anything the engine reads, which is nearly
-    /// everything here. The dead variants exist so a diagnostic can name what
-    /// actually happens instead of reporting the label as unrecognized.
+    /// [`FieldLife::Live`] for a label somebody has established the engine
+    /// reads, the dead variants for one established not to be read, and
+    /// [`FieldLife::Unexamined`] where nobody has looked. The dead variants
+    /// exist so a diagnostic can name what actually happens instead of
+    /// reporting the label as unrecognized.
     pub life: FieldLife,
     /// Whether the engine misbehaves when this field is absent.
     ///
@@ -546,7 +581,7 @@ fn descend(
 ///             FieldSchema {
 ///                 label: "Tag",
 ///                 expected_type: GffType::String,
-///                 life: FieldLife::Live,
+///                 life: FieldLife::Unexamined,
 ///                 required: false,
 ///                 absent: AbsentDefault::Unexamined,
 ///                 children: None,
@@ -720,7 +755,7 @@ mod tests {
                 &[FieldSchema {
                     label: "Tag",
                     expected_type: GffType::String,
-                    life: FieldLife::Live,
+                    life: FieldLife::Unexamined,
                     required: false,
                     absent: AbsentDefault::Unexamined,
                     children: None,

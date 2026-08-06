@@ -713,7 +713,7 @@ static ENTRY_REPLY_LINK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Active",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: an absent Active is an empty resref and genuinely means always active, since the condition check returns true for an empty resref without running a script"),
         children: None,
@@ -722,7 +722,7 @@ static ENTRY_REPLY_LINK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Index",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "dlg.md: an absent Index resolves to 0 and is bounds-checked like an explicit 0, so it silently links to the first element of the target list"),
         children: None,
@@ -731,7 +731,7 @@ static ENTRY_REPLY_LINK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DisplayInactive",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "dlg.md: DisplayInactive defaults to 0, which drops a failing reply from the outgoing list rather than showing it disabled"),
         children: None,
@@ -770,7 +770,7 @@ static REPLY_ENTRY_LINK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Active",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: an absent Active is an empty resref and genuinely means always active, since the condition check returns true for an empty resref without running a script"),
         children: None,
@@ -779,7 +779,7 @@ static REPLY_ENTRY_LINK_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Index",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "dlg.md: an absent Index resolves to 0 and is bounds-checked like an explicit 0, so it silently links to the first element of the target list"),
         children: None,
@@ -792,7 +792,7 @@ static ANIM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Participant",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -801,7 +801,7 @@ static ANIM_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Animation",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -814,7 +814,7 @@ static STUNT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Participant",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -823,7 +823,7 @@ static STUNT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "StuntModel",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -854,7 +854,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Text",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -863,7 +863,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Script",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -872,7 +872,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Speaker",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -881,7 +881,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "WaitFlags",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -890,7 +890,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Quest",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -899,7 +899,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "QuestEntry",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -908,7 +908,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PlotIndex",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -917,7 +917,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PlotXPPercentage",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -926,7 +926,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Delay",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -935,7 +935,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FadeType",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -944,7 +944,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FadeColor",
         expected_type: GffType::Vector3,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Vector3([0.0, 0.0, 0.0]), "dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again"),
         children: None,
@@ -953,7 +953,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FadeDelay",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again"),
         children: None,
@@ -962,7 +962,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FadeLength",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again"),
         children: None,
@@ -971,7 +971,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Sound",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -980,7 +980,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "VO_ResRef",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: each read constructs its own fresh empty resref immediately before the call, not a value carried over from Sound or from any prior state"),
         children: None,
@@ -989,7 +989,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SoundExists",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(128), "dlg.md: SoundExists resolves to 0x80 when absent, not 0 or 1, and neither the runtime downgrade nor an explicit file value overrides that"),
         children: None,
@@ -998,7 +998,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AnimList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(ANIM_LIST_CHILDREN),
@@ -1008,7 +1008,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Listener",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1017,7 +1017,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CameraAngle",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "dlg.md: CameraAngle defaults to 0, a plain ungated default; it is the value later checked against 6 to gate CameraID, but the default carries no special meaning"),
         children: None,
@@ -1026,7 +1026,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CameraID",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1035,7 +1035,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CamHeightOffset",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1044,7 +1044,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TarHeightOffset",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1053,7 +1053,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CameraAnimation",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1062,7 +1062,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CamVidEffect",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(-1), "dlg.md: CamVidEffect defaults to -1 if missing, confirmed against the binary"),
         children: None,
@@ -1071,7 +1071,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CamFieldOfView",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(-1.0), "dlg.md: an entirely missing CamFieldOfView forces the perspective to -1.0, the same value an explicitly negative one produces"),
         children: None,
@@ -1081,7 +1081,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "RepliesList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(ENTRY_REPLY_LINK_CHILDREN),
@@ -1108,7 +1108,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Text",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1117,7 +1117,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Script",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1126,7 +1126,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Speaker",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1135,7 +1135,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "WaitFlags",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1144,7 +1144,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Quest",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1153,7 +1153,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "QuestEntry",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1162,7 +1162,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PlotIndex",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1171,7 +1171,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PlotXPPercentage",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1180,7 +1180,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Delay",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1189,7 +1189,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FadeType",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1198,7 +1198,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FadeColor",
         expected_type: GffType::Vector3,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Vector3([0.0, 0.0, 0.0]), "dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again"),
         children: None,
@@ -1207,7 +1207,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FadeDelay",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again"),
         children: None,
@@ -1216,7 +1216,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "FadeLength",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again"),
         children: None,
@@ -1225,7 +1225,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Sound",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -1234,7 +1234,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "VO_ResRef",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: each read constructs its own fresh empty resref immediately before the call, not a value carried over from Sound or from any prior state"),
         children: None,
@@ -1243,7 +1243,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SoundExists",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(128), "dlg.md: SoundExists resolves to 0x80 when absent, not 0 or 1, and neither the runtime downgrade nor an explicit file value overrides that"),
         children: None,
@@ -1252,7 +1252,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AnimList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(ANIM_LIST_CHILDREN),
@@ -1262,7 +1262,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Listener",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1271,7 +1271,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CameraAngle",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "dlg.md: CameraAngle defaults to 0, a plain ungated default; it is the value later checked against 6 to gate CameraID, but the default carries no special meaning"),
         children: None,
@@ -1280,7 +1280,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CameraID",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1289,7 +1289,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CamHeightOffset",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1298,7 +1298,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TarHeightOffset",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1307,7 +1307,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CameraAnimation",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), "dlg.md: an unconditional literal default at the read site"),
         children: None,
@@ -1316,7 +1316,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CamVidEffect",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(-1), "dlg.md: CamVidEffect defaults to -1 if missing, confirmed against the binary"),
         children: None,
@@ -1325,7 +1325,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CamFieldOfView",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(-1.0), "dlg.md: an entirely missing CamFieldOfView forces the perspective to -1.0, the same value an explicitly negative one produces"),
         children: None,
@@ -1335,7 +1335,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "EntriesList",
         expected_type: GffType::List,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: Some(REPLY_ENTRY_LINK_CHILDREN),
@@ -1374,7 +1374,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "CameraModel",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: an unconditional literal default at the read site"),
                 children: None,
@@ -1383,7 +1383,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "DelayEntry",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "dlg.md: an unconditional literal default at the read site"),
                 children: None,
@@ -1392,7 +1392,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "DelayReply",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "dlg.md: an unconditional literal default at the read site"),
                 children: None,
@@ -1401,7 +1401,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "EndConversation",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: an unconditional literal default at the read site"),
                 children: None,
@@ -1410,7 +1410,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "EndConverAbort",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: an unconditional literal default at the read site"),
                 children: None,
@@ -1419,7 +1419,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "Skippable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), "dlg.md: Skippable explicitly defaults to 1 (true) when missing"),
                 children: None,
@@ -1428,7 +1428,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "ConversationType",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "dlg.md: ConversationType defaults to 0 and that default is itself the sentinel deciding the branch, so an absent field takes the Cinematic path"),
                 children: None,
@@ -1437,7 +1437,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "ComputerType",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "dlg.md: an unconditional literal default at the read site"),
                 children: None,
@@ -1446,7 +1446,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "AmbientTrack",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), "dlg.md: an unconditional literal default at the read site"),
                 children: None,
@@ -1455,7 +1455,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "UnequipItems",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "dlg.md: an unconditional literal default at the read site"),
                 children: None,
@@ -1464,7 +1464,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "UnequipHItem",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "dlg.md: an unconditional literal default at the read site"),
                 children: None,
@@ -1473,7 +1473,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "AnimatedCut",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "dlg.md: an unconditional literal default at the read site"),
                 children: None,
@@ -1482,7 +1482,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "OldHitCheck",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "dlg.md: an unconditional literal default at the read site"),
                 children: None,
@@ -1492,7 +1492,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "EntryList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: Some(ENTRY_NODE_CHILDREN),
@@ -1501,7 +1501,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "ReplyList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: Some(REPLY_NODE_CHILDREN),
@@ -1510,7 +1510,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "StartingList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: Some(REPLY_ENTRY_LINK_CHILDREN),
@@ -1519,7 +1519,7 @@ impl GffSchema for Dlg {
             FieldSchema {
                 label: "StuntList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: Some(STUNT_LIST_CHILDREN),

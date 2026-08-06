@@ -520,7 +520,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PropertyName",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
@@ -529,7 +529,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Subtype",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
@@ -538,7 +538,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CostTable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
@@ -547,7 +547,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CostValue",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
@@ -556,7 +556,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Param1",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
@@ -565,7 +565,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Param1Value",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
@@ -574,7 +574,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ChanceAppear",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: true,
         absent: AbsentDefault::Undefined("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"),
         children: None,
@@ -583,7 +583,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Useable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("uti.md: when a PropertiesList entry omits a field the engine fills it from a fixed table keyed on PropertyName, Useable=1 for active properties and 0 for passive, so the value is table-derived rather than a single literal"),
         children: None,
@@ -592,7 +592,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "UsesPerDay",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "uti.md: Useable, UsesPerDay and UpgradeType are stamped unconditionally with no presence gate, the only PropertiesList fields that are deterministic when absent"),
         children: None,
@@ -601,7 +601,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "UpgradeType",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "uti.md: Useable, UsesPerDay and UpgradeType are stamped unconditionally with no presence gate, the only PropertiesList fields that are deterministic when absent"),
         children: None,
@@ -616,7 +616,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "BaseItem",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(30), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
                 children: None,
@@ -625,7 +625,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
                 children: None,
@@ -634,7 +634,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Identified",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), "uti.md: Identified's load-side default is a hardcoded 1, stamped unconditionally with no presence check, unlike most of this item's boolean flags"),
                 children: None,
@@ -643,7 +643,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Description",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
                 children: None,
@@ -652,7 +652,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "DescIdentified",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
                 children: None,
@@ -661,7 +661,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "LocalizedName",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
                 children: None,
@@ -670,7 +670,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "StackSize",
                 expected_type: GffType::UInt16,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt16(1), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
                 children: None,
@@ -679,7 +679,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Stolen",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
                 children: None,
@@ -688,7 +688,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Upgrades",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
                 children: None,
@@ -697,7 +697,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Dropable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "uti.md: the constructor flips both bits on, and the read is a hardcoded-literal-0 read with no presence check, so it overwrites that constructed true back to false on every load, present or absent"),
                 children: None,
@@ -706,7 +706,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Pickpocketable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "uti.md: the constructor flips both bits on, and the read is a hardcoded-literal-0 read with no presence check, so it overwrites that constructed true back to false on every load, present or absent"),
                 children: None,
@@ -715,7 +715,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "NonEquippable",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
                 children: None,
@@ -724,7 +724,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "ModelVariation",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("uti.md: an absent ModelVariation falls back to the older ModelPart1 label before the same zero-check applies, so it resolves from a sibling rather than a literal"),
                 children: None,
@@ -733,7 +733,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "TextureVar",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), "uti.md: TextureVar is the exception among the carry-over fields; when consulted at all it is read with a hardcoded literal default of 1, unconditional"),
                 children: None,
@@ -742,7 +742,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Charges",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(50), "uti.md: Charges falls back to the constant 50, which MaxCharges then chains off"),
                 children: None,
@@ -751,7 +751,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "MaxCharges",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("uti.md: MaxCharges has no default of its own; when missing the engine reuses whatever Charges just resolved to, including the constant 50 fallback if Charges was absent"),
                 children: None,
@@ -760,7 +760,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "NewItem",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
                 children: None,
@@ -769,7 +769,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "DELETING",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
                 children: None,
@@ -778,7 +778,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "AddCost",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
                 children: None,
@@ -787,7 +787,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Plot",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"),
                 children: None,
@@ -797,7 +797,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "PropertiesList",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("uti.md: a container item with the list absent loads with an empty inner inventory, and a non-container never has the list looked for at all"),
                 children: Some(PROPERTIES_LIST_CHILDREN),
@@ -807,7 +807,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "TemplateResRef",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -842,7 +842,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "Cost",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -881,7 +881,7 @@ impl GffSchema for Uti {
             FieldSchema {
                 label: "ModelPart1",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::NotAConstant("uti.md: ModelPart1's read takes as its fallback whatever the preceding failed ModelVariation read produced, itself the item's own prior model_variation, so it is a chain of two carry-overs rather than a constant"),
                 children: None,

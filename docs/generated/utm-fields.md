@@ -3,23 +3,23 @@
 
 | Field | Type | Engine | When absent | Source |
 |---|---|---|---|---|
-| `Tag` | CExoString | reads it | stamps `""` | [1] |
-| `LocName` | CExoLocString | reads it | stamps `empty` | [1] |
-| `MarkDown` | INT | reads it | stamps `0` | [1] |
-| `MarkUp` | INT | reads it | stamps `0` | [1] |
-| `OnOpenStore` | CResRef | reads it | stamps `""` | [1] |
-| `BuySellFlag` | BYTE | reads it | keeps `3` | [2] |
-| `ItemList` | List | reads it | not one constant | [3] |
-| `ItemList.InventoryRes` | CResRef | reads it | **NOT EXAMINED** |  |
-| `ItemList.Infinite` | BYTE | reads it | stamps `0` | [4] |
-| `ItemList.ObjectId` | DWORD | reads it | stamps `2130706432` | [5] |
-| `ItemList.Dropable` | BYTE | reads it | not one constant | [6] |
+| `Tag` | CExoString | **NOT EXAMINED** | stamps `""` | [1] |
+| `LocName` | CExoLocString | **NOT EXAMINED** | stamps `empty` | [1] |
+| `MarkDown` | INT | **NOT EXAMINED** | stamps `0` | [1] |
+| `MarkUp` | INT | **NOT EXAMINED** | stamps `0` | [1] |
+| `OnOpenStore` | CResRef | **NOT EXAMINED** | stamps `""` | [1] |
+| `BuySellFlag` | BYTE | **NOT EXAMINED** | keeps `3` | [2] |
+| `ItemList` | List | **NOT EXAMINED** | not one constant | [3] |
+| `ItemList.InventoryRes` | CResRef | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `ItemList.Infinite` | BYTE | **NOT EXAMINED** | stamps `0` | [4] |
+| `ItemList.ObjectId` | DWORD | **NOT EXAMINED** | stamps `2130706432` | [5] |
+| `ItemList.Dropable` | BYTE | **NOT EXAMINED** | not one constant | [6] |
 | `ItemList.Repos_PosX` | WORD | never reads it: utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these | not one constant | [7] |
 | `ItemList.Repos_PosY` | WORD | never reads it: utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these | not one constant | [7] |
 | `ItemList.Repos_Posy` | WORD | never reads it: utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these | not one constant | [7] |
-| `ResRef` | CResRef | reads it | **NOT EXAMINED** |  |
-| `Comment` | CExoString | reads it | **NOT EXAMINED** |  |
-| `ID` | BYTE | reads it | **NOT EXAMINED** |  |
+| `ResRef` | CResRef | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Comment` | CExoString | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `ID` | BYTE | **NOT EXAMINED** | **NOT EXAMINED** |  |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 

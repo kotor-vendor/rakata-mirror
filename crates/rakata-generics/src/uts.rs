@@ -400,7 +400,7 @@ pub fn write_uts_to_vec(uts: &Uts) -> Result<Vec<u8>, UtsError> {
 pub(crate) static SOUNDS_CHILDREN: &[FieldSchema] = &[FieldSchema {
     label: "Sound",
     expected_type: GffType::ResRef,
-    life: FieldLife::Live,
+    life: FieldLife::Unexamined,
     required: false,
     absent: AbsentDefault::Unexamined,
     children: None,
@@ -414,7 +414,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -423,7 +423,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Active",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -432,7 +432,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Positional",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -441,7 +441,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Looping",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -450,7 +450,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Volume",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(127), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -459,7 +459,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "VolumeVrtn",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -468,7 +468,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Times",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(3), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -477,7 +477,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "PitchVariation",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -486,7 +486,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Hours",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -495,7 +495,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "GeneratedType",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -504,7 +504,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Interval",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -513,7 +513,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "IntervalVrtn",
                 expected_type: GffType::UInt32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -522,7 +522,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "MinDistance",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Single(10.0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -531,7 +531,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "MaxDistance",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Single(20.0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -540,7 +540,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Continuous",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -549,7 +549,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Random",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -558,7 +558,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "FixedVariance",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Single(1.0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -567,7 +567,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "RandomPosition",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -576,7 +576,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "RandomRangeX",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -585,7 +585,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "RandomRangeY",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"),
                 children: None,
@@ -594,7 +594,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "XPosition",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value"),
                 children: None,
@@ -603,7 +603,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "YPosition",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value"),
                 children: None,
@@ -612,7 +612,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "ZPosition",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value"),
                 children: None,
@@ -622,7 +622,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Sounds",
                 expected_type: GffType::List,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: Some(SOUNDS_CHILDREN),
@@ -632,7 +632,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "TemplateResRef",
                 expected_type: GffType::ResRef,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -641,7 +641,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "LocName",
                 expected_type: GffType::LocalizedString,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -650,7 +650,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Comment",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -659,7 +659,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Elevation",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -668,7 +668,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "Priority",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -677,7 +677,7 @@ impl GffSchema for Uts {
             FieldSchema {
                 label: "PaletteID",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,

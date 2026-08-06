@@ -308,7 +308,7 @@ fn leaf_label(path: &str) -> &str {
 /// and not worth interrupting anyone over.
 fn dead_field_note(life: FieldLife) -> Option<String> {
     match life {
-        FieldLife::Live => None,
+        FieldLife::Live(_) | FieldLife::Unexamined => None,
         FieldLife::ReadOnlyDead(reason) => Some(format!(
             "field is never read by the K1 engine, so setting it has no effect: {reason}"
         )),
@@ -352,7 +352,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Tag",
             expected_type: GffType::String,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: false,
             absent: AbsentDefault::Unexamined,
             children: None,
@@ -373,7 +373,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Tag",
             expected_type: GffType::String,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: false,
             absent: AbsentDefault::Unexamined,
             children: None,
@@ -390,7 +390,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Tag",
             expected_type: GffType::String,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: true,
             absent: AbsentDefault::Unexamined,
             children: None,
@@ -409,7 +409,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Tag",
             expected_type: GffType::String,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: false,
             absent: AbsentDefault::Unexamined,
             children: None,
@@ -510,12 +510,12 @@ mod tests {
             children: None,
             constraint: None,
         }];
-        let _ = leaf(FieldLife::Live);
+        let _ = leaf(FieldLife::Unexamined);
 
         let list = |children| FieldSchema {
             label: "x",
             expected_type: GffType::List,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: false,
             absent: AbsentDefault::Unexamined,
             children: Some(children),
@@ -597,7 +597,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Tag",
             expected_type: GffType::String,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: false,
             absent: AbsentDefault::Unexamined,
             children: None,
@@ -612,7 +612,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Tag",
             expected_type: GffType::String,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: false,
             absent: AbsentDefault::Unexamined,
             children: None,
@@ -635,7 +635,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "LocalizedName",
             expected_type: GffType::LocalizedString,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: false,
             absent: AbsentDefault::Unexamined,
             children: None,
@@ -659,7 +659,7 @@ mod tests {
             FieldSchema {
                 label: "Tag",
                 expected_type: GffType::String,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: true,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -668,7 +668,7 @@ mod tests {
             FieldSchema {
                 label: "Appearance",
                 expected_type: GffType::UInt8,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -694,7 +694,7 @@ mod tests {
         let child_schema: &[FieldSchema] = &[FieldSchema {
             label: "Sound",
             expected_type: GffType::ResRef,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: false,
             absent: AbsentDefault::Unexamined,
             children: None,
@@ -703,7 +703,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Sounds",
             expected_type: GffType::List,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: false,
             absent: AbsentDefault::Unexamined,
             children: Some(child_schema),
@@ -742,7 +742,7 @@ mod tests {
         let child_schema: &[FieldSchema] = &[FieldSchema {
             label: "MapResX",
             expected_type: GffType::Int32,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: false,
             absent: AbsentDefault::Unexamined,
             children: None,
@@ -751,7 +751,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Map",
             expected_type: GffType::Struct,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: false,
             absent: AbsentDefault::Unexamined,
             children: Some(child_schema),
@@ -780,7 +780,7 @@ mod tests {
         let child_schema: &[FieldSchema] = &[FieldSchema {
             label: "X",
             expected_type: GffType::Single,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: false,
             absent: AbsentDefault::Unexamined,
             children: None,
@@ -789,7 +789,7 @@ mod tests {
         let schema = &[FieldSchema {
             label: "Geometry",
             expected_type: GffType::List,
-            life: FieldLife::Live,
+            life: FieldLife::Unexamined,
             required: false,
             absent: AbsentDefault::Unexamined,
             children: Some(child_schema),
@@ -824,7 +824,7 @@ mod tests {
             FieldSchema {
                 label: "ValidInt",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -833,7 +833,7 @@ mod tests {
             FieldSchema {
                 label: "InvalidInt",
                 expected_type: GffType::Int32,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -842,7 +842,7 @@ mod tests {
             FieldSchema {
                 label: "ValidFloat",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,
@@ -851,7 +851,7 @@ mod tests {
             FieldSchema {
                 label: "InvalidFloat",
                 expected_type: GffType::Single,
-                life: FieldLife::Live,
+                life: FieldLife::Unexamined,
                 required: false,
                 absent: AbsentDefault::Unexamined,
                 children: None,

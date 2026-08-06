@@ -67,7 +67,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Appearance",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -76,7 +76,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt32(0x7F00_0000),
@@ -88,7 +88,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "TemplateResRef",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -97,7 +97,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Bearing",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -106,7 +106,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "X",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -115,7 +115,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Y",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -124,7 +124,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Z",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -133,7 +133,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Animation",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -142,7 +142,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AutoRemoveKey",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -151,7 +151,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "BodyBag",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -160,7 +160,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CloseLockDC",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -169,7 +169,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Commandable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -178,7 +178,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Conversation",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -187,7 +187,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CurrentHP",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -196,7 +196,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Description",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -205,7 +205,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DieWhenEmpty",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -214,7 +214,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DisarmDC",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -223,7 +223,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Faction",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -232,7 +232,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Fort",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -241,7 +241,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "GroundPile",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -250,7 +250,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "HP",
         expected_type: GffType::Int16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -259,7 +259,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Hardness",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -268,7 +268,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "HasInventory",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -277,7 +277,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "IsBodyBag",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -286,7 +286,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "IsBodyBagVisible",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -295,7 +295,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "IsCorpse",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -304,7 +304,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "KeyName",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -313,7 +313,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "KeyRequired",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -322,7 +322,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LightState",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -331,7 +331,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LocName",
         expected_type: GffType::LocalizedString,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -340,7 +340,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Lockable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -349,7 +349,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Locked",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -358,7 +358,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Min1HP",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -367,7 +367,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnClosed",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -376,7 +376,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnDamaged",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -385,7 +385,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnDeath",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -394,7 +394,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnDialog",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -403,7 +403,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnDisarm",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -412,7 +412,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnEndDialogue",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -421,7 +421,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnHeartbeat",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -430,7 +430,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnInvDisturbed",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -439,7 +439,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnLock",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -448,7 +448,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnMeleeAttacked",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -457,7 +457,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnOpen",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -466,7 +466,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnSpellCastAt",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -475,7 +475,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnTrapTriggered",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -484,7 +484,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnUnlock",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -493,7 +493,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnUsed",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -502,7 +502,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OnUserDefined",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -511,7 +511,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Open",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -520,7 +520,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OpenLockDC",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -529,7 +529,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PartyInteract",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -538,7 +538,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Plot",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -547,7 +547,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Portrait",
         expected_type: GffType::ResRef,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "utp.md: an absent PortraitId defaults to the literal sentinel 0xFFFF which routes to the string Portrait branch, and Portrait itself defaults to an empty resref when also absent"),
         children: None,
@@ -556,7 +556,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PortraitId",
         expected_type: GffType::UInt16,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF),
@@ -569,7 +569,7 @@ unconditional literal UTC and UTT use for the same field",
     FieldSchema {
         label: "Ref",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -578,7 +578,7 @@ unconditional literal UTC and UTT use for the same field",
     FieldSchema {
         label: "Static",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -587,7 +587,7 @@ unconditional literal UTC and UTT use for the same field",
     FieldSchema {
         label: "Tag",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -596,7 +596,7 @@ unconditional literal UTC and UTT use for the same field",
     FieldSchema {
         label: "TrapDetectDC",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -605,7 +605,7 @@ unconditional literal UTC and UTT use for the same field",
     FieldSchema {
         label: "TrapDetectable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -614,7 +614,7 @@ unconditional literal UTC and UTT use for the same field",
     FieldSchema {
         label: "TrapDisarmable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -623,7 +623,7 @@ unconditional literal UTC and UTT use for the same field",
     FieldSchema {
         label: "TrapFlag",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -632,7 +632,7 @@ unconditional literal UTC and UTT use for the same field",
     FieldSchema {
         label: "TrapOneShot",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -641,7 +641,7 @@ unconditional literal UTC and UTT use for the same field",
     FieldSchema {
         label: "TrapType",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(255), "utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does"),
         children: None,
@@ -650,7 +650,7 @@ unconditional literal UTC and UTT use for the same field",
     FieldSchema {
         label: "Useable",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,
@@ -659,7 +659,7 @@ unconditional literal UTC and UTT use for the same field",
     FieldSchema {
         label: "Will",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined,
         children: None,

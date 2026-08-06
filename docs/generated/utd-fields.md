@@ -3,70 +3,70 @@
 
 | Field | Type | Engine | When absent | Source |
 |---|---|---|---|---|
-| `Tag` | CExoString | reads it | keeps `""` | [1] |
-| `LocName` | CExoLocString | reads it | stamps `empty` | [1] |
-| `Description` | CExoLocString | reads it | stamps `empty` | [1] |
-| `Conversation` | CResRef | reads it | stamps `""` | [1] |
-| `Faction` | DWORD | reads it | keeps `0` | [1] |
-| `Appearance` | DWORD | reads it | **NOT EXAMINED** |  |
-| `GenericType` | BYTE | reads it | keeps `0` | [1] |
-| `OpenState` | BYTE | reads it | keeps `0` | [1] |
-| `HP` | SHORT | reads it | keeps `1` | [2] |
-| `CurrentHP` | SHORT | reads it | **NOT EXAMINED** |  |
-| `Hardness` | BYTE | reads it | stamps `0` | [1] |
-| `Fort` | BYTE | reads it | keeps `0` | [1] |
-| `Ref` | BYTE | reads it | keeps `0` | [1] |
-| `Will` | BYTE | reads it | keeps `0` | [1] |
-| `Plot` | BYTE | reads it | keeps `0` | [1] |
-| `Static` | BYTE | reads it | stamps `0` | [3] |
-| `Invulnerable` | BYTE | reads it | keeps `0` | [1] |
-| `Min1HP` | BYTE | reads it | keeps `0` | [1] |
-| `Locked` | BYTE | reads it | keeps `0` | [1] |
-| `Lockable` | BYTE | reads it | **NOT EXAMINED** |  |
-| `OpenLockDC` | BYTE | reads it | keeps `0` | [1] |
-| `CloseLockDC` | BYTE | reads it | keeps `0` | [1] |
-| `SecretDoorDC` | BYTE | reads it | keeps `0` | [1] |
-| `KeyName` | CExoString | reads it | **NOT EXAMINED** |  |
-| `KeyRequired` | BYTE | reads it | keeps `0` | [1] |
-| `AutoRemoveKey` | BYTE | reads it | keeps `0` | [1] |
-| `Bearing` | FLOAT | reads it | keeps `0.0` | [1] |
-| `PortraitId` | WORD | reads it | stamps `65535` | [4] |
-| `Portrait` | CResRef | reads it | stamps `""` | [5] |
+| `Tag` | CExoString | **NOT EXAMINED** | keeps `""` | [1] |
+| `LocName` | CExoLocString | **NOT EXAMINED** | stamps `empty` | [1] |
+| `Description` | CExoLocString | **NOT EXAMINED** | stamps `empty` | [1] |
+| `Conversation` | CResRef | **NOT EXAMINED** | stamps `""` | [1] |
+| `Faction` | DWORD | **NOT EXAMINED** | keeps `0` | [1] |
+| `Appearance` | DWORD | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `GenericType` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `OpenState` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `HP` | SHORT | **NOT EXAMINED** | keeps `1` | [2] |
+| `CurrentHP` | SHORT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Hardness` | BYTE | **NOT EXAMINED** | stamps `0` | [1] |
+| `Fort` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `Ref` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `Will` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `Plot` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `Static` | BYTE | **NOT EXAMINED** | stamps `0` | [3] |
+| `Invulnerable` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `Min1HP` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `Locked` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `Lockable` | BYTE | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `OpenLockDC` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `CloseLockDC` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `SecretDoorDC` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `KeyName` | CExoString | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `KeyRequired` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `AutoRemoveKey` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `Bearing` | FLOAT | **NOT EXAMINED** | keeps `0.0` | [1] |
+| `PortraitId` | WORD | **NOT EXAMINED** | stamps `65535` | [4] |
+| `Portrait` | CResRef | **NOT EXAMINED** | stamps `""` | [5] |
 | `LinkedToFlags` | BYTE | never reads it: utd.md: LoadDoorExternal overlays this from the save instance immediately after LoadDoor returns, unconditionally whenever the template branch is taken, and a .utd blueprint only ever reaches LoadDoor through that branch | **NOT EXAMINED** |  |
 | `LinkedTo` | CExoString | never reads it: utd.md: LoadDoorExternal overlays this from the save instance immediately after LoadDoor returns, unconditionally whenever the template branch is taken, and a .utd blueprint only ever reaches LoadDoor through that branch | **NOT EXAMINED** |  |
 | `LinkedToModule` | CResRef | never reads it: utd.md: LoadDoorExternal overlays this from the save instance immediately after LoadDoor returns, unconditionally whenever the template branch is taken, and a .utd blueprint only ever reaches LoadDoor through that branch | **NOT EXAMINED** |  |
 | `TransitionDestin` | CExoLocString | never reads it: utd.md: LoadDoorExternal overlays this from the save instance immediately after LoadDoor returns, unconditionally whenever the template branch is taken, and a .utd blueprint only ever reaches LoadDoor through that branch | **NOT EXAMINED** |  |
-| `LoadScreenID` | WORD | reads it | stamps `0` | [1] |
-| `TrapType` | BYTE | reads it | keeps `255` | [6] |
-| `TrapDisarmable` | BYTE | reads it | keeps `1` | [7] |
-| `TrapDetectable` | BYTE | reads it | keeps `1` | [7] |
-| `DisarmDC` | BYTE | reads it | keeps `0` | [1] |
-| `TrapDetectDC` | BYTE | reads it | keeps `0` | [1] |
-| `TrapFlag` | BYTE | reads it | keeps `0` | [1] |
-| `TrapOneShot` | BYTE | reads it | keeps `1` | [7] |
-| `OnClosed` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnDamaged` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnDeath` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnDisarm` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnHeartbeat` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnLock` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnMeleeAttacked` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnOpen` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnSpellCastAt` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnTrapTriggered` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnUnlock` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnUserDefined` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnClick` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnFailToOpen` | CResRef | reads it | keeps `"default"` | [8] |
-| `OnDialog` | CResRef | reads it | keeps `"default"` | [8] |
-| `TemplateResRef` | CResRef | reads it | **NOT EXAMINED** |  |
-| `Comment` | CExoString | reads it | **NOT EXAMINED** |  |
-| `PaletteID` | BYTE | reads it | **NOT EXAMINED** |  |
-| `AnimationState` | BYTE | reads it | **NOT EXAMINED** |  |
+| `LoadScreenID` | WORD | **NOT EXAMINED** | stamps `0` | [1] |
+| `TrapType` | BYTE | **NOT EXAMINED** | keeps `255` | [6] |
+| `TrapDisarmable` | BYTE | **NOT EXAMINED** | keeps `1` | [7] |
+| `TrapDetectable` | BYTE | **NOT EXAMINED** | keeps `1` | [7] |
+| `DisarmDC` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `TrapDetectDC` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `TrapFlag` | BYTE | **NOT EXAMINED** | keeps `0` | [1] |
+| `TrapOneShot` | BYTE | **NOT EXAMINED** | keeps `1` | [7] |
+| `OnClosed` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnDamaged` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnDeath` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnDisarm` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnHeartbeat` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnLock` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnMeleeAttacked` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnOpen` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnSpellCastAt` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnTrapTriggered` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnUnlock` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnUserDefined` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnClick` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnFailToOpen` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `OnDialog` | CResRef | **NOT EXAMINED** | keeps `"default"` | [8] |
+| `TemplateResRef` | CResRef | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Comment` | CExoString | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `PaletteID` | BYTE | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `AnimationState` | BYTE | **NOT EXAMINED** | **NOT EXAMINED** |  |
 | `OpenLockDiff` | BYTE | never reads it: utd.md: a full-text search of LoadDoor's decompiled body lists exactly seven fields never read anywhere in the function, and this is one of them | not one constant | [9] |
 | `OpenLockDiffMod` | CHAR | never reads it: utd.md: a full-text search of LoadDoor's decompiled body lists exactly seven fields never read anywhere in the function, and this is one of them | not one constant | [9] |
 | `NotBlastable` | BYTE | never reads it: utd.md: a full-text search of LoadDoor's decompiled body lists exactly seven fields never read anywhere in the function, and this is one of them | not one constant | [9] |
-| `Interruptable` | BYTE | reads it | **NOT EXAMINED** |  |
+| `Interruptable` | BYTE | **NOT EXAMINED** | **NOT EXAMINED** |  |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 

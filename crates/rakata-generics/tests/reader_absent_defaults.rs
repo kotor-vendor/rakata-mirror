@@ -79,7 +79,7 @@
 //! let it hide among the passes.
 
 use rakata_formats::gff_schema::{
-    walk, AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffSchema, GffType, SchemaEntry,
+    walk, AbsentDefault, DefaultValue, FieldSchema, GffSchema, GffType, SchemaEntry,
 };
 use rakata_formats::{Gff, GffStruct, GffValue};
 use rakata_generics::coverage;
@@ -496,7 +496,7 @@ fn assert_valued_entries_cite_a_page(view: &str, schema: &'static [FieldSchema])
 fn assert_dead_fields_carry_no_value(view: &str, schema: &'static [FieldSchema]) {
     let valued: Vec<String> = walk(schema)
         .into_iter()
-        .filter(|e| !matches!(e.field.life, FieldLife::Live))
+        .filter(|e| e.field.life.is_dead())
         .filter(|e| e.field.absent.value().is_some())
         .map(|e| format!("  {view}.{}", e.path_string()))
         .collect();

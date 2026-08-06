@@ -3,62 +3,62 @@
 
 | Field | Type | Engine | When absent | Source |
 |---|---|---|---|---|
-| `Tag` | CExoString | reads it | the page does not say | [1] |
-| `LocalizedName` | CExoLocString | reads it | keeps `empty` | [2] |
-| `Active` | BYTE | reads it | keeps `1` | [3] |
-| `Reset` | BYTE | reads it | keeps `0` | [2] |
-| `ResetTime` | INT | reads it | keeps `60` | [2] |
-| `Respawns` | INT | reads it | keeps `0` | [2] |
-| `SpawnOption` | INT | reads it | keeps `0` | [2] |
-| `MaxCreatures` | INT | reads it | keeps `8` | [2] |
-| `RecCreatures` | INT | reads it | keeps `2` | [2] |
-| `PlayerOnly` | BYTE | reads it | keeps `0` | [2] |
-| `Faction` | DWORD | reads it | keeps `1` | [2] |
-| `DifficultyIndex` | INT | reads it | the page does not say | [4] |
-| `Difficulty` | INT | reads it | the page does not say | [4] |
-| `XPosition` | FLOAT | reads it | keeps `0.0` | [5] |
-| `YPosition` | FLOAT | reads it | keeps `0.0` | [5] |
-| `ZPosition` | FLOAT | reads it | keeps `0.0` | [5] |
-| `OnEntered` | CResRef | reads it | keeps `""` | [6] |
-| `OnExit` | CResRef | reads it | keeps `""` | [6] |
-| `OnHeartbeat` | CResRef | reads it | keeps `""` | [6] |
-| `OnExhausted` | CResRef | reads it | keeps `""` | [6] |
-| `OnUserDefined` | CResRef | reads it | keeps `""` | [6] |
-| `NumberSpawned` | INT | reads it | keeps `0` | [7] |
-| `HeartbeatDay` | DWORD | reads it | keeps `0` | [7] |
-| `HeartbeatTime` | DWORD | reads it | keeps `0` | [7] |
-| `LastSpawnDay` | DWORD | reads it | keeps `0` | [7] |
-| `LastSpawnTime` | DWORD | reads it | keeps `0` | [7] |
-| `LastEntered` | DWORD | reads it | keeps `2130706432` | [8] |
-| `LastLeft` | DWORD | reads it | keeps `2130706432` | [8] |
-| `Started` | BYTE | reads it | keeps `0` | [9] |
-| `Exhausted` | BYTE | reads it | keeps `0` | [9] |
-| `CurrentSpawns` | INT | reads it | keeps `0` | [7] |
-| `CustomScriptId` | INT | reads it | whatever the memory held | [10] |
-| `AreaListMaxSize` | INT | reads it | keeps `16` | [7] |
-| `SpawnPoolActive` | FLOAT | reads it | keeps `0.0` | [11] |
-| `AreaPoints` | FLOAT | reads it | whatever the memory held | [10] |
-| `Geometry` | List | reads it | not one constant | [12] |
-| `Geometry.X` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `Geometry.Y` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `Geometry.Z` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `CreatureList` | List | reads it | not one constant | [13] |
-| `CreatureList.ResRef` | CResRef | reads it | **NOT EXAMINED** |  |
-| `CreatureList.CR` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `CreatureList.SingleSpawn` | BYTE | reads it | **NOT EXAMINED** |  |
-| `SpawnPointList` | List | reads it | not one constant | [13] |
-| `SpawnPointList.X` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `SpawnPointList.Y` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `SpawnPointList.Z` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `SpawnPointList.Orientation` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `AreaList` | List | reads it | not one constant | [13] |
-| `AreaList.AreaObject` | DWORD | reads it | **NOT EXAMINED** |  |
-| `SpawnList` | List | reads it | not one constant | [13] |
-| `SpawnList.SpawnResRef` | CResRef | reads it | **NOT EXAMINED** |  |
-| `SpawnList.SpawnCR` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `TemplateResRef` | CResRef | reads it | **NOT EXAMINED** |  |
-| `Comment` | CExoString | reads it | **NOT EXAMINED** |  |
-| `PaletteID` | BYTE | reads it | **NOT EXAMINED** |  |
+| `Tag` | CExoString | **NOT EXAMINED** | the page does not say | [1] |
+| `LocalizedName` | CExoLocString | **NOT EXAMINED** | keeps `empty` | [2] |
+| `Active` | BYTE | **NOT EXAMINED** | keeps `1` | [3] |
+| `Reset` | BYTE | **NOT EXAMINED** | keeps `0` | [2] |
+| `ResetTime` | INT | **NOT EXAMINED** | keeps `60` | [2] |
+| `Respawns` | INT | **NOT EXAMINED** | keeps `0` | [2] |
+| `SpawnOption` | INT | **NOT EXAMINED** | keeps `0` | [2] |
+| `MaxCreatures` | INT | **NOT EXAMINED** | keeps `8` | [2] |
+| `RecCreatures` | INT | **NOT EXAMINED** | keeps `2` | [2] |
+| `PlayerOnly` | BYTE | **NOT EXAMINED** | keeps `0` | [2] |
+| `Faction` | DWORD | **NOT EXAMINED** | keeps `1` | [2] |
+| `DifficultyIndex` | INT | **NOT EXAMINED** | the page does not say | [4] |
+| `Difficulty` | INT | **NOT EXAMINED** | the page does not say | [4] |
+| `XPosition` | FLOAT | **NOT EXAMINED** | keeps `0.0` | [5] |
+| `YPosition` | FLOAT | **NOT EXAMINED** | keeps `0.0` | [5] |
+| `ZPosition` | FLOAT | **NOT EXAMINED** | keeps `0.0` | [5] |
+| `OnEntered` | CResRef | **NOT EXAMINED** | keeps `""` | [6] |
+| `OnExit` | CResRef | **NOT EXAMINED** | keeps `""` | [6] |
+| `OnHeartbeat` | CResRef | **NOT EXAMINED** | keeps `""` | [6] |
+| `OnExhausted` | CResRef | **NOT EXAMINED** | keeps `""` | [6] |
+| `OnUserDefined` | CResRef | **NOT EXAMINED** | keeps `""` | [6] |
+| `NumberSpawned` | INT | **NOT EXAMINED** | keeps `0` | [7] |
+| `HeartbeatDay` | DWORD | **NOT EXAMINED** | keeps `0` | [7] |
+| `HeartbeatTime` | DWORD | **NOT EXAMINED** | keeps `0` | [7] |
+| `LastSpawnDay` | DWORD | **NOT EXAMINED** | keeps `0` | [7] |
+| `LastSpawnTime` | DWORD | **NOT EXAMINED** | keeps `0` | [7] |
+| `LastEntered` | DWORD | **NOT EXAMINED** | keeps `2130706432` | [8] |
+| `LastLeft` | DWORD | **NOT EXAMINED** | keeps `2130706432` | [8] |
+| `Started` | BYTE | **NOT EXAMINED** | keeps `0` | [9] |
+| `Exhausted` | BYTE | **NOT EXAMINED** | keeps `0` | [9] |
+| `CurrentSpawns` | INT | **NOT EXAMINED** | keeps `0` | [7] |
+| `CustomScriptId` | INT | **NOT EXAMINED** | whatever the memory held | [10] |
+| `AreaListMaxSize` | INT | **NOT EXAMINED** | keeps `16` | [7] |
+| `SpawnPoolActive` | FLOAT | **NOT EXAMINED** | keeps `0.0` | [11] |
+| `AreaPoints` | FLOAT | **NOT EXAMINED** | whatever the memory held | [10] |
+| `Geometry` | List | **NOT EXAMINED** | not one constant | [12] |
+| `Geometry.X` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Geometry.Y` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Geometry.Z` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `CreatureList` | List | **NOT EXAMINED** | not one constant | [13] |
+| `CreatureList.ResRef` | CResRef | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `CreatureList.CR` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `CreatureList.SingleSpawn` | BYTE | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `SpawnPointList` | List | **NOT EXAMINED** | not one constant | [13] |
+| `SpawnPointList.X` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `SpawnPointList.Y` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `SpawnPointList.Z` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `SpawnPointList.Orientation` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `AreaList` | List | **NOT EXAMINED** | not one constant | [13] |
+| `AreaList.AreaObject` | DWORD | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `SpawnList` | List | **NOT EXAMINED** | not one constant | [13] |
+| `SpawnList.SpawnResRef` | CResRef | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `SpawnList.SpawnCR` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `TemplateResRef` | CResRef | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Comment` | CExoString | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `PaletteID` | BYTE | **NOT EXAMINED** | **NOT EXAMINED** |  |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 

@@ -3,76 +3,76 @@
 
 | Field | Type | Engine | When absent | Source |
 |---|---|---|---|---|
-| `Mod_ID` | VOID | reads it | **NOT EXAMINED** |  |
-| `Mod_Creator_ID` | INT | reads it | **NOT EXAMINED** |  |
-| `Mod_Version` | DWORD | reads it | **NOT EXAMINED** |  |
-| `Mod_Name` | CExoLocString | reads it | **NOT EXAMINED** |  |
-| `Mod_Description` | CExoLocString | reads it | **NOT EXAMINED** |  |
-| `Mod_Tag` | CExoString | reads it | stamps `""` | [1] |
-| `Mod_IsSaveGame` | BYTE | reads it | keeps `0` | [2] |
-| `Mod_IsNWMFile` | BYTE | reads it | keeps `0` | [2] |
-| `Mod_NWMResName` | CExoString | reads it | keeps `""` | [3] |
-| `Mod_StartMovie` | CResRef | reads it | stamps `""` | [4] |
-| `Mod_Entry_Area` | CResRef | reads it | **NOT EXAMINED** |  |
-| `Mod_Entry_X` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `Mod_Entry_Y` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `Mod_Entry_Z` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `Mod_Entry_Dir_X` | FLOAT | reads it | not one constant | [5] |
-| `Mod_Entry_Dir_Y` | FLOAT | reads it | not one constant | [5] |
-| `Mod_MinPerHour` | BYTE | reads it | stamps `0` | [6] |
-| `Mod_DawnHour` | BYTE | reads it | stamps `0` | [6] |
-| `Mod_DuskHour` | BYTE | reads it | stamps `0` | [6] |
-| `Mod_XPScale` | BYTE | reads it | stamps `10` | [7] |
-| `Mod_StartYear` | DWORD | reads it | stamps `1340` | [8] |
-| `Mod_StartMonth` | BYTE | reads it | stamps `6` | [8] |
-| `Mod_StartDay` | BYTE | reads it | stamps `1` | [8] |
-| `Mod_StartHour` | BYTE | reads it | stamps `23` | [8] |
-| `Mod_Transition` | DWORD | reads it | stamps `0` | [8] |
-| `Mod_StartMinute` | WORD | reads it | stamps `0` | [8] |
-| `Mod_StartSecond` | WORD | reads it | stamps `0` | [8] |
-| `Mod_StartMiliSec` | WORD | reads it | stamps `0` | [8] |
-| `Mod_PauseTime` | DWORD | reads it | stamps `0` | [8] |
-| `Mod_PauseDay` | DWORD | reads it | stamps `0` | [8] |
-| `Mod_Effect_NxtId` | DWORD64 | reads it | stamps `0` | [9] |
-| `Mod_NextCharId0` | DWORD | reads it | stamps `0` | [10] |
-| `Mod_NextCharId1` | DWORD | reads it | stamps `0` | [10] |
-| `Mod_NextObjId0` | DWORD | reads it | stamps `0` | [10] |
-| `Mod_NextObjId1` | DWORD | reads it | stamps `0` | [10] |
-| `Mod_Hak` | CExoString | reads it | **NOT EXAMINED** |  |
-| `Mod_OnHeartbeat` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnUsrDefined` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnModLoad` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnModStart` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnClientEntr` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnClientLeav` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnActvtItem` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnAcquirItem` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnUnAqreItem` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnPlrDeath` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnPlrDying` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnSpawnBtnDn` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnPlrRest` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnPlrLvlUp` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_OnEquipItem` | CResRef | reads it | stamps `""` | [11] |
-| `Mod_Expan_List` | List | reads it | **NOT EXAMINED** |  |
-| `Mod_Expan_List.Expansion_Name` | CExoLocString | reads it | stamps `empty` | [12] |
-| `Mod_Expan_List.Expansion_ID` | INT | reads it | stamps `0` | [12] |
-| `Mod_CutSceneList` | List | reads it | the page does not say | [13] |
-| `Mod_CutSceneList.CutScene_Name` | CResRef | reads it | stamps `""` | [12] |
-| `Mod_CutSceneList.CutScene_ID` | DWORD | reads it | stamps `0` | [12] |
-| `Mod_Area_list` | List | reads it | the page does not say | [13] |
-| `Mod_Area_list.Area_Name` | CResRef | reads it | stamps `""` | [14] |
-| `Mod_Area_list.ObjectId` | DWORD | reads it | stamps `2130706432` | [15] |
-| `Mod_PlayerList` | List | reads it | not one constant | [16] |
-| `Mod_PlayerList.Mod_CommntyName` | CExoString | reads it | stamps `""` | [12] |
-| `Mod_PlayerList.Mod_FirstName` | CExoLocString | reads it | stamps `empty` | [12] |
-| `Mod_PlayerList.Mod_LastName` | CExoLocString | reads it | stamps `empty` | [12] |
-| `Mod_PlayerList.Mod_IsPrimaryPlr` | BYTE | reads it | stamps `0` | [12] |
-| `Mod_Tokens` | List | reads it | not one constant | [17] |
-| `Mod_Tokens.Mod_TokensNumber` | DWORD | reads it | stamps `0` | [12] |
-| `Mod_Tokens.Mod_TokensValue` | CExoString | reads it | stamps `""` | [12] |
-| `SWVarTable` | Struct | reads it | not one constant | [18] |
-| `VarTable` | List | reads it | not one constant | [19] |
+| `Mod_ID` | VOID | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Mod_Creator_ID` | INT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Mod_Version` | DWORD | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Mod_Name` | CExoLocString | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Mod_Description` | CExoLocString | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Mod_Tag` | CExoString | **NOT EXAMINED** | stamps `""` | [1] |
+| `Mod_IsSaveGame` | BYTE | **NOT EXAMINED** | keeps `0` | [2] |
+| `Mod_IsNWMFile` | BYTE | **NOT EXAMINED** | keeps `0` | [2] |
+| `Mod_NWMResName` | CExoString | **NOT EXAMINED** | keeps `""` | [3] |
+| `Mod_StartMovie` | CResRef | **NOT EXAMINED** | stamps `""` | [4] |
+| `Mod_Entry_Area` | CResRef | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Mod_Entry_X` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Mod_Entry_Y` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Mod_Entry_Z` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Mod_Entry_Dir_X` | FLOAT | **NOT EXAMINED** | not one constant | [5] |
+| `Mod_Entry_Dir_Y` | FLOAT | **NOT EXAMINED** | not one constant | [5] |
+| `Mod_MinPerHour` | BYTE | **NOT EXAMINED** | stamps `0` | [6] |
+| `Mod_DawnHour` | BYTE | **NOT EXAMINED** | stamps `0` | [6] |
+| `Mod_DuskHour` | BYTE | **NOT EXAMINED** | stamps `0` | [6] |
+| `Mod_XPScale` | BYTE | **NOT EXAMINED** | stamps `10` | [7] |
+| `Mod_StartYear` | DWORD | **NOT EXAMINED** | stamps `1340` | [8] |
+| `Mod_StartMonth` | BYTE | **NOT EXAMINED** | stamps `6` | [8] |
+| `Mod_StartDay` | BYTE | **NOT EXAMINED** | stamps `1` | [8] |
+| `Mod_StartHour` | BYTE | **NOT EXAMINED** | stamps `23` | [8] |
+| `Mod_Transition` | DWORD | **NOT EXAMINED** | stamps `0` | [8] |
+| `Mod_StartMinute` | WORD | **NOT EXAMINED** | stamps `0` | [8] |
+| `Mod_StartSecond` | WORD | **NOT EXAMINED** | stamps `0` | [8] |
+| `Mod_StartMiliSec` | WORD | **NOT EXAMINED** | stamps `0` | [8] |
+| `Mod_PauseTime` | DWORD | **NOT EXAMINED** | stamps `0` | [8] |
+| `Mod_PauseDay` | DWORD | **NOT EXAMINED** | stamps `0` | [8] |
+| `Mod_Effect_NxtId` | DWORD64 | **NOT EXAMINED** | stamps `0` | [9] |
+| `Mod_NextCharId0` | DWORD | **NOT EXAMINED** | stamps `0` | [10] |
+| `Mod_NextCharId1` | DWORD | **NOT EXAMINED** | stamps `0` | [10] |
+| `Mod_NextObjId0` | DWORD | **NOT EXAMINED** | stamps `0` | [10] |
+| `Mod_NextObjId1` | DWORD | **NOT EXAMINED** | stamps `0` | [10] |
+| `Mod_Hak` | CExoString | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Mod_OnHeartbeat` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnUsrDefined` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnModLoad` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnModStart` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnClientEntr` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnClientLeav` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnActvtItem` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnAcquirItem` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnUnAqreItem` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnPlrDeath` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnPlrDying` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnSpawnBtnDn` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnPlrRest` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnPlrLvlUp` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_OnEquipItem` | CResRef | **NOT EXAMINED** | stamps `""` | [11] |
+| `Mod_Expan_List` | List | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Mod_Expan_List.Expansion_Name` | CExoLocString | **NOT EXAMINED** | stamps `empty` | [12] |
+| `Mod_Expan_List.Expansion_ID` | INT | **NOT EXAMINED** | stamps `0` | [12] |
+| `Mod_CutSceneList` | List | **NOT EXAMINED** | the page does not say | [13] |
+| `Mod_CutSceneList.CutScene_Name` | CResRef | **NOT EXAMINED** | stamps `""` | [12] |
+| `Mod_CutSceneList.CutScene_ID` | DWORD | **NOT EXAMINED** | stamps `0` | [12] |
+| `Mod_Area_list` | List | **NOT EXAMINED** | the page does not say | [13] |
+| `Mod_Area_list.Area_Name` | CResRef | **NOT EXAMINED** | stamps `""` | [14] |
+| `Mod_Area_list.ObjectId` | DWORD | **NOT EXAMINED** | stamps `2130706432` | [15] |
+| `Mod_PlayerList` | List | **NOT EXAMINED** | not one constant | [16] |
+| `Mod_PlayerList.Mod_CommntyName` | CExoString | **NOT EXAMINED** | stamps `""` | [12] |
+| `Mod_PlayerList.Mod_FirstName` | CExoLocString | **NOT EXAMINED** | stamps `empty` | [12] |
+| `Mod_PlayerList.Mod_LastName` | CExoLocString | **NOT EXAMINED** | stamps `empty` | [12] |
+| `Mod_PlayerList.Mod_IsPrimaryPlr` | BYTE | **NOT EXAMINED** | stamps `0` | [12] |
+| `Mod_Tokens` | List | **NOT EXAMINED** | not one constant | [17] |
+| `Mod_Tokens.Mod_TokensNumber` | DWORD | **NOT EXAMINED** | stamps `0` | [12] |
+| `Mod_Tokens.Mod_TokensValue` | CExoString | **NOT EXAMINED** | stamps `""` | [12] |
+| `SWVarTable` | Struct | **NOT EXAMINED** | not one constant | [18] |
+| `VarTable` | List | **NOT EXAMINED** | not one constant | [19] |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 

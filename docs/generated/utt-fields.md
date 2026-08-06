@@ -3,50 +3,50 @@
 
 | Field | Type | Engine | When absent | Source |
 |---|---|---|---|---|
-| `Tag` | CExoString | reads it | keeps `""` | [1] |
-| `LocalizedName` | CExoLocString | reads it | stamps `empty` | [1] |
-| `Faction` | DWORD | reads it | keeps `0` | [2] |
-| `Cursor` | BYTE | reads it | stamps `0` | [1] |
-| `KeyName` | CExoString | reads it | stamps `""` | [1] |
-| `PortraitId` | WORD | reads it | stamps `65535` | [3] |
-| `Portrait` | CResRef | reads it | stamps `""` | [3] |
-| `ScriptHeartbeat` | CResRef | reads it | keeps `"default"` | [4] |
-| `ScriptOnEnter` | CResRef | reads it | keeps `"default"` | [4] |
-| `ScriptOnExit` | CResRef | reads it | keeps `"default"` | [4] |
-| `ScriptUserDefine` | CResRef | reads it | keeps `"default"` | [4] |
-| `OnTrapTriggered` | CResRef | reads it | keeps `"default"` | [4] |
-| `OnDisarm` | CResRef | reads it | keeps `"default"` | [4] |
-| `OnClick` | CResRef | reads it | keeps `"default"` | [4] |
-| `TrapType` | BYTE | reads it | keeps `255` | [5] |
-| `TrapOneShot` | BYTE | reads it | keeps `1` | [6] |
-| `TrapDisarmable` | BYTE | reads it | stamps `0` | [7] |
-| `TrapDetectable` | BYTE | reads it | stamps `0` | [7] |
+| `Tag` | CExoString | **NOT EXAMINED** | keeps `""` | [1] |
+| `LocalizedName` | CExoLocString | **NOT EXAMINED** | stamps `empty` | [1] |
+| `Faction` | DWORD | **NOT EXAMINED** | keeps `0` | [2] |
+| `Cursor` | BYTE | **NOT EXAMINED** | stamps `0` | [1] |
+| `KeyName` | CExoString | **NOT EXAMINED** | stamps `""` | [1] |
+| `PortraitId` | WORD | **NOT EXAMINED** | stamps `65535` | [3] |
+| `Portrait` | CResRef | **NOT EXAMINED** | stamps `""` | [3] |
+| `ScriptHeartbeat` | CResRef | **NOT EXAMINED** | keeps `"default"` | [4] |
+| `ScriptOnEnter` | CResRef | **NOT EXAMINED** | keeps `"default"` | [4] |
+| `ScriptOnExit` | CResRef | **NOT EXAMINED** | keeps `"default"` | [4] |
+| `ScriptUserDefine` | CResRef | **NOT EXAMINED** | keeps `"default"` | [4] |
+| `OnTrapTriggered` | CResRef | **NOT EXAMINED** | keeps `"default"` | [4] |
+| `OnDisarm` | CResRef | **NOT EXAMINED** | keeps `"default"` | [4] |
+| `OnClick` | CResRef | **NOT EXAMINED** | keeps `"default"` | [4] |
+| `TrapType` | BYTE | **NOT EXAMINED** | keeps `255` | [5] |
+| `TrapOneShot` | BYTE | **NOT EXAMINED** | keeps `1` | [6] |
+| `TrapDisarmable` | BYTE | **NOT EXAMINED** | stamps `0` | [7] |
+| `TrapDetectable` | BYTE | **NOT EXAMINED** | stamps `0` | [7] |
 | `LinkedTo` | CExoString | never reads it: utt.md: LoadTriggers re-reads this straight off the .git instance struct after the template load, with no found-flag check at the overlay site unlike Geometry beside it, and a .utt blueprint only ever reaches LoadTrigger through that branch | **NOT EXAMINED** |  |
 | `LinkedToFlags` | BYTE | never reads it: utt.md: LoadTriggers re-reads this straight off the .git instance struct after the template load, with no found-flag check at the overlay site unlike Geometry beside it, and a .utt blueprint only ever reaches LoadTrigger through that branch | **NOT EXAMINED** |  |
 | `LinkedToModule` | CResRef | never reads it: utt.md: LoadTriggers re-reads this straight off the .git instance struct after the template load, with no found-flag check at the overlay site unlike Geometry beside it, and a .utt blueprint only ever reaches LoadTrigger through that branch | **NOT EXAMINED** |  |
-| `AutoRemoveKey` | BYTE | reads it | keeps `0` | [2] |
+| `AutoRemoveKey` | BYTE | **NOT EXAMINED** | keeps `0` | [2] |
 | `TransitionDestin` | CExoLocString | never reads it: utt.md: LoadTriggers re-reads this straight off the .git instance struct after the template load, with no found-flag check at the overlay site unlike Geometry beside it, and a .utt blueprint only ever reaches LoadTrigger through that branch | **NOT EXAMINED** |  |
-| `Type` | INT | reads it | stamps `0` | [1] |
-| `HighlightHeight` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `LoadScreenID` | WORD | reads it | stamps `0` | [1] |
-| `SetByPlayerParty` | BYTE | reads it | stamps `0` | [1] |
-| `CreatorId` | DWORD | reads it | stamps `2130706432` | [8] |
-| `XPosition` | FLOAT | reads it | not one constant | [9] |
-| `YPosition` | FLOAT | reads it | not one constant | [9] |
-| `ZPosition` | FLOAT | reads it | not one constant | [9] |
-| `XOrientation` | FLOAT | reads it | not one constant | [9] |
-| `YOrientation` | FLOAT | reads it | not one constant | [9] |
-| `ZOrientation` | FLOAT | reads it | not one constant | [9] |
-| `Geometry` | List | reads it | not one constant | [10] |
-| `Geometry.PointX` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `Geometry.PointY` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `Geometry.PointZ` | FLOAT | reads it | **NOT EXAMINED** |  |
-| `TemplateResRef` | CResRef | reads it | **NOT EXAMINED** |  |
-| `Comment` | CExoString | reads it | **NOT EXAMINED** |  |
-| `PaletteID` | BYTE | reads it | **NOT EXAMINED** |  |
-| `TrapDetectDC` | BYTE | reads it | stamps `0` | [1] |
-| `DisarmDC` | BYTE | reads it | stamps `0` | [1] |
-| `TrapFlag` | BYTE | reads it | stamps `0` | [1] |
+| `Type` | INT | **NOT EXAMINED** | stamps `0` | [1] |
+| `HighlightHeight` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `LoadScreenID` | WORD | **NOT EXAMINED** | stamps `0` | [1] |
+| `SetByPlayerParty` | BYTE | **NOT EXAMINED** | stamps `0` | [1] |
+| `CreatorId` | DWORD | **NOT EXAMINED** | stamps `2130706432` | [8] |
+| `XPosition` | FLOAT | **NOT EXAMINED** | not one constant | [9] |
+| `YPosition` | FLOAT | **NOT EXAMINED** | not one constant | [9] |
+| `ZPosition` | FLOAT | **NOT EXAMINED** | not one constant | [9] |
+| `XOrientation` | FLOAT | **NOT EXAMINED** | not one constant | [9] |
+| `YOrientation` | FLOAT | **NOT EXAMINED** | not one constant | [9] |
+| `ZOrientation` | FLOAT | **NOT EXAMINED** | not one constant | [9] |
+| `Geometry` | List | **NOT EXAMINED** | not one constant | [10] |
+| `Geometry.PointX` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Geometry.PointY` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Geometry.PointZ` | FLOAT | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `TemplateResRef` | CResRef | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `Comment` | CExoString | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `PaletteID` | BYTE | **NOT EXAMINED** | **NOT EXAMINED** |  |
+| `TrapDetectDC` | BYTE | **NOT EXAMINED** | stamps `0` | [1] |
+| `DisarmDC` | BYTE | **NOT EXAMINED** | stamps `0` | [1] |
+| `TrapFlag` | BYTE | **NOT EXAMINED** | stamps `0` | [1] |
 | `PartyRequired` | BYTE | never reads it: utt.md: read by nothing on the trigger path | not one constant | [11] |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.

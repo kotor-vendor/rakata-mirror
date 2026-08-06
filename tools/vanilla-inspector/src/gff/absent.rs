@@ -25,7 +25,7 @@ use std::path::Path;
 
 use rakata_core::{ResRef, ResourceType};
 use rakata_formats::gff_compare::{AbsenceCensus, SchemaShape};
-use rakata_formats::gff_schema::{walk, AbsentDefault, FieldLife, GffSchema};
+use rakata_formats::gff_schema::{walk, AbsentDefault, GffSchema};
 use rakata_formats::{read_gff_from_bytes, GffStruct};
 use rakata_generics::coverage;
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
@@ -130,7 +130,7 @@ fn classify<T: GffSchema>(
     };
 
     for entry in walk(T::schema()) {
-        if !matches!(entry.field.life, FieldLife::Live) {
+        if entry.field.life.is_dead() {
             continue;
         }
         let (bucket, tally) = match entry.field.absent {

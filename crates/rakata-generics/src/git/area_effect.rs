@@ -248,7 +248,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Tag",
         expected_type: GffType::String,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), "git.md: the area-of-effect table gives this field's load default directly"),
         children: None,
@@ -257,7 +257,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "AreaEffectId",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to"),
         children: None,
@@ -266,7 +266,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SpellId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to"),
         children: None,
@@ -275,7 +275,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SpellSaveDC",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to"),
         children: None,
@@ -284,7 +284,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "SpellLevel",
         expected_type: GffType::Int32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), "git.md: the area-of-effect table gives this field's load default directly"),
         children: None,
@@ -293,7 +293,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "MetaMagicType",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "git.md: the area-of-effect table gives this field's load default directly"),
         children: None,
@@ -302,7 +302,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Shape",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "git.md: the area-of-effect table gives this field's load default directly"),
         children: None,
@@ -311,7 +311,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Radius",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("git.md: read and written only under the matching Shape, so a file with the other shape never reaches this read at all"),
         children: None,
@@ -320,7 +320,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Length",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("git.md: read and written only under the matching Shape, so a file with the other shape never reaches this read at all"),
         children: None,
@@ -329,7 +329,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Width",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("git.md: read and written only under the matching Shape, so a file with the other shape never reaches this read at all"),
         children: None,
@@ -338,7 +338,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "CreatorId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to"),
         children: None,
@@ -347,7 +347,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LinkedToObject",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to"),
         children: None,
@@ -356,7 +356,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LastEntered",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to"),
         children: None,
@@ -365,7 +365,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LastLeft",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to"),
         children: None,
@@ -374,7 +374,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "Duration",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "git.md: the area-of-effect table gives this field's load default directly"),
         children: None,
@@ -383,7 +383,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "DurationType",
         expected_type: GffType::UInt8,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), "git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to"),
         children: None,
@@ -392,7 +392,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LastHrtbtDay",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "git.md: the area-of-effect table gives this field's load default directly"),
         children: None,
@@ -401,7 +401,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "LastHrtbtTime",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), "git.md: the area-of-effect table gives this field's load default directly"),
         children: None,
@@ -462,7 +462,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "ObjectId",
         expected_type: GffType::UInt32,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt32(0x7F00_0000),
@@ -474,7 +474,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OrientationX",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("git.md: normalized on load, falling back to (0, 1, 0) when the vector's squared magnitude is negligibly small, so the stored component is not what the object keeps"),
         children: None,
@@ -483,7 +483,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OrientationY",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("git.md: normalized on load, falling back to (0, 1, 0) when the vector's squared magnitude is negligibly small, so the stored component is not what the object keeps"),
         children: None,
@@ -492,7 +492,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "OrientationZ",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant("git.md: normalized on load, falling back to (0, 1, 0) when the vector's squared magnitude is negligibly small, so the stored component is not what the object keeps"),
         children: None,
@@ -501,7 +501,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PositionX",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "git.md: the area-of-effect table gives this field's load default directly"),
         children: None,
@@ -510,7 +510,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PositionY",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "git.md: the area-of-effect table gives this field's load default directly"),
         children: None,
@@ -519,7 +519,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
     FieldSchema {
         label: "PositionZ",
         expected_type: GffType::Single,
-        life: FieldLife::Live,
+        life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), "git.md: the area-of-effect table gives this field's load default directly"),
         children: None,

@@ -69,9 +69,17 @@ When the engine stores a module, it also rewrites the whole-session faction tabl
 
 The active module's IFO carries the party roster in `Mod_PlayerList`: one full creature snapshot per member, written by `SavePlayers` (structure in [IFO](../formats/gff/ifo.md)).
 
-Between modules the party can also live in a transient `pifo` (party-info) file: a GFF tagged `IFO `, written to the working directory by `StorePlayerCharacters` with the same `Mod_PlayerList`-of-creatures shape as a module roster. When it packs the party, `StorePlayerCharacters` stamps each player with the roster slot it was written to. `LoadCharacterFromIFO` normally reads a slot from the module's `Module` IFO, but the sentinel index `0xffffffff` switches it to `pifo` and reads back each player's stamped slot. That is how the party crosses a module boundary: staged to `pifo` on the way out, restored from it on the way in (before the destination module's roster exists), then rebuilt by `CreateParty`. The one call site that passes the sentinel is `LoadCharacterStart`; the module-roster path passes a real slot index instead.
+Between modules the party can also live in a transient `pifo` (party-info) file: a GFF tagged `IFO `, written to the working directory by `StorePlayerCharacters` with the same `Mod_PlayerList`-of-creatures shape as a module roster. Each player is stamped with the roster slot it was written to.
 
-The engine can also write the primary player character as a standalone `Player` file in the `BIC ` character format (a `SaveCreature` snapshot behind a small header, written by `SavePrimaryPlayerInfo`; the format is Aurora's character record, also used by character generation and transport). That path is gated behind a global flag and does not run for ordinary single-player saves, so do not rely on a `Player.bic` being present. There is no matching `.bic` reader: on load, the primary player is pulled from the module roster (`LoadPrimaryPlayer` takes the module's primary-player index and hands off to `LoadCharacterFinish`), and any `Player` record is consumed through the same `Mod_PlayerList` creature-load path as a roster member, keyed by `ObjectId`. Don't confuse this with the unrelated `PC` file covered [below](#the-stray-pc-file-a-party-leader-swap-artifact-not-a-save-artifact) -- different format, different trigger, different purpose; they only share the same underlying `SaveCreature` serializer.
+**The sentinel index `0xffffffff` is what selects `pifo`.** `LoadCharacterFromIFO` normally reads a slot out of the module's own `Module` IFO; that sentinel switches it to `pifo` and reads back each player's stamped slot. Its one call site is `LoadCharacterStart`, and the module-roster path passes a real slot index instead.
+
+So the party crosses a module boundary staged to `pifo` on the way out, restored from it on the way in before the destination module's roster exists, then rebuilt by `CreateParty`.
+
+**Do not rely on a `Player.bic` being present.** The engine can write the primary player as a standalone `Player` file in the `BIC ` character format, a `SaveCreature` snapshot behind a small header written by `SavePrimaryPlayerInfo`, but that path is gated behind a global flag and does not run for ordinary single-player saves.
+
+**There is no matching `.bic` reader.** On load the primary player comes from the module roster: `LoadPrimaryPlayer` takes the module's primary-player index and hands off to `LoadCharacterFinish`. Any `Player` record is consumed through the same `Mod_PlayerList` creature-load path as a roster member, keyed by `ObjectId`.
+
+This is not the [`PC` file](#the-stray-pc-file-a-party-leader-swap-artifact-not-a-save-artifact) below. Different format, different trigger, different purpose; the two share only the `SaveCreature` serializer.
 
 ### The companion pool and the shared inventory
 
@@ -149,7 +157,12 @@ The `RSV` and `SAV` types are treated identically for the load-bar stall event: 
 > [!IMPORTANT]
 > `is_nwm_file` is **not** affected by whether a module loaded as `RSV` or `SAV`. It comes from one place only: the module's own `Mod_IsNWMFile` IFO field, read the same way regardless of resource type (see the [NWM note](#what-a-per-module-erf-holds) above). ARE loading is unconditional too -- the area object always demands its `ARE` resource as the first step of loading, with no code path that skips it for any resource type. A hand-staged `.rsv` still needs a valid `ARE` to load successfully; it cannot get by on `IFO` and `GIT` alone.
 
-**During save size estimation.** `SetEstimatedSaveSize` walks every file in `GAMEINPROGRESS`, maps each extension to its resource type, and estimates the eventual archive size. The padding isn't type-keyed the way it might sound: any file that fails to open (regardless of its type) gets a flat 2.5 MB stand-in size rather than being skipped. Separately, once every file is summed, the estimate gets one more flat 2.5 MB added on top -- but only when the type of the module currently being loaded is something *other* than `RSV` or `SAV`; loading from either of those is exempt from that particular top-up. An empty `GAMEINPROGRESS` directory skips both of these and uses a fixed 3.75 MB baseline instead. The whole total is then scaled up by roughly 11% before being stored as the estimate.
+**During save size estimation.** `SetEstimatedSaveSize` walks every file in `GAMEINPROGRESS`, maps each extension to its resource type, and estimates the eventual archive size. Four rules apply, and the padding is not type-keyed the way it sounds:
+
+- A file that fails to open gets a flat 2.5 MB stand-in, whatever its type, rather than being skipped.
+- Once every file is summed, a further flat 2.5 MB is added, **but only when the module currently loading is neither `RSV` nor `SAV`.** Loading from either is exempt from that top-up.
+- An empty `GAMEINPROGRESS` skips both and uses a fixed 3.75 MB baseline.
+- The total is then scaled up by roughly 11% before being stored.
 
 **To packaging.** When a save is committed, `StallEventSaveGame` (manual / quicksave) or `DoPCAutosave` calls `CERFFile::ImportFiles` to sweep the entire `GAMEINPROGRESS` directory into `SAVEGAME.sav`. The `.rsv` files land inside the archive as nested ERF resources, keyed by module resref under resource type `2057` (`sav`). A staged `.rsv` is indistinguishable from an engine-written one inside the archive. The `.rsv` extension is the working format; the archive uses the `sav` type. A tool that reads `SAVEGAME.sav` never sees the `.rsv` extension at all: it sees nested ERF resources, and their on-disk origin as `.rsv` files is an implementation detail of the staging directory.
 

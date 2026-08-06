@@ -70,6 +70,8 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 
 **The edge block has exactly one record per `-1` adjacency slot.** That holds in every walkmesh in `chitin.key` that carries adjacency data, with no exception, and every edge `index` field points inside the adjacency slot space. So the block is not a free-standing list: it is an annotation on precisely the edges where the mesh stops, saying which room lies beyond each one.
 
+##### Perimeters
+
 > [!IMPORTANT]
 > **A perimeter is a run of edges, and the array holds where each run ends**
 > The block is not a list of things. It is a partition of the edge block: perimeter *i* covers the edges from the previous entry up to but not including its own value, and the first covers everything before entry zero.
@@ -79,6 +81,8 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 > Each run is most likely one closed boundary loop, an outer perimeter plus a hole for each additional entry. *(Provenance: **inferred** -- the bytes establish the partition, not the geometry.)*
 >
 > **The block's length is not free.** The last entry must equal `edge_count`, so a mesh whose edges you have laid out already determines its own final perimeter value.
+
+##### Face ordering and `adjacency_count`
 
 > [!IMPORTANT]
 > **Walkable faces come first in the face array, and the adjacency index space depends on it**
@@ -101,6 +105,8 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 > An edge record's `index` field indexes the same space and is **unique within a file** in every mesh carrying them, so it names one specific boundary edge rather than repeating. Its `transition` is `-1` in most entries and a small non-negative room index in the rest.
 >
 > The bounds check is confirmed at the instruction level rather than inferred from file structure: the engine's adjacency lookup bounds-checks its entry against `face_count` while indexing an array sized by `adjacency_count`. Its caller separately checks a different index against `face_count` before indexing a `face_count`-sized array, which is correct, so this is one specific routine checking the wrong count rather than a general confusion about which count governs what.
+
+##### Transitions
 
 > [!WARNING]
 > **A non-sentinel `transition` is used as a room index with no bounds check**

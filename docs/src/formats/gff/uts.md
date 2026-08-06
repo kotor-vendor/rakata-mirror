@@ -30,7 +30,7 @@ Then every label the schema declares, generated from the schema itself. [How to 
 
 *Read from `CSWSSoundObject::Load` at `0x005c9040` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
-Sound Objects represent one of the most streamlined parsers in the engine. They completely lack script triggers and rely almost entirely on mathematically calculating randomized positional matrices and variations natively.
+A sound object has no script hooks. Everything it does comes from playback scalars and the randomised placement the `Positional` and `Random*` fields drive.
 
 #### Structural Load Phasing
 
@@ -44,11 +44,35 @@ Sound Objects represent one of the most streamlined parsers in the engine. They 
 | Engine Rule | Runtime Behavior |
 |---|---|
 | **Generated Type Truncation** | The engine reads `GeneratedType` as a massive 32-bit integer from the file, but forcefully truncates it and stores only the bottom single byte in memory. Setting this number astronomically high physically corrupts the expected generator type. |
-| **Constructor Defaults** | If fields are missing from the `.uts` binary, the engine physically relies on its internal C++ constructor to populate default values, completely avoiding hardcoded literal checks during parse time. Nearly every playback-tuning scalar (`Active`, `Positional`, `Looping`, `Volume`, `VolumeVrtn`, `Times`, `PitchVariation`, `Hours`, `GeneratedType`, `Interval`, `IntervalVrtn`, `MinDistance`, `MaxDistance`, `Continuous`, `Random`, `FixedVariance`, `RandomPosition`, `RandomRangeX`, `RandomRangeY`) actually falls back to whatever value the object already holds, not a fixed literal -- a freshly constructed sound object starts at `Active=1`, `Positional=1`, `Looping=0`, `Volume=127`, `VolumeVrtn=0`, `Times=3`, `PitchVariation=0.0`, `Hours=0`, `GeneratedType=0`, `Interval=0`, `IntervalVrtn=0`, `MinDistance=10.0`, `MaxDistance=20.0`, `Continuous=0`, `Random=0`, `FixedVariance=1.0`, `RandomPosition=0`, `RandomRangeX=0.0`, `RandomRangeY=0.0`. `Tag` follows the identical mechanism: the read's own fallback argument is the object's current tag, which starts as an empty string on a freshly constructed sound object, and the result is unconditionally re-applied through `SetTag` either way. |
-| **Position Defaults to the Origin** | `XPosition`/`YPosition`/`ZPosition` are the one trio in `Load` that falls back to a fixed literal (`0.0` each) instead of the constructor's carried-over value, and the result is applied through `SetPosition` unconditionally regardless of source. This is the read that "Spatial Loading Context" below refers to: for a sound placed via the area's `.git` layout, the `.git` instance's own position values win in practice, so a `.uts` blueprint's `0.0` fallback only surfaces for a sound opened outside that placement path. |
-| **Spatial Loading Context** | When loaded globally via a static map (`CSWSArea::LoadSounds`), the engine skips reading positional coordinates from the `.uts` file entirely and strictly enforces the `XPosition` / `YPosition` / `ZPosition` coordinates defined in the area's `.git` file. A sound instance carries no orientation; it uses `Positional` / `RandomPosition` flags plus `RandomRangeX` / `RandomRangeY` for placement. |
-| **Silent Sound Lists** | When pulling the list of sounds, the engine actively ignores missing entries. It only pushes a sound struct into playable memory if the file actually provided a valid `Sound` reference string. |
-| **Return-Value Fragility** | The loader's return value doubles as the found-flag of whichever field it happened to read last: either the final `Sound` resref in the `Sounds` list, or the object's `ZPosition` if the list was absent or empty. The area-level save loader deletes the sound object outright if that flag comes back false. A vanilla sound object always carries a `ZPosition`, so this never bites real saves, but a hand-authored `.git` sound entry lacking both a populated `Sounds` list and a `ZPosition` would be silently dropped on load. |
+| **Spatial Loading Context** | Loaded through the area's static map (`CSWSArea::LoadSounds`), the engine skips the `.uts` coordinates and takes `XPosition`/`YPosition`/`ZPosition` from the `.git`. A sound carries no orientation; placement comes from the `Positional`/`RandomPosition` flags plus `RandomRangeX`/`RandomRangeY`. |
+| **Silent Sound Lists** | An entry is pushed into playable memory only where the file supplied a `Sound` resref. Missing entries are ignored rather than erroring. |
+
+##### Almost every scalar carries over rather than defaulting to a literal
+
+An absent field falls back to whatever the object already holds, so the constructor supplies the value rather than the read site:
+
+| Field | Constructed | Field | Constructed |
+|---|---|---|---|
+| `Active` | `1` | `Interval` | `0` |
+| `Positional` | `1` | `IntervalVrtn` | `0` |
+| `Looping` | `0` | `MinDistance` | `10.0` |
+| `Volume` | `127` | `MaxDistance` | `20.0` |
+| `VolumeVrtn` | `0` | `Continuous` | `0` |
+| `Times` | `3` | `Random` | `0` |
+| `PitchVariation` | `0.0` | `FixedVariance` | `1.0` |
+| `Hours` | `0` | `RandomPosition` | `0` |
+| `GeneratedType` | `0` | `RandomRangeX` | `0.0` |
+| | | `RandomRangeY` | `0.0` |
+
+`Tag` works the same way, starting empty, and its result is re-applied through `SetTag` either way.
+
+**Position is the exception.** `XPosition`, `YPosition` and `ZPosition` fall back to a fixed literal `0.0` rather than the carried-over value, applied through `SetPosition` unconditionally. For a sound placed through a `.git` the instance's own values win, so that `0.0` surfaces only for a sound opened outside the placement path.
+
+##### The return value is whichever field was read last
+
+`Load` returns the found-flag of its last read: the final `Sound` resref in the `Sounds` list, or `ZPosition` where the list was absent or empty. **The area-level save loader deletes the sound object outright when that flag comes back false.**
+
+A vanilla sound always carries a `ZPosition`, so this never bites real saves. A hand-authored `.git` sound entry with neither a populated `Sounds` list nor a `ZPosition` is silently dropped on load.
 
 #### Legacy & Ignored Data
 

@@ -148,6 +148,8 @@ Confirmed uniformly across all ten `CSWSArea::Load*` dispatchers on this page (`
 
 `ObjectId` isn't read by any of the per-type field loaders (`LoadDoor`, `LoadPlaceable`, `LoadTrigger`, the sound/store/encounter/item loaders, `LoadWaypoint`). It's read exactly once per element, by the *area-level list dispatcher* (`CSWSArea::LoadDoors`, `LoadPlaceables`, `LoadTriggers`, `LoadSounds`, `LoadStores`, `LoadEncounters`, `LoadItems`, `LoadWaypoints`, `LoadAreaEffects`), before that dispatcher branches into the static-template path or the full-instance path. Every one of these nine dispatchers uses the identical default: `0x7F000000` (`OBJECT_INVALID`). Since the read happens once, ahead of the branch, and both branches receive the same already-assigned id, there is no static-versus-saved distinction for this field anywhere in the engine -- one default covers every list, in both forms.
 
+##### Creatures are the exception
+
 **On a static creature placement `ObjectId` is dead, not defaulted.** `CSWSArea::LoadCreatures` branches on `UseTemplates` *before* touching the field rather than after, and the two branches differ in kind.
 
 The save branch reads it like every other type, `CResGFF::ReadFieldDWORD(..., "ObjectId", ..., 0x7F000000)`, so an absent field genuinely defaults there.
@@ -258,7 +260,9 @@ The minimap's explored-so-far state. It is the one struct here a save editor has
 
 The measurements below come from the `AreaMap` structs in a save corpus of the committed fixture folders plus a local backup set, read with a GFF navigator written for the purpose. The install is modded, so nothing here describes BioWare's own content -- but every result is structural or arithmetic and transfers regardless.
 
-**Size.** `AreaMapDataSize` carries no information the other two fields do not:
+##### Size
+
+`AreaMapDataSize` carries no information the other two fields do not:
 
 ```text
 size_in_bytes = 4 * ceil( (ResX + 1) * (ResY + 1) / 32 )
@@ -266,11 +270,17 @@ size_in_bytes = 4 * ceil( (ResX + 1) * (ResY + 1) / 32 )
 
 That reproduces the declared size in all 962 instances across all ten resolution pairs present, and the declared size equals the blob's actual length in every one. The four nearest alternative formulas were run on the same data as controls and matched five, three, one and one of the ten pairs, so this is not a formula that fits because many would.
 
-**Grid.** The cells are **`(ResX + 1)` by `(ResY + 1)`**, one bit each. The two fields are not the cell counts, and a reader sizing from `ResX * ResY` is short by a full row and a full column and mis-indexes everything after the first row. Three independent things say so: the size formula above, the fact that 397 partly-explored blobs carry set bits past index `ResX * ResY` while **none** carries one past `(ResX+1) * (ResY+1)`, and the degenerate `1x1` areas, where four declared cells sit in thirty-two bits of storage and every non-saturated value puts all its set bits inside the low four positions.
+##### Grid
 
-**Bit order and axis.** Bit `n` is `blob[n >> 3] >> (n & 7) & 1`, and cell `(col, row)` is bit `row * (ResX + 1) + col`. Byte-sequential, least significant bit first, row-major.
+The cells are **`(ResX + 1)` by `(ResY + 1)`**, one bit each. The two fields are not the cell counts, and a reader sizing from `ResX * ResY` is short by a full row and a full column and mis-indexes everything after the first row. Three independent things say so: the size formula above, the fact that 397 partly-explored blobs carry set bits past index `ResX * ResY` while **none** carries one past `(ResX+1) * (ResY+1)`, and the degenerate `1x1` areas, where four declared cells sit in thirty-two bits of storage and every non-saturated value puts all its set bits inside the low four positions.
+
+##### Bit order and axis
+
+Bit `n` is `blob[n >> 3] >> (n & 7) & 1`, and cell `(col, row)` is bit `row * (ResX + 1) + col`. Byte-sequential, least significant bit first, row-major.
 
 That is settled by geometry rather than by arithmetic. Reshaping a partly-explored map row-major produces a single connected region, a corridor opening into a chamber; column-major produces noise with no connected structure. The strongest single case is a one-bit difference between two consecutive saves of the same area, which lands exactly on the ragged edge of the already-explored region and fills a one-cell notch. Under any other reading that bit falls in open space away from the frontier. Most-significant-bit-first was tested too and is worse rather than better, pushing more blobs past the cell count.
+
+##### Growth
 
 Exploration is append-only: no consecutive pair of saves in the same area anywhere in the corpus loses a set bit, and the pairs that differ at all only ever gain them.
 

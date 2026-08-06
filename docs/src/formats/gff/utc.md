@@ -119,7 +119,9 @@ Seven of the fields above look like round-trip state but are strictly one-way: `
 
 So editing any of these five totals in a save changes nothing; the engine derives the real numbers from the inputs in the right-hand column. The totals exist as convenience snapshots for external tooling, and no state is actually lost.
 
-`refbonus`/`willbonus`/`fortbonus` -- the raw permanent-bonus bytes that do round-trip -- each construct to `0` on `CSWSCreatureStats`, and an absent one on a template load simply carries that `0` over unconditionally, same idiom as `ForcePoints`/`Experience` above.
+###### The permanent-bonus bytes
+
+`refbonus`, `willbonus` and `fortbonus` are the raw bytes that do round-trip. Each constructs to `0` on `CSWSCreatureStats`, and an absent one on a template load simply carries that `0` over unconditionally, same idiom as `ForcePoints`/`Experience` above.
 
 A corpus scan turns up capitalized variants of these labels -- `FortBonus`, `RefBonus`, `WillBonus` -- in a handful of `.utc` files, always holding `0`. These are dead by construction, not merely dead in practice: [GFF field-label lookup is case-sensitive](index.md), and the only literal strings `ReadStatsFromGff` ever constructs to search for are the lowercase `fortbonus`/`refbonus`/`willbonus` already documented above. A capitalized variant simply never matches during the field-lookup pass; it isn't found, read, discarded, or compared against anything. The same applies to `SubRace` versus the modeled `Subrace` -- the engine only ever looks up `Subrace`, so a `SubRace`-spelled field is unreachable regardless of what value it holds.
 
@@ -232,23 +234,37 @@ Four need a qualifier:
 | `WalkRate` | Its own default is the object's current `movement_rate`, separate from the `MovementRate`-falls-back-to-`WalkRate` rule above. |
 | `Portrait` | Reached only conditionally; see `PortraitId` below. |
 
-**`SoundSetFile` is not a resref.** It reads with `ReadFieldWORD` as a `soundset.2da` row index, and it lives on the owning `CSWSCreature` rather than `CSWSCreatureStats`, matching the class boundary above. It constructs to `-1` (`0xFFFF` as a WORD), the same "nothing assigned" sentinel as the WORD-indexed `PortraitId` and `FactionID`, not the `0x7F000000` object-reference sentinel used elsewhere on this page.
+###### `SoundSetFile`
 
-**`SkillPoints` is read twice, at two struct scopes**, so a typed view needs both: once flat on the top-level struct, and once per entry inside `LvlStatList` under the same label.
+**It is not a resref.** It reads with `ReadFieldWORD` as a `soundset.2da` row index, and it lives on the owning `CSWSCreature` rather than `CSWSCreatureStats`, matching the class boundary above. It constructs to `-1` (`0xFFFF` as a WORD), the same "nothing assigned" sentinel as the WORD-indexed `PortraitId` and `FactionID`, not the `0x7F000000` object-reference sentinel used elsewhere on this page.
+
+###### `SkillPoints`
+
+**It is read twice, at two struct scopes**, so a typed view needs both: once flat on the top-level struct, and once per entry inside `LvlStatList` under the same label.
 
 Both construct to `0`, by different mechanisms. The flat read is the ordinary idiom, defaulting to the top-level member's own constructed value. **The per-entry read borrows that same top-level member** rather than the freshly-built level-up record's own field, because the loop runs before the flat read while the top-level member still holds its constructed value.
 
 The level-up record's field independently constructs to `0` too, so nothing diverges in practice. The mechanism does: a sibling's value stands in for its own, which nothing else on this page does.
 
-**Naming corrections worth recording precisely.** The color fields are underscored (`Color_Skin`, not `ColorSkin`), and the type field is `Phenotype`, not `PhenoType`. `SubraceName` does not exist as a GFF label at all -- the two real, distinct labels are `Subrace` (the free-text name) and `SubraceIndex` (the numeric id).
+###### Naming corrections
 
-**`FirstName`/`LastName` do NOT carry over -- they're an unconditional blank stamp, unlike the structurally identical `Description` field a few lines away.** `Description`'s fallback is the object's own current value (`&this->description`); `FirstName` and `LastName` are each read against a freshly default-constructed, empty localized string instead, with no reference to the object's prior name at all. An absent `FirstName`/`LastName` unconditionally overwrites whatever name the object held with an empty one -- it does not leave a prior name in place, the way `Description` (and nearly everything else on this page) does.
+The colour fields are underscored (`Color_Skin`, not `ColorSkin`), and the type field is `Phenotype`, not `PhenoType`. `SubraceName` does not exist as a GFF label at all -- the two real, distinct labels are `Subrace` (the free-text name) and `SubraceIndex` (the numeric id).
 
-**`Plot` has an undocumented legacy-label fallback, the same shape as `MovementRate`->`WalkRate`.** The loader first tries a field literally named `Invulnerable`; only if that's absent does it fall back to trying `Plot` by name. Either way the result lands in the same `plot` member, written unconditionally, with a final fallback (if neither label is present) of the object's own prior `plot` value. `Invulnerable` is a real, distinct GFF label -- the same one already documented as read by `LoadDoor`/`LoadPlaceable` for their own objects -- and it takes priority over `Plot` for creatures specifically.
+###### `FirstName` and `LastName`
 
-**`NotReorienting` round-trips through a polarity inversion, not a bug.** The GFF-visible field is the logical negation of the internal `reorienting` member on both read and write; the double negation cancels out algebraically, so this isn't a defect, just worth knowing if you're ever comparing the label's sense to the internal state directly.
+**Neither carries over. Both are an unconditional blank stamp**, unlike the structurally identical `Description` a few lines away. `Description`'s fallback is the object's own current value (`&this->description`); `FirstName` and `LastName` are each read against a freshly default-constructed, empty localized string instead, with no reference to the object's prior name at all. An absent `FirstName`/`LastName` unconditionally overwrites whatever name the object held with an empty one -- it does not leave a prior name in place, the way `Description` (and nearly everything else on this page) does.
 
-**`PortraitId` uses a literal sentinel default of `0xFFFF`, not a carry-over.** Unlike most fields on this page, `PortraitId`'s fallback is a fresh literal, not the object's current value. `0xFFFF` fails the same `< 0xFFFE` check documented for the explicit `0xFFFE` sentinel, so an absent `PortraitId` behaves identically to writing `0xFFFE` explicitly -- both route to the `Portrait`-resref path, which itself carries over the object's current value when absent.
+###### `Plot` and `Invulnerable`
+
+**`Plot` has an undocumented legacy-label fallback**, the same shape as `MovementRate` to `WalkRate`. The loader first tries a field literally named `Invulnerable`; only if that's absent does it fall back to trying `Plot` by name. Either way the result lands in the same `plot` member, written unconditionally, with a final fallback (if neither label is present) of the object's own prior `plot` value. `Invulnerable` is a real, distinct GFF label -- the same one already documented as read by `LoadDoor`/`LoadPlaceable` for their own objects -- and it takes priority over `Plot` for creatures specifically.
+
+###### `NotReorienting`
+
+**It round-trips through a polarity inversion, which is not a bug.** The GFF-visible field is the logical negation of the internal `reorienting` member on both read and write; the double negation cancels out algebraically, so this isn't a defect, just worth knowing if you're ever comparing the label's sense to the internal state directly.
+
+###### `PortraitId`
+
+**Its default is a literal sentinel `0xFFFF`, not a carry-over.** Unlike most fields on this page, `PortraitId`'s fallback is a fresh literal, not the object's current value. `0xFFFF` fails the same `< 0xFFFE` check documented for the explicit `0xFFFE` sentinel, so an absent `PortraitId` behaves identically to writing `0xFFFE` explicitly -- both route to the `Portrait`-resref path, which itself carries over the object's current value when absent.
 
 ##### The 14 Script Hooks Default to `"default"`, Matching UTD/UTT
 
@@ -267,15 +283,23 @@ All 14 (`ScriptHeartbeat`, `ScriptOnNotice`, `ScriptSpellAt`, `ScriptAttacked`, 
 
 Where the list is present, a position with no entry of its own takes a default computed live from the engine's skill-check function: ability modifier plus any feat bonus already applied, not a flat `0`. The raw component is `0` at that point so it reduces to zero in practice, but the mechanism is sibling-derived rather than literal.
 
-**`ClassList` entries.** `Class` carries over the slot's existing class id, applied only if the field was present **and** doesn't resolve to the `-1`/`NONE` sentinel -- otherwise the slot's existing id stands untouched. A resolved-but-out-of-range class id crashes with the same `0x5f7` error code already documented for duplicate classes, not a separate failure mode -- worth folding into the existing crash-code table. `ClassLevel` also carries over, and its own read is gated: it's only attempted if the slot already resolved to a valid (non-`NONE`) class earlier in the same pass. Freshly-constructed baseline values: slot 0 defaults to Soldier at level 1, slot 1 to `NONE` at level 0.
+###### `ClassList`
 
-**Per-class powers (`KnownList0`) are read by a separate function, not inside the `ClassList` loop.** `CSWSCreatureStats::ReadSpellsFromGff` runs after `ReadStatsFromGff` returns, from both `LoadFromTemplate` and `LoadCreature`, and re-walks `ClassList` independently. It confirms directly (not just as an observed file convention) that the per-class known-power list label is always literally built as `"KnownList" + 0`, regardless of which class index is being processed. An absent or empty `KnownList0` simply leaves that class with zero known powers -- no abort. Within a present list, each power's `Spell` field defaults to the sentinel `0xFFFF`; when a power resolves to that sentinel (explicit or absent), **the whole power entry is skipped and never appended** -- a presence-chain abort at the individual-power level, not a defaulted `0` power.
+`Class` carries over the slot's existing class id, applied only if the field was present **and** doesn't resolve to the `-1`/`NONE` sentinel -- otherwise the slot's existing id stands untouched. A resolved-but-out-of-range class id crashes with the same `0x5f7` error code already documented for duplicate classes, not a separate failure mode -- worth folding into the existing crash-code table. `ClassLevel` also carries over, and its own read is gated: it's only attempted if the slot already resolved to a valid (non-`NONE`) class earlier in the same pass. Freshly-constructed baseline values: slot 0 defaults to Soldier at level 1, slot 1 to `NONE` at level 0.
+
+###### `KnownList0` and `SpellsPerDayList`
+
+**Per-class powers are read by a separate function, not inside the `ClassList` loop.** `CSWSCreatureStats::ReadSpellsFromGff` runs after `ReadStatsFromGff` returns, from both `LoadFromTemplate` and `LoadCreature`, and re-walks `ClassList` independently. It confirms directly (not just as an observed file convention) that the per-class known-power list label is always literally built as `"KnownList" + 0`, regardless of which class index is being processed. An absent or empty `KnownList0` simply leaves that class with zero known powers -- no abort. Within a present list, each power's `Spell` field defaults to the sentinel `0xFFFF`; when a power resolves to that sentinel (explicit or absent), **the whole power entry is skipped and never appended** -- a presence-chain abort at the individual-power level, not a defaulted `0` power.
 
 A related but distinct read lives inside the same `ClassList` loop (not `ReadSpellsFromGff`): a Jedi-only `SpellsPerDayList`/`NumSpellsLeft` block for uses-per-day bookkeeping. An absent list is a soft no-op, and only the *first* entry of that list is ever actually applied -- any further entries are read but discarded.
 
-**`SpecAbilityList` entries.** `Spell`, `SpellFlags`, and `SpellCasterLevel` each independently default to a literal `0`, unconditional, no presence gate on any of the three. An entry is appended as soon as the list-element fetch itself succeeds -- there's no scenario where a kept entry gets dropped for missing scalar fields, matching and sharpening the page's existing "unconditionally appends... no deduplication" description with the actual defaults.
+###### `SpecAbilityList`
 
-**`FeatList` entries.** `Feat` defaults to `0`, but `AddFeat` is called only where the field was present, so an absent `Feat` contributes nothing for that list position. That is a presence-chain abort scoped to the single entry. *(The top-level call site's own presence-flag register could not be resolved with certainty from the decompiler output; the reading comes from the identical idiom in the per-level `FeatList` inside the PC `LvlStatList` loop.)*
+`Spell`, `SpellFlags`, and `SpellCasterLevel` each independently default to a literal `0`, unconditional, no presence gate on any of the three. An entry is appended as soon as the list-element fetch itself succeeds -- there's no scenario where a kept entry gets dropped for missing scalar fields, matching and sharpening the page's existing "unconditionally appends... no deduplication" description with the actual defaults.
+
+###### `FeatList`
+
+`Feat` defaults to `0`, but `AddFeat` is called only where the field was present, so an absent `Feat` contributes nothing for that list position. That is a presence-chain abort scoped to the single entry. *(The top-level call site's own presence-flag register could not be resolved with certainty from the decompiler output; the reading comes from the identical idiom in the per-level `FeatList` inside the PC `LvlStatList` loop.)*
 
 **At the list level, `FeatList` does not share `SkillList`'s absent-versus-empty asymmetry.** The list is iterated only once the field is found *and* its element count is nonzero, both checked together, so an absent `FeatList` and a present-but-empty one hit the same skip and leave existing feats untouched.
 
@@ -285,21 +309,29 @@ There is no equivalent of `SkillList`'s force-zero-then-refill anywhere in this 
 
 `Equip_ItemList` is one flat GFF list, not per-slot numbered fields (`Equip_ItemList0`/`1`/... don't exist) -- the equip slot itself is the list element's own struct-id, read structurally off the GFF element header rather than any field, so it has no "absent" state to document.
 
-Both `EquippedRes` (on `Equip_ItemList`) and `InventoryRes` (on `ItemList`) share the same fate on absence: presence-gated, and if the field is missing, or present but doesn't resolve to a real `.uti` blueprint, the freshly-allocated item object is destroyed on the spot and the loop moves on -- a genuine presence-chain abort. A resref-less entry is dropped entirely, not kept with an empty resref. `Dropable` is unconditional on both lists: a literal `0` (not droppable) stamped regardless of presence, no gating.
+###### `EquippedRes` and `InventoryRes`
+
+Both share the same fate on absence: presence-gated, and if the field is missing, or present but doesn't resolve to a real `.uti` blueprint, the freshly-allocated item object is destroyed on the spot and the loop moves on -- a genuine presence-chain abort. A resref-less entry is dropped entirely, not kept with an empty resref. `Dropable` is unconditional on both lists: a literal `0` (not droppable) stamped regardless of presence, no gating.
 
 One thing that looks like an absent-field question but isn't: if an equipped item fails the `CanEquipItem` slot check after loading successfully, it isn't discarded -- it's rerouted into the creature's backpack instead. That's a post-load routing decision, not a defaults question.
 
-**`Repos_PosX` and `Repos_Posy` are inert on the creature path**, unread regardless of what a hand-authored file supplies. The only code reading either label is `ReadContainerItemsFromGff`, which serves placeable and store containers, and nothing reachable from a creature load calls it. Established by decompiling every function that touches a creature's `Equip_ItemList` or `ItemList` entries, and by a binary-wide string search.
+###### `Repos_PosX` and `Repos_Posy`
+
+**Both are inert on the creature path**, unread regardless of what a hand-authored file supplies. The only code reading either label is `ReadContainerItemsFromGff`, which serves placeable and store containers, and nothing reachable from a creature load calls it. Established by decompiling every function that touches a creature's `Equip_ItemList` or `ItemList` entries, and by a binary-wide string search.
 
 That search also settles the casing: the strings in `swkotor.exe` are `Repos_PosX` and lowercase `Repos_Posy`. **There is no `Repos_PosY` with an uppercase Y anywhere in the binary, on any object type.**
 
-**One thing does drop an entry outright, and only on the save-reload path** (`LoadCreature`, unreachable from a standalone `.utc` blueprint load). Each entry can carry an `ObjectId` pointing at an already-instantiated item, and the loader skips the entry silently where that item's live possessor is not the creature being loaded: no equip, no backpack add, nothing.
+###### `ObjectId`, and the one thing that drops an entry
+
+**An entry can be dropped outright, and only on the save-reload path** (`LoadCreature`, unreachable from a standalone `.utc` blueprint load). Each entry can carry an `ObjectId` pointing at an already-instantiated item, and the loader skips the entry silently where that item's live possessor is not the creature being loaded: no equip, no backpack add, nothing.
 
 That is plausibly the origin of the "spawns dead" framing, since items reassigned to a corpse or loot container after death would trigger exactly this mismatch. **The real mechanism is narrower**: a stale-possessor check specific to save reloads, not a hit-points rule, and it never fires on a fresh blueprint spawn.
 
 Both `Equip_ItemList[].ObjectId` and `ItemList[].ObjectId` use the same object-reference sentinel `0x7F000000`, not plain `0`. The read runs only on a save reload; on a fresh blueprint load the loop's local is pre-initialised to that same sentinel, so both paths land identically.
 
-`ItemList[].Infinite` -- unlike its identically-named, identically-shaped counterpart on [UTM's own `ItemList`](utm.md#rules-the-engine-enforces) -- isn't a real field on the creature path at all. The `"Infinite"` label string has exactly two cross-references in the whole binary, both inside `CSWSStore::LoadStore`/`SaveStore`; no function anywhere in a creature's item-loading call graph reads it. There's no absent-field default to give here, the same way there's none for a field that's never looked up: this is a store-exclusive field that happens to share a label and a parent-list name with UTC's own `ItemList`, nothing more.
+###### `ItemList[].Infinite` is a store field
+
+It is not a creature field at all, unlike its identically-named counterpart on [UTM's own `ItemList`](utm.md#rules-the-engine-enforces). The `"Infinite"` label string has exactly two cross-references in the whole binary, both inside `CSWSStore::LoadStore`/`SaveStore`; no function anywhere in a creature's item-loading call graph reads it. There's no absent-field default to give here, the same way there's none for a field that's never looked up: this is a store-exclusive field that happens to share a label and a parent-list name with UTC's own `ItemList`, nothing more.
 
 #### Fields the engine never reads
 What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
@@ -319,7 +351,9 @@ What a *writer* should do with each is a separate question, and it has four poss
 
 ##### `Comment` and the Legacy-Field Batch: Fully Confirmed Dead, With Two Corrections
 
-A binary-wide string-existence check -- the same decisive test already used for `TemplateList`/`CRAdjust`/`SaveReflex`/`MemorizedList0` -- confirms `Comment`, `Morale`, `MoraleRecovery`, `MoraleBreakpoint`, `PaletteID`, `BlindSpot`, `MultiplierSet`, `NoPermDeath`, `IgnoreCrePath`, `Hologram`, `WillNotRender`, and `LawfulChaotic` don't exist as field-name strings anywhere in `swkotor.exe`. `Comment` specifically settles as "not read at all," not merely "read and ignored." `TextureVar` and `BodyVariation` are a related but distinct case: both strings genuinely exist in the binary, but their only cross-references are the *item* (`.uti`) loader and saver -- a real field name on a different format, never read by any creature-related function, functionally just as dead for UTC purposes.
+###### The batch, and what settles it
+
+A binary-wide string-existence check, the same decisive test already used for `TemplateList`/`CRAdjust`/`SaveReflex`/`MemorizedList0` -- confirms `Comment`, `Morale`, `MoraleRecovery`, `MoraleBreakpoint`, `PaletteID`, `BlindSpot`, `MultiplierSet`, `NoPermDeath`, `IgnoreCrePath`, `Hologram`, `WillNotRender`, and `LawfulChaotic` don't exist as field-name strings anywhere in `swkotor.exe`. `Comment` specifically settles as "not read at all," not merely "read and ignored." `TextureVar` and `BodyVariation` are a related but distinct case: both strings genuinely exist in the binary, but their only cross-references are the *item* (`.uti`) loader and saver -- a real field name on a different format, never read by any creature-related function, functionally just as dead for UTC purposes.
 
 **Two fields need pulling back out of the "confirmed dead" framing: `BodyBag` and `Interruptable` are genuinely read.** Both are read live by `ReadStatsFromGff` via an ordinary carry-over `ReadFieldBYTE` call and stored into real members (`creature->body_bag`, `this->interruptable`). Neither is in this page's own UTC-007 lint list, so there's no existing contradiction to fix -- but don't assume UTC's `Interruptable` shares the fate of the identically-named, confirmed-dead `Interruptable` field already documented on [UTD](utd.md)/[UTP](utp.md); it's a different field on a different format, and this one is live. Whether the values these two store are ever consumed downstream (combat/AI logic) wasn't traced in this pass.
 

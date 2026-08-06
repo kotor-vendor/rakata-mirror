@@ -40,11 +40,17 @@ These are read for every file, before any panel class gets involved.
 | `EXTENT` | Struct | The panel rectangle |
 | `EXTENT/LEFT`, `TOP`, `WIDTH`, `HEIGHT` | INT | Default `0` each, kept exactly as written. These are plain pixel counts, not fractions, and nothing scales them on the way in. |
 | `COLOR` | Vector3 | |
-| `BORDER` | Struct | Falls back to `BACKGROUND` when absent |
-| `ALPHA` | FLOAT | `1.0` in every shipped file |
+| `BORDER` | Struct | Falls back to `BACKGROUND` when absent. No shipped file carries a `BACKGROUND`; see below. |
+| `ALPHA` | FLOAT | `1.0` wherever it appears, which is every file but one. Not a default; see below. |
 | `CONTROLS` | List | Kept as-is for the tag lookups that come later. Nothing is built from it here. |
 
 Fifteen paths are carried by all 91 files: `BORDER` with its `CORNER`, `EDGE`, `FILL`, `DIMENSION` and `FILLSTYLE`; `CONTROLS`; `CONTROLTYPE`; `EXTENT` with its four members; `Obj_Locked`; and `TAG`.
+
+Two rows above are observations rather than rules, and the difference matters because every other row in that table gives a value a reader can rely on.
+
+**`ALPHA` has no established default.** It holds `1.0` in all 90 files that carry it, and `debug` in `data/gui.bif` is the one file that omits it. So exactly one shipped file exercises the case the table cannot answer, and `1.0` is what the files show rather than what an absent field resolves to. Those coincide often enough to be worth separating.
+
+**`BACKGROUND` is a label the loader names and no file uses.** It appears nowhere in the complete path list further down, which covers every `.gui` in the install, so the fallback branch is never taken by shipped data. Whether the engine genuinely looks for that label, or whether the name is an artefact of the read, is on the [reverse-engineering queue](../index.md#provenance) -- the files can only establish that nothing here exercises it.
 
 ### `CONTROLTYPE` decides nothing except in a listbox item template
 
@@ -67,6 +73,10 @@ Across the corpus the attested values are `2` at the panel root, `4` through `8`
 ### Field results
 
 **`ALIGNMENT` packs two axes into one number rather than listing combinations.** Every value in the files -- `9`, `10`, `12`, `17`, `18`, `20`, `34` -- splits into exactly one horizontal bit out of `{1, 2, 4}` plus exactly one vertical bit out of `{8, 16, 32}`, and the engine has separate horizontal-only and vertical-only alignment setters sitting beside the combined one. The loader passes the whole number along without touching it, so *(provenance: **inferred**)* the split comes from the shape of the values and those setters, not from watching something take it apart. Defaults vary by control: `0x12` on images, `9` on text.
+
+**`TEXT/STRREF` and `TEXT/TEXT` are alternatives, and no shipped control uses both.** Both labels exist and both are populated across the install, which makes it look as though a writer has to know which one wins. Reading them per control rather than per file settles it: of the `TEXT` structs in every `.gui` shipped, some carry a live `STRREF`, some carry a non-empty `TEXT` string, most carry neither, and **none carries both**. So the precedence question is not merely undocumented, it is unexercised -- there is no shipped file whose behaviour would reveal an answer.
+
+For a writer that is the practical rule: populate one. A localized string goes in `STRREF`, a literal goes in `TEXT`, and setting both puts the file outside anything the game's own data does. Which one the engine would prefer is on the [reverse-engineering queue](../index.md#provenance).
 
 **`ROTATESTYLE` gives you four fixed angles, and only when `ROTATE` is missing.** Write a `ROTATE` float and the angle you gave wins outright, with `ROTATESTYLE` never read at all. Where it is read, `0`, `1`, `2` and `3` mean 0, 90, 180 and 270 degrees, and anything else leaves the rotation wherever `ROTATE` defaulted. Every shipped file holds `0`, so this one comes from the code rather than the data.
 

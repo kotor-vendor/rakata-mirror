@@ -26,8 +26,6 @@ Then every label the schema declares, generated from the schema itself. [How to 
 
 ### Engine Audits & Decompilation
 
-Because `.utm` evaluating is structurally straightforward, the engine bypasses heavy memory allocations and maps fields in an incredibly fast iteration.
-
 *Read from `CSWSStore::LoadStore` at `0x005c7180` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 #### Structural Load Phasing
@@ -47,12 +45,36 @@ Because `.utm` evaluating is structurally straightforward, the engine bypasses h
 | **Buy/Sell Bit Flags** | `BuySellFlag` is split into basic toggles: bit 0 controls whether you are allowed to sell your gear to the merchant, and bit 1 controls whether the merchant will actually sell anything to you. |
 | **BuySellFlag Fallback** | Unlike most of the merchant's fields, `BuySellFlag` falls back to whatever value the store already holds when the field is missing, rather than resetting to a fixed literal. A freshly constructed store (never loaded from any file) starts at `3` -- buy and sell both allowed. |
 | **Infinite Stacking** | If an item is flagged as `Infinite`, the engine specifically locks that item in memory so that no matter how many times a player buys it, the shop never physically runs out of stock. |
-| **Save vs. Template Inventory** | On the savegame load path, every `ItemList` entry is a fully self-contained item snapshot -- the item's complete field set, not a reference. `InventoryRes` is only consulted on the template/blueprint load path, where it names a `.uti` blueprint the engine expands via `CSWSItem::LoadFromTemplate`; that resref is never written back into a save. |
-| **Remaining Absent-Field Defaults** | `Tag` and `LocName` are unconditional literal stamps (empty string, empty localized string) with no presence check consulted afterward. `MarkUp` and `MarkDown` are unconditional literal `0` -- a missing markup/markdown is price-neutral, not an error state. `OnOpenStore` is an unconditional empty-resref default, the standard "no script" sentinel. `Comment` and `ID` are dead: neither field-name string exists anywhere in `swkotor.exe`, so `LoadStore` cannot read either under any circumstance -- `ID` is dead more thoroughly than the earlier "deprecated" framing suggested, and `Comment` doesn't even have the `Repos_PosX`/`Repos_PosY`-style "read but ignored" fate below, it's simply never looked up. |
-| **`Infinite` vs. `Dropable`: One Belongs to the Store Entry, One Doesn't** | `Infinite` is read directly off each `ItemList` entry with an unconditional literal `0` default, setting a bit the store loader owns exclusively -- the underlying `.uti` item has no competing say in it. `Dropable` is different: `LoadStore`'s own `ItemList` loop never reads it at all. It's entirely inherited from the item load chain instead. A freshly constructed item defaults droppable to `true`, but `CSWSItem::LoadDataFromGff` always re-reads `Dropable` with an unconditional literal `0` default, overwriting that `true` regardless of source. For inventory entries that resolve a linked `.uti` (via `EquippedRes`/`InventoryRes`), there's a second, narrower read directly off the store entry afterward that CAN override the item's own value -- but only if the store entry supplies it; if absent, whatever the item's own load already set (already `false` by that point, not the original constructor default) stands. On the pure template-store path, the `ItemList` entry is never asked for `Dropable` at all -- it comes solely from the linked `.uti`. |
-| **`ItemList[].ObjectId`** | Read directly by `LoadStore` for every entry, defaulting to the `0x7F000000` object-reference sentinel already established elsewhere in this codebase. This id is checked against the running server's live object table first -- if a matching object already exists, the entry is skipped entirely rather than constructing a duplicate, a dedup mechanism most relevant to live-session/in-progress-save loading. Only when no live object matches does the loader allocate a new item, passing the resolved id straight into `CSWSItem`'s constructor and, through it, the base `CSWSObject` constructor. That base constructor doesn't simply store whatever it's handed: it specifically checks for the `0x7F000000` sentinel and, on a match, discards it and requests a genuinely fresh, unique id from the engine's global object table instead -- a real value is only kept as-given when it isn't the sentinel. So an absent `ObjectId` never actually lands on the live item as `0x7F000000`; that value only exists transiently as the read's own return value, on its way to being replaced. |
-| **`Pickpocketable` Shares `Dropable`'s Two-Stage Shape, Including the Same Practical Outcome** | `CSWSItem::LoadItem` reads `Pickpocketable` a second time, directly off the store's own list-entry struct, gated on presence -- but only in the branch that already resolved a linked `.uti` via `EquippedRes`/`InventoryRes`, and only *after* that branch has already called `LoadDataFromGff` on the referenced item, which unconditionally zeroes the `Pickpocketable` bit with no presence check of its own (the identical, unconditional-literal-`0` mechanism already documented for `Dropable`). So by the time `LoadItem`'s own gated re-read runs, the constructor's `true` is already gone -- an absent `Pickpocketable` on the store entry leaves the bit at whatever `LoadDataFromGff` already set it to, `false`, not the constructed value. The presence-gated read can only ever push the bit to `true` when the store entry explicitly supplies it; it cannot restore the constructor's default the way a genuine carry-over would. |
-| **An Entirely Absent `ItemList` Is a Pure Skip, Not a Clear** | `LoadStore` gates its whole `ItemList`-processing block -- both the per-entry read loop and the later pass that adds new items to the store's inventory -- on the list being found at all. When the field is absent, the whole block is skipped outright; there is no separate call anywhere in the function that clears or deallocates the store's existing inventory first. This function is purely additive in general, present-field or not: it only ever adds newly-read items, never removes or clears pre-existing stock as part of processing this field. |
+| **Save vs. Template Inventory** | On the savegame path every `ItemList` entry is a self-contained item snapshot. `InventoryRes` is consulted only on the template path, where it names a `.uti` the engine expands via `CSWSItem::LoadFromTemplate`; that resref is never written back into a save. |
+| **Absent `ItemList`** | A pure skip, not a clear. The whole block is gated on the list being found, and nothing in the function clears existing stock. `LoadStore` only ever adds items. |
+
+##### The remaining absent-field defaults
+
+`Tag` and `LocName` are unconditional literal stamps, an empty string and an empty localized string, with no presence check afterward. `MarkUp` and `MarkDown` are unconditional literal `0`, so a missing markup is price-neutral rather than an error. `OnOpenStore` defaults to an empty resref, the ordinary "no script" sentinel.
+
+**`Comment` and `ID` are dead outright.** Neither field-name string exists anywhere in `swkotor.exe`, so `LoadStore` cannot read either under any circumstance. Unlike `Repos_PosX`/`Repos_PosY` below, they are not even read and discarded.
+
+##### `Infinite` belongs to the store entry; `Dropable` does not
+
+`Infinite` is read off each `ItemList` entry with an unconditional literal `0` default, setting a bit the store loader owns outright. The underlying `.uti` has no say in it.
+
+**`LoadStore`'s `ItemList` loop never reads `Dropable` at all.** It comes from the item load chain: a freshly constructed item is droppable, and `CSWSItem::LoadDataFromGff` then re-reads `Dropable` with an unconditional literal `0`, overwriting that regardless of source.
+
+Entries resolving a linked `.uti` through `EquippedRes`/`InventoryRes` get a second, narrower read off the store entry afterward, which can override the item's value **only if the store entry supplies it**. Absent, whatever the item's own load set stands, already `false` by that point rather than the constructor's `true`. On the pure template path the entry is never asked for `Dropable`.
+
+##### `Pickpocketable` has the same two-stage shape
+
+`CSWSItem::LoadItem` reads `Pickpocketable` a second time off the store's list entry, gated on presence, but only in the branch that resolved a linked `.uti` and only *after* that branch called `LoadDataFromGff`, which zeroes the bit unconditionally.
+
+So by the time the gated re-read runs, the constructor's `true` is gone. **An absent `Pickpocketable` leaves the bit `false`.** The presence-gated read can push it to `true` where the store entry supplies it; it cannot restore the constructed default the way a genuine carry-over would.
+
+##### `ItemList[].ObjectId` never survives as the sentinel
+
+`LoadStore` reads it per entry, defaulting to `0x7F000000`. The id is checked against the running server's live object table first: **a matching live object means the entry is skipped rather than duplicated**, which matters most when loading an in-progress session.
+
+Where no live object matches, the loader allocates a new item and passes the resolved id into `CSWSItem`'s constructor and on to `CSWSObject`'s. That base constructor checks for `0x7F000000` specifically and, on a match, discards it and requests a fresh unique id from the global object table.
+
+So an absent `ObjectId` never lands on the live item as the sentinel. The value exists transiently as the read's return value, on its way to being replaced.
 
 #### Legacy & Ignored Data
 

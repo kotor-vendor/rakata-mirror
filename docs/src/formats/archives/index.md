@@ -7,7 +7,7 @@ At the heart of the Odyssey Engine is its virtual file system. Instead of loadin
 
 ---
 
-### Implementation Blueprints
+## Implementation Blueprints
 
 | Format | Name | Layout & Purpose |
 |:---:|---|---|

@@ -2,7 +2,7 @@
 
 LYT files are ASCII configuration arrays that define the spatial 3D placement and orientation of independent room models to construct a complete area map.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.lyt` |
@@ -10,7 +10,7 @@ LYT files are ASCII configuration arrays that define the spatial 3D placement an
 | **Type** | Plain Text Layout |
 | **Rust Reference** | [View `rakata_formats::Lyt` in Rustdocs](/rakata/api/rakata_formats/lyt/) |
 
-### File Structure
+## File Structure
 
 Four count-led sections between a `beginlayout` and `donelayout` pair. Each section declares how many entries follow, and the entries are whitespace-separated fields on their own lines. Counted throughout, with no terminator on any run: see [counted, terminated, or neither](../index.md#counted-terminated-or-neither) for why guessing the wrong one is not a graceful failure.
 
@@ -42,7 +42,7 @@ The section order is **not** a convention -- the engine's parser walks them sequ
 > **Rakata reads more loosely than the engine does**
 > The engine skips everything before `beginlayout`, which is what makes the ubiquitous `#MAXLAYOUT ASCII` preamble harmless. Our parser goes further and ignores any line it does not recognise as a known count section, wherever it appears, so files carrying comments or dependency metadata between sections still parse. That is deliberate tolerance on the read side; anything written back out is canonical.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for Layout configurations mapped from `swkotor.exe`.
 

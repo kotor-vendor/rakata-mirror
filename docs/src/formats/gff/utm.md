@@ -2,7 +2,7 @@
 
 **Description**: The Merchant (`.utm`) blueprint natively handles the interactive storefront data for merchants and shops. Because shops strictly behave as container interfaces that dynamically buy, sell, and map economic value onto spawned `.uti` items, the structure of a `.utm` is highly compact, primarily consisting of economic markups and inventory sorting parameters.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.utm` |
@@ -10,7 +10,7 @@
 | **Type** | Merchant Blueprint |
 | **Rust Reference** | [View `rakata_generics::Utm` in Rustdocs](/rakata/api/rakata_generics/utm/) |
 
-### Field Schema
+## Field Schema
 
 The format's field families, as an orientation before the full list.
 
@@ -22,18 +22,18 @@ The format's field families, as an orientation before the full list.
 
 Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 *Read from `CSWSStore::LoadStore` at `0x005c7180` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
-#### The load path
+### The load path
 | Function | Size | Behavior |
 |---|---|---|
 | `LoadStore` | 1341 B | The primary parser that pulls the merchant's basic identity, economic constraints (`MarkUp`/`MarkDown`), and buying capabilities. |
 | `ItemList Read` | -- | Iterates through the list of store stock, actively pulling either explicitly saved item instances or generating them freshly from templates (`InventoryRes`). |
 | `AddItemToInventory` | -- | Pushes the fully sorted loot stack into the physical storefront container so the player can actually interact with and purchase them. |
 
-#### Rules the engine enforces
+### Rules the engine enforces
 | Engine Rule | Runtime Behavior |
 |---|---|
 | **Cost Sorting** | When building the store inventory, the engine actively sorts the merchant's final stock from cheapest to most expensive by checking the cost of each item. This completely overrides whatever custom display order you try to dictate statically. |
@@ -44,13 +44,13 @@ Every label the schema declares is tabulated at [the end of this page](#every-la
 | **Save vs. Template Inventory** | On the savegame path every `ItemList` entry is a self-contained item snapshot. `InventoryRes` is consulted only on the template path, where it names a `.uti` the engine expands via `CSWSItem::LoadFromTemplate`; that resref is never written back into a save. |
 | **Absent `ItemList`** | A pure skip, not a clear. The whole block is gated on the list being found, and nothing in the function clears existing stock. `LoadStore` only ever adds items. |
 
-##### The remaining absent-field defaults
+#### The remaining absent-field defaults
 
 `Tag` and `LocName` are unconditional literal stamps, an empty string and an empty localized string, with no presence check afterward. `MarkUp` and `MarkDown` are unconditional literal `0`, so a missing markup is price-neutral rather than an error. `OnOpenStore` defaults to an empty resref, the ordinary "no script" sentinel.
 
 **`Comment` and `ID` are dead outright.** Neither field-name string exists anywhere in `swkotor.exe`, so `LoadStore` cannot read either under any circumstance. Unlike `Repos_PosX`/`Repos_PosY` below, they are not even read and discarded.
 
-##### `Infinite` belongs to the store entry; `Dropable` does not
+#### `Infinite` belongs to the store entry; `Dropable` does not
 
 `Infinite` is read off each `ItemList` entry with an unconditional literal `0` default, setting a bit the store loader owns outright. The underlying `.uti` has no say in it.
 
@@ -58,13 +58,13 @@ Every label the schema declares is tabulated at [the end of this page](#every-la
 
 Entries resolving a linked `.uti` through `EquippedRes`/`InventoryRes` get a second, narrower read off the store entry afterward, which can override the item's value **only if the store entry supplies it**. Absent, whatever the item's own load set stands, already `false` by that point rather than the constructor's `true`. On the pure template path the entry is never asked for `Dropable`.
 
-##### `Pickpocketable` has the same two-stage shape
+#### `Pickpocketable` has the same two-stage shape
 
 `CSWSItem::LoadItem` reads `Pickpocketable` a second time off the store's list entry, gated on presence, but only in the branch that resolved a linked `.uti` and only *after* that branch called `LoadDataFromGff`, which zeroes the bit unconditionally.
 
 So by the time the gated re-read runs, the constructor's `true` is gone. **An absent `Pickpocketable` leaves the bit `false`.** The presence-gated read can push it to `true` where the store entry supplies it; it cannot restore the constructed default the way a genuine carry-over would.
 
-##### `ItemList[].ObjectId` never survives as the sentinel
+#### `ItemList[].ObjectId` never survives as the sentinel
 
 `LoadStore` reads it per entry, defaulting to `0x7F000000`. The id is checked against the running server's live object table first: **a matching live object means the entry is skipped rather than duplicated**, which matters most when loading an in-progress session.
 
@@ -72,7 +72,7 @@ Where no live object matches, the loader allocates a new item and passes the res
 
 So an absent `ObjectId` never lands on the live item as the sentinel. The value exists transiently as the read's return value, on its way to being replaced.
 
-#### Fields the engine never reads
+### Fields the engine never reads
 What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 | Finding Type | Explanation |
@@ -82,9 +82,9 @@ What a *writer* should do with each is a separate question, and it has four poss
 
 ---
 
-### Implemented Linter Rules (Rakata-Lint)
+## Implemented Linter Rules (Rakata-Lint)
 
-#### Phase 1 (intra-resource, no context)
+### Phase 1 (intra-resource, no context)
 
 Implemented under `rakata_lint::rules::utm`.
 
@@ -92,7 +92,7 @@ Implemented under `rakata_lint::rules::utm`.
 2. **UTM-002 (Unknown Buy/Sell Flags):** Warns when `BuySellFlag` has bits set outside the canonical buy (bit 0) and sell (bit 1) toggles.
 3. **UTM-003 (Legacy Store UI Fallback):** Warns when `BuySellFlag == 0` (missing or empty); the engine falls back to legacy UI behaviors and forcefully clamps `MarkUp` to 100.
 
-#### Phase 2 (resource existence, requires `LintContext`)
+### Phase 2 (resource existence, requires `LintContext`)
 
 Implemented under `rakata_lint::rules::utm_range`.
 
@@ -100,7 +100,7 @@ Implemented under `rakata_lint::rules::utm_range`.
 
 ---
 
-### Every label the schema declares
+## Every label the schema declares
 
 Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
 

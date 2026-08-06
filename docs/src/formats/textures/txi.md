@@ -2,7 +2,7 @@
 
 TXI files (or TPC appended arrays) are highly forgiving plain-text metadata blocks applied adjacent to graphical files to enforce custom mipmap, bumpmap, or animation shaders.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.txi` |
@@ -10,7 +10,7 @@ TXI files (or TPC appended arrays) are highly forgiving plain-text metadata bloc
 | **Type** | ASCII Configuration Strings |
 | **Rust Reference** | [View `rakata_formats::Txi` in Rustdocs](/rakata/api/rakata_formats/txi/) |
 
-### File Structure
+## File Structure
 
 One directive per line: a command token, then whatever arguments it takes. There is no header, no terminator, and no required ordering.
 
@@ -29,7 +29,7 @@ Two commands break the one-line rule. `upperleftcoords` and `lowerrightcoords` d
 
 Empty lines are ignored, and command matching is case-insensitive. Text is Windows-1252. Rakata offers two write modes: a policy-normalised one that **lowercases the command token**, and a source-preserving one that keeps whatever casing the input used, for round-tripping someone else's file without editorialising it. Neither mode consults a list of known commands, because there is no such list -- the reader is deliberately a tolerant key-and-arguments parser, matching the engine, which as the audit below records bypasses anything it does not recognise without complaint.
 
-### The recognised vocabulary
+## The recognised vocabulary
 
 Three layers run for every line, in order. A directive matching none of them is silently discarded.
 
@@ -74,7 +74,7 @@ A directive from the wrong controller's set is not an error. It falls through to
 > **An unknown directive is not an error anywhere in the chain**
 > The engine bypasses commands it does not recognise without logging or failing the texture load, as the audit below records. That makes TXI unusually safe to extend and unusually easy to get silently wrong -- a typo'd command name behaves exactly like a command that does nothing, with no diagnostic on either side. The boolean-parsing note further down is the sharpest case of this.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for TXI text configurations mapped from `swkotor.exe`.
 

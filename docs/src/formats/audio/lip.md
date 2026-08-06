@@ -2,7 +2,7 @@
 
 LIP files provide keyframed facial morph data directly bound to audio streams, instructing character models how to physically animate their mouths to match speech.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.lip` |
@@ -10,7 +10,7 @@ LIP files provide keyframed facial morph data directly bound to audio streams, i
 | **Type** | Facial Animation Keyframes |
 | **Rust Reference** | [View `rakata_formats::Lip` in Rustdocs](/rakata/api/rakata_formats/lip/) |
 
-### File Layout
+## File Layout
 
 Two blocks and no offsets to follow: a 16-byte header, then the keyframe array immediately after it. Nothing in the file points anywhere, because nothing needs to.
 
@@ -21,14 +21,14 @@ Two blocks and no offsets to follow: a 16-byte header, then the keyframe array i
 | `0x0C` | `entry_count` | `u32` | |
 | `0x10` | keyframes | array | 5 bytes each, packed with no padding. |
 
-#### Keyframe Entry (5 bytes each)
+### Keyframe Entry (5 bytes each)
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
 | `0x00` | `time` | `f32` | Timestamp in seconds, from the start of the animation. |
 | `0x04` | `shape` | `u8` | Viseme index `0`–`15`. See below. |
 
-#### The 16 visemes
+### The 16 visemes
 
 Every one of these occurs across a full install's 1,073,460 keyframes, and no value outside the range appears anywhere. The names are phonetic groupings rather than individual sounds -- one mouth shape serves every consonant made the same way.
 
@@ -43,7 +43,7 @@ Every one of these occurs across a full install's 1,073,460 keyframes, and no va
 > **The on-disk layout is the in-memory layout**
 > As the audit below records, the engine does not parse the keyframe array at all. It points an internal pointer at file offset `0x10` and animates directly off the raw buffer. That makes the five-byte stride load-bearing in a way most formats' are not: there is no padding to the natural four-byte alignment a `f32` would normally want, and adding any would not produce a slightly different file, it would produce one the engine reads as garbage from the second keyframe onward.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for Lip Synching animations mapped from `swkotor.exe`.
 

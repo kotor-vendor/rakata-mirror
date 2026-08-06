@@ -2,7 +2,7 @@
 
 While standard RIFF WAV files are supported, KOTOR utilizes a multi-tiered routing structure to evaluate audio buffers dynamically based on whether the file encapsulates voice-overs (VO), ambient sound effects (SFX), or unmodified bytes.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.wav` |
@@ -10,7 +10,7 @@ While standard RIFF WAV files are supported, KOTOR utilizes a multi-tiered routi
 | **Type** | Streamed / Buffered Audio |
 | **Rust Reference** | [View `rakata_formats::Wav` in Rustdocs](/rakata/api/rakata_formats/wav/) |
 
-### File Layout
+## File Layout
 
 There is no single layout here. A `.wav` in KotOR is one of three different things wearing the same extension, and which one you have is decided entirely by what the first few bytes look like.
 
@@ -20,13 +20,13 @@ There is no single layout here. A `.wav` in KotOR is one of three different thin
 | **SFX wrapper** | No `RIFF` at `0x00`, and `RIFF` present at `0x1D6` | `0x1D6` (470), where a normal RIFF/WAVE begins |
 | **MP3-in-WAV wrapper** | Begins with `RIFF`, but `riff_size + 8` falls short of the file length | `riff_size + 8`, where raw MP3 data begins |
 
-#### Telling the two wrapped forms apart
+### Telling the two wrapped forms apart
 
 They are discriminated differently, and it is worth being precise about which is which. The SFX form is caught by the *absence* of `RIFF` at the start, not by any magic of its own. The MP3 form *does* start with `RIFF` and passes a naive check -- what gives it away is **arithmetic, not a signature**: `riff_size + 8` lands short of the file's end, and the payload starts exactly there. A reader that trusts the `RIFF` tag and stops will hand the wrapper to a decoder and call the actual audio padding.
 
 Every shipping example declares a `riff_size` of 50, putting the payload at byte 58, and it is tempting to treat 58 as the rule. It is not: the engine computes the offset rather than assuming it, so a wrapper of any other size resolves correctly for the engine and wrongly for a reader that hardcoded the observed value.
 
-#### What the engine actually tests
+### What the engine actually tests
 
 > [!IMPORTANT]
 > **The engine never checks `FF F3 60 C4`, and its test is negative**
@@ -42,7 +42,7 @@ Every shipping example declares a `riff_size` of 50, putting the payload at byte
 >
 > Keying on the four-byte prefix instead is stricter than the engine and refuses wrapped files it accepts. Rakata's reader applies the engine's own test: no `RIFF` at the start, `RIFF` at `0x1D6`. Its writer still emits the prefix, deliberately, because every file that takes this form carries exactly the same block and other tools do key on it even though the game does not.
 
-#### The 470-byte prefix
+### The 470-byte prefix
 
 > [!NOTE]
 > **The 470-byte prefix is three MP3 frames, which is why it is 470 bytes**
@@ -56,7 +56,7 @@ Every shipping example declares a `riff_size` of 50, putting the payload at byte
 >
 > **Where the form occurs.** Every file under `streamsounds/`, and some but not all of `streammusic/`. No `.wav` resource inside any archive takes this form, and nothing under `streamwaves/` does either -- those are all ordinary RIFF/WAVE. So "SFX" here is a shape a few directories use, not a property of the extension.
 
-#### `BMU V1.0`, and where the Rust implementation stops
+### `BMU V1.0`, and where the Rust implementation stops
 
 > [!NOTE]
 > **`BMU V1.0` is a third sub-format, and this manual does not document it**
@@ -66,7 +66,7 @@ Every shipping example declares a `riff_size` of 50, putting the payload at byte
 > **Scope of the Rust implementation**
 > `rakata-formats` handles the container tier only: identifying which of the three wrappers a file uses, and getting to the payload inside it. Sample decoding is not its job, which mirrors the engine, where the executable routes to Miles Sound System and performs almost no chunk parsing of its own.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for audio formats mapped from `swkotor.exe`.
 

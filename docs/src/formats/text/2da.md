@@ -2,7 +2,7 @@
 
 2DAs are data tables defining the engine's core rules and constraints (such as item costs and Force powers, which the engine internally stores as `spells.2da`). They bridge the gap between human-readable text for modding and fast-loading binaries for the final game.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.2da` |
@@ -10,7 +10,7 @@
 | **Type** | Tabular Data |
 | **Rust Reference** | [View `rakata_formats::TwoDa` in Rustdocs](/rakata/api/rakata_formats/twoda/) |
 
-### File Layout (binary `V2.b`)
+## File Layout (binary `V2.b`)
 
 Six blocks, none of them located by an offset. Everything is found by parsing sequentially, which is why a malformed block does not produce a wrong lookup so much as a wrong everything after it.
 
@@ -24,11 +24,11 @@ Six blocks, none of them located by an offset. Everything is found by parsing se
 | **String-table size** | A single `u16`. See below: the engine skips it, and it is not free to a writer |
 | **String table** | NUL-terminated cell strings, referenced by the offsets above |
 
-#### Three delimiting conventions in one file
+### Three delimiting conventions in one file
 
 The block table is worth reading before the field map because the header run is terminated by a NUL, the rows are counted by a `u32`, and the headers and row labels are delimited one by one. See [counted, terminated, or neither](../index.md#counted-terminated-or-neither). Assuming one convention throughout is the single easiest way to misparse this format.
 
-#### The string-table size field
+### The string-table size field
 
 > [!IMPORTANT]
 > **The size field is skipped by the engine and is still not yours to choose**
@@ -38,7 +38,7 @@ The block table is worth reading before the field map because the header run is 
 >
 > So the engine's answer and the writer's answer differ, which is the [general case](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out) this manual states elsewhere. Write the remaining byte count. A reader should not depend on it, because nothing makes the engine enforce it, and a tool that trusted it would be trusting a field the game never checks.
 
-#### The delimiter, and the thirteen twinned tables
+### The delimiter, and the thirteen twinned tables
 
 > [!WARNING]
 > **Thirteen tables ship twice, and the two copies use different delimiters**
@@ -58,7 +58,7 @@ The block table is worth reading before the field map because the header run is 
 
 The text form (`V2.0`) carries the same logical table with none of this machinery: no offset matrix and no shared string table, just whitespace-separated cells, with `****` standing in for an empty one.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for 2D Arrays mapped from `swkotor.exe`.
 

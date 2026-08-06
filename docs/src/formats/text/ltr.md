@@ -2,7 +2,7 @@
 
 LTR files contain matrices defining the probabilistic sequence groupings of letters used by the engine's random name generator.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.ltr` |
@@ -10,7 +10,7 @@ LTR files contain matrices defining the probabilistic sequence groupings of lett
 | **Type** | Naming State Matrix |
 | **Rust Reference** | [View `rakata_formats::Ltr` in Rustdocs](/rakata/api/rakata_formats/ltr/) |
 
-### File Layout
+## File Layout
 
 A 9-byte header followed by three probability blocks, one per Markov order. Nothing points anywhere -- every block's size falls out of `letter_count`, so the whole file is positional.
 
@@ -30,7 +30,7 @@ Writing `L` for `letter_count`, the three blocks follow immediately at `0x09`:
 
 Every block is a flat `f32` array in C order, with the **next letter varying fastest** and any preceding-letter context varying slowest. So a run of `L` consecutive floats is one distribution over the alphabet, and the three blocks differ only in how much context selects which run you read.
 
-#### What a run of `L` floats contains
+### What a run of `L` floats contains
 
 Each run is a **cumulative** distribution, not per-letter probabilities: values ascend across the run and the last non-zero entry is exactly `1.0` in every populated run in the shipped files. A generator draws a uniform value and takes the first entry at or above it.
 
@@ -40,7 +40,7 @@ Most runs are entirely zero, which is simply a context that never occurs in the 
 
 The recurring `3` is the position within a name: start, middle and end each get their own distribution, which is how the generator knows that some letters are plausible openers and others only ever appear inside a word. The three blocks are the first, second and third Markov orders -- the singles say what letter comes next given nothing, the doubles given one preceding letter, the triples given two.
 
-#### The alphabet
+### The alphabet
 
 Every index in every block refers to a position in this sequence, and nothing in the file states it -- a table indexed by letter with the letters left implicit:
 
@@ -55,7 +55,7 @@ The two non-alphabetic entries are what let the generator produce names like `Be
 > **Every KotOR `.ltr` is exactly 273,177 bytes**
 > Nothing in the format is variable-length once `letter_count` is fixed, so at the 28 letters KotOR uses, the total is `9 + 336 + 9,408 + 263,424`. The engine closes its read by asserting that the final parse offset equals the buffer length, as the audit below records, which means a file even one byte off that figure is rejected outright rather than partially accepted. A generator producing these has no slack whatsoever.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for Letter Frequency structures mapped from `swkotor.exe`.
 

@@ -2,7 +2,7 @@
 
 **Description**: The Placeable (`.utp`) blueprint dictates the configuration of universally interactive scenery and containers within a map. Ranging from simple locked footlockers to rigged command consoles and explodable starship barricades, `.utp` structs blend physical static properties (like structural HP and lock difficulties) with heavy dynamic script bindings.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.utp` |
@@ -10,7 +10,7 @@
 | **Type** | Placeable Blueprint |
 | **Rust Reference** | [View `rakata_generics::Utp` in Rustdocs](/rakata/api/rakata_generics/utp/) |
 
-### Field Schema
+## Field Schema
 
 The format's field families, as an orientation before the full list.
 
@@ -24,20 +24,20 @@ The format's field families, as an orientation before the full list.
 
 Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 *Read from `CSWSPlaceable::LoadPlaceable` at `0x00585670` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 Because Placeables act as physical junctions for event hooking, they expose a massive suite of script triggers natively. 
 
-#### The load path
+### The load path
 | Function | Size | Behavior |
 |---|---|---|
 | `LoadPlaceable` | 5092 B | The primary physical parser evaluating 46 core metrics including health, conversation dialogues, basic trap bindings, and physical alignment states. All 16 script hooks are read directly inside this same function too, as hand-unrolled, byte-for-byte identical boilerplate -- there's no separate script-reading function for placeables. `ReadScriptsFromGff` (documented on other pages) is not it: its only callers are creature-related loaders, never `LoadPlaceable`. |
 
 `CSWSArea::LoadPlaceables` allocates every placed entry and runs it through `CSWSPlaceable`'s real constructor unconditionally, before it looks at whether a template applies -- the identical shape already confirmed for doors and triggers. So a save-restored placeable's fields come off the same freshly-constructed object a templated one does, with no separate, lighter-weight path for the save-instance case. Confirmed directly: an absent script hook on a save-restored placeable resolves to an empty resref (unlike doors and triggers, `CSWSPlaceable`'s constructor never seeds its script slots to `"default"` -- see below), and the trap-settings fields resolve to the same constructed defaults already documented for the blueprint path, identically on both load paths.
 
-#### Rules the engine enforces
+### Rules the engine enforces
 | Engine Rule | Runtime Behavior |
 |---|---|
 | **Appearance Truncation** | The engine reads `Appearance` as a 32-bit integer but forcefully truncates it to a single byte. Any ID above `255` automatically wraps to `0` and physically breaks the placeable model rendering. |
@@ -50,13 +50,13 @@ Because Placeables act as physical junctions for event hooking, they expose a ma
 | **Corpse Exclusion Lives at the Area Level** | A placeable's own save routine never skips itself, no matter its corpse state. The "skip corpses" behaviour actually lives one level up, in the area's own placeable-list saver, which omits the entire list entry for any placeable flagged as a corpse before the placeable's save routine is ever invoked. Doors have no equivalent skip: every tracked door is always written to the save. |
 | **Empty Inventory Omission** | `ItemList` is only added to the written struct when the placeable's item repository holds at least one item. An empty inventory produces no `ItemList` field at all, not even an empty one. |
 
-#### `HasInventory` and `DieWhenEmpty` Are Cross-Wired
+### `HasInventory` and `DieWhenEmpty` Are Cross-Wired
 
 **Writing `HasInventory` has no observable effect.** The label is read as a BYTE with an unconditional literal `0` into a member nothing else in `LoadPlaceable` acts on.
 
 The member the engine treats as "has inventory" is populated from **`DieWhenEmpty`** instead. Both reads are ordinary; the surprise is entirely in the label-to-member wiring, which looks like a field renamed engine-side without the GFF label following.
 
-#### `HP`, `CurrentHP`, and the Trap Flags: Absence Silently Un-Arms a "Fresh" Placeable
+### `HP`, `CurrentHP`, and the Trap Flags: Absence Silently Un-Arms a "Fresh" Placeable
 
 Five fields diverge sharply between what a freshly constructed placeable already holds and what the loader stamps when the GFF omits them -- worth calling out together, since all five follow the identical trap: the constructor pre-arms a meaningful nonzero value, but the read's own fallback is a hardcoded literal `0` that ignores it entirely.
 
@@ -65,7 +65,7 @@ Five fields diverge sharply between what a freshly constructed placeable already
 
 None of these five reference the object's current value at all; each is a plain unconditional-literal-`0` store that happens to silently overwrite a deliberately nonzero constructed default. A hand-authored or legacy `.utp` missing these fields loads noticeably weaker than a freshly-built placeable would suggest.
 
-#### `Plot` and `Invulnerable` Share One Member, and Presence Alone Decides Which Wins
+### `Plot` and `Invulnerable` Share One Member, and Presence Alone Decides Which Wins
 
 `CSWSPlaceable` has no `invulnerable` member. Both labels feed the same plot flag, and which one is consulted is a presence check rather than a value comparison.
 
@@ -73,11 +73,11 @@ The loader tries `Invulnerable` first, falling back to the object's current plot
 
 So an absent `Plot`, with `Invulnerable` also absent and `Static` not forcing it, carries over `0`. **The finding that matters more is that `Invulnerable` is live**: the vanilla toolset never writes it, and the engine reads it and lets it pre-empt `Plot` entirely where a file supplies one.
 
-#### `LightState` Is Derived From `Appearance` Through a 2DA Lookup, Not a Raw Carry-Over
+### `LightState` Is Derived From `Appearance` Through a 2DA Lookup, Not a Raw Carry-Over
 
 The constructor sets a light-state member to `1` and a separate "is the light actually on" flag to `0`. `LightState`'s own read doesn't fall back to either directly -- its default is the return value of a helper that looks up the placeable's already-resolved (and already-truncated) `Appearance` in `placeables.2da`'s `LightColor` column. If that column has no entry for the appearance, the default resolves to `0` (light off) regardless of the constructed value; only if the column entry exists does the default become the constructed `1` (light on). This is a genuine sibling-derived default, and unusually, the sibling is consulted through 2DA table data rather than another GFF field directly.
 
-#### `Open`, `Animation`, and `AnimationState` Form a Fully Gated Chain
+### `Open`, `Animation`, and `AnimationState` Form a Fully Gated Chain
 
 `Open` itself is an ordinary unconditional-literal-`0` field. Its resolved value then drives a chain worth documenting field by field, since it directly substantiates the "Animation Conditional Limits" pending rule below:
 
@@ -85,7 +85,7 @@ The constructor sets a light-state member to `1` and a separate "is the light ac
 - If `Open` resolves to `0`: the engine reads `Animation` (INT, default `0`). If present, its raw value is applied directly as the animation id, no validation.
 - If `Animation` is absent, the engine falls through to `AnimationState` (BYTE, default `0`). If `AnimationState` is *also* absent, the animation-setting call is skipped entirely for this placeable -- a presence-chain abort scoped to this one derived step, not the whole struct. If `AnimationState` is present, it indexes into six preset animation-id sentinels; any value greater than `5` collapses to a different fallback sentinel, `10000`.
 
-#### Remaining Absent-Field Defaults
+### Remaining Absent-Field Defaults
 
 > [!NOTE]
 > **`traps.2da` columns differ by object type**
@@ -95,7 +95,7 @@ The rest of `LoadPlaceable`'s fields are unremarkable unconditional literals, no
 
 **The 15 remaining script hooks (`OnClosed`, `OnDamaged`, `OnDeath`, `OnDisarm`, `OnHeartbeat`, `OnInvDisturbed`, `OnLock`, `OnMeleeAttacked`, `OnOpen`, `OnSpellCastAt`, `OnUnlock`, `OnUsed`, `OnUserDefined`, `OnDialog`, `OnEndDialogue`) default to an empty resref, unconditional, no exceptions across all 15.** This is worth contrasting directly with doors and triggers: `UTD`'s and `UTT`'s script hooks all carry over a constructor-seeded literal string `"default"` on absence, but placeables have no such seeding -- their constructor never pre-arms the script slots to anything but empty, so an absent placeable script hook is genuinely empty, not the string `"default"`. (`OnTrapTriggered` and `OnFailToOpen` are documented separately above.)
 
-#### `ItemList` Entries: A Direct `ObjectId` Read, and a Nested Container Path
+### `ItemList` Entries: A Direct `ObjectId` Read, and a Nested Container Path
 
 `LoadPlaceable`'s own `ItemList` loop reads exactly one field per entry, `ObjectId` (DWORD), defaulting to the `0x7F000000` object-reference sentinel already established elsewhere in this codebase -- not a plain `0`. Everything else about a placeable's inventory items is resolved through the shared item-load chain, not read inline here.
 
@@ -110,7 +110,7 @@ Each contained item's own data, `Dropable` included, goes through `CSWSItem::Loa
 
 An entirely absent `ItemList` is a pure skip in both places that read one, not a clear. `LoadPlaceable`'s own loop and `ReadContainerItemsFromGff`'s own read (the latter gated on the item's repository pointer being non-null *and* the list resolving) both simply do nothing when the field is missing -- neither contains a separate call that clears or deallocates the existing inventory/repository first. A placeable or a container item that already holds inventory keeps it exactly as-is if a load happens to omit `ItemList`.
 
-#### Fields the engine never reads
+### Fields the engine never reads
 What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 | Finding Type | Explanation |
@@ -121,9 +121,9 @@ What a *writer* should do with each is a separate question, and it has four poss
 
 ---
 
-### Implemented Linter Rules (Rakata-Lint)
+## Implemented Linter Rules (Rakata-Lint)
 
-#### Phase 1 (intra-resource, no context)
+### Phase 1 (intra-resource, no context)
 
 Implemented under `rakata_lint::rules::utp`.
 
@@ -133,7 +133,7 @@ Implemented under `rakata_lint::rules::utp`.
 4. **UTP-004 (HP Health Ceiling):** Errors when `CurrentHP > HP`; the engine clamps to `HP` on template load.
 5. **UTP-005 (Portrait Shadowing):** Warns when `PortraitId < 0xFFFE` and `Portrait` resref is set; the resref is ignored at runtime.
 
-#### Phase 2 (range / 2DA / resref existence, requires `LintContext`)
+### Phase 2 (range / 2DA / resref existence, requires `LintContext`)
 
 Implemented under `rakata_lint::rules::utp_range`.
 
@@ -141,14 +141,14 @@ Implemented under `rakata_lint::rules::utp_range`.
 7. **UTP-007 (Portrait Bounds):** Errors when `PortraitId` (when not the `0xFFFE` "use string Portrait" sentinel) does not resolve to a row in `portraits.2da`.
 8. **UTP-008 (Resref Existence):** Warns when `Conversation` (.dlg), `Portrait` (.tga), any of the 16 `On*` script hooks (.ncs), or `ItemList[i].InventoryRes` (.uti) does not resolve in the configured resource sources. `OnFailToOpen` is intentionally NOT included -- UTP-003 already flags it as door-exclusive dead data.
 
-#### Pending
+### Pending
 
 - **Appearance Truncation:** Warns when `Appearance` exceeds 255 (engine truncates to a single byte before lookup, distinct from the row-count check in UTP-006).
 - **Animation Conditional Limits:** Verifies that custom `AnimationState` indices are strictly guarded by `Open==0` closures.
 
 ---
 
-### Every label the schema declares
+## Every label the schema declares
 
 Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
 

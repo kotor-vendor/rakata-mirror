@@ -2,7 +2,7 @@
 
 The `.dds` extension in KOTOR does not represent a standard Microsoft DirectDraw Surface file. Instead, the engine strictly expects a proprietary format consisting of a bespoke 20-byte configuration prefix followed by raw DXT compression blocks. The vanilla parsing logic completely ignores standard 124-byte `DDS ` magic headers.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.dds` |
@@ -10,7 +10,7 @@ The `.dds` extension in KOTOR does not represent a standard Microsoft DirectDraw
 | **Type** | BioWare DirectDraw Wrapper |
 | **Rust Reference** | [View `rakata_formats::Dds` in Rustdocs](/rakata/api/rakata_formats/dds/) |
 
-### File Layout
+## File Layout
 
 Two container variants share the extension, and which one you have is decided by the first four bytes.
 
@@ -21,7 +21,7 @@ Two container variants share the extension, and which one you have is decided by
 
 The prefixed variant is the one vanilla resource paths use, and it does not contain a DDS header in any form -- the twenty bytes replace it rather than preceding it.
 
-#### The 20-byte prefix
+### The 20-byte prefix
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
@@ -54,7 +54,7 @@ The following documents the engine's exact load sequence for DDS textures mapped
 | **No intermediate struct** | `CResDDS::OnResourceServiced` (`0x00710f30`) assigns the raw loaded-resource buffer directly, copying nothing, and derives the payload pointer as that same address plus 20. The twenty-byte prefix is the start of the resource bytes rather than a header parsed into anything. |
 | **Null data pointer** | `GetDDSAttrib` is linear apart from one test: if the object's stored data pointer is null, because the resource has not been serviced yet, it returns `0` and **writes none of the five outputs**. A caller that ignores the return value reads whatever its output variables already held. |
 
-#### The format byte at `+0x08`
+### The format byte at `+0x08`
 
 DDS's on-disk convention is **`3` for DXT1 and `4` for DXT5**. `GetDDSAttrib` copies the byte out completely unmodified: no mask, no comparison, no branch anywhere in the function, so whatever is on disk is exactly what downstream code receives.
 
@@ -72,7 +72,7 @@ DDS's on-disk convention is **`3` for DXT1 and `4` for DXT5**. `GetDDSAttrib` co
 >
 > A formula of the shape `(pixel_type == 4) * 8 + 8` circulates for this field, attributed to `GetDDSAttrib`. Both halves of that attribution are wrong: the function contains no arithmetic or branching of any kind beyond the null check, and the formula appears nowhere in the binary. It describes DXT correctly and describes the engine not at all, which is why the block sizes are given above as a property of the compression rather than as something computed here.
 
-#### Reserved gaps
+### Reserved gaps
 
 > [!TIP]
 > **Reserved gaps, and the scope of "ignored"**
@@ -84,7 +84,7 @@ DDS's on-disk convention is **`3` for DXT1 and `4` for DXT5**. `GetDDSAttrib` co
 
 `alpha_mean` at `+0x10` is a genuine `float` on two independent routes: `GetDDSAttrib` moves it through a general-purpose register, and the sibling reader above loads and stores the same offset with x87 `FLD`/`FSTP`, which a compiler emits only for a source-level float.
 
-#### `base_size` and `alpha_mean`
+### `base_size` and `alpha_mean`
 
 > [!NOTE]
 > **`base_size` sizes the first level only, and the rest are computed**

@@ -2,7 +2,7 @@
 
 The Generic File Format (GFF) is BioWare's core binary serialization format, functioning like a binary JSON object or XML tree. It holds arbitrarily nested structures, typed fields, and lists, powering UI layouts, character sheets, dialogues, and area descriptions.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.gff`, `.utc`, `.uti`, `.utp`, `.ute`, `.utd`, `.dlg`, `.are`, `.ifo`, etc. |
@@ -10,11 +10,11 @@ The Generic File Format (GFF) is BioWare's core binary serialization format, fun
 | **Type** | Generic Hierarchical Data |
 | **Rust Reference** | [View `rakata_formats::Gff` in Rustdocs](/rakata/api/rakata_formats/gff/) |
 
-### File Layout
+## File Layout
 
 A 56-byte header holding an offset-and-count pair for each of six sections, and the sections themselves. The write order below is fixed and every section is located by its own header entry, so a reader never has to assume adjacency. (The audit further down counts seven contiguous sections, which is the same file: it counts the header as the first.)
 
-#### Header (56 bytes)
+### Header (56 bytes)
 
 | Offset | Field | Offset | Field |
 |---|---|---|---|
@@ -28,7 +28,7 @@ A 56-byte header holding an offset-and-count pair for each of six sections, and 
 
 The last three counts are **byte lengths, not element counts**, unlike the first three. Field data is a heterogeneous blob and both index arrays are `u32` runs whose element boundaries only make sense once you know which struct or field is pointing into them.
 
-#### Struct record (12 bytes)
+### Struct record (12 bytes)
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
@@ -46,13 +46,13 @@ The last three counts are **byte lengths, not element counts**, unlike the first
 >
 > `-1` genuinely means nothing **where a format does not use the field**, which is most structs and every one this page describes generically.
 
-#### Which record is the root
+### Which record is the root
 
 **Struct record `0`.** Nothing in the header says so, which is the gap: a reader holding the struct array and the field array has no stated place to begin.
 
 Measured rather than assumed, and by the property that defines a root rather than by position: across every UTC and GIT in `chitin.key` and the module RIM archives, **no struct field and no list element ever points at index `0`**. Every other record is reachable from it and it is reachable from nothing.
 
-#### Field record (12 bytes)
+### Field record (12 bytes)
 
 | Offset | Field | Type |
 |---|---|---|
@@ -62,7 +62,7 @@ Measured rather than assumed, and by the property that defines a root rather tha
 
 `label_index` indexes the label section, which is a flat array of 16-byte NUL-padded names. Labels are shared, so two fields with the same name in different structs point at one entry.
 
-#### Field type codes
+### Field type codes
 
 Eighteen codes, and the first ten are the ordinary scalars. The **Storage** column is the part a reader has to get right: it says whether `data_or_offset` holds the value itself or points somewhere, and where.
 
@@ -96,7 +96,7 @@ The four-byte scalars sit in `data_or_offset` directly rather than being pointed
 >
 > **A reader that meets one should surface it rather than guess.** Picking the wrong branch reads a plausible number out of the wrong region, failing as quietly as the `Struct` case below.
 
-##### The complex encodings
+#### The complex encodings
 
 Each is written at the offset `data_or_offset` gives, counted from `field_data_offset`.
 
@@ -137,13 +137,13 @@ A `CExoLocString` in `chitin.key` is almost always a bare StrRef pointing into t
 
 That is a fact about `chitin.key` and nothing else. Module RIMs and saves were not in it, and a save is where player-entered text would have to live, so whether either exercises the substring loop is unchecked rather than settled. Implement the loop and test it against something other than the base archives.
 
-##### How these were established
+#### How these were established
 
 *(Provenance: **measured**.)* The encodings are derived from the bytes rather than inherited from another project's header, and checked by tiling: **decoding every field with the rules above, the field-data blob closes exactly in every GFF in a retail `chitin.key` and in a save corpus**, with no gap, no overlap, and the last span ending on `field_data_count`. The six sections likewise tile from byte 56 to end of file in every GFF of both.
 
 A wrong length rule for any variable-length type leaves a hole or an overrun, and a wrong reading of `Struct` or `List` puts an index outside its array, so a corpus that tiles with no slack constrains every rule at once. Saves are included because they carry type codes `chitin.key` does not.
 
-##### Which codes actually appear, and where
+#### Which codes actually appear, and where
 
 Reported per archive, because each family exercises a different part of the code space. Four have been opened: the GFFs in `chitin.key`, the module RIM archives under `modules/` and `rims/`, the static ERF archives (`lips/` plus `patch.erf`), and a save corpus.
 
@@ -167,13 +167,13 @@ Every `Vector4` in either population is a GIT `Orientation`, which corroborates 
 >
 > The identity value settles it from the other side. One camera carries `(1, 0, 0, 0)`, the identity under `w, x, y, z`; under the alternative that same value is a half-turn about `x`, which is not an orientation a resting camera holds.
 
-##### Text encoding
+#### Text encoding
 
 GFF stores text as bytes and declares no encoding anywhere in the file, so a reader cannot learn it from the container. There is no lookup in the engine either: it hands the bytes to the process's ANSI codepage, which is Windows-1252 on a western install. The [TLK page](../text/tlk.md) documents the one place the engine special-cases a language and what follows from that.
 
 In practice the text in `chitin.key` is almost entirely ASCII. The only byte outside that range anywhere in its strings and resrefs is the plus-or-minus sign, in the Pazaak card names. Treating GFF text as single-byte and decoding it as Windows-1252 reproduces that archive exactly, and nothing in it requires a multi-byte sequence. Module RIMs and saves were not scanned for this, and player-entered text lives in the latter.
 
-#### The overloaded word
+### The overloaded word
 
 `data_or_offset` is the mechanic the whole format turns on, and it means different things depending on context rather than carrying a discriminator of its own:
 
@@ -184,10 +184,10 @@ In practice the text in `chitin.key` is almost entirely ASCII. The only byte out
 
 So the same `u32` is variously an immediate value, an offset into one of three different regions, or an index. What it is at any point follows from the field's type and the struct's field count, never from anything stored beside it. A reader that guesses wrong here does not fail loudly; it reads a plausible number out of the wrong region.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 **Binary:** `swkotor.exe`
 
-#### Serialization Architecture (`WriteGFFFile`)
+### Serialization Architecture (`WriteGFFFile`)
 *Derived from `0x00413030` / `0x004113d0`.*
 
 The engine allocates the output buffer entirely in-memory and serializes exactly 7 contiguous sections in an absolutely strict order. No inter-section padding or reserved alignment bytes are inserted anywhere natively. Each section's byte-offset is dynamically snapshotted into the 56-byte header, operating as the canonical write path utilized for save games and area extraction.
@@ -232,7 +232,7 @@ The engine allocates the output buffer entirely in-memory and serializes exactly
 
 ---
 
-### Engine Blueprints: Specialized GFF Containers
+## Engine Blueprints: Specialized GFF Containers
 
 While the `gff.md` reference explains the layout of raw GFF nodes, the engine frequently uses GFF as a structural wrapper to serialize completely deterministic entities known as **Blueprints**. These blueprints operate as the strict layouts defining creatures, dialogue trees, placeables, and area parameters. 
 
@@ -240,7 +240,7 @@ Each blueprint page documents how the K1 GOG executable (`swkotor.exe`) maps tha
 
 **How far to trust any given claim is a per-page question, and each page answers it.** Every Engine Audits section names the function it was read from and its [provenance level](../index.md#provenance), and those levels differ: some rows are traced instruction by instruction, some are measured against real files, and most are derived from one decompilation pass that nothing has separately re-checked.
 
-#### Reading the field tables
+### Reading the field tables
 
 Every blueprint page ends with a field table generated from the schema itself, so no label can be quietly left out. It sits at the end because it runs long, and the page's prose comes first. Each table splits in two.
 
@@ -253,7 +253,7 @@ A bracketed number sends you to the finding under the table. **The same number o
 > [!NOTE]
 > The typed blueprint structs documented below (`Utc`, `Uti`, `Are`, `Git`, `Dlg`, `Ifo`, `Utd`, `Ute`, `Utm`, `Utp`, `Uts`, `Utt`, `Utw`) are **projections** over raw GFF, not replacements. Each `from_gff` extracts only the documented fields and silently drops anything else; `to_gff` writes only those documented fields. The raw `Gff` tree stays alongside the typed view for callers that need byte-exact fidelity. See [Typed Views and Raw GFF](../../architecture.md#typed-views-and-raw-gff) in the architecture guide for the full rationale and the choose-which-layer guidance.
 
-#### The Blueprint Engine Audits
+### The Blueprint Engine Audits
 The audits listed in this section's navigation bar are formal, decompilation-backed blueprints cataloging KOTOR's physical constraints. They document the exact fields, load phrasing, and engine rule evaluations that supersede any generic structural validity. 
 
 *If a field exists in GFF but breaks the engine, our Linter rules will flag it using these documentation audits as the source of truth.*

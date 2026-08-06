@@ -2,7 +2,7 @@
 
 **Description**: The savenfo (`savenfo.res`) file is a save's load-menu metadata block (type `NFO `). It sits loose in the [save folder](index.md) so the load screen can show a name, area, play time, and portraits for every slot without opening `SAVEGAME.sav`, an archive that grows with every module you visit. The engine builds it field by field at save time.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Filename** | `savenfo.res` |
@@ -10,7 +10,7 @@
 | **Type** | Save Metadata Block |
 | **Rust Reference** | Handled by `rakata-save` (mid-refactor). |
 
-### File Layout
+## File Layout
 
 A flat GFF of scalar fields, no lists (autosaves add one nested struct). The **Save type** column marks which write path emits each field: `both`, `manual` (manual saves and quicksaves), or `autosave`.
 
@@ -31,7 +31,7 @@ A flat GFF of scalar fields, no lists (autosaves add one nested struct). The **S
 | `SCREENSHOT` | CExoString | Loading-screen resref (`load_<module>`) used as the slot preview, in place of a `Screen.tga`. | autosave |
 | `AUTOSAVEPARAMS` | Struct | Pending move-to-module state; see [AUTOSAVEPARAMS Fields](#autosaveparams-fields) below. | autosave |
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 *(Documented from Ghidra decompilation of `swkotor.exe` (K1 GOG build). Manual-save writer: `CServerExoAppInternal::StallEventSaveGame` at `0x004b3110`. The autosave variant is written by `CServerExoAppInternal::DoPCAutosave` at `0x004b8300`. **Provenance: derived, not attested**, so these rows sit on the [reverse-engineering queue](../index.md#provenance).)*
 
@@ -46,7 +46,7 @@ A flat GFF of scalar fields, no lists (autosaves add one nested struct). The **S
 > [!IMPORTANT]
 > **Two write paths, two field sets.** `savenfo` comes from `StallEventSaveGame` (manual saves and quicksaves) or `DoPCAutosave` (autosaves); the **Save type** column above marks which fields each produces. `PCAUTOSAVE` is the reliable discriminator. Autosaves also differ at the folder level (a loose `pifo.ifo`, no `Screen.tga`); the [Save Game Deep Dive](../../internals/save_deep_dive.md#save-types-manual-quicksave-and-autosave) covers why.
 
-#### AUTOSAVEPARAMS Fields
+### AUTOSAVEPARAMS Fields
 
 `AUTOSAVEPARAMS` snapshots the module transition that was in flight when the autosave fired, so the engine can resume it once the save is reloaded. Every field traces to a live piece of transition or world-clock state; none of it is autosave-invented data.
 
@@ -74,6 +74,6 @@ A flat GFF of scalar fields, no lists (autosaves add one nested struct). The **S
 
 The dispatcher (`CGuiInGame::UpdateStatus`) is the one place gameplay events get folded in; the drain point (`CGuiInGame::ShowStatusSummary`) zeroes the running totals and pending flags once the popup has been queued. Confirmed autosave-exclusive: `StallEventSaveGame` (the manual save/quicksave writer) never constructs this struct at all -- there's no in-flight transition for a manual save to preserve.
 
-### Implemented Linter Rules (Rakata-Lint)
+## Implemented Linter Rules (Rakata-Lint)
 
 None yet. Documented here ahead of any dedicated `rakata-lint` rules.

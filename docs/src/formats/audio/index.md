@@ -5,7 +5,7 @@ KOTOR handles audio via specialized implementations of the Miles Sound System, u
 ---
 
 
-### Implementation Blueprints
+## Implementation Blueprints
 
 | Specification | Core Focus |
 |---|---|

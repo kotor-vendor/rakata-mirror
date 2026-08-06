@@ -2,7 +2,7 @@
 
 TGA is the standard uncompressed image format utilized by the engine, typically reserved for UI elements, icons, or high-fidelity models that demand lossless alpha channels.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.tga` |
@@ -10,7 +10,7 @@ TGA is the standard uncompressed image format utilized by the engine, typically 
 | **Type** | Uncompressed RGB/A Raster |
 | **Rust Reference** | [View `rakata_formats::Tga` in Rustdocs](/rakata/api/rakata_formats/tga/) |
 
-### File Layout
+## File Layout
 
 The standard Truevision structure: an 18-byte header, then up to four optional or variable-length regions.
 
@@ -22,7 +22,7 @@ The standard Truevision structure: an 18-byte header, then up to four optional o
 | **Pixel data** | derived from dimensions and depth | |
 | **Footer / extensions** | 26 or 521 bytes | On some toolset-written textures, never on engine output. See below. |
 
-#### Header (18 bytes)
+### Header (18 bytes)
 
 | Offset | Field | Type | Does K1 read it? |
 |---|---|---|---|
@@ -51,7 +51,7 @@ That last column is the point of this page. Of eighteen header bytes the engine 
 >
 > A writer aiming at canonical output wants the opposite answer, and this page has it further down: the engine's own writer hardcodes all three, to `0` for `id_len`, `2` for `image_type` and `0` for `image_descriptor`. So "anything loads" and "vanilla writes one specific value" are both true, and which you want depends on whether you are producing a file the engine accepts or one that matches what shipped. See [the general rule](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
-#### Pixel data
+### Pixel data
 
 | Depth | Layout | Notes |
 |---|---|---|
@@ -77,7 +77,7 @@ That last column is the point of this page. Of eighteen header bytes the engine 
 >
 > This matters in both directions and only for the first producer. A reader that computes the pixel payload's extent from the header and treats whatever follows as absent mis-handles a slice of the shipped textures. A writer that reproduces header and payload and stops loses the extension area on the files that have one. The region is not addressed by any offset in the header -- it is found by looking at the end of the file -- so it is easy to write a parser that never notices it exists.
 
-#### What the engine's own writer emits
+### What the engine's own writer emits
 
 Save screenshots are the only files in this project's reach that the game itself produced, which makes them the one direct check on the write path documented below. Every claim there was derived from decompilation with no files behind it. All of them hold.
 
@@ -100,7 +100,7 @@ The vertical flip is confirmed too, and by looking rather than by parsing: decod
 > **Origin is not negotiable, and nothing in the file will tell you**
 > `image_descriptor` at `0x11` is the byte that normally carries the origin bit, and the engine ignores it. Its own writer hardcodes the field to `0` and flips the image vertically on the way out, because its in-memory raster is top-left while its on-disk convention is bottom-left. So orientation is a convention the format cannot express here: a top-left file written with the descriptor set correctly will still load upside down.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for TGA textures mapped from `swkotor.exe`.
 

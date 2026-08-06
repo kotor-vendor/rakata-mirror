@@ -2,7 +2,7 @@
 
 **Description**: The globalvars (`GLOBALVARS.res`) file is the campaign's plot state (type `GVT `): the flags and counters scripts read and set across the whole playthrough. It sits loose in the [save folder](index.md), written at save time.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Filename** | `GLOBALVARS.res` |
@@ -10,7 +10,7 @@
 | **Type** | Global Variable Table |
 | **Rust Reference** | Handled by `rakata-save` (mid-refactor). |
 
-### The Four Global Types
+## The Four Global Types
 
 Globals come in **four** types, one for each kind of variable a script can stash between sessions. Each type has its own get/set accessor (the engine's `GetValueBoolean` / `SetValueBoolean`, and the `Number`, `Location`, and `String` variants), so what a type is *for* is what shapes how it is stored and how many of it the engine keeps room for:
 
@@ -44,7 +44,7 @@ Each 24-byte location slot is a `CScriptLocation`: a position `Vector` followed 
 | `Position` | `Vector` (three `float32`, LE) | The stored point (`X`, `Y`, `Z`), bytes `0x00`-`0x0b`. |
 | `Orientation` | `Vector` (three `float32`, LE) | The stored facing (`X`, `Y`, `Z`), bytes `0x0c`-`0x17`. |
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 *Read from the functions named below in `swkotor.exe` (K1 GOG build). **Provenance: derived, not attested.** The rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).* The encoding, the per-type accessors, and the location layout are read from:
 
@@ -61,6 +61,6 @@ Each 24-byte location slot is a `CScriptLocation`: a position `Vector` followed 
 > [!NOTE]
 > **The script layer is not documented yet.** These are the engine's internal per-type accessors. The NCS/NSS-facing script functions (`GetGlobalBoolean` / `SetGlobalBoolean` and the `Number` / `Location` / `String` pairs) that call them are still to be mapped and documented.
 
-### Implemented Linter Rules (Rakata-Lint)
+## Implemented Linter Rules (Rakata-Lint)
 
 None yet. Documented here ahead of any dedicated `rakata-lint` rules.

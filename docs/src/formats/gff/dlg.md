@@ -2,7 +2,7 @@
 
 **Description**: The Dialogue (`.dlg`) format is the beating heart of KOTOR's storytelling. It acts as the master "script" for every conversation, cutscene, and cinematic sequence. Rather than just holding localized text, it acts as a branching storyboard that tells the engine exactly what the characters should say in audio, what animations they should perform, which camera angles to use, and when to fire off scripts that impact the plot.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.dlg` |
@@ -10,7 +10,7 @@
 | **Type** | Dialogue Blueprint |
 | **Rust Reference** | [View `rakata_generics::Dlg` in Rustdocs](/rakata/api/rakata_generics/dlg/) |
 
-### Field Schema
+## Field Schema
 
 The format's field families, as an orientation before the full list.
 
@@ -24,7 +24,7 @@ The format's field families, as an orientation before the full list.
 
 Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence and field requirements for `.dlg` files mapped from `swkotor.exe`.
 
@@ -34,7 +34,7 @@ The `LoadDialog` subroutine processes the root-level conversation configuration 
 
 Additionally, `StartingList` provides the dialogue entry points, while the `StuntList` associates cutscene actor models.
 
-#### Root Conversation Configuration
+### Root Conversation Configuration
 
 | Field Category | Engine Property & Type | Notable Default or Behavioral Quirk |
 |---|---|---|
@@ -45,7 +45,7 @@ Additionally, `StartingList` provides the dialogue entry points, while the `Stun
 | **Hardware Interfacing** | `ComputerType` (Byte) | Only evaluated if `ConversationType` is `1`. Otherwise, standard camera positioning and animations are bypassed. |
 | **Equipment & Actions** | `UnequipItems`, `UnequipHItem`, `AnimatedCut`, `OldHitCheck` | `AnimatedCut` forces a global unpauseable state if non-zero. All four default to `0` if missing. |
 
-#### Shared Dialogue Node Properties (`LoadDialogBase`)
+### Shared Dialogue Node Properties (`LoadDialogBase`)
 These fields apply to both entries (NPC spoken) and replies (Player spoken), and are parsed via `LoadDialogBase`.
 
 | Field | Type | Engine Evaluation |
@@ -63,7 +63,7 @@ These fields apply to both entries (NPC spoken) and replies (Player spoken), and
 > [!NOTE]
 > **`SoundExists`'s own absent default is a genuine oddity: `0x80` (128), not `0` or `1`.** That's what the field resolves to when absent and neither the runtime-downgrade condition (`Sound` and `VO_ResRef` both invalid, which forces it to `0`) nor an explicit file value overrides it. `FadeColor`, `FadeDelay`, and `FadeLength` each default to zero (black, `0.0`, `0.0` respectively) at their own read site -- distinct from the later `FadeType == 0` pass that zeroes them again regardless of what was just read.
 
-#### Viewport Framing (`LoadDialogCamera`)
+### Viewport Framing (`LoadDialogCamera`)
 
 | Field | Type | Engine Evaluation |
 |---|---|---|
@@ -75,14 +75,14 @@ These fields apply to both entries (NPC spoken) and replies (Player spoken), and
 | `CameraAnimation` | `WORD` | Defaults to `0` if missing. |
 | `CamVidEffect` | `INT` | Defaults to `-1` if missing, confirmed against the binary. Never read again after the store. |
 
-#### Link Fields: `Active` and `Index`
+### Link Fields: `Active` and `Index`
 
 `Active` and `Index` (on `RepliesList`/`EntriesList`/`StartingList` entries alike) both default unconditionally when absent: `Active` to an empty resref, `Index` to `0`. Neither default is a placeholder that gets special-cased later -- both feed directly into real behaviour:
 
 - An absent (empty) `Active` genuinely means "always active," not just "no condition configured that happens to evaluate true." `CSWSDialog::CheckScript`, the function that evaluates a link's condition at runtime, opens with an explicit check for an empty resref and returns true immediately without ever touching the script virtual machine. Only a non-empty resref gets compiled and run for real. Absence and "always true" are the same code path by construction.
 - An absent `Index` resolves to `0` and is bounds-checked exactly like an explicit `0` -- the already-documented fatal-bounds-check behaviour runs against whatever value ends up stored, absent or not. Since `0` is a valid index into every target list, an absent `Index` doesn't trigger the fatal path; it silently links to the first element of the target list instead.
 
-#### Relational Data Trees
+### Relational Data Trees
 
 Dialogues operate as highly interconnected link-lists. 
 
@@ -96,28 +96,28 @@ All three link-list variants read only `Active` (a CResRef condition script) and
 > **Corrupted Link Constraints**
 > `Index` paths are strictly evaluated against the internal array bounds prior to traversing. If a node tries to link out of bounds, it immediately triggers a fatal `Load Failure` within the engine.
 
-#### `DisplayInactive` Gates Whether a Failing Link Is Hidden or Shown Disabled
+### `DisplayInactive` Gates Whether a Failing Link Is Hidden or Shown Disabled
 
 `DisplayInactive` defaults to `0` when absent from a `RepliesList` entry. At runtime, `SendDialogReplies` (`0x005a3820`) evaluates each reply link's `Active` condition script; when that condition is false, `DisplayInactive` decides what happens next: a nonzero value still builds and sends the reply to the client (shown as a disabled option), while a zero value drops the reply from the outgoing list entirely, so the client never sees it at all. `EntriesList` and `StartingList` links have no equivalent field and are always dropped outright when their condition fails.
 
 No vanilla `.dlg` file contains `DisplayInactive` at all, which means every vanilla dialogue takes the drop-entirely branch for every conditionally-failing reply -- the shipped game never exercises the "show as disabled" behavior. Writing an explicit `DisplayInactive = 0` is behaviorally identical to omitting the field outright (both resolve to the same default), though it diverges from vanilla's own convention of never writing the field at all.
 
-#### Fields the Loader Never Reads: `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`
+### Fields the Loader Never Reads: `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`
 
 Five fields appear in vanilla `.dlg` files carrying real values that no loader ever reads, and the evidence is stronger than "untraced": none of the five label strings exists anywhere in the executable, so no reader can reach them on any code path. They are unmodelled, so a Rakata round trip drops them.
 
 The full write-up lives in [Fields Vanilla Writes That the Engine Never Reads](../../internals/unread_fields.md), alongside the same finding on other formats.
 
-#### Ancillary Configuration Lists
+### Ancillary Configuration Lists
 - **AnimList**: Defines custom `Participant` models and their accompanying `Animation` (`WORD`) action index to loop.
 - **StuntList**: Dictates which `StuntModel` should proxy standard rendering behavior for a given `Participant`.
 
 
 ---
 
-### Implemented Linter Rules (Rakata-Lint)
+## Implemented Linter Rules (Rakata-Lint)
 
-#### Phase 1 (intra-resource, no context)
+### Phase 1 (intra-resource, no context)
 
 Implemented under `rakata_lint::rules::dlg`.
 
@@ -127,7 +127,7 @@ Implemented under `rakata_lint::rules::dlg`.
 4. **DLG-004 (Fatal Bounds Checking):** Errors when any `Index` in a node's link list, the starting list, or a reply list exceeds the target array bounds; this triggers a fatal engine load failure.
 5. **DLG-005 (Context Zeroing):** Warns when `FadeDelay`, `FadeLength`, or `FadeColor` are configured but `FadeType=0`; the engine discards the timings.
 
-#### Phase 2 (resource existence, requires `LintContext`)
+### Phase 2 (resource existence, requires `LintContext`)
 
 Implemented under `rakata_lint::rules::dlg_range`.
 
@@ -135,7 +135,7 @@ Implemented under `rakata_lint::rules::dlg_range`.
 
 ---
 
-### Every label the schema declares
+## Every label the schema declares
 
 Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
 

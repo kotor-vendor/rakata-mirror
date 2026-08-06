@@ -2,7 +2,7 @@
 
 **Description**: The Sound Object (`.uts`) blueprint defines dynamic, positional, and ambient audio emitters placed throughout a game map. Ranging from environmental hums and randomized crowd chatter to highly localized looping sound effects, `.uts` files act as physical sound nodes combining strict spatial coordinates with randomized pitch, interval, and varying volume matrices.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.uts` |
@@ -10,7 +10,7 @@
 | **Type** | Sound Object Blueprint |
 | **Rust Reference** | [View `rakata_generics::Uts` in Rustdocs](/rakata/api/rakata_generics/uts/) |
 
-### Field Schema
+## Field Schema
 
 The format's field families, as an orientation before the full list.
 
@@ -24,26 +24,26 @@ The format's field families, as an orientation before the full list.
 
 Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 *Read from `CSWSSoundObject::Load` at `0x005c9040` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 A sound object has no script hooks. Everything it does comes from playback scalars and the randomised placement the `Positional` and `Random*` fields drive.
 
-#### The load path
+### The load path
 | Function | Size | Behavior |
 |---|---|---|
 | `Load` | 1345 B | The primary physical parser evaluating 24 core audio metric bounds, defining spatial positioning, volume variation, pitch scales, and active looping capabilities. |
 | `Sounds List` | -- | Iterates through the list of associated audio clips, actively loading sound resrefs into memory sequentially for playback. |
 
-#### Rules the engine enforces
+### Rules the engine enforces
 | Engine Rule | Runtime Behavior |
 |---|---|
 | **Generated Type Truncation** | The engine reads `GeneratedType` as a massive 32-bit integer from the file, but forcefully truncates it and stores only the bottom single byte in memory. Setting this number astronomically high physically corrupts the expected generator type. |
 | **Spatial Loading Context** | Loaded through the area's static map (`CSWSArea::LoadSounds`), the engine skips the `.uts` coordinates and takes `XPosition`/`YPosition`/`ZPosition` from the `.git`. A sound carries no orientation; placement comes from the `Positional`/`RandomPosition` flags plus `RandomRangeX`/`RandomRangeY`. |
 | **Silent Sound Lists** | An entry is pushed into playable memory only where the file supplied a `Sound` resref. Missing entries are ignored rather than erroring. |
 
-##### Almost every scalar carries over rather than defaulting to a literal
+#### Almost every scalar carries over rather than defaulting to a literal
 
 An absent field falls back to whatever the object already holds, so the constructor supplies the value rather than the read site:
 
@@ -64,13 +64,13 @@ An absent field falls back to whatever the object already holds, so the construc
 
 **Position is the exception.** `XPosition`, `YPosition` and `ZPosition` fall back to a fixed literal `0.0` rather than the carried-over value, applied through `SetPosition` unconditionally. For a sound placed through a `.git` the instance's own values win, so that `0.0` surfaces only for a sound opened outside the placement path.
 
-##### The return value is whichever field was read last
+#### The return value is whichever field was read last
 
 `Load` returns the found-flag of its last read: the final `Sound` resref in the `Sounds` list, or `ZPosition` where the list was absent or empty. **The area-level save loader deletes the sound object outright when that flag comes back false.**
 
 A vanilla sound always carries a `ZPosition`, so this never bites real saves. A hand-authored `.git` sound entry with neither a populated `Sounds` list nor a `ZPosition` is silently dropped on load.
 
-#### Fields the engine never reads
+### Fields the engine never reads
 What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 | Finding Type | Explanation |
@@ -80,9 +80,9 @@ What a *writer* should do with each is a separate question, and it has four poss
 
 ---
 
-### Implemented Linter Rules (Rakata-Lint)
+## Implemented Linter Rules (Rakata-Lint)
 
-#### Phase 1 (intra-resource, no context)
+### Phase 1 (intra-resource, no context)
 
 Implemented under `rakata_lint::rules::uts`.
 
@@ -92,7 +92,7 @@ Implemented under `rakata_lint::rules::uts`.
 4. **UTS-004 (GeneratedType Truncation):** Errors when `GeneratedType > 255`; the engine truncates to a single byte and corrupts intended behavior.
 5. **UTS-005 (Legacy Engine Artifacts):** Informs when `TemplateResRef`, `Elevation`, `Priority`, or `PaletteID` are populated; never natively evaluated by the K1 engine.
 
-#### Phase 2 (resource existence, requires `LintContext`)
+### Phase 2 (resource existence, requires `LintContext`)
 
 Implemented under `rakata_lint::rules::uts_range`.
 
@@ -100,7 +100,7 @@ Implemented under `rakata_lint::rules::uts_range`.
 
 ---
 
-### Every label the schema declares
+## Every label the schema declares
 
 Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
 

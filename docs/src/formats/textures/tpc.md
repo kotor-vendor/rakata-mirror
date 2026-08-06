@@ -2,7 +2,7 @@
 
 TPC is the proprietary bundled texture format created by BioWare. It contains the raw DXT-compressed texture data, pre-computed mipmaps, and potentially appended TXI configuration data all in one blob.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.tpc` |
@@ -10,7 +10,7 @@ TPC is the proprietary bundled texture format created by BioWare. It contains th
 | **Type** | Compressed Texture Pack |
 | **Rust Reference** | [View `rakata_formats::Tpc` in Rustdocs](/rakata/api/rakata_formats/tpc/) |
 
-### File Layout
+## File Layout
 
 **Population for everything on this page:** every `.tpc` in the four ERF archives under `TexturePacks/` in a retail PC install. Three of them, `swpc_tex_tpa`, `tpb` and `tpc`, hold the same resrefs at three resolutions; the fourth, `swpc_tex_gui`, holds the interface textures. **None of the four is indexed by `chitin.key`**, which is worth knowing before writing anything that enumerates game resources by walking the KEY file: do that and you will conclude, wrongly, that the game ships no textures in this format.
 
@@ -22,7 +22,7 @@ A fixed 128-byte header, the texture payload immediately after it, and optionall
 | **Texture payload** | `data_size`, plus the mip chain | Always at `0x80` |
 | **TXI footer** | remainder of the file | Whatever follows the payload |
 
-#### Header (128 bytes)
+### Header (128 bytes)
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
@@ -50,7 +50,7 @@ There is **no magic signature**. A `.tpc` is identified by its extension and by 
 > **Mip sizes are computed, not read, and the arithmetic does not clamp**
 > The engine does not use the stored dimensions per level. It halves the base width and height for each level with a plain right shift and no clamp to a minimum of 1, so once a dimension reaches zero the level contributes no bytes at all. A deep enough mip chain therefore has trailing levels that occupy nothing. Rakata reproduces this exactly rather than the more usual clamp-at-one behaviour, because a writer that clamps produces a payload the engine will read at the wrong offsets from that level onward.
 
-#### `pixel_type`, on disk and internally
+### `pixel_type`, on disk and internally
 
 The engine checks this byte bit by bit to produce an internal format code, and the audit below describes that internal value. **An implementer reads the byte, which is one step removed.** Three values occur:
 
@@ -78,7 +78,7 @@ No DXT3 value appears, matching the absence of any DXT3 path in the parser, so a
 >
 > So this is a **bounded negative rather than a dead field**: no consumer was found within the depth traced, and the trail ends at an indirection rather than at a conclusion. The distinction matters for a writer, because ["nothing reads it" and "you may put anything there"](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out) are different claims and only a genuinely dead field licenses the second. Preserve the value on a round trip.
 
-#### `data_size`
+### `data_size`
 
 > [!WARNING]
 > **Uncompressed is not an edge case here**
@@ -94,7 +94,7 @@ No DXT3 value appears, matching the absence of any DXT3 path in the parser, so a
 >
 > The way out is that **nothing needs this field**. The mip arithmetic below derives every level from `width`, `height` and `pixel_type`, and it reproduces the payload without consulting `data_size` at all. Treat the field as something to preserve on round trip rather than something to read.
 
-#### The mip chain
+### The mip chain
 
 > [!NOTE]
 > **The mip formula is confirmed against shipped textures, by tiling**
@@ -106,7 +106,7 @@ That is the same tiling check that settles [GFF](../gff/index.md) and [LIP](../a
 >
 > The 114-byte reserved region is zero in every file tested, at every byte position.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for TPC textures mapped from `swkotor.exe`.
 

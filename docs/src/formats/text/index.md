@@ -5,7 +5,7 @@ KOTOR heavily relies on structured text and data layouts to manage everything fr
 ---
 
 
-### Implementation Blueprints
+## Implementation Blueprints
 
 | Specification | Core Focus |
 |---|---|

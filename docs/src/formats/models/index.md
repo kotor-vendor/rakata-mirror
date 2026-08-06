@@ -7,7 +7,7 @@ At the heart of the Odyssey Engine's visual presentation is a proprietary struct
 
 ---
 
-### Implementation Blueprints
+## Implementation Blueprints
 
 This section documents the primary pillars of KOTOR geometry and their mathematical foundations, backed by `swkotor.exe` clean-room reverse engineering.
 

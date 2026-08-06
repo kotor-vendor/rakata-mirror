@@ -2,7 +2,7 @@
 
 Sound sets map specific generic triggers (e.g. "Battle Cry", "Agony", "Selected") to physical sound references by mapping enum hooks to strings.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.ssf` |
@@ -10,7 +10,7 @@ Sound sets map specific generic triggers (e.g. "Battle Cry", "Agony", "Selected"
 | **Type** | Enum-String Mapping |
 | **Rust Reference** | [View `rakata_formats::Ssf` in Rustdocs](/rakata/api/rakata_formats/ssf/) |
 
-### File Layout
+## File Layout
 
 The smallest container in the set: a 12-byte header and a table of 32-bit `StrRef` values, with the table located by an offset rather than assumed to follow the header.
 
@@ -20,7 +20,7 @@ The smallest container in the set: a 12-byte header and a table of 32-bit `StrRe
 | **Sound table** | 4 bytes per slot, 28 slots | `sound_table_offset`, in practice always `12` |
 | **Trailing reserved entries** | 4 bytes each | Whatever follows the 28 slots |
 
-#### Header (12 bytes)
+### Header (12 bytes)
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
@@ -30,7 +30,7 @@ The smallest container in the set: a 12-byte header and a table of 32-bit `StrRe
 
 Each slot is a single `i32` holding a [TLK](../text/tlk.md) string reference, and the slot's *position* is its meaning. An unset slot carries `-1` (`0xFFFFFFFF`) rather than `0`, which matters because `0` is a perfectly valid `StrRef`.
 
-#### The 28 slots
+### The 28 slots
 
 Array index on the left, since that is what the file uses. Scripts address these **1-indexed**, so a script firing event `1` reads array index `0`; the engine subtracts one on the way in.
 
@@ -54,7 +54,7 @@ Array index on the left, since that is what the file uses. Scripts address these
 >
 > That makes preserving the count purely a round-trip-fidelity choice on our side, with no engine behaviour riding on it. Why two counts exist at all is not traced, and no struct in the program's type database models the file beyond the 28 slots.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for Sound Set mappings mapped from `swkotor.exe`.
 

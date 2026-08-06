@@ -4,7 +4,7 @@ The Area (`.are`) blueprint format operates as the static environmental foundati
 
 > This page documents ARE's field defaults, the confirmed-dead legacy fields still written by older tools, and the 52-field swoop-racing minigame subsystem. Evidence is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against a full K1 install's vanilla `.are` corpus. The tables below are lookup surfaces, meant to be searched rather than read start to end.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.are` |
@@ -12,7 +12,7 @@ The Area (`.are`) blueprint format operates as the static environmental foundati
 | **Type** | Area Static Blueprint |
 | **Rust Reference** | [View `rakata_generics::Are` in Rustdocs](/rakata/api/rakata_generics/are/) |
 
-### Field Schema
+## Field Schema
 
 The format's field families, as an orientation before the full list.
 
@@ -34,7 +34,7 @@ Every label the schema declares is tabulated at [the end of this page](#every-la
 >
 > The area's actual dynamic, session-changeable state -- weather, stealth XP, map exploration, cameras, transition flags -- lives entirely in the module's [GIT resource](git.md) instead, not in a re-saved ARE. If you're building a save-editing tool, patch the GIT; don't expect to patch an ARE inside a save archive.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence and field requirements for `.are` files mapped from `swkotor.exe`.
 
@@ -42,7 +42,7 @@ The following documents the engine's exact load sequence and field requirements 
 
 The initial `LoadArea` dispatch branches out to parse the `.are` GFF, `.lyt` layout, `.git` instance tracking, and `.pth` bounds. The engine processes roughly 61 scalar fields, 4 scripts, 3 lists, and a nested minigame struct natively within the `LoadAreaHeader` subroutine.
 
-#### Core Environmental Identity
+### Core Environmental Identity
 
 | Field Category | Engine Property & Behavioral Quirk |
 |---|---|
@@ -56,7 +56,7 @@ The initial `LoadArea` dispatch branches out to parse the `.are` GFF, `.lyt` lay
 > **Internal Weather Truncation**
 > If `Flags` (`Bit 0`) marks the area as an interior space, the engine zeros out all weather properties upon load, actively discarding any prior weather assignments.
 
-#### Weather & Terrain Generation
+### Weather & Terrain Generation
 
 | Field | Type | Engine Evaluation |
 |---|---|---|
@@ -67,7 +67,7 @@ The initial `LoadArea` dispatch branches out to parse the `.are` GFF, `.lyt` lay
 | `ModSpotCheck`, `ModListenCheck` | `INT` | Perception-check modifiers. Both default to `0` if missing, unconditional. |
 | `Grass_Density`, `Grass_QuadSize`, `Grass_Prob_LL`/`LR`/`UL`/`UR` | `FLOAT` | Grass rendering density and per-corner spawn probabilities. All six default to `0.0` if missing, unconditional, identical read shape across the set. |
 
-#### Area Lighting & Sun/Moon Tracking
+### Area Lighting & Sun/Moon Tracking
 
 KOTOR handles dynamic sunlight constraints separately between Sun and Moon.
 
@@ -82,13 +82,13 @@ KOTOR handles dynamic sunlight constraints separately between Sun and Moon.
 
 > **`Grass_Emissive` and the entire `Dirty*` overlay set (12 fields) are confirmed dead in this K1 build, not merely unread.** None of their field-name strings -- `Grass_Emissive`, `DirtyARGBOne/Two/Three`, `DirtySizeOne/Two/Three`, `DirtyFormulaOne/Two/DirtyFormulaThre`, `DirtyFuncOne/Two/Three` -- exist anywhere in `swkotor.exe`'s string table, verified against a binary-wide search that does find every neighboring `Grass_*` field. This is stronger than "the loader doesn't consume it": no code path in this build can even look these fields up. Treat them the same as `DisableTransit`/`NoHangBack`/`PlayerOnly`/`PlayerVsPlayer` below -- toolset-only, invisible to K1's engine.
 
-#### Map Transitions & Saving states
+### Map Transitions & Saving states
 
 | Feature Category | Engine Evaluation & Triggers |
 |---|---|
 | **Zoom Bias** | `MapZoom` evaluates to a default scaling scalar of `1`, not `0`. |
 
-##### The map block sits behind three gates
+#### The map block sits behind three gates
 
 The geographic vectors -- `MapResX` and the coordinate structs like `WorldPt1X` -- are read only when all three hold:
 
@@ -100,19 +100,19 @@ The geographic vectors -- `MapResX` and the coordinate structs like `WorldPt1X` 
 
 Where the block is read, `MapPt` goes through a dual path checking whether the field is formally FLOAT or INT. An absent `MapPt1X`, `MapPt1Y`, `MapPt2X` or `MapPt2Y` resolves to `0` either way: the INT branch reads a literal `0`, and the FLOAT branch's `0.0` survives its floor conversion. `NorthAxis` defaults to `0`. `WorldPt1X`, `WorldPt1Y`, `WorldPt2X` and `WorldPt2Y` are independent FLOAT reads defaulting to `0.0`, with no gating between them.
 
-##### `StealthXPCurrent` chains its default off `StealthXPMax`
+#### `StealthXPCurrent` chains its default off `StealthXPMax`
 
 Both are snapshotted as `DWORD`s, and they default by different mechanisms. `StealthXPMax` uses the ordinary carry-over, its own prior value, zero-initialised by the constructor. **`StealthXPCurrent` defaults to whatever `StealthXPMax` just resolved to**, not to its own prior value.
 
 On a fresh load both land on `0` either way, so only the mechanism differs. After the read the engine clamps `StealthXPCurrent` down to `StealthXPMax` where it exceeds it.
 
-#### Per-Room `EnvAudio`
+### Per-Room `EnvAudio`
 
 Each entry in the `Rooms` list carries its own `EnvAudio` INT, read by `LoadAreaHeader` alongside that room's `AmbientScale`, defaulting to `0` when absent. It's a genuine per-room reverb/environment-audio zone selector, not inert data: `CSWRoom::SetRoomEnvAudioProps` matches each room by name and copies its `EnvAudio`/`AmbientScale` pair into the client-side audio setup that runs when an area loads. (The exact downstream reverb table or effect it selects wasn't traced past that per-room handoff.)
 
 Don't confuse this with a same-named field on the GIT's own area-level `AreaProperties` struct (see [GIT's `AreaProperties.EnvAudio`](git.md#areapropertiesenvaudio-is-toolset-only-duplication)) -- that one is a different struct entirely, and unlike this per-room field, it's never read by anything.
 
-#### `Rooms` and `PartSounds`: Remaining Field Defaults, and Two Confirmed-Dead Fields
+### `Rooms` and `PartSounds`: Remaining Field Defaults, and Two Confirmed-Dead Fields
 
 No entry-level presence-chain abort exists in either list: the room loop and the nested `PartSounds` loop both process every index regardless of whether an individual `GetListElement` call succeeds, so a partially-specified entry is always kept, with each field defaulting independently.
 
@@ -120,11 +120,11 @@ No entry-level presence-chain abort exists in either list: the room loop and the
 
 `PartSounds` entries: `Looping` defaults to `0`/false, unconditional. `ModelPart` defaults to an empty string, unconditional. `OmenEvent` is read as a `CExoString`, not the INT its name might suggest -- confirmed by its sole cross-reference in the binary, landing on a `ReadFieldCExoString` call inside this exact loop -- and defaults to an empty string, unconditional. `Sound` defaults to an empty resref, unconditional; the (possibly-default) result is appended to the room's sound list regardless of whether the file actually supplied one.
 
-#### `Expansion_List` Defaults
+### `Expansion_List` Defaults
 
 `Expansion_Name` defaults to an empty localized string if missing, unconditional. `Expansion_ID` defaults to `0`, unconditional. The list itself is only processed at all if the `Expansion_List` field is present in the GFF -- that's a list-level gate, not a per-entry one -- but once inside, no entry is ever dropped for a missing field, same as `Rooms`/`PartSounds` above.
 
-#### The Minigame Struct 
+### The Minigame Struct 
 *Read via `CSWMiniGame::Load` (`0x006723d0`)*. If a minigame context triggers, the `.are` reads the nested `Type` (`DWORD` mapping `1=Swoop`, `2=Turret`). It injects highly specialized float properties modifying basic terrain speeds:
 
 | Field | Injection Default / Constraint |
@@ -139,9 +139,9 @@ The `Player` struct, each `Enemies` list entry, and each `Obstacles` list entry 
 
 ---
 
-### Implemented Linter Rules (Rakata-Lint)
+## Implemented Linter Rules (Rakata-Lint)
 
-#### Phase 1 (intra-resource, no context)
+### Phase 1 (intra-resource, no context)
 
 Implemented under `rakata_lint::rules::are`.
 
@@ -151,20 +151,20 @@ Implemented under `rakata_lint::rules::are`.
 4. **ARE-004 (Tag Lowercasing):** Warns when `Tag` contains uppercase characters; the engine lowercases area tags on load.
 5. **ARE-005 (Toolset Fields):** Informs when `DisableTransit`, `NoHangBack`, `PlayerOnly`, or `PlayerVsPlayer` are set; never read by the K1 engine.
 
-#### Phase 2 (resource existence, requires `LintContext`)
+### Phase 2 (resource existence, requires `LintContext`)
 
 Implemented under `rakata_lint::rules::are_range`.
 
 6. **ARE-006 (Resref Existence):** Warns when any of `OnEnter`, `OnExit`, `OnHeartbeat`, or `OnUserDefined` (.ncs) does not resolve, or when any `Rooms[i].PartSounds[j].Sound` (.wav) does not resolve in the configured resource sources.
 
-#### Pending
+### Pending
 
 - **Grass Texture Fallback:** Informs when `Grass_TexName` is empty; the engine treats this as the literal string `"grass"`.
 - **Texture / MiniGame Resref Existence:** `DefaultEnvMap`, `Grass_TexName`, and the nested MiniGame model / track / music graph -- ResourceTypeCode mapping for engine-specific texture and model packs is still being audited.
 
 ---
 
-### Every label the schema declares
+## Every label the schema declares
 
 Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
 

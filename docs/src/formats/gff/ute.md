@@ -2,7 +2,7 @@
 
 **Description**: The Encounter (`.ute`) blueprint defines interactive spawn points and boundary triggers across a level map. Instead of acting merely as a spatial zone, encounters handle complex difficulty scaling, bubble-sort creature limits, and explicit coordinate vertices to dynamically deploy combatants when a player crosses their geometry bounds.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.ute` |
@@ -10,7 +10,7 @@
 | **Type** | Encounter Blueprint |
 | **Rust Reference** | [View `rakata_generics::Ute` in Rustdocs](/rakata/api/rakata_generics/ute/) |
 
-### Field Schema
+## Field Schema
 
 The format's field families, as an orientation before the full list.
 
@@ -23,13 +23,13 @@ The format's field families, as an orientation before the full list.
 
 Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following information documents the engine's exact load sequence and field requirements for `.ute` files mapped from `swkotor.exe`. 
 
 *Read from the primary dispatcher `CSWSEncounter::LoadEncounter` at `0x00593830` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
-#### The load path
+### The load path
 The engine processes an Encounter structurally across several chunked subroutines, each responsible for unique spatial and logic bindings. 
 
 | Function | Size | Behavior |
@@ -41,7 +41,7 @@ The engine processes an Encounter structurally across several chunked subroutine
 
 `ReadEncounterFromGff` and `ReadEncounterScriptsFromGff` are shared verbatim between two callers: the save-game path reads them straight off the area's GIT struct, while the blueprint/template path reads the same fields off the `.ute` file's own top-level struct. There is no `UseTemplates` branch inside the field readers themselves; the fork only decides which file supplies the struct.
 
-#### Runtime Fields Are Read on the Blueprint Path Too
+### Runtime Fields Are Read on the Blueprint Path Too
 
 `NumberSpawned`, `HeartbeatDay`, `HeartbeatTime`, `LastSpawnDay`, `LastSpawnTime`, `LastEntered`, `LastLeft`, `Started`, `Exhausted`, `CurrentSpawns`, `CustomScriptId`, `AreaListMaxSize`, `SpawnPoolActive`, `AreaPoints`, plus the `SpawnPointList`, `AreaList`, and `SpawnList` lists, all read as one contiguous, unconditional block inside `ReadEncounterFromGff`. None of them sit behind a source-type check; the function reads whatever the struct it was handed contains, blueprint or GIT instance alike.
 
@@ -49,7 +49,7 @@ The actual blueprint-versus-instance fork lives two calls up, in `CSWSArea::Load
 
 Practically: the corpus-observed absence of these fields from every vanilla `.ute` is an authoring-tool habit, not an engine restriction. A hand-authored `.ute` carrying them would have every one read and applied on the ordinary template-load path. One authoring hazard worth flagging: `AreaList`'s read allocates its buffer using `AreaListMaxSize`, itself one of the fields read from the same struct just above it -- a file that supplies `AreaList` entries without a large enough `AreaListMaxSize` would size the destination buffer too small, with nothing in the loader stopping the read.
 
-#### Absent-Field Defaults
+### Absent-Field Defaults
 
 Every scalar field `ReadEncounterFromGff`/`ReadEncounterScriptsFromGff` reads shares one idiom: the read call's own "default if absent" argument is the field's already-constructed value on the object, and the result is stored back with no visible branch on presence. Functionally this is a carry-over, not a fresh literal stamp, even though the assignment itself always executes -- an absent field always resolves to whatever a freshly constructed `CSWSEncounter` already held for that member:
 
@@ -85,7 +85,7 @@ All twelve fields traced in this pass are absent from every vanilla `.ute` in a 
 
 `XPosition`/`YPosition`/`ZPosition` follow the same self-default read, but with an extra step: the constructor sets the encounter's position to the origin via `SetPosition`, each coordinate is individually read against its own current value, and the assembled vector is then unconditionally passed through `SetPosition` again. So an absent position doesn't just leave the origin untouched in isolation -- it's carried over and then re-stamped, landing on the same origin either way. (This is the read `LoadEncounters`' own instance-level position override, mentioned above, layers on top of.)
 
-#### `CustomScriptId` and `AreaPoints` Default to Uninitialized Memory, Not a Constructed Value
+### `CustomScriptId` and `AreaPoints` Default to Uninitialized Memory, Not a Constructed Value
 
 Every other field here carries over a reproducible constructor default. **`CSWSEncounter`'s constructor never assigns these two at all**, confirmed in the decompiled constructor and by walking the raw disassembly for a write to either struct offset: neither appears, while every neighbouring offset does. The object is allocated unzeroed with no memset anywhere in construction.
 
@@ -102,7 +102,7 @@ Nothing stops a script calling `GetUserDefinedEventNumber()` on an encounter *ou
 > [!NOTE]
 > One condition left open: whether `CalculateSpawnPool` can run before the encounter has an assigned area, which is what `TallyEnemyRadiusPoints`' own zeroing write is gated on. Static analysis could not settle it. If that path exists, `AreaPoints` reads as garbage there too.
 
-#### Rules the engine enforces
+### Rules the engine enforces
 The engine rigorously evaluates geometric and spatial boundaries. Improper definitions break the spawn mapping algorithm. 
 
 > [!WARNING]
@@ -120,7 +120,7 @@ The engine rigorously evaluates geometric and spatial boundaries. Improper defin
 | **Structural List Omission** | `CreatureList`, `SpawnPointList`, `AreaList`, and `SpawnList` (a pending/scheduled spawn pool distinct from `CreatureList`) are each only reloaded if present and non-empty. Omitting any of them leaves that list exactly as it already was, empty on a freshly built encounter, rather than raising an error. |
 | **Spawn Point Orientation** | Each `SpawnPointList` entry stores its facing as a single raw heading float, not a direction vector. The value is stored and reloaded unmodified with no normalization step, unlike vector-based orientation elsewhere in the engine's placement schema. |
 
-#### Fields the engine never reads
+### Fields the engine never reads
 What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 | Finding Type | Explanation |
@@ -132,9 +132,9 @@ What a *writer* should do with each is a separate question, and it has four poss
 
 ---
 
-### Implemented Linter Rules (Rakata-Lint)
+## Implemented Linter Rules (Rakata-Lint)
 
-#### Phase 1 (intra-resource, no context)
+### Phase 1 (intra-resource, no context)
 
 Implemented under `rakata_lint::rules::ute`.
 
@@ -143,7 +143,7 @@ Implemented under `rakata_lint::rules::ute`.
 3. **UTE-003 (Dead Field Evaluation):** Informs when `TemplateResRef`, `Comment`, or `PaletteID` are populated; never read by the K1 engine.
 4. **UTE-004 (Geometry Integrity Risk):** Warns when `Geometry` has 0 vertices; an explicitly defined empty geometry array crashes the engine on load.
 
-#### Phase 2 (resource existence, requires `LintContext`)
+### Phase 2 (resource existence, requires `LintContext`)
 
 Implemented under `rakata_lint::rules::ute_range`.
 
@@ -151,7 +151,7 @@ Implemented under `rakata_lint::rules::ute_range`.
 
 ---
 
-### Every label the schema declares
+## Every label the schema declares
 
 Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
 

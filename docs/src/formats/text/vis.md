@@ -2,7 +2,7 @@
 
 VIS is an ASCII graph structure used extensively by the rendering engine to calculate occlusion culling. It plots mathematical relationships defining which room meshes are visible from any given observer room.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.vis` |
@@ -10,7 +10,7 @@ VIS is an ASCII graph structure used extensively by the rendering engine to calc
 | **Type** | Room Graph |
 | **Rust Reference** | [View `rakata_formats::Vis` in Rustdocs](/rakata/api/rakata_formats/vis/) |
 
-### File Layout
+## File Layout
 
 Plain ASCII, no header, no magic, no terminator. The whole file is a sequence of blocks, one per observer room:
 
@@ -38,7 +38,7 @@ Measured across every `.vis` in `chitin.key`: the indent is two spaces in every 
 
 One further shape occurs. A single shipped file carries an observer line with no count at all, just the room name, which is worth tolerating rather than rejecting.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for Visibility graphs mapped from `swkotor.exe`.
 

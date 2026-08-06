@@ -5,7 +5,7 @@ KOTOR handles graphics via multiple tailored texture formats. It uses hardware-a
 ---
 
 
-### Implementation Blueprints
+## Implementation Blueprints
 
 This section details the primary texture architectures parsed natively by `rakata-formats`.
 

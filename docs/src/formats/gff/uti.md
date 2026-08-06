@@ -4,7 +4,7 @@ The Item (`.uti`) blueprint serves as the central data model for all tangible lo
 
 > This page documents UTI's field defaults, load-order quirks, and the item-property dispatch chain into `iprp_*.2da`. Evidence is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against a full K1 install's vanilla `.uti` corpus. The tables below are lookup surfaces, meant to be searched rather than read start to end.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.uti` |
@@ -12,7 +12,7 @@ The Item (`.uti`) blueprint serves as the central data model for all tangible lo
 | **Type** | Item Blueprint |
 | **Rust Reference** | [View `rakata_generics::Uti` in Rustdocs](/rakata/api/rakata_generics/uti/) |
 
-### Field Schema
+## Field Schema
 
 The format's field families, as an orientation before the full list.
 
@@ -25,13 +25,13 @@ The format's field families, as an orientation before the full list.
 
 Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following information documents the engine's exact load sequence and field requirements for `.uti` files mapped from `swkotor.exe`. 
 
 *Read from the primary dispatcher `CSWSItem::LoadDataFromGff` at `0x0055fcd0`, the active-property predicate `CSWSItem::IsFriendlyUsableItem` at `0x00553900`, the property-string resolver `CSWSItem::GetPropertyStrings` at `0x00554e00`, and the IPRP table loaders `CTwoDimArrays::LoadIPRPCostTables` at `0x005c4730` / `LoadIPRPParamTables` at `0x005c49c0` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
-#### The load path
+### The load path
 The engine processes an Item structurally across multi-pass capabilities mappings.
 
 | Function | Size | Behavior |
@@ -41,7 +41,7 @@ The engine processes an Item structurally across multi-pass capabilities mapping
 | `LoadFromTemplate` | -- | A fallback used when spawning an item dynamically from a script instead of off a character. |
 | `SaveItem` / `SaveItemProperties` | -- | The opposite pipeline that writes the item into a save game, which notoriously forces the item to always be flagged as "Identified". |
 
-#### Rules the engine enforces
+### Rules the engine enforces
 | Engine Rule | Runtime Behavior |
 |---|---|
 | **Description Cross-Swap** | If either `Description` or `DescIdentified` is missing, the engine duplicates the provided string into the missing one. |
@@ -54,7 +54,7 @@ The engine processes an Item structurally across multi-pass capabilities mapping
 | **Property Field Defaults** | An omitted `PropertiesList` field is filled from a fixed table: `Useable=1` for active properties and `0` for passive; `UsesPerDay` and `UpgradeType` both `0xFF`, which act as "not set" sentinels rather than row indices. |
 | **Identifier Enforcement** | `SaveItem` forces `Identified` to `1` unconditionally. Cross-checked against real items from two vanilla saves, area loot and a late-game party stash: every one came back identified. |
 
-##### `ModelVariation` falls back through `ModelPart1`, then gets bumped off zero
+#### `ModelVariation` falls back through `ModelPart1`, then gets bumped off zero
 
 A `ModelVariation` of `0` is forced to `1` on load, so an item always has visible geometry rather than rendering as nothing.
 
@@ -64,25 +64,25 @@ A `ModelVariation` of `0` is forced to `1` on load, so an item always has visibl
 
 **`ModelPart2` and `ModelPart3` are read nowhere.** Neither field-name string exists in the binary. Files carrying all three are following authoring-tool habit; only `ModelPart1` reaches the engine.
 
-##### `BodyVariation` is dead and `TextureVar` is gated
+#### `BodyVariation` is dead and `TextureVar` is gated
 
 `BodyVariation` is dead by the strongest test available: **no `ReadField*` or `GetFieldByLabel` call for the label exists anywhere in `LoadDataFromGff`**, confirmed by reading the function in full. It is not "read and ignored" the way some legacy fields are. The string appears only in `SaveItem`, serializing a value that came from elsewhere.
 
 That elsewhere is `baseitems.2da`, in the `model_type == 1` block that also gates `TextureVar`, and it overwrites whatever a `.uti` supplies. `TextureVar` is bypassed entirely unless the base type is model type 1.
 
-##### `Dropable` and `Pickpocketable` cannot carry their constructed value
+#### `Dropable` and `Pickpocketable` cannot carry their constructed value
 
 `Dropable` sets bit 3 of the item's flag word and `Pickpocketable` sets bit 4.
 
 **`CSWSItem`'s constructor turns both bits on**, but each read is a hardcoded literal `0` with no presence check, so it overwrites that `true` back to `false` on every load whether the field is present or not. Neither ever carries the constructed default forward.
 
-##### An absent `Identified` means identified, and a property-less item is forced identified
+#### An absent `Identified` means identified, and a property-less item is forced identified
 
 `Identified` defaults to a hardcoded `1`, stamped unconditionally with no presence check. That is a different mechanism from most of the item's booleans, which carry over a constructed value.
 
 There is a second override on top: **once the property list finishes loading, an item with zero active and zero passive properties has the identified bit forced back to `1`** regardless of the file. An explicit `Identified = 0` on a property-less item is overwritten.
 
-##### The ordinary carry-overs
+#### The ordinary carry-overs
 
 The remaining top-level fields take the object's current member as the read's fallback:
 
@@ -96,7 +96,7 @@ The remaining top-level fields take the object's current member as the read's fa
 
 `TextureVar` is the exception: where it is consulted at all, it reads with an unconditional hardcoded literal `1`.
 
-#### `PropertiesList` Scalars: Six of Seven Default to Uninitialized Memory, Not Zero
+### `PropertiesList` Scalars: Six of Seven Default to Uninitialized Memory, Not Zero
 
 **An absent property field does not read as `0`.** `PropertyName`, `Subtype`, `CostTable`, `CostValue`, `Param1`, `Param1Value` and `ChanceAppear` are each read with a literal `0` passed to the read call, but that `0` is never committed when the field is absent: every one of the seven writes is separately gated on its own presence flag, checked right before the struct member is set.
 
@@ -110,7 +110,7 @@ That is a correctness hazard rather than a nuance. A linter or decoder assuming 
 
 A related edge case at the entry level, distinct from the per-field gating above: if a `PropertiesList` entry's own struct is completely empty (zero fields at all, not just one missing label), the engine's counting pass folds it into the passive tally, but the populate pass then skips writing it entirely once it reaches that entry. The property array was sized assuming that entry would be populated, so the slot it would have occupied is left as the same kind of uninitialized heap memory described above -- an entirely empty entry doesn't drop cleanly, it leaves a hole.
 
-#### Property Table Dispatch
+### Property Table Dispatch
 
 A `UtiProperty` carries three indices that point through three separate registry-of-registries chains. The engine holds no hardcoded mapping for any of them; every dispatch is a 2DA cell read, so mods that extend the underlying tables surface without engine modification.
 
@@ -144,7 +144,7 @@ A `UtiProperty` carries three indices that point through three separate registry
 - The subtype 2DA listed in `SubTypeResRef` is loaded **lazily on display** via `GetPropertyStrings`, not eagerly at startup. A missing subtype 2DA fails only the call that needs it, not the whole game load.
 - The `Name` column on every level of the dispatch is a TLK strref. The `Label` column on the same row holds a developer-readable identifier (e.g. `Damage_Bonus`) that does not require talktable resolution.
 
-#### Cost-Table Magnitude Resolution
+### Cost-Table Magnitude Resolution
 
 The cost-table dispatch chain documented above ends at "the row at `CostValue` carries the cost effect for this property; column layout varies per cost table." This section pins down the column layout for vanilla K1's `iprp_costtable.2da` entries and how each `Apply<PropertyKind>` handler reads from them, sourced from the `CSWSItemPropertyHandler::Apply*` family in `swkotor.exe` (handlers cluster around `0x004e5490`-`0x004e7e80` and `0x004e9230`-`0x004e9390`).
 
@@ -212,7 +212,7 @@ The cost-table dispatch chain documented above ends at "the row at `CostValue` c
 2. If the property kind is on the bypass list, the magnitude is `CostValue` directly (or, for `ApplyImmunity`, hardcoded per subtype).
 3. For `ApplyDamageImmunity`, the cost-table index is read from the property's own `CostTable` field rather than being hardcoded per handler; mod-extended cost tables resolve through the same path.
 
-#### Vanilla `itempropdef.2da` Label Reference
+### Vanilla `itempropdef.2da` Label Reference
 
 The following table lists every label in the vanilla K1 `itempropdef.2da`. The decoder in `rakata_generics::decoded` matches on the `Label` column at the row indexed by `UtiProperty::property_name`. The `Subtype 2DA` column is the file's `SubTypeResRef` cell verbatim (lowercased per the engine's case-insensitive resref handling); an empty cell means the property has no subtype dimension.
 
@@ -283,7 +283,7 @@ The four rows the engine treats as **active** (loaded into the per-character usa
 
 Mod content extends this table with rows past index 59. The decoder's typed-variant dispatch matches by `Label`, so a mod-added kind surfaces as `DecodedProperty::Unknown { property_label: Some("ModLabel"), .. }` instead of as a dispatch hole.
 
-#### Fields the engine never reads
+### Fields the engine never reads
 What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
 | Finding Type | Explanation |
@@ -292,9 +292,9 @@ What a *writer* should do with each is a separate question, and it has four poss
 | **Passive Legacy Artifacts** | General nodes left over from older tools (like `TemplateResRef`, `Comment`, `PaletteID`, and explicitly `UpgradeLevel`) are bypassed on load entirely. |
 | **Cross-Format Dead Fields** | The container item loader also reads `Repos_PosX`/`Repos_Posy` per contained item, same as the store side documented on the [UTM page](utm.md#fields-the-engine-never-reads), and discards the result immediately; no writer for either field turned up anywhere in the item or container save code either. |
 
-### Implemented Linter Rules (Rakata-Lint)
+## Implemented Linter Rules (Rakata-Lint)
 
-#### Phase 1 (intra-resource, no context)
+### Phase 1 (intra-resource, no context)
 
 Implemented under `rakata_lint::rules::uti`.
 
@@ -304,20 +304,20 @@ Implemented under `rakata_lint::rules::uti`.
 4. **UTI-004 (Toolset-Only Fields):** Informs when any of `TemplateResRef`, `Comment`, `PaletteID`, or `UpgradeLevel` are set; never read by the K1 engine.
 5. **UTI-005 (Conditional TextureVar):** Informs when `TextureVar` is set; only evaluated if the base item's 2DA `model_type` is exactly 1.
 
-#### Phase 2 (range / 2DA, requires `LintContext`)
+### Phase 2 (range / 2DA, requires `LintContext`)
 
 Implemented under `rakata_lint::rules::uti_range`.
 
 6. **UTI-006 (Base Item Bounds):** Errors when `BaseItem` does not resolve to a row in `baseitems.2da` (or is negative); the engine indexes the table directly to look up model type, equip slot, and weapon class -- an invalid id either crashes the load or produces a corrupt item.
 7. **UTI-007 (Valid Capability Bounds):** Errors per `PropertiesList` entry when `PropertyName` does not resolve to a row in `itempropdef.2da`, or when `Subtype` does not resolve to a row in the per-property `iprp_*.2da` named by `itempropdef[PropertyName].SubTypeResRef` (skipped when the row has no `SubTypeResRef`, i.e. the property kind has no subtype dimension). `UpgradeType` and `UsesPerDay` use the engine's `0xFF` "not set" sentinel; both the absent-field and explicit-`0xFF` forms decode as "not set" and the rule does not flag either.
 
-#### Pending
+### Pending
 
 - **Resref Existence:** UTI's only ResRef field is the toolset-only `TemplateResRef` (never read by the engine), so the per-format resref-existence rule from B6 was deliberately omitted.
 
 ---
 
-### Every label the schema declares
+## Every label the schema declares
 
 Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
 

@@ -2,7 +2,7 @@
 
 The Talk Table is a massive localized string repository. Every item description, line of dialogue, and UI text in KOTOR references an index (a `StrRef`) pointing into this master dictionary file.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.tlk` |
@@ -10,7 +10,7 @@ The Talk Table is a massive localized string repository. Every item description,
 | **Type** | Localized String Bundle |
 | **Rust Reference** | [View `rakata_formats::Tlk` in Rustdocs](/rakata/api/rakata_formats/tlk/) |
 
-### File Layout
+## File Layout
 
 Three blocks, and the middle one is the only table in the file. The entry table starts immediately after the header at a fixed `0x14`; the text blob is wherever `entries_offset` says, and every entry's `text_offset` is measured from there rather than from the start of the file.
 
@@ -20,7 +20,7 @@ Three blocks, and the middle one is the only table in the file. The entry table 
 | **Entry table** | 40 bytes per entry | Always at `0x14`, immediately after the header |
 | **Text blob** | remainder of the file | `entries_offset`, with each entry's `text_offset` relative to it |
 
-#### Header (20 bytes)
+### Header (20 bytes)
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
@@ -30,7 +30,7 @@ Three blocks, and the middle one is the only table in the file. The entry table 
 | `0x0C` | `entry_count` | `u32` | |
 | `0x10` | `entries_offset` | `u32` | Start of the text blob, not of the entry table. |
 
-#### Entry Record (40 bytes each)
+### Entry Record (40 bytes each)
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
@@ -46,7 +46,7 @@ Three blocks, and the middle one is the only table in the file. The entry table 
 > **String text is length-delimited, not NUL-terminated**
 > Each entry's text runs for exactly `text_length` bytes from its `text_offset`, and no terminator follows it. A reader that scans for a NUL runs past the end of one string into the next, which is the failure [counted, terminated, or neither](../index.md#counted-terminated-or-neither) describes as the silent direction. Measured on a sample of three thousand entries from a retail `dialog.tlk`, none of which carries a trailing NUL.
 
-#### `flags`
+### `flags`
 
 | Bit | Value | Meaning |
 |---|---|---|
@@ -79,7 +79,7 @@ Only three values occur across a full `dialog.tlk`'s 49,265 entries: `7` (48,560
 >
 > Rakata maps `language_id` to a codepage explicitly instead. For the ids KotOR shipped this agrees with the engine on a western install, and past them it imposes determinism the engine does not have. That is a deliberate choice rather than an implementation of the format's rule: a table that decodes differently depending on the reader's OS is not something a specification can round-trip.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for Talk Tables mapped from `swkotor.exe`.
 

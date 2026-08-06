@@ -4,7 +4,7 @@ The `.mdx` format is a companion file that always pairs with a `.mdl` model. It 
 
 **The K1 engine loads the file and never reads a byte of it.** That is the finding this page exists to record, and it is set out in full a few lines down. The vertices the game actually draws come out of the `.mdl` instead. So the two files are a pair on disk and by convention, not a pair the engine assembles at load time -- which changes what an `.mdx` is for rather than making it pointless, since community tools do read it.
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.mdx` |
@@ -12,7 +12,7 @@ The `.mdx` format is a companion file that always pairs with a `.mdl` model. It 
 | **Type** | Interleaved Vertex Payload Array |
 | **Rust Reference** | [View `rakata_formats::Mdx` in Rustdocs](/rakata/api/rakata_formats/) |
 
-### File Layout
+## File Layout
 
 There is no index and no table of contents. An `.mdx` is one interleaved buffer: each vertex's position, texture coordinates and normal sit next to each other in the stream, and the next vertex follows immediately. Which components a given mesh writes, and therefore how wide one vertex is, comes from the mesh node in the accompanying [`.mdl`](mdl.md) rather than from anything in this file.
 
@@ -28,7 +28,7 @@ So the file size is the sum over meshes of `vertex_count * stride`, plus one `st
 
 The derivation of these rules, including how the sentinels were found and how the stride interacts with the alignment, is in the [MDL & MDX deep dive](../../internals/mdl_deep_dive.md#per-mesh-terminators-and-alignment).
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 > **Deep Dive**: For an exhaustive archive of the Ghidra decompilation notes detailing the exact byte-level layout of the binary MDL/MDX format and engine loading pipeline, refer to the [MDL & MDX Deep Dive](../../internals/mdl_deep_dive.md).
 
@@ -46,14 +46,14 @@ The following documents the engine's exact load sequence and structure for `.mdx
 >
 > **For a writer this splits in two.** A file the engine ignores cannot be wrong for the engine, so all-zero `.mdx` content loads and plays. Community tools do read it, so byte-accurate output still matters for interoperating with them and as a round-trip check. Those are different bars and only the second is demanding.
 
-#### Loading and Lifecycle
+### Loading and Lifecycle
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|
 | **Memory Wrapping** | Triggered immediately alongside the `.mdl`. The wrapper dynamically outlines the exact byte-count of `.mdx` data required (`wrapper + 0x08`). |
 | **Buffer Liberation** | The buffer is allocated at load and freed before `InputBinary::Read` returns. It is not copied into the GL pools on the way out: that pool is filled from the MDL content blob, so the buffer is freed without ever having been read. |
 
-#### TriMesh Structural Addressing
+### TriMesh Structural Addressing
 
 The KOTOR Engine avoids parsing the MDX data by scanning through it block-for-block. Instead, traversing the actual MDL hierarchy drives vertex payload requests explicitly.
 
@@ -66,7 +66,7 @@ The KOTOR Engine avoids parsing the MDX data by scanning through it block-for-bl
 > **Ghost Payload Sentinels**
 > During memory extraction, the engine implicitly pads geometric mesh payloads out to distinct 16-byte aligned boundaries using *Terminator Rows*. Any mesh vertex iteration falling slightly out of stride will be explicitly back-filled with ghost/sentinel float arrays (`[0.0, 0.0, 0.0]`) to ensure OpenGL buffer calculations remain strictly uniform without overflowing pointer indexes during hardware streaming.
 
-### Proposed Linter Rules (Rakata-Lint)
+## Proposed Linter Rules (Rakata-Lint)
 
 Incorrectly calculated `.mdx` offset spans or payload array lengths can cause the engine to read misaligned bytes or overflow data bounds. Providing a linter rule to validate these payload alignments helps prevent geometry corruption and potential engine/gpu crashes.
 

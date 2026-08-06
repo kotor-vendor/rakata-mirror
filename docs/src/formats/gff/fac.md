@@ -2,7 +2,7 @@
 
 **Description**: The Faction (`.fac`) file is a single global table describing every faction in the game and how each faction feels about every other. The engine keys it on the resref `REPUTE` (type `FAC `), and a save game stores the live, mutated copy under that resref. It is a flat GFF, not a per-object blueprint: there is one faction table for the whole session, not one per creature. Do not confuse it with `repute.2da`, a separate 2DA holding the static faction definitions a fresh game is seeded from (see [Save-game context](#save-game-context) below).
 
-### At a Glance
+## At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.fac` |
@@ -10,7 +10,7 @@
 | **Type** | Faction & Reputation Table |
 | **Rust Reference** | Not yet modelled in `rakata-generics`. |
 
-### File Layout
+## File Layout
 
 A FAC file is two top-level lists:
 
@@ -19,11 +19,11 @@ A FAC file is two top-level lists:
 
 Individual objects (`.utc`/`.utd`/`.utp`/`.ute`) do not embed faction data; they carry a single `Faction` id that indexes into this shared table.
 
-### Field Schema
+## Field Schema
 
 Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 *Read from the functions named below in `swkotor.exe` (K1 GOG build). **Provenance: derived, not attested.** The rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).* The field tables, the sparse-matrix rule, the reaction bands, and the global/personal model are read from:
 
@@ -38,7 +38,7 @@ Every label the schema declares is tabulated at [the end of this page](#every-la
 | `CFactionManager::LoadFactions` | `0x0052b490` | Fresh-game path (`repute.2da`); origin of the `FactionParentID` sentinel, see below |
 | `ExecuteCommandGetNearestObject` | `0x0054b550` | Reaction bands (`0`-`10` / `11`-`89` / `90`-`100`), corroborated by placeable/door/trigger usability checks |
 
-#### `FactionList` fields
+### `FactionList` fields
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -52,7 +52,7 @@ A faction's own id is its position in `FactionList`; it is not stored on the ele
 
 `FactionName` defaults to a literal empty string when absent, unconditionally. An empty name still leaves the faction in the general roster -- it's just never wired up as one of the manager's special named roles (`player`, `hostile_1`, `friendly_1`, `hostile_2`, `friendly_2`, `neutral`, `insane`), since an empty string can't match any of those six comparisons.
 
-#### `FactionParentID` is a dead sentinel
+### `FactionParentID` is a dead sentinel
 
 Every faction in a real save carries `0xFFFFFFFF` here, which looks like a "no parent" sentinel. It is one, and it is not live.
 
@@ -71,7 +71,7 @@ The sentinel's origin is mundane: `LoadFactions`, the fresh-game path that seeds
 >
 > Every real save carries `0xFFFFFFFF` regardless, having been seeded by `LoadFactions` at some point in its history. The dead-sentinel conclusion is unaffected either way, since nothing reads the value back for a decision.
 
-#### `RepList` fields and the sparse-matrix rule
+### `RepList` fields and the sparse-matrix rule
 
 Reputation is conceptually an N x N matrix (every faction's standing toward every other faction), but it is **stored sparsely**. The default standing is `100` (the top of the friendly band, see below), and the writer emits a `RepList` entry only for pairs whose reputation is not `100`.
 
@@ -84,7 +84,7 @@ Reputation is conceptually an N x N matrix (every faction's standing toward ever
 > [!IMPORTANT]
 > **A missing pair means `100`, not zero.** On load the engine first rebuilds the full reputation matrix at its default baseline (every pair starts at `100`), then applies the `RepList` entries as overrides. `FactionRep` is clamped to `0`-`100` on load (values at or above `101` snap to `100`, negatives snap to `0`). A reader that treats absent pairs as `0` will make the whole galaxy hostile.
 
-#### `FactionID1` and `FactionID2` Share a Default, Not a Consequence
+### `FactionID1` and `FactionID2` Share a Default, Not a Consequence
 
 Both default to a literal `0` when absent from a present `RepList` entry. **The write is gated on an asymmetric bounds check**, so that shared `0` does opposite things:
 
@@ -99,7 +99,7 @@ So an entry with a valid `FactionID2` and a missing `FactionID1` is not dropped.
 
 There's a second-order hazard worth knowing if you're hand-editing a `RepList`: the loader reuses one found-flag variable across all three fields in an entry, and only checks it after `FactionRep` -- the last of the three reads. A present `FactionID1`/`FactionID2` with an absent `FactionRep` clears that shared flag, and the loader reads it as "this entry failed," silently truncating every `RepList` entry that follows, not just the one with the missing field.
 
-#### What the numbers mean
+### What the numbers mean
 
 `FactionRep` is a `0`-`100` standing, and the engine reads it in three bands:
 
@@ -111,7 +111,7 @@ There's a second-order hazard worth knowing if you're hand-editing a `RepList`: 
 
 The same `10` and `90` boundaries turn up all over the engine: whether an NPC counts you as an enemy, whether a placed mine arms against you, and whether you may use a placeable, door, or trigger that a faction owns. So the default of `100` lands an unmodified pair squarely in the friendly band, not a literal midpoint.
 
-#### Save-game context
+### Save-game context
 
 There is no per-module faction file. When the engine stores a module it writes the entire global faction manager to a single `REPUTE` resource (type `FAC `) in the `GAMEINPROGRESS:` working directory, which is then bundled into `SAVEGAME.sav`. So a save's faction state lives at the resref `REPUTE` inside the main save archive, carrying the `FactionList` / `RepList` structure described above.
 
@@ -122,13 +122,13 @@ On load, `LoadModuleStart` probes for a `REPUTE` resource of type `FAC `. If one
 
 See the [Save Game Deep Dive](../../internals/save_deep_dive.md) for how the save archive bundles its resources.
 
-#### Implemented Linter Rules (Rakata-Lint)
+### Implemented Linter Rules (Rakata-Lint)
 
 None yet. The format is documented here ahead of any dedicated `rakata-lint` rules.
 
 ---
 
-### Every label the schema declares
+## Every label the schema declares
 
 Generated from the schema, so no label can be quietly left out. [How to read these tables](index.md#reading-the-field-tables).
 

@@ -34,7 +34,17 @@ Every shipping example declares a `riff_size` of 50, putting the payload at byte
 >
 > The intervening bytes are genuinely untouched. Across both paths the only bytes read inside the 470-byte span are `0`–`3`, plus `0`–`7` on the resident path for the unrelated `BMU` check. Bytes `8` through `0x1D5` are never dereferenced, compared, or used as a length or checksum by either function: the skip is a real `fseek` or pointer add, not a disguised read.
 >
-> Keying on the four-byte prefix instead is stricter than the engine and refuses wrapped files it accepts. Rakata's reader applies the engine's own test: no `RIFF` at the start, `RIFF` at `0x1D6`. Its writer still emits the prefix, deliberately, because every retail SFX carries it and other tools do key on it even though the game does not.
+> Keying on the four-byte prefix instead is stricter than the engine and refuses wrapped files it accepts. Rakata's reader applies the engine's own test: no `RIFF` at the start, `RIFF` at `0x1D6`. Its writer still emits the prefix, deliberately, because every file that takes this form carries exactly the same block and other tools do key on it even though the game does not.
+
+> [!NOTE]
+> **The 470-byte prefix is three MP3 frames, which is why it is 470 bytes**
+> The engine skips the block, but a writer still has to produce it, so it is worth saying what it is rather than leaving it as an opaque run. It is fixed: byte for byte identical in every wrapped file in a retail install, with no variation at all.
+>
+> It decodes as three MPEG-2 Layer III frames at 48 kbps and 22.05 kHz. Frame headers sit at `0`, `156` and `313`; the lengths those headers declare are `156`, `157` and `157`; and they total exactly 470. So the payload does not begin at an offset some tool picked, it begins where the third frame ends. Offset `13` holds the ASCII `LAME3.93`, and most of the remaining space is LAME's `0x55` padding byte.
+>
+> The wrapper is therefore an MP3 stub with a RIFF/WAVE file glued on behind it. What it was *for* is not established here. What it means for a writer is that the block gets reproduced verbatim, and that the frame arithmetic is an independent check that a copy is intact: decode the three headers and the lengths have to land on `0x1D6`.
+>
+> **Where the form occurs.** Every file under `streamsounds/`, and some but not all of `streammusic/`. No `.wav` resource inside any archive takes this form, and nothing under `streamwaves/` does either -- those are all ordinary RIFF/WAVE. So "SFX" here is a shape a few directories use, not a property of the extension.
 
 > [!NOTE]
 > **`BMU V1.0` is a third sub-format, and this manual does not document it**

@@ -302,7 +302,7 @@ Note that **vertex colours have no flag bit**. Their presence is signalled by th
 | 8–10 | +0x124..+0x12C | reserved       | `-1` in every mesh of every model in `chitin.key` |
 
 > [!NOTE]
-> **Vertex colour alpha is unused** (confirmed 2026-04-04). `LightPartTriMesh` reads only bytes [0], [1], [2] (RGB). Byte [3] is stored but never read. The rendered output hardcodes alpha to `0xFF`. The fourth byte exists purely for alignment.
+> **Vertex colour alpha is unused** (confirmed 2026-04-04). `LightPartTriMesh` reads only bytes `0`, `1` and `2` (RGB). Byte `3` is stored but never read. The rendered output hardcodes alpha to `0xFF`. The fourth byte exists purely for alignment.
 
 > [!NOTE]
 > **The engine doesn't trust any of these values on load.** `InternalPostProcess` at `0x0043cf00` recomputes the flags, stride, per-attribute offsets, and `mdx_data_offset` from scratch, based on which vertex components are actually present in the node's arrays. It also recomputes vertex normals via edge cross products, and re-derives the bounding box and sphere. The on-disk values preserve the compiler's original output, but they're cosmetic from the engine's perspective.
@@ -613,16 +613,16 @@ Byte-level MDL/MDX equality is a separate target -- 1784 of 2444 MDX files match
 | +0x64       | +0x14        | `x_grid`               | i32       |
 | +0x68       | +0x18        | `y_grid`               | i32       |
 | +0x6C       | +0x1C        | `spawn_type`           | i32       |
-| +0x70       | +0x20        | `update`               | char[32]  |
-| +0x90       | +0x40        | `render`               | char[32]  |
-| +0xB0       | +0x60        | `blend`                | char[32]  |
-| +0xD0       | +0x80        | `texture`              | char[32]  |
-| +0xF0       | +0xA0        | `chunk_name`           | char[16]  |
+| +0x70       | +0x20        | `update`               | `char[32]`  |
+| +0x90       | +0x40        | `render`               | `char[32]`  |
+| +0xB0       | +0x60        | `blend`                | `char[32]`  |
+| +0xD0       | +0x80        | `texture`              | `char[32]`  |
+| +0xF0       | +0xA0        | `chunk_name`           | `char[16]`  |
 | +0x100      | +0xB0        | `two_sided_tex`        | i32       |
 | +0x104      | +0xB4        | `loop`                 | i32       |
 | +0x108      | +0xB8        | `render_order`         | u16       |
 | +0x10A      | +0xBA        | `frame_blending`       | u8        |
-| +0x10B      | +0xBB        | `depth_texture_name`   | char[16]  |
+| +0x10B      | +0xBB        | `depth_texture_name`   | `char[16]`  |
 | +0x11B      | +0xCB        | (reserved)             | 21 bytes  |
 
 ### LOD naming convention

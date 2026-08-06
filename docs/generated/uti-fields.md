@@ -5,10 +5,10 @@
 
 | Field | Type | Engine | When absent |
 |---|---|---|---|
-| `Comment` | CExoString | never reads it [1] | not one constant [2] |
-| `PaletteID` | BYTE | never reads it [1] | not one constant [2] |
-| `BodyVariation` | BYTE | never reads it [3] | not one constant [2] |
-| `UpgradeLevel` | BYTE | never reads it [1] | not one constant [2] |
+| `Comment` | CExoString | never reads it \[1\] | not one constant \[2\] |
+| `PaletteID` | BYTE | never reads it \[1\] | not one constant \[2\] |
+| `BodyVariation` | BYTE | never reads it \[3\] | not one constant \[2\] |
+| `UpgradeLevel` | BYTE | never reads it \[1\] | not one constant \[2\] |
 
 #### Fields nobody has examined
 
@@ -16,40 +16,40 @@ Whether the engine reads these has not been established, which is not the same a
 
 | Field | Type | When absent |
 |---|---|---|
-| `BaseItem` | INT | keeps `30` [4] |
-| `Tag` | CExoString | keeps `""` [4] |
-| `Identified` | BYTE | stamps `1` [5] |
-| `Description` | CExoLocString | keeps `empty` [4] |
-| `DescIdentified` | CExoLocString | keeps `empty` [4] |
-| `LocalizedName` | CExoLocString | keeps `empty` [4] |
-| `StackSize` | WORD | keeps `1` [4] |
-| `Stolen` | BYTE | keeps `0` [4] |
-| `Upgrades` | DWORD | keeps `0` [4] |
-| `Dropable` | BYTE | stamps `0` [6] |
-| `Pickpocketable` | BYTE | stamps `0` [6] |
-| `NonEquippable` | BYTE | keeps `0` [4] |
-| `ModelVariation` | BYTE | not one constant [7] |
-| `TextureVar` | BYTE | stamps `1` [8] |
-| `Charges` | BYTE | stamps `50` [9] |
-| `MaxCharges` | BYTE | not one constant [10] |
-| `NewItem` | BYTE | keeps `0` [4] |
-| `DELETING` | BYTE | keeps `0` [4] |
-| `AddCost` | DWORD | keeps `0` [4] |
-| `Plot` | BYTE | keeps `0` [4] |
-| `PropertiesList` | List | not one constant [11] |
-| `PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held [12] |
-| `PropertiesList.Subtype` **(required)** | WORD | whatever the memory held [12] |
-| `PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held [12] |
-| `PropertiesList.CostValue` **(required)** | WORD | whatever the memory held [12] |
-| `PropertiesList.Param1` **(required)** | BYTE | whatever the memory held [12] |
-| `PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held [12] |
-| `PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held [12] |
-| `PropertiesList.Useable` | BYTE | not one constant [13] |
-| `PropertiesList.UsesPerDay` | BYTE | stamps `0` [14] |
-| `PropertiesList.UpgradeType` | BYTE | stamps `0` [14] |
+| `BaseItem` | INT | keeps `30` \[4\] |
+| `Tag` | CExoString | keeps `""` \[4\] |
+| `Identified` | BYTE | stamps `1` \[5\] |
+| `Description` | CExoLocString | keeps `empty` \[4\] |
+| `DescIdentified` | CExoLocString | keeps `empty` \[4\] |
+| `LocalizedName` | CExoLocString | keeps `empty` \[4\] |
+| `StackSize` | WORD | keeps `1` \[4\] |
+| `Stolen` | BYTE | keeps `0` \[4\] |
+| `Upgrades` | DWORD | keeps `0` \[4\] |
+| `Dropable` | BYTE | stamps `0` \[6\] |
+| `Pickpocketable` | BYTE | stamps `0` \[6\] |
+| `NonEquippable` | BYTE | keeps `0` \[4\] |
+| `ModelVariation` | BYTE | not one constant \[7\] |
+| `TextureVar` | BYTE | stamps `1` \[8\] |
+| `Charges` | BYTE | stamps `50` \[9\] |
+| `MaxCharges` | BYTE | not one constant \[10\] |
+| `NewItem` | BYTE | keeps `0` \[4\] |
+| `DELETING` | BYTE | keeps `0` \[4\] |
+| `AddCost` | DWORD | keeps `0` \[4\] |
+| `Plot` | BYTE | keeps `0` \[4\] |
+| `PropertiesList` | List | not one constant \[11\] |
+| `PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held \[12\] |
+| `PropertiesList.Subtype` **(required)** | WORD | whatever the memory held \[12\] |
+| `PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held \[12\] |
+| `PropertiesList.CostValue` **(required)** | WORD | whatever the memory held \[12\] |
+| `PropertiesList.Param1` **(required)** | BYTE | whatever the memory held \[12\] |
+| `PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held \[12\] |
+| `PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held \[12\] |
+| `PropertiesList.Useable` | BYTE | not one constant \[13\] |
+| `PropertiesList.UsesPerDay` | BYTE | stamps `0` \[14\] |
+| `PropertiesList.UpgradeType` | BYTE | stamps `0` \[14\] |
 | `TemplateResRef` | CResRef | **NOT EXAMINED** |
 | `Cost` | DWORD | **NOT EXAMINED** |
-| `ModelPart1` | BYTE | not one constant [15] |
+| `ModelPart1` | BYTE | not one constant \[15\] |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 

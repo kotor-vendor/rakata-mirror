@@ -5,9 +5,9 @@
 
 | Field | Type | Engine | When absent |
 |---|---|---|---|
-| `ItemList.Repos_PosX` | WORD | never reads it [1] | not one constant [2] |
-| `ItemList.Repos_PosY` | WORD | never reads it [1] | not one constant [2] |
-| `ItemList.Repos_Posy` | WORD | never reads it [1] | not one constant [2] |
+| `ItemList.Repos_PosX` | WORD | never reads it \[1\] | not one constant \[2\] |
+| `ItemList.Repos_PosY` | WORD | never reads it \[1\] | not one constant \[2\] |
+| `ItemList.Repos_Posy` | WORD | never reads it \[1\] | not one constant \[2\] |
 
 #### Fields nobody has examined
 
@@ -15,17 +15,17 @@ Whether the engine reads these has not been established, which is not the same a
 
 | Field | Type | When absent |
 |---|---|---|
-| `Tag` | CExoString | stamps `""` [3] |
-| `LocName` | CExoLocString | stamps `empty` [3] |
-| `MarkDown` | INT | stamps `0` [3] |
-| `MarkUp` | INT | stamps `0` [3] |
-| `OnOpenStore` | CResRef | stamps `""` [3] |
-| `BuySellFlag` | BYTE | keeps `3` [4] |
-| `ItemList` | List | not one constant [5] |
+| `Tag` | CExoString | stamps `""` \[3\] |
+| `LocName` | CExoLocString | stamps `empty` \[3\] |
+| `MarkDown` | INT | stamps `0` \[3\] |
+| `MarkUp` | INT | stamps `0` \[3\] |
+| `OnOpenStore` | CResRef | stamps `""` \[3\] |
+| `BuySellFlag` | BYTE | keeps `3` \[4\] |
+| `ItemList` | List | not one constant \[5\] |
 | `ItemList.InventoryRes` | CResRef | **NOT EXAMINED** |
-| `ItemList.Infinite` | BYTE | stamps `0` [6] |
-| `ItemList.ObjectId` | DWORD | stamps `2130706432` [7] |
-| `ItemList.Dropable` | BYTE | not one constant [8] |
+| `ItemList.Infinite` | BYTE | stamps `0` \[6\] |
+| `ItemList.ObjectId` | DWORD | stamps `2130706432` \[7\] |
+| `ItemList.Dropable` | BYTE | not one constant \[8\] |
 | `ResRef` | CResRef | **NOT EXAMINED** |
 | `Comment` | CExoString | **NOT EXAMINED** |
 | `ID` | BYTE | **NOT EXAMINED** |

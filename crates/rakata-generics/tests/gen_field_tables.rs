@@ -195,13 +195,18 @@ fn name(entry: &SchemaEntry) -> String {
 }
 
 /// A cell's answer with its citation number appended, if it carries one.
+///
+/// The brackets are escaped because mdbook parses `[1]` as a shortcut reference
+/// link and warns once per occurrence that nobody defined it. Escaped, the
+/// marker renders identically and the build stays quiet enough for a real
+/// broken link to be visible in it.
 fn cited(
     answer: &str,
     citation: Option<&'static str>,
     n: &mut impl FnMut(&'static str) -> usize,
 ) -> String {
     match citation {
-        Some(c) => format!("{answer} [{}]", n(c)),
+        Some(c) => format!("{answer} \\[{}\\]", n(c)),
         None => answer.to_owned(),
     }
 }

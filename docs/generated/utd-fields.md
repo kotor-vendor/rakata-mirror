@@ -5,13 +5,13 @@
 
 | Field | Type | Engine | When absent |
 |---|---|---|---|
-| `LinkedToFlags` | BYTE | never reads it [1] | **NOT EXAMINED** |
-| `LinkedTo` | CExoString | never reads it [1] | **NOT EXAMINED** |
-| `LinkedToModule` | CResRef | never reads it [1] | **NOT EXAMINED** |
-| `TransitionDestin` | CExoLocString | never reads it [1] | **NOT EXAMINED** |
-| `OpenLockDiff` | BYTE | never reads it [2] | not one constant [3] |
-| `OpenLockDiffMod` | CHAR | never reads it [2] | not one constant [3] |
-| `NotBlastable` | BYTE | never reads it [2] | not one constant [3] |
+| `LinkedToFlags` | BYTE | never reads it \[1\] | **NOT EXAMINED** |
+| `LinkedTo` | CExoString | never reads it \[1\] | **NOT EXAMINED** |
+| `LinkedToModule` | CResRef | never reads it \[1\] | **NOT EXAMINED** |
+| `TransitionDestin` | CExoLocString | never reads it \[1\] | **NOT EXAMINED** |
+| `OpenLockDiff` | BYTE | never reads it \[2\] | not one constant \[3\] |
+| `OpenLockDiffMod` | CHAR | never reads it \[2\] | not one constant \[3\] |
+| `NotBlastable` | BYTE | never reads it \[2\] | not one constant \[3\] |
 
 #### Fields nobody has examined
 
@@ -19,58 +19,58 @@ Whether the engine reads these has not been established, which is not the same a
 
 | Field | Type | When absent |
 |---|---|---|
-| `Tag` | CExoString | keeps `""` [4] |
-| `LocName` | CExoLocString | stamps `empty` [4] |
-| `Description` | CExoLocString | stamps `empty` [4] |
-| `Conversation` | CResRef | stamps `""` [4] |
-| `Faction` | DWORD | keeps `0` [4] |
+| `Tag` | CExoString | keeps `""` \[4\] |
+| `LocName` | CExoLocString | stamps `empty` \[4\] |
+| `Description` | CExoLocString | stamps `empty` \[4\] |
+| `Conversation` | CResRef | stamps `""` \[4\] |
+| `Faction` | DWORD | keeps `0` \[4\] |
 | `Appearance` | DWORD | **NOT EXAMINED** |
-| `GenericType` | BYTE | keeps `0` [4] |
-| `OpenState` | BYTE | keeps `0` [4] |
-| `HP` | SHORT | keeps `1` [5] |
+| `GenericType` | BYTE | keeps `0` \[4\] |
+| `OpenState` | BYTE | keeps `0` \[4\] |
+| `HP` | SHORT | keeps `1` \[5\] |
 | `CurrentHP` | SHORT | **NOT EXAMINED** |
-| `Hardness` | BYTE | stamps `0` [4] |
-| `Fort` | BYTE | keeps `0` [4] |
-| `Ref` | BYTE | keeps `0` [4] |
-| `Will` | BYTE | keeps `0` [4] |
-| `Plot` | BYTE | keeps `0` [4] |
-| `Static` | BYTE | stamps `0` [6] |
-| `Invulnerable` | BYTE | keeps `0` [4] |
-| `Min1HP` | BYTE | keeps `0` [4] |
-| `Locked` | BYTE | keeps `0` [4] |
+| `Hardness` | BYTE | stamps `0` \[4\] |
+| `Fort` | BYTE | keeps `0` \[4\] |
+| `Ref` | BYTE | keeps `0` \[4\] |
+| `Will` | BYTE | keeps `0` \[4\] |
+| `Plot` | BYTE | keeps `0` \[4\] |
+| `Static` | BYTE | stamps `0` \[6\] |
+| `Invulnerable` | BYTE | keeps `0` \[4\] |
+| `Min1HP` | BYTE | keeps `0` \[4\] |
+| `Locked` | BYTE | keeps `0` \[4\] |
 | `Lockable` | BYTE | **NOT EXAMINED** |
-| `OpenLockDC` | BYTE | keeps `0` [4] |
-| `CloseLockDC` | BYTE | keeps `0` [4] |
-| `SecretDoorDC` | BYTE | keeps `0` [4] |
+| `OpenLockDC` | BYTE | keeps `0` \[4\] |
+| `CloseLockDC` | BYTE | keeps `0` \[4\] |
+| `SecretDoorDC` | BYTE | keeps `0` \[4\] |
 | `KeyName` | CExoString | **NOT EXAMINED** |
-| `KeyRequired` | BYTE | keeps `0` [4] |
-| `AutoRemoveKey` | BYTE | keeps `0` [4] |
-| `Bearing` | FLOAT | keeps `0.0` [4] |
-| `PortraitId` | WORD | stamps `65535` [7] |
-| `Portrait` | CResRef | stamps `""` [8] |
-| `LoadScreenID` | WORD | stamps `0` [4] |
-| `TrapType` | BYTE | keeps `255` [9] |
-| `TrapDisarmable` | BYTE | keeps `1` [10] |
-| `TrapDetectable` | BYTE | keeps `1` [10] |
-| `DisarmDC` | BYTE | keeps `0` [4] |
-| `TrapDetectDC` | BYTE | keeps `0` [4] |
-| `TrapFlag` | BYTE | keeps `0` [4] |
-| `TrapOneShot` | BYTE | keeps `1` [10] |
-| `OnClosed` | CResRef | keeps `"default"` [11] |
-| `OnDamaged` | CResRef | keeps `"default"` [11] |
-| `OnDeath` | CResRef | keeps `"default"` [11] |
-| `OnDisarm` | CResRef | keeps `"default"` [11] |
-| `OnHeartbeat` | CResRef | keeps `"default"` [11] |
-| `OnLock` | CResRef | keeps `"default"` [11] |
-| `OnMeleeAttacked` | CResRef | keeps `"default"` [11] |
-| `OnOpen` | CResRef | keeps `"default"` [11] |
-| `OnSpellCastAt` | CResRef | keeps `"default"` [11] |
-| `OnTrapTriggered` | CResRef | keeps `"default"` [11] |
-| `OnUnlock` | CResRef | keeps `"default"` [11] |
-| `OnUserDefined` | CResRef | keeps `"default"` [11] |
-| `OnClick` | CResRef | keeps `"default"` [11] |
-| `OnFailToOpen` | CResRef | keeps `"default"` [11] |
-| `OnDialog` | CResRef | keeps `"default"` [11] |
+| `KeyRequired` | BYTE | keeps `0` \[4\] |
+| `AutoRemoveKey` | BYTE | keeps `0` \[4\] |
+| `Bearing` | FLOAT | keeps `0.0` \[4\] |
+| `PortraitId` | WORD | stamps `65535` \[7\] |
+| `Portrait` | CResRef | stamps `""` \[8\] |
+| `LoadScreenID` | WORD | stamps `0` \[4\] |
+| `TrapType` | BYTE | keeps `255` \[9\] |
+| `TrapDisarmable` | BYTE | keeps `1` \[10\] |
+| `TrapDetectable` | BYTE | keeps `1` \[10\] |
+| `DisarmDC` | BYTE | keeps `0` \[4\] |
+| `TrapDetectDC` | BYTE | keeps `0` \[4\] |
+| `TrapFlag` | BYTE | keeps `0` \[4\] |
+| `TrapOneShot` | BYTE | keeps `1` \[10\] |
+| `OnClosed` | CResRef | keeps `"default"` \[11\] |
+| `OnDamaged` | CResRef | keeps `"default"` \[11\] |
+| `OnDeath` | CResRef | keeps `"default"` \[11\] |
+| `OnDisarm` | CResRef | keeps `"default"` \[11\] |
+| `OnHeartbeat` | CResRef | keeps `"default"` \[11\] |
+| `OnLock` | CResRef | keeps `"default"` \[11\] |
+| `OnMeleeAttacked` | CResRef | keeps `"default"` \[11\] |
+| `OnOpen` | CResRef | keeps `"default"` \[11\] |
+| `OnSpellCastAt` | CResRef | keeps `"default"` \[11\] |
+| `OnTrapTriggered` | CResRef | keeps `"default"` \[11\] |
+| `OnUnlock` | CResRef | keeps `"default"` \[11\] |
+| `OnUserDefined` | CResRef | keeps `"default"` \[11\] |
+| `OnClick` | CResRef | keeps `"default"` \[11\] |
+| `OnFailToOpen` | CResRef | keeps `"default"` \[11\] |
+| `OnDialog` | CResRef | keeps `"default"` \[11\] |
 | `TemplateResRef` | CResRef | **NOT EXAMINED** |
 | `Comment` | CExoString | **NOT EXAMINED** |
 | `PaletteID` | BYTE | **NOT EXAMINED** |

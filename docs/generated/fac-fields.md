@@ -8,13 +8,13 @@ Whether the engine reads these has not been established, which is not the same a
 | Field | Type | When absent |
 |---|---|---|
 | `FactionList` | List | **NOT EXAMINED** |
-| `FactionList.FactionName` | CExoString | stamps `""` [1] |
-| `FactionList.FactionParentID` | DWORD | stamps `0` [2] |
-| `FactionList.FactionGlobal` | WORD | stamps `1` [3] |
-| `RepList` | List | not one constant [4] |
-| `RepList.FactionID1` | DWORD | stamps `0` [5] |
-| `RepList.FactionID2` | DWORD | stamps `0` [6] |
-| `RepList.FactionRep` **(required)** | DWORD | stamps `0` [7] |
+| `FactionList.FactionName` | CExoString | stamps `""` \[1\] |
+| `FactionList.FactionParentID` | DWORD | stamps `0` \[2\] |
+| `FactionList.FactionGlobal` | WORD | stamps `1` \[3\] |
+| `RepList` | List | not one constant \[4\] |
+| `RepList.FactionID1` | DWORD | stamps `0` \[5\] |
+| `RepList.FactionID2` | DWORD | stamps `0` \[6\] |
+| `RepList.FactionRep` **(required)** | DWORD | stamps `0` \[7\] |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 

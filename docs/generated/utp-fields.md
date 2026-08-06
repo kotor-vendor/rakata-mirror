@@ -5,16 +5,16 @@
 
 | Field | Type | Engine | When absent |
 |---|---|---|---|
-| `OnFailToOpen` | CResRef | never reads it [1] | **NOT EXAMINED** |
-| `GroundPile` | BYTE | never reads it [2] | **NOT EXAMINED** |
-| `LoadScreenID` | WORD | never reads it [3] | not one constant [4] |
-| `ItemList.Infinite` | BYTE | never reads it [5] | not one constant [6] |
-| `ItemList.Repos_PosY` | WORD | never reads it [7] | not one constant [8] |
-| `Comment` | CExoString | never reads it [9] | not one constant [10] |
-| `PaletteID` | BYTE | never reads it [9] | not one constant [10] |
-| `OpenLockDiff` | BYTE | never reads it [9] | not one constant [10] |
-| `OpenLockDiffMod` | CHAR | never reads it [9] | not one constant [10] |
-| `NotBlastable` | BYTE | never reads it [11] | not one constant [10] |
+| `OnFailToOpen` | CResRef | never reads it \[1\] | **NOT EXAMINED** |
+| `GroundPile` | BYTE | never reads it \[2\] | **NOT EXAMINED** |
+| `LoadScreenID` | WORD | never reads it \[3\] | not one constant \[4\] |
+| `ItemList.Infinite` | BYTE | never reads it \[5\] | not one constant \[6\] |
+| `ItemList.Repos_PosY` | WORD | never reads it \[7\] | not one constant \[8\] |
+| `Comment` | CExoString | never reads it \[9\] | not one constant \[10\] |
+| `PaletteID` | BYTE | never reads it \[9\] | not one constant \[10\] |
+| `OpenLockDiff` | BYTE | never reads it \[9\] | not one constant \[10\] |
+| `OpenLockDiffMod` | CHAR | never reads it \[9\] | not one constant \[10\] |
+| `NotBlastable` | BYTE | never reads it \[11\] | not one constant \[10\] |
 
 #### Fields nobody has examined
 
@@ -22,74 +22,74 @@ Whether the engine reads these has not been established, which is not the same a
 
 | Field | Type | When absent |
 |---|---|---|
-| `Animation` | INT | stamps `0` [12] |
-| `Tag` | CExoString | stamps `""` [13] |
-| `LocName` | CExoLocString | stamps `empty` [13] |
-| `Description` | CExoLocString | stamps `empty` [13] |
-| `Conversation` | CResRef | stamps `""` [13] |
-| `Faction` | DWORD | stamps `0` [13] |
+| `Animation` | INT | stamps `0` \[12\] |
+| `Tag` | CExoString | stamps `""` \[13\] |
+| `LocName` | CExoLocString | stamps `empty` \[13\] |
+| `Description` | CExoLocString | stamps `empty` \[13\] |
+| `Conversation` | CResRef | stamps `""` \[13\] |
+| `Faction` | DWORD | stamps `0` \[13\] |
 | `Appearance` | DWORD | **NOT EXAMINED** |
-| `AnimationState` | BYTE | stamps `0` [12] |
-| `Open` | BYTE | stamps `0` [12] |
-| `HP` | SHORT | stamps `0` [13] |
-| `CurrentHP` | SHORT | stamps `0` [14] |
-| `Hardness` | BYTE | stamps `0` [13] |
-| `Fort` | BYTE | stamps `0` [13] |
-| `Ref` | BYTE | stamps `0` [13] |
-| `Will` | BYTE | stamps `0` [13] |
-| `Plot` | BYTE | keeps `0` [15] |
-| `Useable` | BYTE | stamps `0` [13] |
-| `Static` | BYTE | not one constant [16] |
-| `Invulnerable` | BYTE | keeps `0` [15] |
-| `Min1HP` | BYTE | keeps `0` [13] |
-| `PartyInteract` | BYTE | stamps `0` [13] |
-| `HasInventory` | BYTE | stamps `0` [17] |
-| `DieWhenEmpty` | BYTE | stamps `0` [17] |
-| `BodyBag` | BYTE | keeps `0` [13] |
-| `LightState` | BYTE | not one constant [18] |
-| `Locked` | BYTE | stamps `0` [13] |
-| `Lockable` | BYTE | stamps `0` [13] |
-| `OpenLockDC` | BYTE | stamps `0` [13] |
-| `CloseLockDC` | BYTE | stamps `0` [13] |
-| `KeyName` | CExoString | stamps `""` [13] |
-| `KeyRequired` | BYTE | stamps `0` [13] |
-| `AutoRemoveKey` | BYTE | stamps `0` [13] |
-| `PortraitId` | WORD | stamps `65535` [19] |
-| `Portrait` | CResRef | stamps `""` [20] |
-| `TrapType` | BYTE | keeps `255` [13] |
-| `TrapDisarmable` | BYTE | stamps `0` [14] |
-| `TrapDetectable` | BYTE | stamps `0` [14] |
-| `DisarmDC` | BYTE | stamps `0` [13] |
-| `TrapDetectDC` | BYTE | stamps `0` [13] |
-| `TrapFlag` | BYTE | stamps `0` [13] |
-| `TrapOneShot` | BYTE | stamps `0` [14] |
-| `OnClosed` | CResRef | stamps `""` [21] |
-| `OnDamaged` | CResRef | stamps `""` [21] |
-| `OnDeath` | CResRef | stamps `""` [21] |
-| `OnDisarm` | CResRef | stamps `""` [21] |
-| `OnHeartbeat` | CResRef | stamps `""` [21] |
-| `OnInvDisturbed` | CResRef | stamps `""` [21] |
-| `OnLock` | CResRef | stamps `""` [21] |
-| `OnMeleeAttacked` | CResRef | stamps `""` [21] |
-| `OnOpen` | CResRef | stamps `""` [21] |
-| `OnSpellCastAt` | CResRef | stamps `""` [21] |
-| `OnTrapTriggered` | CResRef | stamps `""` [21] |
-| `OnUnlock` | CResRef | stamps `""` [13] |
-| `OnUsed` | CResRef | stamps `""` [21] |
-| `OnUserDefined` | CResRef | stamps `""` [21] |
-| `OnDialog` | CResRef | stamps `""` [21] |
-| `OnEndDialogue` | CResRef | stamps `""` [21] |
-| `ItemList` | List | not one constant [22] |
+| `AnimationState` | BYTE | stamps `0` \[12\] |
+| `Open` | BYTE | stamps `0` \[12\] |
+| `HP` | SHORT | stamps `0` \[13\] |
+| `CurrentHP` | SHORT | stamps `0` \[14\] |
+| `Hardness` | BYTE | stamps `0` \[13\] |
+| `Fort` | BYTE | stamps `0` \[13\] |
+| `Ref` | BYTE | stamps `0` \[13\] |
+| `Will` | BYTE | stamps `0` \[13\] |
+| `Plot` | BYTE | keeps `0` \[15\] |
+| `Useable` | BYTE | stamps `0` \[13\] |
+| `Static` | BYTE | not one constant \[16\] |
+| `Invulnerable` | BYTE | keeps `0` \[15\] |
+| `Min1HP` | BYTE | keeps `0` \[13\] |
+| `PartyInteract` | BYTE | stamps `0` \[13\] |
+| `HasInventory` | BYTE | stamps `0` \[17\] |
+| `DieWhenEmpty` | BYTE | stamps `0` \[17\] |
+| `BodyBag` | BYTE | keeps `0` \[13\] |
+| `LightState` | BYTE | not one constant \[18\] |
+| `Locked` | BYTE | stamps `0` \[13\] |
+| `Lockable` | BYTE | stamps `0` \[13\] |
+| `OpenLockDC` | BYTE | stamps `0` \[13\] |
+| `CloseLockDC` | BYTE | stamps `0` \[13\] |
+| `KeyName` | CExoString | stamps `""` \[13\] |
+| `KeyRequired` | BYTE | stamps `0` \[13\] |
+| `AutoRemoveKey` | BYTE | stamps `0` \[13\] |
+| `PortraitId` | WORD | stamps `65535` \[19\] |
+| `Portrait` | CResRef | stamps `""` \[20\] |
+| `TrapType` | BYTE | keeps `255` \[13\] |
+| `TrapDisarmable` | BYTE | stamps `0` \[14\] |
+| `TrapDetectable` | BYTE | stamps `0` \[14\] |
+| `DisarmDC` | BYTE | stamps `0` \[13\] |
+| `TrapDetectDC` | BYTE | stamps `0` \[13\] |
+| `TrapFlag` | BYTE | stamps `0` \[13\] |
+| `TrapOneShot` | BYTE | stamps `0` \[14\] |
+| `OnClosed` | CResRef | stamps `""` \[21\] |
+| `OnDamaged` | CResRef | stamps `""` \[21\] |
+| `OnDeath` | CResRef | stamps `""` \[21\] |
+| `OnDisarm` | CResRef | stamps `""` \[21\] |
+| `OnHeartbeat` | CResRef | stamps `""` \[21\] |
+| `OnInvDisturbed` | CResRef | stamps `""` \[21\] |
+| `OnLock` | CResRef | stamps `""` \[21\] |
+| `OnMeleeAttacked` | CResRef | stamps `""` \[21\] |
+| `OnOpen` | CResRef | stamps `""` \[21\] |
+| `OnSpellCastAt` | CResRef | stamps `""` \[21\] |
+| `OnTrapTriggered` | CResRef | stamps `""` \[21\] |
+| `OnUnlock` | CResRef | stamps `""` \[13\] |
+| `OnUsed` | CResRef | stamps `""` \[21\] |
+| `OnUserDefined` | CResRef | stamps `""` \[21\] |
+| `OnDialog` | CResRef | stamps `""` \[21\] |
+| `OnEndDialogue` | CResRef | stamps `""` \[21\] |
+| `ItemList` | List | not one constant \[22\] |
 | `ItemList.InventoryRes` | CResRef | **NOT EXAMINED** |
-| `ItemList.ObjectId` | DWORD | stamps `2130706432` [23] |
-| `ItemList.Dropable` | BYTE | stamps `0` [24] |
-| `ItemList.Repos_PosX` | WORD | stamps `255` [25] |
-| `ItemList.Repos_Posy` | WORD | stamps `255` [25] |
+| `ItemList.ObjectId` | DWORD | stamps `2130706432` \[23\] |
+| `ItemList.Dropable` | BYTE | stamps `0` \[24\] |
+| `ItemList.Repos_PosX` | WORD | stamps `255` \[25\] |
+| `ItemList.Repos_Posy` | WORD | stamps `255` \[25\] |
 | `TemplateResRef` | CResRef | **NOT EXAMINED** |
 | `Interruptable` | BYTE | **NOT EXAMINED** |
 | `Type` | BYTE | **NOT EXAMINED** |
-| `IsBodyBag` | BYTE | keeps `0` [13] |
-| `IsCorpse` | BYTE | keeps `0` [26] |
+| `IsBodyBag` | BYTE | keeps `0` \[13\] |
+| `IsCorpse` | BYTE | keeps `0` \[26\] |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 

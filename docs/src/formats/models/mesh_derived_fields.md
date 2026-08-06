@@ -174,7 +174,7 @@ redundant with the face array.
 
 ## 3. Face Fields (MdlFace, 32 bytes per face)
 
-### 3.1 plane_normal ([f32; 3]) -- Derivable
+### 3.1 plane_normal (`[f32; 3]`) -- Derivable
 
 **What it is**: The geometric direction the triangle's flat surface is facing (a unit normal vector).
 
@@ -206,7 +206,7 @@ walkability, etc. in walkmeshes; material properties in render meshes.
 
 **Not derivable** -- assigned by the modeller or inherited from the source asset.
 
-### 3.4 adjacent ([u16; 3]) -- Derivable
+### 3.4 adjacent (`[u16; 3]`) -- Derivable
 
 **What it is**: For each edge of the triangle, the index of the face sharing
 that edge. `0xFFFF` means no adjacent face (boundary edge).
@@ -259,7 +259,7 @@ Meshes commonly have duplicate vertices at the same position with different
 normals/UVs (hard edges, UV seams). Index-based matching would miss adjacency
 across these seams.
 
-### 3.5 vertex_indices ([u16; 3]) -- User-authored
+### 3.5 vertex_indices (`[u16; 3]`) -- User-authored
 
 **What it is**: The three vertex indices forming this triangle.
 
@@ -269,7 +269,7 @@ across these seams.
 
 ## 4. Mesh Bounding Geometry -- Derivable
 
-### 4.1 bounding_min / bounding_max ([f32; 3])
+### 4.1 bounding_min / bounding_max (`[f32; 3]`)
 
 **What it is**: A perfect, square box drawn tightly around every single vertex dot in the model (an Axis-Aligned Bounding Box).
 
@@ -279,7 +279,7 @@ bounding_min = [min of all positions[i][0], min of [1], min of [2]]
 bounding_max = [max of all positions[i][0], max of [1], max of [2]]
 ```
 
-### 4.2 bsphere_center / bsphere_radius ([f32; 3], f32)
+### 4.2 bsphere_center / bsphere_radius (`[f32; 3]`, `f32`)
 
 **What it is**: Minimum bounding sphere enclosing all vertices. Used by the
 engine for frustum culling (`PartTriMesh::GetMinimumSphere` at `0x00443330`).

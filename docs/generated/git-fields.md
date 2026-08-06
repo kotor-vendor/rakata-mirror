@@ -5,25 +5,25 @@
 
 | Field | Type | Engine | When absent |
 |---|---|---|---|
-| `Door List.Tag` | CExoString | never reads it [1] | **NOT EXAMINED** |
-| `WaypointList.Appearance` | BYTE | never reads it [2] | **NOT EXAMINED** |
-| `WaypointList.Description` | CExoLocString | never reads it [3] | **NOT EXAMINED** |
-| `WaypointList.LinkedTo` | CExoString | never reads it [4] | **NOT EXAMINED** |
-| `WaypointList.TemplateResRef` | CResRef | never reads it [5] | **NOT EXAMINED** |
-| `TriggerList.Tag` | CExoString | never reads it [1] | **NOT EXAMINED** |
-| `AreaEffectList.OnHeartbeat` | CResRef | writes it, never reads it back [6] | not one constant [7] |
-| `AreaEffectList.OnUserDefined` | CResRef | writes it, never reads it back [8] | not one constant [7] |
-| `AreaEffectList.OnObjEnter` | CResRef | writes it, never reads it back [6] | not one constant [7] |
-| `AreaEffectList.OnObjExit` | CResRef | writes it, never reads it back [6] | not one constant [7] |
-| `AreaProperties.EnvAudio` | INT | never reads it [9] | **NOT EXAMINED** |
-| `AreaProperties.StealthXPMax` | DWORD | never reads it [10] | not one constant [11] |
-| `AreaProperties.StealthXPCurrent` | DWORD | never reads it [10] | not one constant [11] |
-| `AreaProperties.StealthXPLoss` | DWORD | never reads it [10] | not one constant [11] |
-| `AreaProperties.StealthXPEnabled` | BYTE | never reads it [10] | not one constant [11] |
-| `AreaProperties.TransPending` | BYTE | never reads it [12] | not one constant [13] |
-| `AreaProperties.TransPendNextID` | BYTE | never reads it [12] | not one constant [13] |
-| `AreaProperties.TransPendCurrID` | BYTE | never reads it [12] | not one constant [13] |
-| `AreaProperties.SunFogColor` | DWORD | never reads it [10] | not one constant [11] |
+| `Door List.Tag` | CExoString | never reads it \[1\] | **NOT EXAMINED** |
+| `WaypointList.Appearance` | BYTE | never reads it \[2\] | **NOT EXAMINED** |
+| `WaypointList.Description` | CExoLocString | never reads it \[3\] | **NOT EXAMINED** |
+| `WaypointList.LinkedTo` | CExoString | never reads it \[4\] | **NOT EXAMINED** |
+| `WaypointList.TemplateResRef` | CResRef | never reads it \[5\] | **NOT EXAMINED** |
+| `TriggerList.Tag` | CExoString | never reads it \[1\] | **NOT EXAMINED** |
+| `AreaEffectList.OnHeartbeat` | CResRef | writes it, never reads it back \[6\] | not one constant \[7\] |
+| `AreaEffectList.OnUserDefined` | CResRef | writes it, never reads it back \[8\] | not one constant \[7\] |
+| `AreaEffectList.OnObjEnter` | CResRef | writes it, never reads it back \[6\] | not one constant \[7\] |
+| `AreaEffectList.OnObjExit` | CResRef | writes it, never reads it back \[6\] | not one constant \[7\] |
+| `AreaProperties.EnvAudio` | INT | never reads it \[9\] | **NOT EXAMINED** |
+| `AreaProperties.StealthXPMax` | DWORD | never reads it \[10\] | not one constant \[11\] |
+| `AreaProperties.StealthXPCurrent` | DWORD | never reads it \[10\] | not one constant \[11\] |
+| `AreaProperties.StealthXPLoss` | DWORD | never reads it \[10\] | not one constant \[11\] |
+| `AreaProperties.StealthXPEnabled` | BYTE | never reads it \[10\] | not one constant \[11\] |
+| `AreaProperties.TransPending` | BYTE | never reads it \[12\] | not one constant \[13\] |
+| `AreaProperties.TransPendNextID` | BYTE | never reads it \[12\] | not one constant \[13\] |
+| `AreaProperties.TransPendCurrID` | BYTE | never reads it \[12\] | not one constant \[13\] |
+| `AreaProperties.SunFogColor` | DWORD | never reads it \[10\] | not one constant \[11\] |
 
 #### Fields nobody has examined
 
@@ -33,9 +33,9 @@ Whether the engine reads these has not been established, which is not the same a
 |---|---|---|
 | `CurrentWeather` | BYTE | **NOT EXAMINED** |
 | `WeatherStarted` | BYTE | **NOT EXAMINED** |
-| `UseTemplates` | BYTE | stamps `0` [14] |
-| `Creature List` | List | not one constant [15] |
-| `Creature List.ObjectId` | DWORD | stamps `2130706432` [16] |
+| `UseTemplates` | BYTE | stamps `0` \[14\] |
+| `Creature List` | List | not one constant \[15\] |
+| `Creature List.ObjectId` | DWORD | stamps `2130706432` \[16\] |
 | `Creature List.TemplateResRef` | CResRef | **NOT EXAMINED** |
 | `Creature List.XPosition` | FLOAT | **NOT EXAMINED** |
 | `Creature List.YPosition` | FLOAT | **NOT EXAMINED** |
@@ -57,9 +57,9 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List.ClassList` | List | **NOT EXAMINED** |
 | `Creature List.ClassList.Class` | INT | **NOT EXAMINED** |
 | `Creature List.ClassList.ClassLevel` | SHORT | **NOT EXAMINED** |
-| `Creature List.ClassList.KnownList0` | List | not one constant [17] |
+| `Creature List.ClassList.KnownList0` | List | not one constant \[17\] |
 | `Creature List.ClassList.KnownList0.Spell` | WORD | **NOT EXAMINED** |
-| `Creature List.ClassList.SpellsPerDayList` | List | not one constant [18] |
+| `Creature List.ClassList.SpellsPerDayList` | List | not one constant \[18\] |
 | `Creature List.ClassList.SpellsPerDayList.NumSpellsLeft` | BYTE | **NOT EXAMINED** |
 | `Creature List.Color_Hair` | BYTE | **NOT EXAMINED** |
 | `Creature List.Color_Skin` | BYTE | **NOT EXAMINED** |
@@ -80,7 +80,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List.Disarmable` | BYTE | **NOT EXAMINED** |
 | `Creature List.DuplicatingHead` | BYTE | **NOT EXAMINED** |
 | `Creature List.Equip_ItemList` | List | **NOT EXAMINED** |
-| `Creature List.Equip_ItemList.ObjectId` | DWORD | stamps `2130706432` [16] |
+| `Creature List.Equip_ItemList.ObjectId` | DWORD | stamps `2130706432` \[16\] |
 | `Creature List.Equip_ItemList.TemplateResRef` | CResRef | **NOT EXAMINED** |
 | `Creature List.Equip_ItemList.XPosition` | FLOAT | **NOT EXAMINED** |
 | `Creature List.Equip_ItemList.YPosition` | FLOAT | **NOT EXAMINED** |
@@ -88,40 +88,40 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List.Equip_ItemList.XOrientation` | FLOAT | **NOT EXAMINED** |
 | `Creature List.Equip_ItemList.YOrientation` | FLOAT | **NOT EXAMINED** |
 | `Creature List.Equip_ItemList.ZOrientation` | FLOAT | **NOT EXAMINED** |
-| `Creature List.Equip_ItemList.AddCost` | DWORD | keeps `0` [19] |
-| `Creature List.Equip_ItemList.BaseItem` | INT | keeps `30` [19] |
-| `Creature List.Equip_ItemList.Charges` | BYTE | stamps `50` [20] |
+| `Creature List.Equip_ItemList.AddCost` | DWORD | keeps `0` \[19\] |
+| `Creature List.Equip_ItemList.BaseItem` | INT | keeps `30` \[19\] |
+| `Creature List.Equip_ItemList.Charges` | BYTE | stamps `50` \[20\] |
 | `Creature List.Equip_ItemList.Cost` | DWORD | **NOT EXAMINED** |
-| `Creature List.Equip_ItemList.DELETING` | BYTE | keeps `0` [19] |
-| `Creature List.Equip_ItemList.DescIdentified` | CExoLocString | keeps `empty` [19] |
-| `Creature List.Equip_ItemList.Description` | CExoLocString | keeps `empty` [19] |
-| `Creature List.Equip_ItemList.Dropable` | BYTE | stamps `0` [21] |
-| `Creature List.Equip_ItemList.Identified` | BYTE | stamps `1` [22] |
-| `Creature List.Equip_ItemList.LocalizedName` | CExoLocString | keeps `empty` [19] |
-| `Creature List.Equip_ItemList.MaxCharges` | BYTE | not one constant [23] |
-| `Creature List.Equip_ItemList.ModelVariation` | BYTE | not one constant [24] |
-| `Creature List.Equip_ItemList.NewItem` | BYTE | keeps `0` [19] |
-| `Creature List.Equip_ItemList.NonEquippable` | BYTE | keeps `0` [19] |
-| `Creature List.Equip_ItemList.Pickpocketable` | BYTE | stamps `0` [21] |
-| `Creature List.Equip_ItemList.Plot` | BYTE | keeps `0` [19] |
-| `Creature List.Equip_ItemList.PropertiesList` | List | not one constant [25] |
-| `Creature List.Equip_ItemList.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held [26] |
-| `Creature List.Equip_ItemList.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held [26] |
-| `Creature List.Equip_ItemList.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held [26] |
-| `Creature List.Equip_ItemList.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held [26] |
-| `Creature List.Equip_ItemList.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held [26] |
-| `Creature List.Equip_ItemList.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held [26] |
-| `Creature List.Equip_ItemList.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held [26] |
-| `Creature List.Equip_ItemList.PropertiesList.Useable` | BYTE | not one constant [27] |
-| `Creature List.Equip_ItemList.PropertiesList.UsesPerDay` | BYTE | stamps `0` [28] |
-| `Creature List.Equip_ItemList.PropertiesList.UpgradeType` | BYTE | stamps `0` [28] |
-| `Creature List.Equip_ItemList.StackSize` | WORD | keeps `1` [19] |
-| `Creature List.Equip_ItemList.Stolen` | BYTE | keeps `0` [19] |
-| `Creature List.Equip_ItemList.Tag` | CExoString | keeps `""` [19] |
-| `Creature List.Equip_ItemList.Upgrades` | DWORD | keeps `0` [19] |
+| `Creature List.Equip_ItemList.DELETING` | BYTE | keeps `0` \[19\] |
+| `Creature List.Equip_ItemList.DescIdentified` | CExoLocString | keeps `empty` \[19\] |
+| `Creature List.Equip_ItemList.Description` | CExoLocString | keeps `empty` \[19\] |
+| `Creature List.Equip_ItemList.Dropable` | BYTE | stamps `0` \[21\] |
+| `Creature List.Equip_ItemList.Identified` | BYTE | stamps `1` \[22\] |
+| `Creature List.Equip_ItemList.LocalizedName` | CExoLocString | keeps `empty` \[19\] |
+| `Creature List.Equip_ItemList.MaxCharges` | BYTE | not one constant \[23\] |
+| `Creature List.Equip_ItemList.ModelVariation` | BYTE | not one constant \[24\] |
+| `Creature List.Equip_ItemList.NewItem` | BYTE | keeps `0` \[19\] |
+| `Creature List.Equip_ItemList.NonEquippable` | BYTE | keeps `0` \[19\] |
+| `Creature List.Equip_ItemList.Pickpocketable` | BYTE | stamps `0` \[21\] |
+| `Creature List.Equip_ItemList.Plot` | BYTE | keeps `0` \[19\] |
+| `Creature List.Equip_ItemList.PropertiesList` | List | not one constant \[25\] |
+| `Creature List.Equip_ItemList.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held \[26\] |
+| `Creature List.Equip_ItemList.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held \[26\] |
+| `Creature List.Equip_ItemList.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held \[26\] |
+| `Creature List.Equip_ItemList.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held \[26\] |
+| `Creature List.Equip_ItemList.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held \[26\] |
+| `Creature List.Equip_ItemList.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held \[26\] |
+| `Creature List.Equip_ItemList.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held \[26\] |
+| `Creature List.Equip_ItemList.PropertiesList.Useable` | BYTE | not one constant \[27\] |
+| `Creature List.Equip_ItemList.PropertiesList.UsesPerDay` | BYTE | stamps `0` \[28\] |
+| `Creature List.Equip_ItemList.PropertiesList.UpgradeType` | BYTE | stamps `0` \[28\] |
+| `Creature List.Equip_ItemList.StackSize` | WORD | keeps `1` \[19\] |
+| `Creature List.Equip_ItemList.Stolen` | BYTE | keeps `0` \[19\] |
+| `Creature List.Equip_ItemList.Tag` | CExoString | keeps `""` \[19\] |
+| `Creature List.Equip_ItemList.Upgrades` | DWORD | keeps `0` \[19\] |
 | `Creature List.Experience` | DWORD | **NOT EXAMINED** |
 | `Creature List.FactionID` | WORD | **NOT EXAMINED** |
-| `Creature List.FeatList` | List | not one constant [29] |
+| `Creature List.FeatList` | List | not one constant \[29\] |
 | `Creature List.FeatList.Feat` | WORD | **NOT EXAMINED** |
 | `Creature List.FirstName` | CExoLocString | **NOT EXAMINED** |
 | `Creature List.ForcePoints` | SHORT | **NOT EXAMINED** |
@@ -136,7 +136,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List.IsPC` | BYTE | **NOT EXAMINED** |
 | `Creature List.IsRaiseable` | BYTE | **NOT EXAMINED** |
 | `Creature List.ItemList` | List | **NOT EXAMINED** |
-| `Creature List.ItemList.ObjectId` | DWORD | stamps `2130706432` [16] |
+| `Creature List.ItemList.ObjectId` | DWORD | stamps `2130706432` \[16\] |
 | `Creature List.ItemList.TemplateResRef` | CResRef | **NOT EXAMINED** |
 | `Creature List.ItemList.XPosition` | FLOAT | **NOT EXAMINED** |
 | `Creature List.ItemList.YPosition` | FLOAT | **NOT EXAMINED** |
@@ -144,37 +144,37 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List.ItemList.XOrientation` | FLOAT | **NOT EXAMINED** |
 | `Creature List.ItemList.YOrientation` | FLOAT | **NOT EXAMINED** |
 | `Creature List.ItemList.ZOrientation` | FLOAT | **NOT EXAMINED** |
-| `Creature List.ItemList.AddCost` | DWORD | keeps `0` [19] |
-| `Creature List.ItemList.BaseItem` | INT | keeps `30` [19] |
-| `Creature List.ItemList.Charges` | BYTE | stamps `50` [20] |
+| `Creature List.ItemList.AddCost` | DWORD | keeps `0` \[19\] |
+| `Creature List.ItemList.BaseItem` | INT | keeps `30` \[19\] |
+| `Creature List.ItemList.Charges` | BYTE | stamps `50` \[20\] |
 | `Creature List.ItemList.Cost` | DWORD | **NOT EXAMINED** |
-| `Creature List.ItemList.DELETING` | BYTE | keeps `0` [19] |
-| `Creature List.ItemList.DescIdentified` | CExoLocString | keeps `empty` [19] |
-| `Creature List.ItemList.Description` | CExoLocString | keeps `empty` [19] |
-| `Creature List.ItemList.Dropable` | BYTE | stamps `0` [21] |
-| `Creature List.ItemList.Identified` | BYTE | stamps `1` [22] |
-| `Creature List.ItemList.LocalizedName` | CExoLocString | keeps `empty` [19] |
-| `Creature List.ItemList.MaxCharges` | BYTE | not one constant [23] |
-| `Creature List.ItemList.ModelVariation` | BYTE | not one constant [24] |
-| `Creature List.ItemList.NewItem` | BYTE | keeps `0` [19] |
-| `Creature List.ItemList.NonEquippable` | BYTE | keeps `0` [19] |
-| `Creature List.ItemList.Pickpocketable` | BYTE | stamps `0` [21] |
-| `Creature List.ItemList.Plot` | BYTE | keeps `0` [19] |
-| `Creature List.ItemList.PropertiesList` | List | not one constant [25] |
-| `Creature List.ItemList.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held [26] |
-| `Creature List.ItemList.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held [26] |
-| `Creature List.ItemList.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held [26] |
-| `Creature List.ItemList.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held [26] |
-| `Creature List.ItemList.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held [26] |
-| `Creature List.ItemList.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held [26] |
-| `Creature List.ItemList.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held [26] |
-| `Creature List.ItemList.PropertiesList.Useable` | BYTE | not one constant [27] |
-| `Creature List.ItemList.PropertiesList.UsesPerDay` | BYTE | stamps `0` [28] |
-| `Creature List.ItemList.PropertiesList.UpgradeType` | BYTE | stamps `0` [28] |
-| `Creature List.ItemList.StackSize` | WORD | keeps `1` [19] |
-| `Creature List.ItemList.Stolen` | BYTE | keeps `0` [19] |
-| `Creature List.ItemList.Tag` | CExoString | keeps `""` [19] |
-| `Creature List.ItemList.Upgrades` | DWORD | keeps `0` [19] |
+| `Creature List.ItemList.DELETING` | BYTE | keeps `0` \[19\] |
+| `Creature List.ItemList.DescIdentified` | CExoLocString | keeps `empty` \[19\] |
+| `Creature List.ItemList.Description` | CExoLocString | keeps `empty` \[19\] |
+| `Creature List.ItemList.Dropable` | BYTE | stamps `0` \[21\] |
+| `Creature List.ItemList.Identified` | BYTE | stamps `1` \[22\] |
+| `Creature List.ItemList.LocalizedName` | CExoLocString | keeps `empty` \[19\] |
+| `Creature List.ItemList.MaxCharges` | BYTE | not one constant \[23\] |
+| `Creature List.ItemList.ModelVariation` | BYTE | not one constant \[24\] |
+| `Creature List.ItemList.NewItem` | BYTE | keeps `0` \[19\] |
+| `Creature List.ItemList.NonEquippable` | BYTE | keeps `0` \[19\] |
+| `Creature List.ItemList.Pickpocketable` | BYTE | stamps `0` \[21\] |
+| `Creature List.ItemList.Plot` | BYTE | keeps `0` \[19\] |
+| `Creature List.ItemList.PropertiesList` | List | not one constant \[25\] |
+| `Creature List.ItemList.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held \[26\] |
+| `Creature List.ItemList.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held \[26\] |
+| `Creature List.ItemList.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held \[26\] |
+| `Creature List.ItemList.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held \[26\] |
+| `Creature List.ItemList.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held \[26\] |
+| `Creature List.ItemList.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held \[26\] |
+| `Creature List.ItemList.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held \[26\] |
+| `Creature List.ItemList.PropertiesList.Useable` | BYTE | not one constant \[27\] |
+| `Creature List.ItemList.PropertiesList.UsesPerDay` | BYTE | stamps `0` \[28\] |
+| `Creature List.ItemList.PropertiesList.UpgradeType` | BYTE | stamps `0` \[28\] |
+| `Creature List.ItemList.StackSize` | WORD | keeps `1` \[19\] |
+| `Creature List.ItemList.Stolen` | BYTE | keeps `0` \[19\] |
+| `Creature List.ItemList.Tag` | CExoString | keeps `""` \[19\] |
+| `Creature List.ItemList.Upgrades` | DWORD | keeps `0` \[19\] |
 | `Creature List.JoiningXP` | INT | **NOT EXAMINED** |
 | `Creature List.LastName` | CExoLocString | **NOT EXAMINED** |
 | `Creature List.Listening` | BYTE | **NOT EXAMINED** |
@@ -189,7 +189,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List.PartyInteract` | BYTE | **NOT EXAMINED** |
 | `Creature List.Phenotype` | INT | **NOT EXAMINED** |
 | `Creature List.Plot` | BYTE | **NOT EXAMINED** |
-| `Creature List.PortraitId` | WORD | stamps `65535` [30] |
+| `Creature List.PortraitId` | WORD | stamps `65535` \[30\] |
 | `Creature List.PregameCurrent` | SHORT | **NOT EXAMINED** |
 | `Creature List.Race` | BYTE | **NOT EXAMINED** |
 | `Creature List.RefSaveThrow` | CHAR | **NOT EXAMINED** |
@@ -225,8 +225,8 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List.fortbonus` | SHORT | **NOT EXAMINED** |
 | `Creature List.refbonus` | SHORT | **NOT EXAMINED** |
 | `Creature List.willbonus` | SHORT | **NOT EXAMINED** |
-| `List` | List | not one constant [15] |
-| `List.ObjectId` | DWORD | stamps `2130706432` [16] |
+| `List` | List | not one constant \[15\] |
+| `List.ObjectId` | DWORD | stamps `2130706432` \[16\] |
 | `List.TemplateResRef` | CResRef | **NOT EXAMINED** |
 | `List.XPosition` | FLOAT | **NOT EXAMINED** |
 | `List.YPosition` | FLOAT | **NOT EXAMINED** |
@@ -234,45 +234,45 @@ Whether the engine reads these has not been established, which is not the same a
 | `List.XOrientation` | FLOAT | **NOT EXAMINED** |
 | `List.YOrientation` | FLOAT | **NOT EXAMINED** |
 | `List.ZOrientation` | FLOAT | **NOT EXAMINED** |
-| `List.AddCost` | DWORD | keeps `0` [19] |
-| `List.BaseItem` | INT | keeps `30` [19] |
-| `List.Charges` | BYTE | stamps `50` [20] |
+| `List.AddCost` | DWORD | keeps `0` \[19\] |
+| `List.BaseItem` | INT | keeps `30` \[19\] |
+| `List.Charges` | BYTE | stamps `50` \[20\] |
 | `List.Cost` | DWORD | **NOT EXAMINED** |
-| `List.DELETING` | BYTE | keeps `0` [19] |
-| `List.DescIdentified` | CExoLocString | keeps `empty` [19] |
-| `List.Description` | CExoLocString | keeps `empty` [19] |
-| `List.Dropable` | BYTE | stamps `0` [21] |
-| `List.Identified` | BYTE | stamps `1` [22] |
-| `List.LocalizedName` | CExoLocString | keeps `empty` [19] |
-| `List.MaxCharges` | BYTE | not one constant [23] |
-| `List.ModelVariation` | BYTE | not one constant [24] |
-| `List.NewItem` | BYTE | keeps `0` [19] |
-| `List.NonEquippable` | BYTE | keeps `0` [19] |
-| `List.Pickpocketable` | BYTE | stamps `0` [21] |
-| `List.Plot` | BYTE | keeps `0` [19] |
-| `List.PropertiesList` | List | not one constant [25] |
-| `List.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held [26] |
-| `List.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held [26] |
-| `List.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held [26] |
-| `List.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held [26] |
-| `List.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held [26] |
-| `List.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held [26] |
-| `List.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held [26] |
-| `List.PropertiesList.Useable` | BYTE | not one constant [27] |
-| `List.PropertiesList.UsesPerDay` | BYTE | stamps `0` [28] |
-| `List.PropertiesList.UpgradeType` | BYTE | stamps `0` [28] |
-| `List.StackSize` | WORD | keeps `1` [19] |
-| `List.Stolen` | BYTE | keeps `0` [19] |
-| `List.Tag` | CExoString | keeps `""` [19] |
-| `List.Upgrades` | DWORD | keeps `0` [19] |
-| `Door List` | List | not one constant [15] |
+| `List.DELETING` | BYTE | keeps `0` \[19\] |
+| `List.DescIdentified` | CExoLocString | keeps `empty` \[19\] |
+| `List.Description` | CExoLocString | keeps `empty` \[19\] |
+| `List.Dropable` | BYTE | stamps `0` \[21\] |
+| `List.Identified` | BYTE | stamps `1` \[22\] |
+| `List.LocalizedName` | CExoLocString | keeps `empty` \[19\] |
+| `List.MaxCharges` | BYTE | not one constant \[23\] |
+| `List.ModelVariation` | BYTE | not one constant \[24\] |
+| `List.NewItem` | BYTE | keeps `0` \[19\] |
+| `List.NonEquippable` | BYTE | keeps `0` \[19\] |
+| `List.Pickpocketable` | BYTE | stamps `0` \[21\] |
+| `List.Plot` | BYTE | keeps `0` \[19\] |
+| `List.PropertiesList` | List | not one constant \[25\] |
+| `List.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held \[26\] |
+| `List.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held \[26\] |
+| `List.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held \[26\] |
+| `List.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held \[26\] |
+| `List.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held \[26\] |
+| `List.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held \[26\] |
+| `List.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held \[26\] |
+| `List.PropertiesList.Useable` | BYTE | not one constant \[27\] |
+| `List.PropertiesList.UsesPerDay` | BYTE | stamps `0` \[28\] |
+| `List.PropertiesList.UpgradeType` | BYTE | stamps `0` \[28\] |
+| `List.StackSize` | WORD | keeps `1` \[19\] |
+| `List.Stolen` | BYTE | keeps `0` \[19\] |
+| `List.Tag` | CExoString | keeps `""` \[19\] |
+| `List.Upgrades` | DWORD | keeps `0` \[19\] |
+| `Door List` | List | not one constant \[15\] |
 | `Door List.Appearance` | DWORD | **NOT EXAMINED** |
-| `Door List.ObjectId` | DWORD | stamps `2130706432` [16] |
+| `Door List.ObjectId` | DWORD | stamps `2130706432` \[16\] |
 | `Door List.TemplateResRef` | CResRef | **NOT EXAMINED** |
-| `Door List.LinkedToModule` | CResRef | not one constant [31] |
-| `Door List.LinkedTo` | CExoString | not one constant [31] |
-| `Door List.LinkedToFlags` | BYTE | not one constant [31] |
-| `Door List.TransitionDestin` | CExoLocString | keeps `empty` [32] |
+| `Door List.LinkedToModule` | CResRef | not one constant \[31\] |
+| `Door List.LinkedTo` | CExoString | not one constant \[31\] |
+| `Door List.LinkedToFlags` | BYTE | not one constant \[31\] |
+| `Door List.TransitionDestin` | CExoLocString | keeps `empty` \[32\] |
 | `Door List.Bearing` | FLOAT | **NOT EXAMINED** |
 | `Door List.X` | FLOAT | **NOT EXAMINED** |
 | `Door List.Y` | FLOAT | **NOT EXAMINED** |
@@ -283,7 +283,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Door List.Conversation` | CResRef | **NOT EXAMINED** |
 | `Door List.CurrentHP` | SHORT | **NOT EXAMINED** |
 | `Door List.Description` | CExoLocString | **NOT EXAMINED** |
-| `Door List.DisarmDC` | BYTE | keeps `0` [33] |
+| `Door List.DisarmDC` | BYTE | keeps `0` \[33\] |
 | `Door List.Faction` | DWORD | **NOT EXAMINED** |
 | `Door List.Fort` | BYTE | **NOT EXAMINED** |
 | `Door List.GenericType` | BYTE | **NOT EXAMINED** |
@@ -296,39 +296,39 @@ Whether the engine reads these has not been established, which is not the same a
 | `Door List.Lockable` | BYTE | **NOT EXAMINED** |
 | `Door List.Locked` | BYTE | **NOT EXAMINED** |
 | `Door List.Min1HP` | BYTE | **NOT EXAMINED** |
-| `Door List.OnClick` | CResRef | keeps `"default"` [33] |
-| `Door List.OnClosed` | CResRef | keeps `"default"` [33] |
-| `Door List.OnDamaged` | CResRef | keeps `"default"` [33] |
-| `Door List.OnDeath` | CResRef | keeps `"default"` [33] |
-| `Door List.OnDialog` | CResRef | keeps `"default"` [33] |
-| `Door List.OnDisarm` | CResRef | keeps `"default"` [33] |
-| `Door List.OnFailToOpen` | CResRef | keeps `"default"` [33] |
-| `Door List.OnHeartbeat` | CResRef | keeps `"default"` [33] |
-| `Door List.OnLock` | CResRef | keeps `"default"` [33] |
-| `Door List.OnMeleeAttacked` | CResRef | keeps `"default"` [33] |
-| `Door List.OnOpen` | CResRef | keeps `"default"` [33] |
-| `Door List.OnSpellCastAt` | CResRef | keeps `"default"` [33] |
-| `Door List.OnTrapTriggered` | CResRef | keeps `"default"` [33] |
-| `Door List.OnUnlock` | CResRef | keeps `"default"` [33] |
-| `Door List.OnUserDefined` | CResRef | keeps `"default"` [33] |
+| `Door List.OnClick` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnClosed` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnDamaged` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnDeath` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnDialog` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnDisarm` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnFailToOpen` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnHeartbeat` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnLock` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnMeleeAttacked` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnOpen` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnSpellCastAt` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnTrapTriggered` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnUnlock` | CResRef | keeps `"default"` \[33\] |
+| `Door List.OnUserDefined` | CResRef | keeps `"default"` \[33\] |
 | `Door List.OpenLockDC` | BYTE | **NOT EXAMINED** |
 | `Door List.OpenState` | BYTE | **NOT EXAMINED** |
 | `Door List.Plot` | BYTE | **NOT EXAMINED** |
 | `Door List.Portrait` | CResRef | **NOT EXAMINED** |
-| `Door List.PortraitId` | WORD | stamps `65535` [34] |
+| `Door List.PortraitId` | WORD | stamps `65535` \[34\] |
 | `Door List.Ref` | BYTE | **NOT EXAMINED** |
 | `Door List.SecretDoorDC` | BYTE | **NOT EXAMINED** |
 | `Door List.Static` | BYTE | **NOT EXAMINED** |
-| `Door List.TrapDetectDC` | BYTE | keeps `0` [33] |
-| `Door List.TrapDetectable` | BYTE | keeps `1` [33] |
-| `Door List.TrapDisarmable` | BYTE | keeps `1` [33] |
-| `Door List.TrapFlag` | BYTE | keeps `0` [33] |
-| `Door List.TrapOneShot` | BYTE | keeps `1` [33] |
-| `Door List.TrapType` | BYTE | keeps `255` [33] |
+| `Door List.TrapDetectDC` | BYTE | keeps `0` \[33\] |
+| `Door List.TrapDetectable` | BYTE | keeps `1` \[33\] |
+| `Door List.TrapDisarmable` | BYTE | keeps `1` \[33\] |
+| `Door List.TrapFlag` | BYTE | keeps `0` \[33\] |
+| `Door List.TrapOneShot` | BYTE | keeps `1` \[33\] |
+| `Door List.TrapType` | BYTE | keeps `255` \[33\] |
 | `Door List.Will` | BYTE | **NOT EXAMINED** |
-| `Placeable List` | List | not one constant [15] |
+| `Placeable List` | List | not one constant \[15\] |
 | `Placeable List.Appearance` | DWORD | **NOT EXAMINED** |
-| `Placeable List.ObjectId` | DWORD | stamps `2130706432` [16] |
+| `Placeable List.ObjectId` | DWORD | stamps `2130706432` \[16\] |
 | `Placeable List.TemplateResRef` | CResRef | **NOT EXAMINED** |
 | `Placeable List.Bearing` | FLOAT | **NOT EXAMINED** |
 | `Placeable List.X` | FLOAT | **NOT EXAMINED** |
@@ -343,7 +343,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Placeable List.CurrentHP` | SHORT | **NOT EXAMINED** |
 | `Placeable List.Description` | CExoLocString | **NOT EXAMINED** |
 | `Placeable List.DieWhenEmpty` | BYTE | **NOT EXAMINED** |
-| `Placeable List.DisarmDC` | BYTE | stamps `0` [35] |
+| `Placeable List.DisarmDC` | BYTE | stamps `0` \[35\] |
 | `Placeable List.Faction` | DWORD | **NOT EXAMINED** |
 | `Placeable List.Fort` | BYTE | **NOT EXAMINED** |
 | `Placeable List.GroundPile` | BYTE | **NOT EXAMINED** |
@@ -360,55 +360,55 @@ Whether the engine reads these has not been established, which is not the same a
 | `Placeable List.Lockable` | BYTE | **NOT EXAMINED** |
 | `Placeable List.Locked` | BYTE | **NOT EXAMINED** |
 | `Placeable List.Min1HP` | BYTE | **NOT EXAMINED** |
-| `Placeable List.OnClosed` | CResRef | stamps `""` [35] |
-| `Placeable List.OnDamaged` | CResRef | stamps `""` [35] |
-| `Placeable List.OnDeath` | CResRef | stamps `""` [35] |
-| `Placeable List.OnDialog` | CResRef | stamps `""` [35] |
-| `Placeable List.OnDisarm` | CResRef | stamps `""` [35] |
-| `Placeable List.OnEndDialogue` | CResRef | stamps `""` [35] |
-| `Placeable List.OnHeartbeat` | CResRef | stamps `""` [35] |
-| `Placeable List.OnInvDisturbed` | CResRef | stamps `""` [35] |
-| `Placeable List.OnLock` | CResRef | stamps `""` [35] |
-| `Placeable List.OnMeleeAttacked` | CResRef | stamps `""` [35] |
-| `Placeable List.OnOpen` | CResRef | stamps `""` [35] |
-| `Placeable List.OnSpellCastAt` | CResRef | stamps `""` [35] |
-| `Placeable List.OnTrapTriggered` | CResRef | stamps `""` [35] |
-| `Placeable List.OnUnlock` | CResRef | stamps `""` [35] |
-| `Placeable List.OnUsed` | CResRef | stamps `""` [35] |
-| `Placeable List.OnUserDefined` | CResRef | stamps `""` [35] |
+| `Placeable List.OnClosed` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnDamaged` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnDeath` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnDialog` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnDisarm` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnEndDialogue` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnHeartbeat` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnInvDisturbed` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnLock` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnMeleeAttacked` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnOpen` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnSpellCastAt` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnTrapTriggered` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnUnlock` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnUsed` | CResRef | stamps `""` \[35\] |
+| `Placeable List.OnUserDefined` | CResRef | stamps `""` \[35\] |
 | `Placeable List.Open` | BYTE | **NOT EXAMINED** |
 | `Placeable List.OpenLockDC` | BYTE | **NOT EXAMINED** |
 | `Placeable List.PartyInteract` | BYTE | **NOT EXAMINED** |
 | `Placeable List.Plot` | BYTE | **NOT EXAMINED** |
-| `Placeable List.Portrait` | CResRef | stamps `""` [36] |
-| `Placeable List.PortraitId` | WORD | stamps `65535` [37] |
+| `Placeable List.Portrait` | CResRef | stamps `""` \[36\] |
+| `Placeable List.PortraitId` | WORD | stamps `65535` \[37\] |
 | `Placeable List.Ref` | BYTE | **NOT EXAMINED** |
 | `Placeable List.Static` | BYTE | **NOT EXAMINED** |
 | `Placeable List.Tag` | CExoString | **NOT EXAMINED** |
-| `Placeable List.TrapDetectDC` | BYTE | stamps `0` [35] |
-| `Placeable List.TrapDetectable` | BYTE | stamps `0` [35] |
-| `Placeable List.TrapDisarmable` | BYTE | stamps `0` [35] |
-| `Placeable List.TrapFlag` | BYTE | stamps `0` [35] |
-| `Placeable List.TrapOneShot` | BYTE | stamps `0` [35] |
-| `Placeable List.TrapType` | BYTE | keeps `255` [35] |
+| `Placeable List.TrapDetectDC` | BYTE | stamps `0` \[35\] |
+| `Placeable List.TrapDetectable` | BYTE | stamps `0` \[35\] |
+| `Placeable List.TrapDisarmable` | BYTE | stamps `0` \[35\] |
+| `Placeable List.TrapFlag` | BYTE | stamps `0` \[35\] |
+| `Placeable List.TrapOneShot` | BYTE | stamps `0` \[35\] |
+| `Placeable List.TrapType` | BYTE | keeps `255` \[35\] |
 | `Placeable List.Useable` | BYTE | **NOT EXAMINED** |
 | `Placeable List.Will` | BYTE | **NOT EXAMINED** |
-| `WaypointList` | List | not one constant [15] |
-| `WaypointList.Tag` | CExoString | stamps `""` [38] |
-| `WaypointList.LocalizedName` | CExoLocString | stamps `empty` [38] |
+| `WaypointList` | List | not one constant \[15\] |
+| `WaypointList.Tag` | CExoString | stamps `""` \[38\] |
+| `WaypointList.LocalizedName` | CExoLocString | stamps `empty` \[38\] |
 | `WaypointList.Commandable` | BYTE | **NOT EXAMINED** |
-| `WaypointList.HasMapNote` | BYTE | keeps `0` [39] |
-| `WaypointList.MapNote` | CExoLocString | keeps `empty` [39] |
-| `WaypointList.MapNoteEnabled` | BYTE | stamps `0` [40] |
-| `WaypointList.XOrientation` | FLOAT | not one constant [41] |
-| `WaypointList.YOrientation` | FLOAT | not one constant [41] |
-| `WaypointList.ZOrientation` | FLOAT | not one constant [41] |
-| `WaypointList.ObjectId` | DWORD | stamps `2130706432` [16] |
-| `WaypointList.XPosition` | FLOAT | stamps `0.0` [42] |
-| `WaypointList.YPosition` | FLOAT | stamps `0.0` [42] |
-| `WaypointList.ZPosition` | FLOAT | stamps `0.0` [42] |
-| `SoundList` | List | not one constant [15] |
-| `SoundList.ObjectId` | DWORD | stamps `2130706432` [16] |
+| `WaypointList.HasMapNote` | BYTE | keeps `0` \[39\] |
+| `WaypointList.MapNote` | CExoLocString | keeps `empty` \[39\] |
+| `WaypointList.MapNoteEnabled` | BYTE | stamps `0` \[40\] |
+| `WaypointList.XOrientation` | FLOAT | not one constant \[41\] |
+| `WaypointList.YOrientation` | FLOAT | not one constant \[41\] |
+| `WaypointList.ZOrientation` | FLOAT | not one constant \[41\] |
+| `WaypointList.ObjectId` | DWORD | stamps `2130706432` \[16\] |
+| `WaypointList.XPosition` | FLOAT | stamps `0.0` \[42\] |
+| `WaypointList.YPosition` | FLOAT | stamps `0.0` \[42\] |
+| `WaypointList.ZPosition` | FLOAT | stamps `0.0` \[42\] |
+| `SoundList` | List | not one constant \[15\] |
+| `SoundList.ObjectId` | DWORD | stamps `2130706432` \[16\] |
 | `SoundList.TemplateResRef` | CResRef | **NOT EXAMINED** |
 | `SoundList.GeneratedType` | DWORD | **NOT EXAMINED** |
 | `SoundList.XPosition` | FLOAT | **NOT EXAMINED** |
@@ -436,20 +436,20 @@ Whether the engine reads these has not been established, which is not the same a
 | `SoundList.Times` | BYTE | **NOT EXAMINED** |
 | `SoundList.Volume` | BYTE | **NOT EXAMINED** |
 | `SoundList.VolumeVrtn` | BYTE | **NOT EXAMINED** |
-| `TriggerList` | List | not one constant [15] |
+| `TriggerList` | List | not one constant \[15\] |
 | `TriggerList.XOrientation` | FLOAT | **NOT EXAMINED** |
 | `TriggerList.YOrientation` | FLOAT | **NOT EXAMINED** |
 | `TriggerList.ZOrientation` | FLOAT | **NOT EXAMINED** |
-| `TriggerList.ObjectId` | DWORD | stamps `2130706432` [16] |
+| `TriggerList.ObjectId` | DWORD | stamps `2130706432` \[16\] |
 | `TriggerList.TemplateResRef` | CResRef | **NOT EXAMINED** |
-| `TriggerList.LinkedToModule` | CResRef | not one constant [43] |
-| `TriggerList.TransitionDestin` | CExoLocString | keeps `empty` [32] |
-| `TriggerList.LinkedTo` | CExoString | not one constant [43] |
-| `TriggerList.LinkedToFlags` | BYTE | not one constant [43] |
+| `TriggerList.LinkedToModule` | CResRef | not one constant \[43\] |
+| `TriggerList.TransitionDestin` | CExoLocString | keeps `empty` \[32\] |
+| `TriggerList.LinkedTo` | CExoString | not one constant \[43\] |
+| `TriggerList.LinkedToFlags` | BYTE | not one constant \[43\] |
 | `TriggerList.XPosition` | FLOAT | **NOT EXAMINED** |
 | `TriggerList.YPosition` | FLOAT | **NOT EXAMINED** |
 | `TriggerList.ZPosition` | FLOAT | **NOT EXAMINED** |
-| `TriggerList.Geometry` | List | not one constant [44] |
+| `TriggerList.Geometry` | List | not one constant \[44\] |
 | `TriggerList.Geometry.PointX` | FLOAT | **NOT EXAMINED** |
 | `TriggerList.Geometry.PointY` | FLOAT | **NOT EXAMINED** |
 | `TriggerList.Geometry.PointZ` | FLOAT | **NOT EXAMINED** |
@@ -462,23 +462,23 @@ Whether the engine reads these has not been established, which is not the same a
 | `TriggerList.KeyName` | CExoString | **NOT EXAMINED** |
 | `TriggerList.LoadScreenID` | WORD | **NOT EXAMINED** |
 | `TriggerList.LocalizedName` | CExoLocString | **NOT EXAMINED** |
-| `TriggerList.OnClick` | CResRef | keeps `"default"` [45] |
-| `TriggerList.OnDisarm` | CResRef | keeps `"default"` [45] |
-| `TriggerList.OnTrapTriggered` | CResRef | keeps `"default"` [45] |
-| `TriggerList.Portrait` | CResRef | stamps `""` [46] |
-| `TriggerList.PortraitId` | WORD | stamps `65535` [47] |
-| `TriggerList.ScriptHeartbeat` | CResRef | keeps `"default"` [45] |
-| `TriggerList.ScriptOnEnter` | CResRef | keeps `"default"` [45] |
-| `TriggerList.ScriptOnExit` | CResRef | keeps `"default"` [45] |
-| `TriggerList.ScriptUserDefine` | CResRef | keeps `"default"` [45] |
+| `TriggerList.OnClick` | CResRef | keeps `"default"` \[45\] |
+| `TriggerList.OnDisarm` | CResRef | keeps `"default"` \[45\] |
+| `TriggerList.OnTrapTriggered` | CResRef | keeps `"default"` \[45\] |
+| `TriggerList.Portrait` | CResRef | stamps `""` \[46\] |
+| `TriggerList.PortraitId` | WORD | stamps `65535` \[47\] |
+| `TriggerList.ScriptHeartbeat` | CResRef | keeps `"default"` \[45\] |
+| `TriggerList.ScriptOnEnter` | CResRef | keeps `"default"` \[45\] |
+| `TriggerList.ScriptOnExit` | CResRef | keeps `"default"` \[45\] |
+| `TriggerList.ScriptUserDefine` | CResRef | keeps `"default"` \[45\] |
 | `TriggerList.SetByPlayerParty` | BYTE | **NOT EXAMINED** |
-| `TriggerList.TrapDetectable` | BYTE | stamps `0` [45] |
-| `TriggerList.TrapDisarmable` | BYTE | stamps `0` [45] |
-| `TriggerList.TrapOneShot` | BYTE | keeps `1` [45] |
-| `TriggerList.TrapType` | BYTE | keeps `255` [45] |
+| `TriggerList.TrapDetectable` | BYTE | stamps `0` \[45\] |
+| `TriggerList.TrapDisarmable` | BYTE | stamps `0` \[45\] |
+| `TriggerList.TrapOneShot` | BYTE | keeps `1` \[45\] |
+| `TriggerList.TrapType` | BYTE | keeps `255` \[45\] |
 | `TriggerList.Type` | INT | **NOT EXAMINED** |
-| `StoreList` | List | not one constant [15] |
-| `StoreList.ObjectId` | DWORD | stamps `2130706432` [16] |
+| `StoreList` | List | not one constant \[15\] |
+| `StoreList.ObjectId` | DWORD | stamps `2130706432` \[16\] |
 | `StoreList.ResRef` | CResRef | **NOT EXAMINED** |
 | `StoreList.XOrientation` | FLOAT | **NOT EXAMINED** |
 | `StoreList.YOrientation` | FLOAT | **NOT EXAMINED** |
@@ -486,10 +486,10 @@ Whether the engine reads these has not been established, which is not the same a
 | `StoreList.XPosition` | FLOAT | **NOT EXAMINED** |
 | `StoreList.YPosition` | FLOAT | **NOT EXAMINED** |
 | `StoreList.ZPosition` | FLOAT | **NOT EXAMINED** |
-| `StoreList.BuySellFlag` | BYTE | keeps `3` [48] |
+| `StoreList.BuySellFlag` | BYTE | keeps `3` \[48\] |
 | `StoreList.Commandable` | BYTE | **NOT EXAMINED** |
-| `StoreList.ItemList` | List | not one constant [49] |
-| `StoreList.ItemList.ObjectId` | DWORD | stamps `2130706432` [16] |
+| `StoreList.ItemList` | List | not one constant \[49\] |
+| `StoreList.ItemList.ObjectId` | DWORD | stamps `2130706432` \[16\] |
 | `StoreList.ItemList.TemplateResRef` | CResRef | **NOT EXAMINED** |
 | `StoreList.ItemList.XPosition` | FLOAT | **NOT EXAMINED** |
 | `StoreList.ItemList.YPosition` | FLOAT | **NOT EXAMINED** |
@@ -497,106 +497,106 @@ Whether the engine reads these has not been established, which is not the same a
 | `StoreList.ItemList.XOrientation` | FLOAT | **NOT EXAMINED** |
 | `StoreList.ItemList.YOrientation` | FLOAT | **NOT EXAMINED** |
 | `StoreList.ItemList.ZOrientation` | FLOAT | **NOT EXAMINED** |
-| `StoreList.ItemList.AddCost` | DWORD | keeps `0` [19] |
-| `StoreList.ItemList.BaseItem` | INT | keeps `30` [19] |
-| `StoreList.ItemList.Charges` | BYTE | stamps `50` [20] |
+| `StoreList.ItemList.AddCost` | DWORD | keeps `0` \[19\] |
+| `StoreList.ItemList.BaseItem` | INT | keeps `30` \[19\] |
+| `StoreList.ItemList.Charges` | BYTE | stamps `50` \[20\] |
 | `StoreList.ItemList.Cost` | DWORD | **NOT EXAMINED** |
-| `StoreList.ItemList.DELETING` | BYTE | keeps `0` [19] |
-| `StoreList.ItemList.DescIdentified` | CExoLocString | keeps `empty` [19] |
-| `StoreList.ItemList.Description` | CExoLocString | keeps `empty` [19] |
-| `StoreList.ItemList.Dropable` | BYTE | stamps `0` [21] |
-| `StoreList.ItemList.Identified` | BYTE | stamps `1` [22] |
-| `StoreList.ItemList.LocalizedName` | CExoLocString | keeps `empty` [19] |
-| `StoreList.ItemList.MaxCharges` | BYTE | not one constant [23] |
-| `StoreList.ItemList.ModelVariation` | BYTE | not one constant [24] |
-| `StoreList.ItemList.NewItem` | BYTE | keeps `0` [19] |
-| `StoreList.ItemList.NonEquippable` | BYTE | keeps `0` [19] |
-| `StoreList.ItemList.Pickpocketable` | BYTE | stamps `0` [21] |
-| `StoreList.ItemList.Plot` | BYTE | keeps `0` [19] |
-| `StoreList.ItemList.PropertiesList` | List | not one constant [25] |
-| `StoreList.ItemList.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held [26] |
-| `StoreList.ItemList.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held [26] |
-| `StoreList.ItemList.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held [26] |
-| `StoreList.ItemList.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held [26] |
-| `StoreList.ItemList.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held [26] |
-| `StoreList.ItemList.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held [26] |
-| `StoreList.ItemList.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held [26] |
-| `StoreList.ItemList.PropertiesList.Useable` | BYTE | not one constant [27] |
-| `StoreList.ItemList.PropertiesList.UsesPerDay` | BYTE | stamps `0` [28] |
-| `StoreList.ItemList.PropertiesList.UpgradeType` | BYTE | stamps `0` [28] |
-| `StoreList.ItemList.StackSize` | WORD | keeps `1` [19] |
-| `StoreList.ItemList.Stolen` | BYTE | keeps `0` [19] |
-| `StoreList.ItemList.Tag` | CExoString | keeps `""` [19] |
-| `StoreList.ItemList.Upgrades` | DWORD | keeps `0` [19] |
-| `StoreList.LocName` | CExoLocString | stamps `empty` [50] |
-| `StoreList.MarkDown` | INT | stamps `0` [50] |
-| `StoreList.MarkUp` | INT | stamps `0` [50] |
-| `StoreList.OnOpenStore` | CResRef | stamps `""` [50] |
-| `StoreList.Tag` | CExoString | stamps `""` [50] |
-| `Encounter List` | List | not one constant [15] |
-| `Encounter List.ObjectId` | DWORD | stamps `2130706432` [16] |
+| `StoreList.ItemList.DELETING` | BYTE | keeps `0` \[19\] |
+| `StoreList.ItemList.DescIdentified` | CExoLocString | keeps `empty` \[19\] |
+| `StoreList.ItemList.Description` | CExoLocString | keeps `empty` \[19\] |
+| `StoreList.ItemList.Dropable` | BYTE | stamps `0` \[21\] |
+| `StoreList.ItemList.Identified` | BYTE | stamps `1` \[22\] |
+| `StoreList.ItemList.LocalizedName` | CExoLocString | keeps `empty` \[19\] |
+| `StoreList.ItemList.MaxCharges` | BYTE | not one constant \[23\] |
+| `StoreList.ItemList.ModelVariation` | BYTE | not one constant \[24\] |
+| `StoreList.ItemList.NewItem` | BYTE | keeps `0` \[19\] |
+| `StoreList.ItemList.NonEquippable` | BYTE | keeps `0` \[19\] |
+| `StoreList.ItemList.Pickpocketable` | BYTE | stamps `0` \[21\] |
+| `StoreList.ItemList.Plot` | BYTE | keeps `0` \[19\] |
+| `StoreList.ItemList.PropertiesList` | List | not one constant \[25\] |
+| `StoreList.ItemList.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held \[26\] |
+| `StoreList.ItemList.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held \[26\] |
+| `StoreList.ItemList.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held \[26\] |
+| `StoreList.ItemList.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held \[26\] |
+| `StoreList.ItemList.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held \[26\] |
+| `StoreList.ItemList.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held \[26\] |
+| `StoreList.ItemList.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held \[26\] |
+| `StoreList.ItemList.PropertiesList.Useable` | BYTE | not one constant \[27\] |
+| `StoreList.ItemList.PropertiesList.UsesPerDay` | BYTE | stamps `0` \[28\] |
+| `StoreList.ItemList.PropertiesList.UpgradeType` | BYTE | stamps `0` \[28\] |
+| `StoreList.ItemList.StackSize` | WORD | keeps `1` \[19\] |
+| `StoreList.ItemList.Stolen` | BYTE | keeps `0` \[19\] |
+| `StoreList.ItemList.Tag` | CExoString | keeps `""` \[19\] |
+| `StoreList.ItemList.Upgrades` | DWORD | keeps `0` \[19\] |
+| `StoreList.LocName` | CExoLocString | stamps `empty` \[50\] |
+| `StoreList.MarkDown` | INT | stamps `0` \[50\] |
+| `StoreList.MarkUp` | INT | stamps `0` \[50\] |
+| `StoreList.OnOpenStore` | CResRef | stamps `""` \[50\] |
+| `StoreList.Tag` | CExoString | stamps `""` \[50\] |
+| `Encounter List` | List | not one constant \[15\] |
+| `Encounter List.ObjectId` | DWORD | stamps `2130706432` \[16\] |
 | `Encounter List.TemplateResRef` | CResRef | **NOT EXAMINED** |
-| `Encounter List.XPosition` | FLOAT | keeps `0.0` [51] |
-| `Encounter List.YPosition` | FLOAT | keeps `0.0` [51] |
-| `Encounter List.ZPosition` | FLOAT | keeps `0.0` [51] |
-| `Encounter List.Geometry` | List | not one constant [52] |
+| `Encounter List.XPosition` | FLOAT | keeps `0.0` \[51\] |
+| `Encounter List.YPosition` | FLOAT | keeps `0.0` \[51\] |
+| `Encounter List.ZPosition` | FLOAT | keeps `0.0` \[51\] |
+| `Encounter List.Geometry` | List | not one constant \[52\] |
 | `Encounter List.Geometry.X` | FLOAT | **NOT EXAMINED** |
 | `Encounter List.Geometry.Y` | FLOAT | **NOT EXAMINED** |
 | `Encounter List.Geometry.Z` | FLOAT | **NOT EXAMINED** |
-| `Encounter List.SpawnPointList` | List | not one constant [53] |
+| `Encounter List.SpawnPointList` | List | not one constant \[53\] |
 | `Encounter List.SpawnPointList.X` | FLOAT | **NOT EXAMINED** |
 | `Encounter List.SpawnPointList.Y` | FLOAT | **NOT EXAMINED** |
 | `Encounter List.SpawnPointList.Z` | FLOAT | **NOT EXAMINED** |
 | `Encounter List.SpawnPointList.Orientation` | FLOAT | **NOT EXAMINED** |
-| `AreaEffectList` | List | not one constant [15] |
-| `AreaEffectList.Tag` | CExoString | stamps `""` [54] |
-| `AreaEffectList.AreaEffectId` | INT | stamps `0` [55] |
-| `AreaEffectList.SpellId` | DWORD | stamps `0` [55] |
-| `AreaEffectList.SpellSaveDC` | INT | stamps `0` [55] |
-| `AreaEffectList.SpellLevel` | INT | stamps `0` [54] |
-| `AreaEffectList.MetaMagicType` | BYTE | stamps `0` [54] |
-| `AreaEffectList.Shape` | BYTE | stamps `0` [54] |
-| `AreaEffectList.Radius` | FLOAT | not one constant [56] |
-| `AreaEffectList.Length` | FLOAT | not one constant [56] |
-| `AreaEffectList.Width` | FLOAT | not one constant [56] |
-| `AreaEffectList.CreatorId` | DWORD | stamps `0` [55] |
-| `AreaEffectList.LinkedToObject` | DWORD | stamps `0` [55] |
-| `AreaEffectList.LastEntered` | DWORD | stamps `0` [55] |
-| `AreaEffectList.LastLeft` | DWORD | stamps `0` [55] |
-| `AreaEffectList.Duration` | DWORD | stamps `0` [54] |
-| `AreaEffectList.DurationType` | BYTE | stamps `0` [55] |
-| `AreaEffectList.LastHrtbtDay` | DWORD | stamps `0` [54] |
-| `AreaEffectList.LastHrtbtTime` | DWORD | stamps `0` [54] |
-| `AreaEffectList.ObjectId` | DWORD | stamps `2130706432` [16] |
-| `AreaEffectList.OrientationX` | FLOAT | not one constant [57] |
-| `AreaEffectList.OrientationY` | FLOAT | not one constant [57] |
-| `AreaEffectList.OrientationZ` | FLOAT | not one constant [57] |
-| `AreaEffectList.PositionX` | FLOAT | stamps `0.0` [54] |
-| `AreaEffectList.PositionY` | FLOAT | stamps `0.0` [54] |
-| `AreaEffectList.PositionZ` | FLOAT | stamps `0.0` [54] |
+| `AreaEffectList` | List | not one constant \[15\] |
+| `AreaEffectList.Tag` | CExoString | stamps `""` \[54\] |
+| `AreaEffectList.AreaEffectId` | INT | stamps `0` \[55\] |
+| `AreaEffectList.SpellId` | DWORD | stamps `0` \[55\] |
+| `AreaEffectList.SpellSaveDC` | INT | stamps `0` \[55\] |
+| `AreaEffectList.SpellLevel` | INT | stamps `0` \[54\] |
+| `AreaEffectList.MetaMagicType` | BYTE | stamps `0` \[54\] |
+| `AreaEffectList.Shape` | BYTE | stamps `0` \[54\] |
+| `AreaEffectList.Radius` | FLOAT | not one constant \[56\] |
+| `AreaEffectList.Length` | FLOAT | not one constant \[56\] |
+| `AreaEffectList.Width` | FLOAT | not one constant \[56\] |
+| `AreaEffectList.CreatorId` | DWORD | stamps `0` \[55\] |
+| `AreaEffectList.LinkedToObject` | DWORD | stamps `0` \[55\] |
+| `AreaEffectList.LastEntered` | DWORD | stamps `0` \[55\] |
+| `AreaEffectList.LastLeft` | DWORD | stamps `0` \[55\] |
+| `AreaEffectList.Duration` | DWORD | stamps `0` \[54\] |
+| `AreaEffectList.DurationType` | BYTE | stamps `0` \[55\] |
+| `AreaEffectList.LastHrtbtDay` | DWORD | stamps `0` \[54\] |
+| `AreaEffectList.LastHrtbtTime` | DWORD | stamps `0` \[54\] |
+| `AreaEffectList.ObjectId` | DWORD | stamps `2130706432` \[16\] |
+| `AreaEffectList.OrientationX` | FLOAT | not one constant \[57\] |
+| `AreaEffectList.OrientationY` | FLOAT | not one constant \[57\] |
+| `AreaEffectList.OrientationZ` | FLOAT | not one constant \[57\] |
+| `AreaEffectList.PositionX` | FLOAT | stamps `0.0` \[54\] |
+| `AreaEffectList.PositionY` | FLOAT | stamps `0.0` \[54\] |
+| `AreaEffectList.PositionZ` | FLOAT | stamps `0.0` \[54\] |
 | `AreaProperties` | Struct | **NOT EXAMINED** |
 | `AreaProperties.Unescapable` | BYTE | **NOT EXAMINED** |
-| `AreaProperties.MusicDelay` | INT | keeps `5000` [58] |
-| `AreaProperties.MusicDay` | INT | keeps `2` [58] |
-| `AreaProperties.MusicNight` | INT | keeps `3` [58] |
-| `AreaProperties.MusicBattle` | INT | keeps `1` [58] |
-| `AreaProperties.AmbientSndDay` | INT | keeps `1` [58] |
-| `AreaProperties.AmbientSndNight` | INT | keeps `2` [58] |
-| `AreaProperties.AmbientSndDayVol` | INT | keeps `0` [58] |
-| `AreaProperties.AmbientSndNitVol` | INT | keeps `0` [58] |
+| `AreaProperties.MusicDelay` | INT | keeps `5000` \[58\] |
+| `AreaProperties.MusicDay` | INT | keeps `2` \[58\] |
+| `AreaProperties.MusicNight` | INT | keeps `3` \[58\] |
+| `AreaProperties.MusicBattle` | INT | keeps `1` \[58\] |
+| `AreaProperties.AmbientSndDay` | INT | keeps `1` \[58\] |
+| `AreaProperties.AmbientSndNight` | INT | keeps `2` \[58\] |
+| `AreaProperties.AmbientSndDayVol` | INT | keeps `0` \[58\] |
+| `AreaProperties.AmbientSndNitVol` | INT | keeps `0` \[58\] |
 | `AreaMap` | Struct | **NOT EXAMINED** |
 | `AreaMap.AreaMapResX` | INT | **NOT EXAMINED** |
 | `AreaMap.AreaMapResY` | INT | **NOT EXAMINED** |
 | `AreaMap.AreaMapDataSize` | DWORD | **NOT EXAMINED** |
 | `AreaMap.AreaMapData` | VOID | **NOT EXAMINED** |
-| `CameraList` | List | not one constant [59] |
-| `CameraList.CameraID` | INT | stamps `-1` [60] |
-| `CameraList.Position` | Vector3 | stamps `(0.0, 0.0, 0.0)` [61] |
-| `CameraList.Orientation` | Vector4 | stamps `(1.0, 0.0, 0.0, 0.0)` [62] |
-| `CameraList.Pitch` | FLOAT | stamps `0.0` [63] |
-| `CameraList.Height` | FLOAT | stamps `0.0` [63] |
-| `CameraList.FieldOfView` | FLOAT | stamps `55.0` [64] |
-| `CameraList.MicRange` | FLOAT | stamps `0.0` [63] |
+| `CameraList` | List | not one constant \[59\] |
+| `CameraList.CameraID` | INT | stamps `-1` \[60\] |
+| `CameraList.Position` | Vector3 | stamps `(0.0, 0.0, 0.0)` \[61\] |
+| `CameraList.Orientation` | Vector4 | stamps `(1.0, 0.0, 0.0, 0.0)` \[62\] |
+| `CameraList.Pitch` | FLOAT | stamps `0.0` \[63\] |
+| `CameraList.Height` | FLOAT | stamps `0.0` \[63\] |
+| `CameraList.FieldOfView` | FLOAT | stamps `55.0` \[64\] |
+| `CameraList.MicRange` | FLOAT | stamps `0.0` \[63\] |
 | `VarTable` | List | **NOT EXAMINED** |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.

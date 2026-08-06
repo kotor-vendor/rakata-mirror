@@ -5,24 +5,24 @@
 
 | Field | Type | Engine | When absent |
 |---|---|---|---|
-| `Rooms.ForceRating` | INT | never reads it [1] | not one constant [2] |
-| `Rooms.DisableWeather` | BYTE | never reads it [1] | not one constant [2] |
-| `DisableTransit` | BYTE | never reads it [3] | not one constant [2] |
-| `NoHangBack` | BYTE | never reads it [3] | not one constant [2] |
-| `PlayerVsPlayer` | BYTE | never reads it [3] | not one constant [2] |
-| `Grass_Emissive` | DWORD | never reads it [4] | not one constant [2] |
-| `DirtyARGBOne` | INT | never reads it [4] | not one constant [2] |
-| `DirtySizeOne` | INT | never reads it [4] | not one constant [2] |
-| `DirtyFormulaOne` | INT | never reads it [4] | not one constant [2] |
-| `DirtyFuncOne` | INT | never reads it [4] | not one constant [2] |
-| `DirtyARGBTwo` | INT | never reads it [4] | not one constant [2] |
-| `DirtySizeTwo` | INT | never reads it [4] | not one constant [2] |
-| `DirtyFormulaTwo` | INT | never reads it [4] | not one constant [2] |
-| `DirtyFuncTwo` | INT | never reads it [4] | not one constant [2] |
-| `DirtyARGBThree` | INT | never reads it [4] | not one constant [2] |
-| `DirtySizeThree` | INT | never reads it [4] | not one constant [2] |
-| `DirtyFormulaThre` | INT | never reads it [4] | not one constant [2] |
-| `DirtyFuncThree` | INT | never reads it [4] | not one constant [2] |
+| `Rooms.ForceRating` | INT | never reads it \[1\] | not one constant \[2\] |
+| `Rooms.DisableWeather` | BYTE | never reads it \[1\] | not one constant \[2\] |
+| `DisableTransit` | BYTE | never reads it \[3\] | not one constant \[2\] |
+| `NoHangBack` | BYTE | never reads it \[3\] | not one constant \[2\] |
+| `PlayerVsPlayer` | BYTE | never reads it \[3\] | not one constant \[2\] |
+| `Grass_Emissive` | DWORD | never reads it \[4\] | not one constant \[2\] |
+| `DirtyARGBOne` | INT | never reads it \[4\] | not one constant \[2\] |
+| `DirtySizeOne` | INT | never reads it \[4\] | not one constant \[2\] |
+| `DirtyFormulaOne` | INT | never reads it \[4\] | not one constant \[2\] |
+| `DirtyFuncOne` | INT | never reads it \[4\] | not one constant \[2\] |
+| `DirtyARGBTwo` | INT | never reads it \[4\] | not one constant \[2\] |
+| `DirtySizeTwo` | INT | never reads it \[4\] | not one constant \[2\] |
+| `DirtyFormulaTwo` | INT | never reads it \[4\] | not one constant \[2\] |
+| `DirtyFuncTwo` | INT | never reads it \[4\] | not one constant \[2\] |
+| `DirtyARGBThree` | INT | never reads it \[4\] | not one constant \[2\] |
+| `DirtySizeThree` | INT | never reads it \[4\] | not one constant \[2\] |
+| `DirtyFormulaThre` | INT | never reads it \[4\] | not one constant \[2\] |
+| `DirtyFuncThree` | INT | never reads it \[4\] | not one constant \[2\] |
 
 #### Fields nobody has examined
 
@@ -30,87 +30,87 @@ Whether the engine reads these has not been established, which is not the same a
 
 | Field | Type | When absent |
 |---|---|---|
-| `ID` | INT | stamps `0` [5] |
-| `Creator_ID` | INT | stamps `0` [5] |
-| `Version` | DWORD | stamps `0` [5] |
-| `Comments` | CExoString | stamps `""` [5] |
-| `Name` | CExoLocString | stamps `empty` [5] |
-| `Tag` | CExoString | stamps `""` [6] |
+| `ID` | INT | stamps `0` \[5\] |
+| `Creator_ID` | INT | stamps `0` \[5\] |
+| `Version` | DWORD | stamps `0` \[5\] |
+| `Comments` | CExoString | stamps `""` \[5\] |
+| `Name` | CExoLocString | stamps `empty` \[5\] |
+| `Tag` | CExoString | stamps `""` \[6\] |
 | `OnHeartbeat` | CResRef | **NOT EXAMINED** |
 | `OnUserDefined` | CResRef | **NOT EXAMINED** |
 | `OnEnter` | CResRef | **NOT EXAMINED** |
 | `OnExit` | CResRef | **NOT EXAMINED** |
-| `Flags` | DWORD | stamps `0` [5] |
-| `CameraStyle` | INT | stamps `0` [5] |
-| `DefaultEnvMap` | CResRef | stamps `""` [5] |
-| `Unescapable` | BYTE | keeps `0` [7] |
-| `RestrictMode` | BYTE | keeps `0` [8] |
-| `ChanceRain` | INT | stamps `0` [5] |
-| `ChanceSnow` | INT | stamps `0` [5] |
-| `ChanceLightning` | INT | stamps `0` [5] |
-| `WindPower` | INT | stamps `0` [5] |
-| `ChanceFog` | INT | stamps `0` [5] |
-| `MoonAmbientColor` | DWORD | stamps `0` [5] |
-| `MoonDiffuseColor` | DWORD | stamps `0` [5] |
-| `MoonFogColor` | DWORD | stamps `0` [5] |
-| `SunAmbientColor` | DWORD | stamps `0` [5] |
-| `SunDiffuseColor` | DWORD | stamps `0` [5] |
-| `SunFogColor` | DWORD | stamps `0` [5] |
-| `DynAmbientColor` | DWORD | stamps `0` [5] |
-| `MoonFogNear` | FLOAT | stamps `10000.0` [9] |
-| `MoonFogFar` | FLOAT | stamps `10000.0` [9] |
-| `SunFogNear` | FLOAT | stamps `10000.0` [9] |
-| `SunFogFar` | FLOAT | stamps `10000.0` [9] |
-| `MoonFogOn` | BYTE | stamps `0` [5] |
-| `SunFogOn` | BYTE | stamps `0` [5] |
-| `MoonShadows` | BYTE | stamps `0` [5] |
-| `SunShadows` | BYTE | stamps `0` [5] |
-| `DayNightCycle` | BYTE | stamps `0` [10] |
-| `IsNight` | BYTE | stamps `0` [5] |
-| `ShadowOpacity` | BYTE | stamps `0` [5] |
-| `LightingScheme` | BYTE | stamps `0` [5] |
-| `NoRest` | BYTE | keeps `0` [7] |
-| `ModSpotCheck` | INT | stamps `0` [5] |
-| `ModListenCheck` | INT | stamps `0` [5] |
-| `Grass_Diffuse` | DWORD | stamps `0` [5] |
-| `Grass_Ambient` | DWORD | stamps `0` [5] |
-| `Grass_Density` | FLOAT | stamps `0.0` [5] |
-| `Grass_QuadSize` | FLOAT | stamps `0.0` [5] |
+| `Flags` | DWORD | stamps `0` \[5\] |
+| `CameraStyle` | INT | stamps `0` \[5\] |
+| `DefaultEnvMap` | CResRef | stamps `""` \[5\] |
+| `Unescapable` | BYTE | keeps `0` \[7\] |
+| `RestrictMode` | BYTE | keeps `0` \[8\] |
+| `ChanceRain` | INT | stamps `0` \[5\] |
+| `ChanceSnow` | INT | stamps `0` \[5\] |
+| `ChanceLightning` | INT | stamps `0` \[5\] |
+| `WindPower` | INT | stamps `0` \[5\] |
+| `ChanceFog` | INT | stamps `0` \[5\] |
+| `MoonAmbientColor` | DWORD | stamps `0` \[5\] |
+| `MoonDiffuseColor` | DWORD | stamps `0` \[5\] |
+| `MoonFogColor` | DWORD | stamps `0` \[5\] |
+| `SunAmbientColor` | DWORD | stamps `0` \[5\] |
+| `SunDiffuseColor` | DWORD | stamps `0` \[5\] |
+| `SunFogColor` | DWORD | stamps `0` \[5\] |
+| `DynAmbientColor` | DWORD | stamps `0` \[5\] |
+| `MoonFogNear` | FLOAT | stamps `10000.0` \[9\] |
+| `MoonFogFar` | FLOAT | stamps `10000.0` \[9\] |
+| `SunFogNear` | FLOAT | stamps `10000.0` \[9\] |
+| `SunFogFar` | FLOAT | stamps `10000.0` \[9\] |
+| `MoonFogOn` | BYTE | stamps `0` \[5\] |
+| `SunFogOn` | BYTE | stamps `0` \[5\] |
+| `MoonShadows` | BYTE | stamps `0` \[5\] |
+| `SunShadows` | BYTE | stamps `0` \[5\] |
+| `DayNightCycle` | BYTE | stamps `0` \[10\] |
+| `IsNight` | BYTE | stamps `0` \[5\] |
+| `ShadowOpacity` | BYTE | stamps `0` \[5\] |
+| `LightingScheme` | BYTE | stamps `0` \[5\] |
+| `NoRest` | BYTE | keeps `0` \[7\] |
+| `ModSpotCheck` | INT | stamps `0` \[5\] |
+| `ModListenCheck` | INT | stamps `0` \[5\] |
+| `Grass_Diffuse` | DWORD | stamps `0` \[5\] |
+| `Grass_Ambient` | DWORD | stamps `0` \[5\] |
+| `Grass_Density` | FLOAT | stamps `0.0` \[5\] |
+| `Grass_QuadSize` | FLOAT | stamps `0.0` \[5\] |
 | `Grass_TexName` | CResRef | **NOT EXAMINED** |
-| `Grass_Prob_LL` | FLOAT | stamps `0.0` [5] |
-| `Grass_Prob_LR` | FLOAT | stamps `0.0` [5] |
-| `Grass_Prob_UL` | FLOAT | stamps `0.0` [5] |
-| `Grass_Prob_UR` | FLOAT | stamps `0.0` [5] |
-| `AlphaTest` | FLOAT | stamps `0.2` [11] |
+| `Grass_Prob_LL` | FLOAT | stamps `0.0` \[5\] |
+| `Grass_Prob_LR` | FLOAT | stamps `0.0` \[5\] |
+| `Grass_Prob_UL` | FLOAT | stamps `0.0` \[5\] |
+| `Grass_Prob_UR` | FLOAT | stamps `0.0` \[5\] |
+| `AlphaTest` | FLOAT | stamps `0.2` \[11\] |
 | `StealthXPMax` | DWORD | **NOT EXAMINED** |
-| `StealthXPCurrent` | DWORD | not one constant [12] |
-| `StealthXPLoss` | DWORD | keeps `0` [7] |
-| `StealthXPEnabled` | BYTE | keeps `0` [7] |
-| `TransPending` | BYTE | keeps `0` [7] |
-| `TransPendNextID` | BYTE | keeps `0` [7] |
-| `TransPendCurrID` | BYTE | keeps `0` [7] |
-| `LoadScreenID` | WORD | stamps `0` [5] |
+| `StealthXPCurrent` | DWORD | not one constant \[12\] |
+| `StealthXPLoss` | DWORD | keeps `0` \[7\] |
+| `StealthXPEnabled` | BYTE | keeps `0` \[7\] |
+| `TransPending` | BYTE | keeps `0` \[7\] |
+| `TransPendNextID` | BYTE | keeps `0` \[7\] |
+| `TransPendCurrID` | BYTE | keeps `0` \[7\] |
+| `LoadScreenID` | WORD | stamps `0` \[5\] |
 | `Rooms` | List | **NOT EXAMINED** |
-| `Rooms.PartSounds` | List | not one constant [13] |
-| `Rooms.RoomName` | CExoString | stamps `""` [5] |
-| `Rooms.EnvAudio` | INT | stamps `0` [5] |
-| `Rooms.AmbientScale` | FLOAT | stamps `0.0` [5] |
+| `Rooms.PartSounds` | List | not one constant \[13\] |
+| `Rooms.RoomName` | CExoString | stamps `""` \[5\] |
+| `Rooms.EnvAudio` | INT | stamps `0` \[5\] |
+| `Rooms.AmbientScale` | FLOAT | stamps `0.0` \[5\] |
 | `Expansion_List` | List | **NOT EXAMINED** |
-| `Expansion_List.Expansion_Name` | CExoLocString | stamps `empty` [5] |
-| `Expansion_List.Expansion_ID` | INT | stamps `0` [5] |
+| `Expansion_List.Expansion_Name` | CExoLocString | stamps `empty` \[5\] |
+| `Expansion_List.Expansion_ID` | INT | stamps `0` \[5\] |
 | `Map` | Struct | **NOT EXAMINED** |
-| `Map.MapResX` | INT | stamps `0` [14] |
-| `Map.NorthAxis` | INT | stamps `0` [5] |
-| `Map.MapZoom` | INT | stamps `1` [15] |
-| `Map.MapPt1X` | FLOAT | stamps `0.0` [16] |
-| `Map.MapPt1Y` | FLOAT | stamps `0.0` [16] |
-| `Map.MapPt2X` | FLOAT | stamps `0.0` [16] |
-| `Map.MapPt2Y` | FLOAT | stamps `0.0` [16] |
-| `Map.WorldPt1X` | FLOAT | stamps `0.0` [16] |
-| `Map.WorldPt1Y` | FLOAT | stamps `0.0` [16] |
-| `Map.WorldPt2X` | FLOAT | stamps `0.0` [16] |
-| `Map.WorldPt2Y` | FLOAT | stamps `0.0` [16] |
-| `MiniGame` | Struct | not one constant [17] |
+| `Map.MapResX` | INT | stamps `0` \[14\] |
+| `Map.NorthAxis` | INT | stamps `0` \[5\] |
+| `Map.MapZoom` | INT | stamps `1` \[15\] |
+| `Map.MapPt1X` | FLOAT | stamps `0.0` \[16\] |
+| `Map.MapPt1Y` | FLOAT | stamps `0.0` \[16\] |
+| `Map.MapPt2X` | FLOAT | stamps `0.0` \[16\] |
+| `Map.MapPt2Y` | FLOAT | stamps `0.0` \[16\] |
+| `Map.WorldPt1X` | FLOAT | stamps `0.0` \[16\] |
+| `Map.WorldPt1Y` | FLOAT | stamps `0.0` \[16\] |
+| `Map.WorldPt2X` | FLOAT | stamps `0.0` \[16\] |
+| `Map.WorldPt2Y` | FLOAT | stamps `0.0` \[16\] |
+| `MiniGame` | Struct | not one constant \[17\] |
 | `MiniGame.Type` | DWORD | **NOT EXAMINED** |
 | `MiniGame.MovementPerSec` | FLOAT | **NOT EXAMINED** |
 | `MiniGame.LateralAccel` | FLOAT | **NOT EXAMINED** |
@@ -127,61 +127,61 @@ Whether the engine reads these has not been established, which is not the same a
 | `MiniGame.Player.Models.Model` | CResRef | **NOT EXAMINED** |
 | `MiniGame.Player.Models.RotatingModel` | BYTE | **NOT EXAMINED** |
 | `MiniGame.Player.Track` | CResRef | **NOT EXAMINED** |
-| `MiniGame.Player.Hit_Points` | DWORD | the page does not say [18] |
-| `MiniGame.Player.Max_HPs` | DWORD | the page does not say [18] |
-| `MiniGame.Player.Sphere_Radius` | FLOAT | the page does not say [18] |
-| `MiniGame.Player.Invince_Period` | FLOAT | stamps `0.0` [19] |
-| `MiniGame.Player.Bump_Damage` | INT | stamps `0` [20] |
-| `MiniGame.Player.Num_Loops` | INT | the page does not say [21] |
+| `MiniGame.Player.Hit_Points` | DWORD | the page does not say \[18\] |
+| `MiniGame.Player.Max_HPs` | DWORD | the page does not say \[18\] |
+| `MiniGame.Player.Sphere_Radius` | FLOAT | the page does not say \[18\] |
+| `MiniGame.Player.Invince_Period` | FLOAT | stamps `0.0` \[19\] |
+| `MiniGame.Player.Bump_Damage` | INT | stamps `0` \[20\] |
+| `MiniGame.Player.Num_Loops` | INT | the page does not say \[21\] |
 | `MiniGame.Player.Scripts` | Struct | **NOT EXAMINED** |
-| `MiniGame.Player.Scripts.OnCreate` | CResRef | stamps `""` [22] |
-| `MiniGame.Player.Scripts.OnHeartbeat` | CResRef | stamps `""` [22] |
-| `MiniGame.Player.Scripts.OnAnimEvent` | CResRef | stamps `""` [22] |
-| `MiniGame.Player.Scripts.OnHitBullet` | CResRef | stamps `""` [22] |
-| `MiniGame.Player.Scripts.OnHitFollower` | CResRef | stamps `""` [22] |
-| `MiniGame.Player.Scripts.OnDamage` | CResRef | stamps `""` [22] |
-| `MiniGame.Player.Scripts.OnDeath` | CResRef | stamps `""` [22] |
-| `MiniGame.Player.Scripts.OnFire` | CResRef | stamps `""` [22] |
-| `MiniGame.Player.Scripts.OnHitObstacle` | CResRef | stamps `""` [22] |
-| `MiniGame.Player.Scripts.OnTrackLoop` | CResRef | stamps `""` [22] |
+| `MiniGame.Player.Scripts.OnCreate` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Player.Scripts.OnHeartbeat` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Player.Scripts.OnAnimEvent` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Player.Scripts.OnHitBullet` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Player.Scripts.OnHitFollower` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Player.Scripts.OnDamage` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Player.Scripts.OnDeath` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Player.Scripts.OnFire` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Player.Scripts.OnHitObstacle` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Player.Scripts.OnTrackLoop` | CResRef | stamps `""` \[22\] |
 | `MiniGame.Player.Sounds` | Struct | **NOT EXAMINED** |
-| `MiniGame.Player.Sounds.Engine` | CResRef | stamps `""` [23] |
-| `MiniGame.Player.Sounds.Death` | CResRef | stamps `""` [23] |
+| `MiniGame.Player.Sounds.Engine` | CResRef | stamps `""` \[23\] |
+| `MiniGame.Player.Sounds.Death` | CResRef | stamps `""` \[23\] |
 | `MiniGame.Player.Gun_Banks` | List | **NOT EXAMINED** |
-| `MiniGame.Player.Gun_Banks.BankID` **(required)** | DWORD | stamps `4294967295` [24] |
-| `MiniGame.Player.Gun_Banks.Gun_Model` **(required)** | CResRef | not one constant [25] |
+| `MiniGame.Player.Gun_Banks.BankID` **(required)** | DWORD | stamps `4294967295` \[24\] |
+| `MiniGame.Player.Gun_Banks.Gun_Model` **(required)** | CResRef | not one constant \[25\] |
 | `MiniGame.Player.Gun_Banks.Bullet` | Struct | **NOT EXAMINED** |
-| `MiniGame.Player.Gun_Banks.Bullet.Damage` **(required)** | DWORD | not one constant [26] |
-| `MiniGame.Player.Gun_Banks.Bullet.Lifespan` **(required)** | FLOAT | not one constant [26] |
-| `MiniGame.Player.Gun_Banks.Bullet.Rate_Of_Fire` **(required)** | FLOAT | not one constant [26] |
-| `MiniGame.Player.Gun_Banks.Bullet.Speed` **(required)** | FLOAT | not one constant [26] |
-| `MiniGame.Player.Gun_Banks.Bullet.Target_Type` **(required)** | DWORD | not one constant [26] |
-| `MiniGame.Player.Gun_Banks.Bullet.Bullet_Model` | CResRef | stamps `""` [27] |
-| `MiniGame.Player.Gun_Banks.Bullet.Collision_Sound` | CResRef | stamps `""` [27] |
-| `MiniGame.Player.Gun_Banks.Fire_Sound` | CResRef | stamps `""` [28] |
-| `MiniGame.Player.Gun_Banks.Sensing_Radius` | FLOAT | not one constant [26] |
-| `MiniGame.Player.Gun_Banks.Horiz_Spread` | FLOAT | not one constant [26] |
-| `MiniGame.Player.Gun_Banks.Vert_Spread` | FLOAT | not one constant [26] |
-| `MiniGame.Player.Gun_Banks.Inaccuracy` | FLOAT | not one constant [26] |
+| `MiniGame.Player.Gun_Banks.Bullet.Damage` **(required)** | DWORD | not one constant \[26\] |
+| `MiniGame.Player.Gun_Banks.Bullet.Lifespan` **(required)** | FLOAT | not one constant \[26\] |
+| `MiniGame.Player.Gun_Banks.Bullet.Rate_Of_Fire` **(required)** | FLOAT | not one constant \[26\] |
+| `MiniGame.Player.Gun_Banks.Bullet.Speed` **(required)** | FLOAT | not one constant \[26\] |
+| `MiniGame.Player.Gun_Banks.Bullet.Target_Type` **(required)** | DWORD | not one constant \[26\] |
+| `MiniGame.Player.Gun_Banks.Bullet.Bullet_Model` | CResRef | stamps `""` \[27\] |
+| `MiniGame.Player.Gun_Banks.Bullet.Collision_Sound` | CResRef | stamps `""` \[27\] |
+| `MiniGame.Player.Gun_Banks.Fire_Sound` | CResRef | stamps `""` \[28\] |
+| `MiniGame.Player.Gun_Banks.Sensing_Radius` | FLOAT | not one constant \[26\] |
+| `MiniGame.Player.Gun_Banks.Horiz_Spread` | FLOAT | not one constant \[26\] |
+| `MiniGame.Player.Gun_Banks.Vert_Spread` | FLOAT | not one constant \[26\] |
+| `MiniGame.Player.Gun_Banks.Inaccuracy` | FLOAT | not one constant \[26\] |
 | `MiniGame.Player.Camera` | CResRef | **NOT EXAMINED** |
 | `MiniGame.Player.CameraRotate` | BYTE | **NOT EXAMINED** |
-| `MiniGame.Player.Minimum_Speed` | FLOAT | the page does not say [29] |
-| `MiniGame.Player.Maximum_Speed` | FLOAT | stamps `100.0` [30] |
-| `MiniGame.Player.Accel_Secs` | FLOAT | not one constant [31] |
-| `MiniGame.Player.TunnelXPos` | FLOAT | stamps `0.0` [32] |
-| `MiniGame.Player.TunnelXNeg` | FLOAT | stamps `0.0` [32] |
+| `MiniGame.Player.Minimum_Speed` | FLOAT | the page does not say \[29\] |
+| `MiniGame.Player.Maximum_Speed` | FLOAT | stamps `100.0` \[30\] |
+| `MiniGame.Player.Accel_Secs` | FLOAT | not one constant \[31\] |
+| `MiniGame.Player.TunnelXPos` | FLOAT | stamps `0.0` \[32\] |
+| `MiniGame.Player.TunnelXNeg` | FLOAT | stamps `0.0` \[32\] |
 | `MiniGame.Player.TunnelYPos` | FLOAT | **NOT EXAMINED** |
 | `MiniGame.Player.TunnelYNeg` | FLOAT | **NOT EXAMINED** |
-| `MiniGame.Player.TunnelZPos` | FLOAT | stamps `0.0` [32] |
-| `MiniGame.Player.TunnelZNeg` | FLOAT | stamps `0.0` [32] |
+| `MiniGame.Player.TunnelZPos` | FLOAT | stamps `0.0` \[32\] |
+| `MiniGame.Player.TunnelZNeg` | FLOAT | stamps `0.0` \[32\] |
 | `MiniGame.Player.TunnelInfinite` | Vector3 | **NOT EXAMINED** |
-| `MiniGame.Player.Start_Offset_X` | FLOAT | stamps `0.0` [33] |
-| `MiniGame.Player.Start_Offset_Y` | FLOAT | stamps `0.0` [33] |
-| `MiniGame.Player.Start_Offset_Z` | FLOAT | stamps `0.0` [33] |
-| `MiniGame.Player.Target_Offset_X` | FLOAT | stamps `0.0` [34] |
-| `MiniGame.Player.Target_Offset_Y` | FLOAT | stamps `0.0` [34] |
-| `MiniGame.Player.Target_Offset_Z` | FLOAT | stamps `0.0` [34] |
-| `MiniGame.Mouse` | Struct | not one constant [17] |
+| `MiniGame.Player.Start_Offset_X` | FLOAT | stamps `0.0` \[33\] |
+| `MiniGame.Player.Start_Offset_Y` | FLOAT | stamps `0.0` \[33\] |
+| `MiniGame.Player.Start_Offset_Z` | FLOAT | stamps `0.0` \[33\] |
+| `MiniGame.Player.Target_Offset_X` | FLOAT | stamps `0.0` \[34\] |
+| `MiniGame.Player.Target_Offset_Y` | FLOAT | stamps `0.0` \[34\] |
+| `MiniGame.Player.Target_Offset_Z` | FLOAT | stamps `0.0` \[34\] |
+| `MiniGame.Mouse` | Struct | not one constant \[17\] |
 | `MiniGame.Mouse.AxisX` | DWORD | **NOT EXAMINED** |
 | `MiniGame.Mouse.AxisY` | DWORD | **NOT EXAMINED** |
 | `MiniGame.Mouse.FlipAxisX` | BYTE | **NOT EXAMINED** |
@@ -191,51 +191,51 @@ Whether the engine reads these has not been established, which is not the same a
 | `MiniGame.Enemies.Models.Model` | CResRef | **NOT EXAMINED** |
 | `MiniGame.Enemies.Models.RotatingModel` | BYTE | **NOT EXAMINED** |
 | `MiniGame.Enemies.Track` | CResRef | **NOT EXAMINED** |
-| `MiniGame.Enemies.Hit_Points` | DWORD | the page does not say [18] |
-| `MiniGame.Enemies.Max_HPs` | DWORD | the page does not say [18] |
-| `MiniGame.Enemies.Sphere_Radius` | FLOAT | the page does not say [18] |
-| `MiniGame.Enemies.Invince_Period` | FLOAT | stamps `0.0` [19] |
-| `MiniGame.Enemies.Bump_Damage` | INT | stamps `0` [20] |
-| `MiniGame.Enemies.Num_Loops` | INT | the page does not say [21] |
+| `MiniGame.Enemies.Hit_Points` | DWORD | the page does not say \[18\] |
+| `MiniGame.Enemies.Max_HPs` | DWORD | the page does not say \[18\] |
+| `MiniGame.Enemies.Sphere_Radius` | FLOAT | the page does not say \[18\] |
+| `MiniGame.Enemies.Invince_Period` | FLOAT | stamps `0.0` \[19\] |
+| `MiniGame.Enemies.Bump_Damage` | INT | stamps `0` \[20\] |
+| `MiniGame.Enemies.Num_Loops` | INT | the page does not say \[21\] |
 | `MiniGame.Enemies.Scripts` | Struct | **NOT EXAMINED** |
-| `MiniGame.Enemies.Scripts.OnCreate` | CResRef | stamps `""` [22] |
-| `MiniGame.Enemies.Scripts.OnHeartbeat` | CResRef | stamps `""` [22] |
-| `MiniGame.Enemies.Scripts.OnAnimEvent` | CResRef | stamps `""` [22] |
-| `MiniGame.Enemies.Scripts.OnHitBullet` | CResRef | stamps `""` [22] |
-| `MiniGame.Enemies.Scripts.OnHitFollower` | CResRef | stamps `""` [22] |
-| `MiniGame.Enemies.Scripts.OnDamage` | CResRef | stamps `""` [22] |
-| `MiniGame.Enemies.Scripts.OnDeath` | CResRef | stamps `""` [22] |
-| `MiniGame.Enemies.Scripts.OnFire` | CResRef | stamps `""` [22] |
-| `MiniGame.Enemies.Scripts.OnHitObstacle` | CResRef | stamps `""` [22] |
-| `MiniGame.Enemies.Scripts.OnTrackLoop` | CResRef | stamps `""` [22] |
+| `MiniGame.Enemies.Scripts.OnCreate` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Enemies.Scripts.OnHeartbeat` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Enemies.Scripts.OnAnimEvent` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Enemies.Scripts.OnHitBullet` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Enemies.Scripts.OnHitFollower` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Enemies.Scripts.OnDamage` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Enemies.Scripts.OnDeath` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Enemies.Scripts.OnFire` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Enemies.Scripts.OnHitObstacle` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Enemies.Scripts.OnTrackLoop` | CResRef | stamps `""` \[22\] |
 | `MiniGame.Enemies.Sounds` | Struct | **NOT EXAMINED** |
-| `MiniGame.Enemies.Sounds.Engine` | CResRef | stamps `""` [23] |
-| `MiniGame.Enemies.Sounds.Death` | CResRef | stamps `""` [23] |
+| `MiniGame.Enemies.Sounds.Engine` | CResRef | stamps `""` \[23\] |
+| `MiniGame.Enemies.Sounds.Death` | CResRef | stamps `""` \[23\] |
 | `MiniGame.Enemies.Gun_Banks` | List | **NOT EXAMINED** |
-| `MiniGame.Enemies.Gun_Banks.BankID` **(required)** | DWORD | stamps `4294967295` [24] |
-| `MiniGame.Enemies.Gun_Banks.Gun_Model` **(required)** | CResRef | not one constant [25] |
+| `MiniGame.Enemies.Gun_Banks.BankID` **(required)** | DWORD | stamps `4294967295` \[24\] |
+| `MiniGame.Enemies.Gun_Banks.Gun_Model` **(required)** | CResRef | not one constant \[25\] |
 | `MiniGame.Enemies.Gun_Banks.Bullet` | Struct | **NOT EXAMINED** |
-| `MiniGame.Enemies.Gun_Banks.Bullet.Damage` **(required)** | DWORD | not one constant [26] |
-| `MiniGame.Enemies.Gun_Banks.Bullet.Lifespan` **(required)** | FLOAT | not one constant [26] |
-| `MiniGame.Enemies.Gun_Banks.Bullet.Rate_Of_Fire` **(required)** | FLOAT | not one constant [26] |
-| `MiniGame.Enemies.Gun_Banks.Bullet.Speed` **(required)** | FLOAT | not one constant [26] |
-| `MiniGame.Enemies.Gun_Banks.Bullet.Target_Type` **(required)** | DWORD | not one constant [26] |
-| `MiniGame.Enemies.Gun_Banks.Bullet.Bullet_Model` | CResRef | stamps `""` [27] |
-| `MiniGame.Enemies.Gun_Banks.Bullet.Collision_Sound` | CResRef | stamps `""` [27] |
-| `MiniGame.Enemies.Gun_Banks.Fire_Sound` | CResRef | stamps `""` [28] |
-| `MiniGame.Enemies.Gun_Banks.Sensing_Radius` | FLOAT | not one constant [26] |
-| `MiniGame.Enemies.Gun_Banks.Horiz_Spread` | FLOAT | not one constant [26] |
-| `MiniGame.Enemies.Gun_Banks.Vert_Spread` | FLOAT | not one constant [26] |
-| `MiniGame.Enemies.Gun_Banks.Inaccuracy` | FLOAT | not one constant [26] |
-| `MiniGame.Enemies.Trigger` | BYTE | stamps `0` [35] |
+| `MiniGame.Enemies.Gun_Banks.Bullet.Damage` **(required)** | DWORD | not one constant \[26\] |
+| `MiniGame.Enemies.Gun_Banks.Bullet.Lifespan` **(required)** | FLOAT | not one constant \[26\] |
+| `MiniGame.Enemies.Gun_Banks.Bullet.Rate_Of_Fire` **(required)** | FLOAT | not one constant \[26\] |
+| `MiniGame.Enemies.Gun_Banks.Bullet.Speed` **(required)** | FLOAT | not one constant \[26\] |
+| `MiniGame.Enemies.Gun_Banks.Bullet.Target_Type` **(required)** | DWORD | not one constant \[26\] |
+| `MiniGame.Enemies.Gun_Banks.Bullet.Bullet_Model` | CResRef | stamps `""` \[27\] |
+| `MiniGame.Enemies.Gun_Banks.Bullet.Collision_Sound` | CResRef | stamps `""` \[27\] |
+| `MiniGame.Enemies.Gun_Banks.Fire_Sound` | CResRef | stamps `""` \[28\] |
+| `MiniGame.Enemies.Gun_Banks.Sensing_Radius` | FLOAT | not one constant \[26\] |
+| `MiniGame.Enemies.Gun_Banks.Horiz_Spread` | FLOAT | not one constant \[26\] |
+| `MiniGame.Enemies.Gun_Banks.Vert_Spread` | FLOAT | not one constant \[26\] |
+| `MiniGame.Enemies.Gun_Banks.Inaccuracy` | FLOAT | not one constant \[26\] |
+| `MiniGame.Enemies.Trigger` | BYTE | stamps `0` \[35\] |
 | `MiniGame.Obstacles` | List | **NOT EXAMINED** |
 | `MiniGame.Obstacles.Name` | CResRef | **NOT EXAMINED** |
 | `MiniGame.Obstacles.Scripts` | Struct | **NOT EXAMINED** |
-| `MiniGame.Obstacles.Scripts.OnCreate` | CResRef | stamps `""` [22] |
-| `MiniGame.Obstacles.Scripts.OnHeartbeat` | CResRef | stamps `""` [22] |
-| `MiniGame.Obstacles.Scripts.OnAnimEvent` | CResRef | stamps `""` [22] |
-| `MiniGame.Obstacles.Scripts.OnHitBullet` | CResRef | stamps `""` [22] |
-| `MiniGame.Obstacles.Scripts.OnHitFollower` | CResRef | stamps `""` [22] |
+| `MiniGame.Obstacles.Scripts.OnCreate` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Obstacles.Scripts.OnHeartbeat` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Obstacles.Scripts.OnAnimEvent` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Obstacles.Scripts.OnHitBullet` | CResRef | stamps `""` \[22\] |
+| `MiniGame.Obstacles.Scripts.OnHitFollower` | CResRef | stamps `""` \[22\] |
 | `PlayerOnly` | BYTE | **NOT EXAMINED** |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.

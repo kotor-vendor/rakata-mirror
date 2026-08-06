@@ -240,7 +240,7 @@ Implemented under `rakata_lint::rules::ifo_range`.
 ### Pending
 
 - **Mod_StartMovie (.bik):** No `ResourceTypeCode` variant for the Bink movie format yet.
-- **Mod_CutSceneList[i].CutScene_Name:** Engine resolution is .dlg or .bik depending on context (audit deferred).
+- **`Mod_CutSceneList[i].CutScene_Name`:** Engine resolution is .dlg or .bik depending on context (audit deferred).
 
 ---
 

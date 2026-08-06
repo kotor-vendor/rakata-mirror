@@ -8,28 +8,28 @@ Whether the engine reads these has not been established, which is not the same a
 | Field | Type | When absent |
 |---|---|---|
 | `Tag` | CExoString | **NOT EXAMINED** |
-| `Active` | BYTE | keeps `1` [1] |
-| `Positional` | BYTE | keeps `1` [1] |
-| `Looping` | BYTE | keeps `0` [1] |
-| `Volume` | BYTE | keeps `127` [1] |
-| `VolumeVrtn` | BYTE | keeps `0` [1] |
-| `Times` | BYTE | keeps `3` [1] |
-| `PitchVariation` | FLOAT | keeps `0.0` [1] |
-| `Hours` | DWORD | keeps `0` [1] |
-| `GeneratedType` | DWORD | keeps `0` [1] |
-| `Interval` | DWORD | keeps `0` [1] |
-| `IntervalVrtn` | DWORD | keeps `0` [1] |
-| `MinDistance` | FLOAT | keeps `10.0` [1] |
-| `MaxDistance` | FLOAT | keeps `20.0` [1] |
-| `Continuous` | BYTE | keeps `0` [1] |
-| `Random` | BYTE | keeps `0` [1] |
-| `FixedVariance` | FLOAT | keeps `1.0` [1] |
-| `RandomPosition` | BYTE | keeps `0` [1] |
-| `RandomRangeX` | FLOAT | keeps `0.0` [1] |
-| `RandomRangeY` | FLOAT | keeps `0.0` [1] |
-| `XPosition` | FLOAT | stamps `0.0` [2] |
-| `YPosition` | FLOAT | stamps `0.0` [2] |
-| `ZPosition` | FLOAT | stamps `0.0` [2] |
+| `Active` | BYTE | keeps `1` \[1\] |
+| `Positional` | BYTE | keeps `1` \[1\] |
+| `Looping` | BYTE | keeps `0` \[1\] |
+| `Volume` | BYTE | keeps `127` \[1\] |
+| `VolumeVrtn` | BYTE | keeps `0` \[1\] |
+| `Times` | BYTE | keeps `3` \[1\] |
+| `PitchVariation` | FLOAT | keeps `0.0` \[1\] |
+| `Hours` | DWORD | keeps `0` \[1\] |
+| `GeneratedType` | DWORD | keeps `0` \[1\] |
+| `Interval` | DWORD | keeps `0` \[1\] |
+| `IntervalVrtn` | DWORD | keeps `0` \[1\] |
+| `MinDistance` | FLOAT | keeps `10.0` \[1\] |
+| `MaxDistance` | FLOAT | keeps `20.0` \[1\] |
+| `Continuous` | BYTE | keeps `0` \[1\] |
+| `Random` | BYTE | keeps `0` \[1\] |
+| `FixedVariance` | FLOAT | keeps `1.0` \[1\] |
+| `RandomPosition` | BYTE | keeps `0` \[1\] |
+| `RandomRangeX` | FLOAT | keeps `0.0` \[1\] |
+| `RandomRangeY` | FLOAT | keeps `0.0` \[1\] |
+| `XPosition` | FLOAT | stamps `0.0` \[2\] |
+| `YPosition` | FLOAT | stamps `0.0` \[2\] |
+| `ZPosition` | FLOAT | stamps `0.0` \[2\] |
 | `Sounds` | List | **NOT EXAMINED** |
 | `Sounds.Sound` | CResRef | **NOT EXAMINED** |
 | `TemplateResRef` | CResRef | **NOT EXAMINED** |

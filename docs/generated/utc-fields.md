@@ -5,29 +5,29 @@
 
 | Field | Type | Engine | When absent |
 |---|---|---|---|
-| `MaxHitPoints` | SHORT | writes it, never reads it back [1] | not one constant [2] |
-| `HitPoints` | SHORT | reads it [3] | keeps `1` [4] |
-| `CurrentHitPoints` | SHORT | reads it [5] | not one constant [6] |
-| `ItemList.Infinite` | BYTE | never reads it [7] | not one constant [8] |
-| `ItemList.Repos_PosX` | WORD | never reads it [9] | not one constant [10] |
-| `ItemList.Repos_PosY` | WORD | never reads it [9] | not one constant [10] |
-| `ItemList.Repos_Posy` | WORD | never reads it [9] | not one constant [10] |
-| `Comment` | CExoString | never reads it [11] | not one constant [12] |
-| `PaletteID` | BYTE | never reads it [11] | not one constant [12] |
-| `SaveWill` | BYTE | never reads it [13] | not one constant [2] |
-| `SaveFortitude` | BYTE | never reads it [13] | not one constant [2] |
-| `BodyVariation` | BYTE | never reads it [14] | not one constant [12] |
-| `TextureVar` | BYTE | never reads it [14] | not one constant [12] |
-| `Morale` | BYTE | never reads it [11] | not one constant [12] |
-| `MoraleRecovery` | BYTE | never reads it [11] | not one constant [12] |
-| `MoraleBreakpoint` | BYTE | never reads it [11] | not one constant [12] |
-| `BlindSpot` | FLOAT | never reads it [11] | not one constant [12] |
-| `MultiplierSet` | BYTE | never reads it [11] | not one constant [12] |
-| `NoPermDeath` | BYTE | never reads it [11] | not one constant [12] |
-| `IgnoreCrePath` | BYTE | never reads it [11] | not one constant [12] |
-| `Hologram` | BYTE | never reads it [11] | not one constant [12] |
-| `WillNotRender` | BYTE | never reads it [11] | not one constant [12] |
-| `LawfulChaotic` | BYTE | never reads it [11] | not one constant [12] |
+| `MaxHitPoints` | SHORT | writes it, never reads it back \[1\] | not one constant \[2\] |
+| `HitPoints` | SHORT | reads it \[3\] | keeps `1` \[4\] |
+| `CurrentHitPoints` | SHORT | reads it \[5\] | not one constant \[6\] |
+| `ItemList.Infinite` | BYTE | never reads it \[7\] | not one constant \[8\] |
+| `ItemList.Repos_PosX` | WORD | never reads it \[9\] | not one constant \[10\] |
+| `ItemList.Repos_PosY` | WORD | never reads it \[9\] | not one constant \[10\] |
+| `ItemList.Repos_Posy` | WORD | never reads it \[9\] | not one constant \[10\] |
+| `Comment` | CExoString | never reads it \[11\] | not one constant \[12\] |
+| `PaletteID` | BYTE | never reads it \[11\] | not one constant \[12\] |
+| `SaveWill` | BYTE | never reads it \[13\] | not one constant \[2\] |
+| `SaveFortitude` | BYTE | never reads it \[13\] | not one constant \[2\] |
+| `BodyVariation` | BYTE | never reads it \[14\] | not one constant \[12\] |
+| `TextureVar` | BYTE | never reads it \[14\] | not one constant \[12\] |
+| `Morale` | BYTE | never reads it \[11\] | not one constant \[12\] |
+| `MoraleRecovery` | BYTE | never reads it \[11\] | not one constant \[12\] |
+| `MoraleBreakpoint` | BYTE | never reads it \[11\] | not one constant \[12\] |
+| `BlindSpot` | FLOAT | never reads it \[11\] | not one constant \[12\] |
+| `MultiplierSet` | BYTE | never reads it \[11\] | not one constant \[12\] |
+| `NoPermDeath` | BYTE | never reads it \[11\] | not one constant \[12\] |
+| `IgnoreCrePath` | BYTE | never reads it \[11\] | not one constant \[12\] |
+| `Hologram` | BYTE | never reads it \[11\] | not one constant \[12\] |
+| `WillNotRender` | BYTE | never reads it \[11\] | not one constant \[12\] |
+| `LawfulChaotic` | BYTE | never reads it \[11\] | not one constant \[12\] |
 
 #### Fields nobody has examined
 
@@ -35,111 +35,111 @@ Whether the engine reads these has not been established, which is not the same a
 
 | Field | Type | When absent |
 |---|---|---|
-| `FirstName` | CExoLocString | stamps `empty` [15] |
-| `LastName` | CExoLocString | stamps `empty` [15] |
-| `Description` | CExoLocString | keeps `empty` [16] |
+| `FirstName` | CExoLocString | stamps `empty` \[15\] |
+| `LastName` | CExoLocString | stamps `empty` \[15\] |
+| `Description` | CExoLocString | keeps `empty` \[16\] |
 | `IsPC` | BYTE | **NOT EXAMINED** |
-| `Tag` | CExoString | keeps `""` [16] |
-| `Conversation` | CResRef | keeps `""` [16] |
-| `Interruptable` | BYTE | keeps `0` [17] |
-| `Age` | INT | keeps `0` [16] |
-| `Gender` | BYTE | keeps `0` [16] |
-| `StartingPackage` | BYTE | keeps `0` [16] |
+| `Tag` | CExoString | keeps `""` \[16\] |
+| `Conversation` | CResRef | keeps `""` \[16\] |
+| `Interruptable` | BYTE | keeps `0` \[17\] |
+| `Age` | INT | keeps `0` \[16\] |
+| `Gender` | BYTE | keeps `0` \[16\] |
+| `StartingPackage` | BYTE | keeps `0` \[16\] |
 | `Race` | BYTE | **NOT EXAMINED** |
-| `Subrace` | CExoString | keeps `""` [16] |
-| `SubraceIndex` | BYTE | keeps `0` [16] |
-| `Deity` | CExoString | keeps `""` [16] |
-| `Str` | BYTE | keeps `0` [18] |
-| `Dex` | BYTE | keeps `0` [18] |
-| `Int` | BYTE | keeps `0` [18] |
-| `Wis` | BYTE | keeps `0` [18] |
-| `Con` | BYTE | keeps `0` [18] |
-| `Cha` | BYTE | keeps `0` [18] |
-| `NaturalAC` | BYTE | keeps `0` [16] |
-| `SoundSetFile` | WORD | stamps `65535` [19] |
-| `Gold` | DWORD | keeps `0` [20] |
-| `Invulnerable` | BYTE | keeps `0` [21] |
-| `Plot` | BYTE | keeps `0` [21] |
-| `Min1HP` | BYTE | keeps `0` [16] |
-| `PartyInteract` | BYTE | keeps `0` [16] |
-| `NotReorienting` | BYTE | keeps `0` [22] |
-| `Disarmable` | BYTE | keeps `0` [16] |
-| `Experience` | DWORD | keeps `0` [23] |
-| `PortraitId` | WORD | stamps `65535` [24] |
-| `Portrait` | CResRef | keeps `""` [16] |
-| `GoodEvil` | BYTE | keeps `0` [16] |
-| `Color_Skin` | BYTE | keeps `0` [16] |
-| `Color_Hair` | BYTE | keeps `0` [16] |
-| `Color_Tattoo1` | BYTE | keeps `0` [16] |
-| `Color_Tattoo2` | BYTE | keeps `0` [16] |
-| `Phenotype` | INT | keeps `0` [16] |
-| `Appearance_Type` | WORD | keeps `0` [16] |
-| `Appearance_Head` | BYTE | keeps `0` [25] |
-| `DuplicatingHead` | BYTE | keeps `0` [16] |
-| `UseBackupHead` | BYTE | keeps `0` [16] |
-| `FactionID` | WORD | keeps `0` [16] |
-| `ChallengeRating` | FLOAT | keeps `0.0` [16] |
-| `AIState` | INT | keeps `0` [16] |
-| `BodyBag` | BYTE | keeps `0` [17] |
-| `PerceptionRange` | BYTE | stamps `11` [26] |
-| `willbonus` | SHORT | keeps `0` [27] |
-| `fortbonus` | SHORT | keeps `0` [27] |
-| `refbonus` | SHORT | keeps `0` [27] |
-| `ForcePoints` | SHORT | keeps `0` [28] |
-| `CurrentForce` | SHORT | not one constant [29] |
-| `SkillPoints` | WORD | keeps `0` [30] |
-| `MovementRate` | BYTE | not one constant [31] |
-| `WalkRate` | INT | not one constant [32] |
-| `CreatureSize` | INT | stamps `3` [33] |
-| `IsDestroyable` | BYTE | stamps `1` [34] |
-| `IsRaiseable` | BYTE | stamps `1` [33] |
-| `DeadSelectable` | BYTE | stamps `1` [33] |
-| `AmbientAnimState` | BYTE | stamps `0` [34] |
-| `Animation` | INT | stamps `10000` [35] |
-| `CreatnScrptFird` | BYTE | stamps `0` [34] |
-| `PM_IsDisguised` | BYTE | stamps `0` [34] |
-| `PM_Appearance` | WORD | stamps `0` [34] |
-| `Listening` | BYTE | stamps `0` [34] |
-| `AreaId` | DWORD | stamps `0` [36] |
-| `DetectMode` | BYTE | stamps `0` [37] |
-| `StealthMode` | BYTE | stamps `0` [34] |
-| `ScriptHeartbeat` | CResRef | keeps `"default"` [38] |
-| `ScriptOnNotice` | CResRef | keeps `"default"` [38] |
-| `ScriptSpellAt` | CResRef | keeps `"default"` [38] |
-| `ScriptAttacked` | CResRef | keeps `"default"` [38] |
-| `ScriptDamaged` | CResRef | keeps `"default"` [38] |
-| `ScriptDisturbed` | CResRef | keeps `"default"` [38] |
-| `ScriptEndRound` | CResRef | keeps `"default"` [38] |
-| `ScriptDialogue` | CResRef | keeps `"default"` [38] |
-| `ScriptSpawn` | CResRef | keeps `"default"` [38] |
-| `ScriptRested` | CResRef | keeps `"default"` [38] |
-| `ScriptDeath` | CResRef | keeps `"default"` [38] |
-| `ScriptUserDefine` | CResRef | keeps `"default"` [38] |
-| `ScriptOnBlocked` | CResRef | keeps `"default"` [38] |
-| `ScriptEndDialogu` | CResRef | keeps `"default"` [38] |
+| `Subrace` | CExoString | keeps `""` \[16\] |
+| `SubraceIndex` | BYTE | keeps `0` \[16\] |
+| `Deity` | CExoString | keeps `""` \[16\] |
+| `Str` | BYTE | keeps `0` \[18\] |
+| `Dex` | BYTE | keeps `0` \[18\] |
+| `Int` | BYTE | keeps `0` \[18\] |
+| `Wis` | BYTE | keeps `0` \[18\] |
+| `Con` | BYTE | keeps `0` \[18\] |
+| `Cha` | BYTE | keeps `0` \[18\] |
+| `NaturalAC` | BYTE | keeps `0` \[16\] |
+| `SoundSetFile` | WORD | stamps `65535` \[19\] |
+| `Gold` | DWORD | keeps `0` \[20\] |
+| `Invulnerable` | BYTE | keeps `0` \[21\] |
+| `Plot` | BYTE | keeps `0` \[21\] |
+| `Min1HP` | BYTE | keeps `0` \[16\] |
+| `PartyInteract` | BYTE | keeps `0` \[16\] |
+| `NotReorienting` | BYTE | keeps `0` \[22\] |
+| `Disarmable` | BYTE | keeps `0` \[16\] |
+| `Experience` | DWORD | keeps `0` \[23\] |
+| `PortraitId` | WORD | stamps `65535` \[24\] |
+| `Portrait` | CResRef | keeps `""` \[16\] |
+| `GoodEvil` | BYTE | keeps `0` \[16\] |
+| `Color_Skin` | BYTE | keeps `0` \[16\] |
+| `Color_Hair` | BYTE | keeps `0` \[16\] |
+| `Color_Tattoo1` | BYTE | keeps `0` \[16\] |
+| `Color_Tattoo2` | BYTE | keeps `0` \[16\] |
+| `Phenotype` | INT | keeps `0` \[16\] |
+| `Appearance_Type` | WORD | keeps `0` \[16\] |
+| `Appearance_Head` | BYTE | keeps `0` \[25\] |
+| `DuplicatingHead` | BYTE | keeps `0` \[16\] |
+| `UseBackupHead` | BYTE | keeps `0` \[16\] |
+| `FactionID` | WORD | keeps `0` \[16\] |
+| `ChallengeRating` | FLOAT | keeps `0.0` \[16\] |
+| `AIState` | INT | keeps `0` \[16\] |
+| `BodyBag` | BYTE | keeps `0` \[17\] |
+| `PerceptionRange` | BYTE | stamps `11` \[26\] |
+| `willbonus` | SHORT | keeps `0` \[27\] |
+| `fortbonus` | SHORT | keeps `0` \[27\] |
+| `refbonus` | SHORT | keeps `0` \[27\] |
+| `ForcePoints` | SHORT | keeps `0` \[28\] |
+| `CurrentForce` | SHORT | not one constant \[29\] |
+| `SkillPoints` | WORD | keeps `0` \[30\] |
+| `MovementRate` | BYTE | not one constant \[31\] |
+| `WalkRate` | INT | not one constant \[32\] |
+| `CreatureSize` | INT | stamps `3` \[33\] |
+| `IsDestroyable` | BYTE | stamps `1` \[34\] |
+| `IsRaiseable` | BYTE | stamps `1` \[33\] |
+| `DeadSelectable` | BYTE | stamps `1` \[33\] |
+| `AmbientAnimState` | BYTE | stamps `0` \[34\] |
+| `Animation` | INT | stamps `10000` \[35\] |
+| `CreatnScrptFird` | BYTE | stamps `0` \[34\] |
+| `PM_IsDisguised` | BYTE | stamps `0` \[34\] |
+| `PM_Appearance` | WORD | stamps `0` \[34\] |
+| `Listening` | BYTE | stamps `0` \[34\] |
+| `AreaId` | DWORD | stamps `0` \[36\] |
+| `DetectMode` | BYTE | stamps `0` \[37\] |
+| `StealthMode` | BYTE | stamps `0` \[34\] |
+| `ScriptHeartbeat` | CResRef | keeps `"default"` \[38\] |
+| `ScriptOnNotice` | CResRef | keeps `"default"` \[38\] |
+| `ScriptSpellAt` | CResRef | keeps `"default"` \[38\] |
+| `ScriptAttacked` | CResRef | keeps `"default"` \[38\] |
+| `ScriptDamaged` | CResRef | keeps `"default"` \[38\] |
+| `ScriptDisturbed` | CResRef | keeps `"default"` \[38\] |
+| `ScriptEndRound` | CResRef | keeps `"default"` \[38\] |
+| `ScriptDialogue` | CResRef | keeps `"default"` \[38\] |
+| `ScriptSpawn` | CResRef | keeps `"default"` \[38\] |
+| `ScriptRested` | CResRef | keeps `"default"` \[38\] |
+| `ScriptDeath` | CResRef | keeps `"default"` \[38\] |
+| `ScriptUserDefine` | CResRef | keeps `"default"` \[38\] |
+| `ScriptOnBlocked` | CResRef | keeps `"default"` \[38\] |
+| `ScriptEndDialogu` | CResRef | keeps `"default"` \[38\] |
 | `ClassList` | List | **NOT EXAMINED** |
-| `ClassList.KnownList0` | List | not one constant [39] |
+| `ClassList.KnownList0` | List | not one constant \[39\] |
 | `ClassList.Class` | INT | **NOT EXAMINED** |
 | `ClassList.ClassLevel` | SHORT | **NOT EXAMINED** |
-| `ClassList.SpellsPerDayList` | List | not one constant [40] |
+| `ClassList.SpellsPerDayList` | List | not one constant \[40\] |
 | `FeatList` | List | **NOT EXAMINED** |
 | `FeatList.Feat` **(required)** | WORD | **NOT EXAMINED** |
-| `SkillList` | List | not one constant [41] |
+| `SkillList` | List | not one constant \[41\] |
 | `SkillList.Rank` **(required)** | BYTE | **NOT EXAMINED** |
 | `Equip_ItemList` | List | **NOT EXAMINED** |
-| `Equip_ItemList.EquippedRes` **(required)** | CResRef | not one constant [42] |
-| `Equip_ItemList.ObjectId` | DWORD | stamps `2130706432` [43] |
-| `Equip_ItemList.Dropable` | BYTE | stamps `0` [44] |
-| `ItemList` | List | not one constant [45] |
-| `ItemList.InventoryRes` **(required)** | CResRef | not one constant [42] |
-| `ItemList.ObjectId` | DWORD | stamps `2130706432` [43] |
-| `ItemList.Dropable` | BYTE | stamps `0` [46] |
-| `SpecAbilityList` | List | not one constant [45] |
+| `Equip_ItemList.EquippedRes` **(required)** | CResRef | not one constant \[42\] |
+| `Equip_ItemList.ObjectId` | DWORD | stamps `2130706432` \[43\] |
+| `Equip_ItemList.Dropable` | BYTE | stamps `0` \[44\] |
+| `ItemList` | List | not one constant \[45\] |
+| `ItemList.InventoryRes` **(required)** | CResRef | not one constant \[42\] |
+| `ItemList.ObjectId` | DWORD | stamps `2130706432` \[43\] |
+| `ItemList.Dropable` | BYTE | stamps `0` \[46\] |
+| `SpecAbilityList` | List | not one constant \[45\] |
 | `SpecAbilityList.Spell` **(required)** | WORD | **NOT EXAMINED** |
 | `SpecAbilityList.SpellFlags` | BYTE | **NOT EXAMINED** |
 | `SpecAbilityList.SpellCasterLevel` | BYTE | **NOT EXAMINED** |
-| `LvlStatList` | List | not one constant [45] |
-| `TemplateResRef` | CResRef | not one constant [47] |
+| `LvlStatList` | List | not one constant \[45\] |
+| `TemplateResRef` | CResRef | not one constant \[47\] |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 

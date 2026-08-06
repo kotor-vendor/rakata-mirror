@@ -85,7 +85,7 @@ No DXT3 value appears, matching the absence of any DXT3 path in the parser, so a
 > `data_size` is `0` in roughly **one texture in seven**, and those are not one pixel type: the zero appears against `1`, `2` and `4` alike. A reader that treats an uncompressed TPC as a curiosity, or that infers the encoding from `pixel_type` alone without checking `data_size` first, mis-sizes a substantial slice of the shipped textures.
 
 > [!WARNING]
-> **`data_size` carries at least three meanings, and the page used to claim one**
+> **`data_size` carries at least three meanings**
 > Where it is non-zero it usually is the base level's byte count, and for most textures reading it that way is correct. Two groups depart from it, and one of them departs by a factor of six.
 >
 > **Cubemaps store six faces and `data_size` sizes one.** Every texture in this group is named `CM_*` and has a height six times its width: six square faces stacked vertically in one image. The base level computed from `width x height` is exactly six times the stored value. **A reader trusting `data_size` to bound the base level reads one face and calls it the texture; a reader trusting the dimensions reads six times what the field says.**
@@ -100,9 +100,9 @@ No DXT3 value appears, matching the absence of any DXT3 path in the parser, so a
 > **The mip formula is confirmed against shipped textures, by tiling**
 > Summing the chain with the unclamped shift and consulting nothing else, **the computed payload overruns none of the textures in the `TexturePacks/` archives**. It lands exactly on the end of the file in a little under half of them, and in the rest the remainder past it is the TXI tail this page describes, opening on `mipmap`, `envmaptexture`, `clamp` or another directive. There is no file the arithmetic overshoots.
 >
-> That is the same tiling check that settles [GFF](../gff/index.md) and [LIP](../audio/lip.md), and it is the strongest form of confirmation available without reading the loader: a wrong formula does not reproduce thousands of file lengths by accident, and one that overran even slightly would show up as a negative remainder somewhere.
+That is the same tiling check that settles [GFF](../gff/index.md) and [LIP](../audio/lip.md).
 >
-> The claim only *bites* where a chain reaches a zero dimension, and on every file that does, the no-clamp model reproduces the file's length while a clamp-at-one model does not. **Where the two models give measurably different totals, file length refutes the clamping reader.**
+> It discriminates where it matters: on every file whose chain reaches a zero dimension, the no-clamp model reproduces the file's length and a clamp-at-one model does not. **Where the two give different totals, file length refutes the clamping reader.**
 >
 > The 114-byte reserved region is zero in every file tested, at every byte position.
 
@@ -112,17 +112,11 @@ The following documents the engine's exact load sequence for TPC textures mapped
 
 *Read from `CAuroraProcessedTexture::ReadProcessedTextureHeader` at `0x0070f590` in `swkotor.exe`. **Provenance: derived, not attested** for the rows below, which have not been separately re-derived and sit on the [reverse-engineering queue](../index.md#provenance). The file layout above is no longer in that class: it is **measured**, against the archives under `TexturePacks/`.*
 
-> [!IMPORTANT]
-> **This page has left the risk class, and [DDS](dds.md) is now alone in it**
-> The [provenance ladder](../index.md#provenance) singles out claims resting on decompilation that no file has ever been checked against, because both audit tables that were eventually checked lost rows. This page used to be in that group and is not any more: its header map and its mip arithmetic now reproduce thousands of shipped textures.
->
-> DDS is the last page in the manual with no file behind it at all, so the caution that used to be shared now belongs there alone.
-
-| Pipeline Event | Ghidra Provenance & Engine Behavior |
+| Pipeline Event | Engine Behaviour |
 |---|---|
-| **Format Byte Mapping** | The single header format byte acts as a strict bitmask. The engine explicitly checks bit0, bit1, and bit2 to generate internal format codes: `1`, `3`, and `4`. |
-| **Compression Dispatch** | The runtime fundamentally ignores other variants. It strictly requires Code `3` to process 8-byte geometry chunks (standard S3TC DXT1) or Code `4` to process 16-byte chunks (standard S3TC DXT5). |
-| **Mipmap Calculations** | Rather than parsing explicit counts, the engine calculates mipmap storage dimensions by blindly right-shifting the base dimensions for each depth level *without* natively clamping the integer to 1. Because of this, extremely deep architectural mip levels can produce 0 geometry bytes! |
-| **OpenGL Hardware Binding** | When aggressively pushing the TPC bytes into OpenGL video memory, the engine natively maps Code `3` directly to OpenGL constant `0x83F0` (DXT1) and Code `4` straight to `0x83F3` (DXT5). Technically, there is zero branching logic to support native DXT3 (`0x83F2`) inside the vanilla engine's parser. |
+| **Format Byte Mapping** | The header's format byte is read as a bitmask. The engine tests bit 0, bit 1 and bit 2 to produce internal format codes `1`, `3` and `4`. |
+| **Compression Dispatch** | Only two of those reach the compressed path: code `3` reads 8-byte blocks (DXT1) and code `4` reads 16-byte blocks (DXT5). Nothing else dispatches. |
+| **Mipmap Calculations** | Level dimensions are computed by right-shifting the base dimensions, with no clamp to a minimum of `1`. A deep enough chain reaches zero and those levels contribute no bytes. |
+| **OpenGL Hardware Binding** | Code `3` maps to `0x83F0` (DXT1) and code `4` to `0x83F3` (DXT5). There is no branch for DXT3 (`0x83F2`) anywhere in the parser. |
 
 ---

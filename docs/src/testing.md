@@ -84,7 +84,11 @@ The minigame types read their enemy and obstacle lists off the wrong parent. The
 
 Real game files were the only source that could disagree, because they are the only one nobody on this project wrote.
 
-They still have to be numerous enough to tell two explanations apart. A waypoint reader keyed its map note off the note text and derived the `HasMapNote` flag back from it, defended by a comment observing that the two never disagree across the fixture saves. They do not, and that is not what the fixtures showed: across a local corpus of save games that this repository does not ship, the flag is present on every waypoint while the text is present on a minority of them. What looked like two fields tracking each other was one field always being written. **A corpus too small to contain a counter-example cannot distinguish a relationship from a constant**, and the reading that assumes a relationship is the one that then justifies ignoring a field.
+They still have to be numerous enough to tell two explanations apart. A waypoint reader keyed its map note off the note text and derived the `HasMapNote` flag back from it, defended by a comment observing that the two never disagree across the fixture saves.
+
+They do not disagree, and that is not what the fixtures showed. Across a local corpus of save games this repository does not ship, the flag is present on every waypoint while the text is present on a minority. What looked like two fields tracking each other was one field always being written.
+
+**A corpus too small to contain a counter-example cannot distinguish a relationship from a constant**, and the reading that assumes a relationship is the one that then justifies ignoring a field.
 
 #### The test never reaches what it checks
 

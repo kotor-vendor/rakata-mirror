@@ -12,7 +12,8 @@ This document outlines how the `rakata` workspace is structured and the design p
 2.  **Aim for Lossless**
     *   We want to be able to read a file and write it back out to the exact same bytes. We've largely achieved this for standard archives and data formats (GFF, ERF, RIM, KEY, TLK, etc.).
     *   For highly complex formats (like MDL/MDX models), there are some known divergences where achieving a byte-exact roundtrip is essentially impossible due to how the original compilers ordered geometry blocks. We track these exceptions, but the output still safely runs in-game.
-    *   **No Lazy Pass-throughs**: If a file has undocumented fields, we *don't* just read them as an opaque `Vec<u8>` blob and blindly pass them through. Our goal is to properly reverse-engineer and map every single struct boundary. However, if we identify defined "reserved" fields in the binary layout that we haven't cracked the meaning of yet, we will map them as properly sized reserved values so we don't accidentally drop data the engine might rely on. (Note: explicit blank padding bytes aren't stored in memory at all - we just recalculate those dynamically on write).
+    *   **No Lazy Pass-throughs**: undocumented fields don't get read as an opaque `Vec<u8>` and passed through. The goal is to map every struct boundary properly.
+    *   **Reserved fields are the exception**: where the binary layout defines a reserved field whose meaning we haven't cracked, we map it as a correctly-sized reserved value rather than dropping data the engine might rely on. Explicit blank padding isn't stored at all; it's recalculated on write.
     *   **Layer scope**: this lossless guarantee applies to the byte-level format layer (`rakata-formats`). Typed views in `rakata-generics` (`Utc`, `Uti`, `Are`, ...) are explicitly **honest projections** that model only the fields they enumerate; byte-exact preservation stays with the raw `Gff` tree. See [Typed Views and Raw GFF](#typed-views-and-raw-gff) below for the full rule.
 
 3.  **Strict Text Handling**
@@ -150,12 +151,27 @@ This naturally splits into two audiences served by one storage layer:
 
 A field the engine never reads is a **dead field**. It gets recorded as dead where a reader will meet it, with the evidence, and it gets diagnosed by a Phase 1 lint rule walking the raw `Gff`. It does not go in the typed view. That is not a hole in the projection. `crates/rakata-lint/ARCHITECTURE.md`'s first design principle already puts schema and intra-resource checks on the raw tree for exactly this reason: they exist to validate the fields typed views drop.
 
-Four clarifications carry most of the weight:
+Four clarifications carry most of the weight.
 
-*   **"At that path" is the whole test.** A door blueprint's `Tag` is read; the `Tag` on a door *placement* in a GIT is not, because the engine takes a templated door's tag from the blueprint. Same label, same concept, one live copy and one dead one. A concept being live somewhere else says nothing about this copy.
-*   **Prevalence is not a criterion, and neither is carrying a real value.** `WaypointList[].TemplateResRef` appears in every waypoint in a retail install and no load path reads it. The counts mislead in every direction, and all three have happened: a `.utc` `TemplateList` is in nearly every creature and empty in all of them, so high prevalence with no value and no consumer; a swoop-track `.are`'s rate-of-fire fields sit at their defaults in every file that has them, so no value and yet read by real code; and `module.ifo`'s `Mod_VO_ID` carries a real string in most modules while the label does not exist in the executable at all, so high value and no consumer whatsoever. The corpus tells you where to look, never what to model.
-*   **"The blueprint wins" is not the rule, and assuming it gets half the cases backwards.** The canonical dead field is a placement's copy losing to the blueprint's, and there is a family running the other way. A door's `Tag` is read only on the blueprint, so the placement's copy is dead. A door's `TransitionDestin` and its `LinkedTo` siblings are read on the blueprint *and then overlaid from the placement immediately afterward*, so it is the **blueprint's** copy that is dead. Triggers repeat both halves. Same engine, same load, adjacent fields, opposite winner. What decides it is whether an overlay step exists for that field, not which struct the read was handed — so the question to ask of a new field is *"does anything write over this after the read"*, and a finding that reports only which struct a value came from has not yet answered it.
-*   **"Path" means the GFF path, not a decode-time variant.** The rule stops at the structural position and does not reach inside a decoded enum. `PropertyList[].Subtype` is read at its path, so it is modelled, even though which property kinds actually consume it varies; `decoded/uti.rs` keeping `subtype_id` on the kinds that ignore it is shape parity across variants, and correct. The question to ask is whether there is *any* configuration in which the engine reads this label at this structural position. For `Subtype`, yes. For `WaypointList[].TemplateResRef`, never.
+**"At that path" is the whole test.** A door blueprint's `Tag` is read; the `Tag` on a door *placement* in a GIT is not, because the engine takes a templated door's tag from the blueprint. Same label, same concept, one live copy and one dead one. A concept being live somewhere else says nothing about this copy.
+
+**Prevalence is not a criterion, and neither is carrying a real value.** `WaypointList[].TemplateResRef` appears in every waypoint in a retail install and no load path reads it. The counts mislead in every direction, and all three have happened:
+
+| Field | Prevalence | Value | Read? |
+|---|---|---|---|
+| `.utc` `TemplateList` | nearly every creature | empty in all of them | no |
+| swoop-track `.are` rate-of-fire | present | at their defaults | **yes** |
+| `module.ifo` `Mod_VO_ID` | most modules | a real string | no, the label is not in the executable |
+
+The corpus tells you where to look, never what to model.
+
+**"The blueprint wins" is not the rule, and assuming it gets half the cases backwards.** The canonical dead field is a placement's copy losing to the blueprint's, and there is a family running the other way. A door's `Tag` is read only on the blueprint, so the placement's copy is dead. A door's `TransitionDestin` and its `LinkedTo` siblings are read on the blueprint *and then overlaid from the placement immediately afterward*, so it is the **blueprint's** copy that is dead. Triggers repeat both halves.
+
+Same engine, same load, adjacent fields, opposite winner. What decides it is whether an overlay step exists for that field, not which struct the read was handed. **So the question to ask of a new field is "does anything write over this after the read"**, and a finding reporting only which struct a value came from has not answered it.
+
+**"Path" means the GFF path, not a decode-time variant.** The rule stops at the structural position and does not reach inside a decoded enum. `PropertyList[].Subtype` is read at its path, so it is modelled, even though which property kinds actually consume it varies; `decoded/uti.rs` keeping `subtype_id` on the kinds that ignore it is shape parity across variants, and correct.
+
+Ask whether there is *any* configuration in which the engine reads this label at this structural position. For `Subtype`, yes. For `WaypointList[].TemplateResRef`, never.
 
 The point of the lint rule is that a dead field is a modder trap: someone sets it, expects an effect, and gets nothing. Silence is the worst answer, and the typed view is the wrong place to break that silence.
 

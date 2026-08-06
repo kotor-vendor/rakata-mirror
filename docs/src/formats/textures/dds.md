@@ -29,8 +29,8 @@ The prefixed variant is the one vanilla resource paths use, and it does not cont
 | `0x04` | `height` | `i32` | |
 | `0x08` | format code | `u8` | `3` for DXT1, `4` for DXT5. A genuine one-byte read; see below. |
 | `0x09` | reserved | 3 bytes | Untouched by the primary reader, read as part of a dword by a sibling. See below. |
-| `0x0C` | `base_size` | `i32` | Total compressed payload size, trusted as written. |
-| `0x10` | `alpha_mean` | `f32` | |
+| `0x0C` | `base_size` | `i32` | Byte count of the **level-0** compressed payload, trusted as written. See below. |
+| `0x10` | `alpha_mean` | `f32` | Read and handed downstream. No consumer found; see below. |
 
 Each width comes from the load instruction rather than from the field's apparent size: the format code targets a single-byte register while the other four are plain four-byte copies. The payload begins at `0x14` with no further header.
 
@@ -81,5 +81,19 @@ DDS's on-disk convention is **`3` for DXT1 and `4` for DXT5**. `GetDDSAttrib` co
 > We preserve them for round-trip fidelity, which is the right choice either way.
 
 `alpha_mean` at `+0x10` is a genuine `float` on two independent routes: `GetDDSAttrib` moves it through a general-purpose register, and the sibling reader above loads and stores the same offset with x87 `FLD`/`FSTP`, which a compiler emits only for a source-level float.
+
+> [!NOTE]
+> **`base_size` sizes the first level only, and the rest are computed**
+> It is the byte count of mip level 0, and it goes straight to the GPU as the length argument of the compressed-texture upload for that level. Every level after it is derived rather than read: dimensions halve and the size scales by the DXT block size, eight or sixteen bytes per four-by-four tile depending on the format the byte code selects.
+>
+> So the field bounds one level, not the payload. A reader treating it as the whole compressed run gets level 0 and calls it the texture, which is the same trap [TPC's `data_size`](tpc.md) sets in a different way.
+>
+> The consumer and the field's role in it are traced. **Not traced**: the virtual call that returns the value to that consumer, since neither of the two functions that own the header uses it themselves.
+
+> [!NOTE]
+> **`alpha_mean` is populated and goes nowhere this pass could follow**
+> Its type is settled twice over, as above. Its purpose is not. The two nearest consumers both take it and never refer to it again, which is the same shape TPC's `alpha_test` shows.
+>
+> This is a **bounded negative rather than a dead field**: no consumer found within the depth traced, with the trail ending at an indirection rather than at a conclusion. That is a weaker claim than the dead fields elsewhere in this manual, which rest on [enumerating every accessor and its callers](../../internals/unread_fields.md), and it should not be read as licence to write anything there. Preserve it.
 
 ---

@@ -250,7 +250,7 @@ That reproduces the declared size in all 962 instances across all ten resolution
 
 That is settled by geometry rather than by arithmetic. Reshaping a partly-explored map row-major produces a single connected region, a corridor opening into a chamber; column-major produces noise with no connected structure. The strongest single case is a one-bit difference between two consecutive saves of the same area, which lands exactly on the ragged edge of the already-explored region and fills a one-cell notch. Under any other reading that bit falls in open space away from the frontier. Most-significant-bit-first was tested too and is worse rather than better, pushing more blobs past the cell count.
 
-Exploration is append-only: across 69 same-area consecutive pairs, every previously set bit stays set and no pair anywhere loses one.
+Exploration is append-only: no consecutive pair of saves in the same area anywhere in the corpus loses a set bit, and the pairs that differ at all only ever gain them.
 
 > [!NOTE]
 > **Bits past the last cell are saturation, not layout**
@@ -261,14 +261,16 @@ Exploration is append-only: across 69 same-area consecutive pairs, every previou
 > A reader should mask to `(ResX+1) * (ResY+1)` and ignore the tail. A writer filling a map may set the padding or not; the engine's own output sets it.
 
 > [!IMPORTANT]
-> **What is still open is the origin corner, and it cannot be closed from files**
-> Which corner of the in-game minimap holds bit `0`, and whether the row index grows toward the top or the bottom of the player's map. **Everything measured above is invariant under reflection in either axis**, so no amount of reading saves distinguishes the four possibilities. That is a property of the evidence rather than a gap in the effort.
+> **What is still open is the origin corner, and two routes to it are untried**
+> Which corner of the in-game minimap holds bit `0`, and whether the row index grows toward the top or the bottom of the player's map. **Everything measured above is invariant under reflection in either axis**, so the saves cannot tell the four possibilities apart however many of them are read. That bounds what this corpus can settle; it does not bound the question.
 >
-> Comparing a rendered bitmap against the game's own minimap art would settle it, and the art is not in this install to compare against: no `lbl_map*` resource exists in `chitin.key` or the module archives, and searching for textures named after the sample areas returns only lightmaps.
+> Two things outside the bitmaps bear on it, and neither has been tried. The game's own minimap art ships in the GUI texture pack, `swpc_tex_gui.erf`, as one `lbl_map<area>` texture per area, so a rendered blob can be laid against the picture the player actually sees. And the area's own [`Map` sub-struct](are.md#map-transitions--saving-states) carries `NorthAxis`, `MapPt1X`/`MapPt2X`, `WorldPt1X`/`WorldPt2X` and `MapResX`, which between them are the world-to-map transform this question is asking about.
+>
+> The art is not indexed by `chitin.key`, so searching the KEY file and the module archives for it comes back empty and reads as an absence. [The texture packs](../textures/tpc.md) are the family that search walks past.
 >
 > **What that leaves a tool able to do.** Author a map, not merely preserve one: size it, set arbitrary cells, and produce a blob the engine accepts and renders as a coherent region. What it cannot guarantee is that the region lands where the author intended rather than mirrored, flipped, or both. For "reveal the whole map", which is the common editor feature, the origin does not matter at all -- saturation is what the engine itself writes, and the corpus confirms it round-trips.
 >
-> **One save pair closes it.** Load an area with a large, mostly unexplored map and save. Walk into one identifiable region only, something describable as "the corridor along the west wall", without fighting or looting. Save to a different slot. Diff the two, reshape the newly set bits row-major, and compare where the patch sits against where the region appeared on the minimap. That fixes the origin and both axis directions at once, and a second pair is needed only if the first region turns out symmetric in one axis.
+> **A save pair closes it outright, if the routes above fall short.** Load an area with a large, mostly unexplored map and save. Walk into one identifiable region only, something describable as "the corridor along the west wall", without fighting or looting. Save to a different slot. Diff the two, reshape the newly set bits row-major, and compare where the patch sits against where the region appeared on the minimap. That fixes the origin and both axis directions at once, and a second pair is needed only if the first region turns out symmetric in one axis.
 
 A GIT-placed store's own inventory reduces to this same question by identity, not analogy: `StoreList`'s per-instance field reader is `CSWSStore::LoadStore`, the identical function [UTM's own `.utm` load path](utm.md#core-structural-findings) already confirms treats an absent `ItemList` as a pure skip -- there's no separate GIT-side `ItemList` read or clear step layered on top for a placed store instance.
 

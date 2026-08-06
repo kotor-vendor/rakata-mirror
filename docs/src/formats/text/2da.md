@@ -17,30 +17,34 @@ Six blocks, none of them located by an offset. Everything is found by parsing se
 | Block | Contents |
 |---|---|
 | **Signature** | `2DA ` + `V2.b` + a newline |
-| **Column headers** | The run is terminated by a NUL. What separates one header from the next is **not uniform**; see below |
+| **Column headers** | One per delimiter, the run terminated by a NUL. The delimiter is a tab in `chitin.key` and a NUL in thirteen `rims/` copies; see below |
 | **Row count** | A single `u32` |
-| **Row labels** | Each terminated by a tab |
+| **Row labels** | One per delimiter, same delimiter as the headers in that file |
 | **Cell offset table** | `u16` per cell, `rows x columns`, row-major |
 | **String-table size** | A single `u16`. See below: the engine skips it, and it is not free to a writer |
 | **String table** | NUL-terminated cell strings, referenced by the offsets above |
 
-**Three delimiting conventions in one file**, which is why the block table is worth reading before the field map: the header run is terminated by a NUL, the rows are counted by a `u32`, and each row label is terminated by a tab. See [counted, terminated, or neither](../index.md#counted-terminated-or-neither). Assuming one convention throughout is the single easiest way to misparse this format.
+**Three delimiting conventions in one file**, which is why the block table is worth reading before the field map: the header run is terminated by a NUL, the rows are counted by a `u32`, and the headers and row labels are delimited one by one. See [counted, terminated, or neither](../index.md#counted-terminated-or-neither). Assuming one convention throughout is the single easiest way to misparse this format.
 
 > [!IMPORTANT]
 > **The size field is skipped by the engine and is still not yours to choose**
 > The `u16` between the offset table and the strings is read by nothing. The loader steps over it with a `+2` and never validates it, which is where the phrase "orphaned size field" comes from, and it is why a file carrying any value at all still loads.
 >
-> It is not arbitrary in practice. **Across every 2DA in a retail install's archives whose column headers are tab-separated, the field holds exactly the number of bytes of string table that follow it**, without exception, and adding the two bytes for the field itself lands on the end of the file every time.
+> It is not arbitrary in practice. **Across every 2DA in `chitin.key`, the field holds exactly the number of bytes of string table that follow it**, without exception, and adding the two bytes for the field itself lands on the end of the file every time.
 >
 > So the engine's answer and the writer's answer differ, which is the [general case](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out) this manual states elsewhere. Write the remaining byte count. A reader should not depend on it, because nothing makes the engine enforce it, and a tool that trusted it would be trusting a field the game never checks.
 
 > [!WARNING]
-> **Column headers are not delimited the same way in every vanilla file**
-> The block table above says tab-separated, which is what the overwhelming majority do. **A minority separate their column headers with NUL bytes instead**, among them `appearance`, `appearancesndset` and `baseitems`, which are three of the most-read tables in the game.
+> **Thirteen tables ship twice, and the two copies use different delimiters**
+> The delimiter is a tab: one after each column header, one after each row label. That holds for **every 2DA in `chitin.key`**, without exception.
 >
-> Both shapes end the header run with a NUL, so a reader that scans for the terminator finds it either way. One that assumes a tab between headers reads the entire header run of those files as a single column name and every field after it lands in the wrong place.
+> Thirteen of those tables also appear in `rims/global.rim` and `rims/miniglobal.rim`, and **those copies are byte-identical except that every delimiter tab is a NUL instead**. Established by diffing the two copies of each: the number of differing bytes equals the column count plus the row count exactly, every difference is a `0x09` where the other copy has `0x00`, and the offset table and string table are untouched. The two copies are the same length, so the substitution is one byte for one.
 >
-> Accept either byte as a separator. The two shapes were established by reading the bytes directly; what decides which a given file uses has not been established.
+> The thirteen are `appearance`, `appearancesndset`, `baseitems`, `bodybag`, `doortypes`, `genericdoors`, `heads`, `inventorysnds`, `placeableobjsnds`, `placeables`, `portraits`, `soundset` and `traps`. Every other 2DA in those two archives is byte-identical to its `chitin.key` copy, tabs included.
+>
+> **So accept either byte as a delimiter.** A reader that assumes a tab handles the base archives and fails on the `rims/` copies of thirteen of the most-read tables in the game, reading each header run as one column name. Both forms terminate the header run with a NUL, so a reader that scans for the terminator survives either.
+>
+> Which copy the engine ends up using is a resolution question rather than a format one, and it is not settled here: the [documented search order](../resource_system.md#the-search-order-inside-a-key-table) places RIM archives above the base archives, but that order is derived rather than traced and nothing has confirmed what a mounted `global.rim` does to a 2DA lookup.
 
 > [!WARNING]
 > **`u16` cell offsets cap the string table at 64 KiB**

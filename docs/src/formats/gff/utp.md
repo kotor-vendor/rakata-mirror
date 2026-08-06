@@ -47,7 +47,7 @@ Because Placeables act as physical junctions for event hooking, they expose a ma
 | **Appearance Truncation** | The engine reads `Appearance` as a 32-bit integer but forcefully truncates it to a single byte. Any ID above `255` automatically wraps to `0` and physically breaks the placeable model rendering. |
 | **Static vs. Plot Chaining** | Just like Doors, if a Placeable is marked `Static=1`, the engine completely overrides all other behaviors and acts as if `Plot=1` is true, making the placeable totally indestructible even if it has an HP value defined. |
 | **Default Usability Check** | If the `Static` toggle is completely missing from the binary file, the engine automatically derives it by actively checking if the Placeable is marked as usable (`!Useable`). |
-| **Portrait Shadowing** | If `PortraitId` is `< 0xFFFE`, the engine completely ignores the `Portrait` string ResRef and relies entirely on the ID. Any value in the `Portrait` ResRef field is treated as dead data. An absent `PortraitId` defaults to the literal [sentinel](../sentinels.md) `0xFFFF`, the same unconditional literal UTC and UTT use for the same field -- it fails the `< 0xFFFE` check, so an absent `PortraitId` routes to the string-`Portrait` branch exactly like an explicit `0xFFFE` would. `Portrait` itself is only read once, and only inside that branch (unlike UTT's `LoadTrigger`, which reads it a second time unconditionally); if `Portrait` is also absent, it defaults to an empty resref, which is what a placeable with neither field ends up with. |
+| **Portrait Shadowing** | Where `PortraitId` is `< 0xFFFE`, the `Portrait` resref is dead data and the ID decides. An absent `PortraitId` defaults to the literal [sentinel](../sentinels.md) `0xFFFF`, the same unconditional literal UTC and UTT use, which fails that check and routes to the string branch exactly as an explicit `0xFFFE` would. `Portrait` is read once, inside that branch only -- unlike UTT, which reads it a second time unconditionally -- and defaults to an empty resref, so a placeable with neither field ends up with one. |
 | **Ground Pile Forcing** | The engine reads whatever value you place in `GroundPile`, but the read result is discarded entirely and the field is unconditionally forced to `1` in memory. It's a pure dead read; native configuration of this field is decorative. |
 | **Missing Door Hooks** | Toolsets erroneously expose `OnFailToOpen` for Placeables, but the engine specifically treats this as a Door-exclusive (`.utd`) script hook and completely ignores it here. |
 | **Trap Hook Fallback** | If a trap bounds check fails or the `OnTrapTriggered` script is left blank, the engine automatically attempts to read the `traps.2da` table and pulls the default script based on the specific `TrapType`. |
@@ -56,7 +56,9 @@ Because Placeables act as physical junctions for event hooking, they expose a ma
 
 #### `HasInventory` and `DieWhenEmpty` Are Cross-Wired
 
-The GFF field labelled `HasInventory` is read (BYTE, default `0`, unconditional) into an internal member that nothing else in `LoadPlaceable` reads or acts on meaningfully. The member the engine actually treats as "has inventory" is instead populated from the **`DieWhenEmpty`** GFF field. Both individual reads are ordinary -- BYTE, unconditional literal `0` default -- the surprise is entirely in the label-to-member wiring, which looks like an artifact of a field being renamed on the engine side at some point without the GFF label following. Practical consequence: writing `HasInventory` on a `.utp` has no observable effect on whether the engine treats the placeable as carrying inventory; that behavior is actually driven by whatever `DieWhenEmpty` resolves to.
+**Writing `HasInventory` has no observable effect.** The label is read as a BYTE with an unconditional literal `0` into a member nothing else in `LoadPlaceable` acts on.
+
+The member the engine treats as "has inventory" is populated from **`DieWhenEmpty`** instead. Both reads are ordinary; the surprise is entirely in the label-to-member wiring, which looks like a field renamed engine-side without the GFF label following.
 
 #### `HP`, `CurrentHP`, and the Trap Flags: Absence Silently Un-Arms a "Fresh" Placeable
 
@@ -69,7 +71,11 @@ None of these five reference the object's current value at all; each is a plain 
 
 #### `Plot` and `Invulnerable` Share One Member, and Presence Alone Decides Which Wins
 
-`CSWSPlaceable` has no member called `invulnerable` at all -- both the `Invulnerable` and `Plot` GFF labels feed the same underlying plot flag, and which one actually gets consulted is a presence check, not a value comparison. The loader always tries `Invulnerable` first (fallback: the object's current plot value, `0` from construction). **If `Invulnerable` is present in the file at all, `Plot` is never read -- not defaulted, skipped outright.** Only when `Invulnerable` is absent does the loader go on to read `Plot`, using the same carried-over fallback. Either way, the result then feeds the already-documented `Static`-forces-`Plot=1` override. So `Plot`'s own absent-field default (with `Invulnerable` also absent, `Static` not forcing it) is a carry-over of `0` -- but the more important finding is that `Invulnerable`, never written by the vanilla toolset, is a real, live field the engine reads and lets pre-empt `Plot` entirely if a file supplies it.
+`CSWSPlaceable` has no `invulnerable` member. Both labels feed the same plot flag, and which one is consulted is a presence check rather than a value comparison.
+
+The loader tries `Invulnerable` first, falling back to the object's current plot value, `0` from construction. **If `Invulnerable` is present at all, `Plot` is never read** -- not defaulted, skipped. Only where `Invulnerable` is absent does the loader read `Plot`, with the same fallback. Either result then feeds the `Static`-forces-`Plot=1` override above.
+
+So an absent `Plot`, with `Invulnerable` also absent and `Static` not forcing it, carries over `0`. **The finding that matters more is that `Invulnerable` is live**: the vanilla toolset never writes it, and the engine reads it and lets it pre-empt `Plot` entirely where a file supplies one.
 
 #### `LightState` Is Derived From `Appearance` Through a 2DA Lookup, Not a Raw Carry-Over
 
@@ -99,7 +105,12 @@ The rest of `LoadPlaceable`'s fields are unremarkable unconditional literals, no
 
 `Repos_PosX`/`Repos_Posy` (both BYTE, both defaulting to the sentinel `0xFF`) are real, live fields -- but they don't belong to a placeable's own `ItemList` at all. They're read by `CSWSItem::ReadContainerItemsFromGff`, which has exactly one caller in the whole binary (`CSWSItem::LoadDataFromGff`) and only fires when the item currently being loaded is itself a container-type item (a bag, per `baseitems.2da`). So these two fields govern grid position for items nested *inside* a container item that happens to be sitting in a placeable's inventory -- reachable from a `.utp` corpus, but not a top-level placeable property, and not read by `LoadPlaceable` itself under any circumstance.
 
-Each contained item's own data, `Dropable` included, goes through `CSWSItem::LoadItem` -- the identical function (same address, not a lookalike) that [UTM's own `ItemList`](utm.md#core-structural-findings) entries call, confirmed by cross-checking both call sites. That means `Dropable`'s already-documented resolution transfers exactly, not by analogy: if the contained item's struct carries neither `EquippedRes` nor `InventoryRes`, `LoadItem` falls straight through to `LoadDataFromGff`'s unconditional hardcoded-`0` read; if either is present, `LoadItem` resolves the template (running `LoadDataFromGff` first, which zeroes the bit) and then does its own presence-gated re-read that can only push the bit to `true` when the field is explicitly there. Every reachable branch lands on the same result: a container-nested item with `Dropable` absent ends up `false`.
+Each contained item's own data, `Dropable` included, goes through `CSWSItem::LoadItem`, **the same function at the same address** that [UTM's `ItemList`](utm.md#core-structural-findings) entries call. So `Dropable`'s resolution transfers by identity rather than analogy:
+
+- Carrying neither `EquippedRes` nor `InventoryRes`, `LoadItem` falls through to `LoadDataFromGff`'s unconditional hardcoded `0`.
+- Carrying either, `LoadItem` resolves the template, running `LoadDataFromGff` first (which zeroes the bit), then does its own presence-gated re-read that can only push the bit to `true` where the field is explicitly there.
+
+**Every reachable branch lands the same way: a container-nested item with `Dropable` absent ends up `false`.**
 
 An entirely absent `ItemList` is a pure skip in both places that read one, not a clear. `LoadPlaceable`'s own loop and `ReadContainerItemsFromGff`'s own read (the latter gated on the item's repository pointer being non-null *and* the list resolving) both simply do nothing when the field is missing -- neither contains a separate call that clears or deallocates the existing inventory/repository first. A placeable or a container item that already holds inventory keeps it exactly as-is if a load happens to omit `ItemList`.
 

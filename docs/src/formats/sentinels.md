@@ -10,6 +10,8 @@ The pattern matters more than any single value. **KotOR rarely signals absence b
 
 So use it to learn the shapes and to check a value you have already met, not as a checklist. **A field missing from this page has not been cleared. It has not been asked about.**
 
+One row in the table carries **not established** in place of a meaning, which is a third state again: the value is known and its handling is not. It is there rather than left out so that the gap is visible, since a sentinel nobody has followed downstream reads exactly like one nobody has found.
+
 ## The values
 
 | Value | Where | Means |
@@ -18,6 +20,7 @@ So use it to learn the shapes and to check a value you have already met, not as 
 | `-1` | [Walkmesh](models/walkmesh.md) adjacency | Edge has no neighbour. Terminates a walk at the mesh boundary rather than skipping. |
 | `-1` | [Walkmesh](models/walkmesh.md) edge `transition` | No room beyond this edge. The only value checked before the field is used as a room index. |
 | `-1` | [Walkmesh](models/walkmesh.md) AABB node face index | Interior node. A real face index marks a leaf. |
+| `-10` | [ARE](gff/are.md) [`MiniGame.Num_Loops`](../internals/minigame_deep_dive.md) | **Not established.** The engine substitutes it for an absent field, then passes it into a setter whose own handling of it was never traced. |
 | `0xFF` | [UTD](gff/utd.md), [UTP](gff/utp.md), [UTT](gff/utt.md) `TrapType` | No trap. `0` is a real `traps.2da` row, so a reader defaulting to zero arms a trap. |
 | `0xFFFF` | [MDL](models/mdl.md) face adjacency | No neighbouring face. |
 | `0xFFFE` | [UTC](gff/utc.md), [UTD](gff/utd.md), [UTP](gff/utp.md), [UTT](gff/utt.md) `PortraitId` | **A threshold, not an equality.** Below it the id is used; at or above it the engine consults the `Portrait` resref instead. |

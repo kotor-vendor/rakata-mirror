@@ -16,7 +16,7 @@ Six blocks, none of them located by an offset. Everything is found by parsing se
 
 | Block | Contents |
 |---|---|
-| **Signature** | `2DA ` + `V2.b` + a newline |
+| **Signature** | `2DA ` + `V2.b` + `LF`. **A single `LF`, not `CRLF`**, in every vanilla table measured. Emit `CRLF` and every field after it sits one byte off. |
 | **Column headers** | One per delimiter, the run terminated by a NUL. The delimiter is a tab in `chitin.key` and a NUL in thirteen `rims/` copies; see below |
 | **Row count** | A single `u32` |
 | **Row labels** | One per delimiter, same delimiter as the headers in that file |

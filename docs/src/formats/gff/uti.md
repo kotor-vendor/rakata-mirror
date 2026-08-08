@@ -92,7 +92,11 @@ The item's `body_var` member is populated from `baseitems.2da` instead, in the `
 
 `BodyVar` is a string column rather than an integer. The cache loader uppercases it, and where the value is a single letter `A` through `J` it becomes that letter's offset from `A`, plus one. Anything else defaults to `1`. All of that happens in the cache loader, not at read time.
 
-**`Container` gates on non-zero rather than on a particular value.** Both consumers test the cached field the same way, so any non-zero entry turns the behaviour on. What values a shipped `baseitems.2da` actually puts there, and whether the column is a strict `0`/`1` or something looser the test happens to accept, is a corpus question nobody has asked.
+**`Container` gates on non-zero rather than on a particular value.** Both consumers test the cached field the same way, so any non-zero entry turns the behaviour on.
+
+**No base item in a retail install is a container.** Every populated row of `baseitems.2da` carries `0`, and the one row that does not is a placeholder with an empty label and almost no cells filled at all. So an item's nested `ItemList` is code the engine reaches and vanilla data never triggers: nothing shipped exercises the non-zero branch, and what the engine does with an item that declares contents is untested by shipped content. Containers a player opens are placeables, and their contents hang off the placeable rather than off an item.
+
+Measured over `baseitems.2da` as read from the vanilla install's `chitin.key`, by two independent paths through the table reader.
 
 **The read and write gates are the same condition, and that is a result rather than an assumption.** `CSWSItem::LoadDataFromGff` consults the cache and hands off to `ReadContainerItemsFromGff` (`0x0055f0f0`) where `Container` is non-zero; `CSWSItem::SaveItem` (`0x0055ccd0`) makes the identical test off the identical lookup before handing off to `SaveContainerItems` (`0x0055cfa0`). They were checked against each other because a divergence would have meant an item could be written carrying contents its own loader then silently drops. There is no divergence.
 

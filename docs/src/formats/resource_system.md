@@ -129,7 +129,12 @@ Saved state is the player's actual world, so it outranks anything the install sh
 Two layout details matter when reading this code:
 
 - **The archive is keyed by module; the `ARE` and `GIT` inside it are named after the area**, and you cannot derive one from the other. In a late-game save `ebo_m41aa` holds area `m12aa`, `liv_m99aa` holds `m50aa`, and `unk_m41ag` holds `152unk`. So the tier looks the archive up by module and then probes it with whatever resref the caller asked for.
+- **The `IFO` inside one of these archives is always called `module`**, never the module's name, because the archive is a snapshot of a working directory where that is simply the file's name. It identifies nothing. Module identity lives only in the name of the archive containing it.
 - **The flat session set is open, not a fixed list.** Both save writers sweep the whole working directory into the archive, so incidental files land there too. See the [save game](save/index.md) pages.
+
+Those first two together rule out addressing saved module content by resref. **A `(resref, type)` key collides in any save holding more than one module**, which is nearly all of them, because every one of those modules contributes a `module` `IFO`. Area resrefs collide too, in roughly a third of saves, from the ordinary case of one area name being reused across two modules. So saved module state is reached module-first or not at all.
+
+*Measured over three save corpora: the committed fixtures, a full manual-save set, and an in-progress modded playthrough. Every multi-module save collided on the `IFO`, without exception.*
 
 Mounting a save does not load a module, and `unmount_save` is independent of `unload_module`. Pairing them is the caller's decision, which keeps save-loading policy out of the VFS.
 

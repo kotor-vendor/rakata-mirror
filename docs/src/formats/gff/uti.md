@@ -134,7 +134,7 @@ The remaining top-level fields take the object's current member as the read's fa
 
 `TextureVar` is the exception: where it is consulted at all, it reads with an unconditional hardcoded literal `1`.
 
-### `PropertiesList` Scalars: Six of Seven Default to Uninitialized Memory, Not Zero
+### `PropertiesList` Scalars Default to Uninitialized Memory, Not Zero
 
 **An absent property field does not read as `0`.** `PropertyName`, `Subtype`, `CostTable`, `CostValue`, `Param1`, `Param1Value` and `ChanceAppear` are each read with a literal `0` passed to the read call, but that `0` is never committed when the field is absent: every one of the seven writes is separately gated on its own presence flag, checked right before the struct member is set.
 
@@ -341,7 +341,7 @@ Implemented under `rakata_lint::rules::uti`.
 3. **UTI-003 (Dead Body Overrides):** Informs when `BodyVariation` is set; the engine queries `baseitems.2da` instead.
 4. **UTI-004 (Toolset-Only Fields):** Informs when any of `TemplateResRef`, `Comment`, `PaletteID`, or `UpgradeLevel` are set; never read by the K1 engine.
 5. **UTI-005 (Conditional TextureVar):** Informs when `TextureVar` is set; only evaluated if the base item's 2DA `model_type` is exactly 1.
-6. **UTI-008 (Partially-Specified Property):** Errors per `PropertiesList` entry that carries at least one field but omits any of the [seven gated scalars](#propertieslist-scalars-six-of-seven-default-to-uninitialized-memory-not-zero). Each omitted member keeps whatever the heap held, so the value the engine uses is not in the file, is not any particular number, and need not repeat between loads. Distinct from `SCHEMA-002`, which also fires here and reports the omission rather than the consequence.
+6. **UTI-008 (Partially-Specified Property):** Errors per `PropertiesList` entry that carries at least one field but omits any of the [seven gated scalars](#propertieslist-scalars-default-to-uninitialized-memory-not-zero). Each omitted member keeps whatever the heap held, so the value the engine uses is not in the file, is not any particular number, and need not repeat between loads. Distinct from `SCHEMA-002`, which also fires here and reports the omission rather than the consequence.
 7. **UTI-009 (Empty Property Entry):** Errors per `PropertiesList` entry whose struct carries no fields at all. The counting pass includes it when sizing the property array and the populate pass then skips it, so the slot is left as uninitialized memory instead of the entry being dropped.
 
 Both read the raw GFF tree rather than the typed view, because both trigger on absent labels and a typed `UtiProperty` has already had values substituted. Neither fires on any `PropertiesList` entry in a retail install's items: the toolset that wrote them always fills the fields in, which is why a hand-edited or generated file is the only way to reach either.

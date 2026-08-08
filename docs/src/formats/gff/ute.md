@@ -89,7 +89,7 @@ All twelve fields traced in this pass are absent from every vanilla `.ute` in a 
 
 Every other field here carries over a reproducible constructor default. **`CSWSEncounter`'s constructor never assigns these two at all**, confirmed in the decompiled constructor and by walking the raw disassembly for a write to either struct offset: neither appears, while every neighbouring offset does. The object is allocated unzeroed with no memset anywhere in construction.
 
-So an absent `CustomScriptId` or `AreaPoints` carries over whatever was already in that heap memory, not a stable value. Same hazard as [six of UTI's `PropertiesList` scalars](uti.md#propertieslist-scalars-six-of-seven-default-to-uninitialized-memory-not-zero), for the same reason.
+So an absent `CustomScriptId` or `AreaPoints` carries over whatever was already in that heap memory, not a stable value. Same hazard as [UTI's gated `PropertiesList` scalars](uti.md#propertieslist-scalars-default-to-uninitialized-memory-not-zero), for the same reason.
 
 **The two land on opposite sides of whether it matters.**
 

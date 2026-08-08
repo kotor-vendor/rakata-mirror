@@ -1,5 +1,4 @@
-//! Tiered, owned game-install VFS mirroring the engine's resolution
-//! hierarchy.
+//! Tiered, owned game-install VFS.
 //!
 //! [`GameVfs`] mounts a game install with [`GameVfs::from_game_root`]
 //! (loading `chitin.key` and the `Override/` directory) and walks
@@ -15,16 +14,37 @@
 //! 1. Extra overrides (caller-pushed [`OverrideSource`]s; last pushed
 //!    wins among them) via [`GameVfs::push_override`] /
 //!    [`GameVfs::with_override`].
-//! 2. Active module (composite of `.rim`, `_s.rim`, `_dlg.erf`,
+//! 2. Install `Override/` directory ([`OverrideSource::load_from_directory`]).
+//! 3. Active module (composite of `.rim`, `_s.rim`, `_dlg.erf`,
 //!    `.mod`) via [`GameVfs::load_module`].
-//! 3. Install `Override/` directory ([`OverrideSource::load_from_directory`]).
 //! 4. `chitin.key` / BIFs (seek-based read through [`Chitin`]).
+//!
+//! ## Which of these the engine warrants
+//!
+//! Tiers 2 through 4 follow the engine's own key-table walk, which
+//! probes the override directory first and applies no per-resource-type
+//! branching. A module is built from ERF and RIM archives, both of
+//! which that walk places below the override directory, so `Override/`
+//! outranking a loaded module is the engine's behaviour rather than a
+//! convenience. Dropping a file into `Override/` to replace one a
+//! module ships is the case the directory exists for.
+//!
+//! **Tiers 0 and 1 have no such warrant.** Neither a mounted save nor a
+//! caller-pushed folder appears in that walk at all; both are this
+//! crate's constructs, placed at the top because saved state is the
+//! player's actual world and a caller pushing a folder is asking for it
+//! to win. Do not read the whole list as traced engine order.
 //!
 //! The save tier only shadows the module resources a save actually
 //! stores, and only for the module currently loaded. Everything else
 //! a module needs (scripts, dialogue, layouts, blueprints) keeps
-//! resolving from tier 2 and below exactly as it would with no save
-//! mounted.
+//! resolving from the override directory and below exactly as it would
+//! with no save mounted.
+//!
+//! Enumeration ([`GameVfs::for_each_resource`] and its companions)
+//! walks the same order with one extra tier, sweeping every other
+//! module under `modules/` below the active one. See
+//! [`GameVfs::for_each_resource`] for what that means for its contract.
 //!
 //! ## Sidecar Helpers
 //! - [`GameVfs::resolve_texture_with_txi`] resolves a texture and
@@ -569,17 +589,20 @@ impl OverrideSource {
     }
 }
 
-/// Tiered, owned game-install VFS modelling the engine's resolution
-/// hierarchy.
+/// Tiered, owned game-install VFS.
 ///
 /// Tiers, highest precedence first:
 /// 1. Extra overrides pushed by the caller (last-pushed wins among
 ///    them) via [`Self::push_override`] / [`Self::with_override`].
-/// 2. Active module (`CompositeModule`), mounted by
-///    [`Self::load_module`] and cleared by [`Self::unload_module`].
-/// 3. The game install's `Override/` directory loaded at
+/// 2. The game install's `Override/` directory loaded at
 ///    [`Self::from_game_root`] time.
+/// 3. Active module (`CompositeModule`), mounted by
+///    [`Self::load_module`] and cleared by [`Self::unload_module`].
 /// 4. `chitin.key` / BIFs.
+///
+/// The last three follow the engine's own key-table walk; the caller-pushed
+/// tier above them does not appear in it. See the [module docs](self) for
+/// which tiers that order is evidence for and which are this crate's own.
 ///
 /// Build with [`Self::new`] for tests / synthetic setups, or
 /// [`Self::from_game_root`] to mount a real game install's chitin
@@ -1009,10 +1032,15 @@ impl GameVfs {
     /// module under `modules/`.
     ///
     /// Deduplicates by resref. First hit wins, walking in tier
-    /// precedence order (extras → active module → modules under
-    /// `modules/` → override directory → chitin). The callback fires
+    /// precedence order (extras → override directory → active module →
+    /// modules under `modules/` → chitin). The callback fires
     /// with the winning bytes and the [`ResourceOrigin`] of the hit.
     /// `active_module` is not mutated.
+    ///
+    /// The override directory sits above the transient module sweep as well as
+    /// above the active module. [`Self::resolve`] never consults a transient
+    /// module, so nothing it could return comes from there, and this walk
+    /// reports the set `resolve` could return.
     ///
     /// Returns [`GameVfsError::NoGameRoot`] if the VFS has no game
     /// root and there are modules to enumerate; an empty
@@ -1141,10 +1169,15 @@ impl GameVfs {
     /// [`Self::for_each_resource_copy`].
     ///
     /// The callback receives `module_ctx = Some(&module)` when the
-    /// hit came from tier 2 (active module) or tier 3 (transient
+    /// hit came from tier 3 (active module) or tier 4 (transient
     /// module under `modules/`), so the paired enumerator can do
     /// companion lookups against the right module. Other tiers pass
     /// `None`.
+    ///
+    /// The tier numbers here are this walk's own and do not line up with
+    /// [`Self::resolve_with_module_override`]'s, which has no transient sweep.
+    /// Both walks are hardcoded and share no ordering, so a change to one is
+    /// not a change to the other.
     fn walk_tiers<F>(
         &self,
         resource_type: ResourceType,
@@ -1244,7 +1277,30 @@ impl GameVfs {
             }
         }
 
-        // Tier 2: active module.
+        // Tier 2: install override directory. Above both module tiers for the
+        // same reason `resolve` puts it there: the engine probes the override
+        // directory before any ERF or RIM. It sits above the transient sweep as
+        // well, which is a choice rather than a consequence, because `resolve`
+        // never consults a transient module and enumeration reports the set
+        // `resolve` could return.
+        for entry in self.override_dir.entries() {
+            if entry.resource_type != type_code {
+                continue;
+            }
+            if mode.reject(&mut seen, entry.resref) {
+                continue;
+            }
+            callback(
+                &entry.resref,
+                &entry.data,
+                ResourceOrigin::OverrideDir {
+                    source_label: entry.source_label.clone(),
+                },
+                None,
+            );
+        }
+
+        // Tier 3: active module.
         if let Some(module) = &self.active_module {
             for item in module.iter_resources(type_code) {
                 // A resource whose bytes cannot be read is reported and
@@ -1272,7 +1328,7 @@ impl GameVfs {
             }
         }
 
-        // Tier 3: every other module under modules/ (enumerated for
+        // Tier 4: every other module under modules/ (enumerated for
         // install-wide catalogue work). Each module opens
         // transiently; active_module is not touched. modules_dir() is
         // resolved once and reused across all per-module opens.
@@ -1315,24 +1371,6 @@ impl GameVfs {
                     }
                 }
             }
-        }
-
-        // Tier 4: install override directory.
-        for entry in self.override_dir.entries() {
-            if entry.resource_type != type_code {
-                continue;
-            }
-            if mode.reject(&mut seen, entry.resref) {
-                continue;
-            }
-            callback(
-                &entry.resref,
-                &entry.data,
-                ResourceOrigin::OverrideDir {
-                    source_label: entry.source_label.clone(),
-                },
-                None,
-            );
         }
 
         // Tier 5: chitin.
@@ -1389,14 +1427,14 @@ impl GameVfs {
         self.resolve_with_module_override(resref, resource_type, self.active_module.as_ref())
     }
 
-    /// Tier walk with a substitutable tier-2 module.
+    /// Tier walk with a substitutable module tier.
     ///
     /// Behaves identically to [`Self::resolve`] except `module` takes
     /// the place of `self.active_module` for the duration of this
     /// call. Used by [`Self::for_each_resource_pair`] so a companion
     /// lookup against a transient module (one being enumerated under
     /// `modules/` but not currently active) sees that module's
-    /// resources in the tier-2 slot.
+    /// resources in the module slot.
     fn resolve_with_module_override<'a>(
         &'a self,
         resref: &ResRef,
@@ -1483,7 +1521,25 @@ impl GameVfs {
             }
         }
 
-        // Tier 2: active module (or caller-supplied stand-in).
+        // Tier 2: install `Override/`. Above the module because the engine
+        // probes the override directory before any ERF or RIM, and a module is
+        // built from exactly those. Replacing a module's file by dropping one
+        // here is what the directory is for.
+        if let Some(data) = self.override_dir.resolve(resref, resource_type) {
+            trace_debug!(
+                source = "override_dir",
+                data_len = data.len(),
+                "resolver hit"
+            );
+            return Some(GameVfsResult {
+                provenance: ResolutionProvenance::Override,
+                resref: *resref,
+                resource_type,
+                data: Cow::Borrowed(data),
+            });
+        }
+
+        // Tier 3: active module (or caller-supplied stand-in).
         if let Some(module) = module {
             // A read failure here is reported and treated as a miss so the
             // lower tiers still get their turn, matching how the chitin tier
@@ -1508,21 +1564,6 @@ impl GameVfs {
                     let _ = &error;
                 }
             }
-        }
-
-        // Tier 3: install `Override/`.
-        if let Some(data) = self.override_dir.resolve(resref, resource_type) {
-            trace_debug!(
-                source = "override_dir",
-                data_len = data.len(),
-                "resolver hit"
-            );
-            return Some(GameVfsResult {
-                provenance: ResolutionProvenance::Override,
-                resref: *resref,
-                resource_type,
-                data: Cow::Borrowed(data),
-            });
         }
 
         // Tier 4: chitin.key / BIFs (seek-based).

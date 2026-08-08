@@ -335,41 +335,63 @@ fn load_module_without_game_root_returns_no_game_root() -> Result<(), Box<dyn Er
 }
 
 #[test]
-fn active_module_takes_precedence_over_override_dir() -> Result<(), Box<dyn Error>> {
+fn override_dir_takes_precedence_over_active_module() -> Result<(), Box<dyn Error>> {
     let temp = TempDir::new()?;
     write_stub_install(temp.path())?;
 
     let uti_type = ResourceTypeCode::from(ResourceType::Uti);
-    // Override/ holds an item; module holds a different one for the
-    // same resref. Module wins because it's a higher tier.
+    // Override/ and the module both hold `g_w_blstr`. The override wins:
+    // the engine's key-table walk probes the override directory ahead of
+    // any ERF or RIM, and a module is built from those. Replacing a file a
+    // module ships is what the directory is for.
     let override_dir = temp.path().join("Override");
     fs::create_dir(&override_dir)?;
     fs::write(override_dir.join("g_w_blstr.uti"), b"override-version")?;
 
+    // The module also carries a resref the override does not, so the module
+    // tier still has to be reachable rather than merely outranked.
     let modules_dir = temp.path().join("modules");
     fs::create_dir(&modules_dir)?;
-    write_module_rim(
-        &modules_dir,
-        "danm13",
-        "g_w_blstr",
+    let mut rim = Rim::new();
+    rim.push_resource(
+        ResRef::new("g_w_blstr")?,
         uti_type,
-        b"module-version",
-    )?;
+        b"module-version".to_vec(),
+    );
+    rim.push_resource(
+        ResRef::new("g_a_mod_only")?,
+        uti_type,
+        b"module-only".to_vec(),
+    );
+    fs::write(modules_dir.join("danm13.rim"), write_rim_to_vec(&rim)?)?;
 
     let mut vfs = GameVfs::from_game_root(temp.path())?;
     vfs.load_module("danm13")?;
 
-    let resref = ResRef::new("g_w_blstr")?;
-    let resolved = vfs.resolve(&resref, uti_type).expect("must resolve");
+    let contested = ResRef::new("g_w_blstr")?;
+    let resolved = vfs.resolve(&contested, uti_type).expect("must resolve");
+    assert_eq!(resolved.provenance, ResolutionProvenance::Override);
+    assert_eq!(&*resolved.data, b"override-version");
+
+    // The override tier sitting above the module must not shadow resrefs it
+    // does not carry. Without this the same assertions would pass against a
+    // walk that had dropped the module tier entirely.
+    let module_only = ResRef::new("g_a_mod_only")?;
+    let resolved = vfs
+        .resolve(&module_only, uti_type)
+        .expect("module-only resource must still resolve");
     assert!(matches!(
         resolved.provenance,
         ResolutionProvenance::Composite(_)
     ));
-    assert_eq!(&*resolved.data, b"module-version");
+    assert_eq!(&*resolved.data, b"module-only");
 
-    // After unloading, the override layer becomes the winner again.
+    // Unloading takes the module tier away, and the override is unaffected.
     vfs.unload_module();
-    let resolved = vfs.resolve(&resref, uti_type).expect("must still resolve");
+    assert!(vfs.resolve(&module_only, uti_type).is_none());
+    let resolved = vfs
+        .resolve(&contested, uti_type)
+        .expect("must still resolve");
     assert_eq!(resolved.provenance, ResolutionProvenance::Override);
     assert_eq!(&*resolved.data, b"override-version");
 
@@ -471,6 +493,54 @@ fn for_each_resource_dedupes_with_first_tier_winning() -> Result<(), Box<dyn Err
     // Only one yield, extra-override wins because it's highest tier.
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0], b"extra");
+
+    Ok(())
+}
+
+#[test]
+fn for_each_resource_ranks_override_dir_above_the_active_module() -> Result<(), Box<dyn Error>> {
+    use rakata_extract::ResourceOrigin;
+
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+
+    // Deliberately no extra-override layer. With one present the extra wins
+    // whichever way the remaining tiers are ordered, so a test carrying one
+    // cannot tell the two orders apart.
+    let uti_type = ResourceTypeCode::from(ResourceType::Uti);
+    let override_dir = temp.path().join("Override");
+    fs::create_dir(&override_dir)?;
+    fs::write(override_dir.join("g_w_blstr.uti"), b"override-dir")?;
+
+    let modules_dir = temp.path().join("modules");
+    fs::create_dir(&modules_dir)?;
+    write_module_rim(&modules_dir, "danm13", "g_w_blstr", uti_type, b"module")?;
+
+    let mut vfs = GameVfs::from_game_root(temp.path())?;
+    vfs.load_module("danm13")?;
+
+    let mut hits = Vec::new();
+    vfs.for_each_resource(ResourceType::Uti, |_resref, data, origin| {
+        hits.push((data.to_vec(), origin));
+    })?;
+
+    assert_eq!(hits.len(), 1, "one resref, one yield");
+    assert_eq!(hits[0].0, b"override-dir");
+    assert!(
+        matches!(hits[0].1, ResourceOrigin::OverrideDir { .. }),
+        "enumeration reported {:?}, not the override directory",
+        hits[0].1
+    );
+
+    // Pinned against resolve in the same test on purpose. Enumeration's
+    // contract is the set of resources resolve could return, and the two are
+    // separate hardcoded tier walks that have no shared ordering to keep them
+    // honest. Asserting them apart is how they drifted in the first place.
+    let resolved = vfs
+        .resolve(&ResRef::new("g_w_blstr")?, uti_type)
+        .expect("must resolve");
+    assert_eq!(resolved.provenance, ResolutionProvenance::Override);
+    assert_eq!(&*resolved.data, &hits[0].0[..]);
 
     Ok(())
 }

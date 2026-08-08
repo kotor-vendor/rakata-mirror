@@ -8,7 +8,7 @@ Higher-level lookup composition built on `rakata-formats` and `rakata-core`. Han
 
 ## Key Features
 
-- **`GameVfs`**: Owned, tiered resource VFS mounted on a game install. Walks tiers in engine-correct precedence order: mounted save → caller-pushed extra overrides → active module → `Override/` directory → `chitin.key` / BIFs. Built via `GameVfs::from_game_root(path)` for real installs or `GameVfs::new()` for synthetic / test setups.
+- **`GameVfs`**: Owned, tiered resource VFS mounted on a game install. Walks tiers in precedence order: mounted save → caller-pushed extra overrides → `Override/` directory → active module → `chitin.key` / BIFs. The last three match the engine's own key-table walk, which probes the override directory ahead of the ERF and RIM archives a module is built from; the first two are this crate's, and do not appear in that walk. Built via `GameVfs::from_game_root(path)` for real installs or `GameVfs::new()` for synthetic / test setups.
   - **Engine-shape resolution**: `vfs.resolve(&resref, type)` walks the tier ladder and returns the first hit with typed `ResolutionProvenance`.
   - **Module lifecycle**: `load_module(name)` / `unload_module()` / `active_module()` mount one module at a time, matching engine semantics.
   - **Save lifecycle**: `mount_save(path)` / `unmount_save()` / `mounted_save()` put a save's resources on top. Takes the `SAVEGAME.sav` path, not the save folder. Mounting does not load a module, and the two lifecycles are independent.

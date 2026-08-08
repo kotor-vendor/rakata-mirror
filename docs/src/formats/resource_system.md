@@ -106,21 +106,25 @@ The engine works the other way round when loading: it asks for `MODULES:<root>.m
 
 Module composition settles one module's archives. The layer above is install-wide: asked for one resource by name, which tier answers?
 
-`rakata-extract` models this as `GameVfs`, which owns the install and exposes one `resolve(resref, type)` walking the tiers in engine order.
+`rakata-extract` models this as `GameVfs`, which owns the install and exposes one `resolve(resref, type)` walking the tiers below.
 
-| Tier | Source |
-|---|---|
-| 0 | Mounted save, when one is mounted |
-| 1 | Caller-pushed extra overrides, last pushed wins |
-| 2 | The active module, mounted via `load_module` |
-| 3 | The `Override/` directory |
-| 4 | `chitin.key` and the BIFs |
+| Tier | Source | Engine warrant |
+|---|---|:-:|
+| 0 | Mounted save, when one is mounted | -- |
+| 1 | Caller-pushed extra overrides, last pushed wins | -- |
+| 2 | The `Override/` directory | traced |
+| 3 | The active module, mounted via `load_module` | traced |
+| 4 | `chitin.key` and the BIFs | traced |
+
+**`Override/` beats the active module, and that is the engine's order rather than a convenience.** The traced key-table walk probes the override directory first, then ERF, then RIM, then ERF again, then the fixed and BIF tier, with no per-resource-type branching. A module is composed of ERF and RIM archives, so all of it sits below `Override/`. Dropping a file there to replace one a module ships is the case the directory exists for, and the walk honours it.
+
+**The top two tiers are not part of that order and should not be read as if they were.** Neither a mounted save nor a folder a caller pushed in appears in the engine's walk at all; both are `rakata-extract`'s own. They sit on top because saved state is the player's actual world and because a caller pushing a folder is asking for it to win. So three of the five tiers carry engine evidence and two carry a judgement call.
 
 ### The save tier
 
 Saved state is the player's actual world, so it outranks anything the install ships. Within the tier the loaded module's saved copies come first, then the save's flat session resources.
 
-**It shadows narrowly, and deliberately.** A save carries state for every module the player has visited, but the engine only brings a module's saved state into play once that module loads. Serving all of it at once would shadow install content for modules the player never entered. Everything else a module needs, meaning its scripts, dialogue, layouts and blueprints, resolves from the module tier and below exactly as it would with no save mounted.
+**It shadows narrowly, and deliberately.** A save carries state for every module the player has visited, but the engine only brings a module's saved state into play once that module loads. Serving all of it at once would shadow install content for modules the player never entered. Everything else a module needs, meaning its scripts, dialogue, layouts and blueprints, resolves from the override directory and below exactly as it would with no save mounted.
 
 Two layout details matter when reading this code:
 

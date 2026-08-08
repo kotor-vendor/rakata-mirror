@@ -1,6 +1,8 @@
 //! UTW (`.utw`) typed generic wrapper.
 //!
-//! UTW resources are GFF-backed waypoint templates.
+//! Waypoints are invisible logic markers: named static coordinates in an area
+//! that patrol routes, spawn points, camera focal points and the player's map
+//! pins refer to. Nothing renders them.
 //!
 //! ## Field Layout
 //! ```text

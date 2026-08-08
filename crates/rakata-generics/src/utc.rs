@@ -1,6 +1,8 @@
 //! UTC (`.utc`) typed generic wrapper.
 //!
-//! UTC resources are GFF-backed creature templates.
+//! Creatures cover every NPC and monster: identity, class and level,
+//! appearance, equipment and event scripts. The heaviest of these formats by
+//! field count, and the one that carries the most save-game state.
 //!
 //! ## Coverage
 //! - Typed access for creature fields (identity, scripts, core stats, appearance,

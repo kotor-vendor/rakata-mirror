@@ -1,6 +1,8 @@
 //! UTM (`.utm`) typed generic wrapper.
 //!
-//! UTM resources are GFF-backed merchant/store templates.
+//! Merchants are storefronts. A shop behaves as a container interface that buys
+//! and sells `.uti` items, so a `.utm` is mostly economic markups and inventory
+//! parameters rather than item data of its own.
 //!
 //! ## Field Layout
 //! ```text

@@ -1,6 +1,8 @@
 //! UTT (`.utt`) typed generic wrapper.
 //!
-//! UTT resources are GFF-backed trigger templates.
+//! Triggers are invisible zones that act as tripwires, firing scripts, serving
+//! as loading zones into another area, or springing traps when a character
+//! crosses them.
 //!
 //! ## Field Layout (simplified)
 //! ```text

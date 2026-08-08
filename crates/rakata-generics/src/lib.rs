@@ -41,46 +41,39 @@
 
 mod gff_helpers;
 
-/// Typed ARE (`.are`) model and conversion helpers.
+/// Typed ARE (`.are`) area environment and conversion helpers.
 pub mod are;
-/// Schema paths the typed views do not carry.
+/// The gap between what a view's schema enumerates and what its struct models.
 pub mod coverage;
 /// Table-backed decoded views over typed generic models.
 pub mod decoded;
-/// Typed DLG (`.dlg`) model and conversion helpers.
+/// Typed DLG (`.dlg`) dialogue tree and conversion helpers.
 pub mod dlg;
 /// Typed FAC (`.fac`) faction table and conversion helpers.
 pub mod fac;
-/// Typed GIT (`.git`) model and conversion helpers.
+/// Typed GIT (`.git`) area instance layout and conversion helpers.
 pub mod git;
-/// Typed IFO (`.ifo`) model and conversion helpers.
+/// Typed IFO (`.ifo`) module info and conversion helpers.
 pub mod ifo;
-/// Saved creature snapshots from a save game's module GIT.
-/// Doors as stored inside a save game.
-/// Items as stored inside a save game.
-/// Placeables as stored inside a save game.
-/// Sound emitters as stored inside a save game.
-/// Merchant stores as stored inside a save game.
-/// Triggers as stored inside a save game.
 /// Shared typed components reused across generic wrappers.
 pub mod shared;
-/// Typed UTC (`.utc`) model and conversion helpers.
+/// Typed UTC (`.utc`) creature blueprint and conversion helpers.
 pub mod utc;
-/// Typed UTD (`.utd`) model and conversion helpers.
+/// Typed UTD (`.utd`) door blueprint and conversion helpers.
 pub mod utd;
-/// Typed UTE (`.ute`) model and conversion helpers.
+/// Typed UTE (`.ute`) encounter blueprint and conversion helpers.
 pub mod ute;
-/// Typed UTI (`.uti`) model and conversion helpers.
+/// Typed UTI (`.uti`) item blueprint and conversion helpers.
 pub mod uti;
-/// Typed UTM (`.utm`) model and conversion helpers.
+/// Typed UTM (`.utm`) merchant blueprint and conversion helpers.
 pub mod utm;
-/// Typed UTP (`.utp`) model and conversion helpers.
+/// Typed UTP (`.utp`) placeable blueprint and conversion helpers.
 pub mod utp;
-/// Typed UTS (`.uts`) model and conversion helpers.
+/// Typed UTS (`.uts`) sound emitter blueprint and conversion helpers.
 pub mod uts;
-/// Typed UTT (`.utt`) model and conversion helpers.
+/// Typed UTT (`.utt`) trigger blueprint and conversion helpers.
 pub mod utt;
-/// Typed UTW (`.utw`) model and conversion helpers.
+/// Typed UTW (`.utw`) waypoint blueprint and conversion helpers.
 pub mod utw;
 
 /// Reads typed ARE data from a reader.

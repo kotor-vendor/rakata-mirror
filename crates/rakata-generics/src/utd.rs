@@ -1,6 +1,8 @@
 //! UTD (`.utd`) typed generic wrapper.
 //!
-//! UTD resources are GFF-backed door templates.
+//! Doors are interactive pathways. Beyond acting as barriers and transitions
+//! between areas, they carry lock mechanics, trap configuration, script hooks
+//! and visual state (open, destroyed, jammed).
 //!
 //! ## Scope of this slice
 //! - Typed access for all door identity/state/script/link fields.

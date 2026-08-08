@@ -1,6 +1,8 @@
 //! UTP (`.utp`) typed generic wrapper.
 //!
-//! UTP resources are GFF-backed placeable templates.
+//! Placeables are interactive scenery and containers, from footlockers to
+//! command consoles to destructible barricades. They mix static physical
+//! properties such as structural HP and lock difficulty with script bindings.
 //!
 //! ## Field Layout (simplified)
 //! ```text

@@ -1,6 +1,8 @@
 //! ARE (`.are`) typed generic wrapper.
 //!
-//! ARE resources are GFF-backed area metadata containers.
+//! Areas are the static environment of a module: grass rendering, sunlight and
+//! fog, ambient audio scale, and interior or exterior state. The stage that a
+//! [`GIT`](crate::git)'s instances are then placed onto.
 //!
 //! ## Scope
 //! - Typed access for all engine-read area fields (identity, scripts, map, core flags,

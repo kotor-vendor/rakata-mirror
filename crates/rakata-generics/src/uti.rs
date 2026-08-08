@@ -1,6 +1,8 @@
 //! UTI (`.uti`) typed generic wrapper.
 //!
-//! UTI resources are GFF-backed item templates.
+//! Items cover all loot, weapons, armour and usable gear: how the item appears
+//! on a character, the properties and stat bonuses it applies, its cost, and
+//! how it behaves once dropped into the world.
 //!
 //! ## Scope
 //! - Typed access for all engine-read and toolset item fields.

@@ -1,6 +1,8 @@
 //! UTS (`.uts`) typed generic wrapper.
 //!
-//! UTS resources are GFF-backed ambient sound templates.
+//! Sound objects are positional ambient audio emitters: environmental hums,
+//! randomised crowd chatter, localised loops. Spatial coordinates plus
+//! randomised pitch, interval and volume.
 //!
 //! ## Scope of this slice
 //! - Typed access for all sound identity/configuration fields.

@@ -51,6 +51,8 @@ pub use file::FileResourceError;
 pub use file::ResourceFile;
 /// Loaded loose-file payload.
 pub use file::ResourceFileData;
+/// Which tier held a resource it could not read.
+pub use game_vfs::DefectTier;
 /// Tiered owned game-install VFS mounted on a game install.
 pub use game_vfs::GameVfs;
 /// Errors produced by GameVfs operations.
@@ -65,6 +67,10 @@ pub use game_vfs::MdlWithMdxHandoffResult;
 pub use game_vfs::MdlWithMdxResult;
 /// Deterministic in-memory override source for GameVfs APIs.
 pub use game_vfs::OverrideSource;
+/// A tier walk's outcome: what was found, and what was unreadable.
+pub use game_vfs::Resolution;
+/// A resource a tier holds and could not read.
+pub use game_vfs::ResolutionDefect;
 /// Concrete provenance for GameVfs results.
 pub use game_vfs::ResolutionProvenance;
 /// Tier-tagged origin of a resource enumerated by

@@ -55,7 +55,7 @@ use std::thread;
 use crossbeam_channel::{bounded, Sender};
 
 use rakata_core::{ResRef, ResourceType};
-use rakata_extract::{GameVfs, GameVfsError, ResourceOrigin};
+use rakata_extract::{GameVfs, GameVfsError, ResolutionDefect, ResourceOrigin};
 
 /// Builds streaming parallel walks of every resource of a given type
 /// across the install, with per-source-group heartbeat output.
@@ -129,6 +129,7 @@ impl<'a> Corpus<'a> {
                     // swallow and let the walk run to completion.
                     let _ = work_tx.send((*resref, data.to_vec()));
                 })
+                .map(report_defects)
             },
         )
     }
@@ -176,6 +177,7 @@ impl<'a> Corpus<'a> {
                         ));
                     },
                 )
+                .map(report_defects)
             },
         )
     }
@@ -240,6 +242,25 @@ where
 
 /// Detect a tier-group transition and emit the heartbeat. Mutates
 /// `current_group` and `module_index` in place.
+/// Announces entries a tier held and could not read, then discards the list.
+///
+/// A corpus sweep reaching a damaged archive entry is a finding about the
+/// install, not an error for the sweep: the walk skipped it and carried on. It
+/// still has to be said out loud, because the alternative is a survey that
+/// silently covered less than it reports.
+fn report_defects(defects: Vec<ResolutionDefect>) {
+    if defects.is_empty() {
+        return;
+    }
+    eprintln!("[warning] {} unreadable entries skipped:", defects.len());
+    for defect in &defects {
+        let name = defect
+            .resref
+            .map_or_else(|| "<unnamed entry>".to_string(), |r| r.to_string());
+        eprintln!("  {name} in {:?}: {}", defect.tier, defect.reason);
+    }
+}
+
 fn announce_group(
     origin: &ResourceOrigin,
     current_group: &mut Option<String>,

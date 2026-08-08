@@ -259,6 +259,84 @@ pub struct GameVfsResult<'a> {
     pub data: Cow<'a, [u8]>,
 }
 
+/// The tier that held a resource it could not read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DefectTier {
+    /// A mounted save's per-module archive.
+    SaveModule,
+    /// A mounted save's flat session resources.
+    Save,
+    /// The active module.
+    Module,
+    /// A module under `modules/` opened transiently during enumeration.
+    TransientModule,
+    /// `chitin.key` and the BIFs behind it.
+    Chitin,
+}
+
+/// A resource a tier holds and could not read.
+///
+/// The distinction this records is between a resource that is **not there** and
+/// one that **is there and did not come back**. A resolver reports the first by
+/// returning nothing, which is ordinary and needs no explanation. The second is
+/// abnormal, and a bare `None` is indistinguishable from the first.
+///
+/// Named for the same thing [`SaveSource::defects`](crate::SaveSource::defects)
+/// reports, because it is the same condition one layer up.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolutionDefect {
+    /// The resref that could not be read, where it is known.
+    ///
+    /// Always `Some` from a resolve, which fails while looking up a name it
+    /// was given. `None` is possible during enumeration: a module iterator can
+    /// fail on an entry without surfacing which entry it was, and inventing a
+    /// name for it would be worse than admitting the gap.
+    pub resref: Option<ResRef>,
+    /// The resource type code being looked up.
+    pub resource_type: ResourceTypeCode,
+    /// Which tier held the unreadable entry.
+    pub tier: DefectTier,
+    /// The underlying error, rendered through its `Display`.
+    ///
+    /// A string rather than a typed error because the five tiers fail with five
+    /// unrelated error types, and a caller asking "why did this not load" wants
+    /// the sentence rather than a discriminant it would have to match on.
+    pub reason: String,
+}
+
+/// The outcome of one tier walk: what was found, and what was unreadable.
+///
+/// `hit` is `None` both when nothing holds the resource and when everything
+/// that holds it failed to read. `defects` is what tells those apart, so a
+/// caller that cares checks [`Self::is_damaged`] before concluding a resource
+/// is absent.
+#[derive(Debug)]
+pub struct Resolution<'a> {
+    /// The winning tier's payload, if any tier produced one.
+    pub hit: Option<GameVfsResult<'a>>,
+    /// Every tier that held the resource and could not read it, in walk order.
+    ///
+    /// Non-empty is possible alongside a `Some` hit: a higher tier can fail and
+    /// a lower one still answer, which is a successful lookup over a damaged
+    /// install and worth surfacing rather than hiding behind the success.
+    pub defects: Vec<ResolutionDefect>,
+}
+
+impl Resolution<'_> {
+    /// Whether any tier holding this resource failed to read it.
+    pub fn is_damaged(&self) -> bool {
+        !self.defects.is_empty()
+    }
+
+    /// Whether the resource is genuinely absent rather than unreadable.
+    ///
+    /// The case a caller usually means by "not found": nothing produced it and
+    /// nothing failed trying.
+    pub fn is_absent(&self) -> bool {
+        self.hit.is_none() && self.defects.is_empty()
+    }
+}
+
 /// GameVfs output for a texture resource and optional TXI sidecar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextureWithTxiResult<'a> {
@@ -1072,7 +1150,7 @@ impl GameVfs {
         &self,
         resource_type: ResourceType,
         mut callback: F,
-    ) -> Result<(), GameVfsError>
+    ) -> Result<Vec<ResolutionDefect>, GameVfsError>
     where
         F: FnMut(&ResRef, &[u8], ResourceOrigin),
     {
@@ -1114,7 +1192,7 @@ impl GameVfs {
         &self,
         resource_type: ResourceType,
         mut callback: F,
-    ) -> Result<(), GameVfsError>
+    ) -> Result<Vec<ResolutionDefect>, GameVfsError>
     where
         F: FnMut(&ResRef, &[u8], ResourceOrigin),
     {
@@ -1144,12 +1222,15 @@ impl GameVfs {
         primary_type: ResourceType,
         companion_type: ResourceType,
         mut callback: F,
-    ) -> Result<(), GameVfsError>
+    ) -> Result<Vec<ResolutionDefect>, GameVfsError>
     where
         F: FnMut(&ResRef, &[u8], Option<&[u8]>, ResourceOrigin),
     {
         let companion_code = ResourceTypeCode::from(companion_type);
-        self.walk_tiers(
+        // The companion lookup is a second walk per primary, so it needs its
+        // own sink; walk_tiers cannot lend out the one it is filling.
+        let mut companion_defects = Vec::new();
+        let mut defects = self.walk_tiers(
             primary_type,
             WalkMode::Resolved,
             |resref, data, origin, module_ctx| {
@@ -1157,11 +1238,14 @@ impl GameVfs {
                     resref,
                     companion_code,
                     module_ctx.or(self.active_module.as_ref()),
+                    &mut companion_defects,
                 );
                 let companion_data = companion.as_ref().map(|r| r.data.as_ref());
                 callback(resref, data, companion_data, origin);
             },
-        )
+        )?;
+        defects.append(&mut companion_defects);
+        Ok(defects)
     }
 
     /// Shared tier walk for [`Self::for_each_resource`],
@@ -1183,13 +1267,14 @@ impl GameVfs {
         resource_type: ResourceType,
         mode: WalkMode,
         mut callback: F,
-    ) -> Result<(), GameVfsError>
+    ) -> Result<Vec<ResolutionDefect>, GameVfsError>
     where
         F: FnMut(&ResRef, &[u8], ResourceOrigin, Option<&CompositeModule>),
     {
         use std::collections::HashSet;
         let type_code = ResourceTypeCode::from(resource_type);
         let mut seen: HashSet<ResRef> = HashSet::new();
+        let mut defects: Vec<ResolutionDefect> = Vec::new();
 
         // Tier 0: the mounted save, walked in the same order the resolution
         // path checks it so enumeration reports exactly what `resolve` would
@@ -1212,7 +1297,12 @@ impl GameVfs {
                                         error = %error,
                                         "skipping unreadable saved module resource"
                                     );
-                                    let _ = &error;
+                                    defects.push(ResolutionDefect {
+                                        resref: Some(entry.resref),
+                                        resource_type: type_code,
+                                        tier: DefectTier::SaveModule,
+                                        reason: error.to_string(),
+                                    });
                                     continue;
                                 }
                             };
@@ -1242,7 +1332,12 @@ impl GameVfs {
                     Ok(data) => data,
                     Err(error) => {
                         trace_warn!(error = %error, "skipping unreadable save resource");
-                        let _ = &error;
+                        defects.push(ResolutionDefect {
+                            resref: Some(entry.resref),
+                            resource_type: type_code,
+                            tier: DefectTier::Save,
+                            reason: error.to_string(),
+                        });
                         continue;
                     }
                 };
@@ -1309,7 +1404,12 @@ impl GameVfs {
                     Ok(item) => item,
                     Err(error) => {
                         trace_warn!(error = %error, "skipping unreadable module resource");
-                        let _ = &error;
+                        defects.push(ResolutionDefect {
+                            resref: None,
+                            resource_type: type_code,
+                            tier: DefectTier::Module,
+                            reason: error.to_string(),
+                        });
                         continue;
                     }
                 };
@@ -1353,7 +1453,12 @@ impl GameVfs {
                         Ok(item) => item,
                         Err(error) => {
                             trace_warn!(error = %error, "skipping unreadable module resource");
-                            let _ = &error;
+                            defects.push(ResolutionDefect {
+                                resref: None,
+                                resource_type: type_code,
+                                tier: DefectTier::TransientModule,
+                                reason: error.to_string(),
+                            });
                             continue;
                         }
                     };
@@ -1395,7 +1500,12 @@ impl GameVfs {
                             error = %err,
                             "chitin enumeration: BIF seek failed, skipping"
                         );
-                        let _ = err;
+                        defects.push(ResolutionDefect {
+                            resref: Some(entry.resref),
+                            resource_type: type_code,
+                            tier: DefectTier::Chitin,
+                            reason: err.to_string(),
+                        });
                         continue;
                     }
                 };
@@ -1412,7 +1522,7 @@ impl GameVfs {
             }
         }
 
-        Ok(())
+        Ok(defects)
     }
 
     /// Resolves one resource using tier precedence.
@@ -1424,7 +1534,34 @@ impl GameVfs {
         resref: &ResRef,
         resource_type: ResourceTypeCode,
     ) -> Option<GameVfsResult<'_>> {
-        self.resolve_with_module_override(resref, resource_type, self.active_module.as_ref())
+        self.resolve_reporting(resref, resource_type).hit
+    }
+
+    /// Resolves, and reports any tier that held the resource and could not
+    /// read it.
+    ///
+    /// [`Self::resolve`] answers `None` both for a resource nothing has and for
+    /// one every holder failed to read. Those want opposite responses from a
+    /// caller: the first means the install does not ship the thing, the second
+    /// means it ships it and the entry is damaged. Use this where that
+    /// difference matters, and [`Self::resolve`] where it does not.
+    ///
+    /// A defect list is not an error. The walk still falls through to lower
+    /// tiers after a failure, so a `Some` hit alongside a non-empty
+    /// [`Resolution::defects`] means a damaged install answered anyway.
+    pub fn resolve_reporting(
+        &self,
+        resref: &ResRef,
+        resource_type: ResourceTypeCode,
+    ) -> Resolution<'_> {
+        let mut defects = Vec::new();
+        let hit = self.resolve_with_module_override(
+            resref,
+            resource_type,
+            self.active_module.as_ref(),
+            &mut defects,
+        );
+        Resolution { hit, defects }
     }
 
     /// Tier walk with a substitutable module tier.
@@ -1440,7 +1577,16 @@ impl GameVfs {
         resref: &ResRef,
         resource_type: ResourceTypeCode,
         module: Option<&'a CompositeModule>,
+        defects: &mut Vec<ResolutionDefect>,
     ) -> Option<GameVfsResult<'a>> {
+        let mut note = |tier: DefectTier, error: &dyn std::fmt::Display| {
+            defects.push(ResolutionDefect {
+                resref: Some(*resref),
+                resource_type,
+                tier,
+                reason: error.to_string(),
+            });
+        };
         // Tier 0: the mounted save. Saved state is the player's actual world,
         // so it outranks everything the install ships.
         if let Some(save) = &self.save {
@@ -1476,7 +1622,7 @@ impl GameVfs {
                                     error = %error,
                                     "saved module resource unreadable; falling through"
                                 );
-                                let _ = &error;
+                                note(DefectTier::SaveModule, &error);
                             }
                         }
                     }
@@ -1499,7 +1645,7 @@ impl GameVfs {
                 Ok(None) => {}
                 Err(error) => {
                     trace_warn!(error = %error, "save resource unreadable; falling through");
-                    let _ = &error;
+                    note(DefectTier::Save, &error);
                 }
             }
         }
@@ -1561,7 +1707,7 @@ impl GameVfs {
                 Ok(None) => {}
                 Err(error) => {
                     trace_warn!(error = %error, "module resource unreadable; falling through");
-                    let _ = &error;
+                    note(DefectTier::Module, &error);
                 }
             }
         }
@@ -1597,7 +1743,11 @@ impl GameVfs {
                             error = %err,
                             "chitin BIF seek read failed, treating as miss"
                         );
-                        let _ = err;
+                        // The key table named this resource, so it exists and
+                        // the read is what failed. Discarding that leaves the
+                        // caller with the same answer as a resref no archive
+                        // has ever heard of.
+                        note(DefectTier::Chitin, &err);
                     }
                 }
             }

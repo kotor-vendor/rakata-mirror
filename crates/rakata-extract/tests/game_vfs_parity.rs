@@ -803,3 +803,92 @@ fn for_each_resource_pair_finds_companion_in_same_transient_module() -> Result<(
 
     Ok(())
 }
+
+// -- Read failures are distinguishable from absence (#88) --
+
+#[test]
+fn a_damaged_entry_is_distinguishable_from_an_absent_one() -> Result<(), Box<dyn Error>> {
+    use rakata_extract::DefectTier;
+
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+
+    let bif = temp.path().join("data").join("test.bif");
+    let intact = fs::read(&bif)?;
+    assert!(intact.len() > 20, "stub BIF is long enough to truncate");
+
+    // Control: intact, the resource resolves and reports nothing wrong. Without
+    // this the damaged assertions below would also pass against a stub that
+    // never resolved anything for an unrelated reason.
+    {
+        let healthy = GameVfs::from_game_root(temp.path())?;
+        let found = healthy.resolve_reporting(
+            &ResRef::new("module")?,
+            ResourceTypeCode::from(ResourceType::Dlg),
+        );
+        assert!(
+            found.hit.is_some(),
+            "control must resolve before truncation"
+        );
+        assert!(!found.is_damaged());
+    }
+
+    // The KEY still names `module`, so the resource exists as far as lookup is
+    // concerned. Truncating the BIF makes the payload read fail, which is the
+    // exact shape the old code discarded: present, and did not come back.
+    fs::write(&bif, &intact[..20])?;
+
+    let vfs = GameVfs::from_game_root(temp.path())?;
+    let dlg_type = ResourceTypeCode::from(ResourceType::Dlg);
+
+    let damaged = ResRef::new("module")?;
+    let absent = ResRef::new("nosuchthing")?;
+
+    // Both come back as `None`, which is the whole problem.
+    assert!(vfs.resolve(&damaged, dlg_type).is_none());
+    assert!(vfs.resolve(&absent, dlg_type).is_none());
+
+    // And they are now told apart.
+    let damaged = vfs.resolve_reporting(&damaged, dlg_type);
+    assert!(damaged.hit.is_none());
+    assert!(damaged.is_damaged(), "a failed read must be reported");
+    assert!(!damaged.is_absent());
+    assert_eq!(damaged.defects.len(), 1);
+    assert_eq!(damaged.defects[0].tier, DefectTier::Chitin);
+    assert_eq!(damaged.defects[0].resref, Some(ResRef::new("module")?));
+    assert!(!damaged.defects[0].reason.is_empty(), "reason must say why");
+
+    let absent = vfs.resolve_reporting(&absent, dlg_type);
+    assert!(absent.hit.is_none());
+    assert!(absent.is_absent(), "nothing held it and nothing failed");
+    assert!(!absent.is_damaged());
+    assert!(absent.defects.is_empty());
+
+    Ok(())
+}
+
+#[test]
+fn enumeration_reports_the_same_defects_the_resolve_walk_does() -> Result<(), Box<dyn Error>> {
+    use rakata_extract::DefectTier;
+
+    let temp = TempDir::new()?;
+    write_stub_install(temp.path())?;
+
+    let bif = temp.path().join("data").join("test.bif");
+    let intact = fs::read(&bif)?;
+    fs::write(&bif, &intact[..20])?;
+
+    let vfs = GameVfs::from_game_root(temp.path())?;
+
+    // The two walks are separate hardcoded tier ladders. Asserting only the
+    // resolve side would let enumeration keep swallowing errors silently, which
+    // is how the tier order drifted before.
+    let mut yielded = 0usize;
+    let defects = vfs.for_each_resource(ResourceType::Dlg, |_r, _d, _o| yielded += 1)?;
+
+    assert_eq!(yielded, 0, "the only DLG is unreadable, so none is yielded");
+    assert_eq!(defects.len(), 1);
+    assert_eq!(defects[0].tier, DefectTier::Chitin);
+
+    Ok(())
+}

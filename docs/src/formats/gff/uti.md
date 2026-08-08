@@ -70,6 +70,27 @@ A `ModelVariation` of `0` is forced to `1` on load, so an item always has visibl
 
 The item's `body_var` member is populated from `baseitems.2da` instead, in the `model_type == 1` block that also gates `TextureVar`, and that overwrites whatever a `.uti` supplies. `TextureVar` is bypassed entirely unless the base type is model type 1.
 
+#### The `baseitems.2da` columns, and when they are read
+
+**None of them are read while a `.uti` loads.** `CSWBaseItemArray::Load` (`0x005b31d0`) reads the whole table into a cache once at startup, and `CSWSItem::LoadDataFromGff` (`0x0055fcd0`) consults that cache. So a `baseitems.2da` shipped by a mod takes effect at launch rather than per item.
+
+| Column | Supplies |
+|---|---|
+| `ModelType` | The model type the page calls `model_type`. Same name exactly. |
+| `EquipableSlots` | Which slots the item can occupy. |
+| `BodyVar` | The `body_var` the item ends up with, applied only under `model_type == 1`. |
+| `BaseAC` | The item's `base_ac`, also gated on `model_type == 1`; forced to `0` otherwise. |
+
+`BodyVar` is a string column rather than an integer. The cache loader uppercases it, and where the value is a single letter `A` through `J` it becomes that letter's offset from `A`, plus one. Anything else defaults to `1`. All of that happens in the cache loader, not at read time.
+
+*Provenance: traced, per call site.*
+
+> [!NOTE]
+> **Two columns could be the "weapon class", and nothing settles which**
+> `WeaponType` and `WeaponWield` are both INT columns and both cached independently. No consumer was found that maps either to what this page has informally called weapon class, and `CheckProficiencies` (`0x00510e30`) uses a separately cached required-feat array rather than either of them. Picking between them is a naming decision rather than an open trace.
+>
+> The column behind the container gate above is a separate matter: it has not been traced, so `ItemList` is documented by what gates it rather than by which column does the gating.
+
 #### `Dropable` and `Pickpocketable` cannot carry their constructed value
 
 `Dropable` sets bit 3 of the item's flag word and `Pickpocketable` sets bit 4.
@@ -308,7 +329,7 @@ Implemented under `rakata_lint::rules::uti`.
 
 Implemented under `rakata_lint::rules::uti_range`.
 
-6. **UTI-006 (Base Item Bounds):** Errors when `BaseItem` does not resolve to a row in `baseitems.2da` (or is negative); the engine indexes the table directly to look up model type, equip slot, and weapon class -- an invalid id either crashes the load or produces a corrupt item.
+6. **UTI-006 (Base Item Bounds):** Errors when `BaseItem` does not resolve to a row in `baseitems.2da` (or is negative); the engine indexes [the cached table](#the-baseitems2da-columns-and-when-they-are-read) directly for `ModelType`, `EquipableSlots`, `BodyVar` and `BaseAC` -- an invalid id either crashes the load or produces a corrupt item.
 7. **UTI-007 (Valid Capability Bounds):** Errors per `PropertiesList` entry when `PropertyName` does not resolve to a row in `itempropdef.2da`, or when `Subtype` does not resolve to a row in the per-property `iprp_*.2da` named by `itempropdef[PropertyName].SubTypeResRef` (skipped when the row has no `SubTypeResRef`, i.e. the property kind has no subtype dimension). `UpgradeType` and `UsesPerDay` use the engine's `0xFF` "not set" sentinel; both the absent-field and explicit-`0xFF` forms decode as "not set" and the rule does not flag either.
 
 ### Pending

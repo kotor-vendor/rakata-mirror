@@ -58,6 +58,24 @@ The block table is worth reading before the field map because the header run is 
 
 The text form (`V2.0`) carries the same logical table with none of this machinery: no offset matrix and no shared string table, just whitespace-separated cells, with `****` standing in for an empty one.
 
+## Two ways a text cell comes out blank, and they differ
+
+`V2.0` has two conventions that both leave a cell looking empty, and **they resolve to different values.** Conflating them writes the wrong content into short rows.
+
+**An explicit `****` becomes the empty string.** The row-parsing loop checks each raw token for that literal and stores `""` for the cell. This runs unconditionally and consults nothing else.
+
+**A row that runs out of tokens gets the table's default.** Where a row carries fewer tab-separated fields than the table has columns, every trailing cell it never supplied is filled with the value from the file's `DEFAULT:` block. That is the whole of what `DEFAULT:` governs.
+
+So `****` and a short row are not two spellings of one idea. One says "empty here", the other says "whatever this table falls back to".
+
+### The `DEFAULT:` block
+
+It sits on the line after the version, before the column headers, and it is optional. The parser reads that line's first token, uppercases it, and accepts two spellings: `DEFAULT:` as a single token, or `DEFAULT` followed by a separate token beginning with `:`, which absorbs a stray space before the colon. Either match consumes one further token as the default value.
+
+A line matching neither spelling is not an error. The parser moves straight on to column headers and no default is ever set, which leaves a short row's trailing cells with nothing to fill them from.
+
+*Read from `C2DA::Load2DArray` at `0x004143b0`. **Provenance: traced**, through the tokenizing path every fresh text-format 2DA takes. A second path through the same function, gated by a flag from the resource helper, skips this logic in favour of an offset scan over an already-processed buffer; what sets that flag was not followed.*
+
 ## Engine Audits & Decompilation
 
 The following documents the engine's exact load sequence for 2D Arrays mapped from `swkotor.exe`.
@@ -68,7 +86,7 @@ The following documents the engine's exact load sequence for 2D Arrays mapped fr
 |---|---|
 | **Magic/Version Gate** | The engine first checks for the `"2DA "` signature. It then branches down a binary parsing path for `"V2.b"` or a text parsing path for `"V2.0"`. Any other version string triggers an instant load failure. |
 | **Binary Load (`V2.b`)** | The parser starts with an 8-byte skip into the file (`data_ptr = raw_data_ptr + 8`), jumping right past the header to the starting newline character. Column headers are a delimited run closed by a NUL; the delimiter itself is a tab in some copies and a NUL in others, as measured above. The cell offsets are then parsed as an array of `u16` integers (`rows × cols`) in row-major order. |
-| **Text Load (`V2.0`)** | The text parser strips whitespace and newlines, specifically hunting for `"DEFAULT:"` or `"DEFAULT"` blocks. When parsing individual cells, the literal text `"****"` is converted into an empty string `""` to signal the fallback rule. Finally, it runs `_strlwr` on all column headers to immediately convert them to lowercase -- but this never breaks a mixed-case column lookup, because [column-name resolution is case-insensitive on both load paths](../gff/uti.md#property-table-dispatch), not just on this one. |
+| **Text Load (`V2.0`)** | The text parser strips whitespace and newlines, reads an optional `DEFAULT:` block off the line after the version, then column headers, then rows. It runs `_strlwr` on all column headers to convert them to lowercase -- but this never breaks a mixed-case column lookup, because [column-name resolution is case-insensitive on both load paths](../gff/uti.md#property-table-dispatch), not just on this one. Two separate conventions produce a blank-looking cell; see below. |
 
 > [!TIP]
 > **Orphaned Size Field**: In binary row blocks, the engine steps over the 2-byte `cell_data_size` `u16` with a `+2` and neither reads nor validates it. That is a statement about the loader only; what a writer should put there is above.

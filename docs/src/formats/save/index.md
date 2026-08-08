@@ -104,7 +104,7 @@ There is no separate `.bic` reader. A standalone `Player` record rides this same
 
 ### Module inclusion
 
-`IncludeModuleInSave` gates which visited modules are written into the bundle. It reads an INT entry from `modulesave.2da` for the module and excludes it only when that row exists and is `0`. A missing row, or a `modulesave.2da` that cannot be loaded, includes the module (fail-open).
+`IncludeModuleInSave` gates which visited modules are written into the bundle. It reads the **`IncludeInSave`** column of `modulesave.2da` and excludes the module only when that row exists and the value is `0`. **The row is found by the module's name as a string, not by an integer row index.** A missing row, or a `modulesave.2da` that cannot be loaded, includes the module (fail-open).
 
 ### Orientation storage
 

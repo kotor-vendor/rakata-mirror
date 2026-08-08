@@ -46,7 +46,9 @@ The filename casing is the engine's own, and it is not uniform: `SAVEGAME.sav`, 
 
 A save is an archive of archives. Each module you visit is saved as its own ERF, and the engine bundles those per-module ERFs inside `SAVEGAME.sav`.
 
-`StoreCurrentModule` writes a module's ERF in two cases: when you save to a slot, and on every module transition, where it snapshots the module you are leaving before the next one loads. So a save holds the runtime state of *every* module you have visited, not just the current one. An `IncludeModuleInSave` gate decides which modules qualify: it reads `modulesave.2da` and excludes a module only when that table has a row for it set to `0`. A missing row, or a `modulesave.2da` that fails to load, includes the module.
+`StoreCurrentModule` writes a module's ERF in two cases: when you save to a slot, and on every module transition, where it snapshots the module you are leaving before the next one loads. So a save holds the runtime state of *every* module you have visited, not just the current one. An `IncludeModuleInSave` gate decides which modules qualify: it reads the `IncludeInSave` column of `modulesave.2da`, finding the row by the module's name as a string, and excludes a module only when that row exists and holds `0`.
+
+Fail-open holds on every failure path, traced through `CServerExoAppInternal::IncludeModuleInSave` (`0x004b2121`). A table that will not allocate, a load that fails, and a row or column that does not resolve all fall through to including the module.
 
 ### What a per-module ERF holds
 

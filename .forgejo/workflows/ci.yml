@@ -70,6 +70,14 @@ jobs:
           cd docs
           mdbook build
 
+      # linkcheck2 checks files and not fragments: it logs "fragment resolution
+      # isn't implemented" once per link, at a level a normal build does not
+      # show. So a link to a renamed heading renders as a working link that
+      # lands at the top of the page, and nothing anywhere says otherwise.
+      # Runs after the book build because it reads the emitted anchor ids.
+      - name: Check Documentation Fragment Links
+        run: python3 .forgejo/scripts/check-fragments.py
+
       - name: Build Rustdocs
         run: cargo doc --no-deps --workspace
 

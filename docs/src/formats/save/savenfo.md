@@ -16,7 +16,7 @@ A flat GFF of scalar fields, no lists (autosaves add one nested struct). The **S
 
 | Field | Type | Meaning | Save type |
 |---|---|---|---|
-| `SAVEGAMENAME` | CExoString | Display name of the save. | manual |
+| `SAVEGAMENAME` | CExoString | Display name of the save, capped at 16 characters. Empty where the player never typed one; see below. | manual |
 | `AREANAME` | CExoString | Localized display name of the current area. | both |
 | `LASTMODULE` | CExoString | Resref of the module the engine restores first. | both |
 | `TIMEPLAYED` | DWORD | Running play time, in seconds. | both |
@@ -30,6 +30,20 @@ A flat GFF of scalar fields, no lists (autosaves add one nested struct). The **S
 | `REBOOTAUTOSAVE` | BYTE | Read by the load menu's slot parser, but no write site exists anywhere in this build; see the note below. | none (dead on PC) |
 | `SCREENSHOT` | CExoString | Loading-screen resref (`load_<module>`) used as the slot preview, in place of a `Screen.tga`. | autosave |
 | `AUTOSAVEPARAMS` | Struct | Pending move-to-module state; see [AUTOSAVEPARAMS Fields](#autosaveparams-fields) below. | autosave |
+
+### `SAVEGAMENAME` is one of two labels, and it is usually empty
+
+The load menu shows a slot label of its own, `Game <n>`, and shows `SAVEGAMENAME` underneath it. **They are two independent lines, not a value and a fallback**, which is why an unnamed save is still usable in the menu and why the field being empty is the ordinary case rather than a defect.
+
+The engine writes that same slot label into the save folder's own name. A manual save's folder reads `NNNNNN - Game<n>`, where `<n>` is the slot number less one, the reserved slots `000000` and `000001` taking the two below it.
+
+So the suffix carries nothing the slot number does not. A folder whose suffix disagrees with its number was renamed by something other than the game.
+
+**A writer should cap the name at 16 characters.** Typing a longer one into the game truncates it there, and no name in either save corpus exceeds it.
+
+Nothing enforces the cap on the file side, so a tool that writes more produces a name the engine would never have written.
+
+*Measured across a full manual-save corpus plus a modded playthrough's saves and the four committed fixtures. **Provenance: measured**, and the two-line display is the game's own behaviour rather than a trace.*
 
 ## Engine Audits & Decompilation
 

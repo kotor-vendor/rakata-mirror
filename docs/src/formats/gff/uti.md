@@ -46,7 +46,7 @@ The engine processes an Item structurally across multi-pass capabilities mapping
 |---|---|
 | **Description Cross-Swap** | If either `Description` or `DescIdentified` is missing, the engine duplicates the provided string into the missing one. |
 | **Charge Fallback Chaining** | `MaxCharges` has no default of its own. When missing it reuses whatever `Charges` just resolved to -- its own value, or the constant `50` if `Charges` was absent too -- rather than the item's prior max-charges. |
-| **Container Contents Gating** | An item's nested `ItemList` is read and written only where the `baseitems.2da` row marks the base item a container. A non-container never has it looked for; a container missing it loads with an empty inner inventory. |
+| **Container Contents Gating** | **Provenance: traced.** An item's nested `ItemList` is read and written only where the base item's `Container` column is non-zero. A non-container never has it looked for; a container missing it loads with an empty inner inventory. Both directions use the same gate, [below](#the-baseitems2da-columns-and-when-they-are-read). |
 | **Dead Placement Fields** | `SaveItem` unconditionally writes `XPosition`/`YPosition`/`ZPosition` and `XOrientation`/`YOrientation`/`ZOrientation` for every item everywhere. Only `CSWSArea::LoadItems` reads them back; creature inventories, stores, the party stash and nested containers write them and never look again. |
 | **Cost Generation Fallback** | The `Cost` integer in the file is dead data. `GetCost()` computes value from the item's properties instead. See below for what a writer should do with it. |
 | **Property Capabilities** | Properties split into active and passive tables at load. `PropertyName` `10`, `37`, `46` or `53` hooks as a usable player ability; every other value is applied as a passive stat modifier. |
@@ -88,10 +88,15 @@ The item's `body_var` member is populated from `baseitems.2da` instead, in the `
 | `EquipableSlots` | Which slots the item can occupy. |
 | `BodyVar` | The `body_var` the item ends up with, applied only under `model_type == 1`. |
 | `BaseAC` | The item's `base_ac`, also gated on `model_type == 1`; forced to `0` otherwise. |
+| `Container` | Whether the item holds a nested `ItemList`. A dedicated column, not derived from `ModelType` or an `EquipableSlots` mask. |
 
 `BodyVar` is a string column rather than an integer. The cache loader uppercases it, and where the value is a single letter `A` through `J` it becomes that letter's offset from `A`, plus one. Anything else defaults to `1`. All of that happens in the cache loader, not at read time.
 
-*Provenance: traced, per call site.*
+**`Container` gates on non-zero rather than on a particular value.** Both consumers test the cached field the same way, so any non-zero entry turns the behaviour on. What values a shipped `baseitems.2da` actually puts there, and whether the column is a strict `0`/`1` or something looser the test happens to accept, is a corpus question nobody has asked.
+
+**The read and write gates are the same condition, and that is a result rather than an assumption.** `CSWSItem::LoadDataFromGff` consults the cache and hands off to `ReadContainerItemsFromGff` (`0x0055f0f0`) where `Container` is non-zero; `CSWSItem::SaveItem` (`0x0055ccd0`) makes the identical test off the identical lookup before handing off to `SaveContainerItems` (`0x0055cfa0`). They were checked against each other because a divergence would have meant an item could be written carrying contents its own loader then silently drops. There is no divergence.
+
+*Provenance: traced, per call site. The list transfer behind either handoff was not followed; the question was the gate.*
 
 > [!NOTE]
 > **Two columns could be the "weapon class", and nothing settles which**

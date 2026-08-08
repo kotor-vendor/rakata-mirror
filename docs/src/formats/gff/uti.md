@@ -341,13 +341,17 @@ Implemented under `rakata_lint::rules::uti`.
 3. **UTI-003 (Dead Body Overrides):** Informs when `BodyVariation` is set; the engine queries `baseitems.2da` instead.
 4. **UTI-004 (Toolset-Only Fields):** Informs when any of `TemplateResRef`, `Comment`, `PaletteID`, or `UpgradeLevel` are set; never read by the K1 engine.
 5. **UTI-005 (Conditional TextureVar):** Informs when `TextureVar` is set; only evaluated if the base item's 2DA `model_type` is exactly 1.
+6. **UTI-008 (Partially-Specified Property):** Errors per `PropertiesList` entry that carries at least one field but omits any of the [seven gated scalars](#propertieslist-scalars-six-of-seven-default-to-uninitialized-memory-not-zero). Each omitted member keeps whatever the heap held, so the value the engine uses is not in the file, is not any particular number, and need not repeat between loads. Distinct from `SCHEMA-002`, which also fires here and reports the omission rather than the consequence.
+7. **UTI-009 (Empty Property Entry):** Errors per `PropertiesList` entry whose struct carries no fields at all. The counting pass includes it when sizing the property array and the populate pass then skips it, so the slot is left as uninitialized memory instead of the entry being dropped.
+
+Both read the raw GFF tree rather than the typed view, because both trigger on absent labels and a typed `UtiProperty` has already had values substituted. Neither fires on any `PropertiesList` entry in a retail install's items: the toolset that wrote them always fills the fields in, which is why a hand-edited or generated file is the only way to reach either.
 
 ### Phase 2 (range / 2DA, requires `LintContext`)
 
 Implemented under `rakata_lint::rules::uti_range`.
 
-6. **UTI-006 (Base Item Bounds):** Errors when `BaseItem` does not resolve to a row in `baseitems.2da` (or is negative); the engine indexes [the cached table](#the-baseitems2da-columns-and-when-they-are-read) directly for `ModelType`, `EquipableSlots`, `BodyVar` and `BaseAC` -- an invalid id either crashes the load or produces a corrupt item.
-7. **UTI-007 (Valid Capability Bounds):** Errors per `PropertiesList` entry when `PropertyName` does not resolve to a row in `itempropdef.2da`, or when `Subtype` does not resolve to a row in the per-property `iprp_*.2da` named by `itempropdef[PropertyName].SubTypeResRef` (skipped when the row has no `SubTypeResRef`, i.e. the property kind has no subtype dimension). `UpgradeType` and `UsesPerDay` use the engine's `0xFF` "not set" sentinel; both the absent-field and explicit-`0xFF` forms decode as "not set" and the rule does not flag either.
+8. **UTI-006 (Base Item Bounds):** Errors when `BaseItem` does not resolve to a row in `baseitems.2da` (or is negative); the engine indexes [the cached table](#the-baseitems2da-columns-and-when-they-are-read) directly for `ModelType`, `EquipableSlots`, `BodyVar` and `BaseAC` -- an invalid id either crashes the load or produces a corrupt item.
+9. **UTI-007 (Valid Capability Bounds):** Errors per `PropertiesList` entry when `PropertyName` does not resolve to a row in `itempropdef.2da`, or when `Subtype` does not resolve to a row in the per-property `iprp_*.2da` named by `itempropdef[PropertyName].SubTypeResRef` (skipped when the row has no `SubTypeResRef`, i.e. the property kind has no subtype dimension). `UpgradeType` and `UsesPerDay` use the engine's `0xFF` "not set" sentinel; both the absent-field and explicit-`0xFF` forms decode as "not set" and the rule does not flag either.
 
 ### Pending
 

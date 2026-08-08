@@ -107,7 +107,7 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
         }
     } else if &gff.file_type == b"UTI " {
         if let Ok(uti) = Uti::from_gff(gff) {
-            diagnostics.extend(rules::uti::lint(&uti));
+            diagnostics.extend(rules::uti::lint(&uti, &gff.root));
         }
     } else if &gff.file_type == b"GIT " {
         if let Ok(git) = Git::from_gff(gff) {
@@ -217,6 +217,48 @@ mod tests {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/test.utw"
     ));
+
+    const TEST_UTI: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/test.uti"
+    ));
+
+    /// The UTI property rules read the raw tree, which `lint` has to hand them
+    /// separately from the typed view. Their own unit tests call the rule
+    /// directly and so cannot tell whether that wiring exists, which is what
+    /// this covers.
+    #[test]
+    fn uti_property_rules_are_reachable_through_lint() {
+        use rakata_formats::{GffStruct, GffValue};
+
+        let mut gff = read_gff_from_bytes(TEST_UTI).expect("fixture parses");
+        assert!(
+            !lint(&gff)
+                .iter()
+                .any(|d| d.rule_id == "UTI-008" || d.rule_id == "UTI-009"),
+            "the fixture is well-formed, so neither rule should fire on it"
+        );
+
+        // One empty entry and one carrying a single gated scalar: one trigger
+        // for each rule, arriving through the public entry point. The existing
+        // list is dropped first, because `field` returns the first match and
+        // appending a second would leave the rule reading the fixture's own.
+        gff.root
+            .fields
+            .retain(|f| f.label.as_str() != "PropertiesList");
+        gff.root.push_field(
+            "PropertiesList",
+            GffValue::List(vec![GffStruct::new(0), {
+                let mut partial = GffStruct::new(0);
+                partial.push_field("PropertyName", GffValue::UInt16(1));
+                partial
+            }]),
+        );
+
+        let ids: Vec<&str> = lint(&gff).iter().map(|d| d.rule_id).collect();
+        assert!(ids.contains(&"UTI-009"), "got {ids:?}");
+        assert!(ids.contains(&"UTI-008"), "got {ids:?}");
+    }
 
     #[test]
     fn lint_with_context_matches_lint_for_unsupported_phase2_fixtures() {

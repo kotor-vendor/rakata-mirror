@@ -1,7 +1,31 @@
-//! Higher-level typed wrappers around GFF-backed game resources.
+//! Typed views over the game's blueprint and template resources.
 //!
-//! This crate hosts strongly typed structures such as `ARE`, `UTC`, and
-//! related conversion helpers.
+//! KotOR stores most of its non-asset content in [GFF](rakata_formats::Gff),
+//! a generic labelled-tree container. The files in this crate are the formats
+//! built on it: creatures, doors, items, placeables, triggers, waypoints,
+//! sounds, merchants, areas, dialogue, factions and module info. A typed view
+//! reads one of those trees and presents its contents as named Rust fields, so
+//! a caller works with `creature.hp` rather than looking up the label
+//! `HitPoints` and unwrapping a `GffValue`.
+//!
+//! ## A typed view is a projection, not a copy
+//!
+//! **A typed view models a field only where the engine reads it at that path.**
+//! Fields the engine never looks at are deliberately absent, even when vanilla
+//! files carry them. The consequence is the thing to know before choosing
+//! between this crate and the raw container:
+//!
+//! **`from_gff` followed by `to_gff` does not round-trip byte for byte.**
+//! Anything the view does not model is dropped, because the view has nowhere to
+//! keep it. That is intended rather than a limitation to work around: the point
+//! of a typed view is to say what the engine reads, and silently carrying
+//! unmodelled data would make it a worse answer to that question.
+//!
+//! So pick by what the job needs. **Reading or editing engine-meaningful
+//! fields**, which is validation, inspection and most editing, is what these
+//! types are for. **Preserving a file exactly**, which is byte-faithful
+//! round-tripping and diffing against an original, means holding the
+//! [`Gff`](rakata_formats::Gff) tree and editing that.
 //!
 //! ## Clone discipline in `to_gff()` methods
 //!

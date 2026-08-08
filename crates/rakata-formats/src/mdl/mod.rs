@@ -558,14 +558,14 @@ pub(crate) mod mesh_offsets {
     /// Per-vertex stride in MDX data (u32).
     ///
     /// At MdlNodeTriMesh absolute +0x14C, mesh extra offset +0xFC.
-    /// Verified via `ResetTriMeshParts`: `field34_0x14c * vertex_count`
-    /// computes total vertex data size.
+    /// Verified via `ResetTriMeshParts`, which multiplies this by the vertex
+    /// count to size the whole vertex block.
     pub const VERTEX_STRUCT_SIZE: usize = 0xFC;
 
     /// Number of vertices (u16).
     ///
     /// At MdlNodeTriMesh absolute +0x180, mesh extra offset +0x130.
-    /// Verified via `ResetTriMeshParts`: `field47_0x180` cast to `(short)`.
+    /// Verified via `ResetTriMeshParts`, which narrows the read to 16 bits.
     pub const VERTEX_COUNT: usize = 0x130;
 
     /// Number of UV texture channels (u16). Extra +0x132.
@@ -606,9 +606,10 @@ pub(crate) mod mesh_offsets {
     /// Content-relative pointer to position-only vertex data (u32, relocated).
     ///
     /// At MdlNodeTriMesh absolute +0x198, mesh extra offset +0x148.
-    /// Verified via `ResetTriMeshParts`: `field60_0x198` relocated as
-    /// `param_2 + offset` where `param_2` is the MDL content base pointer
-    /// (NOT the MDX base pointer, which is unused and freed after Reset).
+    /// Verified via `ResetTriMeshParts`, which relocates it against the MDL
+    /// content base pointer and **not** the MDX base. The MDX base is unused
+    /// and freed once the reset completes, so resolving this offset against it
+    /// reads the wrong buffer.
     ///
     /// Points to `vertex_count * 12` bytes (3x f32 position data) within the
     /// MDL content blob. This is the embedded vertex position array, always

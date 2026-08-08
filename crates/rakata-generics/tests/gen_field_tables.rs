@@ -217,15 +217,27 @@ fn cited(
 /// beside the one this table is included into, so a bare filename resolves.
 /// The exception is spelled out rather than guessed at from the stem.
 fn link_page(citation: &str) -> String {
-    let Some((page, rest)) = citation.split_once(": ") else {
+    let Some((target, rest)) = citation.split_once(": ") else {
         return citation.to_owned();
     };
-    if !page.ends_with(".md") || page.contains(' ') {
+    // A citation may name a section as `page.md#anchor`. The anchor rides into
+    // the href so the docs build validates it: a heading renamed out from under
+    // a citation then fails the fragment check by name, which is the only part
+    // of "somebody read that section" a machine can confirm.
+    let (page, anchor) = match target.split_once('#') {
+        Some((page, anchor)) => (page, Some(anchor)),
+        None => (target, None),
+    };
+    if !page.ends_with(".md") || target.contains(' ') {
         return citation.to_owned();
     }
-    let href = match page {
+    let path = match page {
         "minigame_deep_dive.md" => "../../internals/minigame_deep_dive.md",
         sibling => sibling,
+    };
+    let href = match anchor {
+        Some(anchor) => format!("{path}#{anchor}"),
+        None => path.to_owned(),
     };
     format!("[{page}]({href}): {rest}")
 }

@@ -66,10 +66,10 @@ Whether the engine reads these has not been established, which is not the same a
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 
-1. [ute.md](ute.md): Tag is not among the fields the constructor table names, and the page's carry-over statement covers the scalars it tabulates rather than this one
+1. [ute.md](ute.md#absent-field-defaults): Tag is not among the fields the constructor table names, and the page's carry-over statement covers the scalars it tabulates rather than this one
 2. [ute.md](ute.md): every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held
 3. [ute.md](ute.md): every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held; Active is the one boolean on this struct that constructs to nonzero
-4. [ute.md](ute.md): shares the reader's carry-over idiom, so the value is whatever the constructor left; the page names the constructed value for the fields it tabulates and not for this one
+4. [ute.md](ute.md#absent-field-defaults): shares the reader's carry-over idiom, so the value is whatever the constructor left; the page names the constructed value for the fields it tabulates and not for this one
 5. [ute.md](ute.md): each coordinate is read against its own current value and the assembled vector is passed through SetPosition again, so an absent position carries over the origin and is then re-stamped onto it
 6. [ute.md](ute.md): the five script slots are read in order with the identical carry-over mechanism, all from an empty constructed resref
 7. [ute.md](ute.md): the constructor table gives this member's value, and all twelve are absent from every one of the 133 vanilla .ute files, so these constructed defaults are what every shipped encounter runs on

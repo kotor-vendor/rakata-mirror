@@ -257,10 +257,10 @@ Whether the engine reads these has not been established, which is not the same a
 15. [are.md](are.md): MapZoom evaluates to a default scaling scalar of 1, not 0
 16. [are.md](are.md): resolves to 0 either way the type check goes; only reached when MapResX is nonzero
 17. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): the MiniGame struct configures an optional subsystem gated on its own Type field, so an omitted struct builds no minigame rather than resolving a value
-18. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value
+18. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower): the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value
 19. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): Invince_Period defaults to 0.0 and is applied whenever the read value is >= 0.0, which is trivially true
 20. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): Bump_Damage defaults to 0, written unconditionally with no gate
-21. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): Num_Loops passes a default sentinel of -10 unconditionally into a virtual setter whose own absence handling was not traced further
+21. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower): Num_Loops passes a default sentinel of -10 unconditionally into a virtual setter whose own absence handling was not traced further
 22. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value
 23. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): LoadSounds reads Engine and Death, both defaulting to empty CResRef and always written
 24. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): BankID is read with a default of 0xffffffff if absent, and the build gate checks the resolved value against that same literal
@@ -268,7 +268,7 @@ Whether the engine reads these has not been established, which is not the same a
 26. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created
 27. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): default empty, read unconditionally once Target_Type has succeeded
 28. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): Fire_Sound defaults empty and is read unconditionally after the Bullet struct completes
-29. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): the movement table gives Minimum_Speed a default sentinel of -1.0 applied only if >= 0.0, so the gate fails and the constructed value stands; the page does not name it
+29. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md#movement-and-track-geometry-player-only): the movement table gives Minimum_Speed a default sentinel of -1.0 applied only if >= 0.0, so the gate fails and the constructed value stands; the page does not name it
 30. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): Maximum_Speed defaults to 100.0, applied only if >= 0.0, which is effectively always
 31. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): the raw Accel_Secs field is never stored; only the acceleration derived from it and the speed pair is kept
 32. [minigame_deep_dive.md](../../internals/minigame_deep_dive.md): the tunnel bounds default to 0.0 each, written unconditionally with no carry-over gate

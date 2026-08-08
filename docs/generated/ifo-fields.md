@@ -91,11 +91,11 @@ Whether the engine reads these has not been established, which is not the same a
 9. [ifo.md](ifo.md): all five id counters read with a literal 0 default when absent, not carried over; this one writes a genuine global symbol rather than a per-module field
 10. [ifo.md](ifo.md): all five id counters read with a literal 0 default when absent, not carried over, and they write into the engine's shared allocator rather than the module
 11. [ifo.md](ifo.md): every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward
-12. [ifo.md](ifo.md): no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over
-13. [ifo.md](ifo.md): no list in this format drops a partially-specified entry, and the page gives each entry field's literal without stating what an omitted list itself leaves behind
+12. [ifo.md](ifo.md#save-only-state): no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over
+13. [ifo.md](ifo.md#save-only-state): no list in this format drops a partially-specified entry, and the page gives each entry field's literal without stating what an omitted list itself leaves behind
 14. [ifo.md](ifo.md): the loader takes element 0 and reads Area_Name directly with an unconditional empty-ResRef default
 15. [ifo.md](ifo.md): the ObjectId inside Mod_Area_list defaults to 0x7F000000 when absent, the same engine-wide default used everywhere else ObjectId is read
-16. [ifo.md](ifo.md): no list in this format drops a partially-specified entry, and an omitted list yields no roster rather than a value
-17. [ifo.md](ifo.md): no list in this format drops a partially-specified entry, and an omitted list installs no custom tokens rather than resolving a value
+16. [ifo.md](ifo.md#save-only-state): no list in this format drops a partially-specified entry, and an omitted list yields no roster rather than a value
+17. [ifo.md](ifo.md#save-only-state): no list in this format drops a partially-specified entry, and an omitted list installs no custom tokens rather than resolving a value
 18. [ifo.md](ifo.md): a distinct nested struct holding two capped lists, BitArray at three entries and ByteArray at eight, so its absence is structural
 19. [ifo.md](ifo.md): read inside the is_save_game block, and an omitted table simply supplies no variables rather than resolving a value

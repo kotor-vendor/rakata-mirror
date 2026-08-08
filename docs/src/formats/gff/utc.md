@@ -49,6 +49,8 @@ The following documents the engine's exact load sequence and field requirements 
 > That is identical on the blueprint path and the save-instance path, since both call the same `ReadStatsFromGff` and nothing in it distinguishes the callers.
 >
 > **`SaveStats` still writes both out on every save.** So whatever a creature's tail or wings hold in a save file is discarded the moment it loads back in.
+>
+> For what a writer should do with them, see [fields the engine never reads](../../internals/unread_fields.md#utc-tail-and-wings). Dropping them from a blueprint costs nothing; a save writer matching the engine's own output writes them as `0`.
 
 ### Rules the engine enforces
 The engine strictly validates parameters when loading a `.utc` file. Improper formatting will trigger some of KOTOR's most notorious game crashes.

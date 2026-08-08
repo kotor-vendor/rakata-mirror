@@ -200,6 +200,8 @@ So a GIT-level `EnvAudio` value has zero engine consumers, full stop. It's plaus
 
 Worth pairing with a corpus figure, because the dead copy is not a rarity a reader can dismiss: **every door placement in a full install carries a `Tag` holding a real, non-empty value**. It is not stale padding on a few assets, it is a field the toolset writes on every placement and the engine reads on none of them, which is exactly what makes it a trap rather than clutter.
 
+**Keep writing it anyway.** A placement's own `Tag` is dead exactly when the placement is templated and live when it is not, so this is a conditional rather than a field a writer may drop outright. Even where it is dead it is the only per-placement identifier anything outside the engine has, which is why [fields the engine never reads](../../internals/unread_fields.md#git-tag-on-a-templated-placement) records it as the highest-cost drop on that page.
+
 So there's no engine-side protection anywhere against two placements that share one blueprint ending up with the same `Tag` -- for any templated object type, not just doors. Vanilla avoids the collision purely by authoring convention (effectively one blueprint per placed instance), the same workaround already documented for doors. A lint rule for this should be written generically across every templating GIT object type, not scoped to doors.
 
 ### Specialized Struct Parsings

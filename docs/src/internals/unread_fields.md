@@ -81,6 +81,40 @@ The recommendation is therefore to **preserve them on round trip and not to inve
 
 The `IsChild` and `LinkComment` pairing is the one genuinely open question here, and it is not one the executable can answer. Neither field is reachable from it, so the relationship lives in the authoring toolchain rather than the runtime, and settling it would mean finding the toolset rather than reading more of the game.
 
+## UTC: `Tail` and `Wings`
+
+`ReadStatsFromGff` carries no read for either label. It assigns `0` to both members flat and unconditionally, overwriting whatever the object held and whatever the file said. Both the blueprint path and the save-instance path call that same function, and nothing in it distinguishes its callers, so this is not a template-only or save-only behaviour.
+
+**The strong claim here comes from the overwrite rather than from the absence of a reader.** Even if some other subsystem read a creature's tail or wings, it would read the `0` the loader just wrote. The file's value cannot reach anything, whatever else in the binary touches those members.
+
+`SaveStats` writes both on every save regardless, so a save file's tail and wings are discarded the moment they load back.
+
+**Safe to drop?** For the engine, yes. Dropping them on a `.utc` blueprint costs nothing at all, since the loader was going to zero them anyway.
+
+For a save writer aiming to match what the engine emits, write them as `0`, because the engine does. This is the one place the two answers come apart: "the engine ignores it" and "vanilla omits it" are different claims, and here only the first holds.
+
+## UTW: `TemplateResRef`
+
+`LoadWaypoint` never reads `TemplateResRef`, not even as a discarded read that advances past the value. `LoadFromTemplate` is the only other candidate and it matters only for a waypoint a script spawns at runtime, where the resref arrives as the script's own `CreateObject()` argument rather than from the field. The label is never looked up anywhere in waypoint loading.
+
+A corpus pass over a full install found it on **every** waypoint. It is what the toolset writes each time and the engine reads never, which makes "legacy padding" too generous a description.
+
+**Safe to drop?** For the engine, yes. Waypoints resolve no template at all, so unlike a door or a placeable there is not even a blueprint the value could have pointed at, and nothing downstream loses a fallback.
+
+Against vanilla, dropping it puts a diff on every waypoint in the game. Preserve it on round trip; there is nothing to invent it from on creation, since no blueprint exists to name.
+
+## GIT: `Tag` on a templated placement
+
+**This is the page's one conditional entry, and the condition is what makes it useful.** Every templated GIT object type reads `Tag` unconditionally from whichever struct the loader is handed: the placed instance's own struct on a direct load, and the blueprint's top-level struct on a template load. The area-level dispatcher's post-template overlay covers position, orientation and geometry, and never `Tag`.
+
+So a placement's own `Tag` is dead exactly when that placement is templated, and live when it is not. Confirmed across Placeable, Trigger, Sound, Store, Encounter, Creature and Item as well as Door, so it is general engine behaviour rather than a door-specific gap. See [GIT](../formats/gff/git.md#the-blueprints-tag-always-wins).
+
+Every door placement in a full install carries a `Tag` holding a real, non-empty value. It is not stale padding on a few assets.
+
+**Safe to drop?** This one you should keep, and it has the highest cost of dropping on this page.
+
+The instance `Tag` is the only per-placement identifier anything outside the engine has. A GIT full of placements distinguished solely by position is far worse to diff, to review and to write a lint rule against. Worse, because the engine takes the blueprint's `Tag` instead, two placements sharing one blueprint end up sharing one tag at runtime, with no engine-side protection anywhere; vanilla avoids that collision purely by authoring one blueprint per placed instance. A tool that drops the instance `Tag` removes the only record of what the author meant each placement to be.
+
 ## Related
 
 - [DLG Format](../formats/gff/dlg.md) for the rest of the dialogue format, including the fields the engine very much does read.

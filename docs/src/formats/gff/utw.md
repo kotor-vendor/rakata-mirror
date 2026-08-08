@@ -81,6 +81,8 @@ The engine ignores `TemplateResRef`, `Appearance`, `PaletteID`, `Comment`, `Link
 
 **Two of those are universal rather than stale.** A corpus pass over a full install found `TemplateResRef` on **every** waypoint, and `LinkedTo` on every waypoint, empty in every one. Both are what the toolset writes each time and the engine reads never, so "legacy padding" undersells how consistently they appear.
 
+A writer may drop `TemplateResRef` and the engine will not notice, but doing so puts a diff on every waypoint in the game. Preserve it on round trip rather than inventing it on creation, since no blueprint exists for it to name. See [fields the engine never reads](../../internals/unread_fields.md#utw-templateresref).
+
 #### `LinkedToModule` shares a label with UTD's and nothing else
 
 A handful of `.utw` files carry a `LinkedToModule` CResRef, always empty. `LoadWaypoint` and `LoadFromTemplate` read only `Tag`, `LocalizedName`, position, orientation and the map-note fields.

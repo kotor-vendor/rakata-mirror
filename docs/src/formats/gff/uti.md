@@ -48,7 +48,7 @@ The engine processes an Item structurally across multi-pass capabilities mapping
 | **Charge Fallback Chaining** | `MaxCharges` has no default of its own. When missing it reuses whatever `Charges` just resolved to -- its own value, or the constant `50` if `Charges` was absent too -- rather than the item's prior max-charges. |
 | **Container Contents Gating** | An item's nested `ItemList` is read and written only where the `baseitems.2da` row marks the base item a container. A non-container never has it looked for; a container missing it loads with an empty inner inventory. |
 | **Dead Placement Fields** | `SaveItem` unconditionally writes `XPosition`/`YPosition`/`ZPosition` and `XOrientation`/`YOrientation`/`ZOrientation` for every item everywhere. Only `CSWSArea::LoadItems` reads them back; creature inventories, stores, the party stash and nested containers write them and never look again. |
-| **Cost Generation Fallback** | The `Cost` integer in the file is dead data. `GetCost()` computes value from the item's properties instead. |
+| **Cost Generation Fallback** | The `Cost` integer in the file is dead data. `GetCost()` computes value from the item's properties instead. See below for what a writer should do with it. |
 | **Property Capabilities** | Properties split into active and passive tables at load. `PropertyName` `10`, `37`, `46` or `53` hooks as a usable player ability; every other value is applied as a passive stat modifier. |
 | **Data-Driven Property Kinds** | There is no hardcoded "PropertyName N means kind K" table. Classification comes from the `Label` column of `itempropdef.2da` at the row `PropertyName` indexes, so new rows surface as new kinds with no engine change. |
 | **Property Field Defaults** | An omitted `PropertiesList` field is filled from a fixed table: `Useable=1` for active properties and `0` for passive; `UsesPerDay` and `UpgradeType` both `0xFF`, which act as "not set" sentinels rather than row indices. |
@@ -63,6 +63,14 @@ A `ModelVariation` of `0` is forced to `1` on load, so an item always has visibl
 `ModelPart1`'s own absent default is not a literal: its fallback argument is whatever the already-failed `ModelVariation` read produced, which is the item's prior `model_variation`. Two carry-overs chained, and only then the bump-to-`1`.
 
 **`ModelPart2` and `ModelPart3` are read nowhere.** Neither field-name string exists in the binary. Files carrying all three are following authoring-tool habit; only `ModelPart1` reaches the engine.
+
+#### `Cost` is dead, and you should still write it
+
+`GetCost()` derives an item's value from its properties, so the integer in the file reaches no engine decision. That makes it a [recomputed-at-load field](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out) rather than one a writer may drop.
+
+Every other toolset in the ecosystem displays the file's copy, because deriving the number means walking the property list and the cost tables. An item written with no `Cost` reads as worthless everywhere except in the game itself, and a modder comparing two items in an editor has nothing to compare.
+
+So compute it if you can and preserve it if you cannot. `UTI-002` reporting that `Cost` is populated is telling you the engine will not read it, which is worth knowing and is not an instruction to remove it.
 
 #### `BodyVariation` is dead and `TextureVar` is gated
 

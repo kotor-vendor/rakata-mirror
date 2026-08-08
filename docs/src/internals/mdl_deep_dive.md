@@ -434,7 +434,80 @@ Three controllers are universal -- they exist on every node type:
 | `orientation`  | 20   | 4       | x, y, z, angle (compressed axis-angle)  |
 | `scale`        | 36   | 1       | uniform scale factor                    |
 
-Type-specific codes live at higher numbers: light controllers start at 76 (`color`), emitter controllers are at 88+. All three base codes also support a Bezier variant (signalled by the flag bit, not a separate type code).
+All three base codes also support a Bezier variant, signalled by the flag bit rather than by a separate type code.
+
+Everything above 36 is type-specific, and the rest of this section is the vocabulary.
+
+#### A code does not name a controller. A code plus a node type does.
+
+**Type-specific codes are not partitioned into ranges by node type. They overlap.** The same number carries a different name depending on which node owns it, so a decoder that maps code to name without knowing the node type is wrong for five of them:
+
+| Code | On a mesh | On a light | On an emitter |
+|---|---|---|---|
+| 88 | | `radius` | `birthrate` |
+| 96 | | `shadowradius` | `combinetime` |
+| 100 | `selfillumcolor` | `verticaldisplacement` | `drag` |
+| 132 | `alpha` | | `p2p_bezier3` |
+| 140 | | `multiplier` | `randvel` |
+
+Code 100 is the one to watch, carrying three meanings. The engine has no ambiguity here because it reaches these tables through the node type's own parser, so the type is already known before a code is looked up. A reader walking a file has the same information and has to use it.
+
+#### Mesh controllers
+
+Applies to every mesh-family node. Skin nodes tail-call the mesh parser rather than registering a vocabulary of their own, so trimesh, skin, dangly, AABB, saber and animmesh all share these.
+
+| Code | ASCII name |
+|---|---|
+| 100 | `selfillumcolor` |
+| 132 | `alpha` |
+
+#### Light controllers
+
+| Code | ASCII name |
+|---|---|
+| 76 | `color` |
+| 88 | `radius` |
+| 96 | `shadowradius` |
+| 100 | `verticaldisplacement` |
+| 140 | `multiplier` |
+
+#### Emitter controllers
+
+The largest vocabulary by a wide margin. Names are given in the engine's own capitalisation; matching is case-insensitive, so `lightningZigzag` and `lightningzigzag` both parse, but the mixed-case form is what the engine stores and what a writer aiming at canonical output should emit.
+
+| Code | ASCII name | Code | ASCII name |
+|---|---|---|---|
+| 80 | `alphaEnd` | 172 | `xsize` |
+| 84 | `alphaStart` | 176 | `ysize` |
+| 88 | `birthrate` | 180 | `blurlength` |
+| 92 | `bounce_co` | 184 | `lightningDelay` |
+| 96 | `combinetime` | 188 | `lightningRadius` |
+| 100 | `drag` | 192 | `lightningScale` |
+| 104 | `fps` | 196 | `lightningSubDiv` |
+| 108 | `frameEnd` | 200 | `lightningZigzag` |
+| 112 | `frameStart` | 216 | `alphaMid` |
+| 116 | `grav` | 220 | `percentStart` |
+| 120 | `lifeExp` | 224 | `percentMid` |
+| 124 | `mass` | 228 | `percentEnd` |
+| 128 | `p2p_bezier2` | 232 | `sizeMid` |
+| 132 | `p2p_bezier3` | 236 | `sizeMid_y` |
+| 136 | `particleRot` | 240 | `m_fRandomBirthRate` |
+| 140 | `randvel` | 252 | `targetsize` |
+| 144 | `sizeStart` | 256 | `numcontrolpts` |
+| 148 | `sizeEnd` | 260 | `controlptradius` |
+| 152 | `sizeStart_y` | 264 | `controlptdelay` |
+| 156 | `sizeEnd_y` | 268 | `tangentspread` |
+| 160 | `spread` | 272 | `tangentlength` |
+| 164 | `threshold` | 284 | `colorMid` |
+| 168 | `velocity` | 380 | `colorEnd` |
+| | | 392 | `colorStart` |
+| | | 502 | `detonate` |
+
+Read left column then right; the numbering is continuous across the two.
+
+`detonate` at 502 is the one with teeth: see [the footgun above](#emitter-0x005), since it crashes on any emitter that is not an `"Explosion"`.
+
+*The whole vocabulary is **traced**, from four functions covering the base node, meshes, lights and emitters. **The set is closed rather than sampled**: every call site of the three controller-registration routines in the binary falls inside those four, so no other node type has a vocabulary of its own. Addresses are recorded per table in `mdl/ascii_names.rs`.*
 
 ## The MDX file: a mystery
 

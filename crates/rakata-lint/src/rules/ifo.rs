@@ -15,14 +15,15 @@ pub fn lint(ifo: &Ifo) -> Vec<LintDiagnostic> {
         });
     }
 
-    // IFO-002: XP Dead-Scaling
+    // IFO-002: Mod_XPScale is inert. Zero stays the trigger because it is what
+    // somebody sets when trying to disable XP, which is the author who needs
+    // telling that the edit does nothing.
     if ifo.xp_scale == 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "IFO-002",
             fields: vec!["Mod_XPScale".to_string()],
-            severity: Severity::Warning,
-            message: "XP scale is 0, which will completely halt all localized XP acquisition"
-                .into(),
+            severity: Severity::Info,
+            message: "Mod_XPScale is 0, but the engine strictly ignores this and never applies it to awarded XP, so setting it has no in-engine effect".into(),
         });
     }
 
@@ -57,4 +58,45 @@ pub fn lint(ifo: &Ifo) -> Vec<LintDiagnostic> {
     }
 
     diagnostics
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `Ifo::default()` trips several other rules, so pick IFO-002 out by id
+    /// rather than asserting on the diagnostic count.
+    fn ifo_002(diags: &[LintDiagnostic]) -> Option<&LintDiagnostic> {
+        diags.iter().find(|d| d.rule_id == "IFO-002")
+    }
+
+    #[test]
+    fn zero_xp_scale_reports_the_field_as_inert() {
+        let ifo = Ifo {
+            xp_scale: 0,
+            ..Ifo::default()
+        };
+        let diags = lint(&ifo);
+        let d = ifo_002(&diags).expect("IFO-002 must fire on a zero scale");
+
+        // Info, not Warning: the engine never applies this field, so a zero
+        // has no consequence to warn about.
+        assert_eq!(d.severity, Severity::Info);
+        assert_eq!(d.fields, vec!["Mod_XPScale".to_string()]);
+
+        // The message must not promise a gameplay effect. It said XP would
+        // halt, which does not happen, and that is what this rule exists to
+        // stop telling people.
+        assert!(d.message.contains("no in-engine effect"));
+        assert!(!d.message.to_lowercase().contains("halt"));
+    }
+
+    #[test]
+    fn non_zero_xp_scale_is_silent() {
+        let ifo = Ifo {
+            xp_scale: 10,
+            ..Ifo::default()
+        };
+        assert!(ifo_002(&lint(&ifo)).is_none());
+    }
 }

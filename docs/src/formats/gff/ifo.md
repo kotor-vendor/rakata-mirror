@@ -226,7 +226,7 @@ A corpus scan across 117 real `module.ifo` files (vanilla and save-bundled) turn
 Implemented under `rakata_lint::rules::ifo`.
 
 1. **IFO-001 (Direction Fallback):** Warns when `Mod_Entry_Dir_X` and `Mod_Entry_Dir_Y` are both `0.0`. The engine substitutes a hard fallback heading of `(1.0, 0.0)` only when `Mod_Entry_Dir_Y` is *absent* from the GFF; a value that is present but `(0.0, 0.0)` is left as a degenerate heading with no facing.
-2. **IFO-002 (XP Dead-Scaling):** Warns when `Mod_XPScale == 0`. Caveat: a Ghidra trace of K1 shows the engine parses `Mod_XPScale` but never applies it to awarded XP (the field is inert in `swkotor.exe`), so a zero has no in-engine effect in K1. The rule only matters if the value is meaningful to another tool.
+2. **IFO-002 (XP Dead-Scaling):** Reports at info severity when `Mod_XPScale == 0`. The engine parses `Mod_XPScale` and never applies it to awarded XP, so the field is inert and a zero halts nothing. Zero is the trigger because it is the value somebody writes when they are trying to switch XP off, and the point of the diagnostic is to tell them the edit does nothing.
 3. **IFO-003 (Eternal Day/Night Bounds):** Warns when `Mod_DawnHour == Mod_DuskHour`. When the two are equal the engine skips the entire dawn/dusk/night computation and locks the phase to `1` (Day), so the module is stuck in perpetual daylight.
 4. **IFO-004 (Void Area Initialization):** Errors when `Mod_Area_list` is empty; directly faults the load cycle.
 5. **IFO-005 (Dangling NWM Structure):** Warns when `Mod_IsNWMFile=true` without `Mod_NWMResName`; evaluates to an unstable execution state.

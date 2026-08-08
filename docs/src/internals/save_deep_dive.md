@@ -301,7 +301,7 @@ Save objects use the ordinary GIT object schema, so the full per-object field ma
 Loading mirrors the staged working-directory model in reverse, and the engine never runs a session from the slot itself. `CSWGuiSaveLoad::UnpackGame` drives the sequence:
 
 1. The load menu reads the loose `savenfo.res` straight from each slot for its name, area, play time, and thumbnail; no archive is opened. When you pick a slot, its `LASTMODULE` names the first module to restore.
-2. `CopyGameToFutureGame` unpacks the chosen slot, the `SAVEGAME.sav` ERF plus the loose sidecars, into the `FUTUREGAME:` staging area.
+2. `CopyGameToFutureGame` unpacks the chosen slot, the `SAVEGAME.sav` ERF plus the loose sidecars, into the `FUTUREGAME:` staging area. It calls `CERFFile::ReadHeaderVariance` and then `ExportFilesFromERF`, which writes one file per archive entry, taking each filename from the entry's key and its bytes from the resource at the same table index. See [what a writer must preserve](../formats/archives/erf.md#the-header-and-the-three-tables-are-read-sequentially-not-by-their-offsets).
 3. The engine clears `GAMEINPROGRESS:` and renames `FUTUREGAME:` onto it. The live session runs from this unpacked copy.
 4. `CSWSModule::LoadModule` replays the module against the working directory, running `LoadModuleStart` / `LoadModuleInProgress` / `LoadModuleFinish` (the inverse of `StoreCurrentModule`). `LoadModuleStart` reads the per-module `IFO` including its save-only fields, loads the global `REPUTE` faction table (`LoadFactionsFromSaveGame` / `LoadReputationsFromSaveGame`), and reads the `GIT ` with `UseTemplates = 0`, so every object comes from its full snapshot.
 5. The party table and global variables come back from their loose sidecars.

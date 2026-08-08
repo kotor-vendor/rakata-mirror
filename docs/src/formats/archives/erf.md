@@ -125,4 +125,26 @@ The version field has a second value in the wild, `V1.1`, from later Aurora-fami
 > **The dead zone is larger than the reserved block, and it is not discarded**
 > The obvious dead region is `0x2C` to `0xA0`, 116 bytes of old BioWare build metadata. The engine's actual unread set is bigger: `0x18` is skipped, and so is everything from `0x20` on, which folds `build_year`, `build_day` and `description_strref` into it. Unread is not the same as unwritten -- see the note above on the dates the save writer puts there. Nor is any of it discarded -- the whole 160-byte buffer lives as long as the object does and is simply never read past `0x1C`.
 >
-> **How `keys_offset` being unread squares with the archive working.** Resource lookups in this class index the resource-list array built from `0x1C` by raw numeric position, never by name, so nothing in it needs the key table. Whether some other class reads the key table by its own computed offset was not traced. The practical consequence for a writer is unchanged: `keys_offset` is correct in every vanilla file and should be written correctly, since something outside this class plainly resolves resrefs.
+> **How `keys_offset` being unread squares with the archive working.** Resource lookups in this class index the resource-list array built from `0x1C` by raw numeric position, never by name, so nothing in it needs the key table. `keys_offset` is correct in every vanilla file and should be written correctly regardless, because the engine's own writer uses it to place entries even though no reader consults it.
+
+### The header and the three tables are read sequentially, not by their offsets
+
+A save archive is read by `CERFFile`, not the class above, and it never seeks by any of the three block offsets in the header. `CERFFile::ReadHeaderVariance` starts at `0xa0`, the fixed end of the header, and takes the localized string block, then the key table, then the resource table in that order, sizing each from `localized_string_count` and `entry_count` alone. `CERFFile::Read` does parse `keys_offset` and `resources_offset` into memory beforehand; nothing then reads them back.
+
+**So those four regions have to be contiguous and in that order.** A file that puts them somewhere else and says so in the header is one this reader mis-parses, with every offset field in it correct.
+
+The payload is the exception, and the only part of the layout that is genuinely free: each entry's bytes are found through its own `data_offset`, which is read. So a writer may place the payload where it likes and must not move the four regions above it.
+
+> [!WARNING]
+> **Key entry `n` and resource entry `n` must describe the same resource, and nothing checks that they do**
+> Unpacking walks both tables under one index. The output filename comes from the key entry; the bytes come from the resource entry at the same position. The two are never compared, and the resource is never found by name.
+>
+> So a resource's identity is its name and the bytes carrying that name are positional. Sort one table without the other and the result is a correctly named file holding a different resource's contents, with nothing reporting a problem.
+>
+> The engine's own writer cannot produce that: `CERFFile::WriteResource` emits both entries for one file in a single call under a shared index. The correspondence is a property of the writer, and the reader assumes it.
+
+Order *within* the two tables is free, since nothing matches a key against anything by name. A writer may order entries however it likes as long as both tables are ordered together.
+
+**These rules apply to a nested archive as much as a top-level one, because nothing opens a nested archive in place.** `CExoEncapsulatedFile::OpenFile` branches on a stored type tag and every branch opens a named file from disk; no path in either class opens a container at an offset inside an already-open parent. An archive carried inside another is extracted to its own file first and reopened from the top, which is how a save's per-module archives are read. Reading one in place instead yields the same bytes, and is a thing the engine never does.
+
+*Read from `CERFFile::Read` (`0x005dce50`), `ReadHeaderVariance` (`0x005dd3c0`), `ExportFilesFromERF` (`0x005dd710`) and `WriteResource` (`0x005ddbc0`), plus `CExoEncapsulatedFile::OpenFile` (`0x0040dc30`). **Provenance: traced.** Scoped to those two classes; a third consumer of this format, if one exists, was not looked for.*

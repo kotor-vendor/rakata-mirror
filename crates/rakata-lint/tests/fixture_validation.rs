@@ -217,12 +217,14 @@ fn git_k1_no_type_errors() {
 // ---- Cross-cutting ----
 
 #[test]
-fn unknown_file_type_returns_empty() {
+fn unknown_file_type_reports_that_it_was_not_checked() {
     let mut gff = read_gff_from_bytes(TEST_UTW).expect("fixture should parse");
     gff.file_type = *b"ZZZZ";
     let diags = lint(&gff);
-    assert!(
-        diags.is_empty(),
-        "unknown type should produce no diagnostics"
-    );
+
+    // This used to assert an empty result, which is the same answer a clean
+    // file gets. A type nothing knows how to check is not a clean file.
+    assert_eq!(diags.len(), 1, "got {diags:?}");
+    assert_eq!(diags[0].rule_id, "LINT-001");
+    assert!(diags[0].message.contains("ZZZZ"));
 }

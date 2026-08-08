@@ -56,26 +56,48 @@ use rakata_generics::{
 };
 use schema::validate_schema;
 
+/// The field schema for a GFF file type, or `None` where this crate has none.
+fn schema_for(file_type: &[u8; 4]) -> Option<&'static [FieldSchema]> {
+    match file_type {
+        b"ARE " => Some(Are::schema()),
+        b"DLG " => Some(Dlg::schema()),
+        b"GIT " => Some(Git::schema()),
+        b"IFO " => Some(Ifo::schema()),
+        b"UTC " => Some(Utc::schema()),
+        b"UTD " => Some(Utd::schema()),
+        b"UTE " => Some(Ute::schema()),
+        b"UTI " => Some(Uti::schema()),
+        b"UTM " => Some(Utm::schema()),
+        b"UTP " => Some(Utp::schema()),
+        b"UTS " => Some(Uts::schema()),
+        b"UTT " => Some(Utt::schema()),
+        b"UTW " => Some(Utw::schema()),
+        _ => None,
+    }
+}
+
 /// Lint a parsed GFF resource, returning all diagnostics.
 ///
 /// Dispatches to the appropriate per-type schema based on `gff.file_type`.
-/// Returns an empty `Vec` for unrecognized file types (no schema available).
+///
+/// A file type this crate has no schema for yields a single `LINT-001`
+/// diagnostic saying so, rather than an empty list. An empty list means the
+/// file was checked and nothing was wrong; those are different results and
+/// used to be the same one.
 pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
-    let schema = match &gff.file_type {
-        b"ARE " => Are::schema(),
-        b"DLG " => Dlg::schema(),
-        b"GIT " => Git::schema(),
-        b"IFO " => Ifo::schema(),
-        b"UTC " => Utc::schema(),
-        b"UTD " => Utd::schema(),
-        b"UTE " => Ute::schema(),
-        b"UTI " => Uti::schema(),
-        b"UTM " => Utm::schema(),
-        b"UTP " => Utp::schema(),
-        b"UTS " => Uts::schema(),
-        b"UTT " => Utt::schema(),
-        b"UTW " => Utw::schema(),
-        _ => return Vec::new(),
+    let Some(schema) = schema_for(&gff.file_type) else {
+        // Not silence. An empty result is what a clean file returns, so
+        // returning it here would report a file nothing examined as a file
+        // with nothing wrong. Say which of the two it is.
+        return vec![LintDiagnostic {
+            rule_id: "LINT-001",
+            fields: Vec::new(),
+            severity: Severity::Info,
+            message: format!(
+                "no lint rules yet for file type '{}'; this file was not checked",
+                String::from_utf8_lossy(&gff.file_type).trim_end()
+            ),
+        }];
     };
 
     let mut diagnostics = validate_schema(&gff.root, schema, "");
@@ -217,6 +239,41 @@ mod tests {
         env!("CARGO_MANIFEST_DIR"),
         "/../../fixtures/test.utw"
     ));
+
+    /// A GFF-backed format with no schema must say so rather than look clean.
+    ///
+    /// `GUI` is GFF-backed, is documented in the manual, and has no schema
+    /// here. Before this, `lint` answered for it with an empty list, which is
+    /// what it also answers for a file it checked and found nothing wrong.
+    #[test]
+    fn a_type_with_no_rules_says_so_instead_of_reporting_clean() {
+        use rakata_formats::{gff::Gff, GffStruct};
+
+        let gff = Gff::new(*b"GUI ", GffStruct::new(-1));
+        let diagnostics = lint(&gff);
+
+        assert_eq!(diagnostics.len(), 1, "got {diagnostics:?}");
+        assert_eq!(diagnostics[0].rule_id, "LINT-001");
+        assert_eq!(diagnostics[0].severity, Severity::Info);
+        assert!(
+            diagnostics[0].message.contains("GUI"),
+            "the message has to name the type: {}",
+            diagnostics[0].message
+        );
+    }
+
+    /// The counterpart, and the one that makes the test above mean something.
+    ///
+    /// Without it, `lint` could emit `LINT-001` for every file and the
+    /// assertion above would still pass.
+    #[test]
+    fn a_supported_type_does_not_claim_it_was_unchecked() {
+        let gff = read_gff_from_bytes(TEST_UTW).expect("fixture parses");
+        assert!(
+            !lint(&gff).iter().any(|d| d.rule_id == "LINT-001"),
+            "UTW has a schema, so it must not report as unchecked"
+        );
+    }
 
     const TEST_UTI: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),

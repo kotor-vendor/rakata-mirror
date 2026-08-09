@@ -202,7 +202,11 @@ Only entries with an index above `9` are written back out, since `0`-`9` are res
 
 #### Limbo creatures
 
-Party members not in the active area are serialized into the module `IFO` by `SaveLimboCreatures`, each an `ObjectId` plus a full creature blob. **The list reuses the label `Creature List`**, which the `GIT` also uses for area creatures, so the same name appears in two containers.
+Party members not in the active area are serialized into the module `IFO` by `SaveLimboCreatures`, each an `ObjectId` plus a full creature blob. **The list reuses the label `Creature List`**, which the `GIT` also uses for area creatures, so the same name appears in two containers. Note it takes that name bare, with no `Mod_` prefix, unlike every other list the `IFO` owns.
+
+**Each element's struct id must be `4` or the engine skips it**, the same constant and the same silent skip [GIT's own `Creature List`](git.md#each-object-list-has-its-own-struct-id) uses. A wrong id costs a party member out of a save with nothing recording that anyone went missing, so a tool writing limbo creatures carries the same obligation as one writing area creatures.
+
+**The read itself is not save-gated.** It sits outside the `is_save_game` block that guards `Mod_PlayerList` and its neighbours, and runs on every module load. An ordinary module carries no such list so nothing happens, but that is a fact about what vanilla writes rather than a gate in the loader: a static module that did carry one would have it read.
 
 #### `Mod_Hak`
 

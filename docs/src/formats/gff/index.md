@@ -46,7 +46,9 @@ The last three counts are **byte lengths, not element counts**, unlike the first
 >
 > A GIT's `Creature List` is the case traced end to end. The loader compares each element's id against the one value it expects and **skips the element entirely** when it differs, silently, moving straight to the next index. The creature does not load, nothing is defaulted, and nothing fails.
 >
-> The reverse is settled too, by sweeping every caller of the accessor that reads the id (`CResGFF::GetElementType`). A UTC's `ItemList` never reads its element ids, in the same function that reads `Equip_ItemList`'s. Neither does `ClassList`, nor `FeatList`, nor any list in a [DLG](dlg.md). The sequential ids an `ItemList` carries and the constant every `FeatList` element carries are whatever a writer happened to put there.
+> **One accessor is the only way to reach an element's id**, `CResGFF::GetElementType`, and the reader class hands no raw struct pointer outside itself: every method takes and returns a wrapper carrying an index. So a list whose loader never calls that accessor has ids nothing can be reading, and the lists below are settled rather than merely unobserved.
+>
+> A UTC's `ItemList` never reads its element ids, in the same function that reads `Equip_ItemList`'s. Neither does `ClassList`, nor `FeatList`, nor any list in a [DLG](dlg.md), nor a [GIT](git.md#each-object-list-has-its-own-struct-id)'s `CameraList`. The sequential ids an `ItemList` carries and the constant every `FeatList` element carries are whatever a writer happened to put there.
 >
 > `-1` genuinely means nothing **where a format does not use the field**, which is most structs and every one this page describes generically.
 

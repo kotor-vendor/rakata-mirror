@@ -128,10 +128,12 @@ An element's kind is not carried by a field. It is the GFF [`struct_id`](index.m
 | `Placeable List` | `9` |
 | `StoreList` | `11` |
 | `AreaEffectList` | `13` |
-| `CameraList` | `14` |
+| `CameraList` | `14`, and nothing reads it |
 | `List` (item instances) | `0` |
 
-Every value there is the constant its loader tests against, so the table says what the engine demands rather than only what vanilla happens to write. A trigger's nested `Geometry` sub-list is gated the same way, on `3`.
+Except where the table says otherwise, each value is the constant that list's loader tests against, so it says what the engine demands rather than only what vanilla happens to write. A trigger's nested `Geometry` sub-list is gated the same way, on `3`.
+
+**`LoadPlaceableCameras` never reads an element's struct id.** It walks `CameraList` by position and takes each field by label, so `14` is what every vanilla file writes and nothing enforces it. Keep writing it, since there is no reason to write anything else, but nothing rejects a file that does not. What that loader does check is the list's [total length](#cameralist), which is whole-list rather than per-element and the only validation of its shape in the format.
 
 A writer that leaves these at a default emits a file the container reads without complaint and the engine does not load as intended, since nothing in the element names its own type. Note that item instances legitimately use `0`, so "unset" and "an item" are the same value.
 
@@ -272,7 +274,9 @@ The minimap exploration state, bypassed entirely on a fresh load and read only f
 
 Modelled as `GitCamera` entries. Read by `LoadPlaceableCameras` (already documented above for its 51-entry rejection limit). `Position` defaults to the literal zero vector `(0, 0, 0)` and `Orientation` to the literal identity quaternion (`w=1, x=0, y=0, z=0` -- see [Vector4's on-disk component order](index.md) for which array slot `w` actually occupies), both unconditional -- the read helpers always populate the field from either the GFF data or the supplied default, and the loader never branches on which one it got. 
 
-Absence of either field doesn't drop the camera entry; it's always kept and registered, with each field defaulting independently. No presence-chain abort exists in this loop beyond the already-documented 51-entry count cap. 
+Absence of either field doesn't drop the camera entry; it's always kept and registered, with each field defaulting independently. No presence-chain abort exists in this loop beyond the already-documented 51-entry count cap.
+
+**That cap costs the whole list, not the entries past it.** The count is checked once before anything is read, and a list of 51 or more makes the function return having loaded nothing, so an area with 51 cameras has none rather than fifty. It is the only whole-list validation among the placement loaders; every other one gates per element and lets the rest through. 
 
 The remaining fields follow the identical unconditional-literal mechanism, each independently defaulted at its own read site with no carry-over and no derivation from a sibling: `CameraID` to `-1` (confirmed directly against the read call, not a plausible guess -- an entry left at `-1` isn't treated as a sentinel by any comparison, it's simply unreachable by the script-side camera-id lookup, which only matches real, positive ids a script explicitly requests) and `FieldOfView` to `55.0` (also confirmed directly against the read call). `Pitch`, `Height`, and `MicRange` each default to `0.0`.
 

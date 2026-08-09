@@ -61,10 +61,11 @@ impl ErfIndexEntry {
 #[derive(Debug)]
 pub struct ErfIndex<R = File> {
     section: SectionReader<R>,
-    file_type: ErfFileType,
-    build_year: u32,
-    build_day: u32,
-    description_strref: StrRef,
+    /// The parsed header, kept whole rather than copied field by field: its
+    /// table offsets are what anything rewriting the archive needs, and
+    /// re-deriving them would mean re-parsing with read options the index
+    /// does not keep.
+    header: ErfHeader,
     localized_strings: Vec<ErfLocalizedString>,
     entries: Vec<ErfIndexEntry>,
     lookup: HashMap<(ResRef, ResourceTypeCode), usize>,
@@ -171,10 +172,7 @@ impl<R: Read + Seek> ErfIndex<R> {
 
         Ok(Self {
             section,
-            file_type: header.file_type,
-            build_year: header.build_year,
-            build_day: header.build_day,
-            description_strref: header.description_strref,
+            header,
             localized_strings,
             entries,
             lookup,
@@ -280,22 +278,32 @@ impl<R> ErfIndex<R> {
 
     /// Returns the archive's container signature.
     pub fn file_type(&self) -> ErfFileType {
-        self.file_type
+        self.header.file_type
     }
 
     /// Returns the archive's build year field.
     pub fn build_year(&self) -> u32 {
-        self.build_year
+        self.header.build_year
     }
 
     /// Returns the archive's build day field.
     pub fn build_day(&self) -> u32 {
-        self.build_day
+        self.header.build_day
     }
 
     /// Returns the archive's description string reference.
     pub fn description_strref(&self) -> StrRef {
-        self.description_strref
+        self.header.description_strref
+    }
+
+    /// Returns the parsed header, table offsets included.
+    pub(super) fn header(&self) -> &ErfHeader {
+        &self.header
+    }
+
+    /// Returns the window the archive occupies in its backing source.
+    pub(super) fn section(&self) -> &SectionReader<R> {
+        &self.section
     }
 
     /// Returns the archive's localized description strings.
@@ -304,6 +312,16 @@ impl<R> ErfIndex<R> {
     /// useful metadata for tooling that lists archives.
     pub fn localized_strings(&self) -> &[ErfLocalizedString] {
         &self.localized_strings
+    }
+
+    /// Returns the table position of the named resource, if it is there.
+    ///
+    /// First entry wins on a duplicate name, matching
+    /// [`resolve`](Self::resolve). The position is what
+    /// [`rewrite_erf`](super::rewrite_erf) takes to name an entry, since a
+    /// name is ambiguous in an archive that carries the same one twice.
+    pub fn position(&self, resref: &ResRef, resource_type: ResourceTypeCode) -> Option<usize> {
+        self.lookup.get(&(*resref, resource_type)).copied()
     }
 
     /// Returns whether the archive holds the named resource.

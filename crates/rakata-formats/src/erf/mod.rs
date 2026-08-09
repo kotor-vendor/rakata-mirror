@@ -23,6 +23,7 @@
 mod index;
 mod layout;
 mod reader;
+mod rewrite;
 mod writer;
 
 pub use index::{ErfIndex, ErfIndexEntry};
@@ -30,6 +31,7 @@ pub use reader::{
     read_erf, read_erf_from_bytes, read_erf_from_bytes_with_options, read_erf_with_options,
     read_save_archive, read_save_archive_from_bytes,
 };
+pub use rewrite::{rewrite_erf, rewrite_erf_to_vec, ErfRewriteError};
 pub use writer::{
     write_erf, write_erf_to_vec, write_erf_to_vec_with_options, write_erf_with_options,
     write_save_archive, write_save_archive_to_vec,

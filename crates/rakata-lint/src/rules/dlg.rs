@@ -1,6 +1,45 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
 use rakata_generics::Dlg;
 
+/// Where one link index sits relative to the list it targets.
+enum LinkBound {
+    /// Addresses a real element.
+    InRange,
+    /// Exactly one past the last element.
+    AtEnd,
+    /// Further out than that.
+    PastEnd,
+}
+
+/// Classifies one link index against the length of the list it points into.
+///
+/// The split exists because the engine's own check is `count < index`, a
+/// strict comparison, so an index equal to the count passes the very test
+/// that exists to keep it out. Nothing catches it downstream either: a reply
+/// is reached by pointer arithmetic off the base of a block holding exactly
+/// `count` elements, with no bounds test of its own.
+///
+/// **So [`LinkBound::AtEnd`] is a value the engine cannot reject.** Most
+/// range rules in this crate restate a bound the loader also enforces, and
+/// are a convenience. This one restates a bound the loader gets wrong by one,
+/// which is the whole reason it is worth having. Do not fold it back into
+/// [`LinkBound::PastEnd`] on the grounds that both are out of range.
+///
+/// Documented on `docs/src/formats/gff/dlg.md` under the corrupted-link
+/// constraints warning.
+fn classify_link(index: u32, target_len: usize) -> LinkBound {
+    // An index too wide for the platform's usize is past the end of any list
+    // that could exist on it.
+    let Ok(index) = usize::try_from(index) else {
+        return LinkBound::PastEnd;
+    };
+    match index.cmp(&target_len) {
+        std::cmp::Ordering::Less => LinkBound::InRange,
+        std::cmp::Ordering::Equal => LinkBound::AtEnd,
+        std::cmp::Ordering::Greater => LinkBound::PastEnd,
+    }
+}
+
 /// Phase 1 lint rules for `.dlg` (dialogue) files.
 pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
@@ -64,31 +103,60 @@ pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
         });
     }
 
-    // DLG-004: Fatal Bounds Checking. Node links pointing out of bounds.
+    // DLG-004 and DLG-007: link indices, against the list each one targets.
+    //
+    // Each index is bounded by the length of the list it points into rather
+    // than the one it lives in: StartingList and a reply's EntriesList both
+    // target the entry list, while an entry's RepliesList targets the reply
+    // list.
+    //
+    // Two findings rather than one, because the two values fail in opposite
+    // ways and an author needs to be told which they have. Past the end, the
+    // file does not open at all. Exactly at the end, it opens and hurts you
+    // later. Reporting both under one id would make the message wrong for
+    // whichever case it did not describe, which is what it used to be.
     let entries_len = dlg.entries.len();
     let replies_len = dlg.replies.len();
 
-    let bad_starts = dlg
+    let mut past_end = false;
+    let mut at_end = false;
+    let bounds = dlg
         .starting_list
         .iter()
-        .any(|link| usize::try_from(link.index).map_or(true, |idx| idx >= entries_len));
-    let bad_entry_links = dlg.entries.iter().any(|node| {
-        node.links
-            .iter()
-            .any(|link| usize::try_from(link.index).map_or(true, |idx| idx >= replies_len))
-    });
-    let bad_reply_links = dlg.replies.iter().any(|node| {
-        node.links
-            .iter()
-            .any(|link| usize::try_from(link.index).map_or(true, |idx| idx >= entries_len))
-    });
+        .map(|link| classify_link(link.index, entries_len))
+        .chain(dlg.entries.iter().flat_map(|node| {
+            node.links
+                .iter()
+                .map(|link| classify_link(link.index, replies_len))
+        }))
+        .chain(dlg.replies.iter().flat_map(|node| {
+            node.links
+                .iter()
+                .map(|link| classify_link(link.index, entries_len))
+        }));
+    for bound in bounds {
+        match bound {
+            LinkBound::InRange => {}
+            LinkBound::AtEnd => at_end = true,
+            LinkBound::PastEnd => past_end = true,
+        }
+    }
 
-    if bad_starts || bad_entry_links || bad_reply_links {
+    if past_end {
         diagnostics.push(LintDiagnostic {
             rule_id: "DLG-004",
             fields: vec!["Index".to_string()],
             severity: Severity::Error,
-            message: "Node link index exceeds array bounds, which will trigger a fatal engine load failure".into(),
+            message: "Node link index is past the end of the list it targets, which will trigger a fatal engine load failure".into(),
+        });
+    }
+
+    if at_end {
+        diagnostics.push(LintDiagnostic {
+            rule_id: "DLG-007",
+            fields: vec!["Index".to_string()],
+            severity: Severity::Error,
+            message: "Node link index equals the length of the list it targets; the engine's own bounds test admits this one value, so the file loads and the link reads one element past the end of the array during the conversation".into(),
         });
     }
 
@@ -109,4 +177,115 @@ pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
     }
 
     diagnostics
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use rakata_generics::dlg::{DlgLink, DlgNode};
+
+    /// A default `Dlg` trips other rules, so every assertion here picks its
+    /// rule out by id rather than counting diagnostics.
+    fn ids(dlg: &Dlg) -> Vec<&'static str> {
+        lint(dlg).into_iter().map(|d| d.rule_id).collect()
+    }
+
+    fn link(index: u32) -> DlgLink {
+        DlgLink {
+            index,
+            ..DlgLink::default()
+        }
+    }
+
+    /// A conversation with `entries` entry nodes and `replies` reply nodes,
+    /// carrying no links of its own.
+    fn conversation(entries: usize, replies: usize) -> Dlg {
+        Dlg {
+            entries: vec![DlgNode::default(); entries],
+            replies: vec![DlgNode::default(); replies],
+            ..Dlg::default()
+        }
+    }
+
+    #[test]
+    fn an_index_equal_to_the_count_is_the_one_the_engine_lets_through() {
+        let mut dlg = conversation(2, 0);
+        dlg.starting_list = vec![link(2)];
+
+        let ids = ids(&dlg);
+        assert!(ids.contains(&"DLG-007"), "{ids:?}");
+        assert!(
+            !ids.contains(&"DLG-004"),
+            "the file loads, so the fatal-load finding must not also fire: {ids:?}"
+        );
+    }
+
+    #[test]
+    fn the_last_real_index_is_clean() {
+        // Without this the rule above would pass against one that flagged
+        // every index, which would be the same result on every broken file
+        // and a different one on every working one.
+        let mut dlg = conversation(2, 0);
+        dlg.starting_list = vec![link(1)];
+
+        let ids = ids(&dlg);
+        assert!(!ids.contains(&"DLG-007"), "{ids:?}");
+        assert!(!ids.contains(&"DLG-004"), "{ids:?}");
+    }
+
+    #[test]
+    fn an_index_past_the_count_is_the_fatal_one_instead() {
+        let mut dlg = conversation(2, 0);
+        dlg.starting_list = vec![link(3)];
+
+        let ids = ids(&dlg);
+        assert!(ids.contains(&"DLG-004"), "{ids:?}");
+        assert!(!ids.contains(&"DLG-007"), "{ids:?}");
+    }
+
+    #[test]
+    fn an_empty_target_list_makes_index_zero_the_admitted_value() {
+        // The case the off-by-one is easiest to reason past: with no replies
+        // at all, index 0 is both invalid and inside `count < index`.
+        let mut dlg = conversation(1, 0);
+        dlg.entries[0].links = vec![link(0)];
+
+        let ids = ids(&dlg);
+        assert!(ids.contains(&"DLG-007"), "{ids:?}");
+        assert!(!ids.contains(&"DLG-004"), "{ids:?}");
+    }
+
+    #[test]
+    fn each_of_the_three_relationships_is_walked() {
+        // Three separate walks over three lists, and each index is bounded by
+        // the list it targets rather than the one it sits in. Getting two
+        // right proves nothing about the third, so each is exercised alone.
+        let mut from_starting = conversation(1, 1);
+        from_starting.starting_list = vec![link(1)];
+        assert!(ids(&from_starting).contains(&"DLG-007"));
+
+        // An entry's links target the reply list: index 1 against one reply.
+        let mut from_entry = conversation(2, 1);
+        from_entry.entries[0].links = vec![link(1)];
+        assert!(ids(&from_entry).contains(&"DLG-007"));
+
+        // A reply's links target the entry list: index 1 against one entry.
+        let mut from_reply = conversation(1, 2);
+        from_reply.replies[0].links = vec![link(1)];
+        assert!(ids(&from_reply).contains(&"DLG-007"));
+    }
+
+    #[test]
+    fn a_link_bounded_by_the_wrong_list_would_be_missed() {
+        // Discriminator for the three walks above: an entry link at index 1
+        // with two replies is fine, and only a rule bounding it against the
+        // entry list (length 1) would flag it.
+        let mut dlg = conversation(1, 2);
+        dlg.entries[0].links = vec![link(1)];
+
+        let ids = ids(&dlg);
+        assert!(!ids.contains(&"DLG-007"), "{ids:?}");
+        assert!(!ids.contains(&"DLG-004"), "{ids:?}");
+    }
 }

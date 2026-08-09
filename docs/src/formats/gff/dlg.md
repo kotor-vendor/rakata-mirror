@@ -93,8 +93,14 @@ Dialogues operate as highly interconnected link-lists.
 All three link-list variants read only `Active` (a CResRef condition script) and `Index`; `RepliesList` additionally reads `DisplayInactive`, and no link-list variant reads anything else.
 
 > [!WARNING]
-> **Corrupted Link Constraints**
-> `Index` paths are strictly evaluated against the internal array bounds prior to traversing. If a node tries to link out of bounds, it immediately triggers a fatal `Load Failure` within the engine.
+> **Corrupted Link Constraints, and the one value that gets through**
+> `Index` paths are checked at load, before anything traverses them, and the same idiom covers all three link relationships: a `RepliesList` link against the reply count, `StartingList` and a `ReplyList` entry's `EntriesList` against the entry count. A link that fails aborts the **whole file**, not just itself. The loader short-circuits its remaining work, cleans up, and returns failure, so one bad index costs the entire conversation.
+>
+> **The bound is off by one, in the permissive direction.** The test is `count < index`, so an index exactly equal to the count passes: one element past the end of the array, admitted by the check that exists to keep it out.
+>
+> That value is not caught anywhere later either. `SendDialogReplies` reaches a reply by pointer arithmetic straight off the base of the reply block, with no bounds test of its own, and the block is allocated to hold exactly `count` elements. So `index == count` reads one whole reply structure past the end of the allocation, and what comes back is whatever the heap has put there.
+>
+> For a tool this is the sharpest case on the page: a file carrying that one value loads cleanly, passes every check the engine makes, and misbehaves later during the conversation itself.
 
 ### `DisplayInactive` Gates Whether a Failing Link Is Hidden or Shown Disabled
 

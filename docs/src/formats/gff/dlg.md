@@ -132,7 +132,7 @@ Implemented under `rakata_lint::rules::dlg`.
 3. **DLG-003 (Ghost Delay Flags):** Warns when an entry delay is maxed (`0xFFFFFFFF`) but no sound/VO is configured and the parent fallback delay is 0; the node terminates instantly.
 4. **DLG-004 (Fatal Bounds Checking):** Errors when any `Index` in a node's link list, the starting list, or a reply list points *past* the end of the array it targets; this triggers a fatal engine load failure.
 5. **DLG-005 (Context Zeroing):** Warns when `FadeDelay`, `FadeLength`, or `FadeColor` are configured but `FadeType=0`; the engine discards the timings.
-6. **DLG-007 (Admitted Link Index):** Errors when an `Index` equals the length of the array it targets. Split from DLG-004 because the two fail in opposite ways: past the end the file will not open, while exactly at the end it opens, passes every check the loader makes, and reads one element past the allocation during the conversation. The engine's own test is `count < index` and cannot reject this value.
+6. **DLG-007 (Admitted Link Index):** Errors when an `Index` equals the length of the array it targets. Separate from DLG-004 because the two fail in opposite ways: past the end the file will not open, while exactly at the end it opens, passes every check the loader makes, and reads one element past the allocation during the conversation. The engine's own test is `count < index` and cannot reject this value.
 
 ### Phase 2 (resource existence, requires `LintContext`)
 

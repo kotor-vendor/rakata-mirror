@@ -576,7 +576,9 @@ default of 0",
             FieldSchema {
                 label: "Creature List",
                 expected_type: GffType::List,
-                life: FieldLife::Unexamined,
+                life: FieldLife::Live(
+                    "git.md#each-object-list-has-its-own-struct-id: CSWSArea::LoadCreatures walks this list, gating each element on struct id 4 and building a creature from the ones that match",
+                ),
                 required: false,
                 absent: AbsentDefault::NotAConstant("git.md:114: confirmed across all ten CSWSArea::Load* dispatchers, an absent list is a pure skip rather than a clear -- the per-entry body is gated on the list being found and nothing anywhere resets the area's existing object collection first"),
                 children: Some(creature::CREATURE_LIST_CHILDREN),

@@ -307,7 +307,9 @@ There is no equivalent of `SkillList`'s force-zero-then-refill anywhere in this 
 
 ### Item lists
 
-`Equip_ItemList` is one flat GFF list, not per-slot numbered fields (`Equip_ItemList0`/`1`/... don't exist) -- the equip slot itself is the list element's own struct-id, read structurally off the GFF element header rather than any field, so it has no "absent" state to document.
+`Equip_ItemList` is one flat GFF list, not per-slot numbered fields (`Equip_ItemList0`/`1`/... don't exist) -- the equip slot itself is the list element's own struct-id, read structurally off the GFF element header rather than any field (`CResGFF::GetElementType`), so it has no "absent" state to document.
+
+`ItemList` does the opposite, in the same loader: it is walked purely by position and its element struct-ids are never read. So the sequential values vanilla writes there carry nothing, and a writer is free with them in a way it is not with `Equip_ItemList`'s.
 
 #### `EquippedRes` and `InventoryRes`
 

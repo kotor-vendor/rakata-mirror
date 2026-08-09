@@ -43,6 +43,13 @@ The same reasoning applies to any list whose struct ID carries meaning rather
 than position, which is why a writer getting this right is not only about
 ordering.
 
+And the damage takes two shapes, not one. Where a loader *uses* the ID, a remap
+moves the element somewhere it does not belong, as above. Where a loader
+*validates* it, the element is dropped instead: a [GIT](../formats/gff/git.md#each-object-list-has-its-own-struct-id)
+`Creature List` element whose ID is not the value that list expects is skipped
+silently, so the creature is not in the area and nothing says why. Both come
+from the same writer defect and they look nothing alike from the outside.
+
 ## Correct Writer Strategy
 For each list field:
 1. Write list count.

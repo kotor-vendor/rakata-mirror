@@ -152,6 +152,13 @@ const DIVERGENT: &[Divergence] = &[
         reason: "one copy constructs the value and carries it over where another stamps the same literal; measured identical on every copy",
     },
     Divergence {
+        label: "Creature List",
+        gff_type: "List",
+        axis: Axis::Life,
+        constrains: Constrains::Sharing,
+        reason: "one label in two containers holding different things: GIT's is the area placement list, IFO's the party members not in the active area. Only the IFO read has been traced, so GIT's copy is unexamined rather than known dead",
+    },
+    Divergence {
         label: "CreatorId",
         gff_type: "DWORD",
         axis: Axis::Absent,

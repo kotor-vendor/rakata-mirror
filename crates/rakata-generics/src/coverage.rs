@@ -188,6 +188,10 @@ pub const NOT_CARRIED: &[NotCarried] = &[
     },
     NotCarried {
         view: "Ifo",
+        path: &["Creature List"],
+    },
+    NotCarried {
+        view: "Ifo",
         path: &["SWVarTable"],
     },
     NotCarried {

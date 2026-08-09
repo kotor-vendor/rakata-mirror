@@ -1,8 +1,21 @@
 use crate::diagnostic::{LintDiagnostic, Severity};
+use rakata_formats::{GffStruct, GffValue};
 use rakata_generics::Ifo;
 
+/// The struct id every element of the module IFO's own `Creature List` must
+/// carry.
+///
+/// The same constant, and the same silent skip, that GIT's area
+/// `Creature List` uses. Two containers, one label, one gate.
+const LIMBO_CREATURE_ID: i32 = 4;
+
 /// Phase 1 lint rules for `.ifo` (module info) files.
-pub fn lint(ifo: &Ifo) -> Vec<LintDiagnostic> {
+///
+/// Takes the raw `root` alongside the typed view for the same reason the GIT
+/// rules do: `IFO-007` checks element struct ids, and a struct id belongs to
+/// the element record rather than being a value inside the struct, so
+/// `Ifo::from_gff` has nowhere to keep it.
+pub fn lint(ifo: &Ifo, root: &GffStruct) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 
     // IFO-001: Direction Fallback
@@ -57,12 +70,52 @@ pub fn lint(ifo: &Ifo) -> Vec<LintDiagnostic> {
         });
     }
 
+    diagnostics.extend(limbo_creature_struct_ids(root));
+
     diagnostics
+}
+
+/// **IFO-007 (Limbo Creature Struct Id):** errors when an element of the
+/// module IFO's own `Creature List` does not carry struct id `4`.
+///
+/// A module IFO holds the party members who are not in the active area, each
+/// an object id plus a full creature blob, under a `Creature List` it takes
+/// bare with no `Mod_` prefix. Reading it is gated on the element's struct id
+/// against the same constant GIT's area creatures use, and a mismatch skips
+/// the element without a word, so a party member disappears from a save with
+/// nothing recording that anyone went missing.
+///
+/// **The read is not save-conditional**, even though the list only turns up in
+/// saves in practice. It sits outside the block guarding `Mod_PlayerList` and
+/// runs on every module load, so this applies to any IFO carrying the list
+/// rather than to saves, and the message says nothing about saves.
+///
+/// Documented on `docs/src/formats/gff/ifo.md` under limbo creatures.
+fn limbo_creature_struct_ids(root: &GffStruct) -> Vec<LintDiagnostic> {
+    let Some(GffValue::List(creatures)) = root.field("Creature List") else {
+        return Vec::new();
+    };
+    creatures
+        .iter()
+        .enumerate()
+        .filter(|(_, creature)| creature.struct_id != LIMBO_CREATURE_ID)
+        .map(|(index, creature)| LintDiagnostic {
+            rule_id: "IFO-007",
+            fields: vec![format!("Creature List[{index}]")],
+            severity: Severity::Error,
+            message: format!(
+                "element carries struct id {}, but the engine tests every entry of this list against {LIMBO_CREATURE_ID} and skips any that differs, so this party member is silently dropped",
+                creature.struct_id
+            ),
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use rakata_formats::Gff;
 
     /// `Ifo::default()` trips several other rules, so pick IFO-002 out by id
     /// rather than asserting on the diagnostic count.
@@ -76,7 +129,7 @@ mod tests {
             xp_scale: 0,
             ..Ifo::default()
         };
-        let diags = lint(&ifo);
+        let diags = lint(&ifo, &GffStruct::new(-1));
         let d = ifo_002(&diags).expect("IFO-002 must fire on a zero scale");
 
         // Info, not Warning: the engine never applies this field, so a zero
@@ -97,6 +150,70 @@ mod tests {
             xp_scale: 10,
             ..Ifo::default()
         };
-        assert!(ifo_002(&lint(&ifo)).is_none());
+        assert!(ifo_002(&lint(&ifo, &GffStruct::new(-1))).is_none());
+    }
+
+    /// A root carrying a `Creature List` whose elements have these struct ids.
+    fn root_with_limbo(struct_ids: &[i32]) -> GffStruct {
+        let mut root = GffStruct::new(-1);
+        root.push_field(
+            "Creature List",
+            GffValue::List(struct_ids.iter().map(|id| GffStruct::new(*id)).collect()),
+        );
+        root
+    }
+
+    fn limbo_fields(root: &GffStruct) -> Vec<String> {
+        limbo_creature_struct_ids(root)
+            .into_iter()
+            .flat_map(|d| d.fields)
+            .collect()
+    }
+
+    #[test]
+    fn a_limbo_creature_on_the_wrong_struct_id_is_reported() {
+        let root = root_with_limbo(&[4, 9, 4]);
+
+        let found = limbo_creature_struct_ids(&root);
+        assert_eq!(found.len(), 1, "{:?}", limbo_fields(&root));
+        assert_eq!(found[0].rule_id, "IFO-007");
+        assert_eq!(found[0].severity, Severity::Error);
+        assert_eq!(found[0].fields, vec!["Creature List[1]".to_string()]);
+        // The read runs on every module load rather than under the save gate,
+        // so the message must not tell an author this is about saves.
+        assert!(
+            !found[0].message.to_lowercase().contains("save"),
+            "{}",
+            found[0].message
+        );
+    }
+
+    #[test]
+    fn the_right_struct_id_and_an_absent_list_are_both_silent() {
+        assert!(limbo_creature_struct_ids(&root_with_limbo(&[4, 4])).is_empty());
+        assert!(limbo_creature_struct_ids(&GffStruct::new(-1)).is_empty());
+    }
+
+    #[test]
+    fn the_schema_recognises_the_label_this_rule_checks() {
+        // The two would otherwise contradict each other: without the schema
+        // entry, SCHEMA-003 reports `Creature List` as a field the engine does
+        // not know while IFO-007 checks struct ids on it. Every save's module
+        // IFO drew that spurious diagnostic.
+        let gff = Gff::new(*b"IFO ", root_with_limbo(&[9]));
+        let diagnostics = crate::lint(&gff);
+
+        let unrecognized: Vec<&LintDiagnostic> = diagnostics
+            .iter()
+            .filter(|d| d.rule_id == "SCHEMA-003" && d.fields.iter().any(|f| f == "Creature List"))
+            .collect();
+        assert!(
+            unrecognized.is_empty(),
+            "the schema must declare the label: {unrecognized:?}"
+        );
+        assert!(
+            diagnostics.iter().any(|d| d.rule_id == "IFO-007"),
+            "and the rule must still reach it: {diagnostics:?}"
+        );
     }
 }

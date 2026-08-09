@@ -1487,6 +1487,20 @@ impl GffSchema for Ifo {
                 children: Some(TOKENS_LIST_CHILDREN),
                 constraint: None,
             },
+            // Takes the label bare, with no `Mod_` prefix, unlike every other
+            // list this format owns, and shares it with the one GIT uses for
+            // area creatures.
+            FieldSchema {
+                label: "Creature List",
+                expected_type: GffType::List,
+                life: FieldLife::Live(
+                    "ifo.md#limbo-creatures: SaveLimboCreatures serializes the party members not in the active area here, and the load path reads the list on every module load rather than under the save-game gate",
+                ),
+                required: false,
+                absent: AbsentDefault::NotAConstant("ifo.md#limbo-creatures: the read is gated on the list being found, so an omitted list carries no limbo creatures forward rather than resolving a value, the same pure-skip shape GIT's own placement lists have"),
+                children: None,
+                constraint: None,
+            },
             // --- Variable tables (save-game-only, standard pattern) ---
             FieldSchema {
                 label: "SWVarTable",
@@ -1920,7 +1934,7 @@ mod tests {
 
     #[test]
     fn schema_field_count() {
-        assert_eq!(Ifo::schema().len(), 58);
+        assert_eq!(Ifo::schema().len(), 59);
     }
 
     #[test]

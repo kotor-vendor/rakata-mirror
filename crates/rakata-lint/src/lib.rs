@@ -137,7 +137,7 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
         }
     } else if &gff.file_type == b"IFO " {
         if let Ok(ifo) = Ifo::from_gff(gff) {
-            diagnostics.extend(rules::ifo::lint(&ifo));
+            diagnostics.extend(rules::ifo::lint(&ifo, &gff.root));
         }
     } else if &gff.file_type == b"UTE " {
         if let Ok(ute) = Ute::from_gff(gff) {

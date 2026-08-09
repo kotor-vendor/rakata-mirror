@@ -234,12 +234,13 @@ Implemented under `rakata_lint::rules::ifo`.
 3. **IFO-003 (Eternal Day/Night Bounds):** Warns when `Mod_DawnHour == Mod_DuskHour`. When the two are equal the engine skips the entire dawn/dusk/night computation and locks the phase to `1` (Day), so the module is stuck in perpetual daylight.
 4. **IFO-004 (Void Area Initialization):** Errors when `Mod_Area_list` is empty; directly faults the load cycle.
 5. **IFO-005 (Dangling NWM Structure):** Warns when `Mod_IsNWMFile=true` without `Mod_NWMResName`; evaluates to an unstable execution state.
+6. **IFO-007 (Limbo Creature Struct Id):** Errors when an element of the module's own [`Creature List`](#limbo-creatures) does not carry struct id `4`. Same constant and same silent skip as [GIT's area creatures](git.md#each-object-list-has-its-own-struct-id), and a mismatch costs a party member out of a save with nothing recording it. Reads the raw GFF, since a struct id does not survive `from_gff`. Applies to any IFO carrying the list rather than to saves specifically: the read sits outside the save-game gate and runs on every module load.
 
 ### Phase 2 (resource existence, requires `LintContext`)
 
 Implemented under `rakata_lint::rules::ifo_range`.
 
-6. **IFO-006 (Resref Existence):** Warns when `Mod_Entry_Area` (.are), any `Mod_Area_list[i].Area_Name` (.are), or any of the 15 `Mod_On*` script hooks (.ncs) does not resolve in the configured resource sources.
+7. **IFO-006 (Resref Existence):** Warns when `Mod_Entry_Area` (.are), any `Mod_Area_list[i].Area_Name` (.are), or any of the 15 `Mod_On*` script hooks (.ncs) does not resolve in the configured resource sources.
 
 ### Pending
 

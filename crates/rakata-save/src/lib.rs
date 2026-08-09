@@ -11,6 +11,8 @@
 pub mod io;
 /// Typed save-domain data model.
 pub mod model;
+/// Save discovery from a folder and its sidecars, without opening the archive.
+pub mod slot;
 
 pub use io::{
     discover_saves, open_save, reload, save_in_place_with_backup, validate_k1_save,
@@ -42,3 +44,11 @@ pub use model::PartyTableModel;
 pub use model::SaveEditorModel;
 /// Save metadata fields (`savenfo`).
 pub use model::SaveNfoModel;
+/// Which write path produced a slot's `savenfo.res`.
+pub use slot::SaveContentKind;
+/// One save folder, read without opening its archive.
+pub use slot::SaveSlot;
+/// Something wrong with one slot that did not stop it being listed.
+pub use slot::SlotDefect;
+/// Which of the engine's slots a save folder is.
+pub use slot::SlotRole;

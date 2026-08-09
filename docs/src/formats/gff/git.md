@@ -355,12 +355,13 @@ Implemented under `rakata_lint::rules::git`.
 3. **GIT-003 (Stealth Clamping):** Warns when `StealthXPCurrent > StealthXPMax`; the engine clamps on evaluation.
 4. **GIT-004 (Ambient Volume Truncation):** Warns when `AmbientSndDayVol` or `AmbientSndNitVol` are outside `0..=255`; the engine truncates to an 8-bit byte.
 5. **GIT-005 (Sound GeneratedType Truncation):** Warns when any sound's `GeneratedType` exceeds 255; the engine truncates to an 8-bit byte on save. Both forms of `SoundList` carry the field, so this one applies to savegame content as well as static.
+6. **GIT-007 (Placement Struct Id):** Errors when a placement element's `struct_id` is not the constant [its list's loader tests against](#each-object-list-has-its-own-struct-id). Covers the ten enforced lists plus a trigger's nested `Geometry` points on `3`; `CameraList` is excluded because its loader never reads the value. Reads the raw GFF rather than the typed view, since a struct id belongs to the element record and does not survive `from_gff`. Weakest on the item `List`, whose constant `0` is also what an unset id holds.
 
 ### Phase 2 (resource existence, requires `LintContext`)
 
 Implemented under `rakata_lint::rules::git_range`.
 
-6. **GIT-006 (Template Resref Existence):** Warns when a per-instance `TemplateResRef` does not resolve to its expected typed template file. See the list of paths below.
+7. **GIT-006 (Template Resref Existence):** Warns when a per-instance `TemplateResRef` does not resolve to its expected typed template file. See the list of paths below.
 
 GIT-006 covers eight paths: `CreatureList[].TemplateResRef` (.utc), `List[].TemplateResRef` (.uti), `Door List[].TemplateResRef` (.utd), `Placeable List[].TemplateResRef` (.utp), `SoundList[].TemplateResRef` (.uts), `TriggerList[].TemplateResRef` (.utt), `StoreList[].ResRef` (.utm) and `Encounter List[].TemplateResRef` (.ute).
 

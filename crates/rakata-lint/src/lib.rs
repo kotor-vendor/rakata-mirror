@@ -133,7 +133,7 @@ pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
         }
     } else if &gff.file_type == b"GIT " {
         if let Ok(git) = Git::from_gff(gff) {
-            diagnostics.extend(rules::git::lint(&git));
+            diagnostics.extend(rules::git::lint(&git, &gff.root));
         }
     } else if &gff.file_type == b"IFO " {
         if let Ok(ifo) = Ifo::from_gff(gff) {

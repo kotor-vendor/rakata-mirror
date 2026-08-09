@@ -2743,6 +2743,7 @@ dependencies = [
  "rakata-extract",
  "rakata-formats",
  "rakata-generics",
+ "tempfile",
 ]
 
 [[package]]

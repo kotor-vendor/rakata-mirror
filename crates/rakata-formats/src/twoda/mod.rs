@@ -21,13 +21,11 @@
 //! `docs/src/formats/text/2da.md`, with the engine's own load sequence.
 
 mod reader;
-mod source;
 mod writer;
 
 pub use reader::{
     read_twoda, read_twoda_from_bytes, read_twoda_from_bytes_with_options, read_twoda_with_options,
 };
-pub use source::TwoDaSource;
 pub use writer::{
     write_twoda, write_twoda_to_vec, write_twoda_to_vec_with_options, write_twoda_with_options,
 };

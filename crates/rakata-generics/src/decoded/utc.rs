@@ -12,7 +12,8 @@
 //! and typed [`DecodedFeat`] variants over `FeatList`.
 
 use rakata_core::tables;
-use rakata_formats::twoda::{TwoDa, TwoDaSource};
+use rakata_formats::content_source::ContentSource;
+use rakata_formats::twoda::TwoDa;
 
 use crate::utc::{Utc, UtcClass, UtcEquipmentItem, UtcInventoryItem, UtcSpecialAbility};
 
@@ -888,7 +889,7 @@ pub struct UtcProjection<'a> {
 /// the typed-variant projection of `ClassList`.
 ///
 /// All query methods take `&self` and read from the cached resolution.
-/// The resolved view does not retain the [`TwoDaSource`] borrow
+/// The resolved view does not retain the [`ContentSource`] borrow
 /// once constructed; to query under a different scope, build a
 /// fresh resolve again from the same projection.
 #[derive(Debug)]
@@ -1077,7 +1078,7 @@ impl DecodedClass {
 
 /// Cached subset of a `racialtypes.2da` row, taken once at resolve
 /// time so [`UtcResolved::race_label`] can answer without holding a
-/// 2DA cache borrow.
+/// content source borrow.
 #[derive(Debug, Clone, Default)]
 struct RaceInfo {
     label: Option<String>,
@@ -1387,21 +1388,21 @@ impl<'a> UtcProjection<'a> {
     /// resolutions can be built from one projection, each capturing its
     /// own per-scope resolved data. The projection itself is
     /// unchanged and remains reusable across calls.
-    pub fn resolve(&self, cache: &mut impl TwoDaSource) -> UtcResolved<'a> {
-        let race_info = cache
+    pub fn resolve(&self, source: &mut impl ContentSource) -> UtcResolved<'a> {
+        let race_info = source
             .twoda(tables::RACIALTYPES)
             .and_then(|table| RaceInfo::from_row(table, self.utc.race_id));
-        let appearance_info = cache
+        let appearance_info = source
             .twoda(tables::APPEARANCE)
             .and_then(|table| AppearanceInfo::from_row(table, self.utc.appearance_id));
-        let portrait_info = cache
+        let portrait_info = source
             .twoda(tables::PORTRAITS)
             .and_then(|table| PortraitInfo::from_row(table, self.utc.portrait_id));
-        let soundset_info = cache
+        let soundset_info = source
             .twoda("soundset")
             .and_then(|table| SoundsetInfo::from_row(table, self.utc.soundset_id));
         let decoded_classes = {
-            let classes_table = cache.twoda(tables::CLASSES);
+            let classes_table = source.twoda(tables::CLASSES);
             self.utc
                 .classes
                 .iter()
@@ -1409,7 +1410,7 @@ impl<'a> UtcProjection<'a> {
                 .collect()
         };
         let decoded_special_abilities = {
-            let spells_table = cache.twoda("spells");
+            let spells_table = source.twoda("spells");
             self.utc
                 .special_abilities
                 .iter()
@@ -1417,7 +1418,7 @@ impl<'a> UtcProjection<'a> {
                 .collect()
         };
         let decoded_feats = {
-            let feat_table = cache.twoda(tables::FEAT);
+            let feat_table = source.twoda(tables::FEAT);
             self.utc
                 .feats
                 .iter()
@@ -1929,15 +1930,15 @@ impl Utc {
         UtcProjection { utc: self }
     }
 
-    /// Builds a [`UtcResolved`] of this UTC against the given 2DA
-    /// cache. Single-scope shortcut equivalent to
-    /// `self.project().resolve(cache)`.
+    /// Builds a [`UtcResolved`] of this UTC against the given content
+    /// source. Single-scope shortcut equivalent to
+    /// `self.project().resolve(source)`.
     ///
     /// For multi-scope workflows (mod conflict analysis, vanilla vs
     /// modded diffs), call [`Utc::project`] once and
     /// [`UtcProjection::resolve`] per scope.
-    pub fn resolve(&self, cache: &mut impl TwoDaSource) -> UtcResolved<'_> {
-        self.project().resolve(cache)
+    pub fn resolve(&self, source: &mut impl ContentSource) -> UtcResolved<'_> {
+        self.project().resolve(source)
     }
 }
 

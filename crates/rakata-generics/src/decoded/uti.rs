@@ -2,7 +2,7 @@
 //!
 //! Typed generic structs (`Uti`, `Utc`, ...) expose engine integers
 //! verbatim because the on-disk format does. This module layers a
-//! decoded view on top: callers hand in a [`TwoDaSource`] and ask
+//! decoded view on top: callers hand in a [`ContentSource`] and ask
 //! for `view = thing.resolve(&mut tables)`, then query the view with
 //! semantics-bearing methods (e.g. `view.is_weapon()`,
 //! `view.damage_bonuses()`). The resolved view is built by composing a
@@ -24,7 +24,8 @@
 //! downgraded to `Unknown`.
 
 use rakata_core::tables;
-use rakata_formats::twoda::{TwoDa, TwoDaSource};
+use rakata_formats::content_source::ContentSource;
+use rakata_formats::twoda::TwoDa;
 
 use crate::uti::{Uti, UtiProperty};
 
@@ -874,7 +875,7 @@ impl DecodedProperty {
     /// (e.g. `"Acid"` from `iprp_damagecost.2da`), not a TLK-resolved
     /// display name. Tooling that needs the localized display name
     /// must resolve the `Name` column against a talktable separately.
-    pub fn subtype_label(&self, cache: &mut impl TwoDaSource) -> Option<String> {
+    pub fn subtype_label(&self, source: &mut impl ContentSource) -> Option<String> {
         let (property_id, subtype) = match self {
             DecodedProperty::AbilityBonus {
                 property_id,
@@ -1083,7 +1084,7 @@ impl DecodedProperty {
             } => (*property_id, *subtype),
         };
         let subtype_resref = {
-            let propdef = cache.twoda(tables::ITEMPROPDEF)?;
+            let propdef = source.twoda(tables::ITEMPROPDEF)?;
             propdef
                 .cell(usize::from(property_id), "SubTypeResRef")?
                 .to_string()
@@ -1091,7 +1092,7 @@ impl DecodedProperty {
         if subtype_resref.is_empty() {
             return None;
         }
-        let subtype_table = cache.twoda(&subtype_resref)?;
+        let subtype_table = source.twoda(&subtype_resref)?;
         subtype_table
             .cell(usize::from(subtype), "label")
             .map(str::to_string)
@@ -1126,7 +1127,7 @@ pub struct UtiProjection<'a> {
 /// view's query methods need.
 ///
 /// All query methods take `&self` and read from this cached resolution.
-/// The resolved view does not retain the [`TwoDaSource`] borrow
+/// The resolved view does not retain the [`ContentSource`] borrow
 /// once constructed; to query under a different scope, build a
 /// fresh resolve again from the same projection.
 ///
@@ -1152,7 +1153,7 @@ pub struct UtiResolved<'a> {
 
 /// Cached subset of a `baseitems.2da` row, taken once at resolve
 /// time so the combat / equip queries on [`UtiResolved`] can answer
-/// without holding a 2DA cache borrow.
+/// without holding a content source borrow.
 #[derive(Debug, Clone, Copy, Default)]
 struct BaseItemInfo {
     /// `baseitems.2da#weaponwield` column. `0` means the item is
@@ -1214,7 +1215,7 @@ fn parse_hex_u32_cell(table: &TwoDa, row: usize, column: &str) -> Option<u32> {
 /// failed lookups (missing 2DA, out-of-range row, unparseable cell).
 /// The per-kind recipe follows the "Cost-Table Magnitude Resolution"
 /// subsection of `docs/src/formats/gff/uti.md`.
-fn resolve_magnitude(prop: &DecodedProperty, cache: &mut impl TwoDaSource) -> Option<i32> {
+fn resolve_magnitude(prop: &DecodedProperty, source: &mut impl ContentSource) -> Option<i32> {
     match prop {
         // Bypass handler per the audit: ApplyDamageBonus reads
         // CostValue directly as the damage amount with no per-cost
@@ -1226,7 +1227,7 @@ fn resolve_magnitude(prop: &DecodedProperty, cache: &mut impl TwoDaSource) -> Op
         // ignored by the handler, so the lookup table is fixed here
         // too.
         DecodedProperty::AbilityBonus { cost_value, .. } => {
-            let table = cache.twoda("iprp_bonuscost")?;
+            let table = source.twoda("iprp_bonuscost")?;
             parse_i32_cell(table, usize::from(*cost_value), "Value")
         }
         // ApplyDamageImmunity reads the cost-table index from each
@@ -1237,7 +1238,7 @@ fn resolve_magnitude(prop: &DecodedProperty, cache: &mut impl TwoDaSource) -> Op
             cost_table,
             cost_value,
             ..
-        } => resolve_dynamic_magnitude(cache, *cost_table, *cost_value, "Value"),
+        } => resolve_dynamic_magnitude(source, *cost_table, *cost_value, "Value"),
         _ => None,
     }
 }
@@ -1250,17 +1251,17 @@ fn resolve_magnitude(prop: &DecodedProperty, cache: &mut impl TwoDaSource) -> Op
 /// resref; that table's row at `cost_value`, column `column`, holds
 /// the magnitude. Any missing link in the chain surfaces as `None`.
 fn resolve_dynamic_magnitude(
-    cache: &mut impl TwoDaSource,
+    source: &mut impl ContentSource,
     cost_table: u8,
     cost_value: u16,
     column: &str,
 ) -> Option<i32> {
     // The cost 2DA name has to be cloned out before re-borrowing the
-    // cache for the second lookup; the borrow into iprp_costtable
-    // would otherwise alias the cache mutation that loads the
+    // source for the second lookup; the borrow into iprp_costtable
+    // would otherwise alias the source mutation that loads the
     // per-cost table.
     let cost_2da_name = {
-        let costtable = cache.twoda("iprp_costtable")?;
+        let costtable = source.twoda("iprp_costtable")?;
         costtable
             .cell(usize::from(cost_table), "Name")?
             .trim()
@@ -1269,7 +1270,7 @@ fn resolve_dynamic_magnitude(
     if cost_2da_name.is_empty() {
         return None;
     }
-    let table = cache.twoda(&cost_2da_name)?;
+    let table = source.twoda(&cost_2da_name)?;
     parse_i32_cell(table, usize::from(cost_value), column)
 }
 
@@ -1289,7 +1290,7 @@ impl<'a> UtiProjection<'a> {
     ///
     /// Pure delegation to [`Uti::is_armor`] -- the underlying check
     /// is a const lookup against the hardcoded armor base-item id
-    /// set and needs no 2DA cache. Re-exposed here so callers that
+    /// set and needs no content source. Re-exposed here so callers that
     /// only hold a [`UtiProjection`] do not have to reach back to
     /// the source `Uti`.
     pub fn is_armor(&self) -> bool {
@@ -1303,14 +1304,14 @@ impl<'a> UtiProjection<'a> {
     /// Multiple resolutions can be built from one projection, each
     /// capturing its own per-scope resolved data. The projection
     /// itself is unchanged and remains reusable across calls.
-    pub fn resolve(&self, cache: &mut impl TwoDaSource) -> UtiResolved<'a> {
-        let base_item_info = cache
+    pub fn resolve(&self, source: &mut impl ContentSource) -> UtiResolved<'a> {
+        let base_item_info = source
             .twoda(tables::BASEITEMS)
             .and_then(|table| BaseItemInfo::from_row(table, self.uti.base_item));
         let resolved_magnitudes = self
             .decoded_properties
             .iter()
-            .map(|prop| resolve_magnitude(prop, cache))
+            .map(|prop| resolve_magnitude(prop, source))
             .collect();
         UtiResolved {
             uti: self.uti,
@@ -1337,7 +1338,7 @@ impl<'a> UtiResolved<'a> {
     ///
     /// Pure delegation to [`Uti::is_armor`] -- the underlying check
     /// is a const lookup against the hardcoded armor base-item id
-    /// set and needs no 2DA cache. Re-exposed here so callers that
+    /// set and needs no content source. Re-exposed here so callers that
     /// only hold a [`UtiResolved`] do not have to reach back to the
     /// source `Uti`.
     pub fn is_armor(&self) -> bool {
@@ -1608,10 +1609,10 @@ impl Uti {
         }
     }
 
-    /// Builds a [`UtiResolved`] of this UTI against the given 2DA
-    /// cache. Single-scope shortcut equivalent to
-    /// `self.project(itempropdef).resolve(cache)`, where
-    /// `itempropdef` comes from `cache`.
+    /// Builds a [`UtiResolved`] of this UTI against the given content
+    /// source. Single-scope shortcut equivalent to
+    /// `self.project(itempropdef).resolve(source)`, where
+    /// `itempropdef` comes from `source`.
     ///
     /// Missing or malformed `itempropdef.2da` / `baseitems.2da` is
     /// tolerated -- the corresponding resolved state degrades
@@ -1622,15 +1623,15 @@ impl Uti {
     /// modded diffs), call [`Uti::project`] once and
     /// [`UtiProjection::resolve`] per scope so the typed-variant
     /// dispatch is not redone for each context.
-    pub fn resolve(&self, cache: &mut impl TwoDaSource) -> UtiResolved<'_> {
+    pub fn resolve(&self, source: &mut impl ContentSource) -> UtiResolved<'_> {
         // Inner block releases the itempropdef borrow before
-        // `UtiProjection::resolve` re-borrows the cache for
+        // `UtiProjection::resolve` re-borrows the source for
         // baseitems.
         let projection = {
-            let propdef = cache.twoda(tables::ITEMPROPDEF);
+            let propdef = source.twoda(tables::ITEMPROPDEF);
             self.project(propdef)
         };
-        projection.resolve(cache)
+        projection.resolve(source)
     }
 }
 

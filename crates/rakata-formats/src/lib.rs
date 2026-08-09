@@ -42,6 +42,8 @@ pub mod bif;
 pub mod binary;
 /// BWM/WOK binary walkmesh support.
 pub mod bwm;
+/// Capability trait for the external references a decoded view resolves.
+pub mod content_source;
 /// DDS texture-container support.
 pub mod dds;
 /// ERF-family archive support.
@@ -137,6 +139,10 @@ pub use bwm::BwmType;
 pub use bwm::BwmTypeCode;
 /// Three-dimensional vector value for BWM data.
 pub use bwm::BwmVec3;
+/// Capability trait for the external references a decoded view resolves.
+pub use content_source::ContentSource;
+/// A [`ContentSource`] that answers nothing, for a caller with no install.
+pub use content_source::NoSource;
 /// Reads DDS data from a reader at the current stream position.
 pub use dds::read_dds;
 /// Reads DDS data directly from bytes.
@@ -495,8 +501,6 @@ pub use twoda::TwoDaBinaryError;
 pub use twoda::TwoDaBinaryOptions;
 /// In-memory 2DA row type.
 pub use twoda::TwoDaRow;
-/// Capability of producing a parsed 2DA table by name.
-pub use twoda::TwoDaSource;
 /// Reads TXI ASCII data from a reader at the current stream position.
 pub use txi::read_txi;
 /// Reads TXI ASCII data directly from bytes.

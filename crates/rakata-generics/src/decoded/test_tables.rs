@@ -1,4 +1,4 @@
-//! An in-memory [`TwoDaSource`] for decode tests.
+//! An in-memory [`ContentSource`] for decode tests.
 //!
 //! Resolution only ever asks for a table by name, so a decode test does
 //! not need a resource tree behind it. Handing in a map of tables keeps
@@ -8,7 +8,8 @@
 
 use std::collections::HashMap;
 
-use rakata_formats::twoda::{TwoDa, TwoDaSource};
+use rakata_formats::content_source::ContentSource;
+use rakata_formats::twoda::TwoDa;
 
 /// Tables keyed by bare name, no extension.
 #[derive(Debug, Default)]
@@ -34,7 +35,7 @@ impl TestTables {
     }
 }
 
-impl TwoDaSource for TestTables {
+impl ContentSource for TestTables {
     fn twoda(&mut self, name: impl AsRef<str>) -> Option<&TwoDa> {
         self.0.get(name.as_ref())
     }

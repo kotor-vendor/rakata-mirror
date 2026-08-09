@@ -139,13 +139,13 @@ pub use decoded::PropertyKindFilter;
 /// feed one or more per-scope resolutions).
 pub use decoded::UtcProjection;
 /// Per-scope resolved view of a [`Utc`] built from a [`UtcProjection`] and
-/// a 2DA cache; queries read from cached resolutions and take `&self`.
+/// a content source; queries read from cached resolutions and take `&self`.
 pub use decoded::UtcResolved;
 /// File-native projection of a [`Uti`] (typed-variant dispatch only,
 /// no per-scope resolution).
 pub use decoded::UtiProjection;
 /// Per-scope resolved view of a [`Uti`] built from a [`UtiProjection`] and
-/// a 2DA cache; queries read from cached resolutions and take `&self`.
+/// a content source; queries read from cached resolutions and take `&self`.
 pub use decoded::UtiResolved;
 /// Reads typed DLG data from a reader.
 pub use dlg::read_dlg;

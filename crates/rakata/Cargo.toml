@@ -10,3 +10,6 @@ rakata-core.workspace = true
 rakata-formats.workspace = true
 rakata-generics.workspace = true
 rakata-extract.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

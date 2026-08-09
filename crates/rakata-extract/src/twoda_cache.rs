@@ -19,7 +19,7 @@ use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 
 use rakata_core::{ResRefError, ResourceType, ResourceTypeCode, TwoDaName};
-use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa, TwoDaBinaryError, TwoDaSource};
+use rakata_formats::twoda::{read_twoda_from_bytes, TwoDa, TwoDaBinaryError};
 
 use crate::game_vfs::GameVfs;
 
@@ -141,15 +141,6 @@ impl<'a> TwoDaCache<'a> {
     }
 }
 
-impl TwoDaSource for TwoDaCache<'_> {
-    /// Discards the reason a lookup failed. Callers holding a concrete
-    /// `TwoDaCache` still reach the inherent [`TwoDaCache::twoda`] and
-    /// its error; the trait exists for callers that only need a table.
-    fn twoda(&mut self, name: impl AsRef<str>) -> Option<&TwoDa> {
-        TwoDaCache::twoda(self, name).ok()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -185,47 +176,6 @@ mod tests {
             )
             .expect("add override entry");
         overrides
-    }
-
-    #[test]
-    fn trait_lookup_reaches_the_cache_through_a_generic_receiver() {
-        // The point of the trait: a caller that only knows
-        // `impl TwoDaSource` still gets the cached parse.
-        fn read_label(source: &mut impl TwoDaSource, name: &str) -> Option<String> {
-            Some(source.twoda(name)?.rows.first()?.cells.first()?.clone())
-        }
-
-        let table = fixture_table();
-        let overrides = override_with_table("appearance", &table);
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
-
-        assert_eq!(
-            read_label(&mut cache, "appearance"),
-            Some("alpha".to_string())
-        );
-        assert_eq!(read_label(&mut cache, "racialtypes"), None);
-    }
-
-    #[test]
-    fn trait_lookup_folds_every_failure_into_none() {
-        // Missing, unparseable and invalid-name all collapse to None;
-        // the inherent method is where the distinction survives.
-        let mut overrides = OverrideSource::new();
-        overrides
-            .add_entry(
-                "broken",
-                ResourceTypeCode::from(ResourceType::TwoDa),
-                b"not a valid 2da file".to_vec(),
-                "test",
-            )
-            .expect("add override entry");
-        let resolver = GameVfs::new().with_override(overrides);
-        let mut cache = TwoDaCache::new(&resolver);
-
-        assert!(TwoDaSource::twoda(&mut cache, "broken").is_none());
-        assert!(TwoDaSource::twoda(&mut cache, "appearance").is_none());
-        assert!(TwoDaSource::twoda(&mut cache, "café").is_none());
     }
 
     #[test]

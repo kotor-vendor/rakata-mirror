@@ -44,6 +44,10 @@ The last three counts are **byte lengths, not element counts**, unlike the first
 >
 > So a writer copying a struct from one place to another must carry its id, and a writer creating one must know which value the format expects. Emitting `-1` everywhere produces a file that parses and loses every equipped item.
 >
+> A GIT's `Creature List` is the case traced end to end. The loader compares each element's id against the one value it expects and **skips the element entirely** when it differs, silently, moving straight to the next index. The creature does not load, nothing is defaulted, and nothing fails.
+>
+> The reverse is settled too, by sweeping every caller of the accessor that reads the id (`CResGFF::GetElementType`). A UTC's `ItemList` never reads its element ids, in the same function that reads `Equip_ItemList`'s. Neither does `ClassList`, nor `FeatList`, nor any list in a [DLG](dlg.md). The sequential ids an `ItemList` carries and the constant every `FeatList` element carries are whatever a writer happened to put there.
+>
 > `-1` genuinely means nothing **where a format does not use the field**, which is most structs and every one this page describes generically.
 
 ### Which record is the root
@@ -61,6 +65,12 @@ Measured rather than assumed, and by the property that defines a root rather tha
 | `0x08` | `data_or_offset` | `u32` |
 
 `label_index` indexes the label section, which is a flat array of 16-byte NUL-padded names. Labels are shared, so two fields with the same name in different structs point at one entry.
+
+> [!IMPORTANT]
+> **Two fields with the same label in one struct: the first wins and the second is unreachable**
+> Lookup is a linear scan across the struct's fields in stored order, comparing the label bytes and returning the first match (`CResGFF::GetFieldByLabel`). A duplicate is neither an error nor a replacement. The later field is dead weight nothing ever reads.
+>
+> Which makes on-disk order load-bearing, because "first" means first in the file and nothing else. A tool that changes a field by appending a fresh copy of the label has written a file where its own edit does not take effect, and no part of the format reports it.
 
 ### Field type codes
 
@@ -136,6 +146,16 @@ Each is written at the offset `data_or_offset` gives, counted from `field_data_o
 A `CExoLocString` in `chitin.key` is almost always a bare StrRef pointing into the TLK, with no inline text at all: only a handful carry any, and each of those carries exactly one substring, with language-and-gender id `0`.
 
 That is a fact about `chitin.key` and nothing else. Module RIMs and saves were not in it, and a save is where player-entered text would have to live, so whether either exercises the substring loop is unchecked rather than settled. Implement the loop and test it against something other than the base archives.
+
+> [!IMPORTANT]
+> **The substring wins and the StrRef is the fallback, not the other way round**
+> Reading one of these, the engine looks for the inline substring matching the running language and gender **first, unconditionally**, and only consults the StrRef when that lookup comes back empty (`CExoLocString::GetString`). A field carrying a valid StrRef *and* a matching substring displays the substring.
+>
+> The obvious reading is the reverse, because `0xFFFFFFFF` in the StrRef looks like a "use the inline text instead" marker. It is not one. The engine never inspects the StrRef's validity to make this choice, so the invalid value is simply the case where the fallback has nothing to offer either.
+>
+> The rule lives on the type rather than on any field. Dialogue lines, item property descriptions, map notes and the save's stat block all read through the same accessor.
+
+**Language `0` ignores the gender bit.** The packed substring id is `language * 2 + gender`, but the gender term is only honoured when the language is non-zero. For language `0` the lookup always probes the ungendered slot, whatever gender was asked for. So a gendered language-`0` substring is text the engine will never display, and a tool writing one has produced something the engine would not have. Why the default language is special here is not established.
 
 #### How these were established
 

@@ -27,6 +27,22 @@ Because nested lists also write into the same `list_indices` buffer, parent and 
 - Expected fields are missing from entries after roundtrip.
 - Mod compatibility breaks for list-heavy resources due to reordered/remapped entries.
 
+### Where a changed struct ID is not cosmetic
+
+In most lists a struct ID is a position or a constant, so a remap shows up as
+entries in the wrong order and someone notices. `Equip_ItemList` is the one
+worth knowing about: a creature's equipment slot **is** the list element's
+struct ID, read off the element header, and it is recorded nowhere else. See
+[UTC](../formats/gff/utc.md#item-lists).
+
+So a remap there reorders nothing. It moves items between slots, with every
+field of every entry intact and no missing data to notice. A robe can come back
+equipped in the creature hide slot.
+
+The same reasoning applies to any list whose struct ID carries meaning rather
+than position, which is why a writer getting this right is not only about
+ordering.
+
 ## Correct Writer Strategy
 For each list field:
 1. Write list count.

@@ -78,7 +78,11 @@ Five invariants hold in both:
 
 **But it is the pairing key, not a restatement of the row it sits beside.** The engine mounts an archive by walking the key table in file order and, for each entry, taking the resource row named by that entry's `resource_id`. The loop's own counter bounds the walk and selects nothing. So an entry's position in the key table decides only *when* it is read, and its `resource_id` decides *what* it is paired with.
 
-That distinction is invisible in every archive anyone has: the invariant above holds in both populations, so the two readings agree everywhere and only diverge on a file no writer produces. It matters to a writer regardless, because emitting the field by counting is correct by accident rather than by rule, and a tool that permutes one table without permuting the other has moved every resource's contents while leaving nothing to notice.
+That distinction is invisible in every archive anyone has: the invariant above holds in both populations, so the two readings agree everywhere and only diverge on a file no writer produces. It matters to a writer regardless, because emitting the field by counting is correct by accident rather than by rule.
+
+**And the engine does not pair them the same way everywhere.** Mounting an archive into the resource system uses `resource_id`, as above. [Unpacking one](#the-header-and-the-three-tables-are-read-sequentially-not-by-their-offsets) walks both tables under a shared index and pairs by position instead. Two paths, two rules, and nothing reconciles them.
+
+So an archive whose `resource_id` values are not its indices would **mount as one set of resources and unpack as a different one**, from the same bytes, with neither path complaining. Which is the practical reason to keep emitting the field by counting even though the mount path would accept anything: it is the only value both readings agree on.
 
 ### A duplicate resref and type is dropped, and the first one wins
 
@@ -149,7 +153,7 @@ The payload is the exception, and the only part of the layout that is genuinely 
 
 > [!WARNING]
 > **Key entry `n` and resource entry `n` must describe the same resource, and nothing checks that they do**
-> Unpacking walks both tables under one index. The output filename comes from the key entry; the bytes come from the resource entry at the same position. The two are never compared, and the resource is never found by name.
+> This is the unpack path specifically, and it is not how the same archive pairs when it is mounted. Unpacking walks both tables under one index: the output filename comes from the key entry, the bytes come from the resource entry at the same position, the two are never compared, and the resource is never found by name. Mounting pairs by the key entry's [`resource_id`](#key-entry-24-bytes-each) instead, so the two paths only agree because every real archive has those two numbers equal.
 >
 > So a resource's identity is its name and the bytes carrying that name are positional. Sort one table without the other and the result is a correctly named file holding a different resource's contents, with nothing reporting a problem.
 >

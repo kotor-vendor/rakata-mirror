@@ -46,7 +46,7 @@ Note that `entry_count` governs both tables at once. The key table and the resou
 | Offset | Field | Type | Notes |
 |---|---|---|---|
 | `0x00` | `resref` | `char[16]` | Null-padded, not null-terminated. |
-| `0x10` | `resource_id` | `u32` | The entry's own index. Not the packed word [KEY](key.md#the-resource_id-bitmask) uses. See below. |
+| `0x10` | `resource_id` | `u32` | **Selects the resource-table row.** Not the packed word [KEY](key.md#the-resource_id-bitmask) uses. See below. |
 | `0x14` | `type_id` | `u16` | See the [resource type codes](../index.md#resource-type-codes). |
 | `0x16` | unused | `u16` | |
 
@@ -74,7 +74,19 @@ Five invariants hold in both:
 | Key entry `resource_id` equals the entry's index | ● | ● |
 | Blocks tile with zero gaps and no tail | ● | ● |
 
-**`resource_id` here is the entry's own position, and it shares a name with [KEY](key.md#the-resource_id-bitmask)'s packed word without sharing its meaning.** A KEY entry has to say which archive as well as which entry, so it packs two numbers. An ERF resolves inside itself, leaving nothing to pack: the field is the same `n` that already selects the row. A writer emits it by counting.
+**`resource_id` shares a name with [KEY](key.md#the-resource_id-bitmask)'s packed word without sharing its meaning.** A KEY entry has to say which archive as well as which entry, so it packs two numbers. An ERF resolves inside itself, leaving nothing to pack.
+
+**But it is the pairing key, not a restatement of the row it sits beside.** The engine mounts an archive by walking the key table in file order and, for each entry, taking the resource row named by that entry's `resource_id`. The loop's own counter bounds the walk and selects nothing. So an entry's position in the key table decides only *when* it is read, and its `resource_id` decides *what* it is paired with.
+
+That distinction is invisible in every archive anyone has: the invariant above holds in both populations, so the two readings agree everywhere and only diverge on a file no writer produces. It matters to a writer regardless, because emitting the field by counting is correct by accident rather than by rule, and a tool that permutes one table without permuting the other has moved every resource's contents while leaving nothing to notice.
+
+### A duplicate resref and type is dropped, and the first one wins
+
+The key table is mounted into a hash table keyed on resref and type together. A second entry whose resref and type already occupy a matching slot is detected as a duplicate and discarded without touching the table, so the entry that appears **first in file order** is the one that resolves and the later one is unreachable rather than merged or overriding.
+
+Uniform across every archive kind. `.mod`, `.erf`, `.hak`, `.sav` and `.nwm` all mount through the same path and there is no per-kind branch for this to differ across.
+
+The engine identifies the offending resource by name internally when it happens, building a diagnostic that names it. Whether that message reaches anywhere a person would see is unconfirmed, so do not expect a duplicate to announce itself. The drop is silent as far as anyone has established.
 
 ## Quirks
 

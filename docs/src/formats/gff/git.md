@@ -115,7 +115,7 @@ Position and orientation are labelled differently per entity class, hardcoded in
 
 ### Each object list has its own struct id
 
-An element's kind is not carried by a field. It is the GFF [`struct_id`](index.md) on the element record itself, and each list uses exactly one value. Measured across every static GIT in the module RIM archives, with no list mixing ids and no id shared between lists:
+An element's kind is not carried by a field. It is the GFF [`struct_id`](index.md) on the element record itself, and each list uses exactly one value, with no list mixing ids and no id shared between lists:
 
 | List | `struct_id` |
 |---|---|
@@ -127,14 +127,17 @@ An element's kind is not carried by a field. It is the GFF [`struct_id`](index.m
 | `Door List` | `8` |
 | `Placeable List` | `9` |
 | `StoreList` | `11` |
+| `AreaEffectList` | `13` |
 | `CameraList` | `14` |
 | `List` (item instances) | `0` |
 
+Every value there is the constant its loader tests against, so the table says what the engine demands rather than only what vanilla happens to write. A trigger's nested `Geometry` sub-list is gated the same way, on `3`.
+
 A writer that leaves these at a default emits a file the container reads without complaint and the engine does not load as intended, since nothing in the element names its own type. Note that item instances legitimately use `0`, so "unset" and "an item" are the same value.
 
-**For `Creature List` the consequence is traced, and it is a silent skip rather than a wrong load.** `CSWSArea::LoadCreatures` checks each element's id against `4` and, where it differs, moves to the next index without loading anything at all: no default, no diagnostic, no failure. The creature is simply not in the area. That also confirms the table's `4` from the other direction, since the values above are measured from vanilla content and therefore say what the engine's writer emits rather than what its loader demands.
+**The consequence is a silent skip, not a wrong load.** Every one of the ten loaders has the same shape: compare the element's id against the constant, and where it differs move to the next index without loading anything. No default, no diagnostic, no failure. The object is simply not in the area, and nothing anywhere says why.
 
-The other nine loaders read the id through the same accessor, and whether each gates on it the way this one does, or puts the value to some other use, is not established. A trigger's `Geometry` sub-list is read through it too, so its element ids are not free either.
+Worth knowing that none of them *dispatch* on the value, which would be the other plausible design. A wrong id never builds the wrong kind of object; it builds nothing.
 
 ### Standard Instance Arrays
 Standard loaders evaluate the generic `ObjectId`, process the localized position/orientation floats, and dispatch behavior mapping logic.

@@ -58,6 +58,11 @@ Every one of the seven labels is read by the loader. There are no unread fields 
 | `Path_Conections[].Destination` | DWORD | `0` | Index into `Path_Points`. **Not bounds-checked.** |
 
 ### Rules the engine enforces
+
+**Both lists are gated on their elements' struct ids: `2` for `Path_Points`, `3` for `Path_Conections`.** The [`struct_id`](index.md) is not a free tag here. The loader tests each element's against the value its list expects and skips the element outright when it differs, silently, moving to the next index. A point with the wrong id is not in the network, and a connection with the wrong id leaves its point's span short, which matters more than it sounds given the span arithmetic below assumes the array tiles exactly.
+
+This is the same gate [GIT](git.md#each-object-list-has-its-own-struct-id) puts on its object lists, and it turned up from the same sweep, but a `.pth` is its own resource rather than anything nested in an area.
+
 **`First_Conection` and `Conections` are a genuine offset and count.** The successor step computes the end of the span as first plus count and walks the connection array between them, so the pair indexes a shared flat array exactly as it looks. This holds on both sides: measured across all 94 shipped files with a populated point list, walking points in file order, each point's `First_Conection` equals the running total of the preceding counts and the last span ends precisely at the connection array's length. **The array is fully tiled with no unreferenced entries and no overlap.**
 
 > [!NOTE]

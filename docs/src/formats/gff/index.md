@@ -72,6 +72,12 @@ Measured rather than assumed, and by the property that defines a root rather tha
 >
 > Which makes on-disk order load-bearing, because "first" means first in the file and nothing else. A tool that changes a field by appending a fresh copy of the label has written a file where its own edit does not take effect, and no part of the format reports it.
 
+> [!IMPORTANT]
+> **A one-field struct stores its field differently, so growing one to two fields is a rewrite**
+> `field_count` selects between two physical shapes. A struct with exactly one field puts that field's index straight into its own `data_or_offset`, with no indirection at all. A struct with two or more puts a byte offset there instead, pointing into the shared field indices array.
+>
+> Reading this is easy enough, since the count tells you which shape you are looking at. Writing into an existing file is where it bites: adding a field to a struct that already has two or more appends to that shared array and nothing else moves, but adding a second field to a struct that has one has to lift the existing index out of `data_or_offset`, put both indices into a fresh span of the array, and grow the header's count to match. Same operation from the caller's side, two different things underneath.
+
 ### Field type codes
 
 Eighteen codes, and the first ten are the ordinary scalars. The **Storage** column is the part a reader has to get right: it says whether `data_or_offset` holds the value itself or points somewhere, and where.
@@ -155,7 +161,9 @@ That is a fact about `chitin.key` and nothing else. Module RIMs and saves were n
 >
 > The rule lives on the type rather than on any field. Dialogue lines, item property descriptions, map notes and the save's stat block all read through the same accessor.
 
-**Language `0` ignores the gender bit.** The packed substring id is `language * 2 + gender`, but the gender term is only honoured when the language is non-zero. For language `0` the lookup always probes the ungendered slot, whatever gender was asked for. So a gendered language-`0` substring is text the engine will never display, and a tool writing one has produced something the engine would not have. Why the default language is special here is not established.
+**Language `0` ignores the gender bit.** The packed substring id is `language * 2 + gender`, but the gender term is only honoured when the language is non-zero. For language `0` the lookup always probes the ungendered slot, whatever gender was asked for. So a gendered language-`0` substring is text the engine will never display.
+
+The write side collapses it identically: asked to add a gendered substring under language `0`, the engine lands it in the ungendered slot. So the engine's own code cannot produce two language-`0` substrings split by gender, and their absence from any corpus is structural rather than a gap in what has been looked at. A tool writing one is writing something the engine never would. Why the default language is special is not established, and it is not visible from the code either way.
 
 #### How these were established
 

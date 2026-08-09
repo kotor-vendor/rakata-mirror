@@ -38,10 +38,12 @@
 //! validates all ranges before decoding.
 
 mod label;
+mod path;
 mod reader;
 mod writer;
 
 pub use label::*;
+pub use path::{GffPath, GffPathError, GffPathParseError, GffPathSegment};
 pub use reader::{read_gff, read_gff_from_bytes};
 pub use writer::{write_gff, write_gff_to_vec};
 

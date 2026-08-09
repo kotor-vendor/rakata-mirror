@@ -217,6 +217,14 @@ pub use gff::GffField;
 pub use gff::GffLocalizedString;
 /// In-memory localized-string substring entry type.
 pub use gff::GffLocalizedSubstring;
+/// Address of a field or list element inside a GFF tree.
+pub use gff::GffPath;
+/// Failure addressing or editing a GFF tree through a path.
+pub use gff::GffPathError;
+/// Failure parsing a path from dot notation.
+pub use gff::GffPathParseError;
+/// One step of a [`GffPath`].
+pub use gff::GffPathSegment;
 /// In-memory GFF struct type.
 pub use gff::GffStruct;
 /// In-memory GFF value type.

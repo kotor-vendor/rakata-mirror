@@ -1,0 +1,385 @@
+//! Path-addressed reads and edits of a loaded GFF tree.
+//!
+//! The point of the API is that an edit touches one field and leaves the rest
+//! of the file alone, so most of these assert what did *not* change.
+
+use std::str::FromStr;
+
+use rakata_core::ResRef;
+use rakata_formats::{
+    read_gff_from_bytes, write_gff_to_vec, Gff, GffPath, GffPathError, GffPathParseError,
+    GffPathSegment, GffStruct, GffValue,
+};
+
+fn path(text: &str) -> GffPath {
+    GffPath::from_str(text).expect("test path parses")
+}
+
+/// A root with a scalar, a nested struct and a two-element list.
+fn sample() -> GffStruct {
+    let mut root = GffStruct::new(-1);
+    root.push_field("Tag", GffValue::String("original".into()));
+    root.push_field("Count", GffValue::UInt16(7));
+
+    let mut nested = GffStruct::new(0);
+    nested.push_field("Inner", GffValue::UInt8(1));
+    root.push_field("Nested", GffValue::Struct(Box::new(nested)));
+
+    let mut first = GffStruct::new(10);
+    first.push_field("Class", GffValue::Int32(3));
+    let mut second = GffStruct::new(11);
+    second.push_field("Class", GffValue::Int32(4));
+    root.push_field("ClassList", GffValue::List(vec![first, second]));
+
+    root
+}
+
+// -- Paths --
+
+#[test]
+fn a_path_parses_and_renders_back_to_the_same_text() {
+    let text = "ClassList[0].Class";
+    let parsed = path(text);
+    assert_eq!(
+        parsed.segments().len(),
+        3,
+        "field, index, field: {:?}",
+        parsed.segments()
+    );
+    assert!(matches!(parsed.segments()[1], GffPathSegment::Index(0)));
+    assert_eq!(parsed.to_string(), text);
+}
+
+#[test]
+fn a_malformed_path_says_which_part_is_wrong() {
+    assert!(matches!(
+        GffPath::from_str("List[x]"),
+        Err(GffPathParseError::BadIndex { .. })
+    ));
+    assert!(matches!(
+        GffPath::from_str("List[0"),
+        Err(GffPathParseError::UnclosedIndex { .. })
+    ));
+    assert!(matches!(
+        GffPath::from_str("A..B"),
+        Err(GffPathParseError::EmptySegment { .. })
+    ));
+}
+
+// -- Reading --
+
+#[test]
+fn get_reaches_through_lists_and_nested_structs() {
+    let root = sample();
+    assert_eq!(
+        root.get(&path("Tag")).expect("scalar"),
+        &GffValue::String("original".into())
+    );
+    assert_eq!(
+        root.get(&path("Nested.Inner")).expect("nested"),
+        &GffValue::UInt8(1)
+    );
+    assert_eq!(
+        root.get(&path("ClassList[1].Class")).expect("element"),
+        &GffValue::Int32(4)
+    );
+}
+
+#[test]
+fn get_names_the_step_that_failed() {
+    let root = sample();
+    assert!(matches!(
+        root.get(&path("Nope")),
+        Err(GffPathError::NoSuchField { .. })
+    ));
+    assert!(matches!(
+        root.get(&path("ClassList[9].Class")),
+        Err(GffPathError::IndexOutOfRange {
+            index: 9,
+            len: 2,
+            ..
+        })
+    ));
+    assert!(matches!(
+        root.get(&path("Tag[0]")),
+        Err(GffPathError::NotAList { .. })
+    ));
+    assert!(matches!(
+        root.get(&path("Tag.Inner")),
+        Err(GffPathError::NotAStruct { .. })
+    ));
+}
+
+// -- Replacing --
+
+#[test]
+fn set_replaces_in_place_and_does_not_add_a_second_copy() {
+    let mut root = sample();
+    let previous = root
+        .set(&path("Tag"), GffValue::String("edited".into()))
+        .expect("replace");
+
+    assert_eq!(previous, GffValue::String("original".into()));
+
+    // Asserting the read-back value alone would pass against an implementation
+    // that appended, because lookup returns the first match and the first match
+    // would still be the original. The count is what discriminates.
+    let copies = root.fields.iter().filter(|f| f.label == "Tag").count();
+    assert_eq!(copies, 1, "replace must not leave a duplicate label");
+    assert_eq!(
+        root.get(&path("Tag")).expect("read back"),
+        &GffValue::String("edited".into())
+    );
+}
+
+#[test]
+fn set_refuses_a_different_type_than_the_field_holds() {
+    let mut root = sample();
+    let error = root
+        .set(&path("Count"), GffValue::UInt32(7))
+        .expect_err("WORD field must not take a DWORD");
+    assert!(matches!(error, GffPathError::TypeMismatch { .. }));
+    assert_eq!(
+        root.get(&path("Count")).expect("unchanged"),
+        &GffValue::UInt16(7),
+        "a rejected set must leave the field alone"
+    );
+}
+
+#[test]
+fn set_refuses_a_label_that_is_not_there() {
+    let mut root = sample();
+    // Not an upsert: a mistyped label is an error rather than a new field.
+    assert!(matches!(
+        root.set(&path("Tagg"), GffValue::String("x".into())),
+        Err(GffPathError::NoSuchField { .. })
+    ));
+    assert!(root.field("Tagg").is_none());
+}
+
+// -- Adding --
+
+#[test]
+fn insert_adds_a_field_and_refuses_one_already_there() {
+    let mut root = sample();
+    root.insert(&path("Nested.Extra"), GffValue::UInt8(9))
+        .expect("new label");
+    assert_eq!(
+        root.get(&path("Nested.Extra")).expect("read back"),
+        &GffValue::UInt8(9)
+    );
+
+    assert!(matches!(
+        root.insert(&path("Tag"), GffValue::String("x".into())),
+        Err(GffPathError::AlreadyExists { .. })
+    ));
+}
+
+/// A struct holding one field stores that field's index directly; two or more
+/// stores an offset into the shared index array. So adding a second field to a
+/// one-field struct changes the encoded shape, and the failure would be on disk
+/// rather than in memory. Round-trip through the writer to see it.
+#[test]
+fn growing_a_one_field_struct_survives_the_binary_round_trip() {
+    let mut equipped = GffStruct::new(2);
+    equipped.push_field(
+        "EquippedRes",
+        GffValue::ResRef(ResRef::new("g_a_class4001").unwrap()),
+    );
+
+    let mut root = GffStruct::new(-1);
+    root.push_field("Equip_ItemList", GffValue::List(vec![equipped]));
+    let mut gff = Gff::new(*b"UTC ", root);
+
+    // The transition our own writer produces: a non-droppable equipped
+    // item has only EquippedRes, and marking it droppable adds the second field.
+    gff.root
+        .insert(&path("Equip_ItemList[0].Dropable"), GffValue::UInt8(1))
+        .expect("add the second field");
+
+    let bytes = write_gff_to_vec(&gff).expect("encode");
+    let reread = read_gff_from_bytes(&bytes).expect("decode");
+
+    assert_eq!(
+        reread.root.get(&path("Equip_ItemList[0].Dropable")),
+        Ok(&GffValue::UInt8(1))
+    );
+    assert_eq!(
+        reread
+            .root
+            .get(&path("Equip_ItemList[0].EquippedRes"))
+            .expect("the original field survives the shape change"),
+        gff.root
+            .get(&path("Equip_ItemList[0].EquippedRes"))
+            .expect("source")
+    );
+}
+
+// -- Removing --
+
+#[test]
+fn remove_takes_a_field_and_leaves_the_others() {
+    let mut root = sample();
+    let removed = root.remove(&path("Nested.Inner")).expect("remove");
+    assert_eq!(removed, GffValue::UInt8(1));
+    assert!(matches!(
+        root.get(&path("Nested.Inner")),
+        Err(GffPathError::NoSuchField { .. })
+    ));
+    assert!(root.get(&path("Tag")).is_ok(), "siblings are untouched");
+}
+
+#[test]
+fn removing_an_element_leaves_the_survivors_struct_ids_alone() {
+    let mut root = sample();
+    root.remove(&path("ClassList[0]")).expect("remove element");
+
+    let GffValue::List(list) = root.field("ClassList").expect("list") else {
+        panic!("ClassList is a list");
+    };
+    assert_eq!(list.len(), 1);
+    // No GFF list reads an element's struct id as a position, so removal does
+    // not oblige renumbering. The survivor keeps the id it had.
+    assert_eq!(list[0].struct_id, 11);
+    assert_eq!(
+        root.get(&path("ClassList[0].Class")).expect("shifted down"),
+        &GffValue::Int32(4)
+    );
+}
+
+// -- Appending elements --
+
+#[test]
+fn push_element_appends_with_the_struct_id_the_caller_chose() {
+    let mut root = sample();
+    let mut added = GffStruct::new(77);
+    added.push_field("Class", GffValue::Int32(5));
+
+    let index = root
+        .push_element(&path("ClassList"), added)
+        .expect("append");
+    assert_eq!(index, 2);
+
+    let GffValue::List(list) = root.field("ClassList").expect("list") else {
+        panic!("ClassList is a list");
+    };
+    assert_eq!(list[2].struct_id, 77, "the caller's id is written as given");
+}
+
+#[test]
+fn push_element_refuses_something_that_is_not_a_list() {
+    let mut root = sample();
+    assert!(matches!(
+        root.push_element(&path("Tag"), GffStruct::new(0)),
+        Err(GffPathError::NotAList { .. })
+    ));
+}
+
+// -- Element struct ids --
+
+#[test]
+fn struct_id_reads_an_element_id_that_get_cannot_reach() {
+    let root = sample();
+    // `get` addresses values, and an element's id is not one: a path ending in
+    // an index lands on a struct rather than a `GffValue`.
+    assert!(matches!(
+        root.get(&path("ClassList[0]")),
+        Err(GffPathError::WrongSegmentKind { .. })
+    ));
+    assert_eq!(root.struct_id(&path("ClassList[0]")).expect("id"), 10);
+    assert_eq!(root.struct_id(&path("ClassList[1]")).expect("id"), 11);
+}
+
+#[test]
+fn struct_id_refuses_a_path_that_does_not_end_at_an_element() {
+    let root = sample();
+    assert!(matches!(
+        root.struct_id(&path("Tag")),
+        Err(GffPathError::WrongSegmentKind { .. })
+    ));
+    assert!(matches!(
+        root.struct_id(&path("ClassList[9]")),
+        Err(GffPathError::IndexOutOfRange {
+            index: 9,
+            len: 2,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn set_struct_id_returns_the_previous_id() {
+    let mut root = sample();
+    let previous = root.set_struct_id(&path("ClassList[0]"), 99).expect("set");
+    assert_eq!(previous, 10);
+    assert_eq!(
+        root.struct_id(&path("ClassList[0]")).expect("read back"),
+        99
+    );
+}
+
+/// A UTC's equipment slot *is* the element's struct id and lives in no field,
+/// so moving an item between slots is a struct-id change on an element already
+/// in the list.
+#[test]
+fn changing_an_equipment_slot_keeps_the_element_where_it_was() {
+    const BODY: i32 = 2;
+    const HEAD: i32 = 1;
+
+    let mut first = GffStruct::new(BODY);
+    first.push_field(
+        "EquippedRes",
+        GffValue::ResRef(ResRef::new("g_a_class4001").unwrap()),
+    );
+    first.push_field("Dropable", GffValue::UInt8(1));
+    let mut second = GffStruct::new(16);
+    second.push_field(
+        "EquippedRes",
+        GffValue::ResRef(ResRef::new("g_w_blstr").unwrap()),
+    );
+
+    let mut root = GffStruct::new(-1);
+    root.push_field("Equip_ItemList", GffValue::List(vec![first, second]));
+    let mut gff = Gff::new(*b"UTC ", root);
+
+    let moved = path("Equip_ItemList[0]");
+    assert_eq!(
+        gff.root.set_struct_id(&moved, HEAD).expect("re-equip"),
+        BODY
+    );
+
+    let bytes = write_gff_to_vec(&gff).expect("encode");
+    let reread = read_gff_from_bytes(&bytes).expect("decode");
+
+    assert_eq!(
+        reread.root.struct_id(&moved).expect("slot"),
+        HEAD,
+        "the slot change survives the round trip"
+    );
+    // Position is what discriminates: an implementation that removed the
+    // element and pushed it back with a new id would report the right slot
+    // from the wrong place, and would reorder the list under any caller
+    // holding an index.
+    assert_eq!(
+        reread
+            .root
+            .get(&path("Equip_ItemList[0].EquippedRes"))
+            .expect("still first"),
+        &GffValue::ResRef(ResRef::new("g_a_class4001").unwrap())
+    );
+    assert_eq!(
+        reread
+            .root
+            .struct_id(&path("Equip_ItemList[1]"))
+            .expect("sibling"),
+        16,
+        "the sibling is untouched"
+    );
+    assert_eq!(
+        reread
+            .root
+            .get(&path("Equip_ItemList[0].Dropable"))
+            .expect("fields survive an id change"),
+        &GffValue::UInt8(1)
+    );
+}

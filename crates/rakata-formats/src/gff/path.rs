@@ -1,0 +1,710 @@
+//! Path-addressed reads and edits of a loaded [`GffStruct`].
+//!
+//! # Why this exists
+//!
+//! A `Gff` tree could be read and it could be written, with nothing in between.
+//! The only public mutation was [`GffStruct::push_field`], which appends, so the
+//! only way to change a value was to parse into a typed view, mutate that, and
+//! rebuild with `to_gff()`. Rebuilding starts from an empty struct and therefore
+//! drops every field the view does not model. That is right for authoring a new
+//! file and it is data loss for editing one somebody else wrote.
+//!
+//! These operations name a field by path and leave the rest of the tree alone.
+//!
+//! # Replace never appends
+//!
+//! Field lookup is a linear scan returning the *first* match by on-disk
+//! position. So appending a second copy of a label leaves the original winning:
+//! the file changes, the behaviour does not, and nothing reports it. [`set`]
+//! replaces in place and refuses a label that is not already there;
+//! [`insert`] adds one and refuses a label that is.
+//!
+//! Keeping them apart is deliberate. A single upsert would turn a mistyped
+//! label into a silently-created field rather than an error.
+//!
+//! [`set`]: GffStruct::set
+//! [`insert`]: GffStruct::insert
+//!
+//! # What this does not do
+//!
+//! No validation. Whether a label belongs on this format, whether a value is in
+//! range, whether a required field is missing: all of that is `rakata-lint`'s,
+//! and the schemas it needs live above this crate.
+//!
+//! Struct ids on inserted list elements are the caller's to choose.
+//! [`push_element`](GffStruct::push_element) takes a whole [`GffStruct`], which
+//! carries its own id, because several lists have the engine skip an element
+//! whose id is wrong and which value is right is per-format knowledge. See the
+//! GIT and PTH pages in `docs/src/formats/gff/` for the ones that matter.
+//!
+//! # There is no insert-at-index, on purpose
+//!
+//! Appending is the only way to add a list element here. Inserting into the
+//! middle would shift every later index, and DLG links address their targets by
+//! index, so a mid-list insertion silently breaks every link past the insertion
+//! point. Nothing else wants it either: GIT lists are typed by struct id rather
+//! than ordered, and inventory order is cosmetic.
+//!
+//! So the omission is a decision. Adding it later as an obvious convenience
+//! would be adding a footgun.
+//!
+//! # Every walker here is private, and that is load-bearing
+//!
+//! The general shape this could have taken is a `struct_at_mut(path)` handing
+//! back a `&mut GffStruct`, and it is the wrong one. A caller holding a mutable
+//! struct can reach [`GffStruct::push_field`] and append over a label that is
+//! already there, which is the silent-inert-edit this whole module exists to
+//! prevent. Every operation is narrow so that the only ways in are ones that
+//! cannot produce a duplicate label.
+
+use std::fmt;
+use std::str::FromStr;
+
+use thiserror::Error;
+
+use super::label::{GffLabel, GffLabelError};
+use super::{GffField, GffStruct, GffValue};
+use crate::gff_schema::gff_value_type;
+
+/// One step of a [`GffPath`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GffPathSegment {
+    /// Name a field of the struct currently in hand.
+    Field(GffLabel),
+    /// Take an element of the list currently in hand.
+    Index(usize),
+}
+
+/// An address into a GFF tree, such as `ClassList[0].Class`.
+///
+/// Rendering gives the same dot notation `rakata-lint` already prints in
+/// `LintDiagnostic.fields`, so a consumer wanting to navigate to a finding
+/// rather than display it has one address type to use for both.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct GffPath {
+    segments: Vec<GffPathSegment>,
+}
+
+impl GffPath {
+    /// Creates a path from its segments.
+    pub fn new(segments: Vec<GffPathSegment>) -> Self {
+        Self { segments }
+    }
+
+    /// The steps this path takes, in order.
+    pub fn segments(&self) -> &[GffPathSegment] {
+        &self.segments
+    }
+
+    /// Whether this path names nothing.
+    pub fn is_empty(&self) -> bool {
+        self.segments.is_empty()
+    }
+
+    /// Renders the path up to and including `upto` segments.
+    ///
+    /// Used so an error names where the walk stopped rather than the whole
+    /// path, which is what tells a caller which step was wrong.
+    fn prefix(&self, upto: usize) -> String {
+        GffPath::new(self.segments[..upto.min(self.segments.len())].to_vec()).to_string()
+    }
+}
+
+impl fmt::Display for GffPath {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut first = true;
+        for segment in &self.segments {
+            match segment {
+                GffPathSegment::Field(label) => {
+                    if !first {
+                        write!(f, ".")?;
+                    }
+                    write!(f, "{label}")?;
+                }
+                GffPathSegment::Index(index) => write!(f, "[{index}]")?,
+            }
+            first = false;
+        }
+        Ok(())
+    }
+}
+
+/// A path string that does not describe an address.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum GffPathParseError {
+    /// The text between separators was empty.
+    #[error("empty path segment in `{path}`")]
+    EmptySegment {
+        /// The path as supplied.
+        path: String,
+    },
+    /// A `[...]` did not hold a number.
+    #[error("`{index}` in `{path}` is not a list index")]
+    BadIndex {
+        /// The path as supplied.
+        path: String,
+        /// The text found between the brackets.
+        index: String,
+    },
+    /// A `[` was never closed.
+    #[error("unclosed `[` in `{path}`")]
+    UnclosedIndex {
+        /// The path as supplied.
+        path: String,
+    },
+    /// A segment is not usable as a GFF label.
+    #[error("`{segment}` in `{path}` is not a valid label: {source}")]
+    BadLabel {
+        /// The path as supplied.
+        path: String,
+        /// The offending segment.
+        segment: String,
+        /// Why the label was rejected.
+        source: GffLabelError,
+    },
+}
+
+impl FromStr for GffPath {
+    type Err = GffPathParseError;
+
+    /// Parses dot notation with bracketed list indices.
+    ///
+    /// `PropertiesList[0].PropertyName` is three segments: a field, an index,
+    /// and a field.
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let path = || text.to_owned();
+        let mut segments = Vec::new();
+
+        for part in text.split('.') {
+            let (name, mut rest) = match part.find('[') {
+                Some(at) => (&part[..at], &part[at..]),
+                None => (part, ""),
+            };
+            if name.is_empty() {
+                return Err(GffPathParseError::EmptySegment { path: path() });
+            }
+            segments.push(GffPathSegment::Field(GffLabel::new(name).map_err(
+                |source| GffPathParseError::BadLabel {
+                    path: path(),
+                    segment: name.to_owned(),
+                    source,
+                },
+            )?));
+
+            while !rest.is_empty() {
+                let end = rest
+                    .find(']')
+                    .ok_or_else(|| GffPathParseError::UnclosedIndex { path: path() })?;
+                let digits = &rest[1..end];
+                let index = digits
+                    .parse::<usize>()
+                    .map_err(|_| GffPathParseError::BadIndex {
+                        path: path(),
+                        index: digits.to_owned(),
+                    })?;
+                segments.push(GffPathSegment::Index(index));
+                rest = &rest[end + 1..];
+            }
+        }
+
+        Ok(Self { segments })
+    }
+}
+
+/// A path that does not resolve, or an edit the tree will not take.
+///
+/// A `Result` rather than a hit-plus-diagnostics pair. A tier walk can half
+/// succeed, answering from a lower tier while a higher one was unreadable, and
+/// both halves matter. Addressing a path cannot: it arrives or it does not, for
+/// one reason.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum GffPathError {
+    /// A path with no segments names nothing to act on.
+    #[error("an empty path names no field")]
+    EmptyPath,
+    /// A path started by indexing, with no list yet in hand.
+    #[error("`{path}` starts with a list index, but the root is a struct")]
+    IndexAtRoot {
+        /// The path as supplied.
+        path: String,
+    },
+    /// The struct has no field under that label.
+    #[error("no field `{label}` at `{at}`")]
+    NoSuchField {
+        /// Where the walk had reached.
+        at: String,
+        /// The label looked for.
+        label: String,
+    },
+    /// The list is shorter than the index.
+    #[error("`{at}` has {len} element(s), so index {index} is out of range")]
+    IndexOutOfRange {
+        /// Where the walk had reached.
+        at: String,
+        /// The index asked for.
+        index: usize,
+        /// How many elements the list holds.
+        len: usize,
+    },
+    /// A field was indexed and is not a list.
+    #[error("`{at}` is {actual}, which cannot be indexed")]
+    NotAList {
+        /// Where the walk had reached.
+        at: String,
+        /// The type actually found.
+        actual: &'static str,
+    },
+    /// A field was descended into and is not a struct.
+    #[error("`{at}` is {actual}, which has no fields")]
+    NotAStruct {
+        /// Where the walk had reached.
+        at: String,
+        /// The type actually found.
+        actual: &'static str,
+    },
+    /// The replacement is a different type from what the field holds.
+    ///
+    /// The existing field's type is the only oracle available here. The
+    /// per-format schemas that could answer "what *should* this label be" live
+    /// in `rakata-generics`, above this crate, and asking that question is
+    /// validation, which belongs to lint.
+    #[error("`{at}` holds {existing} and the replacement is {replacement}; use `insert` after `remove` to change a field's type deliberately")]
+    TypeMismatch {
+        /// The field being replaced.
+        at: String,
+        /// The type currently stored.
+        existing: &'static str,
+        /// The type offered.
+        replacement: &'static str,
+    },
+    /// `insert` was given a label the struct already carries.
+    #[error("`{at}` already exists; `set` replaces a field and `insert` adds one")]
+    AlreadyExists {
+        /// The field that is already present.
+        at: String,
+    },
+    /// A field operation ended at a list index, or the reverse.
+    #[error("`{operation}` needs a path ending in {expected}, and `{at}` does not")]
+    WrongSegmentKind {
+        /// The path as supplied.
+        at: String,
+        /// The operation that could not use it.
+        operation: &'static str,
+        /// The kind of last segment the operation needs.
+        expected: &'static str,
+    },
+}
+
+/// Where a partial walk of a path has arrived.
+enum Cursor<'a> {
+    Struct(&'a mut GffStruct),
+    Value(&'a mut GffValue),
+}
+
+impl GffStruct {
+    /// Reads the value a path names.
+    ///
+    /// The read counterpart to [`Self::set`], and the way to do a
+    /// read-modify-write over a large file without building a typed view per
+    /// field.
+    pub fn get(&self, path: &GffPath) -> Result<&GffValue, GffPathError> {
+        let segments = path.segments();
+        if segments.is_empty() {
+            return Err(GffPathError::EmptyPath);
+        }
+
+        let mut current: Option<&GffValue> = None;
+        let mut structure: &GffStruct = self;
+
+        for (depth, segment) in segments.iter().enumerate() {
+            match segment {
+                GffPathSegment::Field(label) => {
+                    if let Some(value) = current {
+                        structure = as_struct(value, path, depth)?;
+                    }
+                    current = Some(structure.field(label.as_str()).ok_or_else(|| {
+                        GffPathError::NoSuchField {
+                            at: path.prefix(depth),
+                            label: label.to_string(),
+                        }
+                    })?);
+                }
+                GffPathSegment::Index(index) => {
+                    let Some(value) = current else {
+                        return Err(GffPathError::IndexAtRoot {
+                            path: path.to_string(),
+                        });
+                    };
+                    let list = as_list(value, path, depth)?;
+                    structure = list
+                        .get(*index)
+                        .ok_or_else(|| GffPathError::IndexOutOfRange {
+                            at: path.prefix(depth),
+                            index: *index,
+                            len: list.len(),
+                        })?;
+                    current = None;
+                }
+            }
+        }
+
+        // A path ending in an index names a struct, which is not a field value.
+        current.ok_or_else(|| GffPathError::WrongSegmentKind {
+            at: path.to_string(),
+            operation: "get",
+            expected: "a field label",
+        })
+    }
+
+    /// Replaces the value a path names, returning what was there.
+    ///
+    /// Refuses a label the struct does not already carry, and refuses a
+    /// replacement of a different type from the one stored. Both refusals exist
+    /// because the alternative is a file that looks edited and is not: an
+    /// appended duplicate loses to the original on lookup, and a widened
+    /// integer shifts every byte after it.
+    ///
+    /// To change a field's type on purpose, [`remove`](Self::remove) it and
+    /// [`insert`](Self::insert) it back.
+    pub fn set(&mut self, path: &GffPath, value: GffValue) -> Result<GffValue, GffPathError> {
+        let (structure, label) = self.field_parent_mut(path, "set")?;
+        let existing = structure
+            .fields
+            .iter_mut()
+            .find(|field| field.label == label)
+            .ok_or_else(|| GffPathError::NoSuchField {
+                at: path.prefix(path.segments().len() - 1),
+                label: label.to_string(),
+            })?;
+
+        let stored = gff_value_type(&existing.value);
+        let offered = gff_value_type(&value);
+        if stored != offered {
+            return Err(GffPathError::TypeMismatch {
+                at: path.to_string(),
+                existing: stored.name(),
+                replacement: offered.name(),
+            });
+        }
+
+        Ok(std::mem::replace(&mut existing.value, value))
+    }
+
+    /// Adds a field a path names, which must not already be there.
+    ///
+    /// The value's own type decides the field's type, there being nothing to
+    /// preserve.
+    ///
+    /// On disk a struct holding one field stores that field's index directly
+    /// and a struct holding more stores an offset into the shared index array,
+    /// so adding a second field to a one-field struct changes the struct's
+    /// encoded shape. Nothing here has to arrange that: the writer picks the
+    /// shape from the field count when it encodes.
+    pub fn insert(&mut self, path: &GffPath, value: GffValue) -> Result<(), GffPathError> {
+        let (structure, label) = self.field_parent_mut(path, "insert")?;
+        if structure.fields.iter().any(|field| field.label == label) {
+            return Err(GffPathError::AlreadyExists {
+                at: path.to_string(),
+            });
+        }
+        structure.fields.push(GffField { label, value });
+        Ok(())
+    }
+
+    /// Removes what a path names, returning it.
+    ///
+    /// A path ending in a label removes that field. A path ending in an index
+    /// removes that list element and returns it wrapped in a
+    /// [`GffValue::Struct`].
+    ///
+    /// Removing an element does not renumber its siblings. No list in the
+    /// engine reads an element's struct id as a position, so the ids that
+    /// remain still mean what they meant.
+    pub fn remove(&mut self, path: &GffPath) -> Result<GffValue, GffPathError> {
+        let segments = path.segments();
+        let Some(last) = segments.last() else {
+            return Err(GffPathError::EmptyPath);
+        };
+
+        match last {
+            GffPathSegment::Field(label) => {
+                let (structure, label) = (self.walk_to_struct(path, segments.len() - 1)?, label);
+                let at = structure
+                    .fields
+                    .iter()
+                    .position(|field| field.label == *label)
+                    .ok_or_else(|| GffPathError::NoSuchField {
+                        at: path.prefix(segments.len() - 1),
+                        label: label.to_string(),
+                    })?;
+                Ok(structure.fields.remove(at).value)
+            }
+            GffPathSegment::Index(index) => {
+                let list = self.walk_to_list(path, segments.len() - 1)?;
+                if *index >= list.len() {
+                    return Err(GffPathError::IndexOutOfRange {
+                        at: path.prefix(segments.len() - 1),
+                        index: *index,
+                        len: list.len(),
+                    });
+                }
+                Ok(GffValue::Struct(Box::new(list.remove(*index))))
+            }
+        }
+    }
+
+    /// Appends `element` to the list a path names, returning its index.
+    ///
+    /// The element carries its own `struct_id`, and choosing it is the caller's
+    /// job. Several lists have the engine compare that id against a per-list
+    /// constant and silently skip an element that does not match, and which
+    /// constant belongs to which list is per-format knowledge that lives above
+    /// this crate.
+    pub fn push_element(
+        &mut self,
+        path: &GffPath,
+        element: GffStruct,
+    ) -> Result<usize, GffPathError> {
+        let list = self.walk_to_list(path, path.segments().len())?;
+        list.push(element);
+        Ok(list.len() - 1)
+    }
+
+    /// Reads the struct id of the list element a path names.
+    ///
+    /// An element's id is not a field and not a [`GffValue`], so [`get`] cannot
+    /// reach it: a path ending in an index lands on a bare [`GffStruct`]. A
+    /// nested struct *field* needs nothing special, since `get` hands back the
+    /// [`GffValue::Struct`] and the id is on the struct inside it.
+    ///
+    /// Some formats carry meaning there. A UTC's equipment slot **is** its
+    /// `Equip_ItemList` element's struct id and appears in no field, so reading
+    /// which slot an item occupies is exactly this call.
+    ///
+    /// [`get`]: Self::get
+    pub fn struct_id(&self, path: &GffPath) -> Result<i32, GffPathError> {
+        let (list, index) = self.element_parent(path)?;
+        list.get(index)
+            .map(|element| element.struct_id)
+            .ok_or_else(|| GffPathError::IndexOutOfRange {
+                at: path.prefix(path.segments().len() - 1),
+                index,
+                len: list.len(),
+            })
+    }
+
+    /// Sets the struct id of the list element a path names, returning the old.
+    ///
+    /// The counterpart to [`struct_id`](Self::struct_id), and the way to move a
+    /// UTC equipment item between slots: the slot is the id, so re-equipping is
+    /// a change to an existing element rather than a removal and an append.
+    ///
+    /// Which ids a list accepts is the caller's to know. Several lists have the
+    /// engine compare the id against a per-list constant and silently skip an
+    /// element that does not match, and that mapping is per-format knowledge
+    /// living above this crate.
+    pub fn set_struct_id(&mut self, path: &GffPath, struct_id: i32) -> Result<i32, GffPathError> {
+        let index = self.element_index(path)?;
+        let at = path.prefix(path.segments().len() - 1);
+        let list = self.walk_to_list(path, path.segments().len() - 1)?;
+        let len = list.len();
+        let element =
+            list.get_mut(index)
+                .ok_or(GffPathError::IndexOutOfRange { at, index, len })?;
+        Ok(std::mem::replace(&mut element.struct_id, struct_id))
+    }
+
+    /// The index a struct-id path ends with, refusing one that ends elsewhere.
+    fn element_index(&self, path: &GffPath) -> Result<usize, GffPathError> {
+        let segments = path.segments();
+        let Some(last) = segments.last() else {
+            return Err(GffPathError::EmptyPath);
+        };
+        match last {
+            GffPathSegment::Index(index) => Ok(*index),
+            GffPathSegment::Field(_) => Err(GffPathError::WrongSegmentKind {
+                at: path.to_string(),
+                operation: "struct_id",
+                expected: "a list index",
+            }),
+        }
+    }
+
+    /// Resolves a struct-id path to the list holding the element, and its index.
+    fn element_parent(&self, path: &GffPath) -> Result<(&Vec<GffStruct>, usize), GffPathError> {
+        let index = self.element_index(path)?;
+        let segments = path.segments();
+
+        // A path that is only an index has no list in front of it, which the
+        // parent walk below would report as an empty path rather than as the
+        // root not being a list.
+        if segments.len() == 1 {
+            return Err(GffPathError::IndexAtRoot {
+                path: path.to_string(),
+            });
+        }
+
+        let parent = GffPath::new(segments[..segments.len() - 1].to_vec());
+        match self.get(&parent)? {
+            GffValue::List(list) => Ok((list, index)),
+            other => Err(GffPathError::NotAList {
+                at: parent.to_string(),
+                actual: gff_value_type(other).name(),
+            }),
+        }
+    }
+
+    /// Splits a path into the struct holding its last field and that label.
+    fn field_parent_mut(
+        &mut self,
+        path: &GffPath,
+        operation: &'static str,
+    ) -> Result<(&mut GffStruct, GffLabel), GffPathError> {
+        let segments = path.segments();
+        let Some(last) = segments.last() else {
+            return Err(GffPathError::EmptyPath);
+        };
+        let GffPathSegment::Field(label) = last else {
+            return Err(GffPathError::WrongSegmentKind {
+                at: path.to_string(),
+                operation,
+                expected: "a field label",
+            });
+        };
+        let label = *label;
+        Ok((self.walk_to_struct(path, segments.len() - 1)?, label))
+    }
+
+    /// Walks the first `depth` segments and requires a struct at the end.
+    fn walk_to_struct(
+        &mut self,
+        path: &GffPath,
+        depth: usize,
+    ) -> Result<&mut GffStruct, GffPathError> {
+        match self.walk(path, depth)? {
+            Cursor::Struct(structure) => Ok(structure),
+            Cursor::Value(value) => {
+                let actual = gff_value_type(value).name();
+                match value {
+                    GffValue::Struct(inner) => Ok(inner.as_mut()),
+                    _ => Err(GffPathError::NotAStruct {
+                        at: path.prefix(depth),
+                        actual,
+                    }),
+                }
+            }
+        }
+    }
+
+    /// Walks the first `depth` segments and requires a list at the end.
+    fn walk_to_list(
+        &mut self,
+        path: &GffPath,
+        depth: usize,
+    ) -> Result<&mut Vec<GffStruct>, GffPathError> {
+        match self.walk(path, depth)? {
+            Cursor::Struct(_) => Err(GffPathError::NotAList {
+                at: path.prefix(depth),
+                actual: "a struct",
+            }),
+            Cursor::Value(value) => {
+                let actual = gff_value_type(value).name();
+                match value {
+                    GffValue::List(list) => Ok(list),
+                    _ => Err(GffPathError::NotAList {
+                        at: path.prefix(depth),
+                        actual,
+                    }),
+                }
+            }
+        }
+    }
+
+    /// Walks the first `depth` segments of `path`.
+    fn walk(&mut self, path: &GffPath, depth: usize) -> Result<Cursor<'_>, GffPathError> {
+        let mut cursor = Cursor::Struct(self);
+
+        for (at, segment) in path.segments().iter().take(depth).enumerate() {
+            cursor = match segment {
+                GffPathSegment::Field(label) => {
+                    let structure = match cursor {
+                        Cursor::Struct(structure) => structure,
+                        Cursor::Value(value) => {
+                            let actual = gff_value_type(value).name();
+                            match value {
+                                GffValue::Struct(inner) => inner.as_mut(),
+                                _ => {
+                                    return Err(GffPathError::NotAStruct {
+                                        at: path.prefix(at),
+                                        actual,
+                                    })
+                                }
+                            }
+                        }
+                    };
+                    let found = structure
+                        .fields
+                        .iter_mut()
+                        .find(|field| field.label == *label)
+                        .ok_or_else(|| GffPathError::NoSuchField {
+                            at: path.prefix(at),
+                            label: label.to_string(),
+                        })?;
+                    Cursor::Value(&mut found.value)
+                }
+                GffPathSegment::Index(index) => {
+                    let Cursor::Value(value) = cursor else {
+                        return Err(GffPathError::IndexAtRoot {
+                            path: path.to_string(),
+                        });
+                    };
+                    let actual = gff_value_type(value).name();
+                    let GffValue::List(list) = value else {
+                        return Err(GffPathError::NotAList {
+                            at: path.prefix(at),
+                            actual,
+                        });
+                    };
+                    let len = list.len();
+                    Cursor::Struct(list.get_mut(*index).ok_or(GffPathError::IndexOutOfRange {
+                        at: path.prefix(at),
+                        index: *index,
+                        len,
+                    })?)
+                }
+            };
+        }
+
+        Ok(cursor)
+    }
+}
+
+/// Borrows a value as the struct it must be to be descended into.
+fn as_struct<'a>(
+    value: &'a GffValue,
+    path: &GffPath,
+    depth: usize,
+) -> Result<&'a GffStruct, GffPathError> {
+    match value {
+        GffValue::Struct(inner) => Ok(inner.as_ref()),
+        other => Err(GffPathError::NotAStruct {
+            at: path.prefix(depth),
+            actual: gff_value_type(other).name(),
+        }),
+    }
+}
+
+/// Borrows a value as the list it must be to be indexed.
+fn as_list<'a>(
+    value: &'a GffValue,
+    path: &GffPath,
+    depth: usize,
+) -> Result<&'a Vec<GffStruct>, GffPathError> {
+    match value {
+        GffValue::List(list) => Ok(list),
+        other => Err(GffPathError::NotAList {
+            at: path.prefix(depth),
+            actual: gff_value_type(other).name(),
+        }),
+    }
+}

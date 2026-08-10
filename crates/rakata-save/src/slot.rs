@@ -105,12 +105,20 @@ pub enum SlotDefect {
         /// The file type the sidecar actually carries.
         found: [u8; 4],
     },
-    /// The sidecar's field set and `pifo.ifo`'s presence disagree.
+    /// The sidecar's field set and `pifo.ifo`'s presence disagree, which means
+    /// something rearranged the folder.
     ///
-    /// **Unexercised by real data.** The two signals agreed in every folder
-    /// measured, so this fires only on something no corpus contains. It is
-    /// recorded rather than resolved because the field set is the signal this
-    /// module trusts, and silently preferring it would hide the conflict.
+    /// Both come from the same writer, so they cannot legitimately come apart.
+    /// `DoPCAutosave` writes `PCAUTOSAVE` into the sidecar and copies
+    /// `pifo.ifo` in beside the archive; the manual path does neither. The
+    /// scratch file the copy comes from is written on every module exit
+    /// whatever kind of save follows, so a manual save has none for the plain
+    /// reason that its writer never performs the copy.
+    ///
+    /// **Never seen in any save measured**, which is what should be expected
+    /// of a folder nothing has touched rather than a gap in the corpus. The
+    /// kind is not in doubt when this fires: the sidecar decides it and this
+    /// says the folder around it does not match.
     ContentKindDisagreement {
         /// Whether `pifo.ifo` is present, which the autosave path writes.
         pifo_present: bool,

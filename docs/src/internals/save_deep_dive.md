@@ -98,6 +98,8 @@ Two rejoin behaviours ride this path through `SpawnNPC`:
 
 The party's shared item stash is a sibling resource: `INVENTORY`, a GFF typed `INV ` holding a single `ItemList` of item snapshots. `CSWPartyTable::UpdateInventory` writes it right after the member loop at save time, and `CreateParty` reads it back when the party is rebuilt.
 
+**Neither side bounds how many items it holds.** The writer walks the repository's own item array on a full-width index and the reader walks the GFF list count the same way, with no ceiling compared against in either loop. That is a different shape from the party-table counts nearby, which cap at 255 because the count is *stored* as a byte; an inventory's count comes from the GFF list header and is never narrowed, so there is no width to run out of. A save carrying exactly 255 items is a coincidence of that player's stash rather than the engine stopping there.
+
 ### Gold and the party pool
 
 Party wealth is one number, `PT_GOLD` in `PARTYTABLE.res`, but every creature's save block still carries its own `Gold` field. The in-party flag that `SetInParty` maintains is what keeps the two from fighting, and it is used on both sides of the cycle.
@@ -199,6 +201,12 @@ A save folder can come from either of two write paths, and they do not produce t
 | `pifo.ifo` | absent | present |
 
 `PCAUTOSAVE` is the reliable tell for an autosave: its presence means the file came from `DoPCAutosave`. `AUTOSAVEPARAMS` is a nested struct holding the pending move-to-module state; the [savenfo page](../formats/save/savenfo.md#autosaveparams-fields) has the full field-by-field breakdown.
+
+**The autosave writer places that `pifo.ifo` itself, and `pifo`'s presence is as reliable a tell as `PCAUTOSAVE` is.** The scratch copy at `TEMP:pifo` is written on *every* module exit, whatever kind of save follows, so its existence says nothing. What separates the two writers is that `DoPCAutosave` copies it into the save folder and `StallEventSaveGame` never touches it. There is no filter involved: the copy runs in the autosave writer's tail, several statements after the ERF is finished and torn down, so the file arrives too late to be swept into the archive even in principle. `TEMP:` is a separate resource alias from the `GAMEINPROGRESS:` directory the writers do sweep, which is why the scratch file was never a candidate in the first place.
+
+The scratch copy is consumed on module entry and **not deleted** — the reader adds `TEMP:` to the search path, reads the roster out, and removes it again, leaving the file to be overwritten by the next exit. So a manual save taken immediately after a transition still has no `pifo.ifo` beside it, not because the scratch file is gone but because its writer never copies one.
+
+For a tool that means a folder where `pifo`'s presence and `PCAUTOSAVE` disagree has been rearranged by something other than the game. Both come from the same writer, so they cannot legitimately come apart.
 
 It does **not** separate a quicksave from a manual save, though. Both come from `StallEventSaveGame` and emit the same field set, so nothing inside the files tells them apart. The folder name does: every save folder is `NNNNNN - <name>`, and the first two slot numbers are reserved.
 

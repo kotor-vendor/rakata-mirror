@@ -316,5 +316,6 @@ fn audit_label(entry: &SchemaEntry) -> &'static str {
         AbsentDefault::Constructed(..) => "constructed",
         AbsentDefault::NotAConstant(..) => "not-a-const",
         AbsentDefault::Undefined(..) => "undefined",
+        AbsentDefault::Provisional(..) => "provisional",
     }
 }

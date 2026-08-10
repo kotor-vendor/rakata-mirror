@@ -621,6 +621,9 @@ fn absent_parts(absent: &AbsentDefault) -> Option<(&'static str, String)> {
         AbsentDefault::Constructed(value, _) => Some(("constructed", format!("{value:?}"))),
         AbsentDefault::NotAConstant(_) => Some(("not-a-constant", "<none>".into())),
         AbsentDefault::Undefined(_) => Some(("undefined", "<none>".into())),
+        // Our value rather than the engine's, and still a real literal two
+        // copies can disagree about, so it compares like the audited ones.
+        AbsentDefault::Provisional(value, _) => Some(("provisional", format!("{value:?}"))),
         // No opinion rather than a distinct answer.
         AbsentDefault::Unanswered(_) | AbsentDefault::Unexamined => None,
     }

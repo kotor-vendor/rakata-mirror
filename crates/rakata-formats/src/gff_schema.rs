@@ -440,17 +440,67 @@ pub enum AbsentDefault {
     ///
     /// The one variant with no citation, because nothing has been read.
     Unexamined,
+    /// A value our reader substitutes where the engine has no constant.
+    ///
+    /// The four variants above that carry no value each record a real audit
+    /// finding: the engine's answer is not one literal, or is whatever memory
+    /// held, or the page does not say. A reader modelling such a field still
+    /// has to produce something, and before this that invented value lived
+    /// only in the reader's `unwrap_or`, where the write path could not see
+    /// it.
+    ///
+    /// **The citation is not evidence for the value.** It names the audit
+    /// finding that established the engine has no constant here, which is
+    /// exactly what makes the value provisional rather than traced. That keeps
+    /// the axis's invariant that every variant but [`Self::Unexamined`] says
+    /// where somebody looked, and it stops a reader's need for a value erasing
+    /// an audit that found none.
+    ///
+    /// May be read, may not be written. [`Self::value`] answers `None` here
+    /// alongside the other four, so the omit rule cannot reach it and a writer
+    /// cannot drop a field because it matched a guess. [`Self::substitute`] is
+    /// what a reader derives from.
+    Provisional(DefaultValue, DocCitation),
 }
 
 impl AbsentDefault {
     /// The constant the engine ends up holding, when it is one.
     ///
-    /// `None` for the three variants that record something other than a
-    /// literal and for [`Self::Unexamined`], which is what keeps all four out
-    /// of the omit rule and out of the reader guard.
+    /// `None` for the variants that record something other than a literal, for
+    /// [`Self::Unexamined`], and for [`Self::Provisional`]. That is what keeps
+    /// all of them out of the omit rule: a writer consults this to decide
+    /// whether a value equals its default and may therefore be left out, and
+    /// dropping a field because it matched a value nobody verified turns a
+    /// guess into authoritative bytes in a player's save.
+    ///
+    /// Use [`Self::substitute`] to ask what a reader should produce.
     pub fn value(&self) -> Option<DefaultValue> {
         match self {
             AbsentDefault::Stamped(v, _) | AbsentDefault::Constructed(v, _) => Some(*v),
+            AbsentDefault::NotAConstant(_)
+            | AbsentDefault::Undefined(_)
+            | AbsentDefault::Unanswered(_)
+            | AbsentDefault::Provisional(_, _)
+            | AbsentDefault::Unexamined => None,
+        }
+    }
+
+    /// What a reader substitutes when the file omits this label.
+    ///
+    /// The audited constant where there is one, and the provisional value
+    /// where the audit established there is not. This is the reader's side of
+    /// the split: one definition per field driving the reader, so a fallback
+    /// is derived from the entry rather than restated beside it.
+    ///
+    /// Wider than [`Self::value`] by exactly [`Self::Provisional`], and the
+    /// difference is the whole point. A reader needs a value for a field the
+    /// engine has no constant for; a writer must not treat that value as a
+    /// default worth omitting against.
+    pub fn substitute(&self) -> Option<DefaultValue> {
+        match self {
+            AbsentDefault::Stamped(v, _)
+            | AbsentDefault::Constructed(v, _)
+            | AbsentDefault::Provisional(v, _) => Some(*v),
             AbsentDefault::NotAConstant(_)
             | AbsentDefault::Undefined(_)
             | AbsentDefault::Unanswered(_)
@@ -468,7 +518,8 @@ impl AbsentDefault {
             | AbsentDefault::Constructed(_, doc)
             | AbsentDefault::NotAConstant(doc)
             | AbsentDefault::Undefined(doc)
-            | AbsentDefault::Unanswered(doc) => Some(*doc),
+            | AbsentDefault::Unanswered(doc)
+            | AbsentDefault::Provisional(_, doc) => Some(*doc),
             AbsentDefault::Unexamined => None,
         }
     }
@@ -793,6 +844,58 @@ mod tests {
         );
         assert_eq!(AbsentDefault::Unexamined.citation(), None);
         assert_eq!(AbsentDefault::Unexamined.value(), None);
+    }
+
+    #[test]
+    fn a_provisional_value_is_readable_and_not_writable() {
+        // The split is the whole point of the variant. A reader needs a value
+        // for a field the engine has no constant for; a writer must not treat
+        // that value as a default it may omit against, because omitting on a
+        // guess turns the guess into bytes in somebody's save.
+        let entry = AbsentDefault::Provisional(
+            DefaultValue::UInt8(3),
+            DocCitation::new("a page: the engine has no constant here"),
+        );
+
+        assert_eq!(
+            entry.value(),
+            None,
+            "the omit rule reaches values through value(), so this has to be invisible there"
+        );
+        assert_eq!(entry.substitute(), Some(DefaultValue::UInt8(3)));
+    }
+
+    #[test]
+    fn substitute_widens_value_by_exactly_the_provisional_variant() {
+        // Falsifies the pair in both directions: an audited constant answers
+        // both accessors, and every valueless variant answers neither. Without
+        // this, a substitute() that simply returned value() would pass the
+        // test above on the Provisional case alone.
+        let audited = AbsentDefault::Stamped(DefaultValue::UInt8(7), DocCitation::new("a page"));
+        assert_eq!(audited.value(), Some(DefaultValue::UInt8(7)));
+        assert_eq!(audited.substitute(), audited.value());
+
+        for valueless in [
+            AbsentDefault::NotAConstant(DocCitation::new("a page")),
+            AbsentDefault::Undefined(DocCitation::new("a page")),
+            AbsentDefault::Unanswered(DocCitation::new("a page")),
+            AbsentDefault::Unexamined,
+        ] {
+            assert_eq!(valueless.value(), None, "{valueless:?}");
+            assert_eq!(valueless.substitute(), None, "{valueless:?}");
+        }
+    }
+
+    #[test]
+    fn a_provisional_entry_still_says_where_somebody_looked() {
+        // The citation is not evidence for the value. It names the finding
+        // that established the engine has no constant, which is what keeps the
+        // axis's invariant that every variant but Unexamined cites something.
+        let cited = DocCitation::new("a page: no constant established");
+        assert_eq!(
+            AbsentDefault::Provisional(DefaultValue::UInt8(0), cited).citation(),
+            Some(cited)
+        );
     }
 
     #[test]

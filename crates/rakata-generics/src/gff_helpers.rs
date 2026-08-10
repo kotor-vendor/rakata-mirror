@@ -245,3 +245,70 @@ pub(crate) fn get_bool(structure: &GffStruct, label: &str) -> Option<bool> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::upsert_unless_default;
+    use crate::coverage::{omit_rule, OmitWhen};
+    use rakata_formats::gff_schema::{
+        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType,
+    };
+    use rakata_formats::{GffStruct, GffValue};
+
+    /// A real row in the omit table, so the omit branch is actually reachable
+    /// and the test is about the absent-value rather than about membership.
+    const VIEW: &str = "Are";
+    const LABEL: &str = "ChanceFog";
+
+    fn schema_with(absent: AbsentDefault) -> &'static [FieldSchema] {
+        Box::leak(Box::new([FieldSchema {
+            label: LABEL,
+            expected_type: GffType::Int32,
+            life: FieldLife::Unexamined,
+            required: false,
+            absent,
+            children: None,
+            constraint: None,
+        }]))
+    }
+
+    fn written(absent: AbsentDefault) -> bool {
+        let mut structure = GffStruct::new(-1);
+        upsert_unless_default(
+            &mut structure,
+            VIEW,
+            schema_with(absent),
+            LABEL,
+            GffValue::Int32(4),
+        );
+        structure.field(LABEL).is_some()
+    }
+
+    #[test]
+    fn the_omit_branch_is_reachable_for_this_label() {
+        // Otherwise both assertions below would pass for the wrong reason: a
+        // label absent from the table is written whatever it holds.
+        assert_eq!(omit_rule(VIEW, LABEL), Some(OmitWhen::AuditedConstant));
+    }
+
+    #[test]
+    fn a_value_matching_an_audited_default_is_omitted() {
+        assert!(!written(AbsentDefault::Stamped(
+            DefaultValue::Int32(4),
+            DocCitation::new("a page: the loader stamps 4")
+        )));
+    }
+
+    #[test]
+    fn a_value_matching_a_provisional_default_is_written_anyway() {
+        // The hazard this closes: a writer dropping a field because it matched
+        // a value nobody verified turns a guess into bytes in a player's save.
+        // The omit rule reaches defaults through `value()`, which answers
+        // `None` for `Provisional`, so the omission is unreachable rather than
+        // tested for. Point that lookup at `substitute()` and this fails.
+        assert!(written(AbsentDefault::Provisional(
+            DefaultValue::Int32(4),
+            DocCitation::new("a page: no constant established for this label")
+        )));
+    }
+}

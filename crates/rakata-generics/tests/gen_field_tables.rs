@@ -283,6 +283,11 @@ fn absent(default: &AbsentDefault, n: &mut impl FnMut(&'static str) -> usize) ->
         AbsentDefault::NotAConstant(_) => cited("not one constant", c, n),
         AbsentDefault::Undefined(_) => cited("whatever the memory held", c, n),
         AbsentDefault::Unanswered(_) => cited("the page does not say", c, n),
+        AbsentDefault::Provisional(value, _) => cited(
+            &format!("no engine constant; we substitute `{}`", literal(value)),
+            c,
+            n,
+        ),
         AbsentDefault::Unexamined => "**NOT EXAMINED**".to_owned(),
     }
 }

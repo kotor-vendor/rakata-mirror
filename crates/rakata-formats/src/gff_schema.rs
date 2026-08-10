@@ -496,7 +496,13 @@ impl AbsentDefault {
     /// difference is the whole point. A reader needs a value for a field the
     /// engine has no constant for; a writer must not treat that value as a
     /// default worth omitting against.
-    pub fn substitute(&self) -> Option<DefaultValue> {
+    ///
+    /// `const` so a reader can extract its fallback at compile time. That is
+    /// what turns a width disagreement between a schema default and the field
+    /// it feeds into a build failure rather than a runtime fallback: a
+    /// `DefaultValue::Text` reaching a `u8` field has nowhere to go, and the
+    /// extraction that notices is itself a `const fn`.
+    pub const fn substitute(&self) -> Option<DefaultValue> {
         match self {
             AbsentDefault::Stamped(v, _)
             | AbsentDefault::Constructed(v, _)
@@ -844,6 +850,21 @@ mod tests {
         );
         assert_eq!(AbsentDefault::Unexamined.citation(), None);
         assert_eq!(AbsentDefault::Unexamined.value(), None);
+    }
+
+    // Evaluated at compile time, which is the point of `substitute` being
+    // `const`: a reader extracting its fallback from an entry does so in a
+    // const context, so a width mismatch is a build failure rather than a
+    // runtime fallback. A plain unit test would pass either way.
+    const PROVISIONAL: AbsentDefault = AbsentDefault::Provisional(
+        DefaultValue::UInt8(3),
+        DocCitation::new("a page: the engine has no constant here"),
+    );
+    const SUBSTITUTE: Option<DefaultValue> = PROVISIONAL.substitute();
+
+    #[test]
+    fn the_substitute_is_available_in_a_const_context() {
+        assert_eq!(SUBSTITUTE, Some(DefaultValue::UInt8(3)));
     }
 
     #[test]

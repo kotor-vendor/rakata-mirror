@@ -1,7 +1,7 @@
 //! Area-level properties and the map block, both single structs on the GIT root.
 
 use rakata_formats::{
-    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType},
     GffStruct, GffValue,
 };
 
@@ -208,7 +208,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            "git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"),
         ),
         children: None,
         constraint: None,
@@ -221,7 +221,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            "git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"),
         ),
         children: None,
         constraint: None,
@@ -234,7 +234,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            "git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"),
         ),
         children: None,
         constraint: None,
@@ -247,7 +247,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            "git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"),
         ),
         children: None,
         constraint: None,
@@ -260,7 +260,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            "git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted",
+            DocCitation::new("git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted"),
         ),
         children: None,
         constraint: None,
@@ -273,7 +273,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            "git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted",
+            DocCitation::new("git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted"),
         ),
         children: None,
         constraint: None,
@@ -286,7 +286,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            "git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted",
+            DocCitation::new("git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted"),
         ),
         children: None,
         constraint: None,
@@ -299,7 +299,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            "git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held",
+            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"),
         ),
         children: None,
         constraint: None,
@@ -312,7 +312,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(5000),
-            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+            DocCitation::new("git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback"),
         ),
         children: None,
         constraint: None,
@@ -324,7 +324,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(2),
-            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+            DocCitation::new("git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback"),
         ),
         children: None,
         constraint: None,
@@ -336,7 +336,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(3),
-            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+            DocCitation::new("git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback"),
         ),
         children: None,
         constraint: None,
@@ -348,7 +348,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(1),
-            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+            DocCitation::new("git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback"),
         ),
         children: None,
         constraint: None,
@@ -360,7 +360,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(1),
-            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+            DocCitation::new("git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback"),
         ),
         children: None,
         constraint: None,
@@ -372,7 +372,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(2),
-            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+            DocCitation::new("git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback"),
         ),
         children: None,
         constraint: None,
@@ -384,7 +384,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(0),
-            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+            DocCitation::new("git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback"),
         ),
         children: None,
         constraint: None,
@@ -396,7 +396,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         required: false,
         absent: AbsentDefault::Constructed(
             DefaultValue::Int32(0),
-            "git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback",
+            DocCitation::new("git.md: the ambient-sound delegate's fields each carry over their constructor's pre-armed value when absent, with no divergence between the constructed value and the read's own fallback"),
         ),
         children: None,
         constraint: None,

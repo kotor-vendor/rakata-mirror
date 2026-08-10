@@ -2,7 +2,7 @@
 
 use rakata_core::ResRef;
 use rakata_formats::{
-    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType},
     GffStruct, GffValue,
 };
 
@@ -224,7 +224,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt32(0x7F00_0000),
-            "git.md: every one of the nine area-level list dispatchers uses the identical ObjectId default of 0x7F000000, read once ahead of the static/saved branch, so one default covers every list in both forms",
+            DocCitation::new("git.md: every one of the nine area-level list dispatchers uses the identical ObjectId default of 0x7F000000, read once ahead of the static/saved branch, so one default covers every list in both forms"),
         ),
         children: None,
         constraint: None,
@@ -243,7 +243,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), "ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does"),
+        absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does")),
         children: None,
         constraint: None,
     },
@@ -252,7 +252,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), "ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does"),
+        absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does")),
         children: None,
         constraint: None,
     },
@@ -261,7 +261,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), "ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does"),
+        absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does")),
         children: None,
         constraint: None,
     },
@@ -270,7 +270,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::List,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::NotAConstant("ute.md: the geometry fallback that synthesises a four-vertex box only fires under a spawn-position-override mode the encounter loader's sole caller never enables, so no real load path reaches it and an omitted list stays as already built"),
+        absent: AbsentDefault::NotAConstant(DocCitation::new("ute.md: the geometry fallback that synthesises a four-vertex box only fires under a spawn-position-override mode the encounter loader's sole caller never enables, so no real load path reaches it and an omitted list stays as already built")),
         children: Some(ENCOUNTER_GEOMETRY_CHILDREN),
         constraint: None,
     },
@@ -280,8 +280,8 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
         life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant(
-            "ute.md: only reloaded if present and non-empty; omitting it leaves that list \
-exactly as it already was, empty on a freshly built encounter",
+            DocCitation::new("ute.md: only reloaded if present and non-empty; omitting it leaves that list \
+exactly as it already was, empty on a freshly built encounter"),
         ),
         children: Some(ENCOUNTER_SPAWN_POINT_CHILDREN),
         constraint: None,

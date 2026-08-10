@@ -262,7 +262,7 @@ fn type_name(ty: GffType) -> &'static str {
 /// which has no engine column to fill.
 fn life(field: &FieldSchema, n: &mut impl FnMut(&'static str) -> usize) -> String {
     match field.life {
-        FieldLife::Live(why) => cited("reads it", Some(why), n),
+        FieldLife::Live(why) => cited("reads it", Some(why.as_str()), n),
         FieldLife::Unexamined => "**NOT EXAMINED**".to_owned(),
         FieldLife::ReadOnlyDead(why) => cited("never reads it", Some(why), n),
         FieldLife::WriteOnlyDead(why) => cited("writes it, never reads it back", Some(why), n),
@@ -276,7 +276,7 @@ fn life(field: &FieldSchema, n: &mut impl FnMut(&'static str) -> usize) -> Strin
 /// been looked at, and a reader skimming the column should be able to find the
 /// entries that have not without counting anything.
 fn absent(default: &AbsentDefault, n: &mut impl FnMut(&'static str) -> usize) -> String {
-    let c = default.citation();
+    let c = default.citation().map(|doc| doc.as_str());
     match default {
         AbsentDefault::Stamped(value, _) => cited(&format!("stamps `{}`", literal(value)), c, n),
         AbsentDefault::Constructed(value, _) => cited(&format!("keeps `{}`", literal(value)), c, n),

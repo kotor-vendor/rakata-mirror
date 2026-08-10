@@ -2,7 +2,7 @@
 
 use rakata_core::ResRef;
 use rakata_formats::{
-    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType},
     GffLocalizedString, GffStruct, GffValue,
 };
 
@@ -129,10 +129,10 @@ pub(crate) static SAVED_CLASS_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::List,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::NotAConstant(
+        absent: AbsentDefault::NotAConstant(DocCitation::new(
             "utc.md: an absent or empty KnownList0 simply leaves that class with zero known \
 powers, no abort",
-        ),
+        )),
         children: Some(SAVED_KNOWN_POWER_CHILDREN),
         constraint: None,
     },
@@ -141,10 +141,10 @@ powers, no abort",
         expected_type: GffType::List,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::NotAConstant(
+        absent: AbsentDefault::NotAConstant(DocCitation::new(
             "utc.md: a Jedi-only SpellsPerDayList/NumSpellsLeft block; an absent list is a \
 soft no-op",
-        ),
+        )),
         children: Some(SAVED_SPELLS_PER_DAY_CHILDREN),
         constraint: None,
     },
@@ -180,7 +180,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt32(0x7F00_0000),
-            "git.md: every one of the nine area-level list dispatchers uses the identical ObjectId default of 0x7F000000, read once ahead of the static/saved branch, so one default covers every list in both forms",
+            DocCitation::new("git.md: every one of the nine area-level list dispatchers uses the identical ObjectId default of 0x7F000000, read once ahead of the static/saved branch, so one default covers every list in both forms"),
         ),
         children: None,
         constraint: None,
@@ -551,8 +551,8 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant(
-            "utc.md: a genuinely absent FeatList and a present-but-empty one hit the exact \
-same skip and are behaviourally identical, both leaving the object's existing feats untouched",
+            DocCitation::new("utc.md: a genuinely absent FeatList and a present-but-empty one hit the exact \
+same skip and are behaviourally identical, both leaving the object's existing feats untouched"),
         ),
         children: Some(SAVED_FEAT_CHILDREN),
         constraint: None,
@@ -807,7 +807,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF),
-            "utc.md: PortraitId uses a literal sentinel default of 0xFFFF, not a carry-over",
+            DocCitation::new("utc.md: PortraitId uses a literal sentinel default of 0xFFFF, not a carry-over"),
         ),
         children: None,
         constraint: None,

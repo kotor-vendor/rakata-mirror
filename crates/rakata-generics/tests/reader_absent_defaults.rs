@@ -462,7 +462,7 @@ fn assert_valued_entries_cite_a_page(view: &str, schema: &'static [FieldSchema])
             e.field
                 .absent
                 .citation()
-                .is_none_or(|doc| !doc.contains(".md"))
+                .is_none_or(|doc| !doc.as_str().contains(".md"))
         })
         .map(|e| format!("  {view}.{}", e.path_string()))
         .collect();

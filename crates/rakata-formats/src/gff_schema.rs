@@ -284,7 +284,49 @@ impl DefaultValue {
 /// when the page changes under it.
 ///
 /// No line numbers. They rot faster than the prose does.
-pub type DocCitation = &'static str;
+///
+/// # An empty citation is a build failure
+///
+/// This was a bare `&'static str`, so `""` satisfied the type and a test
+/// checked for it afterwards. [`DocCitation::new`] is a `const fn` that
+/// rejects an empty finding, which moves the check to the offending constant:
+/// it cannot go stale, cannot pass vacuously, cannot accrete exceptions, and
+/// cannot fire on unrelated work.
+///
+/// That matters more than tidiness here. The chain from engine to schema value
+/// has several transcription steps and the guards only ever sat across the
+/// last one; the citation is what addresses the earlier ones, so requiring it
+/// is the part that has to be structural.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DocCitation(&'static str);
+
+impl DocCitation {
+    /// Records the finding an entry rests on.
+    ///
+    /// # Panics
+    ///
+    /// When `finding` is empty. In a `const` context, which is where every
+    /// schema entry is built, that panic is a compile error naming the
+    /// constant rather than a runtime one.
+    pub const fn new(finding: &'static str) -> Self {
+        assert!(
+            !finding.is_empty(),
+            "a citation has to name the finding it rests on"
+        );
+        Self(finding)
+    }
+
+    /// The finding, as written.
+    pub const fn as_str(&self) -> &'static str {
+        self.0
+    }
+}
+
+impl core::fmt::Display for DocCitation {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter.write_str(self.0)
+    }
+}
 
 /// What the engine holds for a label the file does not carry.
 ///
@@ -725,23 +767,29 @@ mod tests {
         // What keeps NotAConstant and Unexamined out of both the omit rule and the
         // reader guard: neither can produce a constant to compare against.
         assert_eq!(
-            AbsentDefault::Stamped(DefaultValue::UInt8(0), "a page").value(),
+            AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("a page")).value(),
             Some(DefaultValue::UInt8(0))
         );
         assert_eq!(
-            AbsentDefault::Constructed(DefaultValue::UInt8(1), "a page").value(),
+            AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("a page")).value(),
             Some(DefaultValue::UInt8(1))
         );
-        assert_eq!(AbsentDefault::NotAConstant("a page").value(), None);
-        assert_eq!(AbsentDefault::Undefined("a page").value(), None);
-        // Everything that claims to know something says where it learned it.
         assert_eq!(
-            AbsentDefault::NotAConstant("a page").citation(),
-            Some("a page")
+            AbsentDefault::NotAConstant(DocCitation::new("a page")).value(),
+            None
         );
         assert_eq!(
-            AbsentDefault::Undefined("a page").citation(),
-            Some("a page")
+            AbsentDefault::Undefined(DocCitation::new("a page")).value(),
+            None
+        );
+        // Everything that claims to know something says where it learned it.
+        assert_eq!(
+            AbsentDefault::NotAConstant(DocCitation::new("a page")).citation(),
+            Some(DocCitation::new("a page"))
+        );
+        assert_eq!(
+            AbsentDefault::Undefined(DocCitation::new("a page")).citation(),
+            Some(DocCitation::new("a page"))
         );
         assert_eq!(AbsentDefault::Unexamined.citation(), None);
         assert_eq!(AbsentDefault::Unexamined.value(), None);

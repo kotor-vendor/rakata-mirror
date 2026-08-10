@@ -1,7 +1,7 @@
 //! Static camera entries in a GIT.
 
 use rakata_formats::{
-    gff_schema::{AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffType},
+    gff_schema::{AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType},
     GffStruct, GffValue,
 };
 
@@ -76,7 +76,7 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Int32(-1),
-            "git.md: CameraID defaults to -1, confirmed directly against the read call; an entry left there is unreachable by the script-side camera-id lookup rather than treated as a sentinel",
+            DocCitation::new("git.md: CameraID defaults to -1, confirmed directly against the read call; an entry left there is unreachable by the script-side camera-id lookup rather than treated as a sentinel"),
         ),
         children: None,
         constraint: None,
@@ -88,7 +88,7 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Vector3([0.0, 0.0, 0.0]),
-            "git.md: Position defaults to the literal zero vector, unconditional",
+            DocCitation::new("git.md: Position defaults to the literal zero vector, unconditional"),
         ),
         children: None,
         constraint: None,
@@ -100,8 +100,8 @@ pub(crate) static CAMERA_LIST_CHILDREN: &[FieldSchema] = &[
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Vector4([1.0, 0.0, 0.0, 0.0]),
-            "git.md: Orientation defaults to the literal identity quaternion (w=1, x=0, y=0, \
-z=0), unconditional, with w in slot 0 of a GFF Vector4",
+            DocCitation::new("git.md: Orientation defaults to the literal identity quaternion (w=1, x=0, y=0, \
+z=0), unconditional, with w in slot 0 of a GFF Vector4"),
         ),
         children: None,
         constraint: None,
@@ -113,7 +113,7 @@ z=0), unconditional, with w in slot 0 of a GFF Vector4",
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Single(0.0),
-            "git.md: Pitch, Height and MicRange each default to 0.0, each independently defaulted at its own read site with no carry-over",
+            DocCitation::new("git.md: Pitch, Height and MicRange each default to 0.0, each independently defaulted at its own read site with no carry-over"),
         ),
         children: None,
         constraint: None,
@@ -125,7 +125,7 @@ z=0), unconditional, with w in slot 0 of a GFF Vector4",
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Single(0.0),
-            "git.md: Pitch, Height and MicRange each default to 0.0, each independently defaulted at its own read site with no carry-over",
+            DocCitation::new("git.md: Pitch, Height and MicRange each default to 0.0, each independently defaulted at its own read site with no carry-over"),
         ),
         children: None,
         constraint: None,
@@ -137,7 +137,7 @@ z=0), unconditional, with w in slot 0 of a GFF Vector4",
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Single(55.0),
-            "git.md: FieldOfView defaults to 55.0, confirmed directly against the binary",
+            DocCitation::new("git.md: FieldOfView defaults to 55.0, confirmed directly against the binary"),
         ),
         children: None,
         constraint: None,
@@ -149,7 +149,7 @@ z=0), unconditional, with w in slot 0 of a GFF Vector4",
         required: false,
         absent: AbsentDefault::Stamped(
             DefaultValue::Single(0.0),
-            "git.md: Pitch, Height and MicRange each default to 0.0, each independently defaulted at its own read site with no carry-over",
+            DocCitation::new("git.md: Pitch, Height and MicRange each default to 0.0, each independently defaulted at its own read site with no carry-over"),
         ),
         children: None,
         constraint: None,

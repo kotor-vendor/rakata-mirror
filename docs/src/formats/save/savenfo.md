@@ -88,6 +88,37 @@ Nothing enforces the cap on the file side, so a tool that writes more produces a
 
 The dispatcher (`CGuiInGame::UpdateStatus`) is the one place gameplay events get folded in; the drain point (`CGuiInGame::ShowStatusSummary`) zeroes the running totals and pending flags once the popup has been queued. Confirmed autosave-exclusive: `StallEventSaveGame` (the manual save/quicksave writer) never constructs this struct at all -- there's no in-flight transition for a manual save to preserve.
 
+### Absent-value behaviour
+
+*What the engine holds when a label is missing.* The list menu reads a slot's `savenfo.res` through a single function, `CSWGuiSaveLoadEntry::LoadData` (`0x006c8e50`), which is also the only reader of `LASTMODULE` anywhere in the binary -- there is no second, restore-specific reader with its own defaults to reconcile against. **Provenance: derived, not attested.**
+
+Grouped by shape, since the shape is the useful part:
+
+**Read with a literal empty-string or zero default.** `AREANAME`, `LASTMODULE`, `SCREENSHOT` (all `CExoString`, default `""`); `TIMEPLAYED`, `CHEATUSED`, `LIVECONTENT`, `PCAUTOSAVE`, `REBOOTAUTOSAVE` (default `0`). `REBOOTAUTOSAVE` specifically: this confirms the existing note above -- the field has no writer anywhere in this build, and now the read side is traced too, so it doesn't merely trend toward `0` in practice, it is contractually `0` on every load.
+
+**`SAVEGAMENAME` is a literal-default read overridden by a second check.** The `CResGFF` read itself uses the ordinary `""` default, but `LoadData` also inspects the read's own found-flag afterward: when the label is genuinely absent (not merely present-and-empty), the UI substitutes the literal string `"Old Save Game"` instead of the empty result. A present-but-empty field still displays blank; only a missing one gets the substitute string.
+
+**`GAMEPLAYHINT` and `STORYHINT` are pure skips.** Both are read with `this->gameplayhint` / `this->storyhint` as their own default argument -- an absent field leaves whatever the destination object already held rather than substituting any fixed value. On the one call site that matters (a freshly constructed list entry), that resolves to `0`, but the mechanism is "unchanged", not "zero".
+
+**`PORTRAIT0`-`PORTRAIT2` only, not one per member.** `LoadData` reads exactly three portrait slots (`PORTRAIT0` through `PORTRAIT2`) regardless of actual party size, each defaulting to an empty `ResRef` when absent. The field-series description above describes the write side, which does emit one per active member; the list-UI read side is capped at three.
+
+**`LIVE1`-`LIVE6` are read, but the read almost never matters.** The whole loop is gated behind `LIVECONTENT != 0`, so when `LIVECONTENT` is absent or `0` -- the case for every real PC save, per the note above -- none of the six labels are read at all, whatever the file carries under them.
+
+When `LIVECONTENT` is nonzero each label is read and the value discarded immediately, unless the matching content alias fails to resolve on the current install. Then the read value survives just long enough to name the missing content in an error path, and the slot is flagged unavailable.
+
+What the read substitutes for an absent `LIVE%d` is **unresolved**. The default argument appears to reuse the same buffer just written with the field's own name rather than a separate empty-string local, which is what every other `CExoString` field in this function uses, and that could not be confirmed. It is left open rather than guessed, since the discard above decides the outcome either way.
+
+**`AUTOSAVEPARAMS` absent means the whole struct is skipped, not defaulted field-by-field.** `LoadData` never reads this field at all -- it's consumed only by the autosave continuation path (`CSWGuiSaveLoad::LoadPCAutoSave`), which checks for the struct's presence before calling `KOTOR_AUTOSAVE_PARAMS::LoadFromGFF` at all. When the struct is missing, that call is skipped entirely and the `KOTOR_AUTOSAVE_PARAMS` object keeps whatever its constructor set -- see the AUTOSAVEPARAMS section below, since that's the same state a whole-struct absence and every individual nested default converge on.
+
+#### AUTOSAVEPARAMS and STATUSSUMMARY absent-value behaviour
+
+Traced from `KOTOR_AUTOSAVE_PARAMS::LoadFromGFF` (`0x006c9de0`), its constructor (`0x004b2840`), the constructor's own `Reset()` (`0x004b1400`), and `CStatusSummary::LoadFromGFF` (`0x006c8490`).
+
+- **`LOADMUSIC`, `STARTWAYPOINT`, `MOVIE1`-`MOVIE6`**: pure skips, each read with `this->fieldname` as its own default. On the one traced call site, the object was just constructed and `Reset()` (which explicitly sets all seven to `""`) ran immediately beforehand, so in practice an absent label reads as empty -- but the mechanism is "unchanged", the same shape as `GAMEPLAYHINT`/`STORYHINT` above, and would preserve a different value if some other caller ever populated the object first.
+- **`TIME_YEAR`, `TIME_MONTH`, `TIME_DAY`, `TIME_HOUR`, `TIME_MINUTE`, `TIME_SECOND`, `TIME_MILLISECOND`, `TIME_PAUSEDAY`, `TIME_PAUSETIME`**: all nine read with a literal `0` default -- a true fixed default, not a skip, unlike their string siblings above.
+- **`STATUSSUMMARY` itself**: read as a nested struct lookup (`GetStructFromStruct`) gating a call to `CStatusSummary::LoadFromGFF`. When the struct is absent, that call never happens and every one of its 13 fields keeps whatever the constructor's zeroing loop set (all zero/false, part of the same `Reset()` that also zeroes the `TIME_*` fields).
+- **Every `STATUSSUMMARY` field, when the struct is present**: `CREDITS`, `XP`, `STEALTHXP`, `CREDITSNET`, `LIGHTSHIFT`, `DARKSHIFT`, `DISPLAYSPENDING`, `ITEMRECEIVED`, `ITEMLOST`, `JOURNAL`, `SOUNDPENDING`, `LEVELUPSOUND`, `NEWQUESTSOUND`, `COMPLETESOUND`, `SUPPRESSED` -- all fifteen are pure skips without exception, each read with its own current value as the default. No `STATUSSUMMARY` field has a fixed literal default; every one is "leave it as it was" when absent.
+
 ## Implemented Linter Rules (Rakata-Lint)
 
 None yet. Documented here ahead of any dedicated `rakata-lint` rules.

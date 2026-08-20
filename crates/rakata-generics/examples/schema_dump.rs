@@ -11,13 +11,12 @@
 //!
 //! # Why this exists
 //!
-//! Migrating a view onto `gff_view!` rewrites its reader, its writer and its
-//! schema at once, and the test suite is a weak oracle for that. The reader
-//! accepts every integer encoding that can hold the value, so a writer
-//! emitting the wrong one still round-trips: making the macro write an
-//! `Int32` for an `i16` field left the round trip green. Passing tests after
-//! a change like this mean the change did not break what the tests happened
-//! to cover.
+//! Migrating a view rewrites its reader, its writer and its schema at once,
+//! and the test suite is a weak oracle for that. The reader accepts every
+//! integer encoding that can hold the value, so a writer emitting the wrong
+//! one still round-trips: declaring an `Int32` for an `i16` field left the
+//! round trip green. Passing tests after a change like this mean the change
+//! did not break what the tests happened to cover.
 //!
 //! This covers the schema third completely and without the tests. Every axis
 //! of every entry, in walk order, so the output is byte-identical before and

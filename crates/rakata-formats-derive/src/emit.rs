@@ -54,7 +54,7 @@ fn owned(
         .ok_or_else(|| Error::new(span, "this field's reader needs a value to fall back to"))?;
     Ok(match scalar.rust {
         "String" => quote!(::std::string::String::from(#value)),
-        "ResRef" => quote!(::rakata_formats::__gff_view_resref_from!(#value)),
+        "ResRef" => quote!(const { ::rakata_formats::derive_support::resref_default(#value) }),
         "Vec<u8>" => quote!(<[u8]>::to_vec(#value)),
         _ => quote!(#value),
     })
@@ -167,9 +167,9 @@ fn write_statement(field: &Declared) -> TokenStream {
         // the round trip hold: a field the file did not carry does not come
         // back.
         Shape::OptionalScalar(scalar) => {
-            let value = gff_value(scalar, quote!(inner));
+            let value = gff_value(scalar, quote!((*inner)));
             quote! {
-                if let ::std::option::Option::Some(inner) = self.#ident {
+                if let ::std::option::Option::Some(inner) = &self.#ident {
                     ::rakata_formats::gff::upsert_unless_default(
                         root, Self::DECLARED_SCHEMA, #label, #value,
                     );

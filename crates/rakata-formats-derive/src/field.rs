@@ -115,15 +115,19 @@ const SCALARS: &[Scalar] = &[
         gff_type: "Binary",
         default_value: "Binary",
     },
+    // The two array widths are keyed with the spaces already stripped,
+    // because that is what `type_name` renders and a key with a space in it
+    // can never match. Nothing in the fourteen views used one, so the table
+    // carried an unreachable row until the probe carried a type to it.
     Scalar {
-        rust: "[f32; 3]",
+        rust: "[f32;3]",
         getter: "",
         value: "Vector3",
         gff_type: "Vector3",
         default_value: "Vector3",
     },
     Scalar {
-        rust: "[f32; 4]",
+        rust: "[f32;4]",
         getter: "",
         value: "Vector4",
         gff_type: "Vector4",

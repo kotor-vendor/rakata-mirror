@@ -7,8 +7,8 @@
 //! was a second description of every field it covered.
 //!
 //! These live beside the coercions rather than in `rakata-generics` because
-//! they read nothing but [`FieldSchema`], and because
-//! [`gff_view!`](crate::gff_view) has to be able to name what it calls from
+//! they read nothing but [`FieldSchema`], and because the code
+//! [`GffView`](derive@crate::GffView) generates has to name them from
 //! whichever crate it is expanded in.
 
 use super::{upsert_field, GffStruct, GffValue};

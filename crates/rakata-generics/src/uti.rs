@@ -29,13 +29,12 @@
 
 use std::io::{Cursor, Read, Write};
 
+use rakata_core::ResRef;
 use rakata_formats::gff::{get_u8, upsert_field, upsert_unless_matching};
 use rakata_formats::{
-    gff_schema::{
-        AbsentDefault, DocCitation, FieldLife, FieldSchema, GffSchema, GffType, OmitAtDefault,
-        OmitWhen, ReaderSubstitute,
-    },
-    gff_view, read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue,
+    gff_schema::{FieldSchema, GffSchema},
+    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
+    GffValue, GffView,
 };
 use thiserror::Error;
 
@@ -54,240 +53,137 @@ pub const fn is_armor_base_item(base_item: i32) -> bool {
     }
 }
 
-gff_view! {
-    /// One `PropertiesList` entry.
-    ///
-    /// Three fields are `Option` rather than values. Each is written behind
-    /// its own presence flag, so a value here would make an absent field
-    /// reappear on write in a file that never carried it.
-    #[derive(Eq)]
-    pub struct UtiProperty {
-        /// Cost table index (`CostTable`).
-        cost_table: u8 "CostTable",
-        life unexamined,
-        undefined 0, "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide", required true;
-
-        /// Cost table value (`CostValue`).
-        cost_value: u16 "CostValue",
-        life unexamined,
-        undefined 0, "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide", required true;
-
-        /// Parameter table index (`Param1`).
-        param1: u8 "Param1",
-        life unexamined,
-        undefined 0, "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide", required true;
-
-        /// Parameter value (`Param1Value`).
-        param1_value: u8 "Param1Value",
-        life unexamined,
-        undefined 0, "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide", required true;
-
-        /// Property identifier (`PropertyName`).
-        property_name: u16 "PropertyName",
-        life unexamined,
-        undefined 0, "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide", required true;
-
-        /// Property subtype (`Subtype`).
-        subtype: u16 "Subtype",
-        life unexamined,
-        undefined 0, "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide", required true;
-
-        /// Chance the property appears (`ChanceAppear`).
-        chance_appear: u8 "ChanceAppear",
-        life unexamined,
-        undefined 100, "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide", required true;
-
-        /// Usable flag (`Useable`), when the entry carries one.
-        useable: opt_bool "Useable",
-        life unexamined,
-        notaconstant true, "uti.md: when a PropertiesList entry omits a field the engine fills it from a fixed table keyed on PropertyName, Useable=1 for active properties and 0 for passive, so the value is table-derived rather than a single literal";
-
-        /// Uses per day (`UsesPerDay`), when the entry carries one.
-        uses_per_day: opt_u8 "UsesPerDay",
-        life unexamined,
-        stamped 0, "uti.md: Useable, UsesPerDay and UpgradeType are stamped unconditionally with no presence gate, the only PropertiesList fields that are deterministic when absent";
-
-        /// Upgrade type (`UpgradeType`), when the entry carries one.
-        upgrade_type: opt_u8 "UpgradeType",
-        life unexamined,
-        stamped 0, "uti.md: Useable, UsesPerDay and UpgradeType are stamped unconditionally with no presence gate, the only PropertiesList fields that are deterministic when absent";
-    }
+/// One `PropertiesList` entry.
+///
+/// Three fields are `Option` rather than values. Each is written behind
+/// its own presence flag, so a value here would make an absent field
+/// reappear on write in a file that never carried it.
+#[derive(Debug, Clone, PartialEq, Eq, GffView)]
+pub struct UtiProperty {
+    /// Cost table index (`CostTable`).
+    #[gff("CostTable", life = unexamined, absent = undefined(0, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub cost_table: u8,
+    /// Cost table value (`CostValue`).
+    #[gff("CostValue", life = unexamined, absent = undefined(0, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub cost_value: u16,
+    /// Parameter table index (`Param1`).
+    #[gff("Param1", life = unexamined, absent = undefined(0, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub param1: u8,
+    /// Parameter value (`Param1Value`).
+    #[gff("Param1Value", life = unexamined, absent = undefined(0, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub param1_value: u8,
+    /// Property identifier (`PropertyName`).
+    #[gff("PropertyName", life = unexamined, absent = undefined(0, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub property_name: u16,
+    /// Property subtype (`Subtype`).
+    #[gff("Subtype", life = unexamined, absent = undefined(0, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub subtype: u16,
+    /// Chance the property appears (`ChanceAppear`).
+    #[gff("ChanceAppear", life = unexamined, absent = undefined(100, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub chance_appear: u8,
+    /// Usable flag (`Useable`), when the entry carries one.
+    #[gff("Useable", life = unexamined, absent = not_a_constant(true, why = "uti.md: when a PropertiesList entry omits a field the engine fills it from a fixed table keyed on PropertyName, Useable=1 for active properties and 0 for passive, so the value is table-derived rather than a single literal"))]
+    pub useable: Option<bool>,
+    /// Uses per day (`UsesPerDay`), when the entry carries one.
+    #[gff("UsesPerDay", life = unexamined, absent = stamped(0, why = "uti.md: Useable, UsesPerDay and UpgradeType are stamped unconditionally with no presence gate, the only PropertiesList fields that are deterministic when absent"))]
+    pub uses_per_day: Option<u8>,
+    /// Upgrade type (`UpgradeType`), when the entry carries one.
+    #[gff("UpgradeType", life = unexamined, absent = stamped(0, why = "uti.md: Useable, UsesPerDay and UpgradeType are stamped unconditionally with no presence gate, the only PropertiesList fields that are deterministic when absent"))]
+    pub upgrade_type: Option<u8>,
 }
 
-gff_view! {
-    /// Typed UTI model built from/to [`Gff`] data.
-    pub struct Uti {
-
-        /// `TemplateResRef`. Never read by the K1 engine.
-        template_resref: resref "TemplateResRef",
-        life unexamined,
-        unexamined "";
-
-        /// Base item identifier (`BaseItem`).
-        base_item: i32 "BaseItem",
-        life unexamined,
-        constructed 30, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member";
-
-        /// Localized item name (`LocalizedName`).
-        name: locstring "LocalizedName",
-        life unexamined,
-        constructed (), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member";
-
-        /// Localized description shown before identification (`Description`).
-        description_unidentified: locstring "Description",
-        life unexamined,
-        constructed (), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member";
-
-        /// Localized description shown when identified (`DescIdentified`).
-        description_identified: locstring "DescIdentified",
-        life unexamined,
-        constructed (), "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member";
-
-        /// Item tag (`Tag`).
-        tag: text "Tag",
-        life unexamined,
-        constructed "", "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member";
-
-        /// Charges (`Charges`).
-        charges: u8 "Charges",
-        life unexamined,
-        stamped 50, "uti.md: Charges falls back to the constant 50, which MaxCharges then chains off";
-
-        /// Item cost (`Cost`). Ignored by the engine, which computes item cost dynamically.
-        cost: u32 "Cost",
-        life unexamined,
-        unexamined 0;
-
-        /// Maximum stack size (`StackSize`).
-        stack_size: u16 "StackSize",
-        life unexamined,
-        constructed 1, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member";
-
-        /// Plot item flag (`Plot`).
-        plot: bool "Plot",
-        life unexamined,
-        constructed false, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member";
-
-        /// Additional cost modifier (`AddCost`).
-        add_cost: u32 "AddCost",
-        life unexamined,
-        constructed 0, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member";
-
-        /// Palette identifier (`PaletteID`). Never read by the K1 engine.
-        palette_id: u8 "PaletteID",
-        life readonlydead "uti.md: UTI-004 records this as a toolset-only field bypassed on load entirely and never read by the K1 engine",
-        notaconstant 0, "uti.md: nothing reads this, so there is no absent-value for a reader to hold";
-
-        /// Toolset comment (`Comment`). Never read by the K1 engine.
-        comment: text "Comment",
-        life readonlydead "uti.md: UTI-004 records this as a toolset-only field bypassed on load entirely and never read by the K1 engine",
-        notaconstant "", "uti.md: nothing reads this, so there is no absent-value for a reader to hold";
-
-        /// Body variation (`BodyVariation`). Ignored by the engine, which reads from `baseitems.2da` instead.
-        body_variation: u8 "BodyVariation",
-        life readonlydead "uti.md: read by nothing on the item path",
-        notaconstant 0, "uti.md: nothing reads this, so there is no absent-value for a reader to hold";
-
-        /// Texture variation (`TextureVar`). Only evaluated when the item's 2DA `model_type` is exactly 1.
-        texture_variation: u8 "TextureVar",
-        life unexamined,
-        stamped 1, "uti.md: TextureVar is the exception among the carry-over fields; when consulted at all it is read with a hardcoded literal default of 1, unconditional";
-
-        /// Upgrade level (`UpgradeLevel`). Never read by the K1 engine.
-        upgrade_level: u8 "UpgradeLevel",
-        life readonlydead "uti.md: UTI-004 records this as a toolset-only field bypassed on load entirely and never read by the K1 engine",
-        notaconstant 0, "uti.md: nothing reads this, so there is no absent-value for a reader to hold";
-
-        /// Stolen flag (`Stolen`).
-        stolen: bool "Stolen",
-        life unexamined,
-        constructed false, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member";
-
-        /// Identified flag (`Identified`). `SaveItem` hardcodes this to `true`, so any other value is dead once a save is written.
-        identified: bool "Identified",
-        life unexamined,
-        stamped true, "uti.md: Identified's load-side default is a hardcoded 1, stamped unconditionally with no presence check, unlike most of this item's boolean flags";
-
-        /// Droppable flag (`Dropable`). Sets bit 3 of the item's internal memory flags.
-        droppable: bool "Dropable",
-        life unexamined,
-        stamped false, "uti.md: the constructor flips both bits on, and the read is a hardcoded-literal-0 read with no presence check, so it overwrites that constructed true back to false on every load, present or absent", omit AuditedConstant, 993;
-
-        /// Pickpocketable flag (`Pickpocketable`). Sets bit 4 of the item's internal memory flags.
-        pickpocketable: bool "Pickpocketable",
-        life unexamined,
-        stamped false, "uti.md: the constructor flips both bits on, and the read is a hardcoded-literal-0 read with no presence check, so it overwrites that constructed true back to false on every load, present or absent", omit AuditedConstant, 993;
-
-        /// Non-equippable flag (`NonEquippable`).
-        non_equippable: bool "NonEquippable",
-        life unexamined,
-        constructed false, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member", omit AuditedConstant, 993;
-
-        /// New-item flag (`NewItem`).
-        new_item: bool "NewItem",
-        life unexamined,
-        constructed false, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member", omit AuditedConstant, 993;
-
-        /// Deleting flag (`DELETING`).
-        deleting: bool "DELETING",
-        life unexamined,
-        constructed false, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member", omit AuditedConstant, 993;
-
-        /// Upgrade bitfield (`Upgrades`).
-        upgrades: u32 "Upgrades",
-        life unexamined,
-        constructed 0, "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member", omit AuditedConstant, 993;
-    }
-    children {
-        /// Item property entries (`PropertiesList`).
-        properties: list UtiProperty = "PropertiesList",
-        life unexamined,
-        absent "uti.md: a container item with the list absent loads with an empty inner inventory, and a non-container never has the list looked for at all",
-        id constant 0;
-    }
-    schema only {
-        u8 "ModelPart1",
-        life unexamined,
-        notaconstant (), "uti.md: ModelPart1's read takes as its fallback whatever the preceding failed ModelVariation read produced, itself the item's own prior model_variation, so it is a chain of two carry-overs rather than a constant";
-    }
-    beyond the macro {
-        /// Maximum charges (`MaxCharges`).
-        ///
-        /// Absent, this is whatever `Charges` resolved to rather than a
-        /// literal, so the declaration cannot carry it.
-        max_charges: u8 = 50,
-        schema FieldSchema {
-                            label: "MaxCharges",
-                            expected_type: GffType::UInt8,
-                            life: FieldLife::Unexamined,
-                            required: false,
-                            absent: AbsentDefault::NotAConstant(DocCitation::new("uti.md: MaxCharges has no default of its own; when missing the engine reuses whatever Charges just resolved to, including the constant 50 fallback if Charges was absent"), ReaderSubstitute::NotDerived),
-                            children: None,
-                            constraint: None,
-                            omit_at_default: Some(OmitAtDefault {
-                            when: OmitWhen::Matches("Charges"),
-                            files: 993,
-                        }),
-            };
-
-        /// Model variation (`ModelVariation`).
-        ///
-        /// Absent entirely, the engine falls back to the older `ModelPart1`
-        /// label before applying the same zero-check, so an ancient file
-        /// carrying only `ModelPart1` still gets a model. That chain is why
-        /// this is not declared above.
-        model_variation: u8 = 0,
-        schema FieldSchema {
-                            label: "ModelVariation",
-                            expected_type: GffType::UInt8,
-                            life: FieldLife::Unexamined,
-                            required: false,
-                            absent: AbsentDefault::NotAConstant(DocCitation::new("uti.md: an absent ModelVariation falls back to the older ModelPart1 label before the same zero-check applies, so it resolves from a sibling rather than a literal"), ReaderSubstitute::NotDerived),
-                            children: None,
-                            constraint: None,
-                            omit_at_default: None,
-            };
-    }
+/// Typed UTI model built from/to [`Gff`] data.
+#[derive(Debug, Clone, PartialEq, GffView)]
+#[gff(schema_only("ModelPart1", shape = UInt8, life = unexamined, absent = not_a_constant(why = "uti.md: ModelPart1's read takes as its fallback whatever the preceding failed ModelVariation read produced, itself the item's own prior model_variation, so it is a chain of two carry-overs rather than a constant")))]
+pub struct Uti {
+    /// `TemplateResRef`. Never read by the K1 engine.
+    #[gff("TemplateResRef", life = unexamined, absent = unexamined(""))]
+    pub template_resref: ResRef,
+    /// Base item identifier (`BaseItem`).
+    #[gff("BaseItem", life = unexamined, absent = constructed(30, why = "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"))]
+    pub base_item: i32,
+    /// Localized item name (`LocalizedName`).
+    #[gff("LocalizedName", life = unexamined, absent = constructed(why = "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"))]
+    pub name: GffLocalizedString,
+    /// Localized description shown before identification (`Description`).
+    #[gff("Description", life = unexamined, absent = constructed(why = "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"))]
+    pub description_unidentified: GffLocalizedString,
+    /// Localized description shown when identified (`DescIdentified`).
+    #[gff("DescIdentified", life = unexamined, absent = constructed(why = "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"))]
+    pub description_identified: GffLocalizedString,
+    /// Item tag (`Tag`).
+    #[gff("Tag", life = unexamined, absent = constructed("", why = "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"))]
+    pub tag: String,
+    /// Charges (`Charges`).
+    #[gff("Charges", life = unexamined, absent = stamped(50, why = "uti.md: Charges falls back to the constant 50, which MaxCharges then chains off"))]
+    pub charges: u8,
+    /// Item cost (`Cost`). Ignored by the engine, which computes item cost dynamically.
+    #[gff("Cost", life = unexamined, absent = unexamined(0))]
+    pub cost: u32,
+    /// Maximum stack size (`StackSize`).
+    #[gff("StackSize", life = unexamined, absent = constructed(1, why = "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"))]
+    pub stack_size: u16,
+    /// Plot item flag (`Plot`).
+    #[gff("Plot", life = unexamined, absent = constructed(false, why = "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"))]
+    pub plot: bool,
+    /// Additional cost modifier (`AddCost`).
+    #[gff("AddCost", life = unexamined, absent = constructed(0, why = "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"))]
+    pub add_cost: u32,
+    /// Palette identifier (`PaletteID`). Never read by the K1 engine.
+    #[gff("PaletteID", life = read_only_dead("uti.md: UTI-004 records this as a toolset-only field bypassed on load entirely and never read by the K1 engine"), absent = not_a_constant(0, why = "uti.md: nothing reads this, so there is no absent-value for a reader to hold"))]
+    pub palette_id: u8,
+    /// Toolset comment (`Comment`). Never read by the K1 engine.
+    #[gff("Comment", life = read_only_dead("uti.md: UTI-004 records this as a toolset-only field bypassed on load entirely and never read by the K1 engine"), absent = not_a_constant("", why = "uti.md: nothing reads this, so there is no absent-value for a reader to hold"))]
+    pub comment: String,
+    /// Body variation (`BodyVariation`). Ignored by the engine, which reads from `baseitems.2da` instead.
+    #[gff("BodyVariation", life = read_only_dead("uti.md: read by nothing on the item path"), absent = not_a_constant(0, why = "uti.md: nothing reads this, so there is no absent-value for a reader to hold"))]
+    pub body_variation: u8,
+    /// Texture variation (`TextureVar`). Only evaluated when the item's 2DA `model_type` is exactly 1.
+    #[gff("TextureVar", life = unexamined, absent = stamped(1, why = "uti.md: TextureVar is the exception among the carry-over fields; when consulted at all it is read with a hardcoded literal default of 1, unconditional"))]
+    pub texture_variation: u8,
+    /// Upgrade level (`UpgradeLevel`). Never read by the K1 engine.
+    #[gff("UpgradeLevel", life = read_only_dead("uti.md: UTI-004 records this as a toolset-only field bypassed on load entirely and never read by the K1 engine"), absent = not_a_constant(0, why = "uti.md: nothing reads this, so there is no absent-value for a reader to hold"))]
+    pub upgrade_level: u8,
+    /// Stolen flag (`Stolen`).
+    #[gff("Stolen", life = unexamined, absent = constructed(false, why = "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"))]
+    pub stolen: bool,
+    /// Identified flag (`Identified`). `SaveItem` hardcodes this to `true`, so any other value is dead once a save is written.
+    #[gff("Identified", life = unexamined, absent = stamped(true, why = "uti.md: Identified's load-side default is a hardcoded 1, stamped unconditionally with no presence check, unlike most of this item's boolean flags"))]
+    pub identified: bool,
+    /// Droppable flag (`Dropable`). Sets bit 3 of the item's internal memory flags.
+    #[gff("Dropable", life = unexamined, absent = stamped(false, why = "uti.md: the constructor flips both bits on, and the read is a hardcoded-literal-0 read with no presence check, so it overwrites that constructed true back to false on every load, present or absent"), omit = audited_constant(993))]
+    pub droppable: bool,
+    /// Pickpocketable flag (`Pickpocketable`). Sets bit 4 of the item's internal memory flags.
+    #[gff("Pickpocketable", life = unexamined, absent = stamped(false, why = "uti.md: the constructor flips both bits on, and the read is a hardcoded-literal-0 read with no presence check, so it overwrites that constructed true back to false on every load, present or absent"), omit = audited_constant(993))]
+    pub pickpocketable: bool,
+    /// Non-equippable flag (`NonEquippable`).
+    #[gff("NonEquippable", life = unexamined, absent = constructed(false, why = "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"), omit = audited_constant(993))]
+    pub non_equippable: bool,
+    /// New-item flag (`NewItem`).
+    #[gff("NewItem", life = unexamined, absent = constructed(false, why = "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"), omit = audited_constant(993))]
+    pub new_item: bool,
+    /// Deleting flag (`DELETING`).
+    #[gff("DELETING", life = unexamined, absent = constructed(false, why = "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"), omit = audited_constant(993))]
+    pub deleting: bool,
+    /// Upgrade bitfield (`Upgrades`).
+    #[gff("Upgrades", life = unexamined, absent = constructed(0, why = "uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member"), omit = audited_constant(993))]
+    pub upgrades: u32,
+    /// Item property entries (`PropertiesList`).
+    #[gff("PropertiesList", life = unexamined, absent = not_a_constant(why = "uti.md: a container item with the list absent loads with an empty inner inventory, and a non-container never has the list looked for at all"), element_id = 0)]
+    pub properties: Vec<UtiProperty>,
+    /// Maximum charges (`MaxCharges`).
+    ///
+    /// Absent, this is whatever `Charges` resolved to rather than a literal,
+    /// so `from_gff` reads it and the declaration only records the schema.
+    #[gff("MaxCharges", life = unexamined, absent = not_a_constant(why = "uti.md: MaxCharges has no default of its own; when missing the engine reuses whatever Charges just resolved to, including the constant 50 fallback if Charges was absent"), omit = matches("Charges", 993), manual(UInt8), default = 50)]
+    pub max_charges: u8,
+    /// Model variation (`ModelVariation`).
+    ///
+    /// Absent entirely, the engine falls back to the older `ModelPart1` label
+    /// before applying the same zero-check, so an ancient file carrying only
+    /// `ModelPart1` still gets a model. That chain is why `from_gff` reads it.
+    #[gff("ModelVariation", life = unexamined, absent = not_a_constant(why = "uti.md: an absent ModelVariation falls back to the older ModelPart1 label before the same zero-check applies, so it resolves from a sibling rather than a literal"), manual(UInt8), default = 0)]
+    pub model_variation: u8,
 }
 
 impl Uti {

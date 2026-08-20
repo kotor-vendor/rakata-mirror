@@ -47,9 +47,9 @@ Whether the engine reads these has not been established, which is not the same a
 | `PropertiesList.Useable` | BYTE | not one constant \[11\] |
 | `PropertiesList.UsesPerDay` | BYTE | stamps `0` \[12\] |
 | `PropertiesList.UpgradeType` | BYTE | stamps `0` \[12\] |
-| `ModelPart1` | BYTE | not one constant \[13\] |
-| `MaxCharges` | BYTE | not one constant \[14\] |
-| `ModelVariation` | BYTE | not one constant \[15\] |
+| `MaxCharges` | BYTE | not one constant \[13\] |
+| `ModelVariation` | BYTE | not one constant \[14\] |
+| `ModelPart1` | BYTE | not one constant \[15\] |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 
@@ -65,6 +65,6 @@ Whether the engine reads these has not been established, which is not the same a
 10. [uti.md](uti.md): each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide
 11. [uti.md](uti.md): when a PropertiesList entry omits a field the engine fills it from a fixed table keyed on PropertyName, Useable=1 for active properties and 0 for passive, so the value is table-derived rather than a single literal
 12. [uti.md](uti.md): Useable, UsesPerDay and UpgradeType are stamped unconditionally with no presence gate, the only PropertiesList fields that are deterministic when absent
-13. [uti.md](uti.md): ModelPart1's read takes as its fallback whatever the preceding failed ModelVariation read produced, itself the item's own prior model_variation, so it is a chain of two carry-overs rather than a constant
-14. [uti.md](uti.md): MaxCharges has no default of its own; when missing the engine reuses whatever Charges just resolved to, including the constant 50 fallback if Charges was absent
-15. [uti.md](uti.md): an absent ModelVariation falls back to the older ModelPart1 label before the same zero-check applies, so it resolves from a sibling rather than a literal
+13. [uti.md](uti.md): MaxCharges has no default of its own; when missing the engine reuses whatever Charges just resolved to, including the constant 50 fallback if Charges was absent
+14. [uti.md](uti.md): an absent ModelVariation falls back to the older ModelPart1 label before the same zero-check applies, so it resolves from a sibling rather than a literal
+15. [uti.md](uti.md): ModelPart1's read takes as its fallback whatever the preceding failed ModelVariation read produced, itself the item's own prior model_variation, so it is a chain of two carry-overs rather than a constant

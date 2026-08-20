@@ -17,146 +17,84 @@
 
 use std::io::{Cursor, Read, Write};
 
+use rakata_core::ResRef;
 use rakata_formats::gff::{get_f32, upsert_field};
 use rakata_formats::{
-    gff_schema::{
-        AbsentDefault, DocCitation, FieldLife, FieldSchema, GffSchema, GffType, ReaderSubstitute,
-    },
-    gff_view, read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue,
+    gff_schema::{FieldSchema, GffSchema},
+    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
+    GffValue, GffView,
 };
 use thiserror::Error;
 
-gff_view! {
-    /// Typed UTW model built from/to [`Gff`] data.
-    pub struct Utw {
-
-        /// Waypoint template resref (`TemplateResRef`).
-        template_resref: resref "TemplateResRef",
-        life unexamined,
-        unexamined "";
-
-        /// Waypoint tag (`Tag`).
-        tag: text "Tag",
-        life unexamined,
-        stamped "", "utw.md: both are read with an empty-value literal default and applied unconditionally, LoadWaypoint's own presence flag captured and never inspected, so an absent field overwrites with empty rather than leaving a prior value";
-
-        /// Localized waypoint name (`LocalizedName`).
-        name: locstring "LocalizedName",
-        life unexamined,
-        stamped (), "utw.md: both are read with an empty-value literal default and applied unconditionally, LoadWaypoint's own presence flag captured and never inspected, so an absent field overwrites with empty rather than leaving a prior value";
-
-        /// Waypoint appearance id (`Appearance`). Never read by the K1 engine.
-        appearance_id: u8 "Appearance",
-        life readonlydead "utw.md: a placed waypoint has no rendered model to select, and LoadWaypoint's fully-decompiled field list has no room for it",
-        notaconstant 0, "utw.md: nothing reads this, so there is no absent-value for a reader to hold";
-
-        /// Has-map-note flag (`HasMapNote`).
-        has_map_note: bool "HasMapNote",
-        life unexamined,
-        constructed false, "utw.md: an absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio silently, leaving the waypoint at its constructed defaults";
-
-        /// Map-note-enabled flag (`MapNoteEnabled`). Engine ignores this if `has_map_note` is false.
-        map_note_enabled: bool "MapNoteEnabled",
-        life unexamined,
-        stamped false, "utw.md: MapNoteEnabled's own default is an unconditional literal 0, not a carry-over, and unlike MapNote its own presence is never separately checked";
-
-        /// Localized map note (`MapNote`). Engine ignores this if `has_map_note` is false.
-        map_note: locstring "MapNote",
-        life unexamined,
-        constructed (), "utw.md: an absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio silently, leaving the waypoint at its constructed defaults";
-
-        /// Palette id (`PaletteID`).
-        palette_id: u8 "PaletteID",
-        life unexamined,
-        unexamined 0;
-
-        /// Toolset comment (`Comment`).
-        comment: text "Comment",
-        life unexamined,
-        unexamined "";
-
-        /// Deprecated linked target (`LinkedTo`).
-        linked_to: text "LinkedTo",
-        life unexamined,
-        unexamined "";
-
-        /// Deprecated localized description (`Description`).
-        description: locstring "Description",
-        life unexamined,
-        unexamined ();
-
-        /// World X position (`XPosition`).
-        x_position: f32 "XPosition",
-        life unexamined,
-        stamped 0.0, "utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward", omit AuditedConstant, 2058;
-
-        /// World Y position (`YPosition`).
-        y_position: f32 "YPosition",
-        life unexamined,
-        stamped 0.0, "utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward", omit AuditedConstant, 2058;
-
-        /// World Z position (`ZPosition`).
-        z_position: f32 "ZPosition",
-        life unexamined,
-        stamped 0.0, "utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward", omit AuditedConstant, 2058;
-    }
-    // Empty, and required: the grammar takes all four sections or none.
-    children {}
-    schema only {}
-    beyond the macro {
-        // The three facing components are declared here rather than above
-        // because their write condition is the whole vector rather than any
-        // one of them, and the omit opt-in is keyed one label at a time. The
-        // condition itself is in `to_gff`.
-
-        /// Facing X component (`XOrientation`).
-        ///
-        /// The engine normalizes the orientation vector at runtime if its
-        /// magnitude is not 1.0.
-        x_orientation: f32 = 0.0,
-        schema FieldSchema {
-            label: "XOrientation",
-            expected_type: GffType::Single,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::NotAConstant(DocCitation::new("utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
-        };
-
-        /// Facing Y component (`YOrientation`).
-        ///
-        /// The engine normalizes the orientation vector at runtime if its
-        /// magnitude is not 1.0.
-        y_orientation: f32 = 0.0,
-        schema FieldSchema {
-            label: "YOrientation",
-            expected_type: GffType::Single,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::NotAConstant(DocCitation::new("utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
-        };
-
-        /// Facing Z component (`ZOrientation`).
-        ///
-        /// The engine normalizes the orientation vector at runtime if its
-        /// magnitude is not 1.0.
-        z_orientation: f32 = 0.0,
-        schema FieldSchema {
-            label: "ZOrientation",
-            expected_type: GffType::Single,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::NotAConstant(DocCitation::new("utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
-        };
-    }
+/// Typed UTW model built from/to [`Gff`] data.
+#[derive(Debug, Clone, PartialEq, GffView)]
+pub struct Utw {
+    /// Waypoint template resref (`TemplateResRef`).
+    #[gff("TemplateResRef", life = unexamined, absent = unexamined(""))]
+    pub template_resref: ResRef,
+    /// Waypoint tag (`Tag`).
+    #[gff("Tag", life = unexamined, absent = stamped("", why = "utw.md: both are read with an empty-value literal default and applied unconditionally, LoadWaypoint's own presence flag captured and never inspected, so an absent field overwrites with empty rather than leaving a prior value"))]
+    pub tag: String,
+    /// Localized waypoint name (`LocalizedName`).
+    #[gff("LocalizedName", life = unexamined, absent = stamped(why = "utw.md: both are read with an empty-value literal default and applied unconditionally, LoadWaypoint's own presence flag captured and never inspected, so an absent field overwrites with empty rather than leaving a prior value"))]
+    pub name: GffLocalizedString,
+    /// Waypoint appearance id (`Appearance`). Never read by the K1 engine.
+    #[gff("Appearance", life = read_only_dead("utw.md: a placed waypoint has no rendered model to select, and LoadWaypoint's fully-decompiled field list has no room for it"), absent = not_a_constant(0, why = "utw.md: nothing reads this, so there is no absent-value for a reader to hold"))]
+    pub appearance_id: u8,
+    /// Has-map-note flag (`HasMapNote`).
+    #[gff("HasMapNote", life = unexamined, absent = constructed(false, why = "utw.md: an absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio silently, leaving the waypoint at its constructed defaults"))]
+    pub has_map_note: bool,
+    /// Map-note-enabled flag (`MapNoteEnabled`). Engine ignores this if `has_map_note` is false.
+    #[gff("MapNoteEnabled", life = unexamined, absent = stamped(false, why = "utw.md: MapNoteEnabled's own default is an unconditional literal 0, not a carry-over, and unlike MapNote its own presence is never separately checked"))]
+    pub map_note_enabled: bool,
+    /// Localized map note (`MapNote`). Engine ignores this if `has_map_note` is false.
+    #[gff("MapNote", life = unexamined, absent = constructed(why = "utw.md: an absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio silently, leaving the waypoint at its constructed defaults"))]
+    pub map_note: GffLocalizedString,
+    /// Palette id (`PaletteID`).
+    #[gff("PaletteID", life = unexamined, absent = unexamined(0))]
+    pub palette_id: u8,
+    /// Toolset comment (`Comment`).
+    #[gff("Comment", life = unexamined, absent = unexamined(""))]
+    pub comment: String,
+    /// Deprecated linked target (`LinkedTo`).
+    #[gff("LinkedTo", life = unexamined, absent = unexamined(""))]
+    pub linked_to: String,
+    /// Deprecated localized description (`Description`).
+    #[gff("Description", life = unexamined, absent = unexamined())]
+    pub description: GffLocalizedString,
+    /// World X position (`XPosition`).
+    #[gff("XPosition", life = unexamined, absent = stamped(0.0, why = "utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward"), omit = audited_constant(2058))]
+    pub x_position: f32,
+    /// World Y position (`YPosition`).
+    #[gff("YPosition", life = unexamined, absent = stamped(0.0, why = "utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward"), omit = audited_constant(2058))]
+    pub y_position: f32,
+    /// World Z position (`ZPosition`).
+    #[gff("ZPosition", life = unexamined, absent = stamped(0.0, why = "utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward"), omit = audited_constant(2058))]
+    pub z_position: f32,
+    /// Facing X component (`XOrientation`).
+    ///
+    /// The engine normalizes the orientation vector at runtime if its
+    /// magnitude is not 1.0. The codec is hand-written because the write
+    /// condition is the whole vector rather than any one component, and the
+    /// omit opt-in is keyed one label at a time. The condition is in `to_gff`.
+    #[gff("XOrientation", life = unexamined, absent = not_a_constant(why = "utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), manual(Single), default = 0.0)]
+    pub x_orientation: f32,
+    /// Facing Y component (`YOrientation`).
+    ///
+    /// The engine normalizes the orientation vector at runtime if its
+    /// magnitude is not 1.0. The codec is hand-written because the write
+    /// condition is the whole vector rather than any one component, and the
+    /// omit opt-in is keyed one label at a time. The condition is in `to_gff`.
+    #[gff("YOrientation", life = unexamined, absent = not_a_constant(why = "utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), manual(Single), default = 0.0)]
+    pub y_orientation: f32,
+    /// Facing Z component (`ZOrientation`).
+    ///
+    /// The engine normalizes the orientation vector at runtime if its
+    /// magnitude is not 1.0. The codec is hand-written because the write
+    /// condition is the whole vector rather than any one component, and the
+    /// omit opt-in is keyed one label at a time. The condition is in `to_gff`.
+    #[gff("ZOrientation", life = unexamined, absent = not_a_constant(why = "utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), manual(Single), default = 0.0)]
+    pub z_orientation: f32,
 }
 
 impl Utw {

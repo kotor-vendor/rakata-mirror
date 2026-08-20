@@ -5,7 +5,7 @@ use rakata_formats::{
     GffStruct, GffValue,
 };
 
-use crate::gff_helpers::{get_f32, get_i32, upsert_field};
+use rakata_formats::gff::{get_f32, get_i32, upsert_field};
 
 /// A static camera entry in the area.
 ///

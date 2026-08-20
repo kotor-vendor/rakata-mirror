@@ -19,15 +19,16 @@
 
 use std::io::{Cursor, Read, Write};
 
-use crate::gff_helpers::{
-    get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
-    upsert_field, upsert_unless_default, upsert_unless_empty,
-};
+use crate::gff_helpers::{upsert_unless_default, upsert_unless_empty};
 use crate::shared::{
     GitTriggerPoint, TrapCore, TrapDefaults, TrapSettings, PORTRAIT_ID_USE_RESREF,
     SCRIPT_SLOT_SEED, TRAP_TYPE_ABSENT,
 };
 use rakata_core::{ResRef, StrRef};
+use rakata_formats::gff::{
+    get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
+    upsert_field,
+};
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,

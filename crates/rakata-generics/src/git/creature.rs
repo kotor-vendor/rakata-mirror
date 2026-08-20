@@ -8,12 +8,12 @@ use rakata_formats::{
 
 use super::item::SavedItem;
 use super::object_id_or_invalid;
-use crate::gff_helpers::{
+use crate::shared::{ObjectId, PORTRAIT_ID_USE_RESREF};
+use crate::utc::UtcSkills;
+use rakata_formats::gff::{
     get_f32, get_i16, get_i32, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
-use crate::shared::{ObjectId, PORTRAIT_ID_USE_RESREF};
-use crate::utc::UtcSkills;
 
 /// A creature instance placed in the area (struct type 4).
 #[derive(Debug, Clone, PartialEq, Default)]

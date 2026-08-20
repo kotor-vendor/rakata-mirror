@@ -8,10 +8,10 @@ use rakata_formats::{
 
 use super::item::SavedItem;
 use super::object_id_or_invalid;
-use crate::gff_helpers::{
+use crate::shared::ObjectId;
+use rakata_formats::gff::{
     get_f32, get_i32, get_locstring, get_resref, get_string, get_u8, upsert_field,
 };
-use crate::shared::ObjectId;
 
 /// A store instance placed in the area (struct type 0xb).
 ///
@@ -300,7 +300,7 @@ impl SavedStore {
                 _ => Vec::new(),
             },
 
-            commandable: crate::gff_helpers::get_bool(structure, "Commandable").unwrap_or(false),
+            commandable: rakata_formats::gff::get_bool(structure, "Commandable").unwrap_or(false),
             on_open_store: get_resref(structure, "OnOpenStore").unwrap_or_default(),
 
             x_position: get_f32(structure, "XPosition").unwrap_or(0.0),

@@ -20,15 +20,16 @@
 
 use std::io::{Cursor, Read, Write};
 
-use crate::gff_helpers::{
-    get_bool, get_i16, get_i32, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
-    get_u8, upsert_field, upsert_unless_default,
-};
+use crate::gff_helpers::upsert_unless_default;
 use crate::shared::{
     CommonTrapScripts, InventoryGridPosition, LockState, SavingThrows, TrapCore, TrapDefaults,
     TrapSettings, PORTRAIT_ID_USE_RESREF, REPOS_UNPLACED, REPOS_UNPLACED_WORD, TRAP_TYPE_ABSENT,
 };
 use rakata_core::{ResRef, StrRef};
+use rakata_formats::gff::{
+    get_bool, get_i16, get_i32, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
+    get_u8, upsert_field,
+};
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldConstraint, FieldLife, FieldSchema,

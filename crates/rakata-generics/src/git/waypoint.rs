@@ -6,8 +6,8 @@ use rakata_formats::{
 };
 
 use super::object_id_or_invalid;
-use crate::gff_helpers::{get_bool, get_f32, get_locstring, get_string, upsert_field};
 use crate::shared::ObjectId;
+use rakata_formats::gff::{get_bool, get_f32, get_locstring, get_string, upsert_field};
 
 /// A waypoint placed in the area (struct type 5).
 ///

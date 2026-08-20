@@ -37,7 +37,7 @@ use rakata_formats::{
 };
 
 use crate::are::AreError;
-use crate::gff_helpers::{get_bool, get_f32, get_i32, get_resref, get_u32, get_u8, upsert_field};
+use rakata_formats::gff::{get_bool, get_f32, get_i32, get_resref, get_u32, get_u8, upsert_field};
 
 /// Typed view over the ARE `MiniGame` nested struct.
 #[derive(Debug, Clone, PartialEq)]

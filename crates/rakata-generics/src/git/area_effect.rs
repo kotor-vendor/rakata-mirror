@@ -7,8 +7,10 @@ use rakata_formats::{
 };
 
 use super::object_id_or_invalid;
-use crate::gff_helpers::{get_f32, get_i32, get_resref, get_string, get_u32, get_u8, upsert_field};
 use crate::shared::ObjectId;
+use rakata_formats::gff::{
+    get_f32, get_i32, get_resref, get_string, get_u32, get_u8, upsert_field,
+};
 
 /// The dimensions an area-of-effect object covers.
 ///

@@ -625,7 +625,7 @@ pub struct GitTriggerPoint {
 impl GitTriggerPoint {
     /// Builds a trigger point from a raw GFF struct.
     pub fn from_gff_struct(s: &rakata_formats::GffStruct) -> Self {
-        use crate::gff_helpers::get_f32;
+        use rakata_formats::gff::get_f32;
         Self {
             point_x: get_f32(s, "PointX").unwrap_or(0.0),
             point_y: get_f32(s, "PointY").unwrap_or(0.0),
@@ -635,7 +635,7 @@ impl GitTriggerPoint {
 
     /// Converts this trigger point to a raw GFF struct.
     pub fn to_gff_struct(&self) -> rakata_formats::GffStruct {
-        use crate::gff_helpers::upsert_field;
+        use rakata_formats::gff::upsert_field;
         let mut s = rakata_formats::GffStruct::new(0);
         upsert_field(&mut s, "PointX", GffValue::Single(self.point_x));
         upsert_field(&mut s, "PointY", GffValue::Single(self.point_y));

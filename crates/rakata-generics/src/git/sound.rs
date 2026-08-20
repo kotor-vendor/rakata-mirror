@@ -7,11 +7,11 @@ use rakata_formats::{
 };
 
 use super::object_id_or_invalid;
-use crate::gff_helpers::{
-    get_bool, get_f32, get_resref, get_string, get_u32, get_u8, upsert_field,
-};
 use crate::shared::ObjectId;
 use crate::uts::UtsSound;
+use rakata_formats::gff::{
+    get_bool, get_f32, get_resref, get_string, get_u32, get_u8, upsert_field,
+};
 
 /// A sound instance placed in the area (struct type 6).
 #[derive(Debug, Clone, PartialEq, Default)]

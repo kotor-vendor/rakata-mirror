@@ -7,13 +7,13 @@ use rakata_formats::{
 };
 
 use super::object_id_or_invalid;
-use crate::gff_helpers::{
-    get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
-    upsert_field,
-};
 use crate::shared::{
     GitTriggerPoint, ObjectId, SavedPortrait, TrapCore, TrapDefaults, PORTRAIT_ID_USE_RESREF,
     SCRIPT_SLOT_SEED,
+};
+use rakata_formats::gff::{
+    get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
+    upsert_field,
 };
 
 /// A trigger instance placed in the area (struct type 1).

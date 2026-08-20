@@ -7,12 +7,12 @@ use rakata_formats::{
 };
 
 use super::object_id_or_invalid;
-use crate::gff_helpers::{
+use crate::shared::ObjectId;
+use crate::uti::UtiProperty;
+use rakata_formats::gff::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
-use crate::shared::ObjectId;
-use crate::uti::UtiProperty;
 
 /// An item instance placed in the area (struct type 0).
 #[derive(Debug, Clone, PartialEq, Default)]

@@ -7,8 +7,8 @@ use rakata_formats::{
 };
 
 use super::object_id_or_invalid;
-use crate::gff_helpers::{get_f32, get_resref, upsert_field};
 use crate::shared::ObjectId;
+use rakata_formats::gff::{get_f32, get_resref, upsert_field};
 
 /// A vertex in an encounter geometry polygon (`X`/`Y`/`Z`).
 #[derive(Debug, Clone, PartialEq, Default)]

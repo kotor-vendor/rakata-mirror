@@ -5,7 +5,7 @@ use rakata_formats::{
     GffStruct, GffValue,
 };
 
-use crate::gff_helpers::{get_bool, get_i32, get_u32, get_u8, upsert_field};
+use rakata_formats::gff::{get_bool, get_i32, get_u32, get_u8, upsert_field};
 
 /// Area-level properties (music, ambient sound, stealth XP, fog).
 ///

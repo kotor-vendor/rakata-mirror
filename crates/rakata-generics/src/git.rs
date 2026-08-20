@@ -14,7 +14,6 @@
 
 use std::io::{Cursor, Read, Write};
 
-use crate::gff_helpers::{get_bool, get_u32, get_u8, upsert_field};
 use crate::git::creature::SavedCreature;
 use crate::git::door::SavedDoor;
 use crate::git::item::SavedItem;
@@ -23,6 +22,7 @@ use crate::git::sound::SavedSound;
 use crate::git::store::SavedStore;
 use crate::git::trigger::SavedTrigger;
 use crate::shared::ObjectId;
+use rakata_formats::gff::{get_bool, get_u32, get_u8, upsert_field};
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,

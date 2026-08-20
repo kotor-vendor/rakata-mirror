@@ -68,6 +68,13 @@ macro_rules! gff_view {
     (@ty void) => { ::std::vec::Vec<u8> };
     (@ty bool) => { bool };
     (@ty bool16) => { bool };
+    // A field the model keeps as a presence rather than a value. The engine
+    // writes these behind their own presence flag, so collapsing one to a
+    // value would make an absent field read as that value and write back as
+    // present, putting a label into a file that never had it.
+    (@ty opt_u8) => { ::std::option::Option<u8> };
+    (@ty opt_u16) => { ::std::option::Option<u16> };
+    (@ty opt_bool) => { ::std::option::Option<bool> };
     (@ty i8) => { i8 };
     (@ty i16) => { i16 };
     (@ty u64) => { u64 };
@@ -111,6 +118,51 @@ macro_rules! gff_view {
         $crate::gff::get_locstring($root, $label).cloned()
     };
 
+    // -- reading a declared field, which an `option` width does differently --
+    //
+    // Every other width reads through a fallback; an `option` keeps the
+    // `None` the getter already returns, because the absence is the value.
+    (@readfield opt_u8, $root:expr, $label:expr, $d:expr) => {
+        $crate::gff::get_u8($root, $label)
+    };
+    (@readfield opt_u16, $root:expr, $label:expr, $d:expr) => {
+        $crate::gff::get_u16($root, $label)
+    };
+    (@readfield opt_bool, $root:expr, $label:expr, $d:expr) => {
+        $crate::gff::get_bool($root, $label)
+    };
+    (@readfield $w:tt, $root:expr, $label:expr, $d:expr) => {
+        $crate::gff_view!(@read $w, $root, $label)
+            .unwrap_or_else(|| $crate::gff_view!(@owned $w, $d))
+    };
+
+    // -- writing a declared field, likewise --
+    //
+    // An absent `option` writes nothing at all. That is the half that makes
+    // the round trip hold: a field the file did not carry does not reappear.
+    (@writefield opt_u8, $root:expr, $schema:expr, $label:expr, $v:expr) => {
+        if let ::std::option::Option::Some(inner) = $v {
+            $crate::gff::upsert_unless_default($root, $schema, $label, $crate::GffValue::UInt8(inner));
+        }
+    };
+    (@writefield opt_u16, $root:expr, $schema:expr, $label:expr, $v:expr) => {
+        if let ::std::option::Option::Some(inner) = $v {
+            $crate::gff::upsert_unless_default($root, $schema, $label, $crate::GffValue::UInt16(inner));
+        }
+    };
+    (@writefield opt_bool, $root:expr, $schema:expr, $label:expr, $v:expr) => {
+        if let ::std::option::Option::Some(inner) = $v {
+            $crate::gff::upsert_unless_default(
+                $root, $schema, $label, $crate::GffValue::UInt8(u8::from(inner)),
+            );
+        }
+    };
+    (@writefield $w:tt, $root:expr, $schema:expr, $label:expr, $v:expr) => {
+        $crate::gff::upsert_unless_default(
+            $root, $schema, $label, $crate::gff_view!(@value $w, $v),
+        );
+    };
+
     // -- width -> the GffValue constructor --
     (@value text, $v:expr) => { $crate::GffValue::String($v.clone()) };
     (@value resref, $v:expr) => { $crate::GffValue::ResRef($v) };
@@ -140,6 +192,9 @@ macro_rules! gff_view {
     (@gfftype void) => { $crate::gff_schema::GffType::Binary };
     (@gfftype bool) => { $crate::gff_schema::GffType::UInt8 };
     (@gfftype bool16) => { $crate::gff_schema::GffType::UInt16 };
+    (@gfftype opt_u8) => { $crate::gff_schema::GffType::UInt8 };
+    (@gfftype opt_u16) => { $crate::gff_schema::GffType::UInt16 };
+    (@gfftype opt_bool) => { $crate::gff_schema::GffType::UInt8 };
     (@gfftype i8) => { $crate::gff_schema::GffType::Int8 };
     (@gfftype i16) => { $crate::gff_schema::GffType::Int16 };
     (@gfftype u64) => { $crate::gff_schema::GffType::UInt64 };
@@ -172,6 +227,14 @@ macro_rules! gff_view {
     (@dv bool16, $d:expr) => {
         $crate::gff_schema::DefaultValue::UInt16(if $d { 1 } else { 0 })
     };
+    // The declared literal still records what the engine holds, because the
+    // schema describes the engine rather than the model. What it does not
+    // become is a substitute; see `@substitute`.
+    (@dv opt_u8, $d:expr) => { $crate::gff_schema::DefaultValue::UInt8($d) };
+    (@dv opt_u16, $d:expr) => { $crate::gff_schema::DefaultValue::UInt16($d) };
+    (@dv opt_bool, $d:expr) => {
+        $crate::gff_schema::DefaultValue::UInt8(if $d { 1 } else { 0 })
+    };
     (@dv i8, $d:expr) => { $crate::gff_schema::DefaultValue::Int8($d) };
     (@dv i16, $d:expr) => { $crate::gff_schema::DefaultValue::Int16($d) };
     (@dv u64, $d:expr) => { $crate::gff_schema::DefaultValue::UInt64($d) };
@@ -196,6 +259,9 @@ macro_rules! gff_view {
     (@owned void, $d:expr) => { <[u8]>::to_vec($d) };
     (@owned bool, $d:expr) => { $d };
     (@owned bool16, $d:expr) => { $d };
+    (@owned opt_u8, $d:expr) => { ::std::option::Option::None };
+    (@owned opt_u16, $d:expr) => { ::std::option::Option::None };
+    (@owned opt_bool, $d:expr) => { ::std::option::Option::None };
     (@owned i8, $d:expr) => { $d };
     (@owned i16, $d:expr) => { $d };
     (@owned u64, $d:expr) => { $d };
@@ -248,6 +314,14 @@ macro_rules! gff_view {
     // A declared field has a reader, so its declaration's value is what that
     // reader produces. A `schema only` label has none, so there is nothing to
     // derive and the slot says so.
+    // An `option` field never has one. It models presence, so there is no
+    // value it produces when the label is absent, and `NotDerived` is the
+    // permanent answer rather than a state waiting to be filled in. Putting
+    // these arms first is what makes an invented substitute on an `option`
+    // field unrepresentable rather than discouraged.
+    (@substitute opt_u8, $d:expr) => { $crate::gff_schema::ReaderSubstitute::NotDerived };
+    (@substitute opt_u16, $d:expr) => { $crate::gff_schema::ReaderSubstitute::NotDerived };
+    (@substitute opt_bool, $d:expr) => { $crate::gff_schema::ReaderSubstitute::NotDerived };
     (@substitute $w:tt, $d:expr) => {
         $crate::gff_schema::ReaderSubstitute::Invented($crate::gff_view!(@dv $w, $d))
     };
@@ -486,8 +560,7 @@ macro_rules! gff_view {
             pub fn read_declared_fields(root: &$crate::GffStruct) -> Self {
                 Self {
                     $(
-                        $field: $crate::gff_view!(@read $width, root, $label)
-                            .unwrap_or_else(|| $crate::gff_view!(@owned $width, $default)),
+                        $field: $crate::gff_view!(@readfield $width, root, $label, $default),
                     )*
                     $(
                         $cfield: $crate::gff_view!(@childread $ckind, $cty, root, $clabel),
@@ -504,11 +577,8 @@ macro_rules! gff_view {
             /// missing opt-in costs a redundant field rather than a value.
             pub fn write_declared_fields(&self, root: &mut $crate::GffStruct) {
                 $(
-                    $crate::gff::upsert_unless_default(
-                        root,
-                        Self::DECLARED_SCHEMA,
-                        $label,
-                        $crate::gff_view!(@value $width, self.$field),
+                    $crate::gff_view!(
+                        @writefield $width, root, Self::DECLARED_SCHEMA, $label, self.$field
                     );
                 )*
                 $(
@@ -616,7 +686,7 @@ macro_rules! __gff_view_resref_from {
 #[cfg(test)]
 mod tests {
     use crate::gff_schema::{
-        gff_value_type, AbsentDefault, DefaultValue, FieldConstraint, FieldLife,
+        gff_value_type, AbsentDefault, DefaultValue, FieldConstraint, FieldLife, ReaderSubstitute,
     };
     use crate::{GffLocalizedString, GffStruct, GffValue};
 
@@ -763,6 +833,29 @@ mod tests {
             life live "savenfo.md: read by the list menu on every slot",
             stamped false, "savenfo.md: read with a literal default of zero";
 
+            /// A presence rather than a value, at a valued finding. The
+            /// schema still records what the engine holds; the model records
+            /// only whether the file carried it.
+            probe_opt_u8: opt_u8 "PROBEOPTU8",
+            life live "savenfo.md: read by the list menu on every slot",
+            stamped 3, "savenfo.md: read with a literal default";
+
+            /// Each `option` width also at a value-less finding, because the
+            /// substitute slot only exists there. A valued finding never
+            /// reaches `@substitute`, so putting all three at valued kinds
+            /// would leave the arms that matter unexercised.
+            probe_opt_u8_nc: opt_u8 "PROBEOPTU8N",
+            life live "savenfo.md: read by the list menu on every slot",
+            notaconstant 0, "savenfo.md: written behind its own presence flag";
+
+            probe_opt_u16: opt_u16 "PROBEOPTU16",
+            life live "savenfo.md: read by the list menu on every slot",
+            unanswered 0, "savenfo.md: the trace is silent on this label";
+
+            probe_opt_bool: opt_bool "PROBEOPTB",
+            life live "savenfo.md: read by the list menu on every slot",
+            notaconstant true, "savenfo.md: written behind its own presence flag";
+
             /// A flag the file holds as a `WORD`, which is one field in the
             /// fourteen and would otherwise surface at whichever view it
             /// lives in.
@@ -839,6 +932,10 @@ mod tests {
             probe_flag: false,
             probe_flag_off: true,
             probe_flag_word: false,
+            probe_opt_u8: Some(3),
+            probe_opt_u8_nc: None,
+            probe_opt_u16: Some(5),
+            probe_opt_bool: None,
             probe_locstring: GffLocalizedString::default(),
             nested_child: Some(ProbeChild {
                 tag: "nested".to_owned(),
@@ -868,7 +965,7 @@ mod tests {
         assert_eq!(ProbeView::read_declared_fields(&root), view);
 
         // And the whole matrix reaches the schema with the right shape.
-        assert_eq!(ProbeView::declared_schema().len(), 32);
+        assert_eq!(ProbeView::declared_schema().len(), 36);
         for entry in ProbeView::declared_schema() {
             // The axis's own invariant: every spelling but `Unexamined` says
             // where somebody looked.
@@ -1041,6 +1138,8 @@ mod tests {
             unwritten,
             [
                 "PROBEOMIT",
+                "PROBEOPTU8N",
+                "PROBEOPTB",
                 "PROBESONLY",
                 "PROBEUNDEF",
                 "PROBEUNANS",
@@ -1048,6 +1147,54 @@ mod tests {
             ],
             "the unwritten labels are not exactly the schema-only ones plus the omitted one"
         );
+    }
+
+    /// An `option` field models presence: absent stays absent through a
+    /// round trip, and its entry never carries a substitute.
+    ///
+    /// The absent half is the one that matters. Collapsing it to a value
+    /// would make a field the file never carried reappear on write, which is
+    /// why the width exists at all.
+    #[test]
+    fn an_option_field_preserves_absence_and_derives_nothing() {
+        let entry = |label| {
+            ProbeView::declared_schema()
+                .iter()
+                .find(|f| f.label == label)
+                .expect("declared")
+        };
+
+        // The schema still records the engine's own finding.
+        assert_eq!(
+            entry("PROBEOPTU8").absent.value(),
+            Some(DefaultValue::UInt8(3))
+        );
+        // And no `option` width derives anything, at every value-less
+        // finding, which is the only place a substitute can live. One width
+        // checked here would leave the other two arms unexercised.
+        for label in ["PROBEOPTU8N", "PROBEOPTU16", "PROBEOPTB"] {
+            assert_eq!(entry(label).absent.substitute(), None, "{label}");
+        }
+        assert!(matches!(
+            entry("PROBEOPTB").absent,
+            AbsentDefault::NotAConstant(_, ReaderSubstitute::NotDerived)
+        ));
+
+        // Absent in, absent out.
+        assert_eq!(ProbeView::default().probe_opt_u8, None);
+        let mut root = GffStruct::new(-1);
+        ProbeView::default().write_declared_fields(&mut root);
+        assert!(root.field("PROBEOPTU8").is_none());
+
+        // Present in, present out, and the value survives.
+        let present = ProbeView {
+            probe_opt_u8: Some(7),
+            ..ProbeView::default()
+        };
+        let mut root = GffStruct::new(-1);
+        present.write_declared_fields(&mut root);
+        assert_eq!(root.field("PROBEOPTU8"), Some(&GffValue::UInt8(7)));
+        assert_eq!(ProbeView::read_declared_fields(&root).probe_opt_u8, Some(7));
     }
 
     /// A declared field whose entry opts into omission is dropped at its

@@ -93,6 +93,7 @@ pub(crate) static SAVED_KNOWN_POWER_CHILDREN: &[FieldSchema] = &[FieldSchema {
     absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
     children: None,
     constraint: None,
+    omit_at_default: None,
 }];
 
 /// A per-class uses-per-day entry inside `SpellsPerDayList`.
@@ -104,6 +105,7 @@ pub(crate) static SAVED_SPELLS_PER_DAY_CHILDREN: &[FieldSchema] = &[FieldSchema 
     absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
     children: None,
     constraint: None,
+    omit_at_default: None,
 }];
 
 /// One class slot on a saved creature.
@@ -116,6 +118,7 @@ pub(crate) static SAVED_CLASS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "ClassLevel",
@@ -125,6 +128,7 @@ pub(crate) static SAVED_CLASS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "KnownList0",
@@ -140,6 +144,7 @@ powers, no abort",
         ),
         children: Some(SAVED_KNOWN_POWER_CHILDREN),
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "SpellsPerDayList",
@@ -155,6 +160,7 @@ soft no-op",
         ),
         children: Some(SAVED_SPELLS_PER_DAY_CHILDREN),
         constraint: None,
+        omit_at_default: None,
     },
 ];
 
@@ -167,6 +173,7 @@ pub(crate) static SAVED_SKILL_CHILDREN: &[FieldSchema] = &[FieldSchema {
     absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
     children: None,
     constraint: None,
+    omit_at_default: None,
 }];
 
 /// One feat id on a saved creature.
@@ -178,6 +185,7 @@ pub(crate) static SAVED_FEAT_CHILDREN: &[FieldSchema] = &[FieldSchema {
     absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
     children: None,
     constraint: None,
+    omit_at_default: None,
 }];
 
 pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
@@ -192,6 +200,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TemplateResRef",
@@ -201,6 +210,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "XPosition",
@@ -210,6 +220,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "YPosition",
@@ -219,6 +230,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ZPosition",
@@ -228,6 +240,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "XOrientation",
@@ -237,6 +250,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "YOrientation",
@@ -246,6 +260,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ZOrientation",
@@ -255,6 +270,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "AIState",
@@ -264,6 +280,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Age",
@@ -273,6 +290,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "AmbientAnimState",
@@ -282,6 +300,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Animation",
@@ -291,6 +310,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Appearance_Head",
@@ -300,6 +320,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Appearance_Type",
@@ -309,6 +330,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "AreaId",
@@ -318,6 +340,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ArmorClass",
@@ -327,6 +350,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "BodyBag",
@@ -336,6 +360,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Cha",
@@ -345,6 +370,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ChallengeRating",
@@ -354,6 +380,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ClassList",
@@ -363,6 +390,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(SAVED_CLASS_CHILDREN),
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Color_Hair",
@@ -372,6 +400,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Color_Skin",
@@ -381,6 +410,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Color_Tattoo1",
@@ -390,6 +420,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Color_Tattoo2",
@@ -399,6 +430,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Commandable",
@@ -408,6 +440,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Con",
@@ -417,6 +450,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Conversation",
@@ -426,6 +460,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "CreatnScrptFird",
@@ -435,6 +470,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "CreatureSize",
@@ -444,6 +480,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "CurrentForce",
@@ -453,6 +490,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "CurrentHitPoints",
@@ -462,6 +500,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "DeadSelectable",
@@ -471,6 +510,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Deity",
@@ -480,6 +520,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Description",
@@ -489,6 +530,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "DetectMode",
@@ -498,6 +540,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Dex",
@@ -507,6 +550,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Disarmable",
@@ -516,6 +560,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "DuplicatingHead",
@@ -525,6 +570,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Equip_ItemList",
@@ -534,6 +580,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(crate::git::item::ITEM_LIST_CHILDREN),
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Experience",
@@ -543,6 +590,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "FactionID",
@@ -552,6 +600,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "FeatList",
@@ -563,6 +612,7 @@ pub(crate) static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
 same skip and are behaviourally identical, both leaving the object's existing feats untouched"), ReaderSubstitute::NotDerived),
         children: Some(SAVED_FEAT_CHILDREN),
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "FirstName",
@@ -572,6 +622,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ForcePoints",
@@ -581,6 +632,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "FortSaveThrow",
@@ -590,6 +642,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Gender",
@@ -599,6 +652,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Gold",
@@ -608,6 +662,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "GoodEvil",
@@ -617,6 +672,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "HitPoints",
@@ -626,6 +682,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Int",
@@ -635,6 +692,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Interruptable",
@@ -644,6 +702,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "IsDestroyable",
@@ -653,6 +712,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "IsPC",
@@ -662,6 +722,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "IsRaiseable",
@@ -671,6 +732,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ItemList",
@@ -680,6 +742,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(crate::git::item::ITEM_LIST_CHILDREN),
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "JoiningXP",
@@ -689,6 +752,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "LastName",
@@ -698,6 +762,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Listening",
@@ -707,6 +772,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "MClassLevUpIn",
@@ -716,6 +782,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "MaxForcePoints",
@@ -725,6 +792,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "MaxHitPoints",
@@ -734,6 +802,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Min1HP",
@@ -743,6 +812,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "MovementRate",
@@ -752,6 +822,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "NaturalAC",
@@ -761,6 +832,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "NotReorienting",
@@ -770,6 +842,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "PM_IsDisguised",
@@ -779,6 +852,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "PartyInteract",
@@ -788,6 +862,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Phenotype",
@@ -797,6 +872,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Plot",
@@ -806,6 +882,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "PortraitId",
@@ -818,6 +895,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "PregameCurrent",
@@ -827,6 +905,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Race",
@@ -836,6 +915,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "RefSaveThrow",
@@ -845,6 +925,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptAttacked",
@@ -854,6 +935,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptDamaged",
@@ -863,6 +945,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptDeath",
@@ -872,6 +955,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptDialogue",
@@ -881,6 +965,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptDisturbed",
@@ -890,6 +975,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptEndDialogu",
@@ -899,6 +985,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptEndRound",
@@ -908,6 +995,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptHeartbeat",
@@ -917,6 +1005,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptOnBlocked",
@@ -926,6 +1015,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptOnNotice",
@@ -935,6 +1025,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptRested",
@@ -944,6 +1035,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptSpawn",
@@ -953,6 +1045,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptSpellAt",
@@ -962,6 +1055,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptUserDefine",
@@ -971,6 +1065,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "SkillList",
@@ -980,6 +1075,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(SAVED_SKILL_CHILDREN),
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "SkillPoints",
@@ -989,6 +1085,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "SoundSetFile",
@@ -998,6 +1095,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "StartingPackage",
@@ -1007,6 +1105,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "StealthMode",
@@ -1016,6 +1115,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Str",
@@ -1025,6 +1125,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Subrace",
@@ -1034,6 +1135,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "SubraceIndex",
@@ -1043,6 +1145,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Tag",
@@ -1052,6 +1155,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Tail",
@@ -1061,6 +1165,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "UseBackupHead",
@@ -1070,6 +1175,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "WillSaveThrow",
@@ -1079,6 +1185,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Wings",
@@ -1088,6 +1195,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Wis",
@@ -1097,6 +1205,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "fortbonus",
@@ -1106,6 +1215,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "refbonus",
@@ -1115,6 +1225,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "willbonus",
@@ -1124,6 +1235,7 @@ same skip and are behaviourally identical, both leaving the object's existing fe
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
 ];
 

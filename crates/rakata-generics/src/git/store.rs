@@ -79,6 +79,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ResRef",
@@ -88,6 +89,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "XOrientation",
@@ -97,6 +99,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "YOrientation",
@@ -106,6 +109,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ZOrientation",
@@ -115,6 +119,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "XPosition",
@@ -124,6 +129,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "YPosition",
@@ -133,6 +139,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ZPosition",
@@ -142,6 +149,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "BuySellFlag",
@@ -151,6 +159,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(3), DocCitation::new("utm.md: BuySellFlag falls back to whatever the store already holds rather than resetting to a literal, and a freshly constructed store starts at 3, buy and sell both allowed")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Commandable",
@@ -160,6 +169,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ItemList",
@@ -169,6 +179,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("utm.md: LoadStore gates its whole ItemList block on the list being found and is purely additive either way, so an absent list leaves the store's existing stock untouched rather than cleared"), ReaderSubstitute::NotDerived),
         children: Some(crate::git::item::ITEM_LIST_CHILDREN),
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "LocName",
@@ -178,6 +189,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "MarkDown",
@@ -187,6 +199,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "MarkUp",
@@ -196,6 +209,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnOpenStore",
@@ -205,6 +219,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Tag",
@@ -214,6 +229,7 @@ pub(crate) static STORE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
 ];
 

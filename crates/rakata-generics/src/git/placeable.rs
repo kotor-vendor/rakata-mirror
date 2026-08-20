@@ -74,6 +74,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ObjectId",
@@ -86,6 +87,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TemplateResRef",
@@ -95,6 +97,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Bearing",
@@ -104,6 +107,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "X",
@@ -113,6 +117,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Y",
@@ -122,6 +127,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Z",
@@ -131,6 +137,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Animation",
@@ -140,6 +147,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "AutoRemoveKey",
@@ -149,6 +157,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "BodyBag",
@@ -158,6 +167,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "CloseLockDC",
@@ -167,6 +177,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Commandable",
@@ -176,6 +187,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Conversation",
@@ -185,6 +197,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "CurrentHP",
@@ -194,6 +207,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Description",
@@ -203,6 +217,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "DieWhenEmpty",
@@ -212,6 +227,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "DisarmDC",
@@ -221,6 +237,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Faction",
@@ -230,6 +247,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Fort",
@@ -239,6 +257,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "GroundPile",
@@ -248,6 +267,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "HP",
@@ -257,6 +277,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Hardness",
@@ -266,6 +287,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "HasInventory",
@@ -275,6 +297,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "IsBodyBag",
@@ -284,6 +307,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "IsBodyBagVisible",
@@ -293,6 +317,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "IsCorpse",
@@ -302,6 +327,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "KeyName",
@@ -311,6 +337,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "KeyRequired",
@@ -320,6 +347,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "LightState",
@@ -329,6 +357,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "LocName",
@@ -338,6 +367,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Lockable",
@@ -347,6 +377,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Locked",
@@ -356,6 +387,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Min1HP",
@@ -365,6 +397,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnClosed",
@@ -374,6 +407,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnDamaged",
@@ -383,6 +417,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnDeath",
@@ -392,6 +427,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnDialog",
@@ -401,6 +437,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnDisarm",
@@ -410,6 +447,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnEndDialogue",
@@ -419,6 +457,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnHeartbeat",
@@ -428,6 +467,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnInvDisturbed",
@@ -437,6 +477,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnLock",
@@ -446,6 +487,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnMeleeAttacked",
@@ -455,6 +497,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnOpen",
@@ -464,6 +507,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnSpellCastAt",
@@ -473,6 +517,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnTrapTriggered",
@@ -482,6 +527,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnUnlock",
@@ -491,6 +537,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnUsed",
@@ -500,6 +547,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnUserDefined",
@@ -509,6 +557,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Open",
@@ -518,6 +567,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OpenLockDC",
@@ -527,6 +577,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "PartyInteract",
@@ -536,6 +587,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Plot",
@@ -545,6 +597,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Portrait",
@@ -554,6 +607,7 @@ pub(crate) static PLACEABLE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: an absent PortraitId defaults to the literal sentinel 0xFFFF which routes to the string Portrait branch, and Portrait itself defaults to an empty resref when also absent")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "PortraitId",
@@ -567,6 +621,7 @@ unconditional literal UTC and UTT use for the same field"),
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Ref",
@@ -576,6 +631,7 @@ unconditional literal UTC and UTT use for the same field"),
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Static",
@@ -585,6 +641,7 @@ unconditional literal UTC and UTT use for the same field"),
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Tag",
@@ -594,6 +651,7 @@ unconditional literal UTC and UTT use for the same field"),
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TrapDetectDC",
@@ -603,6 +661,7 @@ unconditional literal UTC and UTT use for the same field"),
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TrapDetectable",
@@ -612,6 +671,7 @@ unconditional literal UTC and UTT use for the same field"),
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TrapDisarmable",
@@ -621,6 +681,7 @@ unconditional literal UTC and UTT use for the same field"),
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TrapFlag",
@@ -630,6 +691,7 @@ unconditional literal UTC and UTT use for the same field"),
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TrapOneShot",
@@ -639,6 +701,7 @@ unconditional literal UTC and UTT use for the same field"),
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TrapType",
@@ -648,6 +711,7 @@ unconditional literal UTC and UTT use for the same field"),
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(255), DocCitation::new("utp.md: CSWSArea::LoadPlaceables runs every placed entry through the real constructor before it looks at whether a template applies, so a save-restored placeable resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Useable",
@@ -657,6 +721,7 @@ unconditional literal UTC and UTT use for the same field"),
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Will",
@@ -666,6 +731,7 @@ unconditional literal UTC and UTT use for the same field"),
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
 ];
 

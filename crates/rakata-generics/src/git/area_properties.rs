@@ -192,6 +192,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Unescapable",
@@ -201,6 +202,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "StealthXPMax",
@@ -213,6 +215,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "StealthXPCurrent",
@@ -225,6 +228,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "StealthXPLoss",
@@ -237,6 +241,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "StealthXPEnabled",
@@ -249,6 +254,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TransPending",
@@ -261,6 +267,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TransPendNextID",
@@ -273,6 +280,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TransPendCurrID",
@@ -285,6 +293,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "SunFogColor",
@@ -297,6 +306,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     // --- Ambient sound fields (CSWSAmbientSound::Load) ---
     FieldSchema {
@@ -310,6 +320,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "MusicDay",
@@ -322,6 +333,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "MusicNight",
@@ -334,6 +346,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "MusicBattle",
@@ -346,6 +359,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "AmbientSndDay",
@@ -358,6 +372,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "AmbientSndNight",
@@ -370,6 +385,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "AmbientSndDayVol",
@@ -382,6 +398,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "AmbientSndNitVol",
@@ -394,6 +411,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
 ];
 
@@ -407,6 +425,7 @@ pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "AreaMapResY",
@@ -416,6 +435,7 @@ pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "AreaMapDataSize",
@@ -425,6 +445,7 @@ pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "AreaMapData",
@@ -434,6 +455,7 @@ pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
 ];
 

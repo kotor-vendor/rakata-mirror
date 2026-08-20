@@ -32,7 +32,7 @@ use rakata_formats::gff::{
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
-        ReaderSubstitute,
+        OmitAtDefault, OmitWhen, ReaderSubstitute,
     },
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
@@ -344,7 +344,6 @@ impl Utt {
         );
         upsert_unless_default(
             &mut root,
-            "Utt",
             Self::schema(),
             "SetByPlayerParty",
             GffValue::UInt8(u8::from(self.set_by_player_party)),
@@ -360,7 +359,7 @@ impl Utt {
 
         let geometry_list: Vec<rakata_formats::GffStruct> =
             self.geometry.iter().map(|p| p.to_gff_struct()).collect();
-        upsert_unless_empty(&mut root, "Utt", "Geometry", geometry_list);
+        upsert_unless_empty(&mut root, Self::schema(), "Geometry", geometry_list);
 
         Gff::new(*b"UTT ", root)
     }
@@ -434,6 +433,7 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "PointY",
@@ -443,6 +443,7 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "PointZ",
@@ -452,6 +453,7 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
 ];
 
@@ -467,6 +469,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("utt.md: the remaining fields are unconditional literals")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "LocalizedName",
@@ -476,6 +479,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utt.md: the remaining fields are unconditional literals")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Faction",
@@ -485,6 +489,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("utt.md: a found-flag leaves the prior value in place when the label is absent")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Cursor",
@@ -494,6 +499,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utt.md: the remaining fields are unconditional literals")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "KeyName",
@@ -503,6 +509,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utt.md: the remaining fields are unconditional literals")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "PortraitId",
@@ -512,6 +519,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(65535), DocCitation::new("utt.md: an absent PortraitId stamps 0xFFFF, inside the range that defers to the Portrait resref")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Portrait",
@@ -521,6 +529,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utt.md: an absent PortraitId stamps 0xFFFF, inside the range that defers to the Portrait resref")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Scripts (7) ---
             FieldSchema {
@@ -531,6 +540,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: the trigger constructor seeds all seven script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptOnEnter",
@@ -540,6 +550,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: the trigger constructor seeds all seven script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptOnExit",
@@ -549,6 +560,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: the trigger constructor seeds all seven script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptUserDefine",
@@ -558,6 +570,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: the trigger constructor seeds all seven script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnTrapTriggered",
@@ -567,6 +580,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: the trigger constructor seeds all seven script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnDisarm",
@@ -576,6 +590,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: the trigger constructor seeds all seven script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnClick",
@@ -585,6 +600,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: the trigger constructor seeds all seven script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Trap (engine-read subset) ---
             FieldSchema {
@@ -595,6 +611,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(255), DocCitation::new("utt.md: TrapType's absent default is the sentinel 0xFF")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapOneShot",
@@ -604,6 +621,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("utt.md: TrapOneShot is the one trap flag that genuinely carries its constructed 1")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapDisarmable",
@@ -613,6 +631,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utt.md: TrapDetectable and TrapDisarmable are constructed 1 and stamped 0 by their own reads")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapDetectable",
@@ -622,6 +641,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utt.md: TrapDetectable and TrapDisarmable are constructed 1 and stamped 0 by their own reads")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Transition ---
             FieldSchema {
@@ -640,6 +660,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "LinkedToFlags",
@@ -657,6 +678,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "LinkedToModule",
@@ -674,6 +696,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "AutoRemoveKey",
@@ -683,6 +706,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utt.md: a found-flag leaves the prior value in place when the label is absent")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "TransitionDestin",
@@ -700,6 +724,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Other engine-read ---
             FieldSchema {
@@ -710,6 +735,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("utt.md: the remaining fields are unconditional literals")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "HighlightHeight",
@@ -719,6 +745,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "LoadScreenID",
@@ -728,6 +755,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), DocCitation::new("utt.md: the remaining fields are unconditional literals")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "SetByPlayerParty",
@@ -737,6 +765,10 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utt.md: the remaining fields are unconditional literals")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 1121,
+            }),
             },
             FieldSchema {
                 label: "CreatorId",
@@ -746,6 +778,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), DocCitation::new("utt.md: CSWSTrigger's constructor sets 0x7F000000 independently of the read, so the value is the same however a trigger comes into existence")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Position / orientation (from GIT) ---
             FieldSchema {
@@ -756,6 +789,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utt.md: SetPosition and SetOrientation are only applied if the corresponding fields were present in the file at all, so an absent component leaves the object where construction put it rather than resolving a literal"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "YPosition",
@@ -765,6 +799,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utt.md: SetPosition and SetOrientation are only applied if the corresponding fields were present in the file at all, so an absent component leaves the object where construction put it rather than resolving a literal"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ZPosition",
@@ -774,6 +809,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utt.md: SetPosition and SetOrientation are only applied if the corresponding fields were present in the file at all, so an absent component leaves the object where construction put it rather than resolving a literal"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "XOrientation",
@@ -783,6 +819,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utt.md: SetPosition and SetOrientation are only applied if the corresponding fields were present in the file at all, so an absent component leaves the object where construction put it rather than resolving a literal"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "YOrientation",
@@ -792,6 +829,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utt.md: SetPosition and SetOrientation are only applied if the corresponding fields were present in the file at all, so an absent component leaves the object where construction put it rather than resolving a literal"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ZOrientation",
@@ -801,6 +839,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utt.md: SetPosition and SetOrientation are only applied if the corresponding fields were present in the file at all, so an absent component leaves the object where construction put it rather than resolving a literal"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Engine-read list ---
             FieldSchema {
@@ -811,6 +850,10 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utt.md: the Geometry read is gated only on whether the struct it was handed contains a Geometry list at all, unlike the found-flag family beside it"), ReaderSubstitute::NotDerived),
                 children: Some(GEOMETRY_CHILDREN),
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::Empty,
+                files: 1121,
+            }),
             },
             // --- Toolset-only fields (not engine-read, but common in files) ---
             FieldSchema {
@@ -821,6 +864,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Comment",
@@ -830,6 +874,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "PaletteID",
@@ -839,6 +884,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // Toolset-only trap fields (engine derives from 2DA, not GFF):
             FieldSchema {
@@ -849,6 +895,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utt.md: the remaining fields are unconditional literals")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "DisarmDC",
@@ -858,6 +905,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utt.md: the remaining fields are unconditional literals")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapFlag",
@@ -867,6 +915,7 @@ impl GffSchema for Utt {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utt.md: the remaining fields are unconditional literals")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // PartyRequired is never read by K1 engine:
             FieldSchema {
@@ -880,6 +929,7 @@ impl GffSchema for Utt {
                     DocCitation::new("utt.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
         ];
         SCHEMA

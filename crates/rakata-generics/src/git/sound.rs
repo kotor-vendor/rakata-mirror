@@ -77,6 +77,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TemplateResRef",
@@ -86,6 +87,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "GeneratedType",
@@ -95,6 +97,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "XPosition",
@@ -104,6 +107,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "YPosition",
@@ -113,6 +117,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ZPosition",
@@ -122,6 +127,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Active",
@@ -131,6 +137,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Commandable",
@@ -140,6 +147,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Continuous",
@@ -149,6 +157,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "FixedVariance",
@@ -158,6 +167,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Hours",
@@ -167,6 +177,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Interval",
@@ -176,6 +187,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "IntervalVrtn",
@@ -185,6 +197,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Looping",
@@ -194,6 +207,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "MaxDistance",
@@ -203,6 +217,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "MinDistance",
@@ -212,6 +227,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "PitchVariation",
@@ -221,6 +237,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Positional",
@@ -230,6 +247,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Random",
@@ -239,6 +257,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "RandomPosition",
@@ -248,6 +267,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "RandomRangeX",
@@ -257,6 +277,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "RandomRangeY",
@@ -266,6 +287,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Sounds",
@@ -275,6 +297,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(crate::uts::SOUNDS_CHILDREN),
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Tag",
@@ -284,6 +307,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Times",
@@ -293,6 +317,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Volume",
@@ -302,6 +327,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "VolumeVrtn",
@@ -311,6 +337,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
 ];
 

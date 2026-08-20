@@ -45,7 +45,7 @@ use rakata_formats::gff::{
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldConstraint, FieldLife, FieldSchema,
-        GffSchema, GffType, ReaderSubstitute,
+        GffSchema, GffType, OmitAtDefault, OmitWhen, ReaderSubstitute,
     },
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
@@ -609,7 +609,6 @@ impl Utc {
         upsert_field(&mut root, "Gold", GffValue::UInt32(self.gold));
         upsert_unless_default(
             &mut root,
-            "Utc",
             Self::schema(),
             "Invulnerable",
             GffValue::UInt8(u8::from(self.invulnerable)),
@@ -1297,6 +1296,7 @@ static CLASS_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: an absent or empty KnownList0 simply leaves that class with zero known powers, no abort"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Class",
@@ -1306,6 +1306,7 @@ static CLASS_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ClassLevel",
@@ -1315,6 +1316,7 @@ static CLASS_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "SpellsPerDayList",
@@ -1324,6 +1326,7 @@ static CLASS_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: a Jedi-only SpellsPerDayList/NumSpellsLeft block; an absent list is a soft no-op"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
 ];
 
@@ -1336,6 +1339,7 @@ static FEAT_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
     absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
     children: None,
     constraint: None,
+    omit_at_default: None,
 }];
 
 /// UTC `SkillList` entry child schema.
@@ -1347,6 +1351,7 @@ static SKILL_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
     absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
     children: None,
     constraint: None,
+    omit_at_default: None,
 }];
 
 /// UTC `SpecAbilityList` entry child schema.
@@ -1359,6 +1364,7 @@ static SPEC_ABILITY_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "SpellFlags",
@@ -1368,6 +1374,7 @@ static SPEC_ABILITY_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "SpellCasterLevel",
@@ -1377,6 +1384,7 @@ static SPEC_ABILITY_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
 ];
 
@@ -1390,6 +1398,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: presence-gated, and a missing or unresolvable resref destroys the freshly-allocated item on the spot; a resref-less entry is dropped entirely rather than kept with an empty resref"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Infinite",
@@ -1402,6 +1411,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("utc.md: nothing reads this on this path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ObjectId",
@@ -1411,6 +1421,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), DocCitation::new("utc.md: a creature's Equip_ItemList and ItemList ObjectId are read by the identical mechanism, the object-reference sentinel rather than a plain zero")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Dropable",
@@ -1420,6 +1431,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: Dropable is unconditional on both item lists, a literal 0 stamped regardless of presence")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Repos_PosX",
@@ -1432,6 +1444,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
                     DocCitation::new("utc.md: nothing on the creature path reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Repos_PosY",
@@ -1444,6 +1457,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
                     DocCitation::new("utc.md: nothing on the creature path reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Repos_Posy",
@@ -1456,6 +1470,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
                     DocCitation::new("utc.md: nothing on the creature path reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
 ];
 
@@ -1469,6 +1484,7 @@ static EQUIP_ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: presence-gated, and a missing or unresolvable resref destroys the freshly-allocated item on the spot; a resref-less entry is dropped entirely rather than kept with an empty resref"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ObjectId",
@@ -1478,6 +1494,7 @@ static EQUIP_ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), DocCitation::new("utc.md: a creature's Equip_ItemList and ItemList ObjectId are read by the identical mechanism, the object-reference sentinel rather than a plain zero")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Dropable",
@@ -1487,6 +1504,7 @@ static EQUIP_ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: Dropable is unconditional on both item lists, a literal 0 stamped regardless of presence, with no gating")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
 ];
 
@@ -1504,6 +1522,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // ===== ReadStatsFromGff scalars (57) =====
             // --- Names / identity ---
@@ -1515,6 +1534,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utc.md: FirstName and LastName are read against a freshly default-constructed empty localized string, so an absent one overwrites rather than carrying over")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "LastName",
@@ -1524,6 +1544,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utc.md: FirstName and LastName are read against a freshly default-constructed empty localized string, so an absent one overwrites rather than carrying over")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Description",
@@ -1533,6 +1554,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "IsPC",
@@ -1542,6 +1564,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Tag",
@@ -1551,6 +1574,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Conversation",
@@ -1560,6 +1584,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Interruptable",
@@ -1569,6 +1594,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: BodyBag and Interruptable are read live via an ordinary carry-over byte read, unlike the identically-named dead field on UTD and UTP")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Demographics ---
             FieldSchema {
@@ -1579,6 +1605,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Gender",
@@ -1588,6 +1615,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 4)),
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "StartingPackage",
@@ -1597,6 +1625,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Race",
@@ -1606,6 +1635,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Subrace",
@@ -1615,6 +1645,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "SubraceIndex",
@@ -1624,6 +1655,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Deity",
@@ -1633,6 +1665,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Ability scores ---
             FieldSchema {
@@ -1643,6 +1676,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Dex",
@@ -1652,6 +1686,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Int",
@@ -1661,6 +1696,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Wis",
@@ -1670,6 +1706,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Con",
@@ -1679,6 +1716,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Cha",
@@ -1688,6 +1726,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "NaturalAC",
@@ -1697,6 +1736,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Audio / gold ---
             FieldSchema {
@@ -1710,6 +1750,7 @@ impl GffSchema for Utc {
                 ),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Gold",
@@ -1719,6 +1760,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the backing storage is CSWSCreature::gold, proxied through GetGold and SetGold")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Flags ---
             FieldSchema {
@@ -1729,6 +1771,10 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the Invulnerable and Plot labels both land in one member, with a final fallback of the object's own prior plot value")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 2361,
+            }),
             },
             FieldSchema {
                 label: "Plot",
@@ -1738,6 +1784,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the Invulnerable and Plot labels both land in one member, with a final fallback of the object's own prior plot value")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Min1HP",
@@ -1747,6 +1794,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "PartyInteract",
@@ -1756,6 +1804,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "NotReorienting",
@@ -1765,6 +1814,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the backing storage is CSWSObject::reorienting, which constructs to 1, so the inverted label constructs to 0")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Disarmable",
@@ -1774,6 +1824,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Combat / experience ---
             FieldSchema {
@@ -1784,6 +1835,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("utc.md: Experience is absent from every vanilla file; the constructor holds 0 and SetExperience refuses to lower XP, so both sides agree")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Portrait ---
             FieldSchema {
@@ -1794,6 +1846,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(65535), DocCitation::new("utc.md: PortraitId uses a fresh literal sentinel 0xFFFF, which fails the same < 0xFFFE check and routes to the Portrait resref path")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Portrait",
@@ -1803,6 +1856,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Alignment ---
             FieldSchema {
@@ -1813,6 +1867,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 100)),
+            omit_at_default: None,
             },
             // --- Appearance ---
             FieldSchema {
@@ -1823,6 +1878,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Color_Hair",
@@ -1832,6 +1888,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Color_Tattoo1",
@@ -1841,6 +1898,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Color_Tattoo2",
@@ -1850,6 +1908,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Phenotype",
@@ -1859,6 +1918,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Appearance_Type",
@@ -1868,6 +1928,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt16(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Appearance_Head",
@@ -1877,6 +1938,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the head constructor default is 0; the engine override of 0 to 1 checks the resolved value rather than presence, so it is resolution and not a read fallback")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "DuplicatingHead",
@@ -1886,6 +1948,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "UseBackupHead",
@@ -1895,6 +1958,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Faction ---
             FieldSchema {
@@ -1905,6 +1969,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt16(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- CR / AI ---
             FieldSchema {
@@ -1915,6 +1980,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "AIState",
@@ -1924,6 +1990,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "BodyBag",
@@ -1933,6 +2000,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: BodyBag and Interruptable are read live via an ordinary carry-over byte read, unlike the identically-named dead field on UTD and UTP")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "PerceptionRange",
@@ -1942,6 +2010,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(11), DocCitation::new("utc.md: a non-PC PerceptionRange defaults to a hardcoded literal 11, itself the sentinel routing into the appearance.2da lookup, and the field is never read at all for a PC")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Saves (engine reads bonus, NOT SaveWill/SaveFortitude) ---
             FieldSchema {
@@ -1952,6 +2021,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Int16(0), DocCitation::new("utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the permanent-bonus bytes construct to 0")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "fortbonus",
@@ -1961,6 +2031,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Int16(0), DocCitation::new("utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the permanent-bonus bytes construct to 0")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "refbonus",
@@ -1970,6 +2041,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Int16(0), DocCitation::new("utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the permanent-bonus bytes construct to 0")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Hit points / force ---
             FieldSchema {
@@ -1982,6 +2054,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Int16(1), DocCitation::new("utc.md: the read carries over the object's current hit points, and the object constructor sets that to 1 before any GFF field is read, so a blueprint omitting this leaves the creature on 1 hit point")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ForcePoints",
@@ -1991,6 +2064,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Int16(0), DocCitation::new("utc.md: the save-snapshot table gives this field's blueprint-path answer directly: unconditional, carrying over the object's own constructed value of 0")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "CurrentHitPoints",
@@ -2002,6 +2076,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: derives from whatever HitPoints resolved to, so no literal describes it in general; where HitPoints is also absent the chain bottoms out at the constructor's 1"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "CurrentForce",
@@ -2011,6 +2086,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: sibling-derived rather than carried over independently, so no literal describes the absent case; CurrentForce derives from ForcePoints"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Skill points / movement ---
             FieldSchema {
@@ -2024,6 +2100,7 @@ impl GffSchema for Utc {
                 ),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "MovementRate",
@@ -2033,6 +2110,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: MovementRate falls back to the WalkRate label; what the pair resolves to when neither is present is not documented"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "WalkRate",
@@ -2042,6 +2120,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: WalkRate falls back to the object's current movement_rate, the mirror of the MovementRate-falls-back-to-WalkRate rule"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // ===== LoadCreature scalars (13) =====
             FieldSchema {
@@ -2052,6 +2131,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(3), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 0")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "IsDestroyable",
@@ -2061,6 +2141,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "IsRaiseable",
@@ -2070,6 +2151,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 0")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "DeadSelectable",
@@ -2079,6 +2161,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 0")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "AmbientAnimState",
@@ -2088,6 +2171,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Animation",
@@ -2097,6 +2181,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(10000), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 10001, which CSWSCreature's constructor reaches through its own SetAnimation call")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "CreatnScrptFird",
@@ -2106,6 +2191,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "PM_IsDisguised",
@@ -2115,6 +2201,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "PM_Appearance",
@@ -2124,6 +2211,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Listening",
@@ -2133,6 +2221,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "AreaId",
@@ -2142,6 +2231,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 0x7F000000: the read genuinely stamps a plain zero despite the field being an object reference")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "DetectMode",
@@ -2151,6 +2241,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 1, which an internal SetDetectMode call reaches after LoadCreature returns")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "StealthMode",
@@ -2160,6 +2251,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // ===== Scripts (14) =====
             FieldSchema {
@@ -2170,6 +2262,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptOnNotice",
@@ -2179,6 +2272,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptSpellAt",
@@ -2188,6 +2282,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptAttacked",
@@ -2197,6 +2292,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptDamaged",
@@ -2206,6 +2302,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptDisturbed",
@@ -2215,6 +2312,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptEndRound",
@@ -2224,6 +2322,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptDialogue",
@@ -2233,6 +2332,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptSpawn",
@@ -2242,6 +2342,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptRested",
@@ -2251,6 +2352,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptDeath",
@@ -2260,6 +2362,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptUserDefine",
@@ -2269,6 +2372,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptOnBlocked",
@@ -2278,6 +2382,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ScriptEndDialogu",
@@ -2287,6 +2392,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // ===== Lists (7) =====
             FieldSchema {
@@ -2297,6 +2403,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(CLASS_LIST_CHILDREN),
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "FeatList",
@@ -2306,6 +2413,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(FEAT_LIST_CHILDREN),
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "SkillList",
@@ -2316,6 +2424,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: an absent SkillList skips the block and leaves the eight skill ranks at whatever they held, eight zeroes on a fresh load, which is a structured value rather than one constant"), ReaderSubstitute::NotDerived),
                 children: Some(SKILL_LIST_CHILDREN),
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Equip_ItemList",
@@ -2325,6 +2434,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(EQUIP_ITEM_LIST_CHILDREN),
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ItemList",
@@ -2334,6 +2444,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: a variable-length list has no fixed slots to reset, so absent and present-but-empty are the same skip; the force-zero-then-refill step exists only for SkillList's eight fixed ranks"), ReaderSubstitute::NotDerived),
                 children: Some(ITEM_LIST_CHILDREN),
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "SpecAbilityList",
@@ -2343,6 +2454,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: a variable-length list has no fixed slots to reset, so absent and present-but-empty are the same skip; the force-zero-then-refill step exists only for SkillList's eight fixed ranks"), ReaderSubstitute::NotDerived),
                 children: Some(SPEC_ABILITY_LIST_CHILDREN),
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "LvlStatList",
@@ -2352,6 +2464,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: a variable-length list has no fixed slots to reset, so absent and present-but-empty are the same skip; the force-zero-then-refill step exists only for SkillList's eight fixed ranks"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // ===== Toolset-only / K2 / computed (17) =====
             FieldSchema {
@@ -2362,6 +2475,7 @@ impl GffSchema for Utc {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: read one level up by the area loader and only on the GIT blueprint-reference branch, where the presence flag is checked explicitly: an absent TemplateResRef destroys the just-allocated creature and drops the entry"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Comment",
@@ -2374,6 +2488,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "PaletteID",
@@ -2386,6 +2501,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "SaveWill",
@@ -2398,6 +2514,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "SaveFortitude",
@@ -2410,6 +2527,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "BodyVariation",
@@ -2422,6 +2540,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "TextureVar",
@@ -2434,6 +2553,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Morale",
@@ -2446,6 +2566,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "MoraleRecovery",
@@ -2458,6 +2579,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "MoraleBreakpoint",
@@ -2470,6 +2592,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "BlindSpot",
@@ -2482,6 +2605,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "MultiplierSet",
@@ -2494,6 +2618,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "NoPermDeath",
@@ -2506,6 +2631,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "IgnoreCrePath",
@@ -2518,6 +2644,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Hologram",
@@ -2530,6 +2657,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "WillNotRender",
@@ -2542,6 +2670,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "LawfulChaotic",
@@ -2554,6 +2683,7 @@ impl GffSchema for Utc {
                     DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
         ];
         SCHEMA

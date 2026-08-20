@@ -76,8 +76,8 @@ use rakata_core::{ResRef, ResourceType};
 use rakata_formats::gff_compare::{
     value_differences, CaseVariantGroup, InventedLabels, LabelCensus, LabelObservation,
 };
+use rakata_formats::gff_schema::GffSchema;
 use rakata_formats::{read_gff_from_bytes, Gff, GffStruct};
-use rakata_generics::coverage;
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
 use crate::common::{make_corpus, open_game};
@@ -90,6 +90,8 @@ struct ViewReport {
     changed: BTreeSet<String>,
     invented: InventedLabels,
     omit_rows_the_corpus_carries: Vec<String>,
+    /// Root-level labels whose schema entry declares an omission.
+    omit_opt_ins: usize,
     unmodelled: Vec<(String, LabelObservation)>,
     case_variants: Vec<CaseVariantGroup>,
     misplaced: Vec<(String, String, String)>,
@@ -111,7 +113,7 @@ struct PartialLeaf {
 /// direct enumeration, so `--threads` applies here as it does to every other
 /// corpus command. The per-file results are independent, so the merge is a
 /// fold.
-fn check<T, R, W>(
+fn check<T, V, R, W>(
     corpus: &crate::common::Corpus<'_>,
     view: &'static str,
     kind: ResourceType,
@@ -123,6 +125,7 @@ where
     R: Fn(&Gff) -> Option<T> + Send + Sync,
     W: Fn(&T) -> Gff + Send + Sync,
     T: Send,
+    V: GffSchema,
 {
     /// One file's contribution, kept small so it can cross a thread boundary.
     struct FileOutcome {
@@ -207,11 +210,15 @@ where
         // corpus rather than of the invented set. A label we have stopped
         // writing leaves the invented set, so checking membership there would
         // report every successful omission as a failure.
-        omit_rows_the_corpus_carries: coverage::OMITTED_AT_DEFAULT
+        omit_rows_the_corpus_carries: V::schema()
             .iter()
-            .filter(|row| row.view == view && census.corpus_carries(row.label))
-            .map(|row| format!("{}.{}", row.view, row.label))
+            .filter(|field| field.omit_at_default.is_some() && census.corpus_carries(field.label))
+            .map(|field| format!("{view}.{}", field.label))
             .collect(),
+        omit_opt_ins: V::schema()
+            .iter()
+            .filter(|field| field.omit_at_default.is_some())
+            .count(),
         invented: census.invented(),
         case_variants: census.case_variants(),
         misplaced: census
@@ -406,7 +413,7 @@ pub fn run(game_dir: &Path, saves: Option<&Path>, threads: Option<usize>) {
     // the type system does not.
     macro_rules! view {
         ($name:literal, $kind:expr, $t:ty) => {
-            check(
+            check::<_, $t, _, _>(
                 &corpus,
                 $name,
                 $kind,
@@ -475,10 +482,8 @@ fn check_omit_table(reports: &[ViewReport]) {
         .sum();
 
     println!("\n=== omit-at-default ===");
-    println!(
-        "  labels on the omit list:           {}",
-        coverage::OMITTED_AT_DEFAULT.len()
-    );
+    let opted_in: usize = reports.iter().map(|report| report.omit_opt_ins).sum();
+    println!("  labels declaring an omission:       {opted_in}");
     println!("  root-level invented still emitted: {still_emitted}");
     if carried.is_empty() {
         println!("  every listed label is absent from every file");

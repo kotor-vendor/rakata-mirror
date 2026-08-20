@@ -38,7 +38,7 @@ use rakata_formats::gff::{
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
-        ReaderSubstitute,
+        OmitAtDefault, OmitWhen, ReaderSubstitute,
     },
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
@@ -272,7 +272,7 @@ impl Uti {
         upsert_field(&mut root, "Charges", GffValue::UInt8(self.charges));
         upsert_unless_matching(
             &mut root,
-            "Uti",
+            Self::schema(),
             "MaxCharges",
             GffValue::UInt8(self.max_charges),
             &GffValue::UInt8(self.charges),
@@ -311,42 +311,36 @@ impl Uti {
         );
         upsert_unless_default(
             &mut root,
-            "Uti",
             Self::schema(),
             "Dropable",
             GffValue::UInt8(u8::from(self.droppable)),
         );
         upsert_unless_default(
             &mut root,
-            "Uti",
             Self::schema(),
             "Pickpocketable",
             GffValue::UInt8(u8::from(self.pickpocketable)),
         );
         upsert_unless_default(
             &mut root,
-            "Uti",
             Self::schema(),
             "NonEquippable",
             GffValue::UInt8(u8::from(self.non_equippable)),
         );
         upsert_unless_default(
             &mut root,
-            "Uti",
             Self::schema(),
             "NewItem",
             GffValue::UInt8(u8::from(self.new_item)),
         );
         upsert_unless_default(
             &mut root,
-            "Uti",
             Self::schema(),
             "DELETING",
             GffValue::UInt8(u8::from(self.deleting)),
         );
         upsert_unless_default(
             &mut root,
-            "Uti",
             Self::schema(),
             "Upgrades",
             GffValue::UInt32(self.upgrades),
@@ -531,6 +525,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Undefined(DocCitation::new("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Subtype",
@@ -540,6 +535,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Undefined(DocCitation::new("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "CostTable",
@@ -549,6 +545,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Undefined(DocCitation::new("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "CostValue",
@@ -558,6 +555,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Undefined(DocCitation::new("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Param1",
@@ -567,6 +565,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Undefined(DocCitation::new("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Param1Value",
@@ -576,6 +575,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Undefined(DocCitation::new("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ChanceAppear",
@@ -585,6 +585,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Undefined(DocCitation::new("uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Useable",
@@ -594,6 +595,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("uti.md: when a PropertiesList entry omits a field the engine fills it from a fixed table keyed on PropertyName, Useable=1 for active properties and 0 for passive, so the value is table-derived rather than a single literal"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "UsesPerDay",
@@ -603,6 +605,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("uti.md: Useable, UsesPerDay and UpgradeType are stamped unconditionally with no presence gate, the only PropertiesList fields that are deterministic when absent")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "UpgradeType",
@@ -612,6 +615,7 @@ pub(crate) static PROPERTIES_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("uti.md: Useable, UsesPerDay and UpgradeType are stamped unconditionally with no presence gate, the only PropertiesList fields that are deterministic when absent")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
 ];
 
@@ -627,6 +631,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(30), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Tag",
@@ -636,6 +641,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Identified",
@@ -645,6 +651,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), DocCitation::new("uti.md: Identified's load-side default is a hardcoded 1, stamped unconditionally with no presence check, unlike most of this item's boolean flags")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Description",
@@ -654,6 +661,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "DescIdentified",
@@ -663,6 +671,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "LocalizedName",
@@ -672,6 +681,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "StackSize",
@@ -681,6 +691,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt16(1), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Stolen",
@@ -690,6 +701,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Upgrades",
@@ -699,6 +711,10 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 993,
+            }),
             },
             FieldSchema {
                 label: "Dropable",
@@ -708,6 +724,10 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("uti.md: the constructor flips both bits on, and the read is a hardcoded-literal-0 read with no presence check, so it overwrites that constructed true back to false on every load, present or absent")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 993,
+            }),
             },
             FieldSchema {
                 label: "Pickpocketable",
@@ -717,6 +737,10 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("uti.md: the constructor flips both bits on, and the read is a hardcoded-literal-0 read with no presence check, so it overwrites that constructed true back to false on every load, present or absent")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 993,
+            }),
             },
             FieldSchema {
                 label: "NonEquippable",
@@ -726,6 +750,10 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 993,
+            }),
             },
             FieldSchema {
                 label: "ModelVariation",
@@ -735,6 +763,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("uti.md: an absent ModelVariation falls back to the older ModelPart1 label before the same zero-check applies, so it resolves from a sibling rather than a literal"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "TextureVar",
@@ -744,6 +773,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), DocCitation::new("uti.md: TextureVar is the exception among the carry-over fields; when consulted at all it is read with a hardcoded literal default of 1, unconditional")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Charges",
@@ -753,6 +783,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(50), DocCitation::new("uti.md: Charges falls back to the constant 50, which MaxCharges then chains off")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "MaxCharges",
@@ -762,6 +793,10 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("uti.md: MaxCharges has no default of its own; when missing the engine reuses whatever Charges just resolved to, including the constant 50 fallback if Charges was absent"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::Matches("Charges"),
+                files: 993,
+            }),
             },
             FieldSchema {
                 label: "NewItem",
@@ -771,6 +806,10 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 993,
+            }),
             },
             FieldSchema {
                 label: "DELETING",
@@ -780,6 +819,10 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 993,
+            }),
             },
             FieldSchema {
                 label: "AddCost",
@@ -789,6 +832,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Plot",
@@ -798,6 +842,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Engine-read list ---
             FieldSchema {
@@ -808,6 +853,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("uti.md: a container item with the list absent loads with an empty inner inventory, and a non-container never has the list looked for at all"), ReaderSubstitute::NotDerived),
                 children: Some(PROPERTIES_LIST_CHILDREN),
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Toolset-only fields (7) ---
             FieldSchema {
@@ -818,6 +864,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Comment",
@@ -830,6 +877,7 @@ impl GffSchema for Uti {
             DocCitation::new("uti.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "PaletteID",
@@ -842,6 +890,7 @@ impl GffSchema for Uti {
             DocCitation::new("uti.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Cost",
@@ -851,6 +900,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "BodyVariation",
@@ -863,6 +913,7 @@ impl GffSchema for Uti {
                     DocCitation::new("uti.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "UpgradeLevel",
@@ -875,6 +926,7 @@ impl GffSchema for Uti {
             DocCitation::new("uti.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // Live, and the reason is the fallback rather than a read of its
             // own: when `ModelVariation` is absent the engine reads this
@@ -888,6 +940,7 @@ impl GffSchema for Uti {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("uti.md: ModelPart1's read takes as its fallback whatever the preceding failed ModelVariation read produced, itself the item's own prior model_variation, so it is a chain of two carry-overs rather than a constant"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
         ];
         SCHEMA

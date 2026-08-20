@@ -69,15 +69,25 @@ fn absent(field: &FieldSchema) -> String {
     }
 }
 
+/// Whether the view stops emitting this label at its default, and against
+/// what. Printed because a migration can move it as silently as anything else.
+fn omit(field: &FieldSchema) -> String {
+    match field.omit_at_default {
+        None => "none".to_owned(),
+        Some(omit) => format!("{:?}/{}", omit.when, omit.files),
+    }
+}
+
 fn line(entry: &SchemaEntry) -> String {
     let field = entry.field;
     format!(
-        "{path}\t{ty:?}\treq={req}\tconstraint={constraint:?}\tkids={kids}\tlife={life}\tabsent={absent}",
+        "{path}\t{ty:?}\treq={req}\tconstraint={constraint:?}\tkids={kids}\tomit={omit}\tlife={life}\tabsent={absent}",
         path = entry.path_string(),
         ty = field.expected_type,
         req = field.required,
         constraint = field.constraint,
         kids = field.children.map_or(0, <[FieldSchema]>::len),
+        omit = omit(field),
         life = life(field),
         absent = absent(field),
     )

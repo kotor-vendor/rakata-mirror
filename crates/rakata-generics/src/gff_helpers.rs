@@ -1,38 +1,46 @@
-//! Write helpers that consult this crate's own omit table.
+//! Write helpers that consult the schema's own omit decision.
 //!
 //! The coercion helpers these sat beside moved to
 //! [`rakata_formats::gff`](rakata_formats::gff), which owns the types they
-//! work on. What stays is the omission decision, which needs
-//! [`coverage`](crate::coverage) and so cannot live below this crate.
+//! work on. What stays is the omission decision.
+//!
+//! Both halves of that decision now come from the same schema entry: whether
+//! the label is one this view stops emitting, and the value that counts as
+//! its default. They used to come from two places, an opt-in table keyed by
+//! view and label beside the schema it described, and keeping a name in step
+//! across the two was a second description of every field it covered.
 
 use rakata_formats::gff::{upsert_field, GffStruct, GffValue};
-use rakata_formats::gff_schema::FieldSchema;
+use rakata_formats::gff_schema::{FieldSchema, OmitWhen};
 
-use crate::coverage;
+/// The entry for a root-level label, if the schema declares one.
+fn entry(schema: &'static [FieldSchema], label: &str) -> Option<&'static FieldSchema> {
+    schema.iter().find(|field| field.label == label)
+}
+
+/// The equality test this label is omitted under, if any.
+///
+/// `None` for an entry that declares none, which is what makes forgetting one
+/// cost a redundant field rather than somebody's value.
+fn omit_when(schema: &'static [FieldSchema], label: &str) -> Option<OmitWhen> {
+    entry(schema, label).and_then(|field| field.omit_at_default.map(|omit| omit.when))
+}
 
 /// Upserts a field unless the view omits it at the engine's own default.
 ///
-/// Omission needs two facts and takes each from where it is kept. Whether the
-/// label is one we stop emitting comes from
-/// [`OMITTED_AT_DEFAULT`](crate::coverage::OMITTED_AT_DEFAULT), and the value
-/// that counts as the default comes from the schema's audited absent-value.
-/// Neither is retyped here, so a corrected constant reaches the writer without
-/// anybody remembering to change a second copy. That is not hypothetical:
-/// `SoundSetFile` sat at `0` and audited to `-1`.
+/// Neither half of the decision is retyped here, so a corrected constant
+/// reaches the writer without anybody remembering to change a second copy.
+/// That is not hypothetical: `SoundSetFile` sat at `0` and audited to `-1`.
 ///
-/// Writes unconditionally for any label the list does not name, so a missing
-/// row costs a redundant field rather than somebody's value.
+/// Writes unconditionally for any label whose entry declares no omission.
 pub(crate) fn upsert_unless_default(
     structure: &mut GffStruct,
-    view: &'static str,
     schema: &'static [FieldSchema],
     label: &'static str,
     value: GffValue,
 ) {
-    let omit = coverage::omit_rule(view, label) == Some(coverage::OmitWhen::AuditedConstant)
-        && schema
-            .iter()
-            .find(|field| field.label == label)
+    let omit = omit_when(schema, label) == Some(OmitWhen::AuditedConstant)
+        && entry(schema, label)
             .and_then(|field| field.absent.value())
             .is_some_and(|default| default.matches(&value));
     if !omit {
@@ -44,15 +52,15 @@ pub(crate) fn upsert_unless_default(
 ///
 /// A container has no audited constant by construction, so this is the same
 /// decision as [`upsert_unless_default`] reached by the only equality test a
-/// list has. The membership check is the same list and the same fail-safe: a
-/// label nobody listed is written whatever it holds.
+/// list has. Same fail-safe: a label whose entry declares no omission is
+/// written whatever it holds.
 pub(crate) fn upsert_unless_empty(
     structure: &mut GffStruct,
-    view: &'static str,
+    schema: &'static [FieldSchema],
     label: &'static str,
     items: Vec<GffStruct>,
 ) {
-    if items.is_empty() && coverage::omit_rule(view, label) == Some(coverage::OmitWhen::Empty) {
+    if items.is_empty() && omit_when(schema, label) == Some(OmitWhen::Empty) {
         return;
     }
     upsert_field(structure, label, GffValue::List(items));
@@ -62,20 +70,17 @@ pub(crate) fn upsert_unless_empty(
 ///
 /// For a field whose engine default is another field's resolved value rather
 /// than a literal. Omitting it reproduces exactly what the engine would have
-/// done with it missing, which is to take the sibling. The row names the
-/// sibling so the table records which chain the decision rests on, and the
-/// name is checked against the schema rather than trusted.
+/// done with it missing, which is to take the sibling. The entry names that
+/// sibling, so the schema records which chain the decision rests on rather
+/// than the write site being trusted to have picked the right one.
 pub(crate) fn upsert_unless_matching(
     structure: &mut GffStruct,
-    view: &'static str,
+    schema: &'static [FieldSchema],
     label: &'static str,
     value: GffValue,
     sibling: &GffValue,
 ) {
-    let omit = matches!(
-        coverage::omit_rule(view, label),
-        Some(coverage::OmitWhen::Matches(_))
-    ) && value == *sibling;
+    let omit = matches!(omit_when(schema, label), Some(OmitWhen::Matches(_))) && value == *sibling;
     if !omit {
         upsert_field(structure, label, value);
     }
@@ -84,18 +89,20 @@ pub(crate) fn upsert_unless_matching(
 #[cfg(test)]
 mod tests {
     use super::upsert_unless_default;
-    use crate::coverage::{omit_rule, OmitWhen};
     use rakata_formats::gff_schema::{
-        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType, ReaderSubstitute,
+        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType, OmitAtDefault,
+        OmitWhen, ReaderSubstitute,
     };
     use rakata_formats::{GffStruct, GffValue};
 
     /// A real row in the omit table, so the omit branch is actually reachable
     /// and the test is about the absent-value rather than about membership.
-    const VIEW: &str = "Are";
     const LABEL: &str = "ChanceFog";
 
-    fn schema_with(absent: AbsentDefault) -> &'static [FieldSchema] {
+    fn schema_with(
+        absent: AbsentDefault,
+        omit_at_default: Option<OmitAtDefault>,
+    ) -> &'static [FieldSchema] {
         Box::leak(Box::new([FieldSchema {
             label: LABEL,
             expected_type: GffType::Int32,
@@ -104,15 +111,23 @@ mod tests {
             absent,
             children: None,
             constraint: None,
+            omit_at_default,
         }]))
+    }
+
+    /// What the entry that carries this label in `Are` actually declares.
+    fn opted_in() -> Option<OmitAtDefault> {
+        Some(OmitAtDefault {
+            when: OmitWhen::AuditedConstant,
+            files: 1057,
+        })
     }
 
     fn written(absent: AbsentDefault) -> bool {
         let mut structure = GffStruct::new(-1);
         upsert_unless_default(
             &mut structure,
-            VIEW,
-            schema_with(absent),
+            schema_with(absent, opted_in()),
             LABEL,
             GffValue::Int32(4),
         );
@@ -120,10 +135,27 @@ mod tests {
     }
 
     #[test]
-    fn the_omit_branch_is_reachable_for_this_label() {
-        // Otherwise both assertions below would pass for the wrong reason: a
-        // label absent from the table is written whatever it holds.
-        assert_eq!(omit_rule(VIEW, LABEL), Some(OmitWhen::AuditedConstant));
+    fn the_omit_branch_is_reachable_for_this_entry() {
+        // Otherwise the assertions below would pass for the wrong reason: an
+        // entry declaring no omission is written whatever it holds. Both
+        // directions, so neither the opt-in nor its absence goes unexercised.
+        let mut structure = GffStruct::new(-1);
+        upsert_unless_default(
+            &mut structure,
+            schema_with(
+                AbsentDefault::Stamped(
+                    DefaultValue::Int32(4),
+                    DocCitation::new("a page: the loader stamps 4"),
+                ),
+                None,
+            ),
+            LABEL,
+            GffValue::Int32(4),
+        );
+        assert!(
+            structure.field(LABEL).is_some(),
+            "an entry with no opt-in must be written even at its default"
+        );
     }
 
     #[test]

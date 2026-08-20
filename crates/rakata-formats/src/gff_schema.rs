@@ -578,6 +578,56 @@ impl AbsentDefault {
     }
 }
 
+/// The equality test a view omits a label under, when it omits one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OmitWhen {
+    /// The held value equals this entry's audited absent-value.
+    AuditedConstant,
+    /// The container holds nothing, which is what its absence leaves behind.
+    ///
+    /// A container has no [`DefaultValue`] by construction, so these can never
+    /// be `AuditedConstant` however settled their behaviour is.
+    Empty,
+    /// The held value equals the sibling label its absent-value chains off.
+    ///
+    /// The payload names that sibling, so the entry states which chain the
+    /// decision rests on and a test can check the label exists rather than
+    /// trusting the write site to have picked the right one.
+    Matches(&'static str),
+}
+
+/// A label this view stops emitting when it holds the engine's own default.
+///
+/// # The denominator is the point
+///
+/// `files` is how many files the label was looked for in when this was
+/// measured, across the install and the save corpus together. It appeared in
+/// none of them, which is the whole justification: a label no real file
+/// carries is one we can stop writing without diverging from anything.
+/// Recording the denominator rather than the conclusion is what makes the
+/// claim re-checkable, and what makes one that later becomes wrong
+/// identifiable rather than one of forty-six.
+///
+/// # Why this is an opt-in and not a rule
+///
+/// The rule it could have been is "omit whenever the held value equals the
+/// audited constant", and at each site it looks identical. It is not the same
+/// rule. It would also drop a label out of a file that carried it explicitly
+/// at its default, which is a real change to somebody's data justified by a
+/// constant we believe. The audit behind these constants corrected roughly
+/// seventy-five that were wrong in shipping code, so "a constant we believe"
+/// is not a small caveat.
+///
+/// An entry without one of these is written unconditionally, so forgetting
+/// costs a redundant field rather than somebody's value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OmitAtDefault {
+    /// The equality test that decides whether to omit.
+    pub when: OmitWhen,
+    /// Files examined when this was measured. The label was in none.
+    pub files: usize,
+}
+
 /// Schema definition for a single GFF field.
 ///
 /// Describes a field that can legitimately appear in a particular GFF
@@ -639,6 +689,15 @@ pub struct FieldSchema {
     ///
     /// Defines min/max constraints that the engine actually honors before truncating.
     pub constraint: Option<FieldConstraint>,
+    /// Whether this view stops emitting the label when it holds the engine's
+    /// own default, and what it was measured against.
+    ///
+    /// Lives on the entry rather than in a table beside it because the two
+    /// halves of the decision belong together: whether the label is one we
+    /// stop writing, and the value that counts as its default. A table would
+    /// be a second description of the same field, keyed by a name that has to
+    /// stay in step with this one.
+    pub omit_at_default: Option<OmitAtDefault>,
 }
 
 /// A numeric boundary constraint for engine value truncation/clamping.
@@ -732,6 +791,7 @@ fn descend(
 ///                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
 ///                 children: None,
 ///                 constraint: None,
+///                 omit_at_default: None,
 ///             },
 ///         ]
 ///     }
@@ -1005,6 +1065,7 @@ mod tests {
                     absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                     children: None,
                     constraint: None,
+                    omit_at_default: None,
                 }]
             }
         }

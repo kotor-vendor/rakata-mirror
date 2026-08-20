@@ -164,6 +164,7 @@ pub(crate) static TRIGGER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "PointY",
@@ -173,6 +174,7 @@ pub(crate) static TRIGGER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "PointZ",
@@ -182,6 +184,7 @@ pub(crate) static TRIGGER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
 ];
 
@@ -199,6 +202,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "XOrientation",
@@ -208,6 +212,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "YOrientation",
@@ -217,6 +222,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ZOrientation",
@@ -226,6 +232,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ObjectId",
@@ -238,6 +245,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TemplateResRef",
@@ -247,6 +255,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "LinkedToModule",
@@ -256,6 +265,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("utt.md: falls back to a genuine constant while reading, but that constant only populates a temporary; the found flag decides whether it reaches the object, so an absent field leaves the prior value in place"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TransitionDestin",
@@ -265,6 +275,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("utt.md: TransitionDestin reads unconditionally regardless of source struct and carries over the object's own current value, an empty localized string from construction")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "LinkedTo",
@@ -274,6 +285,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("utt.md: falls back to a genuine constant while reading, but that constant only populates a temporary; the found flag decides whether it reaches the object, so an absent field leaves the prior value in place"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "LinkedToFlags",
@@ -283,6 +295,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("utt.md: falls back to a genuine constant while reading, but that constant only populates a temporary; the found flag decides whether it reaches the object, so an absent field leaves the prior value in place"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "XPosition",
@@ -292,6 +305,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "YPosition",
@@ -301,6 +315,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ZPosition",
@@ -310,6 +325,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Geometry",
@@ -319,6 +335,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("utt.md: the Geometry read is gated only on whether the struct it was handed contains a Geometry list at all, unlike the found-flag family beside it"), ReaderSubstitute::NotDerived),
         children: Some(TRIGGER_GEOMETRY_CHILDREN),
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "AutoRemoveKey",
@@ -328,6 +345,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Commandable",
@@ -337,6 +355,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "CreatorId",
@@ -346,6 +365,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Cursor",
@@ -355,6 +375,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Faction",
@@ -364,6 +385,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "HighlightHeight",
@@ -373,6 +395,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "KeyName",
@@ -382,6 +405,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "LoadScreenID",
@@ -391,6 +415,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "LocalizedName",
@@ -400,6 +425,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnClick",
@@ -409,6 +435,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnDisarm",
@@ -418,6 +445,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "OnTrapTriggered",
@@ -427,6 +455,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Portrait",
@@ -436,6 +465,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utt.md: Portrait defaults to an empty resref, and LoadTrigger reads it a second time unconditionally so that second read determines the final value")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "PortraitId",
@@ -448,6 +478,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptHeartbeat",
@@ -457,6 +488,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptOnEnter",
@@ -466,6 +498,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptOnExit",
@@ -475,6 +508,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "ScriptUserDefine",
@@ -484,6 +518,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "SetByPlayerParty",
@@ -493,6 +528,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TrapDetectable",
@@ -502,6 +538,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TrapDisarmable",
@@ -511,6 +548,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TrapOneShot",
@@ -520,6 +558,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "TrapType",
@@ -529,6 +568,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(255), DocCitation::new("utt.md: CSWSArea::LoadTriggers allocates and constructs every placed trigger before it looks at whether a template applies, and LoadTrigger takes no caller-context parameter, so both load paths resolve this identically")),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
     FieldSchema {
         label: "Type",
@@ -538,6 +578,7 @@ pub(crate) static TRIGGER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+            omit_at_default: None,
     },
 ];
 

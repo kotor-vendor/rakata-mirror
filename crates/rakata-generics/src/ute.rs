@@ -47,7 +47,7 @@ use rakata_formats::gff::{
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
-        ReaderSubstitute,
+        OmitAtDefault, OmitWhen, ReaderSubstitute,
     },
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
@@ -537,21 +537,18 @@ impl Ute {
 
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "XPosition",
             GffValue::Single(self.x_position),
         );
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "YPosition",
             GffValue::Single(self.y_position),
         );
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "ZPosition",
             GffValue::Single(self.z_position),
@@ -577,70 +574,60 @@ impl Ute {
 
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "NumberSpawned",
             GffValue::Int32(self.number_spawned),
         );
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "HeartbeatDay",
             GffValue::UInt32(self.heartbeat_day),
         );
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "HeartbeatTime",
             GffValue::UInt32(self.heartbeat_time),
         );
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "LastSpawnDay",
             GffValue::UInt32(self.last_spawn_day),
         );
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "LastSpawnTime",
             GffValue::UInt32(self.last_spawn_time),
         );
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "LastEntered",
             GffValue::UInt32(self.last_entered),
         );
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "LastLeft",
             GffValue::UInt32(self.last_left),
         );
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "Started",
             GffValue::UInt8(u8::from(self.started)),
         );
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "Exhausted",
             GffValue::UInt8(u8::from(self.exhausted)),
         );
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "CurrentSpawns",
             GffValue::Int32(self.current_spawns),
@@ -661,14 +648,12 @@ impl Ute {
 
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "AreaListMaxSize",
             GffValue::Int32(self.area_list_max_size),
         );
         upsert_unless_default(
             &mut root,
-            "Ute",
             Self::schema(),
             "SpawnPoolActive",
             GffValue::Single(self.spawn_pool_active),
@@ -708,15 +693,20 @@ impl Ute {
             .iter()
             .map(|p| p.to_gff_struct())
             .collect();
-        upsert_unless_empty(&mut root, "Ute", "SpawnPointList", spawn_point_structs);
+        upsert_unless_empty(
+            &mut root,
+            Self::schema(),
+            "SpawnPointList",
+            spawn_point_structs,
+        );
 
         let area_list_structs: Vec<GffStruct> =
             self.area_list.iter().map(|a| a.to_gff_struct()).collect();
-        upsert_unless_empty(&mut root, "Ute", "AreaList", area_list_structs);
+        upsert_unless_empty(&mut root, Self::schema(), "AreaList", area_list_structs);
 
         let spawn_list_structs: Vec<GffStruct> =
             self.spawn_list.iter().map(|e| e.to_gff_struct()).collect();
-        upsert_unless_empty(&mut root, "Ute", "SpawnList", spawn_list_structs);
+        upsert_unless_empty(&mut root, Self::schema(), "SpawnList", spawn_list_structs);
 
         Gff::new(*b"UTE ", root)
     }
@@ -790,6 +780,7 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Y",
@@ -799,6 +790,7 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Z",
@@ -808,6 +800,7 @@ static GEOMETRY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
 ];
 
@@ -821,6 +814,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CR",
@@ -830,6 +824,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "SingleSpawn",
@@ -839,6 +834,7 @@ static CREATURE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
 ];
 
@@ -852,6 +848,7 @@ static SPAWN_POINT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Y",
@@ -861,6 +858,7 @@ static SPAWN_POINT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Z",
@@ -870,6 +868,7 @@ static SPAWN_POINT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Orientation",
@@ -879,6 +878,7 @@ static SPAWN_POINT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
 ];
 
@@ -891,6 +891,7 @@ static AREA_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
     absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
     children: None,
     constraint: None,
+    omit_at_default: None,
 }];
 
 /// UTE `SpawnList` list entry child schema.
@@ -903,6 +904,7 @@ static SPAWN_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "SpawnCR",
@@ -912,6 +914,7 @@ static SPAWN_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
+        omit_at_default: None,
     },
 ];
 
@@ -927,6 +930,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Unanswered(DocCitation::new("ute.md#absent-field-defaults: Tag is not among the fields the constructor table names, and the page's carry-over statement covers the scalars it tabulates rather than this one"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "LocalizedName",
@@ -936,6 +940,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("ute.md: every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Spawn configuration ---
             FieldSchema {
@@ -946,6 +951,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("ute.md: every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held; Active is the one boolean on this struct that constructs to nonzero")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Reset",
@@ -955,6 +961,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("ute.md: every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "ResetTime",
@@ -964,6 +971,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(60), DocCitation::new("ute.md: every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Respawns",
@@ -973,6 +981,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(0), DocCitation::new("ute.md: every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "SpawnOption",
@@ -982,6 +991,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(0), DocCitation::new("ute.md: every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "MaxCreatures",
@@ -991,6 +1001,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(8), DocCitation::new("ute.md: every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "RecCreatures",
@@ -1000,6 +1011,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(2), DocCitation::new("ute.md: every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "PlayerOnly",
@@ -1009,6 +1021,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("ute.md: every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Faction",
@@ -1018,6 +1031,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(1), DocCitation::new("ute.md: every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Difficulty ---
             FieldSchema {
@@ -1028,6 +1042,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Unanswered(DocCitation::new("ute.md#absent-field-defaults: shares the reader's carry-over idiom, so the value is whatever the constructor left; the page names the constructed value for the fields it tabulates and not for this one"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Difficulty",
@@ -1037,6 +1052,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Unanswered(DocCitation::new("ute.md#absent-field-defaults: shares the reader's carry-over idiom, so the value is whatever the constructor left; the page names the constructed value for the fields it tabulates and not for this one"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Position ---
             FieldSchema {
@@ -1047,6 +1063,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("ute.md: each coordinate is read against its own current value and the assembled vector is passed through SetPosition again, so an absent position carries over the origin and is then re-stamped onto it")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "YPosition",
@@ -1056,6 +1076,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("ute.md: each coordinate is read against its own current value and the assembled vector is passed through SetPosition again, so an absent position carries over the origin and is then re-stamped onto it")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "ZPosition",
@@ -1065,6 +1089,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("ute.md: each coordinate is read against its own current value and the assembled vector is passed through SetPosition again, so an absent position carries over the origin and is then re-stamped onto it")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             // --- Scripts (5) ---
             FieldSchema {
@@ -1075,6 +1103,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("ute.md: the five script slots are read in order with the identical carry-over mechanism, all from an empty constructed resref")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnExit",
@@ -1084,6 +1113,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("ute.md: the five script slots are read in order with the identical carry-over mechanism, all from an empty constructed resref")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnHeartbeat",
@@ -1093,6 +1123,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("ute.md: the five script slots are read in order with the identical carry-over mechanism, all from an empty constructed resref")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnExhausted",
@@ -1102,6 +1133,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("ute.md: the five script slots are read in order with the identical carry-over mechanism, all from an empty constructed resref")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnUserDefined",
@@ -1111,6 +1143,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("ute.md: the five script slots are read in order with the identical carry-over mechanism, all from an empty constructed resref")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Runtime state ---
             FieldSchema {
@@ -1121,6 +1154,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(0), DocCitation::new("ute.md: the constructor table gives this member's value, and all twelve are absent from every one of the 133 vanilla .ute files, so these constructed defaults are what every shipped encounter runs on")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "HeartbeatDay",
@@ -1130,6 +1167,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("ute.md: the constructor table gives this member's value, and all twelve are absent from every one of the 133 vanilla .ute files, so these constructed defaults are what every shipped encounter runs on")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "HeartbeatTime",
@@ -1139,6 +1180,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("ute.md: the constructor table gives this member's value, and all twelve are absent from every one of the 133 vanilla .ute files, so these constructed defaults are what every shipped encounter runs on")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "LastSpawnDay",
@@ -1148,6 +1193,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("ute.md: the constructor table gives this member's value, and all twelve are absent from every one of the 133 vanilla .ute files, so these constructed defaults are what every shipped encounter runs on")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "LastSpawnTime",
@@ -1157,6 +1206,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("ute.md: the constructor table gives this member's value, and all twelve are absent from every one of the 133 vanilla .ute files, so these constructed defaults are what every shipped encounter runs on")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "LastEntered",
@@ -1166,6 +1219,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0x7F00_0000), DocCitation::new("ute.md: LastEntered and LastLeft are genuine object references despite sitting beside the calendar integers; the constructor writes 0x7F000000 literally, not 0")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "LastLeft",
@@ -1175,6 +1232,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0x7F00_0000), DocCitation::new("ute.md: LastEntered and LastLeft are genuine object references despite sitting beside the calendar integers; the constructor writes 0x7F000000 literally, not 0")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "Started",
@@ -1184,6 +1245,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("ute.md: every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held; Started and Exhausted both construct to false")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "Exhausted",
@@ -1193,6 +1258,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("ute.md: every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held; Started and Exhausted both construct to false")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "CurrentSpawns",
@@ -1202,6 +1271,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(0), DocCitation::new("ute.md: the constructor table gives this member's value, and all twelve are absent from every one of the 133 vanilla .ute files, so these constructed defaults are what every shipped encounter runs on")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "CustomScriptId",
@@ -1211,6 +1284,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Undefined(DocCitation::new("ute.md: the constructor never assigns this member and the object is allocated unzeroed with no memset, so an absent field carries over whatever heap garbage was there rather than a stable value"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Area tracking ---
             FieldSchema {
@@ -1221,6 +1295,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Int32(16), DocCitation::new("ute.md: the constructor table gives this member's value, and all twelve are absent from every one of the 133 vanilla .ute files, so these constructed defaults are what every shipped encounter runs on")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "SpawnPoolActive",
@@ -1230,6 +1308,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("ute.md: SpawnPoolActive is a float, confirmed against both the struct layout and the ReadFieldFLOAT call, not the integer its neighbours suggest")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "AreaPoints",
@@ -1239,6 +1321,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Undefined(DocCitation::new("ute.md: the constructor never assigns this member and the object is allocated unzeroed with no memset, so an absent field carries over whatever heap garbage was there rather than a stable value"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Engine-read lists ---
             FieldSchema {
@@ -1249,6 +1332,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("ute.md: the geometry fallback that synthesises a four-vertex box only fires under a spawn-position-override mode the encounter loader's sole caller never enables, so no real load path reaches it and an omitted list stays as already built"), ReaderSubstitute::NotDerived),
                 children: Some(GEOMETRY_CHILDREN),
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "CreatureList",
@@ -1258,6 +1342,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("ute.md: each list is only reloaded if present and non-empty, so omitting it leaves that list exactly as already built, empty on a fresh encounter"), ReaderSubstitute::NotDerived),
                 children: Some(CREATURE_LIST_CHILDREN),
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "SpawnPointList",
@@ -1267,6 +1352,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("ute.md: each list is only reloaded if present and non-empty, so omitting it leaves that list exactly as already built, empty on a fresh encounter"), ReaderSubstitute::NotDerived),
                 children: Some(SPAWN_POINT_LIST_CHILDREN),
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::Empty,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "AreaList",
@@ -1276,6 +1365,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("ute.md: each list is only reloaded if present and non-empty, so omitting it leaves that list exactly as already built, empty on a fresh encounter"), ReaderSubstitute::NotDerived),
                 children: Some(AREA_LIST_CHILDREN),
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::Empty,
+                files: 133,
+            }),
             },
             FieldSchema {
                 label: "SpawnList",
@@ -1285,6 +1378,10 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("ute.md: each list is only reloaded if present and non-empty, so omitting it leaves that list exactly as already built, empty on a fresh encounter"), ReaderSubstitute::NotDerived),
                 children: Some(SPAWN_LIST_CHILDREN),
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::Empty,
+                files: 133,
+            }),
             },
             // --- Toolset-only fields ---
             FieldSchema {
@@ -1295,6 +1392,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Comment",
@@ -1304,6 +1402,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "PaletteID",
@@ -1313,6 +1412,7 @@ impl GffSchema for Ute {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
         ];
         SCHEMA
@@ -1326,7 +1426,7 @@ mod tests {
     #[test]
     fn empty_geometry_is_omitted_and_a_real_boundary_is_written() {
         // The only guard on this. A write-site conditional has nothing
-        // covering it the way a row on the omit list has `omits_at_default`,
+        // covering it the way a schema entry's omit opt-in does,
         // and the corpus measurement that would catch a regression only runs
         // by hand against a real install.
         //

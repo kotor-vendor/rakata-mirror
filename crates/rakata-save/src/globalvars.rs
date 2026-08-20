@@ -208,6 +208,7 @@ gff_view! {
             ), ReaderSubstitute::NotDerived),
             children: Some(GvtCatalogueEntry::DECLARED_SCHEMA),
             constraint: None,
+            omit_at_default: None,
         };
 
         /// `CatNumber`, paired with the bytes of `ValNumber`.
@@ -224,6 +225,7 @@ gff_view! {
             ), ReaderSubstitute::NotDerived),
             children: Some(GvtCatalogueEntry::DECLARED_SCHEMA),
             constraint: None,
+            omit_at_default: None,
         };
 
         /// `CatLocation`, paired with the slots of `ValLocation`.
@@ -240,6 +242,7 @@ gff_view! {
             ), ReaderSubstitute::NotDerived),
             children: Some(GvtCatalogueEntry::DECLARED_SCHEMA),
             constraint: None,
+            omit_at_default: None,
         };
 
         /// `CatString`, paired with the elements of `ValString`.
@@ -256,6 +259,7 @@ gff_view! {
             ), ReaderSubstitute::NotDerived),
             children: Some(GvtCatalogueEntry::DECLARED_SCHEMA),
             constraint: None,
+            omit_at_default: None,
         };
     }
 }

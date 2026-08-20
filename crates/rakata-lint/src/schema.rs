@@ -357,6 +357,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         // Put a DWORD where CExoString is expected.
         let root = make_struct(vec![("Tag", GffValue::UInt32(42))]);
@@ -378,6 +379,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         let root = make_struct(vec![("Tag", GffValue::String("hello".into()))]);
         let diags = validate_schema(&root, schema, "");
@@ -395,6 +397,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         let root = make_struct(vec![]);
         let diags = validate_schema(&root, schema, "");
@@ -414,6 +417,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         let root = make_struct(vec![]);
         let diags = validate_schema(&root, schema, "");
@@ -436,6 +440,7 @@ mod tests {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "ObjectId",
@@ -445,6 +450,7 @@ mod tests {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+                omit_at_default: None,
             },
         ];
         let root = make_struct(vec![
@@ -482,6 +488,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         };
         static DOORS: &[FieldSchema] = &[FieldSchema {
             label: "Description",
@@ -491,6 +498,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         static WAYPOINTS: &[FieldSchema] = &[FieldSchema {
             label: "Description",
@@ -500,6 +508,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         static TRIGGERS: &[FieldSchema] = &[FieldSchema {
             label: "Description",
@@ -509,6 +518,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         let _ = leaf(FieldLife::Unexamined);
 
@@ -520,6 +530,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: Some(children),
             constraint: None,
+            omit_at_default: None,
         };
         let schema = &[
             FieldSchema {
@@ -584,6 +595,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         let root = make_struct(vec![("Tag", GffValue::String("x".into()))]);
         let diags = validate_schema(&root, schema, "");
@@ -602,6 +614,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         let root = make_struct(vec![("Tag", GffValue::String("ok".into()))]);
         assert!(validate_schema(&root, schema, "").is_empty());
@@ -617,6 +630,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         let root = make_struct(vec![
             ("Tag", GffValue::String("ok".into())),
@@ -640,6 +654,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         let root = make_struct(vec![(
             "LocalizedName",
@@ -664,6 +679,7 @@ mod tests {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Appearance",
@@ -673,6 +689,7 @@ mod tests {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+                omit_at_default: None,
             },
         ];
         // Tag missing (required), Appearance wrong type, Bonus unrecognized.
@@ -699,6 +716,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         let schema = &[FieldSchema {
             label: "Sounds",
@@ -708,6 +726,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: Some(child_schema),
             constraint: None,
+            omit_at_default: None,
         }];
 
         // Good element and bad element.
@@ -747,6 +766,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         let schema = &[FieldSchema {
             label: "Map",
@@ -756,6 +776,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: Some(child_schema),
             constraint: None,
+            omit_at_default: None,
         }];
 
         let inner = GffStruct {
@@ -785,6 +806,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         }];
         let schema = &[FieldSchema {
             label: "Geometry",
@@ -794,6 +816,7 @@ mod tests {
             absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
             children: Some(child_schema),
             constraint: None,
+            omit_at_default: None,
         }];
 
         let elem = GffStruct {
@@ -829,6 +852,7 @@ mod tests {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 100)),
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "InvalidInt",
@@ -838,6 +862,7 @@ mod tests {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 100)),
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "ValidFloat",
@@ -847,6 +872,7 @@ mod tests {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: Some(FieldConstraint::RangeFloat(-1.0, 1.0)),
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "InvalidFloat",
@@ -856,6 +882,7 @@ mod tests {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: Some(FieldConstraint::RangeFloat(-1.0, 1.0)),
+                omit_at_default: None,
             },
         ];
 

@@ -335,6 +335,7 @@ gff_view! {
             ), ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
+            omit_at_default: None,
         };
 
         /// `PT_AVAIL_NPCS`, one slot per recruitable companion.
@@ -355,6 +356,7 @@ gff_view! {
             ), ReaderSubstitute::NotDerived),
             children: Some(PtAvailableNpc::DECLARED_SCHEMA),
             constraint: None,
+            omit_at_default: None,
         };
 
         /// `PT_PAZAAKCARDS`, owned-card counts.
@@ -374,6 +376,7 @@ gff_view! {
             ), ReaderSubstitute::NotDerived),
             children: Some(PtPazaakCard::DECLARED_SCHEMA),
             constraint: None,
+            omit_at_default: None,
         };
 
         /// `PT_PAZSIDELIST`, the chosen side deck.
@@ -393,6 +396,7 @@ gff_view! {
             ), ReaderSubstitute::NotDerived),
             children: Some(PtPazaakSideCard::DECLARED_SCHEMA),
             constraint: None,
+            omit_at_default: None,
         };
     }
 }

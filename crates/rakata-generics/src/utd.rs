@@ -34,7 +34,7 @@ use rakata_formats::gff::{
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldConstraint, FieldLife, FieldSchema,
-        GffSchema, GffType, ReaderSubstitute,
+        GffSchema, GffType, OmitAtDefault, OmitWhen, ReaderSubstitute,
     },
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
@@ -445,7 +445,6 @@ impl Utd {
         );
         upsert_unless_default(
             &mut root,
-            "Utd",
             Self::schema(),
             "OpenState",
             GffValue::UInt8(self.open_state),
@@ -457,7 +456,6 @@ impl Utd {
         );
         upsert_unless_default(
             &mut root,
-            "Utd",
             Self::schema(),
             "Bearing",
             GffValue::Single(self.bearing),
@@ -467,7 +465,6 @@ impl Utd {
             .write(|label, value| upsert_field(&mut root, label, value));
         upsert_unless_default(
             &mut root,
-            "Utd",
             Self::schema(),
             "SecretDoorDC",
             GffValue::UInt8(self.secret_door_dc),
@@ -492,7 +489,6 @@ impl Utd {
         upsert_field(&mut root, "Plot", GffValue::UInt8(u8::from(self.plot)));
         upsert_unless_default(
             &mut root,
-            "Utd",
             Self::schema(),
             "Invulnerable",
             GffValue::UInt8(u8::from(self.invulnerable)),
@@ -529,7 +525,6 @@ impl Utd {
         );
         upsert_unless_default(
             &mut root,
-            "Utd",
             Self::schema(),
             "OnDialog",
             GffValue::ResRef(self.on_dialog),
@@ -635,6 +630,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "LocName",
@@ -644,6 +640,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Description",
@@ -653,6 +650,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Conversation",
@@ -662,6 +660,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Faction",
@@ -671,6 +670,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Appearance ---
             FieldSchema {
@@ -681,6 +681,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 255)),
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "GenericType",
@@ -690,6 +691,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OpenState",
@@ -699,6 +701,10 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 575,
+            }),
             },
             // --- Combat / durability ---
             FieldSchema {
@@ -709,6 +715,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Int16(1), DocCitation::new("utd.md: a door nominally starts alive, so HP carries a constructed 1")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "CurrentHP",
@@ -718,6 +725,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Hardness",
@@ -727,6 +735,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Fort",
@@ -736,6 +745,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Ref",
@@ -745,6 +755,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Will",
@@ -754,6 +765,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Flags ---
             FieldSchema {
@@ -764,6 +776,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Static",
@@ -773,6 +786,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utd.md: Hardness, Static and LoadScreenID use a fresh literal 0 rather than carry-over")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Invulnerable",
@@ -782,6 +796,10 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 575,
+            }),
             },
             FieldSchema {
                 label: "Min1HP",
@@ -791,6 +809,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Lock / key ---
             FieldSchema {
@@ -801,6 +820,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Lockable",
@@ -810,6 +830,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OpenLockDC",
@@ -819,6 +840,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "CloseLockDC",
@@ -828,6 +850,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "SecretDoorDC",
@@ -837,6 +860,10 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 575,
+            }),
             },
             FieldSchema {
                 label: "KeyName",
@@ -846,6 +873,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "KeyRequired",
@@ -855,6 +883,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "AutoRemoveKey",
@@ -864,6 +893,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Bearing ---
             FieldSchema {
@@ -874,6 +904,10 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 575,
+            }),
             },
             // --- Portrait ---
             FieldSchema {
@@ -884,6 +918,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF), DocCitation::new("utd.md: an absent PortraitId defaults to the literal sentinel 0xFFFF, which fails the < 0xFFFE check and routes to the string Portrait branch")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Portrait",
@@ -893,6 +928,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utd.md: Portrait itself defaults to an empty resref when absent")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Transition ---
             FieldSchema {
@@ -911,6 +947,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "LinkedTo",
@@ -928,6 +965,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "LinkedToModule",
@@ -945,6 +983,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "TransitionDestin",
@@ -962,6 +1001,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "LoadScreenID",
@@ -971,6 +1011,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Trap fields (7) ---
             FieldSchema {
@@ -981,6 +1022,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(255), DocCitation::new("utd.md: TrapType's absent default is the sentinel 0xFF, not a traps.2da row")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapDisarmable",
@@ -990,6 +1032,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("utd.md: TrapDetectable/TrapDisarmable/TrapOneShot carry over a constructor that arms all three")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapDetectable",
@@ -999,6 +1042,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("utd.md: TrapDetectable/TrapDisarmable/TrapOneShot carry over a constructor that arms all three")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "DisarmDC",
@@ -1008,6 +1052,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapDetectDC",
@@ -1017,6 +1062,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapFlag",
@@ -1026,6 +1072,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: the remaining fields follow the ordinary carry-over pattern with unremarkable constructed defaults")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapOneShot",
@@ -1035,6 +1082,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("utd.md: TrapDetectable/TrapDisarmable/TrapOneShot carry over a constructor that arms all three")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             // --- Scripts (15) ---
             FieldSchema {
@@ -1045,6 +1093,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnDamaged",
@@ -1054,6 +1103,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnDeath",
@@ -1063,6 +1113,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnDisarm",
@@ -1072,6 +1123,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnHeartbeat",
@@ -1081,6 +1133,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnLock",
@@ -1090,6 +1143,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnMeleeAttacked",
@@ -1099,6 +1153,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnOpen",
@@ -1108,6 +1163,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnSpellCastAt",
@@ -1117,6 +1173,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnTrapTriggered",
@@ -1126,6 +1183,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnUnlock",
@@ -1135,6 +1193,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnUserDefined",
@@ -1144,6 +1203,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnClick",
@@ -1153,6 +1213,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnFailToOpen",
@@ -1162,6 +1223,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OnDialog",
@@ -1171,6 +1233,10 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: the door constructor seeds all fifteen script slots with the literal `default`")),
                 children: None,
                 constraint: None,
+            omit_at_default: Some(OmitAtDefault {
+                when: OmitWhen::AuditedConstant,
+                files: 575,
+            }),
             },
             // --- Toolset-only fields ---
             FieldSchema {
@@ -1181,6 +1247,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Comment",
@@ -1190,6 +1257,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "PaletteID",
@@ -1199,6 +1267,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "AnimationState",
@@ -1208,6 +1277,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OpenLockDiff",
@@ -1220,6 +1290,7 @@ impl GffSchema for Utd {
             DocCitation::new("utd.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "OpenLockDiffMod",
@@ -1232,6 +1303,7 @@ impl GffSchema for Utd {
             DocCitation::new("utd.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "NotBlastable",
@@ -1244,6 +1316,7 @@ impl GffSchema for Utd {
             DocCitation::new("utd.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
             FieldSchema {
                 label: "Interruptable",
@@ -1253,6 +1326,7 @@ impl GffSchema for Utd {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
+            omit_at_default: None,
             },
         ];
         SCHEMA

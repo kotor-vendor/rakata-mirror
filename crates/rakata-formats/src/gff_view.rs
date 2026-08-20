@@ -509,6 +509,7 @@ macro_rules! gff_view {
                             ),
                             children: None,
                             constraint: $crate::gff_view!(@constraint $($constraint)?),
+            omit_at_default: None,
                         },
                     )*
                     $(
@@ -525,6 +526,7 @@ macro_rules! gff_view {
                             ),
                             children: ::std::option::Option::Some(<$cty>::DECLARED_SCHEMA),
                             constraint: None,
+            omit_at_default: None,
                         },
                     )*
                     $(
@@ -540,6 +542,7 @@ macro_rules! gff_view {
                             ),
                             children: None,
                             constraint: None,
+            omit_at_default: None,
                         },
                     )*
                     $( $hschema, )*
